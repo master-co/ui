@@ -36,9 +36,8 @@ export function pageOf(html, origin) {
 }
 
 /**
- * Completes a page's Open Graph and X (Twitter) card from its canonical URL: the shared shell writes the title, the
- * description and the image, but not where the page lives, what it is, its language, or the size and the text
- * alternative of a PNG card the site serves. Attribute values already in the head are copied as they are written.
+ * Completes each page's social card with its document type and the size and text alternative of a local PNG.
+ * Preserve the shared shell's canonical URL, locale and other existing metadata when adding missing fields.
  */
 export function completeGraph(html, page, sizeOf = () => undefined) {
   const has = (key, name) => page.metadata.includes(`${key}="${name}"`)

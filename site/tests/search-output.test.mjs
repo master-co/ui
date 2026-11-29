@@ -12,6 +12,7 @@ import { markdownReferences, preserveFences } from '../utils/portable-links.ts'
 const directory = resolve(fileURLToPath(new URL('../', import.meta.url)), process.env.MASTER_UI_SITE_OUTPUT || 'out')
 const read = file => readFile(resolve(directory, file), 'utf8')
 const origin = new URL(process.env.PUBLIC_URL || 'https://ui.master.co').origin
+const graphLocale = { en: 'en_US', tw: 'zh_TW', ja: 'ja_JP', ko: 'ko_KR', cn: 'zh_CN' }
 
 function sitemapEntries(xml) {
   const entries = new Map()
@@ -92,6 +93,7 @@ test('published HTML, sitemap, language indexes and portable documents agree', a
       seen.add(lang + ':' + value)
     }
     assert.equal(only(tag => tag.property === 'og:url').content, url)
+    assert.equal(only(tag => tag.property === 'og:locale').content, graphLocale[locale], pathname)
     const image = new URL(only(tag => tag.property === 'og:image').content)
     assert.ok(image.origin === origin && files.has(image.pathname.slice(1)), image.href)
     assert.equal(only(tag => tag.rel === 'describedby').href, origin + llms)
