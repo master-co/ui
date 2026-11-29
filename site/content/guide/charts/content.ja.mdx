@@ -82,14 +82,22 @@ Master UI はチャートを独自に描画します。[チャート](/component
 
 SVG で描画するエンジンは、テーマのトークンを `fill` と `stroke` にそのまま使えます。Canvas で描画するエンジンはカスタムプロパティを参照できず、トークンには `light-dark()` が使われるため、チャートを配置する場所で各色を解決します。チャートのルート要素に非表示の検証用要素を置き、その色にトークンを指定します。その色で描画した 1 ピクセルを読み取れば、色を `rgba()` として取得できます。カラースキームやテーマが変わったら色を再解決します。尺度はひとつにし、カテゴリーの順序を固定し、凡例に各系列名を明記し、数値をテキストで示すという原則はここでも適用します。
 
-```js name=theme.js
-const probe = document.createElement('span')
-probe.style.cssText = 'position:absolute;visibility:hidden'
-root.append(probe)
+第 1 引数にチャートのコンテナを渡すと、色を調べる要素もそのテーマを継承します。半透明の黒のトークンで 2 回続けて呼び出し、アルファ値が変わらないことを確認できます。
 
-function resolve(token) {
+```js name=theme.js
+function resolveChartColor(root, token) {
+  const probe = document.createElement('span')
+  probe.style.cssText = 'position:absolute;visibility:hidden'
   probe.style.color = `var(${token})`
-  pixel.fillStyle = getComputedStyle(probe).color
+  root.append(probe)
+  const color = getComputedStyle(probe).color
+  probe.remove()
+
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1
+  const pixel = canvas.getContext('2d')
+  if (!pixel) throw new Error('Canvas 2D context unavailable')
+  pixel.fillStyle = color
   pixel.fillRect(0, 0, 1, 1)
   const [r, g, b, a] = pixel.getImageData(0, 0, 1, 1).data
   return `rgba(${r}, ${g}, ${b}, ${a / 255})`

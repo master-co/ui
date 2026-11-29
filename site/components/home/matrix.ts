@@ -302,8 +302,8 @@ const kinds: string[][] = [
     <meter class="meter" min="0" max="10" value="4.1" aria-label="Storage">4.1 of 10 GB</meter>
   </div>
   <div class="ui-mx-meter">
-    <div class="ui-mx-between ui-mx-small"><span>Uploading 3 of 5 files</span><span>62%</span></div>
-    <progress class="progress" value="62" max="100" aria-label="Upload">62%</progress>
+    <div class="ui-mx-between ui-mx-small"><span>Uploaded 3 of 5 files</span><span>60%</span></div>
+    <progress class="progress" value="3" max="5" aria-label="Upload">60%</progress>
   </div>
 </div>`,
     `<div class="sheet ui-mx-pad ui-mx-stack">

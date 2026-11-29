@@ -77,14 +77,22 @@ The chart is drawn for a few hundred marks, each an element a reader can reach w
 
 An engine that draws in SVG takes the theme's tokens as they are, in `fill` and `stroke`. One that draws on a canvas cannot read a custom property, and a token is written with `light-dark()`, so resolve each color where the chart stands: a hidden probe inside the chart's root takes the token as its color, and one pixel painted with it gives the color as `rgba()`. Resolve again when the color scheme or the theme changes, and keep the same rules as above: one scale, categories in a fixed order, a legend that names every series and the numbers as text.
 
-```js name=theme.js
-const probe = document.createElement('span')
-probe.style.cssText = 'position:absolute;visibility:hidden'
-root.append(probe)
+Pass the chart container as the first argument so the probe inherits its theme. For example, resolving a half-transparent black token twice should return the same alpha both times.
 
-function resolve(token) {
+```js name=theme.js
+function resolveChartColor(root, token) {
+  const probe = document.createElement('span')
+  probe.style.cssText = 'position:absolute;visibility:hidden'
   probe.style.color = `var(${token})`
-  pixel.fillStyle = getComputedStyle(probe).color
+  root.append(probe)
+  const color = getComputedStyle(probe).color
+  probe.remove()
+
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1
+  const pixel = canvas.getContext('2d')
+  if (!pixel) throw new Error('Canvas 2D context unavailable')
+  pixel.fillStyle = color
   pixel.fillRect(0, 0, 1, 1)
   const [r, g, b, a] = pixel.getImageData(0, 0, 1, 1).data
   return `rgba(${r}, ${g}, ${b}, ${a / 255})`

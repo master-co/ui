@@ -82,14 +82,22 @@ Master UI 自行繪製圖表。[圖表](/components/chart)元件以單一 SVG �
 
 使用 SVG 繪圖的引擎可在 `fill` 和 `stroke` 中直接使用主題的 token。使用 Canvas 繪圖的引擎無法直接讀取 CSS 自訂屬性，而色彩 token 又以 `light-dark()` 定義，因此要在圖表所在的位置解析各個顏色。讓圖表根元素內的隱藏測試元素以 token 作為文字顏色，再用這個顏色繪製一個像素，即可取得 `rgba()` 色值。色彩配置或主題變更時，請重新解析，並遵循前述原則：每張圖只用一個尺度、依固定順序分配色彩類別、在圖例中標示每個資料序列的名稱，並以文字提供數值。
 
-```js name=theme.js
-const probe = document.createElement('span')
-probe.style.cssText = 'position:absolute;visibility:hidden'
-root.append(probe)
+第一個參數傳入圖表容器，讓測量用的元素繼承當地的主題。可以用半透明黑色的 token 測試，連續呼叫兩次應得到相同的透明度。
 
-function resolve(token) {
+```js name=theme.js
+function resolveChartColor(root, token) {
+  const probe = document.createElement('span')
+  probe.style.cssText = 'position:absolute;visibility:hidden'
   probe.style.color = `var(${token})`
-  pixel.fillStyle = getComputedStyle(probe).color
+  root.append(probe)
+  const color = getComputedStyle(probe).color
+  probe.remove()
+
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1
+  const pixel = canvas.getContext('2d')
+  if (!pixel) throw new Error('Canvas 2D context unavailable')
+  pixel.fillStyle = color
   pixel.fillRect(0, 0, 1, 1)
   const [r, g, b, a] = pixel.getImageData(0, 0, 1, 1).data
   return `rgba(${r}, ${g}, ${b}, ${a / 255})`

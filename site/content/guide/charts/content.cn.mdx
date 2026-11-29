@@ -82,14 +82,22 @@ Master UI 自行绘制图表。[图表组件](/components/chart)通过单个 SVG
 
 使用 SVG 绘制的引擎可以在 `fill` 和 `stroke` 中直接使用主题令牌。使用 Canvas 绘制的引擎无法读取 CSS 自定义属性，而主题令牌使用 `light-dark()` 表示，因此需要在图表所在的位置解析每种颜色：在图表的根元素内放置一个隐藏的探测元素，将主题令牌设为它的颜色，再用该颜色绘制一个像素，即可读取 `rgba()` 格式的颜色值。配色方案或主题变化时，重新解析颜色，并继续遵循前述规则：使用统一的刻度，固定类别顺序，在图例中标明每个数据系列的名称，并以文本形式显示数值。
 
-```js name=theme.js
-const probe = document.createElement('span')
-probe.style.cssText = 'position:absolute;visibility:hidden'
-root.append(probe)
+将图表容器作为第一个参数，测量用的元素便会继承容器的主题。可用半透明黑色的令牌测试，连续调用两次应得到相同的透明度。
 
-function resolve(token) {
+```js name=theme.js
+function resolveChartColor(root, token) {
+  const probe = document.createElement('span')
+  probe.style.cssText = 'position:absolute;visibility:hidden'
   probe.style.color = `var(${token})`
-  pixel.fillStyle = getComputedStyle(probe).color
+  root.append(probe)
+  const color = getComputedStyle(probe).color
+  probe.remove()
+
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1
+  const pixel = canvas.getContext('2d')
+  if (!pixel) throw new Error('Canvas 2D context unavailable')
+  pixel.fillStyle = color
   pixel.fillRect(0, 0, 1, 1)
   const [r, g, b, a] = pixel.getImageData(0, 0, 1, 1).data
   return `rgba(${r}, ${g}, ${b}, ${a / 255})`

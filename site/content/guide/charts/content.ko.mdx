@@ -82,14 +82,22 @@ Master UI는 차트를 직접 그립니다. [차트](/components/chart) 컴포�
 
 SVG로 그리는 엔진은 `fill`과 `stroke`에 테마 토큰을 그대로 사용할 수 있습니다. 캔버스로 그리는 엔진은 사용자 지정 속성을 직접 읽을 수 없고, 토큰 값은 `light-dark()`로 정의됩니다. 따라서 차트가 배치된 위치에서 각 색상 값을 계산합니다. 차트의 루트 요소 안에 숨겨진 테스트 요소를 두고 색상으로 토큰을 적용한 다음, 그 색으로 픽셀 하나를 칠해 색상 값을 `rgba()`로 얻습니다. 색상 모드나 테마가 바뀌면 값을 다시 계산합니다. 차트에는 눈금을 하나만 사용하고, 카테고리 순서를 고정하며, 범례에 모든 계열의 이름을 표시하고, 수치는 텍스트로 제공합니다.
 
-```js name=theme.js
-const probe = document.createElement('span')
-probe.style.cssText = 'position:absolute;visibility:hidden'
-root.append(probe)
+첫 번째 인수로 차트 컨테이너를 전달하면 색을 측정하는 요소도 해당 테마를 상속합니다. 반투명 검은색 토큰으로 연이어 두 번 호출했을 때 알파 값이 같아야 합니다.
 
-function resolve(token) {
+```js name=theme.js
+function resolveChartColor(root, token) {
+  const probe = document.createElement('span')
+  probe.style.cssText = 'position:absolute;visibility:hidden'
   probe.style.color = `var(${token})`
-  pixel.fillStyle = getComputedStyle(probe).color
+  root.append(probe)
+  const color = getComputedStyle(probe).color
+  probe.remove()
+
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1
+  const pixel = canvas.getContext('2d')
+  if (!pixel) throw new Error('Canvas 2D context unavailable')
+  pixel.fillStyle = color
   pixel.fillRect(0, 0, 1, 1)
   const [r, g, b, a] = pixel.getImageData(0, 0, 1, 1).data
   return `rgba(${r}, ${g}, ${b}, ${a / 255})`
