@@ -2,7 +2,7 @@ import define from '@master/internal-site/utils/metadata'
 
 export default define({
   title: 'File upload',
-  description: 'Choosing files, then each one in a list with its progress, its failure and what to do next.',
+  description: 'Build a file upload list with a dropzone, per-file progress, cancellation and retry. Try the simulated upload before copying the HTML.',
   category: 'Application blocks',
   order: 11,
   fileURL: import.meta.url
