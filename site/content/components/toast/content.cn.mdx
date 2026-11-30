@@ -31,6 +31,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - 在脚本中，向该区域追加一个新的 `<dialog open class="toast">`，或为区域内已有的轻提示设置 `open`。两种方式都由 `@starting-style` 定义轻提示入场时的起始帧。不要调用 `show()`：它会把焦点移入轻提示，打断用户正在进行的操作。
 - 用 `<form method="dialog">` 包裹按钮，或为按钮设置 `commandfor` 和 `command="close"`，都能关闭轻提示。`display` 通过 `allow-discrete` 进行过渡，因此退场动画会在轻提示释放布局空间前播放完毕。
 - 离开后的轻提示仍留在文档中。如果页面为每条消息追加一个新的轻提示，`toast` [行为脚本](/guide/behaviors)会在它到期，或被关闭并退场后将其移除：`toast(region)`。`attach()` 不包含它，因为重复打开同一个轻提示的页面需要保留它。
+- 同一个行为脚本还会转交误发给轻提示的关闭请求。轻提示是打开的对话框，而浏览器会把 <kbd class="kbd">Esc</kbd> 发给最后打开的那一个：模态[对话框](/components/dialog)打开期间显示的轻提示位于它的上方，却不对按键作出任何响应，于是这个按键不再关闭对话框。绑定 `toast(region)` 后，按键会交给对话框中打开的弹出层，或交给对话框本身；原先拦下按键的轻提示可能随之离开。自行移除轻提示的所有者可传入 `toast(region, { remove: false })`，只保留这一项功能。没有这个行为脚本时，追加在已打开的模态对话框上方的轻提示会拦下下一次 <kbd class="kbd">Esc</kbd>。
 
 ## 定时关闭 \{#timed\}
 
@@ -244,6 +245,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 `toast` 组件维护一个队列。`toast()` 函数可在任意位置调用，轻提示区域只渲染一次，用于显示队列中的消息。使用 `npx master-ui add toast` 将组件复制到项目中。有关这些组件的实现和用法，请参阅 [React、Svelte 和 Vue](/guide/frameworks)。
 
+- 轻提示区域以 `remove: false` 绑定 `toast` 行为脚本：组件自行把轻提示从列表中移除，行为脚本则把 <kbd class="kbd">Esc</kbd> 转交给被轻提示盖住的模态对话框。
 - `toast(message)` 显示一条轻提示并返回一个句柄。`update(message)` 在同一条轻提示中显示其他内容，不会再次入场，并重新开始计时；`dismiss()` 让它像点击自身按钮一样离开。消息包含 `title`、`description`、`status`、以毫秒为单位的 `duration`（`false` 表示一直保留）和 `action`；传入字符串时，作为 `description`。
 - `status: 'pending'` 显示加载指示器并设置 `aria-busy`，轻提示会一直保留，直到被更新。
 - `action: { label, onClick }` 定义轻提示在关闭按钮之外可提供的一个操作按钮。它先运行 `onClick`，然后关闭轻提示，除非处理函数调用了 `event.preventDefault()`。

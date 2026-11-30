@@ -1,0 +1,122 @@
+---
+title: "作用範圍"
+description: "頁面中的一個區域，為其中的內容重新調整主題的 token。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+作用範圍是頁面中擁有自己 token 的區域：線條對比更高的區段、以 1px 線條勾勒的結帳區、陰影較柔和的面板。`scope` 類別不繪製任何東西，也不佔空間。它讓主題在該元素上重新計算由其他 token 組成的 token，因此其中的每個元件都會以該區域設定的線條、陰影色與輪廓寬度繪製。
+
+<ComponentPreview name="default" height={168} narrowHeight={264} title="作用範圍" html={`<div class="flex flex-wrap justify-center gap-md">
+  <div class="card w(220)">
+    <div class="card-header">
+      <h3 class="card-title">Outside</h3>
+      <p class="card-description">The theme's own line and shade.</p>
+    </div>
+  </div>
+  <div class="scope" style="--color-line-contour: var(--color-line-mark); --contour-width: 1px; --color-highlight: transparent; --color-shade-1: transparent; --color-shade-2: transparent; --color-shade-3: transparent; --color-shade-4: transparent; --color-shade-5: transparent">
+    <div class="card w(220)">
+      <div class="card-header">
+        <h3 class="card-title">Inside a scope</h3>
+        <p class="card-description">A ruled line and no shade.</p>
+      </div>
+    </div>
+  </div>
+</div>`} />
+
+## 哪些會跟著區域改變，哪些需要作用範圍 \{#made-of\}
+
+Token 是自訂屬性，因此在元素上設定 token，就會把它傳給其中的所有內容。直接讀取該 token 的元件會立即跟著改變：圓角半徑、文字色、表面，以及提示訊息的輪廓。
+
+由其他 token 組成的 token 則不會。`--shadow-flat` 是 `0 0 0 var(--contour-width) var(--color-line-contour)`，而自訂屬性會在宣告它的地方完成代換。主題在根元素宣告它，因此它在頁面各處都帶著根元素的線條與寬度。卡片透過這個陰影繪製輪廓，所以區域設定 `--color-line-contour` 後，卡片仍維持原樣，也不會出現任何錯誤提示。
+
+下方每個區域都設定了 `--color-line-contour` 和 `--contour-width`。沒有 `scope` 時，提示訊息會跟著改變，因為它直接讀取線條；包住它的卡片則不會。加上 `scope` 後，兩者都會跟著改變。
+
+<ComponentPreview name="made-of" height={200} narrowHeight={440} title="為區域設定的線條" background="plain" bodyClass="p-lg" html={`<div class="flex flex-wrap justify-center gap-md">
+  <div class="flex flex-col gap-xs w(200)">
+    <span class="text-xs fg-text-muted">The theme</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, without scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="scope flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, with scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+</div>`} />
+
+作用範圍會重新計算的 token 包括主題的陰影（`--shadow-pressed` 至 `--shadow-overlay`、墨色陰影和 `--shadow-tip`）、別名 `--color-line-subtle`、`--color-line-control` 和 `--color-texture`，以及 `--color-surface-tip`。區域要為它們設定的，則是各線條、`--color-highlight`、`--color-lip`、五個陰影色、墨色表面的亮線與細線、反相表面，以及 `--contour-width`。
+
+## 設定 token \{#set\}
+
+將類別加在設定 token 的元素上，或加在其中的任何元素上。宣告可以寫在你自己的規則中，也可以寫在元素的 `style` 中：
+
+```css name=app.css
+.checkout {
+  --color-line-contour: var(--color-line-mark);
+  --contour-width: 1px;
+  --radius-control: .25rem;
+}
+```
+
+```html name=checkout.html
+<section class="checkout scope">
+  <div class="card">…</div>
+</section>
+```
+
+`--radius-control` 不需要 `scope` 就能傳到按鈕；兩個線條 token 則需要。位於另一個作用範圍內的作用範圍會再計算一次這些 token，依據是內層區域設定的值，以及它從外層區域繼承的值。
+
+若規則為不是作用範圍的區域設定了其中一個 token，`npx master-ui check` 會將它回報為 `unscoped-token`。
+
+## 深色區域不需要作用範圍 \{#dark\}
+
+主題以 `light-dark()` 撰寫所有在兩種配色方案之間不同的色彩，而這個函式由使用它的元素解析。在區域上設定 `color-scheme`，其中的每個元件都會採用另一種配色方案，陰影也不例外：
+
+<ComponentPreview name="dark" height={184} title="淺色頁面中的深色區域" bodyClass="p-lg" html={`<div class="sheet flex flex-col gap-sm p-md max-w(360) w-full" style="color-scheme: dark">
+  <p class="m(0)">This panel is in the dark scheme, whatever the page is in.</p>
+  <div class="flex flex-wrap gap-sm">
+    <button type="button" class="btn btn-primary">Deploy</button>
+    <button type="button" class="btn">Cancel</button>
+  </div>
+</div>`} />
+
+## 在自己的主題中 \{#themes\}
+
+這份 token 清單來自主題的 `--scope` mixin，由這個類別套用。預設主題和 [Paper](/guide/theming#paper) 各有一份。主題若宣告自己的陰影，或以其他 token 組成 token，就要重新定義這個 mixin，並納入每一個這樣的 token，否則預設主題的值會在作用範圍內重新出現：
+
+```css name=theme.css
+@theme {
+  --shadow-flat: 0 0 0 var(--contour-width) var(--color-line-strong);
+}
+
+@mixin --scope {
+  --shadow-flat: 0 0 0 var(--contour-width) var(--color-line-strong);
+  /* …and every other token of the default mixin, as this theme draws it */
+}
+```
+
+請從已安裝的 `@master/ui/theme.css` 複製這個 mixin，再修改主題有所變更的值。只讀取預設集色盤的 token（例如 `--color-brand`）不在其中：在根元素設定的品牌色，在作用範圍內仍然有效。
+
+## 類別 \{#classes\}
+
+<ContractTable name="scope" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['surface', 'card', 'category']} />
+
+## 原始碼 \{#source\}
+
+<ComponentSource name="scope" />

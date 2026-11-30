@@ -81,6 +81,16 @@ A token is a custom property, so it also cascades. Set one on an element to retu
 
 The button reads `--radius-control` through its own `--btn-radius` property. Setting `--btn-radius` only on the checkout container would not have this effect, because each button declares that property on itself. Use the theme token for the region, or set a [component property](/guide/customization#property) directly on the buttons. The inline declaration can also live in a project class applied to that container.
 
+A token that is made of other tokens does not follow a region by itself. The theme's shadows are declared at the root, where they took the root's line, shade and contour width, so a region that sets `--color-line-contour` leaves every contour drawn through a shadow as it was. Add the [`scope`](/components/scope) class to the region and the theme works those tokens out again there:
+
+```html name=checkout.html
+<section class="scope" style="--color-line-contour: var(--color-line-mark); --contour-width: 1px">
+  <div class="card">…</div>
+</section>
+```
+
+A dark region in a light page needs neither: set `color-scheme: dark` on it, and each `light-dark()` color is resolved by the element that uses it.
+
 ### Keep circular corners \{#circular-corners\}
 
 The default theme uses continuous corners where supported. To keep circular corners everywhere, set both corner properties:
@@ -101,7 +111,7 @@ Use this checklist when building a theme. [Default theme](/guide/theme) explains
 | Decision | Tokens |
 | --- | --- |
 | The tone of each surface | `--color-surface-base`, `-tray`, `-raised`, `-raised-low`, `-inset`, `-inset-hover`, `-floating`, `-chip`, `-inverse`, `-scrim` |
-| How firm each line is | `--color-line-hair`, `-contour`, `-divider`, `-strong`, `-mark` |
+| How firm each line is, and how wide a contour | `--color-line-hair`, `-contour`, `-divider`, `-strong`, `-mark`, `--contour-width` |
 | The inks | `--color-text-strong`, `-body`, `-muted`, `-disabled`, `-inverse`, `--color-focus`, `--color-focus-halo` |
 | Where the light falls | `--color-highlight`, `--color-lip`, `--color-shade-1` to `-5` |
 | Depth | `--shadow-pressed`, `-flat`, `-raised`, `-raised-hover`, `-lifted`, `-floating`, `-overlay` |
@@ -111,7 +121,7 @@ Use this checklist when building a theme. [Default theme](/guide/theme) explains
 | Pictures and supplied colors | `--color-line-image`, `-image-strong`, `--color-line-on-color`, `--color-highlight-on-color`, `--color-on-image`, `-on-image-shade`, `--color-mark`, `-mark-underline`, `--color-sheen` |
 | Shape | `--radius-chip`, `-control-sm`, `-control`, `-control-lg`, `-surface`, `--corner-shape`, `--corner-scale` |
 | Travel and time | `--lift`, `--duration-press`, `-quick`, `-base`, `--easing-glide` |
-| Type | `--font-weight-control`, and the preset's `--font-sans` and `--font-mono` |
+| Type | `--font-weight-control`, `--font-weight-title`, the `--font-size-*` steps, and the preset's `--font-sans` and `--font-mono` |
 
 A package test rejects color literals in component stylesheets, keeping their colors under the theme's control. Use the installed `@master/ui/theme.css` as the source when checking the full set of tokens and recipes.
 
@@ -169,6 +179,7 @@ A few materials are more than one value: a face with its fall of light, a contro
 | `--focus-ring` | Keyboard focus | Unchanged |
 | `--on-ink` | What an ink surface tells the inline chips, badges and marks it holds | Unchanged |
 | `--anchored`, `--pop` | Where a popover stands, and how it enters and leaves | Unchanged |
+| `--scope` | The tokens a [scope](/components/scope) works out again inside a region: the shadows and the aliases made of other tokens | Redefined: its own shadows, and the faces it makes of one tone |
 
 A category's four roles are tokens too, `--color-category-<name>-surface`, `-text`, `-line` and `-mark`, so a theme retunes a palette as it retunes any color, and keeps the contrast the [default theme](/guide/theme#category) holds: its text 4.5:1 and its mark 3:1 on its surface and on the faces it stands on. In `packages/ui`, `scripts/category.ts` writes the default ones from the preset's palettes.
 
@@ -195,6 +206,7 @@ For a page without a bundler, serve that compiled file from your static assets; 
 - **A theme never selects a component.** It sets tokens and defines mixins. A rule such as `.btn { … }` in a theme is a component override; see [customization](/guide/customization) for where that belongs.
 - **Keep the pairs.** A surface and the ink on it, a line and the surface under it, are chosen together. Check body text on every surface for contrast, in both color schemes.
 - **Keep the edges findable.** If a theme removes light and shade, its lines carry more of the boundary. Paper uses firmer line tokens, tuned separately for each role and color scheme.
+- **A theme with shadows of its own writes `--scope` again.** The mixin lists every token made of other tokens, as the theme draws it. Leave one out and the default's value comes back inside a [scope](/components/scope#themes).
 - **A shadow token that draws nothing is `0 0 0 0 transparent`, not `none`.** Components compose shadows in lists, and `none` is not valid inside one.
 - **Answer a request for more contrast.** The theme firms its lines and its two quiet inks under `prefers-contrast: more`; a theme that sets its own lines writes that block too, as Paper does. Preserve the components' forced-color and reduced-motion behavior when changing recipes.
 

@@ -16,6 +16,7 @@ export const components = [
   { slug: 'ticket', name: 'Ticket', category: 'Materials', description: 'A sheet with a tear line: a pass, a coupon, a receipt and its stub.' },
   { slug: 'pile', name: 'Pile', category: 'Materials', description: 'Several things shown as one, with the edges of the others under it.' },
   { slug: 'category', name: 'Category', category: 'Materials', description: 'Named colors that tell which category a piece of data belongs to.' },
+  { slug: 'scope', name: 'Scope', category: 'Materials', description: 'A region of the page that retunes the theme\'s tokens for what it holds.' },
   { slug: 'divider', name: 'Divider', category: 'Materials', description: 'One hairline between sections, with an optional label.' },
   { slug: 'texture', name: 'Texture', category: 'Materials', description: 'Dots, a grid, stripes, a crosshatch and a checker, drawn across the face of a surface.' },
   { slug: 'arrangements', name: 'Arrangements', category: 'Layouts', description: 'Stack, cluster, split and center: the four moves most layouts are made of.' },

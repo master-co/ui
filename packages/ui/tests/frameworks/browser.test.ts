@@ -1556,3 +1556,37 @@ test('a toast keeps its dismiss button beside its action, and the last of them 8
     }
   } finally { await page.close() }
 })
+
+test('a scope works the theme\'s shadows out again from the tokens a region sets', async () => {
+  const page = await browser.newPage()
+  try {
+    const markup = `<div class="card card-flat" id="root"></div>
+<div style="--color-line-contour: rgb(255 0 0); --contour-width: 1px"><div class="card card-flat" id="plain"></div></div>
+<div class="scope" style="--color-line-contour: rgb(255 0 0); --contour-width: 1px">
+  <div class="card card-flat" id="scoped"></div>
+  <div class="scope" style="--color-line-contour: rgb(0 0 255)"><div class="card card-flat" id="nested"></div></div>
+</div>
+<div class="scope" style="--color-surface-raised: rgb(0 128 0)"><div class="card" id="face"></div></div>`
+    const shadow = (id: string) => page.locator(`#${id}`).evaluate(element => getComputedStyle(element).boxShadow)
+    for (const sheet of ['standalone.css', 'themes/paper.css']) {
+      await page.setContent(markup)
+      await page.addStyleTag({ content: await readFile(new URL(`../../dist/${sheet}`, import.meta.url), 'utf8') })
+      const root = await shadow('root')
+      // The premise: without a scope the shadow was worked out at the root, and the region's line never reaches it.
+      assert.equal(await shadow('plain'), root, sheet)
+      assert.match(root, /0\.5px/, sheet)
+      const scoped = await shadow('scoped')
+      assert.match(scoped, /rgb\(255, 0, 0\)/, `${sheet}: ${scoped}`)
+      assert.match(scoped, / 1px/, `${sheet}: ${scoped}`)
+      assert.doesNotMatch(scoped, /0\.5px/, `${sheet}: ${scoped}`)
+      // A scope inside another works them out once more, and keeps what the outer one set and it did not.
+      const nested = await shadow('nested')
+      assert.match(nested, /rgb\(0, 0, 255\)/, `${sheet}: ${nested}`)
+      assert.match(nested, / 1px/, `${sheet}: ${nested}`)
+      // Paper's raised face is one tone, its low end made of its high end: a region that sets one sets the face.
+      const face = await page.locator('#face').evaluate(element => getComputedStyle(element).backgroundImage)
+      if (sheet === 'themes/paper.css') assert.equal(face.replaceAll('rgb(0, 128, 0)', '').includes('rgb'), false, `${sheet}: ${face}`)
+      else assert.match(face, /rgb\(0, 128, 0\)/, `${sheet}: ${face}`)
+    }
+  } finally { await page.close() }
+})

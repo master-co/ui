@@ -5,7 +5,7 @@ A change belongs on the lowest step that can express it. Each step up costs more
 | Step | Do this | For | Still follows upstream |
 | --- | --- | --- | --- |
 | 1. Utility | Add a utility to the element: `class="btn w-full"` | One instance | Everything |
-| 2. Token | Override a theme token in `@theme`, or on an element for its subtree | Brand color, radius, density, focus, travel, a tone of a surface, the type sizes, the face of figures | Everything |
+| 2. Token | Override a theme token in `@theme`, or on an element for its subtree; add the `scope` class to that element when the token is one the theme's shadows are made of (a line, a shade, `--contour-width`) | Brand color, radius, density, focus, travel, a tone of a surface, the type sizes, the face of figures | Everything |
 | 3. Property | Set a public custom property of the component on the element that has the class: a class of the project's own beside it (`class="btn compact-control"`), or a scoped rule that sets only public properties, `.toolbar .btn { --btn-height: 2rem }` | One component's size or spacing, everywhere or in a scope | Everything |
 | 4. Theme | Write a theme file: tokens, and a mixin where a recipe needs it | Another material: flat, bordered, tinted | Every component |
 | 5. Own | `npx master-ui own <name>`: the stylesheet, the contract and the behavior are copied into `ui/` and the import points at the copy | Structure, parts, states, behavior | The other components; this one on request |
@@ -78,4 +78,4 @@ npx master-ui own menu  # copies ui/menu.css, ui/menu.json and its behavior; rep
 - A new class that restyles a library component from outside (`.my-btn.btn { … }` with material declarations). A project modifier may set public properties and layout; a new material is a new component or an owned one.
 - A box painted by hand with the theme's surface tokens and an edge or a corner of its own: a sheet, a tray or a well that has lost its contract. Use the component, or write one with a contract.
 
-`npx master-ui check` reports the first three as `material-override`: a warning, and an error with `--strict`. It reports the last as `hand-made-material`, a warning. A rule may still set a component's public properties, tokens and where it stands: margin, position, size, the grid or flex it sits in.
+`npx master-ui check` reports the first three as `material-override`: a warning, and an error with `--strict`. It reports the last as `hand-made-material`, a warning. Two more warnings are about tokens set for a region: `unscoped-token`, when a rule sets a token the theme's shadows are made of (a line, a shade, `--contour-width`) on an element that is no `scope`, and `half-pair`, when it sets the first tone of a face the theme draws from two, such as `--color-surface-raised` without `--color-surface-raised-low`. A rule may still set a component's public properties, tokens and where it stands: margin, position, size, the grid or flex it sits in.

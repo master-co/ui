@@ -30,6 +30,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - スクリプトから表示するには、表示領域に新しい `<dialog open class="toast">` を追加するか、表示領域内のトーストに `open` を設定します。どちらの場合も、`@starting-style` が表示アニメーションの開始状態を指定します。`show()` は呼び出さないでください。フォーカスがトースト内に移り、読者が行っていた作業から離れてしまいます。
 - ボタンを `<form method="dialog">` で囲むか、ボタンに `commandfor` と `command="close"` を指定すると、トーストを閉じられます。`display` は `allow-discrete` で遷移するため、終了アニメーションが完了してからトーストの占有スペースがなくなります。
 - 消えたトーストはドキュメントに残ります。メッセージごとにトーストを追加するページでは、`toast` の[ビヘイビア](/guide/behaviors)が、時間切れになったトーストと、閉じられて退場し終えたトーストを取り除きます（`toast(region)`）。同じトーストを開き直すページではトーストを残す必要があるため、`attach()` はこのビヘイビアを適用しません。
+- 同じビヘイビアは、トーストが誤って受け取った閉じる要求を引き渡します。トーストは開いているダイアログであり、ブラウザーは <kbd class="kbd">Esc</kbd> を最後に開いたものへ送ります。モーダル[ダイアログ](/components/dialog)が開いている間に表示したトーストは、そのダイアログの上に重なり、キーに何も応答しないため、このキーでダイアログを閉じられなくなります。`toast(region)` を適用すると、キーはダイアログ内で開いているポップオーバーか、ダイアログ自体に渡ります。キーを受け止めていたトーストは、それと同時に退場することがあります。トーストを自分で取り除く実装は `toast(region, { remove: false })` を渡し、この動作だけを残します。ビヘイビアがない場合、開いているモーダルダイアログの上に追加したトーストが、次の <kbd class="kbd">Esc</kbd> を受け止めてしまいます。
 
 ## 自動で閉じる \{#timed\}
 
@@ -243,6 +244,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 `toast` コンポーネントはトーストをキューで管理します。どこからでも呼び出せる `toast()` 関数と、一度だけレンダリングしてキュー内のトーストを表示する領域で構成されます。`npx master-ui add toast` でプロジェクトにコピーできます。コンポーネントの仕組みと使い方は [React、Svelte、Vue](/guide/frameworks) を参照してください。
 
+- 表示領域は `toast` ビヘイビアを `remove: false` で適用します。コンポーネントはトーストを自身のリストから自分で取り除き、ビヘイビアは、トーストが重なって表示されたモーダルダイアログへ <kbd class="kbd">Esc</kbd> を引き渡します。
 - `toast(message)` はトーストを表示し、ハンドルを返します。`update(message)` は、もう一度表示アニメーションを行わずに同じトーストで別の内容を伝え、時間の計測をやり直します。`dismiss()` は、トースト自体のボタンと同じようにトーストを閉じます。メッセージは `title`、`description`、`status`、ミリ秒単位の `duration`（`false` でトーストを閉じずに残します）、`action` を持ちます。文字列を渡した場合は `description` になります。
 - `status: 'pending'` はスピナーを表示して `aria-busy` を設定し、更新されるまでトーストを残します。
 - `action: { label, onClick }` で、トーストにアクションボタンを 1 つ追加できます。`onClick` を実行した後にトーストを閉じます。ただし、ハンドラーが `event.preventDefault()` を呼び出した場合は閉じません。

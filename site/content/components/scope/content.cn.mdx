@@ -1,0 +1,122 @@
+---
+title: "作用域"
+description: "页面中的一个区域，为其中的内容重新调整主题令牌。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+作用域是页面中拥有自己令牌的一个区域，例如线条更醒目的区段、用一像素线条勾勒的结账区，或阴影更柔和的面板。`scope` 类不绘制任何内容，也不占用空间。它让主题在该元素上重新计算由其他令牌组成的令牌，因此其中的每个组件都按该区域设置的线条、阴影色和轮廓宽度绘制。
+
+<ComponentPreview name="default" height={168} narrowHeight={264} title="作用域" html={`<div class="flex flex-wrap justify-center gap-md">
+  <div class="card w(220)">
+    <div class="card-header">
+      <h3 class="card-title">Outside</h3>
+      <p class="card-description">The theme's own line and shade.</p>
+    </div>
+  </div>
+  <div class="scope" style="--color-line-contour: var(--color-line-mark); --contour-width: 1px; --color-highlight: transparent; --color-shade-1: transparent; --color-shade-2: transparent; --color-shade-3: transparent; --color-shade-4: transparent; --color-shade-5: transparent">
+    <div class="card w(220)">
+      <div class="card-header">
+        <h3 class="card-title">Inside a scope</h3>
+        <p class="card-description">A ruled line and no shade.</p>
+      </div>
+    </div>
+  </div>
+</div>`} />
+
+## 哪些令牌随区域变化，哪些需要作用域 \{#made-of\}
+
+令牌是自定义属性，因此在元素上设置令牌，其内部的所有内容都会继承它。直接读取该令牌的组件会立即随之变化，例如圆角半径、墨色、表面，或行内提示的轮廓。
+
+由其他令牌组成的令牌则不会。`--shadow-flat` 的值是 `0 0 0 var(--contour-width) var(--color-line-contour)`，而自定义属性在声明它的地方完成替换。主题在根元素上声明它，因此它在页面各处都保持根元素的线条和宽度。卡片通过这个阴影绘制轮廓，所以区域设置 `--color-line-contour` 后，卡片仍保持原样，也不会有任何错误提示。
+
+下面的区域各自设置了 `--color-line-contour` 和 `--contour-width`。没有 `scope` 时，行内提示直接读取线条令牌，会随之变化，包住它的卡片则不会。加上 `scope` 后，两者都会变化。
+
+<ComponentPreview name="made-of" height={200} narrowHeight={440} title="为区域设置的线条" background="plain" bodyClass="p-lg" html={`<div class="flex flex-wrap justify-center gap-md">
+  <div class="flex flex-col gap-xs w(200)">
+    <span class="text-xs fg-text-muted">The theme</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, without scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="scope flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, with scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+</div>`} />
+
+作用域重新计算的令牌包括主题的阴影（`--shadow-pressed` 至 `--shadow-overlay`、墨色阴影和 `--shadow-tip`）、别名 `--color-line-subtle`、`--color-line-control` 和 `--color-texture`，以及 `--color-surface-tip`。区域为它们设置的则是线条、`--color-highlight`、`--color-lip`、五级阴影色、墨色表面的高光和边线、反色表面以及 `--contour-width`。
+
+## 设置令牌 \{#set\}
+
+把这个类加在设置令牌的元素上，或加在其内部的任意元素上。声明可以写在自己的规则中，也可以写在元素的 `style` 中：
+
+```css name=app.css
+.checkout {
+  --color-line-contour: var(--color-line-mark);
+  --contour-width: 1px;
+  --radius-control: .25rem;
+}
+```
+
+```html name=checkout.html
+<section class="checkout scope">
+  <div class="card">…</div>
+</section>
+```
+
+即使没有 `scope`，`--radius-control` 也能传到按钮；两个线条令牌则需要它。嵌套在另一个作用域内的作用域会再计算一次这些令牌，依据是内层区域设置的值和它从外层区域继承的值。
+
+如果某条规则为不是作用域的区域设置了这些令牌之一，`npx master-ui check` 会将其报告为 `unscoped-token`。
+
+## 深色区域无需作用域 \{#dark\}
+
+主题用 `light-dark()` 编写所有随配色方案变化的颜色，这个函数由使用该颜色的元素解析。在区域上设置 `color-scheme`，其中的每个组件都会采用另一种配色方案，阴影也不例外：
+
+<ComponentPreview name="dark" height={184} title="浅色页面中的深色区域" bodyClass="p-lg" html={`<div class="sheet flex flex-col gap-sm p-md max-w(360) w-full" style="color-scheme: dark">
+  <p class="m(0)">This panel is in the dark scheme, whatever the page is in.</p>
+  <div class="flex flex-wrap gap-sm">
+    <button type="button" class="btn btn-primary">Deploy</button>
+    <button type="button" class="btn">Cancel</button>
+  </div>
+</div>`} />
+
+## 在自己的主题中 \{#themes\}
+
+这份令牌列表来自主题的 `--scope` 混入，由该类应用。默认主题和 [Paper](/guide/theming#paper) 各有一个。如果主题声明了自己的阴影，或用其他令牌组成令牌，就要重新定义这个混入，并在其中列出所有这类令牌，否则作用域内会恢复为默认主题的值：
+
+```css name=theme.css
+@theme {
+  --shadow-flat: 0 0 0 var(--contour-width) var(--color-line-strong);
+}
+
+@mixin --scope {
+  --shadow-flat: 0 0 0 var(--contour-width) var(--color-line-strong);
+  /* …and every other token of the default mixin, as this theme draws it */
+}
+```
+
+从已安装的 `@master/ui/theme.css` 中复制这个混入，再修改主题改动的值。只读取预设色板的令牌（例如 `--color-brand`）不在其中：在根元素上设置的品牌色在作用域内依然有效。
+
+## 类名 \{#classes\}
+
+<ContractTable name="scope" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['surface', 'card', 'category']} />
+
+## 源码 \{#source\}
+
+<ComponentSource name="scope" />

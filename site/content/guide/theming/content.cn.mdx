@@ -86,6 +86,16 @@ Moonstone 和 Obsidian 的材质选择见[设计](/guide/design)。[默认主题
 
 按钮通过自身的 `--btn-radius` 属性读取 `--radius-control`。仅在结账容器上设置 `--btn-radius` 时，每个按钮仍使用自己声明的属性值。可以为该区域设置主题令牌，也可以直接在按钮上设置[组件属性](/guide/customization#property)。也可以将行内声明移入项目的类中，再将该类应用于容器。
 
+由其他令牌组成的令牌不会自行随区域变化。主题的阴影在根元素上声明，在那里取得了根元素的线条、阴影色和轮廓宽度，因此区域设置 `--color-line-contour` 后，所有通过阴影绘制的轮廓都保持原样。为该区域添加 [`scope`](/components/scope) 类，主题就会在那里重新计算这些令牌：
+
+```html name=checkout.html
+<section class="scope" style="--color-line-contour: var(--color-line-mark); --contour-width: 1px">
+  <div class="card">…</div>
+</section>
+```
+
+浅色页面中的深色区域两者都不需要：在它上面设置 `color-scheme: dark`，每个 `light-dark()` 颜色都由使用它的元素解析。
+
 ### 保留圆弧圆角 \{#circular-corners\}
 
 浏览器支持时，默认主题使用连续曲率圆角。要让整个界面都使用圆弧圆角，请同时设置这两个圆角属性：
@@ -106,7 +116,7 @@ Moonstone 和 Obsidian 的材质选择见[设计](/guide/design)。[默认主题
 | 设置项 | 令牌 |
 | --- | --- |
 | 各表面的色调 | `--color-surface-base`, `-tray`, `-raised`, `-raised-low`, `-inset`, `-inset-hover`, `-floating`, `-chip`, `-inverse`, `-scrim` |
-| 各线条的清晰度 | `--color-line-hair`, `-contour`, `-divider`, `-strong`, `-mark` |
+| 各线条的清晰度，以及轮廓的宽度 | `--color-line-hair`, `-contour`, `-divider`, `-strong`, `-mark`, `--contour-width` |
 | 墨色 | `--color-text-strong`, `-body`, `-muted`, `-disabled`, `-inverse`, `--color-focus`, `--color-focus-halo` |
 | 受光位置 | `--color-highlight`、`--color-lip`、`--color-shade-1` 至 `-5` |
 | 层次 | `--shadow-pressed`, `-flat`, `-raised`, `-raised-hover`, `-lifted`, `-floating`, `-overlay` |
@@ -116,7 +126,7 @@ Moonstone 和 Obsidian 的材质选择见[设计](/guide/design)。[默认主题
 | 图片与传入的颜色 | `--color-line-image`, `-image-strong`, `--color-line-on-color`, `--color-highlight-on-color`, `--color-on-image`, `-on-image-shade`, `--color-mark`, `-mark-underline`, `--color-sheen` |
 | 形状 | `--radius-chip`, `-control-sm`, `-control`, `-control-lg`, `-surface`, `--corner-shape`, `--corner-scale` |
 | 位移与时长 | `--lift`, `--duration-press`, `-quick`, `-base`, `--easing-glide` |
-| 字体排印 | `--font-weight-control`，以及预设的 `--font-sans` 和 `--font-mono` |
+| 字体排印 | `--font-weight-control`、`--font-weight-title`、`--font-size-*` 各级字号，以及预设的 `--font-sans` 和 `--font-mono` |
 
 如果组件样式表包含颜色字面值，包的测试就会失败，以确保组件颜色由主题控制。要查阅完整的令牌和配方，以已安装的 `@master/ui/theme.css` 为准。
 
@@ -174,6 +184,7 @@ cp node_modules/@master/ui/themes/paper.css themes/app.css
 | `--focus-ring` | 键盘焦点 | 保持不变 |
 | `--on-ink` | 墨色表面传给其中行内胶囊标签、徽标和文本高亮的样式信息 | 保持不变 |
 | `--anchored`, `--pop` | 弹出层的位置及其进出场效果 | 保持不变 |
+| `--scope` | [作用域](/components/scope)在区域内重新计算的令牌：阴影以及由其他令牌组成的别名 | 重新定义：使用自身的阴影，以及用单一色调绘制的表面 |
 
 分类的四个角色也是主题令牌：`--color-category-<name>-surface`、`-text`、`-line` 和 `-mark`。因此主题可以像调整任何颜色一样重新调整色板，同时保持[默认主题](/guide/theme#category)所保证的对比度：文字在自身底色及所在的各个表面上达到 4.5:1，标记达到 3:1。在 `packages/ui` 中，`scripts/category.ts` 根据预设的色板生成默认的分类令牌。
 
@@ -200,6 +211,7 @@ cp node_modules/@master/ui/themes/paper.css themes/app.css
 - **主题中禁止使用组件选择器。** 主题负责设置令牌和定义混入。主题中形如 `.btn { … }` 的规则属于组件样式覆盖，应该写在哪里可参阅[自定义](/guide/customization)。
 - **成对选取颜色。** 表面与其上的墨色要一起选定，线条与其下方的表面也一样。在浅色和深色模式下，检查正文在各个表面上的对比度。
 - **让边界清晰可辨。** 如果主题去掉了光影，边界就更依赖线条来界定。Paper 使用更醒目的线条令牌，并按用途和配色模式分别调整。
+- **自带阴影的主题要重新编写 `--scope`。** 该混入按主题的绘制方式列出每个由其他令牌组成的令牌。漏掉一个，[作用域](/components/scope#themes)内就会恢复为默认主题的值。
 - **用 `0 0 0 0 transparent` 表示不可见的阴影令牌，避免使用 `none`。** 组件通过列表组合多个阴影，`none` 在列表中是无效值。
 - **响应更高对比度的偏好。** 在 `prefers-contrast: more` 下，主题会增强线条和两种低强调度墨色的对比度。如果主题自行设置了线条，也要像 Paper 一样编写这个规则块。修改材质配方时，保留组件在强制颜色和减少动态效果模式下的行为。
 

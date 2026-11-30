@@ -85,6 +85,16 @@ Moonstone と Obsidian の質感の設計については、[デザイン](/guide
 
 ボタンは、自身の `--btn-radius` プロパティを通じて `--radius-control` を参照します。各ボタンがそのプロパティを自身で宣言しているため、購入手続きのコンテナーだけに `--btn-radius` を設定しても同じ効果は得られません。領域全体にはテーマトークンを使うか、各ボタンに[コンポーネントプロパティ](/guide/customization#property)を直接指定してください。このインライン宣言は、同じコンテナーに適用するプロジェクト独自のクラスにも記述できます。
 
+ほかのトークンから作られるトークンは、それだけでは領域に追従しません。テーマの影はルートで宣言され、そこでルートの線、陰影、輪郭の幅を取り込んでいます。そのため、領域に `--color-line-contour` を設定しても、影を通じて描かれる輪郭はすべて元のままです。領域に [`scope`](/components/scope) クラスを追加すると、テーマがその領域でこれらのトークンを計算し直します。
+
+```html name=checkout.html
+<section class="scope" style="--color-line-contour: var(--color-line-mark); --contour-width: 1px">
+  <div class="card">…</div>
+</section>
+```
+
+ライトのページ内にあるダークの領域には、どちらも必要ありません。その領域に `color-scheme: dark` を設定すれば、`light-dark()` の各色は、それを使う要素で解決されます。
+
 ### 円弧の角丸を使う \{#circular-corners\}
 
 既定のテーマは、ブラウザーが対応している場合に連続曲線の角を使います。どの環境でも円弧の角丸にするには、角丸に関する 2 つのプロパティを両方設定してください。
@@ -105,7 +115,7 @@ Moonstone と Obsidian の質感の設計については、[デザイン](/guide
 | 設定項目 | トークン |
 | --- | --- |
 | 各サーフェスの色調 | `--color-surface-base`, `-tray`, `-raised`, `-raised-low`, `-inset`, `-inset-hover`, `-floating`, `-chip`, `-inverse`, `-scrim` |
-| 各線の濃さ | `--color-line-hair`, `-contour`, `-divider`, `-strong`, `-mark` |
+| 各線の濃さと、輪郭の幅 | `--color-line-hair`, `-contour`, `-divider`, `-strong`, `-mark`, `--contour-width` |
 | インク色 | `--color-text-strong`, `-body`, `-muted`, `-disabled`, `-inverse`, `--color-focus`, `--color-focus-halo` |
 | 光と陰影 | `--color-highlight`、`--color-lip`、`--color-shade-1`〜`-5` |
 | 奥行き | `--shadow-pressed`, `-flat`, `-raised`, `-raised-hover`, `-lifted`, `-floating`, `-overlay` |
@@ -115,7 +125,7 @@ Moonstone と Obsidian の質感の設計については、[デザイン](/guide
 | 画像と指定色 | `--color-line-image`, `-image-strong`, `--color-line-on-color`, `--color-highlight-on-color`, `--color-on-image`, `-on-image-shade`, `--color-mark`, `-mark-underline`, `--color-sheen` |
 | 形状 | `--radius-chip`, `-control-sm`, `-control`, `-control-lg`, `-surface`, `--corner-shape`, `--corner-scale` |
 | 移動距離と所要時間 | `--lift`, `--duration-press`, `-quick`, `-base`, `--easing-glide` |
-| タイポグラフィ | `--font-weight-control` と、プリセットの `--font-sans` および `--font-mono` |
+| タイポグラフィ | `--font-weight-control`、`--font-weight-title`、`--font-size-*` の各段階と、プリセットの `--font-sans` および `--font-mono` |
 
 コンポーネントの色をテーマで一元管理できるよう、パッケージのテストではコンポーネントのスタイルシートに色のリテラル値があると失敗します。トークンとレシピの全体を確認するには、インストール済みの `@master/ui/theme.css` を参照してください。
 
@@ -173,6 +183,7 @@ cp node_modules/@master/ui/themes/paper.css themes/app.css
 | `--focus-ring` | キーボードフォーカス | 変更なし |
 | `--on-ink` | インク面から、その中のインラインチップ、バッジ、マークに渡す設定 | 変更なし |
 | `--anchored`, `--pop` | ポップオーバーの配置と表示・非表示時の遷移 | 変更なし |
+| `--scope` | [スコープ](/components/scope)が領域の中で計算し直すトークン。影と、ほかのトークンから作られるエイリアス | 独自の影と、単色で作る面に合わせて再定義 |
 
 カテゴリーの 4 つの役割 `--color-category-<name>-surface`、`-text`、`-line`、`-mark` もトークンです。そのため、テーマはほかの色と同じようにパレットを調整できます。その際は、カテゴリー自体のサーフェス上でも、そのカテゴリーを表示するほかのサーフェス上でも、[既定のテーマ](/guide/theme#category)と同じく、テキストは 4.5:1、マークは 3:1 のコントラストを維持します。`packages/ui` では、`scripts/category.ts` がプリセットのパレットから既定の値を書き出します。
 
@@ -199,6 +210,7 @@ cp node_modules/@master/ui/themes/paper.css themes/app.css
 - **テーマではコンポーネントをセレクターで指定しません。** テーマではトークンを設定し、ミックスインを定義します。テーマ内に記述した `.btn { … }` のようなルールは、コンポーネントの上書きにあたります。上書きの記述場所は[カスタマイズ](/guide/customization)を参照してください。
 - **色は組み合わせで決めます。** 面の色とその上の文字色、境界線の色とその下の面の色は、それぞれセットで選びます。ライトとダークの両方で、すべての面の上で本文のコントラストが十分か確認してください。
 - **輪郭を見分けられるようにします。** テーマで明暗による表現を省くと、輪郭の見分けやすさは境界線により大きく依存します。Paper では、境界線がよりはっきり見えるトークンを使い、用途と配色モードごとに調整しています。
+- **独自の影を持つテーマは、`--scope` を書き直します。** このミックスインには、ほかのトークンから作られるトークンをすべて、そのテーマが描画するとおりに列挙します。1 つでも省くと、[スコープ](/components/scope#themes)の中で既定のテーマの値に戻ります。
 - **影を描画しないシャドウトークンには、`none` の代わりに `0 0 0 0 transparent` を使います。** コンポーネントは複数の影をリストで合成します。リスト内の値として `none` は無効です。
 - **コントラストを高める設定に対応します。** テーマは `prefers-contrast: more` で、境界線と控えめな文字色 2 種類のコントラストを高めます。独自の境界線を設定するテーマでも、Paper と同様にこのブロックを記述してください。レシピを変更するときは、強制カラーや動きを抑える設定でのコンポーネントの動作を維持してください。
 

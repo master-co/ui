@@ -82,7 +82,7 @@ A page has no real size, so its cover is the kind that may be a **plan**: the wh
 | `cover-plan` | On a `cover-sheet`: a page drawn small, with finer bars, for a layout. |
 | `cover-sheet` | A raised face. `--r` sets its corner (default the surface corner). |
 | `cover-float` | A floating face: a menu, a popover, a dialog, a toast. |
-| `cover-flat`, `cover-chosen` | A flat face on one contour, and the chosen one on an ink contour. |
+| `cover-flat`, `cover-chosen`, `cover-ruled` | A flat face on one contour, the chosen one on an ink contour, and the one inside a scope that rules its contour at a whole pixel. |
 | `cover-tone`, `cover-skeleton` | A chip-toned face (an alert, inline code), and the same without a contour. |
 | `cover-well`, `cover-focus` | A field, a slot or a track; with `cover-focus`, the focused one. |
 | `cover-dashed` | A dropzone's dashed contour. |

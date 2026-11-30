@@ -1,0 +1,121 @@
+---
+title: "スコープ"
+description: "中に含まれる要素のためにテーマのトークンを調整し直す、ページ内の領域。"
+---
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+スコープは、独自のトークンを持つページ内の領域です。線をよりはっきりさせたセクション、1px の罫線で区切った購入手続き、影をやわらげたパネルなどがスコープにあたります。`scope` クラスは何も描画せず、スペースも占有しません。このクラスは、ほかのトークンから作られるトークンを、その要素の上でテーマに計算し直させます。そのため、中にあるすべてのコンポーネントは、領域が設定した線、陰影、輪郭の幅で描画されます。
+
+<ComponentPreview name="default" height={168} narrowHeight={264} title="スコープ" html={`<div class="flex flex-wrap justify-center gap-md">
+  <div class="card w(220)">
+    <div class="card-header">
+      <h3 class="card-title">Outside</h3>
+      <p class="card-description">The theme's own line and shade.</p>
+    </div>
+  </div>
+  <div class="scope" style="--color-line-contour: var(--color-line-mark); --contour-width: 1px; --color-highlight: transparent; --color-shade-1: transparent; --color-shade-2: transparent; --color-shade-3: transparent; --color-shade-4: transparent; --color-shade-5: transparent">
+    <div class="card w(220)">
+      <div class="card-header">
+        <h3 class="card-title">Inside a scope</h3>
+        <p class="card-description">A ruled line and no shade.</p>
+      </div>
+    </div>
+  </div>
+</div>`} />
+
+## 領域に追従するものと、スコープが必要なもの \{#made-of\}
+
+トークンはカスタムプロパティなので、要素にトークンを設定すると、その中にあるすべての要素に渡されます。トークンを直接読み取るコンポーネントには、すぐに反映されます。角丸半径、インク色、サーフェス、アラートの輪郭などです。
+
+ほかのトークンから作られるトークンには反映されません。`--shadow-flat` の値は `0 0 0 var(--contour-width) var(--color-line-contour)` で、カスタムプロパティは宣言された場所で置き換えられます。テーマはこのトークンをルートで宣言するため、ページのどこでもルートの線と幅を保持します。カードはこの影を通じて輪郭を描くので、領域に `--color-line-contour` を設定してもカードは元のままで、それを知らせるエラーも出ません。
+
+次の各領域は `--color-line-contour` と `--contour-width` を設定しています。`scope` がない場合、線を直接読み取るアラートには反映されますが、それを囲むカードには反映されません。`scope` がある場合は、両方に反映されます。
+
+<ComponentPreview name="made-of" height={200} narrowHeight={440} title="領域に設定した線" background="plain" bodyClass="p-lg" html={`<div class="flex flex-wrap justify-center gap-md">
+  <div class="flex flex-col gap-xs w(200)">
+    <span class="text-xs fg-text-muted">The theme</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, without scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="scope flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, with scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+</div>`} />
+
+スコープが計算し直すトークンは、テーマの影（`--shadow-pressed` から `--shadow-overlay` まで、インク面の影、`--shadow-tip`）、エイリアスの `--color-line-subtle`、`--color-line-control`、`--color-texture`、そして `--color-surface-tip` です。これらのために領域で設定するのは、線、`--color-highlight`、`--color-lip`、5 段階の陰影、インク面のハイライトと縁、反転サーフェス、`--contour-width` です。
+
+## トークンを設定する \{#set\}
+
+トークンを設定する要素か、その中にある任意の要素にクラスを付けます。宣言は、独自のルールにも、要素の `style` にも記述できます。
+
+```css name=app.css
+.checkout {
+  --color-line-contour: var(--color-line-mark);
+  --contour-width: 1px;
+  --radius-control: .25rem;
+}
+```
+
+```html name=checkout.html
+<section class="checkout scope">
+  <div class="card">…</div>
+</section>
+```
+
+`--radius-control` は `scope` がなくてもボタンに届きますが、線に関する 2 つのトークンには `scope` が必要です。スコープの中に別のスコープを置くと、内側の領域が設定した値と外側の領域から継承した値をもとに、トークンをもう一度計算し直します。
+
+`npx master-ui check` は、スコープではない領域にこれらのトークンのいずれかを設定するルールを `unscoped-token` として報告します。
+
+## ダークの領域にスコープは不要 \{#dark\}
+
+テーマは、スキームによって変わる色をすべて `light-dark()` で記述しており、この関数は色を使う要素で解決されます。領域に `color-scheme` を設定すると、中にあるすべてのコンポーネントが、影も含めてもう一方のスキームになります。
+
+<ComponentPreview name="dark" height={184} title="ライトのページ内にあるダークの領域" bodyClass="p-lg" html={`<div class="sheet flex flex-col gap-sm p-md max-w(360) w-full" style="color-scheme: dark">
+  <p class="m(0)">This panel is in the dark scheme, whatever the page is in.</p>
+  <div class="flex flex-wrap gap-sm">
+    <button type="button" class="btn btn-primary">Deploy</button>
+    <button type="button" class="btn">Cancel</button>
+  </div>
+</div>`} />
+
+## 独自のテーマでの扱い \{#themes\}
+
+トークンの一覧は、テーマの `--scope` ミックスインで決まります。クラスはこのミックスインを適用します。既定のテーマと [Paper](/guide/theming#paper) は、それぞれ自身の `--scope` を持っています。独自の影を宣言するテーマや、ほかのトークンからトークンを作るテーマでは、そうしたトークンをすべて含めてミックスインを再定義します。再定義しないと、スコープの中で既定のテーマの値に戻ります。
+
+```css name=theme.css
+@theme {
+  --shadow-flat: 0 0 0 var(--contour-width) var(--color-line-strong);
+}
+
+@mixin --scope {
+  --shadow-flat: 0 0 0 var(--contour-width) var(--color-line-strong);
+  /* …and every other token of the default mixin, as this theme draws it */
+}
+```
+
+インストール済みの `@master/ui/theme.css` からミックスインをコピーし、テーマで変更する値を書き換えてください。`--color-brand` のようにプリセットのパレットだけを読み取るトークンは、ミックスインに含まれません。ルートで設定したブランドカラーは、スコープの中でも設定されたままです。
+
+## クラス \{#classes\}
+
+<ContractTable name="scope" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['surface', 'card', 'category']} />
+
+## ソース \{#source\}
+
+<ComponentSource name="scope" />

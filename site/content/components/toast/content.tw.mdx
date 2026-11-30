@@ -31,6 +31,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - 在腳本中，在區域內附加新的 `<dialog open class="toast">`，或為區域內現有的通知設定 `open`。兩種做法都會透過 `@starting-style` 設定通知進場時的起始樣式。請勿呼叫 `show()`：它會把焦點移入通知，讓使用者離開正在進行的操作。
 - 將按鈕放在 `<form method="dialog">` 裡，或在按鈕上設定 `commandfor` 和 `command="close"`，都能關閉通知。`display` 透過 `allow-discrete` 進行轉場，讓退場動畫播完後，通知才停止占用空間。
 - 離開後的通知仍留在文件中。若頁面為每則訊息附加一個新通知，`toast` [行為](/guide/behaviors)會在通知到期，或被關閉並退場後將它移除：`toast(region)`。`attach()` 不會掛載它，因為重複開啟同一個通知的頁面需要把它留著。
+- 同一個行為還會把通知誤收到的關閉請求轉交出去。通知本身是開啟中的 dialog 元素，而瀏覽器會把 <kbd class="kbd">Esc</kbd> 送給最後開啟的那一個：在模態[對話框](/components/dialog)開啟時顯示的通知會疊在它上方，卻不對這個按鍵做任何回應，於是它再也無法關閉對話框。掛載 `toast(region)` 後，按鍵會交給對話框中開啟的彈出面板，或交給對話框本身；攔下按鍵的那則通知可能會隨之離開。自行移除通知的擁有者可傳入 `toast(region, { remove: false })`，只保留這項處理。沒有這個行為時，附加在已開啟的模態對話框上方的通知會攔下下一次 <kbd class="kbd">Esc</kbd>。
 
 ## 限時 \{#timed\}
 
@@ -244,6 +245,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 `toast` 元件以佇列管理通知。你可以從任何地方呼叫 `toast()` 函式，只需算繪一次通知區域，即可顯示佇列中的通知。使用 `npx master-ui add toast` 將元件複製到專案中，並參閱 [React、Svelte 和 Vue](/guide/frameworks) 瞭解元件的建構方式和用法。
 
+- 通知區域會以 `remove: false` 掛載 `toast` 行為：元件會自行把通知從清單中移除，行為則把 <kbd class="kbd">Esc</kbd> 轉交給通知疊在其上的模態對話框。
 - `toast(message)` 會顯示一則通知並傳回一個控制代碼。`update(message)` 會在同一則通知中顯示其他內容，不會再次進場，並重新開始計時；`dismiss()` 會讓通知像按下它自己的關閉按鈕一樣離開。訊息包含 `title`、`description`、`status`、以毫秒為單位的 `duration`（設為 `false` 會讓通知保留）以及 `action`；傳入字串時視為 description。
 - `status: 'pending'` 會顯示旋轉指示器並設定 `aria-busy`，通知會保留到被更新為止。
 - `action: { label, onClick }` 定義通知可在關閉按鈕之外提供的單一操作按鈕。它會執行 `onClick`，接著關閉通知，除非處理函式呼叫了 `event.preventDefault()`。

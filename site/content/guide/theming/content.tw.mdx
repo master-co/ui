@@ -86,6 +86,16 @@ Token 是自訂屬性，也會參與 CSS 串接。在元素上設定 token，就
 
 按鈕透過自身的 `--btn-radius` 屬性讀取 `--radius-control`。由於每個按鈕都會在自身宣告 `--btn-radius`，只在結帳容器上設定這個屬性無法達到相同效果。請在區域上設定主題 token，或直接在按鈕上設定[元件屬性](/guide/customization#property)。行內宣告也可以寫在專案的類別中，再將該類別套用到容器。
 
+由其他 token 組成的 token 不會自行跟著區域改變。主題的陰影在根元素宣告，並在那裡取用了根元素的線條、陰影色與輪廓寬度，因此區域設定 `--color-line-contour` 後，所有透過陰影繪製的輪廓仍維持原樣。在區域加上 [`scope`](/components/scope) 類別，主題就會在該處重新計算這些 token：
+
+```html name=checkout.html
+<section class="scope" style="--color-line-contour: var(--color-line-mark); --contour-width: 1px">
+  <div class="card">…</div>
+</section>
+```
+
+淺色頁面中的深色區域則兩者都不需要：在區域上設定 `color-scheme: dark`，每個 `light-dark()` 色彩都會由使用它的元素解析。
+
 ### 保留圓弧圓角 \{#circular-corners\}
 
 預設主題會在瀏覽器支援時使用連續曲線圓角。若要統一使用圓弧圓角，請同時設定這兩個圓角屬性：
@@ -106,7 +116,7 @@ Token 是自訂屬性，也會參與 CSS 串接。在元素上設定 token，就
 | 設定項目 | Token |
 | --- | --- |
 | 各表面的色調 | `--color-surface-base`, `-tray`, `-raised`, `-raised-low`, `-inset`, `-inset-hover`, `-floating`, `-chip`, `-inverse`, `-scrim` |
-| 各線條的對比強度 | `--color-line-hair`, `-contour`, `-divider`, `-strong`, `-mark` |
+| 各線條的對比強度，以及輪廓的寬度 | `--color-line-hair`, `-contour`, `-divider`, `-strong`, `-mark`, `--contour-width` |
 | 文字與焦點色 | `--color-text-strong`, `-body`, `-muted`, `-disabled`, `-inverse`, `--color-focus`, `--color-focus-halo` |
 | 受光與陰影分布 | `--color-highlight`, `--color-lip`, `--color-shade-1` 至 `-5` |
 | 深度 | `--shadow-pressed`, `-flat`, `-raised`, `-raised-hover`, `-lifted`, `-floating`, `-overlay` |
@@ -116,7 +126,7 @@ Token 是自訂屬性，也會參與 CSS 串接。在元素上設定 token，就
 | 圖片與外部指定的色彩 | `--color-line-image`, `-image-strong`, `--color-line-on-color`, `--color-highlight-on-color`, `--color-on-image`, `-on-image-shade`, `--color-mark`, `-mark-underline`, `--color-sheen` |
 | 形狀 | `--radius-chip`, `-control-sm`, `-control`, `-control-lg`, `-surface`, `--corner-shape`, `--corner-scale` |
 | 位移與時間 | `--lift`, `--duration-press`, `-quick`, `-base`, `--easing-glide` |
-| 字體 | `--font-weight-control`，以及預設組態中的 `--font-sans` 和 `--font-mono` |
+| 字體 | `--font-weight-control`、`--font-weight-title`、`--font-size-*` 各階字級，以及預設組態中的 `--font-sans` 和 `--font-mono` |
 
 套件測試會在元件樣式表中出現寫死的色值時判定失敗，確保元件色彩由主題控制。請以已安裝的 `@master/ui/theme.css` 為準，查閱完整的 token 與配方。
 
@@ -174,6 +184,7 @@ cp node_modules/@master/ui/themes/paper.css themes/app.css
 | `--focus-ring` | 鍵盤焦點 | 維持原樣 |
 | `--on-ink` | 墨色表面為其中的行內膠囊標籤、徽章和醒目標記提供的樣式設定 | 維持原樣 |
 | `--anchored`, `--pop` | 彈出面板的位置與進出場效果 | 維持原樣 |
+| `--scope` | [作用範圍](/components/scope)在區域內重新計算的 token：陰影，以及由其他 token 組成的別名 | 重新定義：Paper 自己的陰影，以及以單一色調呈現的表面 |
 
 分類的四個角色也是 token：`--color-category-<name>-surface`、`-text`、`-line` 和 `-mark`。因此主題可以像調整任何色彩一樣重新調整一組色盤，並維持[預設主題](/guide/theme#category)所確保的對比：文字為 4.5:1，標記為 3:1，無論是在它自己的底面上，還是在它所在的各個表面上。在 `packages/ui` 中，`scripts/category.ts` 會從預設集的色盤產生預設的分類色。
 
@@ -200,6 +211,7 @@ Token 是自訂屬性，可在執行階段用於任何元素。Mixin 則在 Mast
 - **主題不得使用選擇器指定元件。** 主題負責設定 token 與定義 mixin。在主題中加入 `.btn { … }` 這類規則屬於元件覆寫，請參閱[自訂](/guide/customization)，了解應將規則放在哪裡。
 - **成對調整色彩。** 表面與其上的文字色要一起選定，線條與其下方的表面也是如此。請在淺色與深色配置下檢查內文在每種表面上的對比度。
 - **讓邊界清楚可見。** 主題移除光影後，就更依賴線條界定邊界。Paper 使用對比更高的線條 token，並依用途與配色分別調整。
+- **自訂陰影的主題要重新撰寫 `--scope`。** 這個 mixin 會依主題的繪製方式，列出每個由其他 token 組成的 token。漏掉其中一個，預設主題的值就會在[作用範圍](/components/scope#themes)內重新出現。
 - **要讓陰影不可見，請將陰影 token 設為 `0 0 0 0 transparent`，不要用 `none`。** 元件會將多個陰影組成清單，而 `none` 不能作為其中一項。
 - **回應使用者的高對比偏好。** 在 `prefers-contrast: more` 下，主題會加強線條和兩種低對比文字色。若主題自訂了線條，請比照 Paper 加入這段規則。修改配方時，請保留元件在強制色彩與減少動態效果下的行為。
 

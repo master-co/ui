@@ -102,6 +102,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Divider | `divider`, `divider-vertical`, `divider-label` |
 | Texture | `texture`, `texture-grid`, `texture-stripes`, `texture-crosshatch`, `texture-checker`, `texture-fade` |
 | Category | `category-stone`, `category-gray`, `category-zinc`, `category-neutral`, `category-slate`, `category-brown`, `category-orange`, `category-amber`, `category-yellow`, `category-lime`, `category-green`, `category-beryl`, `category-teal`, `category-cyan`, `category-sky`, `category-blue`, `category-indigo`, `category-violet`, `category-purple`, `category-fuchsia`, `category-pink`, `category-crimson`, `category-red` |
+| Scope | `scope` |
 | Scroll area | `scroll-area`, `scroll-area-inline`, `scroll-area-latest` |
 | Reveal | `reveal` |
 | Icon | `icon` |

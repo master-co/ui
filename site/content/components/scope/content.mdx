@@ -1,0 +1,117 @@
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+A scope is a region of a page with tokens of its own: a section with firmer lines, a checkout ruled at one pixel, a panel with softer shadows. The `scope` class draws nothing and takes no room. It makes the theme work out, on that element, the tokens that are made of other tokens, so every component inside draws with the line, the shade and the contour width the region sets.
+
+<ComponentPreview name="default" height={168} narrowHeight={264} title="Scope" html={`<div class="flex flex-wrap justify-center gap-md">
+  <div class="card w(220)">
+    <div class="card-header">
+      <h3 class="card-title">Outside</h3>
+      <p class="card-description">The theme's own line and shade.</p>
+    </div>
+  </div>
+  <div class="scope" style="--color-line-contour: var(--color-line-mark); --contour-width: 1px; --color-highlight: transparent; --color-shade-1: transparent; --color-shade-2: transparent; --color-shade-3: transparent; --color-shade-4: transparent; --color-shade-5: transparent">
+    <div class="card w(220)">
+      <div class="card-header">
+        <h3 class="card-title">Inside a scope</h3>
+        <p class="card-description">A ruled line and no shade.</p>
+      </div>
+    </div>
+  </div>
+</div>`} />
+
+## What follows a region, and what needs a scope \{#made-of\}
+
+A token is a custom property, so an element that sets one hands it to everything inside. A component that reads the token directly follows at once: a radius, an ink, a surface, the contour of an alert.
+
+A token made of other tokens does not. `--shadow-flat` is `0 0 0 var(--contour-width) var(--color-line-contour)`, and a custom property is substituted where it is declared. The theme declares it at the root, so it holds the root's line and width everywhere on the page. A card draws its contour through that shadow, and a region that sets `--color-line-contour` leaves the card as it was, with no error to say so.
+
+Each region below sets `--color-line-contour` and `--contour-width`. Without `scope` the alert follows, since it reads the line directly, and the card around it does not. With `scope` both do.
+
+<ComponentPreview name="made-of" height={200} narrowHeight={440} title="A line set for a region" background="plain" bodyClass="p-lg" html={`<div class="flex flex-wrap justify-center gap-md">
+  <div class="flex flex-col gap-xs w(200)">
+    <span class="text-xs fg-text-muted">The theme</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, without scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="scope flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, with scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+</div>`} />
+
+The tokens a scope works out again are the theme's shadows (`--shadow-pressed` to `--shadow-overlay`, the ink shadows and `--shadow-tip`), the aliases `--color-line-subtle`, `--color-line-control` and `--color-texture`, and `--color-surface-tip`. What a region sets for them are the lines, `--color-highlight`, `--color-lip`, the five shades, the ink's highlight and edge, the inverse surface and `--contour-width`.
+
+## Set the tokens \{#set\}
+
+Put the class on the element that sets the tokens, or on any element inside it. The declarations can be a rule of your own or the element's `style`:
+
+```css name=app.css
+.checkout {
+  --color-line-contour: var(--color-line-mark);
+  --contour-width: 1px;
+  --radius-control: .25rem;
+}
+```
+
+```html name=checkout.html
+<section class="checkout scope">
+  <div class="card">…</div>
+</section>
+```
+
+`--radius-control` would reach the buttons without `scope`; the two line tokens need it. A scope inside another works the tokens out once more, from what the inner region sets and what it inherits from the outer one.
+
+`npx master-ui check` reports a rule that sets one of these tokens for a region that is no scope as `unscoped-token`.
+
+## A dark region needs no scope \{#dark\}
+
+The theme writes every color that differs between schemes with `light-dark()`, which is resolved by the element that uses it. Set `color-scheme` on a region and every component inside takes the other scheme, shadows included:
+
+<ComponentPreview name="dark" height={184} title="A dark region in a light page" bodyClass="p-lg" html={`<div class="sheet flex flex-col gap-sm p-md max-w(360) w-full" style="color-scheme: dark">
+  <p class="m(0)">This panel is in the dark scheme, whatever the page is in.</p>
+  <div class="flex flex-wrap gap-sm">
+    <button type="button" class="btn btn-primary">Deploy</button>
+    <button type="button" class="btn">Cancel</button>
+  </div>
+</div>`} />
+
+## In a theme of your own \{#themes\}
+
+The list of tokens comes from the theme's `--scope` mixin, which the class applies. The default theme and [Paper](/guide/theming#paper) each have one. A theme that declares a shadow of its own, or makes a token of other tokens, defines the mixin again with every such token in it, or the default's values come back inside a scope:
+
+```css name=theme.css
+@theme {
+  --shadow-flat: 0 0 0 var(--contour-width) var(--color-line-strong);
+}
+
+@mixin --scope {
+  --shadow-flat: 0 0 0 var(--contour-width) var(--color-line-strong);
+  /* …and every other token of the default mixin, as this theme draws it */
+}
+```
+
+Copy the mixin from the installed `@master/ui/theme.css` and change the values the theme changes. A token that reads only the preset's palette, such as `--color-brand`, is not in it: a brand color set at the root stays set inside a scope.
+
+## Classes \{#classes\}
+
+<ContractTable name="scope" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['surface', 'card', 'category']} />
+
+## Source \{#source\}
+
+<ComponentSource name="scope" />
