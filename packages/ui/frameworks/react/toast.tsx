@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef, useSyncExternalStore, type ComponentProps, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { toast as behavior } from '@master/ui/behaviors/toast.js'
 
 export interface ToastAction {
   /** The words on the button: Undo, View. */
@@ -146,8 +147,11 @@ export interface ToasterProps extends Omit<ComponentProps<'div'>, 'children'> {
 /** The stack that shows the toasts. Render it once, anywhere in the page. */
 export function Toaster({ label = 'Notifications', dismissLabel = 'Dismiss', className, ...root }: ToasterProps) {
   const toasts = useSyncExternalStore(subscribe, () => shown, () => none)
+  const region = useRef<HTMLDivElement>(null)
+  // The list here takes a toast out once it has left; the behavior hands on the Escape a toast was given over a modal dialog.
+  useEffect(() => (region.current ? behavior(region.current, { remove: false }) : undefined), [])
   return (
-    <div className={className ? `toast-region ${className}` : 'toast-region'} role="region" aria-label={label} aria-live="polite" {...root}>
+    <div className={className ? `toast-region ${className}` : 'toast-region'} role="region" aria-label={label} aria-live="polite" ref={region} {...root}>
       {toasts.map(each => <Toast toast={each} dismissLabel={dismissLabel} key={each.id} />)}
     </div>
   )

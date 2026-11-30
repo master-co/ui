@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte'
   import type { Attachment } from 'svelte/attachments'
   import type { HTMLAttributes } from 'svelte/elements'
+  import { toast as behavior } from '@master/ui/behaviors/toast.js'
 
   export interface ToastAction {
     /** The words on the button: Undo, View. */
@@ -106,13 +107,15 @@
   // hydrated waits for it.
   let mounted = $state(false)
   $effect(() => { mounted = true })
+  // The list here takes a toast out once it has left; the behavior hands on the Escape a toast was given over a modal dialog.
+  const handOn: Attachment<HTMLElement> = region => behavior(region, { remove: false })
 </script>
 
 <!--
   @component
   The stack that shows the toasts. Render it once, anywhere in the page.
 -->
-<div class={['toast-region', className]} role="region" aria-label={label} aria-live="polite" {...root}>
+<div class={['toast-region', className]} role="region" aria-label={label} aria-live="polite" {@attach handOn} {...root}>
   {#each mounted ? shown : [] as { id, version, leaving, title, description, status, icon, duration = 6000, action } (id)}
     {@const pending = status === 'pending'}
     {@const timed = !pending && duration !== false}

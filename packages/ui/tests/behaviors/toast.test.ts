@@ -67,3 +67,110 @@ test('toast: detached, the region keeps what leaves', async () => {
   await settle()
   assert.equal(root.children.length, 2)
 })
+
+/**
+ * happy-dom has no `:modal`, and sends no close request: a test marks the dialog that is modal, presses the key
+ * the way a page hears it, and fires the `cancel` the browser sends the dialog it reached.
+ */
+function modalSetup() {
+  const page = dom(`<dialog id="confirm"><div popover id="menu"></div><div popover="manual" id="tip"></div></dialog>
+${markup}`)
+  const root = page.one('.toast-region')
+  const modal = page.one<HTMLDialogElement>('#confirm')
+  const [timed, plain] = page.all<HTMLDialogElement>('.toast-region > .toast')
+  const matches = page.window.Element.prototype.matches
+  ;(page.window.Element.prototype as any).matches = function (selector: string) {
+    if (selector === ':modal') return this === modal && modal.open
+    return matches.call(this, selector)
+  }
+  const requests: string[] = []
+  ;(modal as any).requestClose = () => { requests.push('confirm'); modal.close() }
+  const escape = () => page.window.document.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }) as never)
+  const cancel = (target: Element) => target.dispatchEvent(new page.window.Event('cancel', { cancelable: true }) as never)
+  const settle = () => new Promise(resolve => setTimeout(resolve, 30))
+  return { ...page, root, modal, timed: timed!, plain: plain!, requests, escape, cancel, settle, detach: toast(root) }
+}
+
+test('toast: with no modal dialog open, Esc leaves the toasts as they are', () => {
+  const { timed, plain, escape, errors } = modalSetup()
+  escape()
+  assert.equal(timed.hasAttribute('closedby'), false)
+  assert.equal(plain.hasAttribute('closedby'), false)
+  assert.deepEqual(errors, [])
+})
+
+test('toast: over a modal dialog, a toast takes the close request for the length of the key and hands it to the dialog', async () => {
+  const { modal, timed, plain, requests, escape, cancel, settle, errors } = modalSetup()
+  modal.showModal()
+  escape()
+  assert.equal(plain.getAttribute('closedby'), 'closerequest', 'the browser can now say which toast it reached')
+  assert.equal(timed.getAttribute('closedby'), 'closerequest')
+  cancel(plain)
+  assert.deepEqual(requests, ['confirm'], 'the dialog under the toast is asked to close')
+  assert.equal(modal.open, false)
+  await settle()
+  assert.equal(timed.hasAttribute('closedby'), false, 'given back once the key is answered')
+  assert.equal(plain.hasAttribute('closedby'), false)
+  assert.deepEqual(errors, [])
+})
+
+test('toast: the request goes to a popover open in the dialog before the dialog, and never to a manual one', () => {
+  const { modal, plain, requests, escape, cancel, one, errors } = modalSetup()
+  modal.showModal()
+  const menu = one<HTMLElement>('#menu')
+  one<HTMLElement>('#tip').showPopover()
+  menu.showPopover()
+  escape()
+  cancel(plain)
+  assert.equal(menu.matches(':popover-open'), false, 'the menu closes')
+  assert.equal(one<HTMLElement>('#tip').matches(':popover-open'), true)
+  assert.deepEqual(requests, [], 'and the dialog stays')
+  assert.deepEqual(errors, [])
+})
+
+test('toast: a dialog that takes no close request is not closed, and a toast with its own closedby is not touched', () => {
+  const { modal, timed, plain, requests, escape, cancel, errors } = modalSetup()
+  modal.setAttribute('closedby', 'none')
+  timed.setAttribute('closedby', 'any')
+  modal.showModal()
+  escape()
+  assert.equal(timed.getAttribute('closedby'), 'any')
+  cancel(timed)
+  cancel(plain)
+  assert.deepEqual(requests, [])
+  assert.equal(modal.open, true)
+  assert.deepEqual(errors, [])
+})
+
+test('toast: a cancel that no key lent, and one after the script is removed, pass nothing on', async () => {
+  const { modal, plain, requests, escape, cancel, detach, settle, errors } = modalSetup()
+  modal.showModal()
+  cancel(plain)
+  assert.deepEqual(requests, [])
+  escape()
+  detach()
+  assert.equal(plain.hasAttribute('closedby'), false, 'removing the script gives the attribute back at once')
+  cancel(plain)
+  await settle()
+  assert.deepEqual(requests, [])
+  assert.deepEqual(errors, [])
+})
+
+test('toast: with remove off, a toast that has left stays for its owner, and the close request is still handed on', async () => {
+  const page = modalSetup()
+  page.detach()
+  const detach = toast(page.root, { remove: false })
+  page.plain.removeAttribute('open')
+  page.plain.dispatchEvent(new page.window.Event('close') as never)
+  const expire = new page.window.Event('animationend', { bubbles: true }) as any
+  expire.animationName = 'toast-expire'
+  page.timed.dispatchEvent(expire)
+  await page.settle()
+  assert.equal(page.root.children.length, 2, 'the owner takes them out')
+  page.modal.showModal()
+  page.escape()
+  page.cancel(page.timed)
+  assert.deepEqual(page.requests, ['confirm'])
+  detach()
+  assert.deepEqual(page.errors, [])
+})

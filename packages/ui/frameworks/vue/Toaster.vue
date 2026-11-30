@@ -83,7 +83,8 @@ toast.promise = function <T>(work: Promise<T>, messages: ToastPromiseMessages<T>
 </script>
 
 <script setup lang="ts">
-import { onMounted, type Directive } from 'vue'
+import { onBeforeUnmount, onMounted, type Directive } from 'vue'
+import { toast as behavior } from '@master/ui/behaviors/toast.js'
 
 defineOptions({ inheritAttrs: false })
 
@@ -101,7 +102,14 @@ defineSlots<{
 /* The stack that shows the toasts. Render it once, anywhere in the page. */
 // A server renders no toast, and neither does the first render over its HTML.
 const mounted = shallowRef(false)
-onMounted(() => { mounted.value = true })
+// The list here takes a toast out once it has left; the behavior hands on the Escape a toast was given over a modal dialog.
+const region = shallowRef<HTMLElement | null>(null)
+let detach: (() => void) | undefined
+onMounted(() => {
+  mounted.value = true
+  if (region.value) detach = behavior(region.value, { remove: false })
+})
+onBeforeUnmount(() => detach?.())
 
 // An expired toast has left already.
 const expired = (event: AnimationEvent, id: number) => {
@@ -120,7 +128,7 @@ const timed = (each: ShownToast) => each.status !== 'pending' && each.duration !
 </script>
 
 <template>
-  <div class="toast-region" role="region" :aria-label="label" aria-live="polite" v-bind="$attrs">
+  <div ref="region" class="toast-region" role="region" :aria-label="label" aria-live="polite" v-bind="$attrs">
     <dialog
       v-for="each in mounted ? shown : []"
       :key="each.id"

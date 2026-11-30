@@ -1000,6 +1000,26 @@ for (const framework of ['react', 'svelte', 'vue']) {
       assert.equal(await page.evaluate(() => (window as any).undone), 1, 'the action ran once')
     })
 
+    await t.test('a toast shown over a modal dialog hands Escape on to the dialog', async () => {
+      const toasts = page.locator(`[data-framework="${framework}"] dialog.toast`)
+      const call = (script: string) => page.evaluate(`import('/mount-${framework === 'react' ? 'react.tsx' : `${framework}.ts`}').then(({ toast }) => { ${script} })`)
+      const dialog = example('dialog').locator('dialog')
+      // A real press opens the dialog, so its close request is a group of its own, and the toast comes after it
+      // with no press: the order in which the browser gives the next request to the toast, where it would end.
+      await example('dialog').locator('button[command="show-modal"]').click()
+      await until(() => dialog.evaluate((element: HTMLDialogElement) => element.open && element.matches(':modal')), Boolean, 'the dialog is open and modal')
+      await page.waitForTimeout(300)
+      await call(`toast({ description: 'Saved.', duration: 1500 })`)
+      await until(() => toasts.count(), count => count === 1, 'the toast is shown while the dialog is open')
+      assert.equal(await toasts.first().evaluate((element: HTMLDialogElement) => element.open), true)
+      await page.keyboard.press('Escape')
+      await until(() => dialog.evaluate((element: HTMLDialogElement) => element.open), value => !value, 'one Escape closes the dialog under the toast')
+      // Whether the toast stays is the browser's to say. Either way it leaves by itself before the next test: with
+      // the request, or when its time is up, which the pointer over it would hold.
+      await page.mouse.move(10, 10)
+      await until(() => toasts.count(), count => count === 0, 'the toast has left', 6000)
+    })
+
     await t.test('a kanban card is dragged across columns, moved with the keys and with the mover, and a drag near an end scrolls the board', async () => {
       const root = example('kanban').locator('.kanban')
       const sheet = root.locator('.kanban-preview')
