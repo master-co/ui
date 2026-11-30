@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { beside, check, checkImports, checkMaterial, checkStyles, compoundClasses, createIndex, declared, imports, overlaps, parse, pseudoElement, styles, subject } from '../check/index.js'
+import { beside, check, checkImports, checkMaterial, checkStyles, compoundClasses, createIndex, declared, imports, overlaps, parse, pseudoElement, styles, subject, scopeReads } from '../check/index.js'
 import { contracts, imports as libraryFiles, read as readSource } from './support.ts'
 
 /** The checker's own rules, each with markup that breaks it and markup that must be left alone. */
@@ -302,4 +302,34 @@ test('an adopted component is a contract, and a sample shows it', () => {
   const results = checkMaterial([], index, { adopted: ['button', 'badge', 'nothing'], samples: [{ file: 'Samples.astro', elements: parse('<button class="btn">Go</button>') }], config: { file: 'master-ui.json', source } })
   assert.deepEqual(results[0].diagnostics.map(diagnostic => [diagnostic.code, diagnostic.contract, diagnostic.line]), [['unsampled', 'badge', 2], ['unsampled', 'nothing', 2]])
   assert.match(results[0].diagnostics[1].message, /is no contract/)
+})
+
+test('a region that retunes what the theme\'s shadows are made of is told to be a scope', () => {
+  const reads = scopeReads(theme.mixins.get('--scope') ?? [])
+  for (const name of ['--color-line-contour', '--color-shade-1', '--contour-width', '--color-highlight']) assert.ok(reads.has(name), name)
+  // What the scope declares is not what a region sets for it, and a token read directly follows without one.
+  for (const name of ['--shadow-flat', '--color-line-control', '--radius-control', '--color-text-body']) assert.equal(reads.has(name), false, name)
+  const region = '.site { --color-line-contour: red; --contour-width: 1px }'
+  const page = (markup: string) => beside([parse(markup)], index)
+  const [found] = restyled(region, 'site.css', { scope: reads, beside: page('<main class="site"><button class="btn">Go</button></main>') })
+  assert.equal(found.code, 'unscoped-token')
+  assert.equal(found.severity, 'warning')
+  assert.match(found.message, /--color-line-contour, --contour-width/)
+  assert.match(found.message, /scope class/)
+  assert.deepEqual(restyled(region, 'site.css', { scope: reads, beside: page('<main class="site scope"><button class="btn">Go</button></main>') }), [], 'the region is a scope')
+  assert.deepEqual(restyled('.quiet { --color-line-contour: transparent }', 'site.css', { scope: reads, beside: page('<div class="alert quiet"></div>') }), [], 'on a component the rule tunes that component')
+  assert.deepEqual(restyled('.alert { --color-line-contour: transparent }', 'site.css', { scope: reads }), [], 'and so does a rule for a class of the library')
+  assert.deepEqual(restyled(':root { --color-line-contour: red } .site { --radius-control: 4px; --color-text-body: black }', 'site.css', { scope: reads }), [], 'the root is where they are worked out, and a token read directly needs no scope')
+  assert.deepEqual(restyled(region, 'site.css'), [], 'without the theme\'s scope nothing is asked')
+})
+
+test('the first tone of a face the theme draws from two is reported when it is set alone', () => {
+  const [found] = restyled('.site { --color-surface-raised: white }')
+  assert.equal(found.code, 'half-pair')
+  assert.equal(found.severity, 'warning')
+  assert.match(found.message, /--color-surface-raised-low/)
+  assert.deepEqual(restyled('.site { --color-surface-raised: white; --color-surface-raised-low: white }'), [])
+  assert.deepEqual(restyled('.site { --color-surface-raised-low: white }'), [], 'the low end alone keeps the face the theme has')
+  assert.match(restyled('.band { --color-surface-inverse: black; --color-surface-inverse-high: black }')[0].message, /not --color-surface-inverse-low/)
+  assert.deepEqual(restyled('.site { --color-surface-base: white; --color-surface-tray: white }'), [], 'a face of one token has no pair')
 })

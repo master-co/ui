@@ -733,6 +733,24 @@ const drawn = /^(?:color|background(?:-.+)?|border(?:-(?!collapse$|spacing$).+)?
 const edge = /^(?:border(?:-(?!collapse$|spacing$).+)?|outline(?:-.+)?|box-shadow)$/
 /** Library mixins that draw a surface; a rule of the project's own that applies one makes a surface by hand. */
 const surfaceMixin = /^--surface-/
+/** The faces the default theme draws from more than one token: the first is the one a project reaches for. */
+const faces = [
+  ['--color-surface-raised', '--color-surface-raised-low'],
+  ['--color-surface-inverse', '--color-surface-inverse-high', '--color-surface-inverse-low'],
+  ['--color-ink-high', '--color-ink-low'],
+  ['--color-ink-high-hover', '--color-ink-low-hover'],
+  ['--color-thumb-high', '--color-thumb-low'],
+  ['--color-thumb-on-high', '--color-thumb-on-low'],
+]
+
+/**
+ * The tokens a theme's `--scope` mixin reads and does not declare: what a region sets for a scope to work out again.
+ * @param {Declaration[]} mixin The declarations of the theme's `--scope` mixin, as `styles()` read them.
+ */
+export function scopeReads(mixin) {
+  const made = new Set(mixin.map(declaration => declaration.property))
+  return new Set(mixin.flatMap(declaration => [...declaration.value.matchAll(/var\(\s*(--[\w-]+)/g)].map(match => match[1])).filter(name => !made.has(name)))
+}
 
 /**
  * Check the project's own stylesheets, and the `<style>` of its templates, against the components they style.
@@ -744,18 +762,24 @@ const surfaceMixin = /^--surface-/
  *   where a component stands; anything else is an untracked fork. With `strict` it is an error.
  * - `hand-made-material`: a rule for no component that paints a box with the theme's surface tokens or mixins
  *   and gives it an edge or a corner of its own: a sheet, a tray or a well made by hand. Always a warning.
+ * - `unscoped-token`: a rule for a region (a class of the project's own that stands on no component) that sets a
+ *   token the theme's shadows and aliases are made of, on an element that is no `scope`. Those tokens were worked
+ *   out at the root, so the region's value never reaches a contour drawn through a shadow. Always a warning.
+ * - `half-pair`: a rule that sets the first tone of a face the theme draws from two or three (a raised face from
+ *   its high end to its low end) and leaves the others at the theme's, which draws a fall nobody chose. Always a warning.
  *
  * @param {{ file: string, styles: Styles, beside?: Map<string, Set<string>> }[]} files
  *   beside: for a template whose `<style>` is scoped to it (Svelte, Astro, Vue's `scoped`), what `beside()` found
  *   in its own markup; a selector inside `:global()` still reads the project's.
  * @param {ReturnType<typeof createIndex>} index
- * @param {{ beside?: Map<string, Set<string>>, declared?: Map<string, Set<string>>, internal?: Set<string>, mixins?: Iterable<string>, own?: Iterable<string>, strict?: boolean }} [options]
+ * @param {{ beside?: Map<string, Set<string>>, declared?: Map<string, Set<string>>, internal?: Set<string>, mixins?: Iterable<string>, own?: Iterable<string>, scope?: Iterable<string>, strict?: boolean }} [options]
  *   beside: what `beside()` found in the project's markup.
  *   own: the project's own components, written with a contract of its own: a rule may draw them anywhere.
  *   declared: what `declared()` found in the library's stylesheets. Without it, every property of a material is
  *   taken to redraw the component.
  *   internal: custom properties the library's stylesheets use that are neither a theme token nor listed in a contract.
  *   mixins: the names of the library's mixins; a project mixin of the same name is a theme's recipe.
+ *   scope: the tokens the theme's `--scope` mixin reads: what a region sets for a `scope` to work out again.
  *   strict: report a material override as an error.
  * @returns {{ file: string, diagnostics: Diagnostic[] }[]}
  */
@@ -763,6 +787,7 @@ export function checkStyles(files, index, options = {}) {
   const mixins = new Map(files.flatMap(({ styles: found }) => [...found.mixins]))
   const library = new Set(options.mixins ?? [])
   const own = new Set(options.own ?? [])
+  const reads = new Set(options.scope ?? [])
   /** @type {{ file: string, diagnostics: Diagnostic[] }[]} */
   const results = []
   for (const { file, styles: found, beside: local } of files) {
@@ -772,6 +797,39 @@ export function checkStyles(files, index, options = {}) {
       // A project mixin is judged as if its declarations were written in the rule; one of the library's draws.
       const declarations = [...rule.declarations, ...rule.applies.flatMap(apply => (mixins.get(apply.name) ?? []).map(declaration => ({ ...declaration, line: apply.line, column: apply.column })))]
       const theirs = rule.applies.filter(apply => !mixins.has(apply.name) && (!library.size || library.has(apply.name)))
+      const set = new Set(rule.declarations.map(declaration => declaration.property))
+      for (const [first, ...others] of faces) {
+        const missing = others.filter(name => !set.has(name))
+        const at = rule.declarations.find(declaration => declaration.property === first)
+        if (!at || !missing.length) continue
+        diagnostics.push({
+          code: 'half-pair',
+          severity: 'warning',
+          line: at.line,
+          column: at.column,
+          message: `"${rule.selectors[0]}" sets ${first} and not ${missing.join(' or ')}. The theme draws that face from one to the other, so it falls from the tone set here to the theme's own. Set ${[first, ...others].join(', ')} together; where the theme makes one of the other, as a flat theme does, a scope on the element works it out and this is nothing to change.`,
+        })
+      }
+      const retuned = reads.size ? rule.declarations.filter(declaration => reads.has(declaration.property)) : []
+      if (retuned.length) {
+        const region = rule.selectors.find(selector => {
+          const names = compoundClasses(subject(selector))
+          if (!names.length || names.some(name => index.classes.has(name))) return false
+          const near = local && !/:global\b/.test(selector) ? local : options.beside
+          // Beside a component the rule tunes that component; beside scope the region is one already.
+          return !names.some(name => near?.get(name)?.size)
+        })
+        if (region) {
+          const names = [...new Set(retuned.map(declaration => declaration.property))]
+          diagnostics.push({
+            code: 'unscoped-token',
+            severity: 'warning',
+            line: retuned[0].line,
+            column: retuned[0].column,
+            message: `"${region}" sets ${names.join(', ')} for a region, but the theme's shadows and aliases made of ${names.length > 1 ? 'them' : 'it'} were worked out at the root and keep the root's value inside it: a contour drawn through a shadow does not change. Add the scope class to the element that has this class ("master-ui contract scope").`,
+          })
+        }
+      }
       /** @type {{ component: string, selector: string, drawn?: Set<string> }[]} */
       const targets = []
       let pseudo = true

@@ -31,7 +31,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, globSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { beside, check, checkImports, checkMaterial, checkStyles, createIndex, declared, format, imports as importsOf, parse, styles as stylesOf } from '../check/index.js'
+import { beside, check, checkImports, checkMaterial, checkStyles, createIndex, declared, format, imports as importsOf, parse, scopeReads, styles as stylesOf } from '../check/index.js'
 
 const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const pkg = JSON.parse(readFileSync(join(pkgRoot, 'package.json'), 'utf8'))
@@ -297,7 +297,7 @@ const commands = {
       .filter(item => item.styles.rules.length || item.styles.mixins.size)
     const theme = stylesOf(read(join(pkgRoot, 'theme.css')), 'theme.css')
     const drawnHere = declared(imports.filter(file => file !== 'theme.css').map(file => stylesOf(read(join(pkgRoot, file)), file)), theme.mixins)
-    add(checkStyles(styled, index, { beside: beside([...documents.values()], index), declared: drawnHere, internal: internals(all), mixins: theme.mixins.keys(), own: all.filter(contract => !library.has(contract.name)).map(contract => contract.name), strict }))
+    add(checkStyles(styled, index, { beside: beside([...documents.values()], index), declared: drawnHere, internal: internals(all), mixins: theme.mixins.keys(), own: all.filter(contract => !library.has(contract.name)).map(contract => contract.name), scope: scopeReads(theme.mixins.get('--scope') ?? []), strict }))
 
     // A material of the project's own: each component is adopted once, and shown, before a page uses it.
     if (settings.material) {
