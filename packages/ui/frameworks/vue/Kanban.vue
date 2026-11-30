@@ -1,11 +1,11 @@
 <script setup lang="ts" generic="C extends { value: string, label: string }, T extends { value: string, label: string, column?: string }">
 import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
-import { kanban, type KanbanMessages, type KanbanValue } from '@master/ui/behaviors/kanban.js'
+import { kanban, type KanbanMessages, type KanbanMove, type KanbanValue } from '@master/ui/behaviors/kanban.js'
 import { useBehavior } from './use-behavior'
 
 defineOptions({ inheritAttrs: false })
 
-const { columns, items, labels = {}, messages } = defineProps<{
+const { columns, items, labels = {}, messages, allow } = defineProps<{
   /** The columns, in their order, each with the value it stands for and its name. The order is not the reader's to change. */
   columns: C[]
   /**
@@ -21,6 +21,8 @@ const { columns, items, labels = {}, messages } = defineProps<{
   labels?: { drag?: (item: T) => string, move?: (item: T) => string, column?: string, position?: string, confirm?: string, cancel?: string }
   /** What the status region says, in the page's language. */
   messages?: KanbanMessages
+  /** Asked about a move before its place is marked and before it is made; a move it refuses is not offered. */
+  allow?: (move: KanbanMove) => boolean
 }>()
 /** The arrangement, each column's value and the values of its items in order: `v-model`. */
 const model = defineModel<KanbanValue>()
@@ -67,7 +69,7 @@ const arrange = async (next: KanbanValue) => {
   await nextTick()
 }
 const root = useTemplateRef<HTMLDivElement>('root')
-useBehavior(root, kanban, () => ({ messages, arrange }))
+useBehavior(root, kanban, () => ({ messages, arrange, allow }))
 </script>
 
 <template>

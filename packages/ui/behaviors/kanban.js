@@ -80,6 +80,8 @@ const attached = new WeakMap()
  */
 
 /**
+ * @typedef {{ item: string, from: string, to: string, index: number }} KanbanMove One move: the value of the item,
+ *   of the column it leaves and of the one it would go to, and its place among that column's other items.
  * @typedef {{ column: HTMLElement, index: number }} Place A column and a place among its items other than the
  *   one that is moved.
  */
@@ -109,13 +111,15 @@ const pace = 0.9
 
 /**
  * @param {HTMLElement} root The element with the `kanban` class.
- * @param {{ messages?: KanbanMessages, arrange?: (next: KanbanValue) => unknown }} [options]
- *   `messages`: what the status region says. `arrange`: takes over arranging the items.
+ * @param {{ messages?: KanbanMessages, arrange?: (next: KanbanValue, move?: KanbanMove) => unknown, allow?: (move: KanbanMove) => boolean }} [options]
+ *   `messages`: what the status region says. `arrange`: takes over arranging the items, and is told the move
+ *   that asked for it, or none when the whole arrangement was set through `value`. `allow`: asked about a move before its place is marked and before it is made; a move it
+ *   refuses marks no place and leaves the item where it was, so a column an item may not enter never offers one.
  * @returns {(() => void) & { value: KanbanValue, move: (item: string, column: string, index: number) => boolean | Promise<boolean> }}
  *   Removes everything the behavior added. Its `value` is the arrangement; `move` commits one move and says,
  *   at once or when `arrange` is done, whether the arrangement changed.
  */
-export function kanban(root, { messages = {}, arrange } = {}) {
+export function kanban(root, { messages = {}, arrange, allow } = {}) {
   attached.get(root)?.abort()
   const controller = new AbortController()
   const { signal } = controller
@@ -272,10 +276,19 @@ export function kanban(root, { messages = {}, arrange } = {}) {
     for (const each of root.querySelectorAll('.kanban-items-target')) each.classList.remove('kanban-items-target')
   }
 
-  /** Mark the place the carried item would land in. Its own place is not marked: nothing would move. */
+  /**
+   * A move as the owner is told it, and whether the owner allows it. Without `allow` every move is.
+   * @param {HTMLElement} item
+   * @param {Place} to
+   * @returns {KanbanMove}
+   */
+  const moveOf = (item, to) => ({ item: valueOf(item), from: valueOf(placeOf(item).column), to: valueOf(to.column), index: to.index })
+  const allowed = (/** @type {HTMLElement} */ item, /** @type {Place} */ to) => !allow || allow(moveOf(item, to)) !== false
+
+  /** Mark the place the carried item would land in. Its own place is not marked: nothing would move; nor is one the owner does not allow. */
   const mark = () => {
     unmark()
-    if (!carry?.target || same(carry.target, carry.origin)) return
+    if (!carry?.target || same(carry.target, carry.origin) || !allowed(carry.item, carry.target)) return
     const before = others(carry.target, carry.item)[carry.target.index]
     if (before) before.classList.add('kanban-item-target')
     else listOf(carry.target.column)?.classList.add('kanban-items-target')
@@ -349,6 +362,9 @@ export function kanban(root, { messages = {}, arrange } = {}) {
     const index = Math.max(0, Math.min(others(to, item).length, to.index))
     const list = listOf(to.column)
     if (!list || (from.column === to.column && from.index === index)) return false
+    const told = moveOf(item, { column: to.column, index })
+    // A move the owner does not allow is not made: the item stays where it was, as after a move that changes nothing.
+    if (allow && allow(told) === false) return false
     const value = valueOf(item)
     const before = written()
     const active = /** @type {HTMLElement | null} */ (item.contains(document.activeElement) ? document.activeElement : null)
@@ -378,7 +394,7 @@ export function kanban(root, { messages = {}, arrange } = {}) {
       if (!arrange) return put(list, item, index)
       const next = read().map((entry) => ({ value: entry.value, items: entry.items.filter((each) => each !== value) }))
       next.find((entry) => entry.value === valueOf(to.column))?.items.splice(index, 0, value)
-      return arrange(next)
+      return arrange(next, told)
     }
 
     moving = true

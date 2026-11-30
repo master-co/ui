@@ -1590,3 +1590,63 @@ test('a scope works the theme\'s shadows out again from the tokens a region sets
     }
   } finally { await page.close() }
 })
+
+test('a row and a card say which one is open, and a row\'s main link leaves its controls their own', async () => {
+  const page = await browser.newPage({ viewport: { width: 900, height: 700 } })
+  try {
+    await page.setContent(`<table class="table table-interactive"><tbody>
+  <tr class="table-row" id="plain"><td class="table-cell table-select"><input type="checkbox" class="checkbox" aria-label="Select"></td><td class="table-cell">Borealis</td></tr>
+  <tr class="table-row" id="open" aria-current="true"><td class="table-cell table-select"><input type="checkbox" class="checkbox" aria-label="Select"></td><td class="table-cell">Atlas</td></tr>
+</tbody></table>
+<button class="card card-interactive" id="rest" type="button" aria-pressed="false">Rest</button>
+<button class="card card-interactive" id="chosen" type="button" aria-pressed="true">Chosen</button>
+<a class="card card-interactive" id="current" href="#" aria-current="true">Current</a>
+<ul class="list list-interactive" style="width: 360px">
+  <li class="list-row" id="row"><span class="list-body"><span class="list-title"><a class="list-link" id="link" href="#" aria-current="true">Mina replied</a></span></span><span class="list-end"><button type="button" class="btn btn-xs" id="reply">Reply</button></span></li>
+  <li class="list-row" id="other"><span class="list-body"><span class="list-title"><a class="list-link" href="#">Jun shared a file</a></span></span></li>
+</ul>
+<div class="input-group" id="group" style="width: 240px"><div class="input-group-host"><input id="hosted" aria-label="Card number" style="all: unset; width: 100%"></div></div>
+<header class="navbar navbar-wide" id="bar" style="width: 800px"><ul class="navbar-nav" id="nav"><li><a class="navbar-link" href="#">Docs</a></li></ul><button class="btn btn-quiet btn-square navbar-toggle" id="toggle" aria-label="Menu"></button></header>`)
+    await page.addStyleTag({ content: await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8') })
+    const style = (selector: string, property: string, pseudo?: string) => page.locator(selector).evaluate((element, [property, pseudo]) => getComputedStyle(element, pseudo ?? undefined).getPropertyValue(property!), [property, pseudo] as const)
+
+    // The current row keeps a tone the other does not have, and a 2px mark of ink at its start that takes no room.
+    assert.notEqual(await style('#open', 'background-color'), await style('#plain', 'background-color'))
+    assert.equal(await style('#open .table-select', 'width', '::before'), '2px')
+    assert.equal(await style('#plain .table-select', 'content', '::before'), 'none')
+    assert.equal(await page.locator('#open').evaluate(row => row.getBoundingClientRect().height), await page.locator('#plain').evaluate(row => row.getBoundingClientRect().height))
+    // The column of checkboxes has no padding at its end: the name brings its own.
+    assert.equal(await style('#open .table-select', 'padding-inline-end'), '0px')
+
+    // A chosen card has two more layers than one at rest (the hairline and its echo), a current one has one.
+    const layers = async (id: string) => (await style(id, 'box-shadow')).split(/,(?![^(]*\))/).filter(layer => !/ 0px 0px 0px 0px$| 0px 0px 0px 0px inset$/.test(layer.trim()) || !/rgba\(0, 0, 0, 0\)|transparent/.test(layer)).length
+    const rest = await layers('#rest')
+    assert.equal(await layers('#chosen'), rest + 2)
+    assert.equal(await layers('#current'), rest + 1)
+
+    // The main link's target is the whole row; the button at the row's end stays its own.
+    const hit = (selector: string, dx: number, dy: number) => page.locator(selector).evaluate((element, [dx, dy]) => {
+      const box = element.getBoundingClientRect()
+      return (document.elementFromPoint(box.left + dx!, box.top + dy!) as HTMLElement | null)?.id ?? ''
+    }, [dx, dy] as const)
+    assert.equal(await hit('#row', 4, 4), 'link')
+    assert.equal(await hit('#reply', 6, 6), 'reply')
+    // The row whose link is the current one has risen as a sheet; the other has not.
+    assert.notEqual(await style('#row', 'box-shadow'), 'none')
+    assert.equal(await style('#other', 'box-shadow'), 'none')
+
+    // A hosted field: the group takes its focused face while focus is anywhere in the host.
+    const before = await style('#group', 'box-shadow')
+    await page.locator('#hosted').focus()
+    await page.waitForTimeout(250)
+    assert.notEqual(await style('#group', 'box-shadow'), before)
+
+    // A wide bar lets its links go below 64rem, and takes them back at it.
+    assert.equal(await style('#nav', 'display'), 'none')
+    assert.notEqual(await style('#toggle', 'display'), 'none')
+    await page.locator('#bar').evaluate(bar => { (bar as HTMLElement).style.width = '1100px' })
+    await page.setViewportSize({ width: 1200, height: 700 })
+    assert.equal(await style('#nav', 'display'), 'flex')
+    assert.equal(await style('#toggle', 'display'), 'none')
+  } finally { await page.close() }
+})

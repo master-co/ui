@@ -14,6 +14,9 @@
     --card-padding: 1.25rem;
     --card-radius: var(--radius-surface);
     --card-media-inset: 4px;
+    --card-title-size: var(--font-size-title);
+    /* The ink hairline of a card that is chosen or current, over whatever depth the card has: none at rest. */
+    --card-ring: 0 0 0 0 transparent;
     --surface-color: var(--color-surface-raised);
     container: card / inline-size;
     position: relative;
@@ -26,7 +29,7 @@
     corner-shape: var(--corner-shape);
     @apply --surface-sheet;
     color: var(--color-text-body);
-    box-shadow: var(--shadow-lifted);
+    box-shadow: var(--card-ring), var(--shadow-lifted);
     font-size: var(--font-size-body);
     line-height: 1.55;
     text-decoration: none;
@@ -34,7 +37,7 @@
     /* One contour and no lift, for cards in a dense list or on a tray. */
     &.card-flat {
       background: var(--color-surface-raised);
-      box-shadow: var(--shadow-flat);
+      box-shadow: var(--card-ring), var(--shadow-flat);
     }
 
     /* A card that is one link or button: it lifts under the pointer and sinks when pressed, as a button does. */
@@ -53,17 +56,31 @@
       transition-duration: var(--duration-quick);
       transition-timing-function: var(--easing-glide);
 
+      /* The card that is open beside the others has nowhere further to go: it rests under the pointer. */
       @media (hover: hover) {
-        &:hover:not(:disabled, [aria-disabled="true"]) {
+        &:hover:not(:disabled, [aria-disabled="true"], [aria-current="true"]) {
           translate: 0 var(--card-lift);
-          box-shadow: var(--shadow-floating);
+          box-shadow: var(--card-ring), var(--shadow-floating);
         }
       }
 
       &:active:not(:disabled, [aria-disabled="true"]) {
         translate: 0 0;
-        box-shadow: var(--shadow-raised);
+        box-shadow: var(--card-ring), var(--shadow-raised);
         transition-duration: var(--duration-press);
+      }
+
+      /*
+       * Chosen: a card that is a pressed button, one of several that may be picked. Its contour turns to ink, a
+       * hairline at full strength with a faint echo, as a chosen choice's does; its depth stays the card's own.
+       */
+      &[aria-pressed="true"] {
+        --card-ring: 0 0 0 var(--contour-width) var(--color-text-strong), 0 0 0 calc(var(--contour-width) * 2) color-mix(in oklab, var(--color-text-strong) 22%, transparent);
+      }
+
+      /* Current: the card whose record is open beside the others. The ink hairline alone, with no echo. */
+      &[aria-current="true"] {
+        --card-ring: 0 0 0 var(--contour-width) var(--color-text-strong);
       }
 
       &:focus-visible {
@@ -74,8 +91,13 @@
       &:is(:disabled, [aria-disabled="true"]) {
         background: var(--color-surface-inset);
         color: var(--color-text-disabled);
-        box-shadow: var(--shadow-flat);
+        box-shadow: var(--card-ring), var(--shadow-flat);
         cursor: not-allowed;
+
+        /* Chosen and disabled: the contour stays, in the disabled ink and without its echo, as a choice's does. */
+        &[aria-pressed="true"] {
+          --card-ring: 0 0 0 var(--contour-width) var(--color-text-disabled);
+        }
 
         .card-title, .card-description {
           color: inherit;
@@ -108,23 +130,34 @@
       }
     }
 
-    /* A pointer on a nested card's link changes that card's depth only. */
+    /* A card whose main link is the current one: the ink hairline, on the card the link belongs to and no other. */
+    &:has(.card-link[aria-current="true"]):not(:has(.card .card-link[aria-current="true"])) {
+      --card-ring: 0 0 0 var(--contour-width) var(--color-text-strong);
+    }
+
+    /* A pointer on a nested card's link changes that card's depth only, and a current card rests under it. */
     @media (hover: hover) {
-      &:has(.card-link:hover):not(:has(.card .card-link:hover)) {
+      &:has(.card-link:hover):not(:has(.card .card-link:hover), :has(.card-link[aria-current="true"]:hover)) {
         translate: 0 var(--card-lift);
-        box-shadow: var(--shadow-floating);
+        box-shadow: var(--card-ring), var(--shadow-floating);
       }
     }
 
     &:has(.card-link:active):not(:has(.card .card-link:active)) {
       translate: 0 0;
-      box-shadow: var(--shadow-raised);
+      box-shadow: var(--card-ring), var(--shadow-raised);
       transition-duration: var(--duration-press);
     }
 
     @media (forced-colors: active) {
       outline: 1px solid CanvasText;
       outline-offset: -1px;
+
+      /* The hairline is a shadow, which forced colors drop: the chosen and the current card take a firmer outline. */
+      &:is(.card-interactive[aria-pressed="true"], .card-interactive[aria-current="true"], :has(.card-link[aria-current="true"]):not(:has(.card .card-link[aria-current="true"]))) {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+      }
     }
   }
 
@@ -187,7 +220,7 @@
     grid-column: 1;
     margin: 0;
     color: var(--color-text-strong);
-    font: var(--font-weight-title, var(--font-weight-control)) var(--font-size-title)/1.4 var(--font-family-sans);
+    font: var(--font-weight-title, var(--font-weight-control)) var(--card-title-size)/1.4 var(--font-family-sans);
     font-feature-settings: inherit;
     text-wrap: balance;
     overflow-wrap: anywhere;
@@ -224,10 +257,10 @@
   /*
    * A button there centers on the title's first line, as one in an alert does: it reaches as far above and below
    * that line as it is taller than it, so it stands beside the title, not hanging below it, and does not deepen
-   * the header. The line is the title's, --font-size-title at 1.4. Under the text, it is a row of its own again.
+   * the header. The line is the title's, --card-title-size at 1.4. Under the text, it is a row of its own again.
    */
   .card-action.btn, .card-action .btn {
-    margin-block: calc((var(--font-size-title) * 1.4 - var(--btn-height)) / 2);
+    margin-block: calc((var(--card-title-size) * 1.4 - var(--btn-height)) / 2);
 
     @container card (inline-size < 15rem) {
       margin-block: 0;

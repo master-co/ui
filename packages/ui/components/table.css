@@ -246,6 +246,16 @@
     }
 
     /*
+     * Current: the row whose record is open beside the table. It keeps the pointer's tone for as long as the
+     * record is open, and a short mark of ink stands at its start, as one does under a navbar's current link.
+     * A selected row is a sheet in an ink hairline; the two are different facts, and a row may be both, so this
+     * is written first and the sheet of a selected row lies over the tone.
+     */
+    &[aria-current="true"] {
+      background: var(--color-surface-chip);
+    }
+
+    /*
      * A selected row is a sheet in an ink hairline, so it reads apart from the pointer's tone and from the sheet
      * a table stands in, whose face is the same. The row paints the face, not its cells, so no seam shows where
      * two cells meet. Say it with aria-selected as well as with its checkbox.
@@ -297,6 +307,32 @@
     border-block-end-color: transparent;
   }
 
+  /*
+   * The mark of the current row: 2px of ink at the start of its first cell, short of the row's top and foot, so
+   * it reads as a mark on the row and not as a rule between columns. It is drawn out of flow and takes no room.
+   */
+  .table-row[aria-current="true"] .table-cell:nth-child(1 of :not([hidden])) {
+    position: relative;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset-block: .375rem;
+      inset-inline-start: 0;
+      width: 2px;
+      border-radius: 999px;
+      corner-shape: round;
+      background: var(--color-text-strong);
+      pointer-events: none;
+
+      /* The tone is gone in forced colors; the mark keeps the row found, in the system's own color for a choice. */
+      @media (forced-colors: active) {
+        background: Highlight;
+        forced-color-adjust: none;
+      }
+    }
+  }
+
   /* Rows that can be opened or selected answer the pointer at once, like rows in a menu. */
   .table-interactive .table-row {
     /* The pressed tone answers a tap, so the browser's own grey flash would only double it. */
@@ -327,17 +363,32 @@
     }
   }
 
-  /* Headings stay in view while the rows scroll under them, on the color of the surface they sit on. */
+  /*
+   * Headings stay in view while the rows scroll under them, on the color of the surface they sit on. They stand
+   * --table-sticky-top from the top of what scrolls: nothing by default, and the height of a bar that is stuck
+   * there too, such as a navbar over a table the page scrolls.
+   */
   .table-sticky .table-heading {
     position: sticky;
-    inset-block-start: 0;
+    inset-block-start: var(--table-sticky-top, 0px);
     z-index: 1;
     background: var(--surface-color, var(--color-surface-base));
   }
 
   /* A row or a cell the keys bring into view stops below the headings that stand over the rows, not under them. */
   .table-sticky :is(.table-row, .table-cell) {
-    scroll-margin-block-start: 2.5rem;
+    scroll-margin-block-start: calc(2.5rem + var(--table-sticky-top, 0px));
+  }
+
+  /*
+   * The column of a row's checkbox, on its heading and its cells. It is as wide as the checkbox and the table's
+   * own padding at its start; it has none at its end, since the cell after it brings the same padding, so the
+   * checkbox stands as far from the name as the name stands from the next column.
+   */
+  .table-select {
+    width: 0;
+    padding-inline-end: 0;
+    white-space: nowrap;
   }
 
   :is(.table, .table-heading, .table-sort, .table-title, .table-cell, .table-row)[hidden]:not([hidden="until-found" i]) {

@@ -111,7 +111,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Toolbar | `toolbar`, `toolbar-floating`, `toolbar-separator` |
 | Link | `link`, `link-quiet` |
 | Skip link | `skip` |
-| Input | `input`, `input-sm`, `input-lg`, `input-auto`, `input-group`, `input-group-sm`, `input-group-lg`, `input-group-wrap`, `input-group-field`, `input-group-addon`, `field`, `field-hint`, `field-error`, `field-help`, `fieldset`, `fieldset-legend` |
+| Input | `input`, `input-sm`, `input-lg`, `input-auto`, `input-group`, `input-group-sm`, `input-group-lg`, `input-group-wrap`, `input-group-field`, `input-group-host`, `input-group-addon`, `field`, `field-hint`, `field-error`, `field-help`, `fieldset`, `fieldset-legend` |
 | Editor | `editor`, `editor-toolbar`, `editor-document`, `editor-paragraph`, `editor-heading`, `editor-subheading`, `editor-list`, `editor-list-numbered`, `editor-item`, `editor-quote`, `editor-link`, `editor-rule` |
 | Select | `select`, `select-option`, `select-raised`, `select-sm`, `select-lg` |
 | Checkbox | `check`, `checkbox` |
@@ -139,7 +139,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Wheel | `wheel`, `wheel-sm`, `wheel-column`, `wheel-option`, `wheel-separator` |
 | Composer | `composer`, `composer-field`, `composer-attachments`, `composer-toolbar`, `composer-end`, `composer-hint` |
 | Tabs | `tabs`, `tabs-item`, `tabs-sm` |
-| Navbar | `navbar`, `navbar-floating`, `navbar-brand`, `navbar-nav`, `navbar-link`, `navbar-end`, `navbar-toggle`, `navbar-progress` |
+| Navbar | `navbar`, `navbar-floating`, `navbar-pane`, `navbar-wide`, `navbar-brand`, `navbar-nav`, `navbar-link`, `navbar-end`, `navbar-toggle`, `navbar-progress` |
 | Tab bar | `tabbar`, `tabbar-floating`, `tabbar-item`, `tabbar-label` |
 | Dock | `dock`, `dock-item`, `dock-image`, `dock-label`, `dock-divider` |
 | Table of contents | `toc`, `toc-title`, `toc-list`, `toc-link` |
@@ -173,15 +173,15 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Skeleton | `skeleton`, `skeleton-text`, `skeleton-circle` |
 | Shimmer | `shimmer` |
 | Spinner | `spinner`, `spinner-sm`, `spinner-lg`, `spinner-xl`, `spinner-inline` |
-| Busy | `busy` |
+| Busy | `busy`, `busy-media` |
 | Caret | `caret`, `caret-block` |
 | Presence | `presence`, `presence-name`, `presence-message`, `presence-caret`, `presence-selection`, `presence-1`, `presence-2`, `presence-3`, `presence-4`, `presence-5`, `presence-6`, `presence-7`, `presence-8` |
 | Flash | `flash` |
 | Empty | `empty`, `empty-media`, `empty-title`, `empty-description`, `empty-actions` |
 | Accordion | `accordion`, `accordion-item`, `accordion-trigger`, `accordion-chevron`, `accordion-content` |
 | Expand | `expand`, `expand-toggle`, `expand-chevron`, `expand-more`, `expand-less` |
-| Table | `table`, `table-row`, `table-heading`, `table-heading-sortable`, `table-cell`, `table-sort`, `table-title`, `table-primary`, `table-numeric`, `table-compact`, `table-interactive`, `table-sticky` |
-| List | `list`, `list-row`, `list-media`, `list-body`, `list-title`, `list-description`, `list-meta`, `list-end`, `list-interactive` |
+| Table | `table`, `table-row`, `table-heading`, `table-heading-sortable`, `table-cell`, `table-sort`, `table-title`, `table-primary`, `table-numeric`, `table-compact`, `table-interactive`, `table-sticky`, `table-select` |
+| List | `list`, `list-row`, `list-media`, `list-body`, `list-title`, `list-description`, `list-meta`, `list-end`, `list-interactive`, `list-link`, `list-wrap` |
 | Sortable | `sortable`, `sortable-row`, `sortable-item`, `sortable-item-back`, `sortable-item-forward`, `sortable-handle`, `sortable-status` |
 | Kanban | `kanban`, `kanban-column`, `kanban-header`, `kanban-title`, `kanban-items`, `kanban-items-target`, `kanban-item`, `kanban-item-target`, `kanban-handle`, `kanban-controls`, `kanban-move`, `kanban-empty`, `kanban-preview`, `kanban-preview-landing`, `kanban-mover`, `kanban-mover-actions`, `kanban-status` |
 | Swipe | `swipe`, `swipe-content`, `swipe-actions`, `swipe-action`, `swipe-action-danger` |
@@ -192,7 +192,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Countdown | `countdown`, `countdown-tiles`, `countdown-inline`, `countdown-unit`, `countdown-value`, `countdown-label` |
 | Chart | `chart`, `chart-quiet`, `chart-split`, `chart-body`, `chart-plot`, `chart-plot-radial`, `chart-plot-radar`, `chart-canvas`, `chart-grid`, `chart-grid-base`, `chart-tick`, `chart-tick-y`, `chart-tick-x`, `chart-tick-around`, `chart-tick-start`, `chart-tick-end`, `chart-tick-scale`, `chart-tick-minor`, `chart-line`, `chart-area`, `chart-area-stacked`, `chart-point`, `chart-hit`, `chart-hit-line`, `chart-cursor`, `chart-bar`, `chart-bar-inner`, `chart-bar-down`, `chart-bar-across`, `chart-bar-floating`, `chart-bar-bin`, `chart-bar-rise`, `chart-bar-fall`, `chart-dot`, `chart-dot-quiet`, `chart-dot-bubble`, `chart-dot-outlier`, `chart-value`, `chart-value-across`, `chart-value-before`, `chart-value-tile`, `chart-value-quiet`, `chart-slice`, `chart-track`, `chart-arc`, `chart-web`, `chart-shape`, `chart-band`, `chart-stem`, `chart-whisker`, `chart-box`, `chart-median`, `chart-link`, `chart-knot`, `chart-cell`, `chart-unit`, `chart-stage`, `chart-tile`, `chart-center`, `chart-center-value`, `chart-center-label`, `chart-tip`, `chart-tip-title`, `chart-tip-row`, `chart-tip-key`, `chart-tip-name`, `chart-tip-value`, `chart-legend`, `chart-key`, `chart-key-input`, `chart-key-mark`, `chart-key-line`, `chart-key-dot`, `chart-key-value` |
 | Sparkline | `sparkline`, `sparkline-success`, `sparkline-warning`, `sparkline-danger`, `sparkline-plot`, `sparkline-line`, `sparkline-area`, `sparkline-baseline`, `sparkline-dot` |
-| Breakdown | `breakdown`, `breakdown-rows`, `breakdown-item`, `breakdown-rest`, `breakdown-label`, `breakdown-value` |
+| Breakdown | `breakdown`, `breakdown-rows`, `breakdown-item`, `breakdown-rest`, `breakdown-none`, `breakdown-label`, `breakdown-value` |
 | Heatmap | `heatmap`, `heatmap-lg`, `heatmap-cell` |
 | Timeline | `timeline`, `timeline-item`, `timeline-marker`, `timeline-body`, `timeline-title`, `timeline-description`, `timeline-time` |
 | Trace | `trace`, `trace-step`, `trace-failed`, `trace-summary`, `trace-chevron`, `trace-marker`, `trace-meta`, `trace-detail` |

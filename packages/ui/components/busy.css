@@ -3,7 +3,7 @@
  * While the region carries aria-busy="true", a veil in the color of the surface it lies on steps its content
  * back and a spinner turns in the middle, where the veil is whole. What was there stays where it was, so
  * nothing jumps when the new content arrives; for content that has never loaded, use a skeleton instead.
- * The veil waits 160ms before it shows: work that ends at once never flashes. It takes the region's own
+ * The veil waits --busy-delay (160ms) before it shows: work that ends at once never flashes. It takes the region's own
  * corner and keeps the pointer off what is under it; add the inert attribute to keep the keyboard out too.
  */
 @layer components.ui {
@@ -11,6 +11,7 @@
     --busy-size: 1.25rem;
     --busy-width: max(1.5px, calc(var(--busy-size) / 9));
     --busy-surface: var(--surface-color, var(--color-surface-base));
+    --busy-delay: 160ms;
     position: relative;
 
     &[aria-busy="true"] {
@@ -33,7 +34,7 @@
           radial-gradient(circle at center, var(--busy-surface) calc(var(--busy-size) * .7), transparent calc(var(--busy-size) * 1.7)),
           color-mix(in oklab, var(--busy-surface) 62%, transparent);
         cursor: progress;
-        animation: busy-arrive var(--duration-base) var(--easing-glide) 160ms both;
+        animation: busy-arrive var(--duration-base) var(--easing-glide) var(--busy-delay) both;
       }
 
       /* The spinner: the same fine ring as the spinner component, in the strong ink. */
@@ -49,7 +50,7 @@
         background: conic-gradient(from 90deg, color-mix(in oklab, var(--color-text-strong) 12%, transparent) 0 18%, var(--color-text-strong));
         mask: radial-gradient(farthest-side, transparent calc(100% - var(--busy-width) - .5px), black calc(100% - var(--busy-width)), black calc(100% - .5px), transparent);
         pointer-events: none;
-        animation: busy-arrive var(--duration-base) var(--easing-glide) 160ms both, busy-rotate .72s linear infinite;
+        animation: busy-arrive var(--duration-base) var(--easing-glide) var(--busy-delay) both, busy-rotate .72s linear infinite;
       }
 
       @media (prefers-reduced-motion: reduce) {
@@ -58,14 +59,27 @@
         }
       }
 
+      /*
+       * Media: a region whose content is a picture, a board or a canvas. A veil in the surface's color would lay a
+       * disc of that color over the picture, dark on a light board in the dark theme; this one dims the picture as
+       * a crop dims what it leaves out, the same in both themes, and the ring turns in the ink drawn over a picture.
+       */
+      &.busy-media::before {
+        background: color-mix(in oklab, var(--color-image-dim) 70%, transparent);
+      }
+
+      &.busy-media::after {
+        background: conic-gradient(from 90deg, color-mix(in oklab, var(--color-on-image) 24%, transparent) 0 18%, var(--color-on-image));
+      }
+
       /* The veil keeps its 160ms wait, as the spinner does: it fades in to its own opacity. */
       @media (forced-colors: active) {
-        &::before {
+        &::before, &.busy-media::before {
           background: Canvas;
           opacity: .7;
         }
 
-        &::after {
+        &::after, &.busy-media::after {
           background: conic-gradient(from 90deg, GrayText 0 18%, CanvasText);
           forced-color-adjust: none;
         }

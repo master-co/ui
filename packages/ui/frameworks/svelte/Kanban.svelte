@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import type { Snippet } from 'svelte'
   import type { HTMLAttributes, HTMLButtonAttributes } from 'svelte/elements'
-  import type { KanbanMessages, KanbanValue } from '@master/ui/behaviors/kanban.js'
+  import type { KanbanMessages, KanbanMove, KanbanValue } from '@master/ui/behaviors/kanban.js'
 
   export type { KanbanValue }
 
@@ -58,6 +58,8 @@
     labels?: KanbanLabels<T>
     /** What the status region says, in the page's language. */
     messages?: KanbanMessages
+    /** Asked about a move before its place is marked and before it is made; a move it refuses is not offered. */
+    allow?: (move: KanbanMove) => boolean
   }
 
   /**
@@ -80,7 +82,7 @@
   import { behavior } from './behavior.svelte.js'
 
   const id = $props.id()
-  let { columns, items, value = $bindable(), onValueChange, children, header, empty, labels = {}, messages, class: className, ...root }: KanbanProps<C, T> = $props()
+  let { columns, items, value = $bindable(), onValueChange, children, header, empty, labels = {}, messages, allow, class: className, ...root }: KanbanProps<C, T> = $props()
   let kept = $state(untrack(() => value))
   const shown = $derived(arranged(columns, items, value ?? kept))
   const drag = $derived(labels.drag ?? ((item: T) => `Drag ${item.label}`))
@@ -93,7 +95,7 @@
     onValueChange?.(next)
     await tick()
   }
-  const attach = behavior(kanban, () => ({ messages, arrange }))
+  const attach = behavior(kanban, () => ({ messages, arrange, allow }))
 </script>
 
 <!--

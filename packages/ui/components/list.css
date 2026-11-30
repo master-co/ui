@@ -189,21 +189,27 @@
         min-height: 2.75rem;
       }
 
-      /* The pointer's tone leaves the current row alone: hover is a tone, current is a sheet. */
+      /*
+       * The pointer's tone leaves the current row alone: hover is a tone, current is a sheet. A row whose main
+       * link is the current one is the current row.
+       */
       @media (hover: hover) {
-        &:hover:not([aria-current="page"], [aria-current="true"], [aria-selected="true"], :disabled, [aria-disabled="true"]) {
+        &:hover:not([aria-current="page"], [aria-current="true"], [aria-selected="true"], :disabled, [aria-disabled="true"], :has(.list-link:is([aria-current="page"], [aria-current="true"]))) {
           --icon-color: currentColor;
           background: var(--color-surface-chip);
         }
       }
 
-      /* Pressed: a step deeper than the pointer's tone, so a tap is answered where there is no pointer. */
-      &:active:not([aria-current="page"], [aria-current="true"], [aria-selected="true"], :disabled, [aria-disabled="true"]) {
+      /*
+       * Pressed: a step deeper than the pointer's tone, so a tap is answered where there is no pointer. A row
+       * that holds a main link is pressed when the link is: a press on a button at its end is the button's.
+       */
+      &:active:not([aria-current="page"], [aria-current="true"], [aria-selected="true"], :disabled, [aria-disabled="true"], :has(.list-link)), &:has(.list-link:active):not(:has(.list-link:is([aria-current="page"], [aria-current="true"]))) {
         background: var(--color-surface-inset-hover);
       }
 
       /* Current or selected: the row rises one step as a small sheet, as a nav's current row does. */
-      &:is([aria-current="page"], [aria-current="true"], [aria-selected="true"]) {
+      &:is([aria-current="page"], [aria-current="true"], [aria-selected="true"], :has(.list-link:is([aria-current="page"], [aria-current="true"]))) {
         --icon-color: currentColor;
         @apply --surface-sheet;
         color: var(--color-text-strong);
@@ -214,10 +220,91 @@
         outline: 2px solid var(--color-focus);
         outline-offset: -2px;
       }
+
+      /* A row with a main link is no button itself: its words can be selected, and its controls take the pointer. */
+      &:has(.list-link) {
+        user-select: auto;
+        -webkit-user-select: auto;
+      }
     }
 
     .list-row::after {
       display: none;
+    }
+  }
+
+  /*
+   * The main link of a row that also holds controls of its own: a notification with a button at its end, a task
+   * with its checkbox. It goes on the <a> in the title, in an interactive list. Its target is stretched over the
+   * whole row, so the row answers the pointer and the keys as a row that is a link does, and the ring of its focus
+   * is the row's. What a row holds at its end, and a control it is recognized by, stand over the target and
+   * stay their own.
+   */
+  .list-link {
+    color: inherit;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: calc(var(--radius-control) * var(--corner-scale));
+      corner-shape: var(--corner-shape);
+    }
+
+    &:focus-visible {
+      outline: none;
+
+      &::after {
+        outline: 2px solid var(--color-focus);
+        outline-offset: -2px;
+
+        @media (forced-colors: active) {
+          outline-color: Highlight;
+        }
+      }
+    }
+  }
+
+  .list-row:has(.list-link) :is(.list-end, .list-media:is(.checkbox, .radio, .switch, .btn)) {
+    position: relative;
+    z-index: 1;
+  }
+
+  /*
+   * Wrap: rows whose words are sentences to read to the end, not names to recognize: the categories of a help
+   * center, the options of a menu with a line about each. The title and the description wrap, and the row no
+   * longer centers its parts, which holds for a title and one line under it: its media and its end start with
+   * the words, an icon on the middle of the first line.
+   */
+  .list-wrap {
+    .list-row {
+      align-items: flex-start;
+    }
+
+    .list-title, .list-description {
+      overflow: visible;
+      text-overflow: clip;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .list-title {
+      text-wrap: balance;
+    }
+
+    .list-description {
+      text-wrap: pretty;
+    }
+
+    .list-media.icon {
+      margin-block: calc((1lh - var(--icon-size)) / 2);
+    }
+
+    /* The end stands on the title's first line, whose height it cannot read as its own: its type is smaller. */
+    .list-end {
+      min-height: calc(var(--font-size-body) * 1.45);
     }
   }
 
@@ -236,7 +323,7 @@
   }
 
   @media (forced-colors: active) {
-    .list-interactive .list-row:is([aria-current="page"], [aria-current="true"], [aria-selected="true"]) {
+    .list-interactive .list-row:is([aria-current="page"], [aria-current="true"], [aria-selected="true"], :has(.list-link:is([aria-current="page"], [aria-current="true"]))) {
       background: Highlight;
       color: HighlightText;
       forced-color-adjust: none;

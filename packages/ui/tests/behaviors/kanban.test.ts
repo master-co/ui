@@ -907,3 +907,46 @@ test('kanban: an item whose handle is disabled is not moved by the mover, and mo
   assert.deepEqual(heard, [])
   board()
 })
+
+test('kanban: allow is asked about a move before it is made, and a move it refuses changes and dispatches nothing', () => {
+  const { root, heard } = setup()
+  const asked: unknown[] = []
+  const board = kanban(root, { allow: (move) => { asked.push(move); return move.to !== 'done' } })
+  assert.equal(board.move('brief', 'done', 0), false)
+  assert.deepEqual(asked, [{ item: 'brief', from: 'todo', to: 'done', index: 0 }])
+  assert.deepEqual(heard, [], 'nothing moved, so nothing is said')
+  assert.equal(board.value[0]!.items.includes('brief'), true)
+  assert.equal(board.move('brief', 'doing', 1), true, 'a move it allows is made')
+  assert.deepEqual(asked.at(-1), { item: 'brief', from: 'todo', to: 'doing', index: 1 })
+  assert.deepEqual(heard, ['input', 'change'])
+  assert.deepEqual(thrown, [])
+})
+
+test('kanban: a place allow refuses is not marked while an item is carried there with the keys', async () => {
+  const { root, press, key, marked } = setup()
+  const refused = new Set(['doing'])
+  kanban(root, { allow: move => !refused.has(move.to) })
+  await press('press')
+  await key('press', 'ArrowRight')
+  assert.deepEqual(marked(), [], 'the column it may not enter offers no place')
+  refused.clear()
+  await key('press', 'ArrowLeft')
+  await key('press', 'ArrowRight')
+  assert.equal(marked().length, 1, 'allowed, the same place is marked')
+  assert.deepEqual(thrown, [])
+})
+
+test('kanban: arrange is told the move that asked for the arrangement', async () => {
+  const { root, one } = setup()
+  const told: unknown[] = []
+  const board = kanban(root, {
+    arrange: (next, move) => {
+      told.push(move)
+      // A renderer writes the lists again from its data.
+      for (const entry of next) one(`.kanban-column[data-value="${entry.value}"] .kanban-items`).append(...entry.items.map(value => one(`.kanban-item[data-value="${value}"]`)))
+    },
+  })
+  await board.move('brief', 'doing', 1)
+  assert.deepEqual(told, [{ item: 'brief', from: 'todo', to: 'doing', index: 1 }])
+  assert.deepEqual(thrown, [])
+})

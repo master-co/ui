@@ -1,6 +1,6 @@
 'use client'
 import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
-import { kanban, type KanbanMessages, type KanbanValue } from '@master/ui/behaviors/kanban.js'
+import { kanban, type KanbanMessages, type KanbanMove, type KanbanValue } from '@master/ui/behaviors/kanban.js'
 import { useBehavior } from './use-behavior'
 
 export type { KanbanValue }
@@ -59,6 +59,8 @@ export interface KanbanProps<C extends KanbanColumn, T extends KanbanItem> exten
   labels?: KanbanLabels<T>
   /** What the status region says, in the page's language. */
   messages?: KanbanMessages
+  /** Asked about a move before its place is marked and before it is made; a move it refuses is not offered. */
+  allow?: (move: KanbanMove) => boolean
 }
 
 /**
@@ -67,7 +69,7 @@ export interface KanbanProps<C extends KanbanColumn, T extends KanbanItem> exten
  * the board when one is dropped. An item that changes column is rendered again in its new list, so what it
  * shows comes from the data, not from state kept inside it.
  */
-export function Kanban<C extends KanbanColumn, T extends KanbanItem>({ columns, items, value, defaultValue, onValueChange, children, header, empty, labels = {}, messages, className, ...root }: KanbanProps<C, T>) {
+export function Kanban<C extends KanbanColumn, T extends KanbanItem>({ columns, items, value, defaultValue, onValueChange, children, header, empty, labels = {}, messages, allow, className, ...root }: KanbanProps<C, T>) {
   const id = useId()
   const [kept, setKept] = useState(() => value ?? defaultValue)
   const shown = arranged(columns, items, value ?? kept)
@@ -82,7 +84,7 @@ export function Kanban<C extends KanbanColumn, T extends KanbanItem>({ columns, 
     setKept(next)
     onValueChange?.(next)
   })
-  const ref = useBehavior(kanban, { messages, arrange })
+  const ref = useBehavior(kanban, { messages, arrange, allow })
   const { drag = (item: T) => `Drag ${item.label}`, move = (item: T) => `Move ${item.label}`, column: columnLabel = 'Column', position = 'Position', confirm = 'Move', cancel = 'Cancel' } = labels
 
   return (
