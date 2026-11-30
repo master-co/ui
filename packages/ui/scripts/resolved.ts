@@ -88,8 +88,10 @@ function normalize(line: string) {
   if (property === 'box-shadow') {
     value = parts(value, ',').map(layer => {
       const words = parts(layer, ' ')
-      const lengths = words.filter(word => /^-?[\d.]/.test(word))
-      const rest = words.filter(word => !/^-?[\d.]/.test(word))
+      // A length may be a sum: calc(-1 * .5px) stands where -.5px would.
+      const length = (word: string) => /^(?:-?[\d.]|calc\()/.test(word)
+      const lengths = words.filter(length)
+      const rest = words.filter(word => !length(word))
       while (lengths.length < 4) lengths.push('0')
       return [...rest.filter(word => word === 'inset'), ...lengths.map(length => /^0[a-z]*$/.test(length) ? '0' : length), ...rest.filter(word => word !== 'inset')].join(' ')
     }).join(', ')
