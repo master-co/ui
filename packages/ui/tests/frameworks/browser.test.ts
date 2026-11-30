@@ -1519,3 +1519,40 @@ test('wrapped alert actions start at the message text with or without a leading 
     }
   } finally { await page.close() }
 })
+
+test('a toast keeps its dismiss button beside its action, and the last of them 8px from the end', async () => {
+  const page = await browser.newPage()
+  try {
+    await page.setContent(`<div class="toast-region" role="region" aria-label="Notifications" style="position: static; width: 360px">
+  <dialog open class="toast" aria-label="New comment">
+    <div class="toast-body"><p class="toast-title">New comment</p></div>
+    <form method="dialog" class="toast-action"><button class="btn btn-xs">Reply</button></form>
+    <form method="dialog" class="toast-close"><button class="btn btn-quiet btn-square btn-xs" aria-label="Dismiss"></button></form>
+  </dialog>
+</div>`)
+    await page.addStyleTag({ content: await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8') })
+    // The toast arrives with a transition that carries its display: measured once it has arrived.
+    await page.locator('.toast').evaluate(root => Promise.all(root.getAnimations().map(animation => animation.finished)))
+    assert.equal(await page.locator('.toast').evaluate(root => getComputedStyle(root).display), 'flex')
+    for (const dir of ['ltr', 'rtl']) {
+      const geometry = await page.locator('.toast').evaluate((root, dir) => {
+        root.setAttribute('dir', dir)
+        const box = root.getBoundingClientRect()
+        const words = root.querySelector('.toast-body')!.getBoundingClientRect()
+        const action = root.querySelector('.toast-action .btn')!.getBoundingClientRect()
+        const close = root.querySelector('.toast-close .btn')!.getBoundingClientRect()
+        const rtl = dir === 'rtl'
+        return {
+          wordsToAction: rtl ? words.left - action.right : action.left - words.right,
+          actionToClose: rtl ? action.left - close.right : close.left - action.right,
+          end: rtl ? close.left - box.left : box.right - close.right,
+          top: close.top - box.top,
+        }
+      }, dir)
+      const where = JSON.stringify({ dir, geometry })
+      assert.ok(Math.abs(geometry.actionToClose - 4) < .5, where)
+      assert.ok(geometry.wordsToAction >= 11.5, where)
+      assert.ok(Math.abs(geometry.end - 8) < .5 && Math.abs(geometry.top - 8) < .5, where)
+    }
+  } finally { await page.close() }
+})
