@@ -31,7 +31,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, globSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { beside, check, checkImports, checkMaterial, checkStyles, createIndex, declared, format, imports as importsOf, parse, scopeReads, styles as stylesOf } from '../check/index.js'
+import { beside, check, checkImports, checkMaterial, checkStyles, createIndex, declared, format, iconHolders, imports as importsOf, parse, scopeReads, styles as stylesOf } from '../check/index.js'
 
 const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const pkg = JSON.parse(readFileSync(join(pkgRoot, 'package.json'), 'utf8'))
@@ -275,7 +275,10 @@ const commands = {
     const knows = await utilities()
     const strict = flags.has('--strict')
     /** @type {Map<string, import('../check/index.js').Diagnostic[]>} */
-    const byFile = new Map(files.map(file => [file, check(read(resolve(cwd, file)), index, { knows, strict })]))
+    // What the library's own stylesheets draw, read once: which classes tune the icon they hold, and what a rule redraws.
+    const theme = stylesOf(read(join(pkgRoot, 'theme.css')), 'theme.css')
+    const drawnHere = declared(imports.filter(file => file !== 'theme.css').map(file => stylesOf(read(join(pkgRoot, file)), file)), theme.mixins)
+    const byFile = new Map(files.map(file => [file, check(read(resolve(cwd, file)), index, { knows, strict, icons: iconHolders(drawnHere) })]))
     const add = (/** @type {{ file: string, diagnostics: import('../check/index.js').Diagnostic[] }[]} */ results) => {
       for (const { file, diagnostics } of results) byFile.set(file, [...byFile.get(file) ?? [], ...diagnostics])
     }
@@ -292,12 +295,10 @@ const commands = {
         const source = read(resolve(cwd, file))
         // Svelte and Astro scope a component's <style> to its own markup, and Vue does with `scoped`.
         const scoped = /\.(?:svelte|astro)$/i.test(file) ? !/<style\b[^>]*\bis:global\b/i.test(source) : /\.vue$/i.test(file) && /<style\b[^>]*\bscoped\b/i.test(source)
-        return { file, styles: stylesOf(source, file), beside: scoped ? beside([documents.get(file) ?? []], index) : undefined }
+        return { file, styles: stylesOf(source, file), beside: scoped ? beside([documents.get(file) ?? []], index, knows) : undefined }
       })
       .filter(item => item.styles.rules.length || item.styles.mixins.size)
-    const theme = stylesOf(read(join(pkgRoot, 'theme.css')), 'theme.css')
-    const drawnHere = declared(imports.filter(file => file !== 'theme.css').map(file => stylesOf(read(join(pkgRoot, file)), file)), theme.mixins)
-    add(checkStyles(styled, index, { beside: beside([...documents.values()], index), declared: drawnHere, internal: internals(all), mixins: theme.mixins.keys(), own: all.filter(contract => !library.has(contract.name)).map(contract => contract.name), scope: scopeReads(theme.mixins.get('--scope') ?? []), strict }))
+    add(checkStyles(styled, index, { beside: beside([...documents.values()], index, knows), declared: drawnHere, internal: internals(all), mixins: theme.mixins.keys(), own: all.filter(contract => !library.has(contract.name)).map(contract => contract.name), scope: scopeReads(theme.mixins.get('--scope') ?? []), strict }))
 
     // A material of the project's own: each component is adopted once, and shown, before a page uses it.
     if (settings.material) {

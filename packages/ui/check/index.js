@@ -8,10 +8,11 @@
  * @typedef {{ name: string, kind: 'root' | 'part' | 'modifier', of?: string | string[], description: string, elements?: string[], attributes?: Record<string, true | string | string[]>, label?: true, exclusive?: string, anywhere?: true }} ContractClass
  * @typedef {{ name: string, title: string, tier: string, classes: ContractClass[], [key: string]: unknown }} Contract
  * @typedef {{ code: string, severity: 'error' | 'warning' | 'info', message: string, line: number, column: number, className?: string, contract?: string }} Diagnostic
- * @typedef {{ tag: string, attributes: Map<string, string | true | null>, classes: string[], dynamic: boolean, spread: boolean, line: number, column: number, parent: Element | null, text: boolean, opaque: boolean }} Element
+ * @typedef {{ tag: string, attributes: Map<string, string | true | null>, classes: string[], apart?: [string[], string[]][], dynamic: boolean, spread: boolean, line: number, column: number, parent: Element | null, text: boolean, opaque: boolean }} Element
  *   opaque: the element starts a piece of markup whose place is not known: one a script holds in an expression,
  *   or a template block that is rendered somewhere else.
- * @typedef {{ knows?: (className: string) => boolean, strict?: boolean }} CheckOptions
+ * @typedef {{ knows?: (className: string) => boolean, strict?: boolean, icons?: Set<string> }} CheckOptions
+ *   icons: the classes whose stylesheet tunes the icon they hold (`--icon-size`, `--icon-color`), as `iconHolders()` reads them.
  *   knows: whether a class that is in no contract is something else the project defines, such as a utility.
  *   strict: report a class that only looks like a Master UI class as an error; use it when `knows` is complete.
  * @typedef {{ specifier: string, scope: 'library' | 'stylesheet', from: 'css' | 'script', line: number, column: number }} LibraryImport
@@ -65,6 +66,28 @@ function literals(/** @type {string} */ expression) {
 
 /** The class names in a value. A word with a computed part is left out: only the framework knows what it is. */
 const words = (/** @type {string} */ value) => value.split(/\s+/).filter(word => /^[\w@:()./%#,!*-]+$/.test(word))
+
+/**
+ * The two sides of each conditional in an expression whose sides are both strings: `open ? "a b" : "c d"`. The
+ * classes of one side are never on the element with the classes of the other.
+ * @param {string} expression
+ * @returns {[string[], string[]][]}
+ */
+function branches(expression) {
+  /** @type {[string[], string[]][]} */
+  const found = []
+  const string = '"([^"\\\\]*(?:\\\\.[^"\\\\]*)*)"|\'([^\'\\\\]*(?:\\\\.[^\'\\\\]*)*)\'|`([^`\\\\]*(?:\\\\.[^`\\\\]*)*)`'
+  for (const match of expression.matchAll(new RegExp(`\\?\\s*(?:${string})\\s*:\\s*(?:${string})`, 'g'))) {
+    const one = words((match[1] ?? match[2] ?? match[3] ?? '').replace(/\$\{[^}]*\}/g, computed))
+    const other = words((match[4] ?? match[5] ?? match[6] ?? '').replace(/\$\{[^}]*\}/g, computed))
+    if (one.length && other.length) found.push([one, other])
+  }
+  return found
+}
+
+/** Whether two classes of an element can be on it at once: not when each is on another side of one conditional. */
+export const together = (/** @type {Element} */ element, /** @type {string} */ a, /** @type {string} */ b) =>
+  !(element.apart ?? []).some(([one, other]) => (one.includes(a) && other.includes(b) && !one.includes(b) && !other.includes(a)) || (one.includes(b) && other.includes(a) && !one.includes(a) && !other.includes(b)))
 
 /**
  * Read the elements of a document or a template, in source order.
@@ -190,6 +213,8 @@ export function parse(source) {
           if (name === 'class' || name === 'className' || name === 'class:list') {
             element.dynamic = true
             element.classes.push(...words(literals(expression)))
+            const sides = branches(expression)
+            if (sides.length) element.apart = [...element.apart ?? [], ...sides]
           }
           at = end
         } else {
@@ -208,7 +233,11 @@ export function parse(source) {
         }
       } else if (name === ':class' || name === 'v-bind:class' || name === 'class:list' || name === '[ngClass]' || name === '[class]') {
         element.dynamic = true
-        if (typeof value === 'string') element.classes.push(...words(literals(value)))
+        if (typeof value === 'string') {
+          element.classes.push(...words(literals(value)))
+          const sides = branches(value)
+          if (sides.length) element.apart = [...element.apart ?? [], ...sides]
+        }
       } else if (name.startsWith('class:')) {
         element.dynamic = true
         element.classes.push(name.slice(6))
@@ -262,10 +291,33 @@ export function check(source, contracts, options = {}) {
     diagnostics.push({ ...diagnostic, line: element.line, column: element.column })
   }
 
+  // The contracts that draw aria-busy themselves: a button, an editable, a bar of a gantt.
+  const busies = new Set([...index.classes.values()].filter(({ contract }) => /** @type {any[]} */ (contract.states ?? []).some(state => String(state.mark).includes('aria-busy'))).map(({ contract }) => contract.name))
+  /** Whether an element holds a part that shows a wait by itself: a spinner, a skeleton, a shimmer or a progress, a file's own among them. */
+  const waits = (/** @type {Element} */ region) => elements.some((each) => {
+    if (!each.classes.some(name => /^(?:spinner|skeleton|shimmer|progress)(?:-|$)|-progress$/.test(name)) && each.tag !== 'progress') return false
+    for (let ancestor = each.parent; ancestor; ancestor = ancestor.parent) if (ancestor === region) return true
+    return false
+  })
+
   for (const element of elements) {
     const native = isNative(element.tag)
     /** @type {Map<string, string>} */
     const groups = new Map()
+
+    // aria-busy on a component that draws nothing for it: the attribute is said and nothing is seen.
+    if (element.attributes.get('aria-busy') === 'true' && !element.classes.includes('busy') && !element.spread) {
+      const held = element.classes.filter(name => index.classes.has(name))
+      if (held.length && !held.some(name => busies.has(/** @type {Contract} */ (index.classes.get(name)?.contract).name)) && !waits(element)) {
+        report(element, { code: 'busy-undrawn', severity: 'warning', className: held[0], contract: 'busy', message: `aria-busy="true" on ${held[0]} draws nothing: ${held[0]} does not read it. Add the busy class to the element for a veil and a spinner over what is there, or show a skeleton or a spinner inside it.` })
+      }
+    }
+
+    // An icon without the icon class inside a part that tunes its icon: it takes neither the size nor the ink.
+    if (element.tag === 'svg' && options.icons && element.parent && !element.dynamic && !element.spread && !element.classes.includes('icon') && !element.classes.some(name => index.classes.has(name))) {
+      const holder = element.parent.classes.find(name => options.icons?.has(name))
+      if (holder) report(element, { code: 'bare-icon', severity: 'warning', className: holder, contract: index.classes.get(holder)?.contract.name, message: `The <svg> in "${holder}" has no icon class, so it takes neither the size nor the ink ${holder} sets for its icon. Write class="icon" on it.` })
+    }
 
     for (const className of element.classes) {
       const known = index.classes.get(className)
@@ -633,10 +685,14 @@ export function styles(source, file) {
 /**
  * For each class of the project's own, the classes of components it shares an element with in markup:
  * `class="btn action-outline"` makes a rule for `.action-outline` a rule for the button.
+ * A class on one side of a conditional is not beside a component named on the other side
+ * (`open ? "day day-open" : "schedule-event"`), and a utility is no class of the project's: a rule the project
+ * writes for one (`.font-mono { … }`) is a rule for the utility, wherever it is used.
  * @param {Element[][]} documents The elements of each markup file.
  * @param {ReturnType<typeof createIndex>} index
+ * @param {(className: string) => boolean} [utility] Whether a class is a utility, as `check` is told with `knows`.
  */
-export function beside(documents, index) {
+export function beside(documents, index, utility) {
   /** @type {Map<string, Set<string>>} */
   const found = new Map()
   for (const elements of documents) {
@@ -647,9 +703,11 @@ export function beside(documents, index) {
       })
       if (!library.length) continue
       for (const name of element.classes) {
-        if (index.classes.has(name)) continue
+        if (index.classes.has(name) || utility?.(name)) continue
+        const near = library.filter(known => together(element, name, known))
+        if (!near.length) continue
         const set = found.get(name) ?? new Set()
-        for (const known of library) set.add(known)
+        for (const known of near) set.add(known)
         found.set(name, set)
       }
     }
@@ -723,6 +781,14 @@ export function declared(stylesheets, mixins = new Map()) {
     }
   }
   return found
+}
+
+/**
+ * The classes whose stylesheet tunes the icon they hold: the ones that declare `--icon-size` or `--icon-color`.
+ * @param {Map<string, Set<string>>} found What `declared()` read in the library's stylesheets.
+ */
+export function iconHolders(found) {
+  return new Set([...found].filter(([name, properties]) => !name.includes('::') && name !== 'icon' && (properties.has('--icon-size') || properties.has('--icon-color'))).map(([name]) => name))
 }
 
 /**
@@ -848,6 +914,12 @@ export function checkStyles(files, index, options = {}) {
           }
         }
       }
+      /** What a contract publishes, to name beside an internal property a rule set instead. */
+      const publicOf = (/** @type {string} */ name) => {
+        const contract = [...index.classes.values()].find(each => each.contract.name === name)?.contract
+        const published = /** @type {any[]} */ (contract?.properties ?? []).map(property => property.name)
+        return published.length ? `${name} publishes ${published.join(', ')}` : `${name} publishes no property`
+      }
       if (targets.length) {
         const redraws = (/** @type {Declaration} */ declaration) => drawn.test(declaration.property) && targets.some(target => !options.declared || [...target.drawn ?? []].some(property => overlaps(property, declaration.property)))
         const redeclared = declarations.filter(redraws)
@@ -858,7 +930,7 @@ export function checkStyles(files, index, options = {}) {
         const hit = targets.find(target => redeclared.some(declaration => !options.declared || [...target.drawn ?? []].some(property => overlaps(property, declaration.property)))) ?? targets[0]
         const what = [
           redeclared.length ? `redeclares ${[...new Set(redeclared.map(declaration => declaration.property))].join(', ')}` : '',
-          internal.length ? `sets the internal ${[...new Set(internal.map(declaration => declaration.property))].join(', ')}` : '',
+          internal.length ? `sets the internal ${[...new Set(internal.map(declaration => declaration.property))].join(', ')} (${publicOf(hit.component)})` : '',
           theirs.length ? `applies ${theirs.map(apply => apply.name).join(', ')}` : '',
         ].filter(Boolean).join(', ')
         const more = components.length > 1 ? ` (and ${components.filter(name => name !== hit.component).join(', ')})` : ''

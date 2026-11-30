@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { beside, check, checkImports, checkMaterial, checkStyles, compoundClasses, createIndex, declared, imports, overlaps, parse, pseudoElement, styles, subject, scopeReads } from '../check/index.js'
+import { beside, check, iconHolders, together, checkImports, checkMaterial, checkStyles, compoundClasses, createIndex, declared, imports, overlaps, parse, pseudoElement, styles, subject, scopeReads } from '../check/index.js'
 import { contracts, imports as libraryFiles, read as readSource } from './support.ts'
 
 /** The checker's own rules, each with markup that breaks it and markup that must be left alone. */
@@ -332,4 +332,61 @@ test('the first tone of a face the theme draws from two is reported when it is s
   assert.deepEqual(restyled('.site { --color-surface-raised-low: white }'), [], 'the low end alone keeps the face the theme has')
   assert.match(restyled('.band { --color-surface-inverse: black; --color-surface-inverse-high: black }')[0].message, /not --color-surface-inverse-low/)
   assert.deepEqual(restyled('.site { --color-surface-base: white; --color-surface-tray: white }'), [], 'a face of one token has no pair')
+})
+
+test('the two sides of a conditional are not on the element together, and a utility is no class of the project\'s', () => {
+  const [element] = parse('<button class={open ? "day day-open" : "schedule-event schedule-event-plain"}>9:00</button>')
+  assert.deepEqual(element.apart, [[['day', 'day-open'], ['schedule-event', 'schedule-event-plain']]])
+  assert.equal(together(element, 'day-open', 'schedule-event'), false)
+  assert.equal(together(element, 'schedule-event', 'schedule-event-plain'), true)
+  const near = beside([[element]], index)
+  assert.equal(near.has('day-open'), false, 'a class of the other side is not beside the component')
+  assert.equal(near.has('day'), false)
+  // A class named on both sides, or outside the conditional, is on the element either way.
+  const [mixed] = parse('<div class={["card", active ? "card-flat mine" : "mine quiet"]}></div>')
+  assert.deepEqual([...beside([[mixed]], index).get('mine') ?? []].sort(), ['card', 'card-flat'])
+  assert.deepEqual([...beside([[mixed]], index).get('quiet') ?? []], ['card'])
+  const [vue] = parse('<li :class="done ? \'list-row task-done\' : \'card task-open\'"></li>')
+  assert.deepEqual([...beside([[vue]], index).get('task-done') ?? []], ['list-row'])
+  // A utility beside a component is the utility's, whatever a project writes for it.
+  const page = [parse('<table class="table font-mono mine"></table>')]
+  assert.deepEqual([...beside(page, index, name => name === 'font-mono').keys()], ['mine'])
+  assert.deepEqual([...beside(page, index).keys()].sort(), ['font-mono', 'mine'])
+})
+
+test('aria-busy on a component that does not draw it is a warning, unless busy or a part that waits is there', () => {
+  const found = (markup: string) => check(markup, index).filter(diagnostic => diagnostic.code === 'busy-undrawn')
+  const [warning] = found('<section class="tray" aria-busy="true"><p>Results</p></section>')
+  assert.equal(warning.severity, 'warning')
+  assert.match(warning.message, /tray does not read it/)
+  assert.match(warning.message, /busy class/)
+  assert.deepEqual(found('<section class="tray busy" aria-busy="true"><p>Results</p></section>'), [])
+  assert.deepEqual(found('<div class="empty" aria-busy="true"><span class="spinner" role="status" aria-label="Loading"></span></div>'), [], 'a spinner inside shows the wait')
+  assert.deepEqual(found('<div class="card" aria-busy="true"><div class="skeleton skeleton-text"></div></div>'), [], 'and so does a skeleton')
+  assert.deepEqual(found('<li class="file" aria-busy="true"><progress class="file-progress" value="40" max="100"></progress></li>'), [], 'and a progress, a file\'s among them')
+  assert.deepEqual(found('<button class="btn" aria-busy="true">Save</button>'), [], 'a button draws aria-busy itself')
+  assert.deepEqual(found('<section class="tray" aria-busy="false"></section>'), [])
+  assert.deepEqual(found('<section class="results" aria-busy="true"></section>'), [], 'an element with no component is the project\'s own')
+  assert.deepEqual(found('<section class="tray" aria-busy={loading}></section>'), [], 'a computed value is not read')
+})
+
+test('an svg without the icon class in a part that tunes its icon is a warning', () => {
+  const icons = iconHolders(drawn)
+  for (const name of ['btn', 'menu-item', 'list-row']) assert.ok(icons.has(name), name)
+  assert.equal(icons.has('icon'), false)
+  const found = (markup: string) => check(markup, index, { icons }).filter(diagnostic => diagnostic.code === 'bare-icon')
+  const [warning] = found('<div class="menu" role="menu"><button class="menu-item" role="menuitem"><svg viewBox="0 0 16 16"></svg>Rename</button></div>')
+  assert.equal(warning.severity, 'warning')
+  assert.match(warning.message, /menu-item/)
+  assert.deepEqual(found('<button class="btn"><svg class="icon" viewBox="0 0 16 16"></svg>Save</button>'), [])
+  assert.deepEqual(found('<button class="btn"><svg class={size} viewBox="0 0 16 16"></svg>Save</button>'), [], 'a computed class may be the icon')
+  assert.deepEqual(found('<div class="chart"><svg class="chart-plot"></svg></div>'), [], 'an svg that is a part of a component is not an icon')
+  assert.deepEqual(found('<p><svg viewBox="0 0 16 16"></svg></p>'), [])
+  assert.deepEqual(check('<button class="btn"><svg viewBox="0 0 16 16"></svg>Save</button>', index).filter(diagnostic => diagnostic.code === 'bare-icon'), [], 'not asked without the list')
+})
+
+test('a rule that sets an internal property is told what the component publishes', () => {
+  const [found] = restyled('.btn { --tone: red }')
+  assert.equal(found.code, 'material-override')
+  assert.match(found.message, /sets the internal --tone \(button publishes --btn-height/)
 })
