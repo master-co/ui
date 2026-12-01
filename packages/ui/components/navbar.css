@@ -2,7 +2,8 @@
  * Navbar: the bar at the top of a page or an app, holding the brand, the main links and a few actions.
  * At the top of the page it has no material at all. Once content scrolls under it, it becomes a pane of
  * frosted glass with a hairline and a short shadow: a scroll-state container query knows when the sticky
- * bar is stuck. Without that query the pane is always drawn.
+ * bar is stuck. Without that query a scroll timeline fades it in as the page moves, and without either the pane
+ * is always drawn.
  * The bar is also a size container: below 36rem the links step aside for the toggle that opens them elsewhere,
  * and below 64rem in a navbar-wide, whose row of links is longer.
  */
@@ -61,6 +62,29 @@
     }
 
     /*
+     * Without the scroll-state query (Safari among them), the pane follows how far the page under the bar has
+     * scrolled: none at the top, whole after the first half rem, read from a scroll timeline. A bar at the top of
+     * what scrolls is stuck from the first pixel, so this draws the same; one further down shows its pane as the
+     * page starts to move. Without a scroll timeline either, the pane is always drawn, as words must never pass
+     * through a bar unseen.
+     */
+    @supports not (container-type: scroll-state) {
+      @supports (animation-timeline: scroll()) {
+        &:not(.navbar-floating, .navbar-pane)::before {
+          /* Where nothing scrolls the timeline is inactive and the pane stays clear: nothing passes under the bar. */
+          opacity: 0;
+          /* Longhands: tools that fold the timeline into the shorthand write a value no browser reads. */
+          animation-name: navbar-pane;
+          animation-duration: 1ms;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: scroll(nearest block);
+          animation-range: 0 .5rem;
+        }
+      }
+    }
+
+    /*
      * Pane: a bar that is always in its material. The scroll-state query knows a bar that sticks in the
      * container that scrolls; where the content scrolls in a region beside the bar or under it (a list beside a
      * detail panel, each with its own scrollbar), the bar never sticks, and the words would pass through it.
@@ -104,10 +128,11 @@
     }
 
     @media (forced-colors: active) {
-      &::before {
+      &::before, &:not(.navbar-floating, .navbar-pane)::before {
         border-block-end: 1px solid CanvasText;
         background: Canvas;
         opacity: 1;
+        animation-name: none;
       }
 
       /* A floating bar has an edge all round, as its lifted shadow had: an outline that follows its corner. */
@@ -349,6 +374,16 @@
 
   :is(.navbar, .navbar-brand, .navbar-nav, .navbar-link, .navbar-end, .navbar-progress)[hidden]:not([hidden="until-found" i]) {
     display: none;
+  }
+}
+
+@keyframes navbar-pane {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
   }
 }
 
