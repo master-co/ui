@@ -1706,3 +1706,60 @@ test('a table\'s main link covers its row and says it is current, an addon of in
     assert.match(await style('#current', 'box-shadow'), /^oklch\([^)]*\) 0px 0px 0px 1\.5px/)
   } finally { await page.close() }
 })
+
+test('a plain list\'s main link answers on its hairlines, a row with no body keeps its hairline, tabs fade where more wait, and a narrow card keeps its description wide', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 }, hasTouch: false })
+  try {
+    await page.setContent(`<div style="padding: 24px">
+<ul class="list" id="plain" style="width: 320px">
+  <li class="list-row" id="first"><span class="list-body"><span class="list-title"><a class="list-link" id="link" href="#">Q-1042 · Borealis</a></span><span class="list-description">$4,200</span></span><span class="list-end"><span class="badge">Sent</span></span></li>
+  <li class="list-row" id="current"><span class="list-body"><span class="list-title"><a class="list-link" href="#" aria-current="true">Q-1041 · Atlas</a></span></span></li>
+  <li class="list-row"><span class="list-body"><span class="list-title">Last</span></span></li>
+</ul>
+<ul class="list" style="width: 320px"><li class="list-row" id="bare"><a href="#">A row with no body</a></li><li class="list-row">Next</li></ul>
+<nav class="tabs" id="tabs" style="width: 300px"><a class="tabs-item" href="#" aria-current="page">Overview</a><a class="tabs-item" href="#">Quotes</a><a class="tabs-item" href="#">Invoices</a><a class="tabs-item" href="#">Payments</a><a class="tabs-item" href="#">Customers</a><a class="tabs-item" href="#">Reports</a></nav>
+<article class="card" style="width: 340px"><header class="card-header"><h3 class="card-title">Quotes</h3><p class="card-description" id="description">Twelve sent this month, three of them waiting for an answer.</p><a class="btn btn-sm card-action" id="action" href="#">View all</a></header></article>
+<article class="card" style="width: 520px"><header class="card-header"><h3 class="card-title">Quotes</h3><p class="card-description" id="wide-description">Twelve sent this month.</p><a class="btn btn-sm card-action" id="wide-action" href="#">View all</a></header></article>
+</div>`)
+    await page.addStyleTag({ content: await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8') })
+    // The transitions the styles start as they arrive have to end; the fades that follow a scroll never do.
+    await page.waitForTimeout(400)
+    const style = (selector: string, property: string, pseudo?: string) => page.locator(selector).evaluate((element, [property, pseudo]) => getComputedStyle(element, pseudo ?? undefined).getPropertyValue(property!), [property, pseudo] as const)
+    const box = (selector: string) => page.locator(selector).evaluate(element => { const r = element.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width } })
+
+    // The row with a main link keeps its hairline and its words' edge; its tone reaches past the words.
+    const list = await box('#plain')
+    const words = await box('#first .list-title')
+    const row = await box('#first')
+    assert.ok(Math.abs(words.left - list.left) < .5, 'the words keep the edge the list starts on')
+    assert.ok(row.left < list.left - 8, 'the row reaches into the room at its side')
+    assert.equal(await style('#first', 'content', '::after'), '""', 'the hairline is drawn')
+    const hairline = await page.locator('#first').evaluate(row => { const r = row.getBoundingClientRect(); const s = getComputedStyle(row, '::after'); return { start: parseFloat(s.left), end: r.width - parseFloat(s.left) - parseFloat(s.width) } })
+    assert.ok(hairline.start >= 9 && hairline.end >= 9, JSON.stringify(hairline))
+    assert.equal(await style('#first', 'background-color'), 'rgba(0, 0, 0, 0)')
+    await page.locator('#link').hover()
+    assert.notEqual(await style('#first', 'background-color'), 'rgba(0, 0, 0, 0)', 'the pointer\'s tone')
+    assert.notEqual(await style('#current', 'background-color'), 'rgba(0, 0, 0, 0)', 'the current row keeps the tone')
+
+    // A row with no list-body has no anchor: its hairline spans the row.
+    const bare = await page.locator('#bare').evaluate(row => parseFloat(getComputedStyle(row, '::after').width))
+    assert.ok(bare > 300, String(bare))
+
+    // Tabs longer than their room fade at the end where more wait, and not at the start until they have scrolled.
+    const fade = async () => page.locator('#tabs').evaluate(tabs => [getComputedStyle(tabs).getPropertyValue('--tabs-start'), getComputedStyle(tabs).getPropertyValue('--tabs-end')])
+    assert.deepEqual(await fade(), ['0px', '24px'])
+    await page.locator('#tabs').evaluate(tabs => { tabs.scrollLeft = tabs.scrollWidth })
+    await page.waitForTimeout(100)
+    assert.deepEqual(await fade(), ['24px', '0px'])
+
+    // In a card of a phone's width the button moves under the description, which keeps the header's width.
+    const description = await box('#description')
+    const action = await box('#action')
+    assert.ok(action.top >= description.bottom, 'the button stands under the words')
+    assert.ok(description.width > 280, String(description.width))
+    // In a wide card it stays beside the title.
+    const wide = await box('#wide-action')
+    const wideDescription = await box('#wide-description')
+    assert.ok(wide.top < wideDescription.top, 'beside the title')
+  } finally { await page.close() }
+})
