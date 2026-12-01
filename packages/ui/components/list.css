@@ -82,8 +82,9 @@
       anchor-name: --list-body;
     }
 
+    /* A row with no body has no anchor: its hairline then spans the row, as it does without anchor positioning. */
     .list-row:not(:last-child)::after {
-      inset-inline-start: anchor(--list-body start);
+      inset-inline-start: anchor(--list-body start, 0px);
     }
   }
 
@@ -270,6 +271,64 @@
   .list-row:has(.list-link) :is(.list-end, .list-media:is(.checkbox, .radio, .switch, .btn)) {
     position: relative;
     z-index: 1;
+  }
+
+  /*
+   * In a list that is not interactive the rows keep their hairlines, which part rows where no pointer passes
+   * over them: a list of records on a phone. A row with a main link still answers the pointer and a press. Its
+   * tone reaches --list-inset past the words on each side, as an interactive row's does, so the words keep the
+   * edge the list starts on and the hairline keeps to the words.
+   */
+  .list:not(.list-interactive) .list-row:has(.list-link) {
+    margin-inline: calc(-1 * var(--list-inset, .625rem));
+    padding-inline: var(--list-inset, .625rem);
+    border-radius: calc(var(--radius-control) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+
+    &:not(:last-child)::after {
+      inset-inline: var(--list-inset, .625rem);
+    }
+
+    @media (hover: hover) {
+      &:has(.list-link:hover):not(:has(.list-link:is([aria-current="page"], [aria-current="true"]))) {
+        --icon-color: currentColor;
+        background: var(--color-surface-chip);
+      }
+    }
+
+    /* Pressed: a step deeper than the pointer's tone, so a tap is answered where there is no pointer. */
+    &:has(.list-link:active):not(:has(.list-link:is([aria-current="page"], [aria-current="true"]))) {
+      background: var(--color-surface-inset-hover);
+    }
+
+    /* Current: the row keeps the pointer's tone and its title the strong ink, on its hairlines. */
+    &:has(.list-link:is([aria-current="page"], [aria-current="true"])) {
+      --icon-color: currentColor;
+      background: var(--color-surface-chip);
+
+      @media (forced-colors: active) {
+        background: Highlight;
+        color: HighlightText;
+        forced-color-adjust: none;
+
+        & :is(.list-title, .list-description, .list-end) {
+          color: inherit;
+        }
+      }
+    }
+
+    /* A row that is pressed is a touch target. */
+    @media (pointer: coarse) {
+      min-height: 2.75rem;
+    }
+  }
+
+  @supports (anchor-scope: --list-body) {
+    .list:not(.list-interactive) .list-row:has(.list-link):not(:last-child)::after {
+      inset-inline-start: anchor(--list-body start, var(--list-inset, .625rem));
+    }
   }
 
   /*
