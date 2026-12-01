@@ -1,3 +1,15 @@
+@property --tabs-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --tabs-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 /*
  * Tabs: words on one hairline; the current one is underlined in ink.
  * The current tab keeps its weight so the row never shifts between states.
@@ -29,10 +41,36 @@
       --icon-size: .875rem;
     }
 
+    /*
+     * A row longer than its room scrolls sideways with no scrollbar, so the edge where more tabs wait fades out,
+     * as a scroll area's does: a tab cut at the edge of a phone reads as one more to swipe to. Two animations on
+     * the row's own scroll timeline open the fade at the start once it has scrolled and close the one at the end
+     * at the end; while nothing overflows the timeline is inactive and no edge fades. Without scroll timelines
+     * the row scrolls the same, with clean edges.
+     */
+    @supports (animation-timeline: scroll()) {
+      --tabs-fade: 1.5rem;
+      --tabs-run: to right;
+      mask-image: linear-gradient(var(--tabs-run), transparent, black var(--tabs-start), black calc(100% - var(--tabs-end)), transparent);
+      /* Longhands: tools that fold the timeline into the shorthand write a value no browser reads. */
+      animation-name: tabs-start, tabs-end;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(self inline), scroll(self inline);
+      animation-range: 0 var(--tabs-fade), calc(100% - var(--tabs-fade)) 100%;
+      /* A tab the keys bring into view stops clear of the fade, so its ring is never dimmed. */
+      scroll-padding-inline: var(--tabs-fade);
+
+      &:dir(rtl) {
+        --tabs-run: to left;
+      }
+    }
+
     /* The drawn hairline gives way to a rule in the system's color, under the words as the hairline is. */
     @media (forced-colors: active) {
       background: none;
       border-bottom: 1px solid CanvasText;
+      mask-image: none;
     }
   }
 
@@ -203,5 +241,25 @@
 
   :is(.tabs, .tabs-item)[hidden]:not([hidden="until-found" i]) {
     display: none;
+  }
+}
+
+@keyframes tabs-start {
+  from {
+    --tabs-start: 0px;
+  }
+
+  to {
+    --tabs-start: var(--tabs-fade);
+  }
+}
+
+@keyframes tabs-end {
+  from {
+    --tabs-end: var(--tabs-fade);
+  }
+
+  to {
+    --tabs-end: 0px;
   }
 }
