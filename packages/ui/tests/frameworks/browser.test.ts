@@ -1650,3 +1650,59 @@ test('a row and a card say which one is open, and a row\'s main link leaves its 
     assert.equal(await style('#toggle', 'display'), 'none')
   } finally { await page.close() }
 })
+
+test('a table\'s main link covers its row and says it is current, an addon of ink reads, and a marked card is found', async () => {
+  const page = await browser.newPage({ viewport: { width: 900, height: 700 } })
+  try {
+    await page.setContent(`<div class="sheet" style="padding: 24px"><table class="table table-interactive" style="width: 600px"><tbody>
+  <tr class="table-row" id="plain"><td class="table-cell table-select"><input type="checkbox" class="checkbox" id="pick" aria-label="Select"></td><th class="table-cell" scope="row"><a class="table-link" href="#b">Q-1042</a></th><td class="table-cell" id="far">Borealis</td></tr>
+  <tr class="table-row" id="open"><td class="table-cell table-select"><input type="checkbox" class="checkbox" aria-label="Select"></td><th class="table-cell" scope="row"><a class="table-link" id="link" href="#a" aria-current="true">Q-1041</a></th><td class="table-cell">Atlas</td></tr>
+</tbody></table></div>
+<span class="badge badge-compound" id="compound"><span class="badge-addon badge-ink" id="addon">01</span><span class="badge-label">Confirm online</span></span>
+<a class="card card-interactive" id="current" href="#" aria-current="true">Current</a>`)
+    await page.addStyleTag({ content: await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8') })
+    const hit = (selector: string) => page.locator(selector).evaluate(element => {
+      const box = element.getBoundingClientRect()
+      return (document.elementFromPoint(box.right - 6, box.top + box.height / 2) as HTMLElement | null)?.className ?? ''
+    })
+    // A press on a far cell of the row follows the link; the checkbox in its own cell stays its own.
+    assert.equal(await hit('#far'), 'table-link')
+    assert.equal(await page.locator('#pick').evaluate(element => {
+      const box = element.getBoundingClientRect()
+      return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === element
+    }), true)
+    // The row whose link is current takes the tone and the mark; the other does not.
+    const style = (selector: string, property: string, pseudo?: string) => page.locator(selector).evaluate((element, [property, pseudo]) => getComputedStyle(element, pseudo ?? undefined).getPropertyValue(property!), [property, pseudo] as const)
+    assert.notEqual(await style('#open', 'background-color'), await style('#plain', 'background-color'))
+    assert.equal(await style('#open .table-select', 'width', '::before'), '2px')
+    assert.equal(await style('#plain .table-select', 'content', '::before'), 'none')
+    // The mark stands at the row's start, inside the row, whatever the row's first cell holds.
+    const mark = await page.locator('#open').evaluate(row => {
+      const cell = row.querySelector('.table-select')!
+      const box = row.getBoundingClientRect()
+      const left = parseFloat(getComputedStyle(cell, '::before').left)
+      return { left, rowLeft: box.left, cellLeft: cell.getBoundingClientRect().left }
+    })
+    assert.equal(mark.left, 0, JSON.stringify(mark))
+    // An addon of ink: inverse words on the ink face, at the addon's own height.
+    assert.equal(await style('#addon', 'background-color'), await page.evaluate(() => {
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--color-surface-inverse)'
+      document.body.append(probe)
+      return getComputedStyle(probe).color
+    }))
+    assert.equal(await style('#addon', 'color'), await page.evaluate(() => {
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--color-text-inverse)'
+      document.body.append(probe)
+      return getComputedStyle(probe).color
+    }))
+    const heights = await page.locator('#compound').evaluate(badge => [badge.getBoundingClientRect().height, badge.querySelector('.badge-addon')!.getBoundingClientRect().height])
+    // The addon keeps the size every addon has: the capsule less one inset (3px) above and below, as a plain addon's.
+    assert.equal(heights[0] - heights[1], 6)
+    // A current card is marked a pixel wider than its contour.
+    // Its shadow eases in when the styles arrive: read it once that has finished.
+    await page.locator('#current').evaluate(card => Promise.all(card.getAnimations().map(animation => animation.finished)))
+    assert.match(await style('#current', 'box-shadow'), /^oklch\([^)]*\) 0px 0px 0px 1\.5px/)
+  } finally { await page.close() }
+})

@@ -251,7 +251,7 @@
      * A selected row is a sheet in an ink hairline; the two are different facts, and a row may be both, so this
      * is written first and the sheet of a selected row lies over the tone.
      */
-    &[aria-current="true"] {
+    &:is([aria-current="true"], :has(.table-link[aria-current="true"])) {
       background: var(--color-surface-chip);
     }
 
@@ -308,12 +308,19 @@
   }
 
   /*
+   * The row is what places the mark of a current row and the target of a main link: both are drawn out of flow,
+   * against the row, which is the box that holds them in every engine that positions a table row.
+   */
+  .table-row:is([aria-current="true"], :has(.table-link)) {
+    position: relative;
+  }
+
+  /*
    * The mark of the current row: 2px of ink at the start of its first cell, short of the row's top and foot, so
    * it reads as a mark on the row and not as a rule between columns. It is drawn out of flow and takes no room.
+   * A row whose main link is the current one is the current row.
    */
-  .table-row[aria-current="true"] .table-cell:nth-child(1 of :not([hidden])) {
-    position: relative;
-
+  .table-row:is([aria-current="true"], :has(.table-link[aria-current="true"])) .table-cell:nth-child(1 of :not([hidden])) {
     &::before {
       content: '';
       position: absolute;
@@ -381,6 +388,42 @@
   }
 
   /*
+   * The main link of a row, on the <a> in the cell that names the record, in an interactive table. Its target is
+   * stretched over the whole row, so a press anywhere on the row follows it, and the ring of its focus is the
+   * row's. A row's checkbox, and a button or a field in another cell, stand over the target and stay their own.
+   * The current row can be said on the link, where a list of records knows which one is open.
+   */
+  .table-link {
+    color: inherit;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+
+    &:focus-visible {
+      outline: none;
+
+      &::after {
+        outline: 2px solid var(--color-focus);
+        outline-offset: -2px;
+
+        @media (forced-colors: active) {
+          outline-color: Highlight;
+        }
+      }
+    }
+  }
+
+  .table-row:has(.table-link) :is(.table-select, .btn, .checkbox, .switch, .input, .select) {
+    position: relative;
+    z-index: 1;
+  }
+
+  /*
    * The column of a row's checkbox, on its heading and its cells. It is as wide as the checkbox and the table's
    * own padding at its start; it has none at its end, since the cell after it brings the same padding, so the
    * checkbox stands as far from the name as the name stands from the next column.
@@ -391,7 +434,7 @@
     white-space: nowrap;
   }
 
-  :is(.table, .table-heading, .table-sort, .table-title, .table-cell, .table-row)[hidden]:not([hidden="until-found" i]) {
+  :is(.table, .table-heading, .table-sort, .table-title, .table-cell, .table-row, .table-link)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }
