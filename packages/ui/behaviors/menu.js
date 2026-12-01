@@ -17,6 +17,28 @@
  */
 import { enabled, isOpen, typeahead } from './internal.js'
 
+/**
+ * Whether the last thing the reader did in a document was a press of a pointer rather than a key, heard once for
+ * each document that has a menu.
+ * @type {WeakMap<Document, { pointer: boolean }>}
+ */
+const modality = new WeakMap()
+
+/** @param {Document} document */
+function pressed(document) {
+  let state = modality.get(document)
+  if (!state) {
+    const heard = { pointer: false }
+    state = heard
+    modality.set(document, heard)
+    document.addEventListener('pointerdown', () => { heard.pointer = true }, { capture: true })
+    document.addEventListener('keydown', (event) => {
+      if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) heard.pointer = false
+    }, { capture: true })
+  }
+  return state.pointer
+}
+
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
 /** @type {WeakMap<Element, AbortController>} */
@@ -27,6 +49,8 @@ const targets = new WeakMap()
  * @returns {() => void} Removes everything the behavior added.
  */
 export function menu(root) {
+  // Listen for how the reader acts from now on, so the first opening already knows whether it was a press.
+  pressed(root.ownerDocument)
   attached.get(root)?.abort()
   const controller = new AbortController()
   const { signal } = controller
@@ -62,7 +86,9 @@ export function menu(root) {
     // autofocus does in a coachmark and as focus already inside a panel does.
     if (root.contains(root.ownerDocument.activeElement)) return
     const first = items()[0]
-    if (first) control(first).focus()
+    // Opened by a press, the first item takes focus for the keys that may follow without a ring: Safari would
+    // otherwise draw the keyboard's ring on it after a tap. Opened by a key, the ring shows where focus went.
+    if (first) control(first).focus(/** @type {FocusOptions} */ ({ focusVisible: !pressed(root.ownerDocument) }))
   }, { signal })
 
   root.addEventListener('keydown', (event) => {
@@ -129,8 +155,13 @@ export function menu(root) {
   return () => controller.abort()
 }
 
+/** How long a finger is held still for a context menu, in milliseconds, and how far it may drift, in pixels. */
+const longPress = 500
+const slop = 10
+
 /**
- * A context menu. On `contextmenu`, which a right click and a long press send, the browser's own menu is
+ * A context menu. On `contextmenu`, which a right click and a long press send, and on a finger held still for
+ * half a second, which iOS sends nothing for, the browser's own menu is
  * prevented, the pointer's place is passed to the stylesheet in `--menu-x` and `--menu-y`, and the menu is
  * shown. The ContextMenu key and Shift+F10 open it at the middle of the target, which must be focusable to
  * hear them. Attach `menu(menu)` as well for the keys inside it.
@@ -182,9 +213,56 @@ export function contextMenu(target, menu) {
   // A menu the page writes inside its target hears the target's events too: what happens in the menu is the menu's.
   const inside = (/** @type {Event} */ event) => event.target instanceof Node && menu.contains(event.target)
 
+  /*
+   * A long press of a finger. iOS sends no contextmenu for one, and a menu opened while the finger is still down
+   * would be dismissed by its own release, as a right click's would: the press is timed here, held still for
+   * half a second, and the menu opens where it began when the finger lifts. Android's own contextmenu during the
+   * hold only marks it held. The click the release would make is not sent on.
+   */
+  /** @type {{ id: number, x: number, y: number, held: boolean, timer: ReturnType<typeof setTimeout> } | null} */
+  let hold = null
+  let swallow = false
+  const letGo = () => {
+    if (hold) clearTimeout(hold.timer)
+    hold = null
+  }
+  target.addEventListener('pointerdown', (event) => {
+    letGo()
+    if (event.pointerType !== 'touch' || !event.isPrimary || inside(event)) return
+    const timer = setTimeout(() => { if (hold) hold.held = true }, longPress)
+    hold = { id: event.pointerId, x: event.clientX, y: event.clientY, held: false, timer }
+  }, { signal })
+  target.addEventListener('pointermove', (event) => {
+    if (hold && event.pointerId === hold.id && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > slop) letGo()
+  }, { signal })
+  target.ownerDocument.addEventListener('pointerup', (event) => {
+    if (!hold || event.pointerId !== hold.id) return
+    const { held, x, y } = hold
+    letGo()
+    if (!held) return
+    swallow = true
+    open(x, y)
+  }, { signal })
+  target.ownerDocument.addEventListener('pointercancel', (event) => {
+    if (hold && event.pointerId === hold.id) letGo()
+  }, { signal })
+  target.addEventListener('click', (event) => {
+    if (!swallow) return
+    swallow = false
+    event.preventDefault()
+    event.stopPropagation()
+  }, { capture: true, signal })
+  // A press that is not followed by a click (a release off the target) leaves nothing to swallow on the next one.
+  target.addEventListener('pointerdown', () => { swallow = false }, { capture: true, signal })
+
   target.addEventListener('contextmenu', (event) => {
     event.preventDefault()
     if (inside(event)) return
+    // The browser's own long press, during a hold that is timed here: the release opens the menu.
+    if (hold) {
+      hold.held = true
+      return
+    }
     // A browser that sends the event for a key may give it no position.
     const show = () => {
       if (event.clientX || event.clientY) open(event.clientX, event.clientY)

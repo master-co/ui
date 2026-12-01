@@ -485,3 +485,80 @@ test('menu: an item with autofocus that took focus as the menu opened keeps it',
   root.showPopover()
   assert.equal(focused(), 'duplicate')
 })
+
+test('contextMenu: a finger held still for half a second opens the menu where it pressed, when it lifts', async () => {
+  const { target, root, document, pointer, place, isOpen } = setupContext() as any
+  contextMenu(target, root)
+  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+  pointer(target, 'pointerdown', { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: 150, clientY: 70 })
+  await wait(550)
+  assert.equal(isOpen(root), false, 'not while the finger is down: its release would dismiss the menu')
+  pointer(document, 'pointerup', { pointerType: 'touch', pointerId: 7, clientX: 150, clientY: 70 })
+  assert.equal(isOpen(root), true)
+  assert.deepEqual(place(), ['150px', '70px'])
+  // The click the release makes does not reach the page.
+  let clicked = 0
+  document.addEventListener('click', () => clicked++)
+  target.dispatchEvent(new (target.ownerDocument.defaultView as any).MouseEvent('click', { bubbles: true, cancelable: true }))
+  assert.equal(clicked, 0)
+  target.dispatchEvent(new (target.ownerDocument.defaultView as any).MouseEvent('click', { bubbles: true, cancelable: true }))
+  assert.equal(clicked, 1, 'only that one')
+  assert.deepEqual(thrown, [])
+})
+
+test('contextMenu: a short tap, a finger that moves, a mouse and a cancelled press open nothing', async () => {
+  const { target, root, document, pointer, isOpen } = setupContext() as any
+  contextMenu(target, root)
+  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+  pointer(target, 'pointerdown', { pointerType: 'touch', isPrimary: true, pointerId: 1, clientX: 150, clientY: 70 })
+  await wait(200)
+  pointer(document, 'pointerup', { pointerType: 'touch', pointerId: 1 })
+  assert.equal(isOpen(root), false, 'a tap')
+  pointer(target, 'pointerdown', { pointerType: 'touch', isPrimary: true, pointerId: 2, clientX: 150, clientY: 70 })
+  pointer(target, 'pointermove', { pointerType: 'touch', pointerId: 2, clientX: 150, clientY: 90 })
+  await wait(550)
+  pointer(document, 'pointerup', { pointerType: 'touch', pointerId: 2 })
+  assert.equal(isOpen(root), false, 'a finger that scrolls')
+  pointer(target, 'pointerdown', { pointerType: 'mouse', isPrimary: true, pointerId: 3, clientX: 150, clientY: 70 })
+  await wait(550)
+  pointer(document, 'pointerup', { pointerType: 'mouse', pointerId: 3 })
+  assert.equal(isOpen(root), false, 'a mouse held down')
+  pointer(target, 'pointerdown', { pointerType: 'touch', isPrimary: true, pointerId: 4, clientX: 150, clientY: 70 })
+  await wait(550)
+  pointer(document, 'pointercancel', { pointerType: 'touch', pointerId: 4 })
+  pointer(document, 'pointerup', { pointerType: 'touch', pointerId: 4 })
+  assert.equal(isOpen(root), false, 'a press the browser took back')
+  assert.deepEqual(thrown, [])
+})
+
+test('contextMenu: Android\'s own long press during a hold opens the menu once, on the release', () => {
+  const { target, root, document, pointer, rightClick, isOpen } = setupContext() as any
+  contextMenu(target, root)
+  const toggles: boolean[] = []
+  root.addEventListener('toggle', () => toggles.push(isOpen(root)))
+  pointer(target, 'pointerdown', { pointerType: 'touch', isPrimary: true, pointerId: 9, clientX: 150, clientY: 70 })
+  assert.equal(rightClick(target, { clientX: 150, clientY: 70 }), true, 'the browser\'s menu is prevented')
+  assert.equal(isOpen(root), false)
+  pointer(document, 'pointerup', { pointerType: 'touch', pointerId: 9 })
+  assert.deepEqual(toggles, [true])
+  assert.deepEqual(thrown, [])
+})
+
+test('menu: opened by a press, the first item takes focus without the keyboard\'s ring; opened by a key, with it', () => {
+  const page = dom(`<button id="open" popovertarget="actions">Actions</button>
+<div class="menu" id="actions" popover role="menu"><button class="menu-item" role="menuitem" id="rename">Rename</button></div>`)
+  const root = page.one('#actions')
+  menu(root)
+  const told: unknown[] = []
+  const item = page.one<HTMLButtonElement>('#rename')
+  const focus = item.focus.bind(item)
+  item.focus = (options?: FocusOptions) => { told.push((options as any)?.focusVisible); focus(options) }
+  page.pointer(page.one('#open'), 'pointerdown', { pointerType: 'touch' })
+  root.showPopover()
+  root.hidePopover()
+  page.one<HTMLButtonElement>('#open').focus()
+  page.key(page.one('#open'), 'Enter')
+  root.showPopover()
+  assert.deepEqual(told, [false, true])
+  assert.deepEqual(thrown, [])
+})
