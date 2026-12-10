@@ -228,6 +228,7 @@ export const blocks = [
   { slug: 'invoice', name: 'Invoice', category: 'Application blocks', description: 'What is owed, by when and for what, with the ways to pay it; and the same document as a quote that waits for an answer.' },
   { slug: 'support-conversation', name: 'Support conversation', category: 'Application blocks', description: "A customer's emails and the team's replies, with notes only the team sees, what happened in between and the reply being written." },
   { slug: 'needs-attention', name: 'Needs attention', category: 'Application blocks', description: 'What is waiting on the reader, one condition to a row with how many it holds, and a word when nothing is.' },
+  { slug: 'setup-guide', name: 'Setup guide', category: 'Application blocks', description: 'What a new workspace needs to be ready, each task with a way to do it, checked off as it happens.' },
 ] as const
 
 /** The sections by the first segment of their URL. */
