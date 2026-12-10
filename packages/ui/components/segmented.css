@@ -4,7 +4,22 @@
  * that inset, so the corners stay concentric. Total heights match buttons: 32, 38 and 44px.
  * With anchor positioning the sheet is one thumb that glides to the current option; elsewhere the
  * current option carries the sheet itself.
+ * A track longer than its room stays one row and scrolls sideways, as a row of tabs does, with no scrollbar:
+ * where scroll timelines exist the edge where more options wait fades out, and the current option is in view
+ * from the first paint.
  */
+@property --segmented-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --segmented-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 @layer components.ui {
   .segmented {
     --segmented-inset: 4px;
@@ -13,10 +28,17 @@
     --segmented-font-size: var(--font-size-secondary);
     --icon-size: .875rem;
     display: inline-flex;
-    flex-wrap: wrap;
     gap: 2px;
     max-width: 100%;
     padding: var(--segmented-inset);
+    /*
+     * One row, however many options: a track that wrapped read as two controls. What does not fit scrolls along
+     * the row, the block axis clipped, and a sideways swipe stays in the track instead of turning into the
+     * browser's back gesture.
+     */
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
     border-radius: calc(var(--segmented-item-radius) * var(--corner-scale) + var(--segmented-inset));
     corner-shape: var(--corner-shape);
     background: var(--color-surface-inset);
@@ -37,9 +59,32 @@
       --icon-size: 1rem;
     }
 
+    /*
+     * The edge where more options wait fades out, as a row of tabs' does, and the edge scrolled past fades too.
+     * Two animations on the track's own scroll timeline open the fade at the start once it has scrolled and close
+     * the one at the end at the end. The mask is laid in the animation, so a track whose options fit, whose
+     * timeline is inactive, has none and keeps the lip under its edge. The keys stop an option clear of the fade.
+     */
+    @supports (animation-timeline: scroll()) {
+      --segmented-fade: 1.5rem;
+      --segmented-run: to right;
+      /* Longhands: tools that fold the timeline into the shorthand write a value no browser reads. */
+      animation-name: segmented-start, segmented-end;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(self inline), scroll(self inline);
+      animation-range: 0 var(--segmented-fade), calc(100% - var(--segmented-fade)) 100%;
+      scroll-padding-inline: var(--segmented-fade);
+
+      &:dir(rtl) {
+        --segmented-run: to left;
+      }
+    }
+
     @media (forced-colors: active) {
       outline: 1px solid CanvasText;
       outline-offset: -1px;
+      animation-name: none;
     }
   }
 
@@ -90,6 +135,8 @@
       @apply --surface-sheet;
       color: var(--segmented-current-color, var(--color-text-strong));
       box-shadow: var(--shadow-raised);
+      /* In a track that scrolls, the current option is where it opens, not past the edge. */
+      scroll-initial-target: nearest;
     }
 
     &:is(:focus-visible, :has(.segmented-input:focus-visible)) {
@@ -102,10 +149,15 @@
       cursor: not-allowed;
     }
 
-    /* On touch the target reaches 44px above and below the option; the track keeps its height and its shape. */
+    /*
+     * On touch the target reaches the track's edges above and below the option, across the inset a finger would
+     * otherwise miss; the track keeps its height and its shape, and it clips what reaches past it, since it scrolls.
+     */
     @media (pointer: coarse) {
       &::after {
-        @apply --touch-target-block;
+        content: '';
+        position: absolute;
+        inset: calc(-1 * var(--segmented-inset)) 0;
       }
     }
 
@@ -194,5 +246,27 @@
 
   :is(.segmented, .segmented-item)[hidden]:not([hidden="until-found" i]) {
     display: none;
+  }
+}
+
+@keyframes segmented-start {
+  from {
+    --segmented-start: 0px;
+    mask-image: linear-gradient(var(--segmented-run), transparent, black var(--segmented-start), black calc(100% - var(--segmented-end)), transparent);
+  }
+
+  to {
+    --segmented-start: var(--segmented-fade);
+    mask-image: linear-gradient(var(--segmented-run), transparent, black var(--segmented-start), black calc(100% - var(--segmented-end)), transparent);
+  }
+}
+
+@keyframes segmented-end {
+  from {
+    --segmented-end: var(--segmented-fade);
+  }
+
+  to {
+    --segmented-end: 0px;
   }
 }
