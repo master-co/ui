@@ -223,6 +223,7 @@ export const blocks = [
   { slug: 'billing-summary', name: 'Billing summary', category: 'Application blocks', description: 'The plan, its seats and usage, the renewal date and the latest invoices.' },
   { slug: 'notification-inbox', name: 'Notification inbox', category: 'Application blocks', description: 'Notifications in a page: all or unread, read one by one or all at once.' },
   { slug: 'members', name: 'Members', category: 'Application blocks', description: 'Who is in a workspace and as what: roles to change, invitations to send and the ones not answered yet.' },
+  { slug: 'domain-verification', name: 'Domain verification', category: 'Application blocks', description: 'The records a domain needs at its DNS host, each to copy and each found or not, while the page checks again.' },
 ] as const
 
 /** The sections by the first segment of their URL. */
