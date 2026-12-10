@@ -209,6 +209,7 @@ export const blocks = [
   { slug: 'integrations', name: 'Integrations', category: 'Marketing blocks', description: 'The services a product works with, to explore or as a list of connections and their state.' },
   { slug: 'changelog', name: 'Changelog', category: 'Marketing blocks', description: 'What shipped and when, newest first, as a timeline or one release.' },
   { slug: 'how-it-works', name: 'How it works', category: 'Marketing blocks', description: 'What a visitor will do, in order, with what each step leaves behind.' },
+  { slug: 'calculator', name: 'Calculator', category: 'Marketing blocks', description: 'Inputs beside the answer they give, worked out as they change, with how it was made and a way to copy it.' },
   { slug: 'page-header', name: 'Page header', category: 'Application blocks', description: 'The top of an app page: where you are, what it is and what you can do.' },
   { slug: 'sidebar', name: 'Sidebar', category: 'Application blocks', description: 'An app sidebar: the workspace, the navigation and the account.' },
   { slug: 'sign-in', name: 'Sign in', category: 'Application blocks', description: 'Sign in and sign up cards with providers, fields and a way back.' },
