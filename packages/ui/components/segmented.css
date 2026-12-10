@@ -62,8 +62,11 @@
     /*
      * The edge where more options wait fades out, as a row of tabs' does, and the edge scrolled past fades too.
      * Two animations on the track's own scroll timeline open the fade at the start once it has scrolled and close
-     * the one at the end at the end. The mask is laid in the animation, so a track whose options fit, whose
-     * timeline is inactive, has none and keeps the lip under its edge. The keys stop an option clear of the fade.
+     * the one at the end at the end. A mask cuts the lip under the track's edge, so only an animation lays one:
+     * a track whose options fit, whose timeline is inactive, has none. The animation lays a mask that fades both
+     * edges fully, and the rule here slides and stretches it by how far each fade is open, so the part of a fade
+     * that is closed stands outside the track. A value read in a keyframe is not read again as the scroll moves,
+     * and a mask drawn there kept the fades of the first paint.
      */
     @supports (animation-timeline: scroll()) {
       --segmented-fade: 1.5rem;
@@ -74,10 +77,14 @@
       animation-fill-mode: both;
       animation-timeline: scroll(self inline), scroll(self inline);
       animation-range: 0 var(--segmented-fade), calc(100% - var(--segmented-fade)) 100%;
+      mask-repeat: no-repeat;
+      mask-size: calc(100% + 2 * var(--segmented-fade) - var(--segmented-start) - var(--segmented-end)) 100%;
+      mask-position: calc(var(--segmented-start) - var(--segmented-fade)) 0;
       scroll-padding-inline: var(--segmented-fade);
 
       &:dir(rtl) {
         --segmented-run: to left;
+        mask-position: calc(var(--segmented-end) - var(--segmented-fade)) 0;
       }
     }
 
@@ -252,12 +259,12 @@
 @keyframes segmented-start {
   from {
     --segmented-start: 0px;
-    mask-image: linear-gradient(var(--segmented-run), transparent, black var(--segmented-start), black calc(100% - var(--segmented-end)), transparent);
+    mask-image: linear-gradient(var(--segmented-run), transparent, black var(--segmented-fade), black calc(100% - var(--segmented-fade)), transparent);
   }
 
   to {
     --segmented-start: var(--segmented-fade);
-    mask-image: linear-gradient(var(--segmented-run), transparent, black var(--segmented-start), black calc(100% - var(--segmented-end)), transparent);
+    mask-image: linear-gradient(var(--segmented-run), transparent, black var(--segmented-fade), black calc(100% - var(--segmented-fade)), transparent);
   }
 }
 
