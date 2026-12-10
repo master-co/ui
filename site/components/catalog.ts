@@ -225,6 +225,7 @@ export const blocks = [
   { slug: 'members', name: 'Members', category: 'Application blocks', description: 'Who is in a workspace and as what: roles to change, invitations to send and the ones not answered yet.' },
   { slug: 'domain-verification', name: 'Domain verification', category: 'Application blocks', description: 'The records a domain needs at its DNS host, each to copy and each found or not, while the page checks again.' },
   { slug: 'invoice', name: 'Invoice', category: 'Application blocks', description: 'What is owed, by when and for what, with the ways to pay it; and the same document as a quote that waits for an answer.' },
+  { slug: 'support-conversation', name: 'Support conversation', category: 'Application blocks', description: "A customer's emails and the team's replies, with notes only the team sees, what happened in between and the reply being written." },
 ] as const
 
 /** The sections by the first segment of their URL. */
