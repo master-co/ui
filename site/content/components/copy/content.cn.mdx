@@ -1,0 +1,110 @@
+---
+title: "复制"
+description: "把值复制到剪贴板并给出提示的按钮。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
+
+复制按钮把一个值复制到剪贴板，并给出提示，适用于 ID、密钥、地址、要粘贴到 DNS 服务商处的记录或一段代码。值仍以文本形式留在页面上，读者依然可以选中它；按钮像命令按钮一样通过 `commandfor` 指向该值，复制由 `copy` [行为脚本](/guide/behaviors)完成。按下按钮片刻后，复制图标变为对勾，屏幕阅读器会读出“已复制”。
+
+<ComponentPreview name="default" height={96} title="复制" background="plain" behaviors html={`<div class="flex items-center justify-center gap(6)">
+  <code class="code" id="copy-key">pk_live_9f2c1a7e04</code>
+  <button type="button" class="btn btn-quiet btn-square btn-sm copy" commandfor="copy-key" command="--copy" aria-label="Copy the API key">
+    <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+    <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+  </button>
+  <output class="copy-status"></output>
+</div>`} caption="复制密钥：图标变为对勾，持续两秒。" />
+
+## 工作原理 \{#how-it-works\}
+
+- `copy` 用在按钮上，同时用 `commandfor` 指向保存值的元素，并设置 `command="--copy"`。与页面自定义的所有命令一样，该命令以两个连字符开头，因此支持命令按钮的浏览器会把它发送给该元素，不做其他处理。
+- `copy-icon` 和 `copy-check` 是按钮中的两个图标。值位于剪贴板中时，对勾取代复制图标；两秒后复制图标恢复。
+- `copy-status` 是紧跟在按钮后面的空 `<output>`，读者看不到它。行为脚本把“已复制”写入其中，由屏幕阅读器播报，随后再将其清空。图标随它的内容切换，因此按钮本身不需要状态。
+
+没有脚本时按钮不起作用，因此不会绘制按钮，值仍可供选中。
+
+## 复制的内容 \{#what-it-copies\}
+
+行为脚本复制 `commandfor` 所指元素的文本，即该元素在其所在行中显示的内容：值两侧的空白会被去掉。`<pre>` 以及其他保留空白的元素会保留各行及其缩进。字段提供的是其值，因此只读[输入框](/components/input#read-only)可以显示分享链接，由旁边的按钮复制。按钮自身带有 `value` 时，则复制该值：即使页面上显示的是缩略地址，也能交出完整地址。
+
+<ComponentPreview name="field" height={96} title="字段的值" background="plain" bodyClass="p-lg" behaviors html={`<div class="input-group input-group-sm max-w(360) mx-auto">
+  <input class="input-group-field" id="copy-share" value="https://atlas.dev/p/9f2c" readonly aria-label="Share link">
+  <button type="button" class="btn copy" commandfor="copy-share" command="--copy">
+    <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+    <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+    Copy<span class="sr-only"> share link</span>
+  </button>
+  <output class="copy-status"></output>
+</div>`} caption="带文字标签的按钮：对勾取代图标，标签保持不变。" />
+
+## 代码块 \{#block\}
+
+在[代码面板](/components/code#panel)中，按钮位于头部末端并指向代码块。按钮标签说明复制的是什么，因此在包含多个代码块的页面中，每个按钮都有各自的名称。
+
+<ComponentPreview name="block" height={248} title="代码块" background="plain" bodyClass="p-lg" behaviors html={`<div class="code-panel max-w(420) mx-auto">
+  <div class="code-header">
+    <span class="code-title">app.css</span>
+    <button type="button" class="btn btn-quiet btn-sm copy" commandfor="copy-app-css" command="--copy">
+      <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+      <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      Copy<span class="sr-only"> app.css</span>
+    </button>
+    <output class="copy-status"></output>
+  </div>
+  <pre class="code-block" id="copy-app-css" tabindex="0"><code>@import '@master/css';
+@import '@master/ui';
+
+@theme {
+  --color-brand: var(--color-indigo-50);
+}</code></pre>
+</div>`} />
+
+## 无法使用剪贴板时 \{#without-the-clipboard\}
+
+只有通过 HTTPS 或从 localhost 提供的页面才能使用剪贴板，浏览器也可能拒绝访问。此时行为脚本会改为选中该值，以便用 <kbd>Ctrl</kbd> <kbd>C</kbd> 或 <kbd>⌘</kbd> <kbd>C</kbd> 复制；如果是字段，字段会获得焦点并选中其值。这种情况下状态不播报任何内容，图标也保持不变，因为值尚未被复制。
+
+## 行为脚本 \{#behavior\}
+
+`attach()` 会找到所有 `copy` 按钮并为其挂载行为。要单独挂载一个按钮，或用页面的语言说出“已复制”：
+
+```js name=app.js
+import { copy } from '@master/ui/behaviors/copy.js'
+
+copy(document.getElementById('copy-key'), { label: '已複製' })
+```
+
+`duration` 设置状态文字保留的时长，默认为 2000 毫秒。该函数返回另一个函数，用于移除监听器并清空状态。
+
+## React、Svelte 和 Vue \{#frameworks\}
+
+`copy` 组件渲染按钮及其两个图标，以及紧随其后的状态元素，并在按钮位于页面上期间挂载行为。`text` 是要复制的内容，写入按钮的 `value`；不设置时，由 `target` 指定从哪个元素或字段复制。`label` 和 `duration` 是行为的选项，按钮上的文字作为子元素传入。用 `npx master-ui add copy` 将组件复制到项目中。
+
+<FrameworkSource name="copy" />
+
+## 无障碍 \{#accessibility\}
+
+- 按复制的内容为按钮命名，例如“复制 API 密钥”，因为列出多项信息的页面可能有好几个复制按钮。仅含图标的按钮在 `aria-label` 中提供名称；带文字标签的按钮用 `sr-only` 文字补足其余部分。
+- 按下后焦点留在按钮上，因此读者复制、粘贴后再回来，仍在原来的位置。
+- 值是文本，而不是文本的图片：读者可以选中它，翻译工具可以不处理 `code` 中的内容，屏幕阅读器会先读出值，再读出按钮。
+- “已复制”只播报一次，两秒后从状态中移除，因此读者继续浏览时不会再次读到它。
+
+## 键盘操作 \{#keyboard\}
+
+<ContractTable name="copy" show="keyboard" />
+
+## 类名 \{#classes\}
+
+<ContractTable name="copy" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['snippet', 'code', 'data-list', 'input', 'button']} />
+
+## 源码 \{#source\}
+
+<ComponentSource name="copy" />

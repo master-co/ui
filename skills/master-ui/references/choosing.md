@@ -96,6 +96,7 @@ Read the row that matches the job, then the contract of the component it names.
 | Many records with the same columns, compared down a column | `table` |
 | Records as rows with media, words and an action | `list` |
 | The facts about one thing | `data-list` |
+| A value the reader carries elsewhere: an id, a key, a command | `copy` on a button that names the value's element, or holds the value itself |
 | One figure and how it moved | `stat` |
 | What something costs, with its currency and its period | `price` |
 | Values compared, followed over time or read as parts of a whole: lines, areas, bars, a pie, a donut, rings, a radar, a scatter | `chart`, written from series by the `chart` behavior, by `chartMarkup()` on a server or by the framework component |

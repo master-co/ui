@@ -8,6 +8,7 @@ import { Combobox } from '../../../frameworks/react/combobox.tsx'
 import { Editable } from '../../../frameworks/react/editable.tsx'
 import { Command } from '../../../frameworks/react/command.tsx'
 import { Compare } from '../../../frameworks/react/compare.tsx'
+import { Copy } from '../../../frameworks/react/copy.tsx'
 import { Dial } from '../../../frameworks/react/dial.tsx'
 import { Cropper, type CropperProps } from '../../../frameworks/react/cropper.tsx'
 import { Dialog } from '../../../frameworks/react/dialog.tsx'
@@ -271,6 +272,7 @@ export const fixtures = {
   'combobox': Combobox,
   'command': Command,
   'compare': CompareExample,
+  'copy': Copy,
   'cropper': CropperExample,
   'context-menu': ContextMenuExample,
   'dial': Dial,

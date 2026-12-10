@@ -23,6 +23,7 @@ import Wheel from '../../../frameworks/vue/Wheel.vue'
 import CarouselExample from './CarouselExample.vue'
 import ColorPickerPopoverExample from './ColorPickerPopoverExample.vue'
 import CompareExample from './CompareExample.vue'
+import Copy from '../../../frameworks/vue/Copy.vue'
 import CropperExample from './CropperExample.vue'
 import ContextMenuExample from './ContextMenuExample.vue'
 import DialogExample from './DialogExample.vue'
@@ -54,6 +55,7 @@ export const fixtures: Record<string, Component> = {
   'combobox': Combobox,
   'command': Command,
   'compare': CompareExample,
+  'copy': Copy,
   'cropper': CropperExample,
   'context-menu': ContextMenuExample,
   'dial': Dial,

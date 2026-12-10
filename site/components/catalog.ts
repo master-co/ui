@@ -38,6 +38,7 @@ export const components = [
   { slug: 'button', name: 'Button', category: 'Actions', description: 'A raised control that lifts on hover and sinks when pressed.' },
   { slug: 'toolbar', name: 'Toolbar', category: 'Actions', description: 'A small raised sheet that holds a row of quiet controls.' },
   { slug: 'link', name: 'Link', category: 'Actions', description: 'Text that goes somewhere, in the ink of its sentence.' },
+  { slug: 'copy', name: 'Copy', category: 'Actions', description: 'A button that hands a value to the clipboard, and says so.' },
   { slug: 'input', name: 'Input', category: 'Forms', description: 'Text fields cut into the surface, with labels, hints, errors and groups.' },
   { slug: 'select', name: 'Select', category: 'Forms', description: 'A native select whose option list is drawn in the same material.' },
   { slug: 'combobox', name: 'Combobox', category: 'Forms', description: 'A text field that opens a listbox of matches.' },

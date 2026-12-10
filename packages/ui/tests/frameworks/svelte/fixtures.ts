@@ -23,6 +23,7 @@ import Wheel from '../../../frameworks/svelte/Wheel.svelte'
 import CarouselExample from './CarouselExample.svelte'
 import ColorPickerPopoverExample from './ColorPickerPopoverExample.svelte'
 import CompareExample from './CompareExample.svelte'
+import Copy from '../../../frameworks/svelte/Copy.svelte'
 import CropperExample from './CropperExample.svelte'
 import ContextMenuExample from './ContextMenuExample.svelte'
 import DialogExample from './DialogExample.svelte'
@@ -54,6 +55,7 @@ export const fixtures = {
   'combobox': Combobox,
   'command': Command,
   'compare': CompareExample,
+  'copy': Copy,
   'cropper': CropperExample,
   'context-menu': ContextMenuExample,
   'dial': Dial,

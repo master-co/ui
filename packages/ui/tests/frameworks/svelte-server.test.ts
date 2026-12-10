@@ -25,6 +25,7 @@ const others: Record<string, Record<string, unknown>> = {
   'color-picker-popover': { value: '#3b82f6', label: 'Accent color' },
   'command': { items: [{ label: 'New project', group: 'Suggestions' }], searchLabel: 'Search commands', listLabel: 'Commands', 'aria-label': 'Command palette' },
   'compare': { label: 'Show more of the second picture' },
+  'copy': { text: 'pk_live_9f2c1a7e04', 'aria-label': 'Copy the key' },
   'dialog': {},
   'dialog-sheet': {},
   'field': { label: 'Work email', hint: 'We only send receipts.' },

@@ -1578,6 +1578,43 @@ export const scenarios: Record<string, Scenario> = {
     assert.equal(page.all('.coachmark-tour').length, 0)
   },
 
+  async copy(driver, page) {
+    const written: string[] = []
+    Object.defineProperty(page.window.navigator, 'clipboard', { value: { writeText: (text: string) => (written.push(text), Promise.resolve()) }, configurable: true })
+    const tick = () => new Promise(resolve => setTimeout(resolve, 0))
+    const mounted = await driver.mount('copy', { text: 'pk_live_9f2c1a7e04', 'aria-label': 'Copy the key' })
+    conforms(page)
+    const button = page.one<HTMLButtonElement>('.copy')
+    const status = page.one<HTMLElement>('.copy-status')
+    assert.equal(button.getAttribute('class'), 'btn btn-quiet btn-square copy', 'a quiet square button by default')
+    assert.equal(button.value, 'pk_live_9f2c1a7e04')
+    assert.equal(button.getAttribute('aria-label'), 'Copy the key', 'the attributes go to the button')
+    assert.equal(button.nextElementSibling, status, 'the status follows the button')
+    assert.equal(page.all('.copy .copy-icon, .copy .copy-check').length, 2, 'the button holds both icons')
+    await driver.act(async () => { page.click(button); await tick() })
+    assert.deepEqual(written, ['pk_live_9f2c1a7e04'])
+    assert.equal(status.textContent, 'Copied', 'the status says it once the clipboard has taken it')
+    await driver.act(() => mounted.unmount())
+    assert.equal(page.all('.copy, .copy-status').length, 0)
+
+    const field = page.document.createElement('input')
+    field.id = 'share-link'
+    field.value = 'https://atlas.dev/p/9f2c'
+    page.document.body.append(field)
+    const classes = 'btn btn-sm'
+    const named = await driver.mount('copy', { target: 'share-link', label: 'Link copied', 'aria-label': 'Copy the link', ...(driver.framework === 'react' ? { className: classes } : { class: classes }) })
+    const second = page.one<HTMLButtonElement>('.copy')
+    assert.equal(second.getAttribute('commandfor'), 'share-link')
+    assert.equal(second.getAttribute('command'), '--copy')
+    assert.equal(second.getAttribute('class'), 'btn btn-sm copy', 'classes given take the place of the default')
+    await driver.act(async () => { page.click(second); await tick() })
+    assert.deepEqual(written, ['pk_live_9f2c1a7e04', 'https://atlas.dev/p/9f2c'], 'without a value it copies what it names')
+    assert.equal(page.one('.copy-status').textContent, 'Link copied')
+    conforms(page)
+    await driver.act(() => named.unmount())
+    field.remove()
+  },
+
   async avatar(driver, page) {
     const mounted = await driver.mount('avatar', { src: '/people/ada.jpg', alt: 'Ada Lovelace', initials: 'AL' })
     conforms(page)

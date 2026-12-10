@@ -1,0 +1,107 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { dom } from './dom.ts'
+import { copy } from '../../behaviors/copy.js'
+
+const markup = `<p>
+  <code class="code" id="key">  pk_live_9f2c  </code>
+  <button type="button" class="btn copy" id="by-target" commandfor="key" command="--copy">Copy</button>
+  <output class="copy-status"></output>
+</p>
+<p>
+  <input class="input" id="field" value="https://atlas.dev/p/9f2c">
+  <button type="button" class="btn copy" id="by-field" commandfor="field" command="--copy">Copy</button>
+  <output class="copy-status"></output>
+</p>
+<pre class="code-block" id="block"><code>@theme {
+  --color-brand: indigo;
+}
+</code></pre>
+<button type="button" class="btn copy" id="by-block" commandfor="block" command="--copy">Copy</button>
+<output class="copy-status"></output>
+<button type="button" class="btn copy" id="by-value" value="https://atlas.dev/projects/9f2c1a7e04" commandfor="key" command="--copy">Copy</button>
+<output class="copy-status"></output>
+<button type="button" class="btn copy" id="disabled" commandfor="key" command="--copy" disabled>Copy</button>
+<output class="copy-status"></output>`
+
+const tick = () => new Promise(resolve => setTimeout(resolve, 0))
+
+/** A clipboard that keeps what it is given, or refuses. */
+function clipboard(page: ReturnType<typeof dom>, refuses = false) {
+  const written: string[] = []
+  Object.defineProperty(page.window.navigator, 'clipboard', {
+    value: { writeText: (text: string) => refuses ? Promise.reject(new Error('NotAllowedError')) : (written.push(text), Promise.resolve()) },
+    configurable: true,
+  })
+  return written
+}
+
+test('copy: copies what commandfor points at, as it reads, and says so for a moment', async () => {
+  const page = dom(markup)
+  const written = clipboard(page)
+  const button = page.one('#by-target')
+  const status = button.nextElementSibling
+  copy(button, { duration: 30 })
+  page.click(button)
+  await tick()
+  assert.deepEqual(written, ['pk_live_9f2c'], 'a value in a line of words is copied without the spaces around it')
+  assert.equal(status.textContent, 'Copied')
+  await new Promise(resolve => setTimeout(resolve, 50))
+  assert.equal(status.textContent, '', 'the status empties again, so the icon comes back')
+  assert.deepEqual(page.errors, [])
+})
+
+test('copy: a field gives its value, a block keeps its lines, and a value of its own wins', async () => {
+  const page = dom(markup)
+  const written = clipboard(page)
+  for (const id of ['#by-field', '#by-block', '#by-value']) {
+    copy(page.one(id))
+    page.click(page.one(id))
+  }
+  await tick()
+  assert.deepEqual(written, ['https://atlas.dev/p/9f2c', '@theme {\n  --color-brand: indigo;\n}', 'https://atlas.dev/projects/9f2c1a7e04'])
+})
+
+test('copy: a disabled button copies nothing, and the status says "Copied" in the page\'s language', async () => {
+  const page = dom(markup)
+  const written = clipboard(page)
+  copy(page.one('#disabled'))
+  page.click(page.one('#disabled'))
+  copy(page.one('#by-target'), { label: '已複製' })
+  page.click(page.one('#by-target'))
+  await tick()
+  assert.deepEqual(written, ['pk_live_9f2c'])
+  assert.equal(page.one('#by-target').nextElementSibling.textContent, '已複製')
+  assert.equal(page.one('#disabled').nextElementSibling.textContent, '')
+})
+
+test('copy: where the clipboard refuses, the value is selected for the keys and the status claims nothing', async () => {
+  const page = dom(markup)
+  clipboard(page, true)
+  copy(page.one('#by-field'))
+  page.click(page.one('#by-field'))
+  copy(page.one('#by-target'))
+  await tick()
+  const field = page.one<HTMLInputElement>('#field')
+  assert.equal(page.document.activeElement, field, 'a field takes the focus')
+  assert.equal([field.selectionStart, field.selectionEnd].join(), `0,${field.value.length}`, 'with its value selected')
+  assert.equal(page.one('#by-field').nextElementSibling.textContent, '')
+  page.click(page.one('#by-target'))
+  await tick()
+  assert.equal(page.document.getSelection()?.toString().trim(), 'pk_live_9f2c', 'a value on the page is selected')
+  assert.equal(page.one('#by-target').nextElementSibling.textContent, '')
+})
+
+test('copy: detaching empties the status and stops copying', async () => {
+  const page = dom(markup)
+  const written = clipboard(page)
+  const button = page.one('#by-target')
+  const detach = copy(button)
+  page.click(button)
+  await tick()
+  detach()
+  assert.equal(button.nextElementSibling.textContent, '')
+  page.click(button)
+  await tick()
+  assert.deepEqual(written, ['pk_live_9f2c'])
+})

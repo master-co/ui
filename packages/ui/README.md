@@ -216,6 +216,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Heading | `heading`, `heading-xs`, `heading-sm`, `heading-lg`, `heading-xl`, `heading-2xl`, `heading-display`, `eyebrow`, `lead`, `lead-sm`, `lead-lg` |
 | Code | `code`, `code-block`, `code-line`, `code-line-highlight`, `code-line-added`, `code-line-removed`, `code-numbered`, `code-panel`, `code-header`, `code-title` |
 | Snippet | `snippet`, `snippet-sm`, `snippet-lg`, `snippet-prompt`, `snippet-command`, `snippet-icon`, `snippet-check`, `snippet-status` |
+| Copy | `copy`, `copy-icon`, `copy-check`, `copy-status` |
 | Kbd | `kbd`, `kbd-raised` |
 | Mark | `mark`, `mark-brand`, `mark-underline` |
 | Revision | `ins`, `del` |
@@ -313,7 +314,7 @@ An alert keeps wrapped actions aligned with the message text in both reading dir
 
 Splitter handles declare their orientation in the first render. Side-by-side panes use `aria-orientation="vertical"` and stacked panes use `horizontal`. The behavior supplies the vertical orientation for older side-by-side markup. The [pane width example](https://ui.master.co/components/splitter#remember-width) restores the last saved width after an interrupted drag.
 
-A component is a class on a native element, so in a framework most of the library is the same markup in that framework's syntax; there is no `Button` to import. Thirty-seven patterns hold state, render rows from data, join parts by id or have a lifetime, and each has a component: avatar, calendar, carousel, chart, color-picker, combobox, command, compare, cropper, dial, dialog, editable, field, gantt, gradient, kanban, listbox, log, menu, otp, panel, player, popover, schedule, signature, sortable, splitter, stepper, tabs, tags, toast, toolbar, tooltip, tour, transcript, tree and wheel.
+A component is a class on a native element, so in a framework most of the library is the same markup in that framework's syntax; there is no `Button` to import. Thirty-eight patterns hold state, render rows from data, join parts by id or have a lifetime, and each has a component: avatar, calendar, carousel, chart, color-picker, combobox, command, compare, copy, cropper, dial, dialog, editable, field, gantt, gradient, kanban, listbox, log, menu, otp, panel, player, popover, schedule, signature, sortable, splitter, stepper, tabs, tags, toast, toolbar, tooltip, tour, transcript, tree and wheel.
 
 ```sh
 npx master-ui add combobox --framework=react   # ui/combobox.tsx and ui/use-behavior.ts

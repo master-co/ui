@@ -1,0 +1,110 @@
+---
+title: "複製"
+description: "將值複製到剪貼簿，並告知已複製的按鈕。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
+
+複製按鈕會把一個值複製到剪貼簿並告知結果，例如識別碼、金鑰、位址、要貼到 DNS 代管服務的記錄，或一段程式碼。值仍是頁面上的文字，讀者照樣可以選取；按鈕像命令按鈕一樣以 `commandfor` 指向它，由 `copy` [行為](/guide/behaviors)負責複製。按下後不久，複製圖示會變成勾號，螢幕閱讀器也會讀出「已複製」。
+
+<ComponentPreview name="default" height={96} title="複製" background="plain" behaviors html={`<div class="flex items-center justify-center gap(6)">
+  <code class="code" id="copy-key">pk_live_9f2c1a7e04</code>
+  <button type="button" class="btn btn-quiet btn-square btn-sm copy" commandfor="copy-key" command="--copy" aria-label="Copy the API key">
+    <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+    <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+  </button>
+  <output class="copy-status"></output>
+</div>`} caption="複製金鑰：圖示會變成勾號，持續兩秒。" />
+
+## 運作方式 \{#how-it-works\}
+
+- `copy` 套用在按鈕上，並以 `commandfor` 指定存放值的元素，再加上 `command="--copy"`。頁面自訂的命令必須以兩個連字號開頭，因此支援命令按鈕的瀏覽器會把它傳給該元素，不做其他處理。
+- `copy-icon` 和 `copy-check` 是按鈕中的兩個圖示。值放上剪貼簿時改為顯示勾號，兩秒後再換回複製圖示。
+- `copy-status` 是緊接在按鈕後的空 `<output>`，讀者不會看到它。行為會在其中寫入「已複製」供螢幕閱讀器朗讀，之後再清空；圖示依它的內容切換，因此按鈕本身不需要任何狀態。
+
+沒有腳本時按鈕不會有任何作用，因此不會顯示，值仍然可以選取。
+
+## 複製的內容 \{#what-it-copies\}
+
+行為會複製 `commandfor` 所指元素的文字，也就是它在該行中呈現的樣子：值前後的空白不會一併複製。`<pre>` 或其他保留空白的元素，則會保留各行及其縮排。欄位提供的是它的值，因此唯讀的[輸入欄位](/components/input#read-only)可以顯示分享連結，由旁邊的按鈕複製。按鈕若有自己的 `value`，則改為複製該值：頁面上顯示的是縮短的位址時，仍能交出完整的位址。
+
+<ComponentPreview name="field" height={96} title="欄位的值" background="plain" bodyClass="p-lg" behaviors html={`<div class="input-group input-group-sm max-w(360) mx-auto">
+  <input class="input-group-field" id="copy-share" value="https://atlas.dev/p/9f2c" readonly aria-label="Share link">
+  <button type="button" class="btn copy" commandfor="copy-share" command="--copy">
+    <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+    <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+    Copy<span class="sr-only"> share link</span>
+  </button>
+  <output class="copy-status"></output>
+</div>`} caption="帶有文字標籤的按鈕：勾號取代圖示，標籤維持不變。" />
+
+## 程式碼區塊 \{#block\}
+
+在[程式碼面板](/components/code#panel)中，按鈕位於標頭末端並指向區塊。按鈕的名稱說明它複製的內容，因此頁面上有多個區塊時，每個按鈕都有各自的名稱。
+
+<ComponentPreview name="block" height={248} title="程式碼區塊" background="plain" bodyClass="p-lg" behaviors html={`<div class="code-panel max-w(420) mx-auto">
+  <div class="code-header">
+    <span class="code-title">app.css</span>
+    <button type="button" class="btn btn-quiet btn-sm copy" commandfor="copy-app-css" command="--copy">
+      <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+      <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      Copy<span class="sr-only"> app.css</span>
+    </button>
+    <output class="copy-status"></output>
+  </div>
+  <pre class="code-block" id="copy-app-css" tabindex="0"><code>@import '@master/css';
+@import '@master/ui';
+
+@theme {
+  --color-brand: var(--color-indigo-50);
+}</code></pre>
+</div>`} />
+
+## 無法使用剪貼簿時 \{#without-the-clipboard\}
+
+只有透過 HTTPS 或從 localhost 提供的頁面才能使用剪貼簿，瀏覽器也可能拒絕存取。這時行為會改為選取值，讓 <kbd>Ctrl</kbd> <kbd>C</kbd> 或 <kbd>⌘</kbd> <kbd>C</kbd> 可以複製；若是欄位，它會取得焦點並選取其中的值。此時狀態不發出任何訊息，圖示也維持不變，因為還沒有複製任何內容。
+
+## 行為 \{#behavior\}
+
+`attach()` 會找出每個 `copy` 按鈕並為它掛載行為。若要單獨掛載一個按鈕，或以頁面的語言說出「已複製」：
+
+```js name=app.js
+import { copy } from '@master/ui/behaviors/copy.js'
+
+copy(document.getElementById('copy-key'), { label: '已複製' })
+```
+
+`duration` 設定狀態保留文字的時間，預設為 2000 毫秒。函式會傳回另一個函式，用來移除監聽器並清空狀態。
+
+## React、Svelte 和 Vue \{#frameworks\}
+
+`copy` 元件會產生帶有兩個圖示的按鈕及其後的狀態，並在按鈕留在頁面上期間掛載行為。`text` 是要複製的內容，會寫成按鈕的 `value`；沒有 `text` 時，由 `target` 指定要從哪個元素或欄位複製。`label` 和 `duration` 是行為的選項，按鈕上的文字則以子元素傳入。使用 `npx master-ui add copy` 將它複製到專案中。
+
+<FrameworkSource name="copy" />
+
+## 無障礙 \{#accessibility\}
+
+- 依複製的內容為按鈕命名，例如「複製 API 金鑰」，因為一頁資料中可能有好幾個複製按鈕。只有圖示的按鈕以 `aria-label` 提供名稱；帶有文字標籤的按鈕則以 `sr-only` 文字補足其餘部分。
+- 按下後焦點仍留在按鈕上，讀者複製、貼上後再回來時，仍在原來的位置。
+- 值是文字而不是文字的圖片：讀者可以選取它，放在 `code` 中時翻譯工具可以略過它，螢幕閱讀器也會在按鈕之前讀出它。
+- 「已複製」只會朗讀一次，兩秒後便從狀態中移除，讀者繼續瀏覽時不會再次讀到。
+
+## 鍵盤操作 \{#keyboard\}
+
+<ContractTable name="copy" show="keyboard" />
+
+## 類別 \{#classes\}
+
+<ContractTable name="copy" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['snippet', 'code', 'data-list', 'input', 'button']} />
+
+## 原始碼 \{#source\}
+
+<ComponentSource name="copy" />
