@@ -41,13 +41,71 @@ import ContractTable from '~/site/components/ContractTable.astro'
   <span class="dropzone-description">The project has reached its storage limit.</span>
 </label>`} />
 
+## 檔案拖曳經過時 \{#drag-over\}
+
+CSS 沒有表示檔案正被拖曳到元素上方的狀態，而且拖曳進行時，瀏覽器也不會更新 `:hover`，因此拖放區本身無法回應拖曳。幾行腳本就能做到：在拖放區上計算 `dragenter` 和 `dragleave` 的次數，因為指標下方的每個部分都會各自送出這些事件；當帶有檔案的拖曳位於拖放區上方時，將 `--dropzone-contour` 設為 `var(--color-text-strong)`，`--dropzone-background` 設為 `var(--color-surface-inset-hover)`，也就是按下時的邊框和底色。在 `drop` 時，以及計數歸零時，移除這兩個屬性。同一段腳本也會在拖放區下方列出已選取的檔案，因為不可見的輸入欄位從不顯示它們。
+
+<ComponentPreview name="drag-over" height={328} title="拖曳經過" bodyClass="content-start p-lg" html={`<div class="w-full">
+  <label class="dropzone" id="drop">
+    <input type="file" class="dropzone-input" name="attachments" multiple accept="image/png,image/jpeg,application/pdf">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.4989 2.6265A0.625 0.625 0 0 0 9.375 3L9.3758 12.0307A0.625 0.625 0 0 0 10.6182 12.0917L10.625 12L10.623 2.95A0.6252 0.6252 0 0 0 10.5011 2.6265Q10.2855 2.4578 10 2.4578Q9.7145 2.4578 9.4989 2.6265Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6.5 6.5L9.8586 3.1414A0.2 0.2 0 0 1 10.1414 3.1414L13.5 6.5"/><path d="M3 13.5L3 15.75A1.25 1.25 0 0 0 4.25 17L15.75 17A1.25 1.25 0 0 0 17 15.75L17 13.5"/></svg>
+    <span class="dropzone-title">Drop files here or choose them</span>
+    <span class="dropzone-description">PNG, JPG or PDF, up to 10 MB each</span>
+  </label>
+  <ul class="list mt-xs" id="drop-files" aria-label="Chosen files" hidden></ul>
+</div>
+<script>
+const zone = document.getElementById('drop')
+const input = zone.querySelector('.dropzone-input')
+const chosen = document.getElementById('drop-files')
+let depth = 0
+function over(on) {
+  if (on) {
+    zone.style.setProperty('--dropzone-contour', 'var(--color-text-strong)')
+    zone.style.setProperty('--dropzone-background', 'var(--color-surface-inset-hover)')
+  } else {
+    depth = 0
+    zone.style.removeProperty('--dropzone-contour')
+    zone.style.removeProperty('--dropzone-background')
+  }
+}
+zone.addEventListener('dragenter', function (event) {
+  if (!event.dataTransfer.types.includes('Files')) return
+  depth++
+  over(true)
+})
+zone.addEventListener('dragleave', function () {
+  if (depth && --depth === 0) over(false)
+})
+zone.addEventListener('drop', function () { over(false) })
+input.addEventListener('change', function () {
+  chosen.replaceChildren(...Array.from(input.files, function (file) {
+    const row = document.createElement('li')
+    const body = document.createElement('div')
+    const name = document.createElement('p')
+    const size = document.createElement('p')
+    row.className = 'list-row'
+    body.className = 'list-body'
+    name.className = 'list-title'
+    size.className = 'list-description'
+    name.textContent = file.name
+    size.textContent = file.size < 1048576 ? Math.ceil(file.size / 1024) + ' KB' : (file.size / 1048576).toFixed(1) + ' MB'
+    body.append(name, size)
+    row.append(body)
+    return row
+  }))
+  chosen.hidden = !input.files.length
+})
+</script>`} caption="從桌面把檔案拖到拖放區上方，然後放開，或直接選擇檔案。" />
+
 ## 功能限制 \{#what-it-does-not-do\}
 
-由於輸入欄位不可見，瀏覽器不會在拖放區內顯示已選取的檔案。CSS 也沒有表示檔案正被拖曳到元素上方的狀態。若表單需要這些功能，可用一小段腳本列出已選取的檔案，並在拖曳時醒目標示拖放區。這段腳本可以在拖曳經過時，於拖放區上設定 `--dropzone-contour` 與 `--dropzone-background` 來呈現狀態，兩者列在[自訂屬性](#custom-properties)中。若只需在一列欄位中選取單一檔案，使用一般的[檔案輸入欄位](/components/input#file)即可直接顯示所選檔案的名稱，無須額外處理。
+由於輸入欄位不可見，瀏覽器不會在拖放區內顯示已選取的檔案，拖放區本身也不會回應拖曳：表單需要這些功能時，[幾行腳本](#drag-over)就能同時做到。若只需在一列欄位中選取單一檔案，使用一般的[檔案輸入欄位](/components/input#file)即可直接顯示所選檔案的名稱，無須額外處理。
 
 ## 無障礙 \{#accessibility\}
 
 - 輸入欄位是實際取得焦點的控制項。拖放區透過 `:has(.dropzone-input:focus-visible)` 在自身周圍繪製焦點外框。
+- 拖曳只是指標操作的捷徑：輸入欄位仍可取得焦點，並以 <kbd>Enter</kbd> 或 <kbd>Space</kbd> 開啟檔案選擇器。請像上方的腳本一樣，在拖放區之後以清單列出已選取的檔案，讓它們在標籤之後被讀出。
 - 標題與說明共同構成輸入欄位的標籤。請在說明中列出檔案類型、大小等限制。
 
 ## 類別 \{#classes\}

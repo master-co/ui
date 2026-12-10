@@ -41,13 +41,71 @@ import ContractTable from '~/site/components/ContractTable.astro'
   <span class="dropzone-description">The project has reached its storage limit.</span>
 </label>`} />
 
+## 파일을 드래그하는 동안 \{#drag-over\}
+
+CSS에는 파일을 요소 위로 가져가는 중임을 나타내는 상태가 없고, 브라우저는 드래그하는 동안 `:hover`를 옮기지 않으므로 드롭 영역은 드래그에 스스로 반응할 수 없습니다. 짧은 스크립트로 이를 처리할 수 있습니다. 포인터 아래의 각 부분이 저마다 이벤트를 보내므로 영역에서 `dragenter`와 `dragleave`를 세고, 파일을 담은 드래그가 영역 위에 있는 동안 `--dropzone-contour`를 `var(--color-text-strong)`으로, `--dropzone-background`를 `var(--color-surface-inset-hover)`로 설정하세요. 영역을 눌렀을 때의 테두리와 표면입니다. `drop`이 발생할 때와 개수가 0으로 돌아올 때 두 속성을 모두 제거합니다. 같은 스크립트가 보이지 않는 입력이 표시하지 않는 선택한 파일 목록을 영역 아래에 표시합니다.
+
+<ComponentPreview name="drag-over" height={328} title="드래그 중" bodyClass="content-start p-lg" html={`<div class="w-full">
+  <label class="dropzone" id="drop">
+    <input type="file" class="dropzone-input" name="attachments" multiple accept="image/png,image/jpeg,application/pdf">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.4989 2.6265A0.625 0.625 0 0 0 9.375 3L9.3758 12.0307A0.625 0.625 0 0 0 10.6182 12.0917L10.625 12L10.623 2.95A0.6252 0.6252 0 0 0 10.5011 2.6265Q10.2855 2.4578 10 2.4578Q9.7145 2.4578 9.4989 2.6265Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6.5 6.5L9.8586 3.1414A0.2 0.2 0 0 1 10.1414 3.1414L13.5 6.5"/><path d="M3 13.5L3 15.75A1.25 1.25 0 0 0 4.25 17L15.75 17A1.25 1.25 0 0 0 17 15.75L17 13.5"/></svg>
+    <span class="dropzone-title">Drop files here or choose them</span>
+    <span class="dropzone-description">PNG, JPG or PDF, up to 10 MB each</span>
+  </label>
+  <ul class="list mt-xs" id="drop-files" aria-label="Chosen files" hidden></ul>
+</div>
+<script>
+const zone = document.getElementById('drop')
+const input = zone.querySelector('.dropzone-input')
+const chosen = document.getElementById('drop-files')
+let depth = 0
+function over(on) {
+  if (on) {
+    zone.style.setProperty('--dropzone-contour', 'var(--color-text-strong)')
+    zone.style.setProperty('--dropzone-background', 'var(--color-surface-inset-hover)')
+  } else {
+    depth = 0
+    zone.style.removeProperty('--dropzone-contour')
+    zone.style.removeProperty('--dropzone-background')
+  }
+}
+zone.addEventListener('dragenter', function (event) {
+  if (!event.dataTransfer.types.includes('Files')) return
+  depth++
+  over(true)
+})
+zone.addEventListener('dragleave', function () {
+  if (depth && --depth === 0) over(false)
+})
+zone.addEventListener('drop', function () { over(false) })
+input.addEventListener('change', function () {
+  chosen.replaceChildren(...Array.from(input.files, function (file) {
+    const row = document.createElement('li')
+    const body = document.createElement('div')
+    const name = document.createElement('p')
+    const size = document.createElement('p')
+    row.className = 'list-row'
+    body.className = 'list-body'
+    name.className = 'list-title'
+    size.className = 'list-description'
+    name.textContent = file.name
+    size.textContent = file.size < 1048576 ? Math.ceil(file.size / 1024) + ' KB' : (file.size / 1048576).toFixed(1) + ' MB'
+    body.append(name, size)
+    row.append(body)
+    return row
+  }))
+  chosen.hidden = !input.files.length
+})
+</script>`} caption="바탕 화면의 파일을 영역 위로 드래그한 뒤 놓거나, 파일을 선택해 보세요." />
+
 ## 지원 범위 \{#what-it-does-not-do\}
 
-입력이 보이지 않으므로 브라우저는 선택한 파일을 영역 안에 표시하지 않습니다. CSS에는 파일을 요소 위로 드래그하는 중임을 나타내는 상태도 없습니다. 폼에 이런 동작이 필요하다면 짧은 스크립트로 선택한 파일을 나열하고 드래그하는 동안 영역을 강조하세요. 이 스크립트는 드래그하는 동안 드롭존에 `--dropzone-contour`와 `--dropzone-background`를 설정해 상태를 그립니다. 두 속성은 [사용자 지정 속성](#custom-properties)에 나와 있습니다. 여러 필드 사이에서 파일 하나만 받는 경우에는 기본 [파일 입력](/components/input#file)이 파일 이름을 자체적으로 표시하므로 추가 구현이 필요하지 않습니다.
+입력이 보이지 않으므로 브라우저는 선택한 파일을 영역 안에 표시하지 않으며, 드롭 영역은 드래그에 스스로 반응하지 않습니다. 폼에 이런 동작이 필요하다면 [짧은 스크립트](#drag-over)로 두 가지를 모두 처리하세요. 여러 필드 사이에서 파일 하나만 받는 경우에는 기본 [파일 입력](/components/input#file)이 파일 이름을 자체적으로 표시하므로 추가 구현이 필요하지 않습니다.
 
 ## 접근성 \{#accessibility\}
 
 - 실제 컨트롤인 입력이 포커스를 받으면 드롭 영역은 `:has(.dropzone-input:focus-visible)` 선택자를 사용해 둘레에 포커스 윤곽선을 표시합니다.
+- 드래그는 포인터 사용자를 위한 지름길일 뿐입니다. 입력은 여전히 포커스를 받으며 <kbd>Enter</kbd> 또는 <kbd>Space</kbd>로 파일 선택기를 엽니다. 위의 스크립트처럼 선택한 파일은 영역 뒤의 목록에 이름을 표시해 레이블 다음에 읽히게 하세요.
 - 제목과 설명이 입력의 레이블을 이룹니다. 허용되는 파일 형식과 크기 등 사용자가 지켜야 할 제한은 설명에 명시하세요.
 
 ## 클래스 \{#classes\}

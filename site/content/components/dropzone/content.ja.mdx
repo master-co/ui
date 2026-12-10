@@ -40,13 +40,71 @@ import ContractTable from '~/site/components/ContractTable.astro'
   <span class="dropzone-description">The project has reached its storage limit.</span>
 </label>`} />
 
+## ファイルをドラッグしている間 \{#drag-over\}
+
+CSSには要素の上にファイルを運んでいる状態を指定する方法がなく、ブラウザーはドラッグ中に `:hover` を移動しないため、ドロップゾーンは自身ではドラッグに反応できません。これは数行のスクリプトで補えます。ポインターの下にある各部分がそれぞれイベントを送るため、ドロップゾーンで `dragenter` と `dragleave` の回数を数えます。ファイルを運ぶドラッグがドロップゾーンの上にある間は、`--dropzone-contour` を `var(--color-text-strong)` に、`--dropzone-background` を `var(--color-surface-inset-hover)` に設定し、押したときと同じ輪郭と面にします。`drop` のときと、回数が 0 に戻ったときに、両方を取り除きます。同じスクリプトで、透明な入力要素では表示されない選択済みのファイルを、ドロップゾーンの下に一覧表示します。
+
+<ComponentPreview name="drag-over" height={328} title="ドラッグ中" bodyClass="content-start p-lg" html={`<div class="w-full">
+  <label class="dropzone" id="drop">
+    <input type="file" class="dropzone-input" name="attachments" multiple accept="image/png,image/jpeg,application/pdf">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.4989 2.6265A0.625 0.625 0 0 0 9.375 3L9.3758 12.0307A0.625 0.625 0 0 0 10.6182 12.0917L10.625 12L10.623 2.95A0.6252 0.6252 0 0 0 10.5011 2.6265Q10.2855 2.4578 10 2.4578Q9.7145 2.4578 9.4989 2.6265Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6.5 6.5L9.8586 3.1414A0.2 0.2 0 0 1 10.1414 3.1414L13.5 6.5"/><path d="M3 13.5L3 15.75A1.25 1.25 0 0 0 4.25 17L15.75 17A1.25 1.25 0 0 0 17 15.75L17 13.5"/></svg>
+    <span class="dropzone-title">Drop files here or choose them</span>
+    <span class="dropzone-description">PNG, JPG or PDF, up to 10 MB each</span>
+  </label>
+  <ul class="list mt-xs" id="drop-files" aria-label="Chosen files" hidden></ul>
+</div>
+<script>
+const zone = document.getElementById('drop')
+const input = zone.querySelector('.dropzone-input')
+const chosen = document.getElementById('drop-files')
+let depth = 0
+function over(on) {
+  if (on) {
+    zone.style.setProperty('--dropzone-contour', 'var(--color-text-strong)')
+    zone.style.setProperty('--dropzone-background', 'var(--color-surface-inset-hover)')
+  } else {
+    depth = 0
+    zone.style.removeProperty('--dropzone-contour')
+    zone.style.removeProperty('--dropzone-background')
+  }
+}
+zone.addEventListener('dragenter', function (event) {
+  if (!event.dataTransfer.types.includes('Files')) return
+  depth++
+  over(true)
+})
+zone.addEventListener('dragleave', function () {
+  if (depth && --depth === 0) over(false)
+})
+zone.addEventListener('drop', function () { over(false) })
+input.addEventListener('change', function () {
+  chosen.replaceChildren(...Array.from(input.files, function (file) {
+    const row = document.createElement('li')
+    const body = document.createElement('div')
+    const name = document.createElement('p')
+    const size = document.createElement('p')
+    row.className = 'list-row'
+    body.className = 'list-body'
+    name.className = 'list-title'
+    size.className = 'list-description'
+    name.textContent = file.name
+    size.textContent = file.size < 1048576 ? Math.ceil(file.size / 1024) + ' KB' : (file.size / 1048576).toFixed(1) + ' MB'
+    body.append(name, size)
+    row.append(body)
+    return row
+  }))
+  chosen.hidden = !input.files.length
+})
+</script>`} caption="デスクトップからファイルをドロップゾーンの上までドラッグし、ドロップするか、ファイルを選択してください。" />
+
 ## ドロップゾーンの制約 \{#what-it-does-not-do\}
 
-入力要素が透明なため、ブラウザーはドロップゾーン内に選択済みのファイルを表示しません。また、CSSにはファイルを要素の上にドラッグしている状態を指定する方法がありません。フォームで必要な場合は、短いスクリプトで選択済みのファイルを一覧表示し、ドラッグ中はドロップゾーンを強調します。そのスクリプトは、ドラッグ中のドロップゾーンに `--dropzone-contour` と `--dropzone-background` を設定して状態を描画します。どちらも[カスタムプロパティ](#custom-properties)に記載しています。並んだフォーム項目の中でファイルを1つ選ぶだけなら、通常の[ファイル入力](/components/input#file)だけでファイル名まで表示できます。
+入力要素が透明なため、ブラウザーはドロップゾーン内に選択済みのファイルを表示しません。また、ドロップゾーンは自身ではドラッグに反応しません。フォームで必要な場合は、[数行のスクリプト](#drag-over)でその両方を補います。並んだフォーム項目の中でファイルを1つ選ぶだけなら、通常の[ファイル入力](/components/input#file)だけでファイル名まで表示できます。
 
 ## アクセシビリティ \{#accessibility\}
 
 - 操作とフォーカスは入力要素が受け持ちます。入力要素がフォーカスの可視表示を必要とする状態になると、`:has(.dropzone-input:focus-visible)`でドロップゾーンの外周にフォーカスリングを表示します。
+- ドラッグはポインター操作のショートカットにすぎません。入力要素は引き続きフォーカスを受け取り、<kbd>Enter</kbd>または<kbd>Space</kbd>でファイル選択画面を開きます。上のスクリプトのように、選択済みのファイルはドロップゾーンの後のリストに名前で示し、ラベルの後に読み上げられるようにします。
 - タイトルと説明文が入力要素のラベルになります。対応するファイル形式やサイズなど、利用者が守るべき制限は説明文に記載します。
 
 ## クラス \{#classes\}
