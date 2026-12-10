@@ -25,6 +25,7 @@ export const components = [
   { slug: 'masonry', name: 'Masonry', category: 'Layouts', description: 'Tiles of their own heights, packed into lanes with no gaps under them.' },
   { slug: 'breakout', name: 'Breakout', category: 'Layouts', description: 'A reading column that a figure or a band can step out of, wider or to the edges.' },
   { slug: 'sticky-stack', name: 'Sticky stack', category: 'Layouts', description: 'Panels that pile up under one another as the page scrolls.' },
+  { slug: 'sticky-foot', name: 'Sticky foot', category: 'Layouts', description: "What stays at the foot of the scroller while the rest moves, clear of a phone's home indicator." },
   { slug: 'form', name: 'Form', category: 'Layouts', description: 'The rhythm of a form: rows, sections and actions that follow their column.' },
   { slug: 'scroll-area', name: 'Scroll area', category: 'Structure', description: 'A scrolling region whose edges fade where content continues.' },
   { slug: 'splitter', name: 'Splitter', category: 'Structure', description: 'Two panes and the handle between them that sets how they share the space.' },

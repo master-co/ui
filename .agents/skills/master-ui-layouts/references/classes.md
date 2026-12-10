@@ -91,6 +91,16 @@ A grid column of panels, `1.5rem` apart. Each `sticky-stack-item` is `position: 
 
 Why it is a class: an offset counted from a sibling index, which no utility can write.
 
+## `sticky-foot`
+
+A bar that stays at the foot of the scroller while what it acts on scrolls under it: a form's actions, a selection's toolbar. It is `position: sticky` at `inset-block-end: 0` and draws nothing; the face is a `toolbar` or a sheet inside it.
+
+- On a phone with a home indicator it lifts by `env(safe-area-inset-bottom)` with a transparent border, `--sticky-foot-inset`, so its face clears the indicator. In a `shell-sidebar`, a `shell-aside`, the main region of `shell-fixed` and a `dialog`, which never reach the screen's foot, the inset is `0px`.
+- `sticky-foot-floating` floats it `--sticky-foot-gap` (`.75rem`) above the foot, or above the indicator when that is taller, as wide as its contents and centered.
+- It sticks inside its parent: put it last in the region whose content scrolls under it, with nothing that clips between.
+
+Why it is a class: a safe-area inset that a region decides, and a floating gap that yields to it, which utilities cannot write once for every region.
+
 ## `form` and its parts
 
 A grid with a `1.25rem` gap (`--form-gap`), and a size container named `form`. It holds no state and draws no surface; a section's hairline is the one line it owns.

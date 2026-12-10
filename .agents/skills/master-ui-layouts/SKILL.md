@@ -62,6 +62,7 @@ Two widths matter and they are not the same thing.
 | `masonry` and its items | Tiles of their own heights, packed into lanes | `display: grid-lanes`, and a multi-column fallback that keeps each tile whole |
 | `breakout` and its children | A reading column that a figure, a table or a band may leave | A track at a measure, and margins measured in the room with `cqi` |
 | `sticky-stack` and its items | A short sequence that piles up as the page scrolls | A sticky offset counted with `sibling-index()` |
+| `sticky-foot` | A form's actions or a selection's toolbar that stays at the foot while the content scrolls | A safe-area inset that depends on the region, and a floating gap that yields to it |
 | `form` and its parts | Rows, sections and actions of a form | Container thresholds and an order that reverses |
 
 Everything else is utilities: the arrangements (stack, cluster, split, center, beside), a centered task is `page items-center justify-center`, master-detail is a grid with a `container-inline`, a dashboard is a `shell` with an `auto-grid` in its main region.

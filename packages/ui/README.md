@@ -229,6 +229,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Masonry (layout) | `masonry`, `masonry-item` |
 | Breakout (layout) | `breakout`, `breakout-wide`, `breakout-full` |
 | Sticky stack (layout) | `sticky-stack`, `sticky-stack-item` |
+| Sticky foot (layout) | `sticky-foot`, `sticky-foot-floating` |
 | Form (layout) | `form`, `form-row`, `form-section`, `form-heading`, `form-title`, `form-description`, `form-fields`, `form-actions` |
 <!-- contracts:end -->
 

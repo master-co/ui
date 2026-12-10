@@ -1,0 +1,214 @@
+---
+title: "粘性底栏"
+description: "其余内容滚动时停留在滚动容器底部的部分，并避开手机的主屏幕指示条。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+页面中一长段内容滚动时，粘性底栏让作用于这段内容的控件始终触手可及，例如长表单的操作、订单的总额、针对选中项的操作栏。它贴在窗口底部，或贴在包围它的任意滚动容器底部，直到所属内容结束，然后随该内容一起离开。
+
+它是一种布局：只决定内容所处的位置，本身不绘制任何东西。在手机上，它还会让内容避开主屏幕指示条，所需的距离 `env(safe-area-inset-bottom)` 只有浏览器知道，工具类无法写出。它无需脚本。
+
+<PagePreview name="default" title="粘性底栏" height={560} tabletHeight={640} phoneHeight={640} caption="点击预览后滚动：操作按钮停留在窗口底部，直到表单结束，再随表单离开。选择“手机”：按钮就在拇指下方。" html={`<div class="bg-surface-base fg-text-body text-sm">
+  <a class="skip" href="#foot-main">Skip to content</a>
+  <header class="navbar" style="--navbar-padding-x: max(1.5rem, calc(50% - 19.5rem))">
+    <a class="navbar-brand" href="#top">Atlas</a>
+  </header>
+  <main class="max-w(672) mx-auto px-lg pt-lg pb-2xl" id="foot-main" tabindex="-1">
+    <form class="form">
+      <header class="flex flex-col gap-xs">
+        <h1 class="heading heading-xl">Project settings</h1>
+        <p class="lead">Changes apply to the next deployment.</p>
+      </header>
+      <section class="form-section" aria-labelledby="foot-general">
+        <div class="form-heading">
+          <h2 class="form-title" id="foot-general">General</h2>
+          <p class="form-description">How the project is named and found.</p>
+        </div>
+        <div class="form-fields">
+          <label class="field">Name<input class="input" name="name" value="Atlas"></label>
+          <label class="field">Description<textarea class="input input-auto" name="description">The marketing site and its docs.</textarea></label>
+        </div>
+      </section>
+      <section class="form-section" aria-labelledby="foot-build">
+        <div class="form-heading">
+          <h2 class="form-title" id="foot-build">Build</h2>
+          <p class="form-description">The command that builds the site, and the folder it writes.</p>
+        </div>
+        <div class="form-fields">
+          <label class="field">Build command<input class="input" name="command" value="bun run build"></label>
+          <label class="field">Output folder<input class="input" name="output" value="dist"></label>
+          <label class="field">Node version<input class="input" name="node" value="24"></label>
+        </div>
+      </section>
+      <section class="form-section" aria-labelledby="foot-branches">
+        <div class="form-heading">
+          <h2 class="form-title" id="foot-branches">Branches</h2>
+          <p class="form-description">Which pushes go live, and which get a preview.</p>
+        </div>
+        <div class="form-fields">
+          <label class="field">Production branch<input class="input" name="branch" value="main"></label>
+          <label class="check"><input type="checkbox" class="checkbox" checked> Preview every pull request</label>
+          <label class="check"><input type="checkbox" class="checkbox"> Preview every branch</label>
+        </div>
+      </section>
+      <div class="sticky-foot bg-surface-base bt(1) bt-solid b-line-hair mx(-24) px-lg py-sm">
+        <div class="flex justify-end gap-xs">
+          <button class="btn" type="button">Discard</button>
+          <button class="btn btn-primary">Save changes</button>
+        </div>
+      </div>
+    </form>
+    <section class="flex flex-col gap-xs mt-2xl" aria-labelledby="foot-danger">
+      <h2 class="heading" id="foot-danger">Delete the project</h2>
+      <p class="m(0) leading-md">The form has ended, so its actions scrolled away with it. This section has its own.</p>
+      <div><button type="button" class="btn btn-danger">Delete Atlas</button></div>
+    </section>
+  </main>
+</div>`} />
+
+## 实现方式 \{#how-it-is-built\}
+
+- **底栏保持粘性。** `sticky-foot` 是 `position: sticky`，并设置 `inset-block-end: 0`。粘性盒子停在距最近滚动容器（此处为页面）底部该距离的位置，并且只在父元素（此处为表单）内移动。因此，只要表单还有内容位于操作按钮上方，按钮就停在窗口底部，并在表单结束时随之离开。
+- **放在最后。** 底栏是表单的最后一个子元素，因此它在文档流中的位置就是操作按钮应在的位置：表单末尾。读者滚动到那里时，按钮就在那里，也在那里被读到。
+- **表面取自页面。** 底栏本身不绘制任何东西，因此用 `bg-surface-base` 赋予它页面自身的表面，遮住从下方滚过的字段，并用 `bt(1) bt-solid b-line-hair` 绘制分隔两者的细线。`mx(-24) px-lg` 让它延伸到内容栏的两侧边缘，使细线横贯整栏。
+- **只有一行操作。** 即使表单较窄，按钮也用 `flex justify-end gap-xs` 并排在末端：[表单](/components/form)自带的操作在 24rem 以下会堆叠为全宽，这在表单末尾是合适的，但要一直悬在表单上方就占得太多了。
+- **避开主屏幕指示条。** 底栏的下边缘是透明的，深度等于安全区内边距：按钮位于指示条上方，底栏的表面则在指示条下方继续延伸，直至屏幕底部。`py-sm` 是在这段空间之外再添加的，而不是取代它。
+- **位于滚动内容之上。** 底栏位于自己的层级 `z-index: 10`，因此内容中自成一层的部分，例如卡片的主链接，会从它下方经过。
+
+## 浮动 \{#floating\}
+
+`sticky-foot-floating` 让一个浮动[工具栏](/components/toolbar#floating)悬在内容上方，用于针对选中项的操作。它位于滚动容器底部上方 `--sticky-foot-gap`（.75rem）处；如果安全区内边距更高，则与内边距齐平，与浮动[底部标签栏](/components/tabbar)相同。它只与工具栏等宽，并居中放置，因此两侧的行仍可点按。
+
+<PagePreview name="floating" title="浮动底栏" height={480} tabletHeight={560} phoneHeight={560} caption="滚动列表：工具栏浮在各行之上、窗口底部上方，宽度与其中的操作相同。" html={`<div class="bg-surface-base fg-text-body text-sm">
+  <a class="skip" href="#floating-main">Skip to content</a>
+  <header class="navbar" style="--navbar-padding-x: max(1.5rem, calc(50% - 19.5rem))">
+    <a class="navbar-brand" href="#top">Atlas</a>
+  </header>
+  <main class="max-w(672) mx-auto px-lg pt-lg pb-lg" id="floating-main" tabindex="-1">
+    <section class="flex flex-col gap-md" aria-labelledby="floating-title">
+      <h1 class="heading heading-xl" id="floating-title">Deployments</h1>
+      <ul class="list">
+        <li class="list-row">
+          <div class="list-body">
+            <p class="list-title" id="foot-pr-142">pr-142</p>
+            <p class="list-description">Preview · 2 minutes ago</p>
+          </div>
+          <span class="list-end"><input type="checkbox" class="checkbox" aria-labelledby="foot-pr-142" checked></span>
+        </li>
+        <li class="list-row">
+          <div class="list-body">
+            <p class="list-title" id="foot-pr-141">pr-141</p>
+            <p class="list-description">Preview · 1 hour ago</p>
+          </div>
+          <span class="list-end"><input type="checkbox" class="checkbox" aria-labelledby="foot-pr-141" checked></span>
+        </li>
+        <li class="list-row">
+          <div class="list-body">
+            <p class="list-title" id="foot-pr-139">pr-139</p>
+            <p class="list-description">Preview · 3 hours ago</p>
+          </div>
+          <span class="list-end"><input type="checkbox" class="checkbox" aria-labelledby="foot-pr-139"></span>
+        </li>
+        <li class="list-row">
+          <div class="list-body">
+            <p class="list-title" id="foot-main">main</p>
+            <p class="list-description">Production · yesterday</p>
+          </div>
+          <span class="list-end"><input type="checkbox" class="checkbox" aria-labelledby="foot-main"></span>
+        </li>
+        <li class="list-row">
+          <div class="list-body">
+            <p class="list-title" id="foot-pr-137">pr-137</p>
+            <p class="list-description">Preview · yesterday</p>
+          </div>
+          <span class="list-end"><input type="checkbox" class="checkbox" aria-labelledby="foot-pr-137"></span>
+        </li>
+        <li class="list-row">
+          <div class="list-body">
+            <p class="list-title" id="foot-pr-136">pr-136</p>
+            <p class="list-description">Preview · 2 days ago</p>
+          </div>
+          <span class="list-end"><input type="checkbox" class="checkbox" aria-labelledby="foot-pr-136"></span>
+        </li>
+        <li class="list-row">
+          <div class="list-body">
+            <p class="list-title" id="foot-pr-133">pr-133</p>
+            <p class="list-description">Preview · 3 days ago</p>
+          </div>
+          <span class="list-end"><input type="checkbox" class="checkbox" aria-labelledby="foot-pr-133"></span>
+        </li>
+        <li class="list-row">
+          <div class="list-body">
+            <p class="list-title" id="foot-pr-131">pr-131</p>
+            <p class="list-description">Preview · last week</p>
+          </div>
+          <span class="list-end"><input type="checkbox" class="checkbox" aria-labelledby="foot-pr-131"></span>
+        </li>
+        <li class="list-row">
+          <div class="list-body">
+            <p class="list-title" id="foot-pr-128">pr-128</p>
+            <p class="list-description">Preview · last week</p>
+          </div>
+          <span class="list-end"><input type="checkbox" class="checkbox" aria-labelledby="foot-pr-128"></span>
+        </li>
+        <li class="list-row">
+          <div class="list-body">
+            <p class="list-title" id="foot-pr-127">pr-127</p>
+            <p class="list-description">Preview · last week</p>
+          </div>
+          <span class="list-end"><input type="checkbox" class="checkbox" aria-labelledby="foot-pr-127"></span>
+        </li>
+      </ul>
+      <div class="sticky-foot sticky-foot-floating">
+        <div class="toolbar toolbar-floating flex-wrap justify-center" role="toolbar" aria-label="2 deployments selected">
+          <span class="px-xs fg-text-strong">2 selected</span>
+          <span class="toolbar-separator" role="separator" aria-orientation="vertical"></span>
+          <button type="button" class="btn btn-quiet btn-sm"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.3333C4 4.6667 3.6667 8.6667 5.6667 12.3333H10.3333C12.3333 8.6667 12 4.6667 8 1.3333Z"/><circle cx="8" cy="6.6667" r="0.85" fill="currentColor" stroke="none"/><path d="M10.016 12.3333Q10.1079 12.4463 10.2446 12.5147L12.5342 13.6594A0.6999 0.6999 0 0 0 13.5377 13.1484L14.1443 9.5091Q14.1989 9.1824 13.9807 8.9328L11.9808 6.6473A0.7011 0.7011 0 0 0 11.3582 6.4146C11.5022 7.0678 11.5536 7.7269 11.5195 8.3865L11.635 7.7707L13.1346 9.4845L12.6181 12.5833L10.8942 11.7215L11.1203 10.5157C10.924 11.1275 10.6597 11.7349 10.3333 12.3333H10.016ZM4.6418 6.4146A0.6958 0.6958 0 0 0 4.0192 6.6473L2.0193 8.9328Q1.8012 9.1824 1.8557 9.5091L2.4623 13.1484A0.6999 0.6999 0 0 0 3.4658 13.6594L5.7554 12.5147Q5.8921 12.4463 5.984 12.3333H5.6667C5.3403 11.7349 5.076 11.1275 4.8797 10.5157L5.1058 11.7215L3.3819 12.5833L2.8654 9.4845L4.365 7.7707L4.4805 8.3865C4.4464 7.7269 4.4978 7.0678 4.6418 6.4146Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6.6667 15L9.3333 15"/></svg>Redeploy</button>
+          <button type="button" class="btn btn-quiet btn-sm"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 9L8.4994 1.9755A0.5 0.5 0 0 0 7.5054 1.9266L7.5 2L7.5014 9.0379A0.5007 0.5007 0 0 0 7.5892 9.285A0.7044 0.7044 0 0 0 8.4108 9.285A0.4996 0.4996 0 0 0 8.5 9Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 6L7.8586 8.8586A0.2 0.2 0 0 0 8.1414 8.8586L11 6"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg>Export</button>
+          <button type="button" class="btn btn-quiet btn-sm btn-danger"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5L13.5 4.5"/><path d="M4 4.5L4.4501 13.0526A1 1 0 0 0 5.4488 14L10.5512 14A1 1 0 0 0 11.5499 13.0526L12 4.5"/><path d="M6 4.5L6 3A1 1 0 0 1 7 2L9 2A1 1 0 0 1 10 3L10 4.5"/><path d="M8 7.5L8 11"/></svg>Delete</button>
+          <span class="toolbar-separator" role="separator" aria-orientation="vertical"></span>
+          <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Clear the selection"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>`} />
+
+有选中项时显示底栏，没有选中项时为其加上 `hidden`：工具栏随之出现和消失，列表保持原位。
+
+## 主屏幕指示条 \{#home-indicator\}
+
+安全区内边距是手机为屏幕底部的主屏幕指示条预留的深度。只有当页面的 viewport meta 要求覆盖整个屏幕时，即 `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`，页面才会报告这个值；没有 `viewport-fit=cover` 时，以及在没有指示条的屏幕上，它为 0，底栏止于窗口底部。本页的预览没有指示条，因此其中的值为 0。
+
+只有滚动容器的底部就是屏幕底部时，它才起作用。[应用框架](/pages/app-shell)的侧边栏和补充区域、固定应用框架的主区域，以及[对话框](/components/dialog)会自行避开指示条，因此放在其中的底栏应将 `--sticky-foot-inset` 设为 0，停在它们的底部。位于固定的[底部标签栏](/components/tabbar)上方时，在该值上加上标签栏的高度，让底栏位于标签栏之上：`style="--sticky-foot-inset: calc(3.5rem + env(safe-area-inset-bottom, 0px))"`。
+
+## 何时使用 \{#when\}
+
+如果作用于一段页面内容的控件会在阅读这段内容时滚出可及范围，就使用粘性底栏，例如比窗口还长的表单、读者边滚动边选择的列表、总额应始终可见的订单。操作与字段同时可见的短表单不需要它：[表单](/components/form)的操作就在原处结束表单。属于应用且在每个页面上都保留的栏是[底部标签栏](/components/tabbar)，停留在顶部的栏是[导航栏](/components/navbar)。
+
+## 无障碍 \{#accessibility\}
+
+- 底栏只改变其内容的绘制位置，从不改变顺序：它在标记中位于所作用的内容之后，也按这个顺序被朗读和访问。
+- 底栏会遮住从下方经过的内容，而键盘可能把焦点移到那里的字段上。为滚动容器设置与底栏等高的 `scroll-padding-block-end`，例如在由文档本身滚动的页面的 `<html>` 上设置 `scroll-padding-bottom: 5rem`，这样键盘访问到的字段会滚动到底栏上方，而不是被遮在底栏下面。
+- 随选中项出现的浮动底栏包含一个以所选内容命名的 `toolbar`，例如“已选 2 个部署”，读者访问它时就知道这些操作作用于什么。
+- 没有任何内容会自行移动，也没有动画：底栏移动的距离与读者滚动的距离完全一致。
+
+## 类名 \{#classes\}
+
+<ContractTable name="sticky-foot" directory="layouts" />
+
+## 自定义属性 \{#custom-properties\}
+
+<ContractTable name="sticky-foot" show="properties" directory="layouts" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['form', 'toolbar', 'tabbar', 'sticky-stack', 'navbar']} />
+
+## 源码 \{#source\}
+
+<ComponentSource name="sticky-foot" directory="layouts" />
