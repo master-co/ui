@@ -324,6 +324,31 @@ test('menu: detach removes the listeners, and attaching twice leaves one behavio
   assert.equal(focused(), 'project', 'opening no longer moves focus')
 })
 
+test('menu: a link to a place on this page closes the whole menu, from a submenu too; a link that leaves does not', () => {
+  const html = markup()
+    .replace('<a class="menu-item" id="settings" href="/settings">Settings</a>', '<a class="menu-item" id="settings" href="/settings">Settings</a>\n  <a class="menu-item" id="pricing" href="#pricing">Pricing</a>')
+    .replace('<button type="button" class="menu-item" id="borealis">borealis</button>', '<a class="menu-item" id="changes" href="/#changes">Changes</a>') + '<section id="pricing"></section><section id="changes"></section>'
+  const { root, sub, one, click, isOpen, document } = setup(html)
+  // The browser would go to the place, or leave, after the listeners; here nothing goes anywhere.
+  document.addEventListener('click', (event: any) => event.preventDefault())
+  menu(root)
+  menu(sub)
+  const opened = () => { root.showPopover(); sub.showPopover() }
+
+  opened()
+  click(one('#settings'))
+  assert.equal(isOpen(root), true, 'a link to another page closes the menu by leaving, which the browser does')
+  click(one('#pricing'), { metaKey: true })
+  assert.equal(isOpen(root), true, 'a link opened in another tab leaves the menu where it is')
+  click(one('#pricing'))
+  assert.equal(isOpen(root), false, 'a link to a place on this page closes the menu')
+
+  opened()
+  // happy-dom closes no nested popover with its parent: the outermost level closing is what a browser hears.
+  click(one('#changes'))
+  assert.equal(isOpen(root), false, 'a link in a submenu closes the menu from its outermost level')
+})
+
 /** A context menu: the page's example, a focusable target and a menu-context. */
 const context = `<div class="well" id="canvas" tabindex="0">Right-click, or press the menu key</div>
 

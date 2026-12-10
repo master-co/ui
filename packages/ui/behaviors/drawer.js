@@ -21,12 +21,14 @@
  *
  * On every dialog it is attached to, swiped or not, a dialog opened by a press gives the control the browser
  * focused its focus again without the keyboard's ring, which Safari draws on it after a tap. A text field keeps
- * its ring, which says where typing goes. Opened by a key, the ring shows where focus went.
+ * its ring, which says where typing goes. Opened by a key, the ring shows where focus went. A link to a place on
+ * the page outside the dialog, as in a drawer of a page's links, closes the dialog, so the place is not left
+ * under it; a link to a place inside the dialog only scrolls it.
  *
  * Escape, the close buttons and the focus that returns to the trigger stay the browser's. Attached to a
  * dialog without `dialog-swipe` it does nothing else, so a framework component may attach it to every dialog.
  */
-import { pressed as byPointer } from './internal.js'
+import { inPage, pressed as byPointer } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -332,6 +334,12 @@ export function drawer(root) {
     }
     dragged = false
     if (event.target === root && pressed === root && root.getAttribute('closedby') === 'any') root.close()
+  }, { signal })
+
+  // A link to a place on the page outside the dialog: the dialog closes before the browser goes there.
+  root.addEventListener('click', (event) => {
+    const place = inPage(event)
+    if (place && !root.contains(place) && root.open) root.close()
   }, { signal })
 
   root.addEventListener('keydown', (event) => {

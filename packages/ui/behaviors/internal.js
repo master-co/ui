@@ -357,6 +357,26 @@ export function showFromPopoverTrigger(popover) {
 }
 
 /**
+ * Where a click on a link goes when it stays on the page: the element that a link to a fragment of the page's own
+ * address names, or the document's root for a fragment that names none. A click that leaves the page, opens
+ * another tab or window, downloads, or that something else has already taken answers null.
+ * @param {MouseEvent} event
+ * @returns {Element | null}
+ */
+export function inPage(event) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null
+  const link = /** @type {Element | null} */ (event.target)?.closest?.('a[href]')
+  if (!link || (link.getAttribute('target') || '_self') !== '_self' || link.hasAttribute('download')) return null
+  const href = link.getAttribute('href') ?? ''
+  if (!href.includes('#')) return null
+  const document = link.ownerDocument
+  const to = new URL(href, document.baseURI)
+  if (to.href.split('#')[0] !== document.URL.split('#')[0]) return null
+  const name = decodeURIComponent(to.hash.slice(1))
+  return (name && (document.getElementById(name) ?? document.getElementsByName(name)[0])) || document.documentElement
+}
+
+/**
  * Whether the last thing the reader did in a document was a press of a pointer rather than a key, heard once for
  * each document that asks.
  * @type {WeakMap<Document, { pointer: boolean }>}

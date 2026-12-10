@@ -522,3 +522,20 @@ test('drawer: a dialog opened by a press gives its focus back without the ring, 
     window.Element.prototype.matches = matches
   }
 })
+
+test('drawer: a link to a place outside the dialog closes it, and a link to a place inside only scrolls it', () => {
+  for (const classes of ['dialog-drawer', 'dialog-sheet dialog-swipe']) {
+    const { root, open, one, click, document } = setup({ classes }) as any
+    one('.dialog-body').insertAdjacentHTML('beforeend', '<a href="#pricing" id="out">Pricing</a><a href="#reply" id="in">Reply</a><h3 id="reply">Reply</h3><a href="https://atlas.dev/#pricing" id="away">Atlas</a>')
+    document.body.insertAdjacentHTML('beforeend', '<section id="pricing"></section>')
+    document.addEventListener('click', (event: any) => event.preventDefault())
+    drawer(root)
+    open()
+    click(one('#in'))
+    assert.equal(root.open, true, `${classes}: a place inside the dialog is scrolled to with the dialog open`)
+    click(one('#away'))
+    assert.equal(root.open, true, `${classes}: a link that leaves the page is the browser's`)
+    click(one('#out'))
+    assert.equal(root.open, false, `${classes}: a place on the page under the dialog closes it`)
+  }
+})

@@ -106,7 +106,7 @@ const patterns = [
   ['.coachmark-tour', tour],
   ['.color-picker', colorPicker],
   ['.panel', panel],
-  ['.dialog-swipe', drawer],
+  ['.dialog', drawer],
   ['.player', player],
   ['.transcript', transcript],
   ['.avatar', avatar],

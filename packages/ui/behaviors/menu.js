@@ -10,12 +10,13 @@
  *
  * Items stay native. A button, a link, and the checkbox or radio of a label item run with Enter and Space
  * as they always do, so the script sets no state. It adds no roles either: `role="menu"` and
- * `role="menuitem"` are the author's to write, together with this behavior.
+ * `role="menuitem"` are the author's to write, together with this behavior. A link closes the menu by leaving
+ * the page; a link to a place on the same page leaves nothing, so the behavior closes the whole menu for it.
  *
  * `contextMenu(target, menu)` opens a `menu-context` for a target: at the pointer on a right click or a
  * long press, and at the target from the keyboard.
  */
-import { enabled, isOpen, pressed, typeahead } from './internal.js'
+import { enabled, inPage, isOpen, pressed, typeahead } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -128,6 +129,17 @@ export function menu(root) {
     }
     event.preventDefault()
     if (to) control(to).focus()
+  }, { signal })
+
+  // A link to a place on this page moves the page under the menu and would leave it open there: the whole menu
+  // closes, from its outermost level, and the browser then goes to the place.
+  root.addEventListener('click', (event) => {
+    const link = /** @type {Element} */ (event.target).closest?.('a[href]')
+    if (link?.closest('.menu') !== root || !inPage(event)) return
+    /** @type {HTMLElement} */
+    let outer = root
+    for (let up = root.parentElement?.closest('.menu'); up; up = up.parentElement?.closest('.menu')) outer = /** @type {HTMLElement} */ (up)
+    if (isOpen(outer)) outer.hidePopover()
   }, { signal })
 
   return () => controller.abort()
