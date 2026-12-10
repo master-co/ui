@@ -263,12 +263,14 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
         event.preventDefault()
         activate(field, list, event.key === 'Home' ? options(list)[0] : options(list).at(-1))
         break
-      // Without an active option Enter is left alone, so it still submits a form.
+      // Without an active option Enter is left alone, so it still submits a form, and an open list closes with
+      // it: a list left open over a form that a script sent showed choices for a question already answered.
       // Enter held down chooses once: its repeats neither check and uncheck an option by turns nor, once the
       // list has closed, reach the form.
       case 'Enter':
         if (event.repeat && entered) return event.preventDefault()
-        if (!expanded || !current || !enabled(current)) return
+        if (expanded && (!current || !enabled(current))) return close()
+        if (!expanded || !current) return
         event.preventDefault()
         choose(current)
         entered = true

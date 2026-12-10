@@ -94,9 +94,10 @@ test('combobox: with no match the list stays open on its empty state, with no ac
   assert.deepEqual(shown(), [])
   assert.equal(expanded(), true)
   assert.equal(active(), null)
-  assert.equal(key(field, 'Enter'), false, 'Enter has nothing to choose and is left alone')
   assert.equal(key(field, 'ArrowDown'), true)
   assert.equal(active(), null)
+  assert.equal(key(field, 'Enter'), false, 'Enter has nothing to choose and is left alone, so it still submits a form')
+  assert.equal(expanded(), false, 'and the list closes with it')
 })
 
 test('combobox: ArrowDown opens the list on the first option, then moves and wraps, skipping a disabled option', () => {
