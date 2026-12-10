@@ -24,7 +24,7 @@ Each `breakdown-item` sets `--value` in its style, and its segment grows by that
 
 An item has no box of its own. Its segment joins the bar and its `breakdown-label` joins the legend, which wraps under the bar; the list keeps its items, so it still reads as data to assistive technology.
 
-Segments are steps of one ink, darkest first. Order the parts from largest to smallest and keep to five or so: the eye tells five tones apart, not eight.
+Segments are steps of one ink, darkest first. Order the parts from largest to smallest and keep to five or so: the eye tells five tones apart, not eight. Parts with an order of their own, such as ages, keep it and [turn the steps around](#ascending).
 
 ## What is left \{#what-is-left\}
 
@@ -74,6 +74,102 @@ The bar is monochrome. When one part is a status, such as requests that failed, 
   </ul>
 </div>`} />
 
+## An order that grows worse \{#ascending\}
+
+Some parts come in an order that grows worse: an invoice's age, an alert's severity, a disk's temperature. Darkest first would make the part that matters least the one that is seen. `breakdown-ascending` turns the steps around, so the last part drawn is the darkest and the eye goes where the trouble is. Keep the order of the scale, not of the sizes; what is left, `breakdown-rest`, takes no step.
+
+<ComponentPreview name="ascending" height={186} narrowHeight={246} title="Ascending" bodyClass="p-lg" html={`<div class="card max-w(440) mx-auto">
+  <ul class="breakdown breakdown-ascending" aria-label="Receivables by age">
+    <li class="breakdown-item" style="--value: 42000"><span class="breakdown-label">Not yet due <span class="breakdown-value">$42,000</span></span></li>
+    <li class="breakdown-item" style="--value: 28600"><span class="breakdown-label">1–30 days <span class="breakdown-value">$28,600</span></span></li>
+    <li class="breakdown-item" style="--value: 14200"><span class="breakdown-label">31–60 days <span class="breakdown-value">$14,200</span></span></li>
+    <li class="breakdown-item" style="--value: 7400"><span class="breakdown-label">61–90 days <span class="breakdown-value">$7,400</span></span></li>
+    <li class="breakdown-item" style="--value: 4200"><span class="breakdown-label">Over 90 days <span class="breakdown-value">$4,200</span></span></li>
+  </ul>
+</div>`} />
+
+## Choose a part \{#choose\}
+
+A breakdown above a list can filter it. Make each `breakdown-label` a `<button type="button">` with `aria-pressed`: the pressed part keeps its ink and its words are strong, the other parts stay back until it is let go, and a press on a segment can be handed to its button, since it lands on the item. The page's script moves `aria-pressed`, hides what the part does not hold and says what is shown in a status line. One part is pressed at a time; pressing it again shows everything.
+
+<ComponentPreview name="choose" height={714} narrowHeight={774} title="Choose a part" bodyClass="p-lg" html={`<div class="card max-w(440) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Receivables</h3>
+    <p class="card-description">$96,400 open across 6 invoices</p>
+  </div>
+  <ul class="breakdown breakdown-ascending" id="aging" aria-label="Receivables by age">
+    <li class="breakdown-item" style="--value: 42000" data-age="due"><button type="button" class="breakdown-label" aria-pressed="false">Not yet due <span class="breakdown-value">$42,000</span></button></li>
+    <li class="breakdown-item" style="--value: 28600" data-age="30"><button type="button" class="breakdown-label" aria-pressed="false">1–30 days <span class="breakdown-value">$28,600</span></button></li>
+    <li class="breakdown-item" style="--value: 14200" data-age="60"><button type="button" class="breakdown-label" aria-pressed="false">31–60 days <span class="breakdown-value">$14,200</span></button></li>
+    <li class="breakdown-item" style="--value: 7400" data-age="90"><button type="button" class="breakdown-label" aria-pressed="false">61–90 days <span class="breakdown-value">$7,400</span></button></li>
+    <li class="breakdown-item" style="--value: 4200" data-age="over"><button type="button" class="breakdown-label" aria-pressed="false">Over 90 days <span class="breakdown-value">$4,200</span></button></li>
+  </ul>
+  <p class="mt-lg mb(0) fg-text-muted text-xs" id="aging-status" role="status">All 6 invoices</p>
+  <ul class="list mt-xs" id="aging-invoices" aria-label="Invoices">
+    <li class="list-row" data-age="due">
+      <div class="list-body">
+        <p class="list-title">Northwind</p>
+        <p class="list-description">INV-1052 · Due Dec 28</p>
+      </div>
+      <span class="list-end">$24,000</span>
+    </li>
+    <li class="list-row" data-age="due">
+      <div class="list-body">
+        <p class="list-title">Atlas Studio</p>
+        <p class="list-description">INV-1051 · Due Dec 19</p>
+      </div>
+      <span class="list-end">$18,000</span>
+    </li>
+    <li class="list-row" data-age="30">
+      <div class="list-body">
+        <p class="list-title">Lumen</p>
+        <p class="list-description">INV-1047 · 12 days late</p>
+      </div>
+      <span class="list-end">$28,600</span>
+    </li>
+    <li class="list-row" data-age="60">
+      <div class="list-body">
+        <p class="list-title">Harbor & Co.</p>
+        <p class="list-description">INV-1039 · 41 days late</p>
+      </div>
+      <span class="list-end">$14,200</span>
+    </li>
+    <li class="list-row" data-age="90">
+      <div class="list-body">
+        <p class="list-title">Orbit Labs</p>
+        <p class="list-description">INV-1031 · 67 days late</p>
+      </div>
+      <span class="list-end">$7,400</span>
+    </li>
+    <li class="list-row" data-age="over">
+      <div class="list-body">
+        <p class="list-title">Kestrel</p>
+        <p class="list-description">INV-1018 · 104 days late</p>
+      </div>
+      <span class="list-end">$4,200</span>
+    </li>
+  </ul>
+</div>
+<script>
+const aging = document.getElementById('aging')
+const status = document.getElementById('aging-status')
+const invoices = document.querySelectorAll('#aging-invoices .list-row')
+aging.addEventListener('click', function (event) {
+  const item = event.target.closest('.breakdown-item')
+  if (!item) return
+  const button = item.querySelector('.breakdown-label')
+  const pressed = button.getAttribute('aria-pressed') !== 'true'
+  for (const other of aging.querySelectorAll('.breakdown-label')) other.setAttribute('aria-pressed', String(other === button && pressed))
+  let shown = 0
+  for (const invoice of invoices) {
+    invoice.hidden = pressed && invoice.dataset.age !== item.dataset.age
+    if (!invoice.hidden) shown++
+  }
+  const name = button.firstChild.textContent.trim()
+  status.textContent = pressed ? shown + (shown === 1 ? ' invoice, ' : ' invoices, ') + name.toLowerCase() : 'All 6 invoices'
+})
+</script>`} caption="Press a part, or its name, to show its invoices; press it again for all of them." />
+
 ## Breakdown or chart \{#breakdown-or-chart\}
 
 A breakdown answers "what is this made of": the parts are read against their sum. A [chart](/components/chart) answers "which is larger": the bars are read against each other and a scale. One amount within a range is a [meter](/components/meter).
@@ -82,6 +178,7 @@ A breakdown answers "what is this made of": the parts are read against their sum
 
 - Write it as a `<ul>`, or an `<ol>` when the order is a ranking, and name it with `aria-label` or a heading.
 - Put the name and the figure of every part in its `breakdown-label`, with the unit. The bar is drawn by the stylesheet and is not announced.
+- A part that filters is a `<button>` with `aria-pressed` in its `breakdown-label`, so its name, its figure and whether it is pressed are read together; the keyboard reaches each name and a press on a segment is only a shortcut for the pointer. Say what the list now shows in a `role="status"` line.
 - Do not rely on the tones to tell parts apart: the legend names each one, in the same order as the bar. In forced colors every segment is the text color and the 2px gaps part them.
 
 ## Classes \{#classes\}

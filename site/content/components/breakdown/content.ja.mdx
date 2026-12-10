@@ -28,7 +28,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 各項目は独立したボックスを持たず、区画はバーに、`breakdown-label` はバーの下で折り返す凡例に配置されます。リストの項目構造は保たれるため、支援技術でもデータとして読み取れます。
 
-区画は同じ色の濃淡で、濃いものから順に並びます。値の大きい順に並べ、項目は 5 つ程度に抑えます。5 段階の濃淡は見分けられますが、8 段階になると判別が難しくなります。
+区画は同じ色の濃淡で、濃いものから順に並びます。値の大きい順に並べ、項目は 5 つ程度に抑えます。5 段階の濃淡は見分けられますが、8 段階になると判別が難しくなります。経過日数のように、項目自体に順序がある場合はその順序を保ち、[濃淡の順を逆にします](#ascending)。
 
 ## 未使用分 \{#what-is-left\}
 
@@ -78,6 +78,102 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </ul>
 </div>`} />
 
+## 悪化していく順序 \{#ascending\}
+
+請求書の経過日数、アラートの重大度、ディスクの温度のように、順に悪化していく項目もあります。濃いものから順に並べると、最も重要でない項目が最も目立ってしまいます。`breakdown-ascending` は濃淡の順を逆にし、最後に描画される項目を最も濃くするため、視線が問題のある箇所に向かいます。項目は値の大きさではなく尺度の順に並べます。未使用分の `breakdown-rest` は濃淡の段階に含まれません。
+
+<ComponentPreview name="ascending" height={186} narrowHeight={246} title="昇順" bodyClass="p-lg" html={`<div class="card max-w(440) mx-auto">
+  <ul class="breakdown breakdown-ascending" aria-label="Receivables by age">
+    <li class="breakdown-item" style="--value: 42000"><span class="breakdown-label">Not yet due <span class="breakdown-value">$42,000</span></span></li>
+    <li class="breakdown-item" style="--value: 28600"><span class="breakdown-label">1–30 days <span class="breakdown-value">$28,600</span></span></li>
+    <li class="breakdown-item" style="--value: 14200"><span class="breakdown-label">31–60 days <span class="breakdown-value">$14,200</span></span></li>
+    <li class="breakdown-item" style="--value: 7400"><span class="breakdown-label">61–90 days <span class="breakdown-value">$7,400</span></span></li>
+    <li class="breakdown-item" style="--value: 4200"><span class="breakdown-label">Over 90 days <span class="breakdown-value">$4,200</span></span></li>
+  </ul>
+</div>`} />
+
+## 項目の選択 \{#choose\}
+
+リストの上に置いた内訳で、そのリストを絞り込めます。各 `breakdown-label` を `aria-pressed` 付きの `<button type="button">` にします。押された項目は色を保ったまま文字が強調され、ほかの項目は押された項目が解除されるまで控えめに表示されます。区画を押した操作は項目上で発生するため、その項目のボタンに渡せます。`aria-pressed` の切り替え、項目に含まれないものの非表示、表示中の内容をステータス行で伝える処理は、ページのスクリプトが行います。押された状態になる項目は一度に 1 つだけで、同じ項目をもう一度押すとすべてを表示します。
+
+<ComponentPreview name="choose" height={714} narrowHeight={774} title="項目の選択" bodyClass="p-lg" html={`<div class="card max-w(440) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Receivables</h3>
+    <p class="card-description">$96,400 open across 6 invoices</p>
+  </div>
+  <ul class="breakdown breakdown-ascending" id="aging" aria-label="Receivables by age">
+    <li class="breakdown-item" style="--value: 42000" data-age="due"><button type="button" class="breakdown-label" aria-pressed="false">Not yet due <span class="breakdown-value">$42,000</span></button></li>
+    <li class="breakdown-item" style="--value: 28600" data-age="30"><button type="button" class="breakdown-label" aria-pressed="false">1–30 days <span class="breakdown-value">$28,600</span></button></li>
+    <li class="breakdown-item" style="--value: 14200" data-age="60"><button type="button" class="breakdown-label" aria-pressed="false">31–60 days <span class="breakdown-value">$14,200</span></button></li>
+    <li class="breakdown-item" style="--value: 7400" data-age="90"><button type="button" class="breakdown-label" aria-pressed="false">61–90 days <span class="breakdown-value">$7,400</span></button></li>
+    <li class="breakdown-item" style="--value: 4200" data-age="over"><button type="button" class="breakdown-label" aria-pressed="false">Over 90 days <span class="breakdown-value">$4,200</span></button></li>
+  </ul>
+  <p class="mt-lg mb(0) fg-text-muted text-xs" id="aging-status" role="status">All 6 invoices</p>
+  <ul class="list mt-xs" id="aging-invoices" aria-label="Invoices">
+    <li class="list-row" data-age="due">
+      <div class="list-body">
+        <p class="list-title">Northwind</p>
+        <p class="list-description">INV-1052 · Due Dec 28</p>
+      </div>
+      <span class="list-end">$24,000</span>
+    </li>
+    <li class="list-row" data-age="due">
+      <div class="list-body">
+        <p class="list-title">Atlas Studio</p>
+        <p class="list-description">INV-1051 · Due Dec 19</p>
+      </div>
+      <span class="list-end">$18,000</span>
+    </li>
+    <li class="list-row" data-age="30">
+      <div class="list-body">
+        <p class="list-title">Lumen</p>
+        <p class="list-description">INV-1047 · 12 days late</p>
+      </div>
+      <span class="list-end">$28,600</span>
+    </li>
+    <li class="list-row" data-age="60">
+      <div class="list-body">
+        <p class="list-title">Harbor & Co.</p>
+        <p class="list-description">INV-1039 · 41 days late</p>
+      </div>
+      <span class="list-end">$14,200</span>
+    </li>
+    <li class="list-row" data-age="90">
+      <div class="list-body">
+        <p class="list-title">Orbit Labs</p>
+        <p class="list-description">INV-1031 · 67 days late</p>
+      </div>
+      <span class="list-end">$7,400</span>
+    </li>
+    <li class="list-row" data-age="over">
+      <div class="list-body">
+        <p class="list-title">Kestrel</p>
+        <p class="list-description">INV-1018 · 104 days late</p>
+      </div>
+      <span class="list-end">$4,200</span>
+    </li>
+  </ul>
+</div>
+<script>
+const aging = document.getElementById('aging')
+const status = document.getElementById('aging-status')
+const invoices = document.querySelectorAll('#aging-invoices .list-row')
+aging.addEventListener('click', function (event) {
+  const item = event.target.closest('.breakdown-item')
+  if (!item) return
+  const button = item.querySelector('.breakdown-label')
+  const pressed = button.getAttribute('aria-pressed') !== 'true'
+  for (const other of aging.querySelectorAll('.breakdown-label')) other.setAttribute('aria-pressed', String(other === button && pressed))
+  let shown = 0
+  for (const invoice of invoices) {
+    invoice.hidden = pressed && invoice.dataset.age !== item.dataset.age
+    if (!invoice.hidden) shown++
+  }
+  const name = button.firstChild.textContent.trim()
+  status.textContent = pressed ? shown + (shown === 1 ? ' invoice, ' : ' invoices, ') + name.toLowerCase() : 'All 6 invoices'
+})
+</script>`} caption="項目またはその名前を押すと、該当する請求書を表示します。もう一度押すと、すべての請求書を表示します。" />
+
 ## 内訳とチャートの使い分け \{#breakdown-or-chart\}
 
 内訳は「何で構成されているか」を示し、合計に対する各項目の割合を読み取るために使います。[チャート](/components/chart)では、棒の長さを互いに比べたり、目盛りに照らして読んだりして、どの値が大きいかを確かめます。一定の範囲内にある 1 つの値には[メーター](/components/meter)を使います。
@@ -86,6 +182,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 - `<ul>` で記述し、順位を示す場合は `<ol>` を使います。`aria-label` または見出しでリストに名前を付けます。
 - 各項目の `breakdown-label` に、項目名と単位付きの数値を記載します。バーはスタイルシートで描画され、読み上げられません。
+- 絞り込みに使う項目は、`breakdown-label` を `aria-pressed` 付きの `<button>` にします。項目名、数値、押されているかどうかがまとめて読み上げられます。キーボードでは各項目名に移動でき、区画を押す操作はポインター用のショートカットにすぎません。リストに現在表示している内容は、`role="status"` の行で伝えます。
 - 区画の区別を濃淡だけに頼らないでください。凡例には、バーと同じ順序で各項目名が並びます。強制カラーモードでは、すべての区画がテキスト色になり、2px の間隔で区切られます。
 
 ## クラス \{#classes\}

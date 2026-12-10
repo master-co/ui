@@ -4,9 +4,12 @@
  * breakdown-label; the item itself has no box, so its segment joins the bar and its name joins the legend
  * under it, and the list still reads as data to anyone who is not looking at it. The parts need not add up
  * to anything: each takes its share of their sum.
- * Segments are steps of one ink, darkest first, 2px apart, and the bar's two ends are round. The part that
- * is not used (free space, what is left of a budget) is breakdown-rest: a well instead of ink.
- * Under the pointer the other parts step back, at once, as a chart's bars do.
+ * Segments are steps of one ink, darkest first, 2px apart, and the bar's two ends are round; breakdown-ascending
+ * turns the steps around for parts in an order that grows worse. The part that is not used (free space, what is
+ * left of a budget) is breakdown-rest: a well instead of ink.
+ * Under the pointer the other parts step back, at once, as a chart's bars do. A label may be a button with
+ * aria-pressed, for a part that filters what is under the bar: the pressed part keeps its ink and the others stay
+ * back until it is let go. The page's script moves aria-pressed and does the filtering.
  */
 @layer components.ui {
   .breakdown {
@@ -19,6 +22,8 @@
     min-width: 0;
     margin: 0;
     padding: 0;
+    /* A pressable name's touch target stands behind the names, within the list. */
+    isolation: isolate;
     color: var(--color-text-body);
     font: 400 var(--font-size-secondary)/1.25rem var(--font-family-sans);
     font-feature-settings: inherit;
@@ -55,17 +60,38 @@
       }
     }
 
+    /*
+     * Ascending: the steps run the other way, the last part drawn the darkest, for parts in an order that grows
+     * worse (an age, a severity), so the part that matters most is not the faintest. What is left takes no step.
+     */
+    &.breakdown-ascending .breakdown-item {
+      &:nth-last-child(1 of .breakdown-item:not(.breakdown-none, .breakdown-rest)) { --breakdown-tone: 100%; }
+      &:nth-last-child(2 of .breakdown-item:not(.breakdown-none, .breakdown-rest)) { --breakdown-tone: 60%; }
+      &:nth-last-child(3 of .breakdown-item:not(.breakdown-none, .breakdown-rest)) { --breakdown-tone: 36%; }
+      &:nth-last-child(4 of .breakdown-item:not(.breakdown-none, .breakdown-rest)) { --breakdown-tone: 21%; }
+      &:nth-last-child(n + 5 of .breakdown-item:not(.breakdown-none, .breakdown-rest)) { --breakdown-tone: 12%; }
+    }
+
+    /*
+     * A part under the pointer, with the keyboard's focus or pressed keeps its ink and the others step back. A
+     * pressed part stays beside the one under the pointer, so both are seen. Where nothing hovers, a part a finger
+     * left keeps no hover, so the pointer is left out of it.
+     * The tint is the bar's ink stepped back, so a part that has its own color steps back with the others. It is a
+     * property of its own, which a --breakdown-fill set in a part's style cannot outrank.
+     */
     @media (hover: hover) {
-      /*
-       * The tint is the bar's ink stepped back, so a part that has its own color steps back with the others. It
-       * is a property of its own, which a --breakdown-fill set in a part's style cannot outrank.
-       */
-      &:has(.breakdown-item:hover) .breakdown-item:not(:hover, .breakdown-rest) {
+      &:has(.breakdown-item:hover, .breakdown-label:is(:focus-visible, [aria-pressed='true'])) .breakdown-item:not(:hover, :has(.breakdown-label:is(:focus-visible, [aria-pressed='true'])), .breakdown-rest) {
         --breakdown-back: color-mix(in oklab, var(--breakdown-color) 9%, transparent);
       }
 
       .breakdown-item:hover .breakdown-label, .breakdown-item:hover .breakdown-value {
         color: var(--color-text-strong);
+      }
+    }
+
+    @media (hover: none) {
+      &:has(.breakdown-label:is(:focus-visible, [aria-pressed='true'])) .breakdown-item:not(:has(.breakdown-label:is(:focus-visible, [aria-pressed='true'])), .breakdown-rest) {
+        --breakdown-back: color-mix(in oklab, var(--breakdown-color) 9%, transparent);
       }
     }
 
@@ -158,6 +184,17 @@
     }
   }
 
+  /* A label that is a button keeps the legend's words: the browser's face, padding and font are cleared, with no weight. */
+  :where(.breakdown-label) {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: start;
+  }
+
   /*
    * The part's name in the legend, after a dot of its segment's color. A short name stays on one line; one longer
    * than the legend wraps inside it rather than running out of the card, with the dot on its first line.
@@ -174,6 +211,46 @@
     overflow-wrap: anywhere;
     /* It answers the pointer, and it is not a line to select: the arrow stays an arrow over it. */
     cursor: default;
+
+    /*
+     * Pressable: a button with aria-pressed, for a part that filters what is under the bar. It answers the pointer as
+     * a chart's legend entry does, and pressed, its words are strong while the other parts stay back.
+     */
+    &[aria-pressed] {
+      position: relative;
+      border-radius: calc(var(--radius-chip) * var(--corner-scale));
+      corner-shape: var(--corner-shape);
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+
+      &:focus-visible {
+        @apply --focus-ring;
+      }
+
+      /*
+       * A finger's target reaches above and below the name, behind every name, so where it overlaps the line of
+       * names above or under it, the name that is seen is the one that is touched.
+       */
+      @media (pointer: coarse) {
+        &::after {
+          @apply --touch-target-block;
+          z-index: -1;
+        }
+      }
+    }
+
+    &[aria-pressed='true'], &[aria-pressed='true'] .breakdown-value {
+      color: var(--color-text-strong);
+    }
+
+    /* In forced colors the pressed part's name is the system's highlight, as a chart's chosen point is. */
+    @media (forced-colors: active) {
+      &[aria-pressed='true'], &[aria-pressed='true'] .breakdown-value {
+        color: Highlight;
+      }
+    }
 
     &::before {
       content: '';

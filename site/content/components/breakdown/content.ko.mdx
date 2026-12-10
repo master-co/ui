@@ -29,7 +29,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 각 항목은 자체 박스를 만들지 않습니다. 항목의 구간은 막대를 이루고 `breakdown-label`은 막대 아래에서 줄바꿈되는 범례에 들어갑니다. 목록 구조는 유지되므로 보조 기술은 항목을 데이터로 읽을 수 있습니다.
 
-구간에는 한 가지 색의 농도를 달리해 가장 진한 색부터 적용합니다. 항목은 큰 값부터 작은 값 순으로 배치하고 5개 정도로 제한하세요. 눈으로는 5단계를 구분할 수 있지만 8단계는 구분하기 어렵습니다.
+구간에는 한 가지 색의 농도를 달리해 가장 진한 색부터 적용합니다. 항목은 큰 값부터 작은 값 순으로 배치하고 5개 정도로 제한하세요. 눈으로는 5단계를 구분할 수 있지만 8단계는 구분하기 어렵습니다. 경과 기간처럼 자체 순서가 있는 항목은 그 순서를 유지하고 [농도 단계를 뒤집으세요](#ascending).
 
 ## 남은 분량 \{#what-is-left\}
 
@@ -79,6 +79,102 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </ul>
 </div>`} />
 
+## 뒤로 갈수록 나빠지는 순서 \{#ascending\}
+
+청구서의 경과 기간, 경고의 심각도, 디스크의 온도처럼 뒤로 갈수록 나빠지는 순서를 가진 항목이 있습니다. 가장 진한 색부터 적용하면 가장 덜 중요한 항목이 가장 눈에 띕니다. `breakdown-ascending`은 농도 단계를 뒤집어 마지막 항목을 가장 진하게 표시하므로, 시선이 문제가 있는 곳으로 향합니다. 항목은 크기 순서가 아니라 척도의 순서대로 유지하세요. 남은 분량인 `breakdown-rest`에는 농도 단계가 적용되지 않습니다.
+
+<ComponentPreview name="ascending" height={186} narrowHeight={246} title="오름차순 농도" bodyClass="p-lg" html={`<div class="card max-w(440) mx-auto">
+  <ul class="breakdown breakdown-ascending" aria-label="Receivables by age">
+    <li class="breakdown-item" style="--value: 42000"><span class="breakdown-label">Not yet due <span class="breakdown-value">$42,000</span></span></li>
+    <li class="breakdown-item" style="--value: 28600"><span class="breakdown-label">1–30 days <span class="breakdown-value">$28,600</span></span></li>
+    <li class="breakdown-item" style="--value: 14200"><span class="breakdown-label">31–60 days <span class="breakdown-value">$14,200</span></span></li>
+    <li class="breakdown-item" style="--value: 7400"><span class="breakdown-label">61–90 days <span class="breakdown-value">$7,400</span></span></li>
+    <li class="breakdown-item" style="--value: 4200"><span class="breakdown-label">Over 90 days <span class="breakdown-value">$4,200</span></span></li>
+  </ul>
+</div>`} />
+
+## 항목 선택 \{#choose\}
+
+목록 위에 놓인 구성 내역으로 그 목록을 필터링할 수 있습니다. 각 `breakdown-label`을 `aria-pressed`가 있는 `<button type="button">`으로 만드세요. 눌린 항목은 색을 유지하고 텍스트가 진하게 표시되며, 다른 항목은 선택이 해제될 때까지 흐리게 물러납니다. 구간을 누르면 해당 항목에 이벤트가 전달되므로 그 누름을 항목의 버튼에 넘길 수 있습니다. 페이지의 스크립트가 `aria-pressed`를 옮기고, 해당 항목에 속하지 않는 행을 숨기고, 무엇이 표시되는지 상태 줄에 알립니다. 한 번에 한 항목만 눌린 상태가 되며, 같은 항목을 다시 누르면 전체가 표시됩니다.
+
+<ComponentPreview name="choose" height={714} narrowHeight={774} title="항목 선택" bodyClass="p-lg" html={`<div class="card max-w(440) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Receivables</h3>
+    <p class="card-description">$96,400 open across 6 invoices</p>
+  </div>
+  <ul class="breakdown breakdown-ascending" id="aging" aria-label="Receivables by age">
+    <li class="breakdown-item" style="--value: 42000" data-age="due"><button type="button" class="breakdown-label" aria-pressed="false">Not yet due <span class="breakdown-value">$42,000</span></button></li>
+    <li class="breakdown-item" style="--value: 28600" data-age="30"><button type="button" class="breakdown-label" aria-pressed="false">1–30 days <span class="breakdown-value">$28,600</span></button></li>
+    <li class="breakdown-item" style="--value: 14200" data-age="60"><button type="button" class="breakdown-label" aria-pressed="false">31–60 days <span class="breakdown-value">$14,200</span></button></li>
+    <li class="breakdown-item" style="--value: 7400" data-age="90"><button type="button" class="breakdown-label" aria-pressed="false">61–90 days <span class="breakdown-value">$7,400</span></button></li>
+    <li class="breakdown-item" style="--value: 4200" data-age="over"><button type="button" class="breakdown-label" aria-pressed="false">Over 90 days <span class="breakdown-value">$4,200</span></button></li>
+  </ul>
+  <p class="mt-lg mb(0) fg-text-muted text-xs" id="aging-status" role="status">All 6 invoices</p>
+  <ul class="list mt-xs" id="aging-invoices" aria-label="Invoices">
+    <li class="list-row" data-age="due">
+      <div class="list-body">
+        <p class="list-title">Northwind</p>
+        <p class="list-description">INV-1052 · Due Dec 28</p>
+      </div>
+      <span class="list-end">$24,000</span>
+    </li>
+    <li class="list-row" data-age="due">
+      <div class="list-body">
+        <p class="list-title">Atlas Studio</p>
+        <p class="list-description">INV-1051 · Due Dec 19</p>
+      </div>
+      <span class="list-end">$18,000</span>
+    </li>
+    <li class="list-row" data-age="30">
+      <div class="list-body">
+        <p class="list-title">Lumen</p>
+        <p class="list-description">INV-1047 · 12 days late</p>
+      </div>
+      <span class="list-end">$28,600</span>
+    </li>
+    <li class="list-row" data-age="60">
+      <div class="list-body">
+        <p class="list-title">Harbor & Co.</p>
+        <p class="list-description">INV-1039 · 41 days late</p>
+      </div>
+      <span class="list-end">$14,200</span>
+    </li>
+    <li class="list-row" data-age="90">
+      <div class="list-body">
+        <p class="list-title">Orbit Labs</p>
+        <p class="list-description">INV-1031 · 67 days late</p>
+      </div>
+      <span class="list-end">$7,400</span>
+    </li>
+    <li class="list-row" data-age="over">
+      <div class="list-body">
+        <p class="list-title">Kestrel</p>
+        <p class="list-description">INV-1018 · 104 days late</p>
+      </div>
+      <span class="list-end">$4,200</span>
+    </li>
+  </ul>
+</div>
+<script>
+const aging = document.getElementById('aging')
+const status = document.getElementById('aging-status')
+const invoices = document.querySelectorAll('#aging-invoices .list-row')
+aging.addEventListener('click', function (event) {
+  const item = event.target.closest('.breakdown-item')
+  if (!item) return
+  const button = item.querySelector('.breakdown-label')
+  const pressed = button.getAttribute('aria-pressed') !== 'true'
+  for (const other of aging.querySelectorAll('.breakdown-label')) other.setAttribute('aria-pressed', String(other === button && pressed))
+  let shown = 0
+  for (const invoice of invoices) {
+    invoice.hidden = pressed && invoice.dataset.age !== item.dataset.age
+    if (!invoice.hidden) shown++
+  }
+  const name = button.firstChild.textContent.trim()
+  status.textContent = pressed ? shown + (shown === 1 ? ' invoice, ' : ' invoices, ') + name.toLowerCase() : 'All 6 invoices'
+})
+</script>`} caption="구간이나 항목 이름을 눌러 해당 청구서를 표시하고, 다시 누르면 전체 청구서가 표시됩니다." />
+
 ## 구성 내역과 차트 \{#breakdown-or-chart\}
 
 구성 내역은 "무엇으로 이루어져 있나요?"라는 질문에 답합니다. 전체 합계에서 각 항목이 차지하는 비중을 읽습니다. [차트](/components/chart)는 "어느 쪽이 더 큰가요?"라는 질문에 답합니다. 막대를 서로 비교하고 눈금에 맞춰 값을 읽습니다. 정해진 범위 안에서 값 하나를 표시할 때는 [미터](/components/meter)를 사용합니다.
@@ -87,6 +183,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 - `<ul>`로 작성하고, 항목의 순서가 순위를 나타낼 때는 `<ol>`을 사용하세요. `aria-label` 또는 제목으로 목록에 이름을 붙이세요.
 - 각 항목의 `breakdown-label`에 이름과 수치를 적고 단위도 함께 표시하세요. 막대는 스타일시트가 그리며 스크린 리더가 읽지 않습니다.
+- 필터 역할을 하는 항목은 `breakdown-label`에 `aria-pressed`가 있는 `<button>`을 사용합니다. 그러면 이름, 수치, 눌림 여부가 함께 읽힙니다. 키보드로는 각 이름에 접근하며, 구간을 누르는 것은 포인터 사용자를 위한 지름길일 뿐입니다. 목록에 지금 무엇이 표시되는지는 `role="status"` 줄로 알리세요.
 - 항목을 구분할 때 색의 농도 차이에만 의존하지 마세요. 범례에는 막대와 같은 순서로 각 항목의 이름을 표시합니다. 강제 색상 모드에서는 모든 구간에 텍스트 색상이 적용되고 2px 간격으로 구간이 구분됩니다.
 
 ## 클래스 \{#classes\}

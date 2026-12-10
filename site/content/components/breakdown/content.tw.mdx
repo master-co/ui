@@ -29,7 +29,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 項目本身不會產生版面方框。區段會排入長條，`breakdown-label` 則排入長條下方可換行的圖例。清單仍保有原本的項目結構，輔助科技可以照常讀取這些資料。
 
-區段使用同一顏色的不同深淺，最深的排在最前面。將各部分依數值由大到小排列，並控制在五個左右，因為五階色調容易辨識，八階就難以分辨。
+區段使用同一顏色的不同深淺，最深的排在最前面。將各部分依數值由大到小排列，並控制在五個左右，因為五階色調容易辨識，八階就難以分辨。本身有順序的部分（例如帳齡）則維持原有順序，並[反轉色階](#ascending)。
 
 ## 剩餘部分 \{#what-is-left\}
 
@@ -79,6 +79,102 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </ul>
 </div>`} />
 
+## 越往後越嚴重的順序 \{#ascending\}
+
+有些部分的順序是越往後越嚴重，例如發票的帳齡、警示的嚴重程度、磁碟的溫度。若最深的排在最前面，最不重要的部分反而最醒目。`breakdown-ascending` 會反轉色階，讓最後繪製的部分顏色最深，視線就會落在問題所在之處。請依量尺的順序排列，而不是依數值大小；剩餘部分 `breakdown-rest` 不占任何色階。
+
+<ComponentPreview name="ascending" height={186} narrowHeight={246} title="遞增" bodyClass="p-lg" html={`<div class="card max-w(440) mx-auto">
+  <ul class="breakdown breakdown-ascending" aria-label="Receivables by age">
+    <li class="breakdown-item" style="--value: 42000"><span class="breakdown-label">Not yet due <span class="breakdown-value">$42,000</span></span></li>
+    <li class="breakdown-item" style="--value: 28600"><span class="breakdown-label">1–30 days <span class="breakdown-value">$28,600</span></span></li>
+    <li class="breakdown-item" style="--value: 14200"><span class="breakdown-label">31–60 days <span class="breakdown-value">$14,200</span></span></li>
+    <li class="breakdown-item" style="--value: 7400"><span class="breakdown-label">61–90 days <span class="breakdown-value">$7,400</span></span></li>
+    <li class="breakdown-item" style="--value: 4200"><span class="breakdown-label">Over 90 days <span class="breakdown-value">$4,200</span></span></li>
+  </ul>
+</div>`} />
+
+## 選擇一個部分 \{#choose\}
+
+放在清單上方的占比分布可以用來篩選清單。請把每個 `breakdown-label` 改為帶有 `aria-pressed` 的 `<button type="button">`：按下的部分保留原本的顏色，文字變得醒目，其他部分則淡化，直到取消按下為止；點按區段時，由於點擊會落在項目上，可以轉交給該項目的按鈕處理。頁面腳本負責移動 `aria-pressed`、隱藏不屬於該部分的內容，並以一行狀態訊息說明目前顯示的內容。一次只能按下一個部分；再按一次就會顯示全部。
+
+<ComponentPreview name="choose" height={714} narrowHeight={774} title="選擇一個部分" bodyClass="p-lg" html={`<div class="card max-w(440) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Receivables</h3>
+    <p class="card-description">$96,400 open across 6 invoices</p>
+  </div>
+  <ul class="breakdown breakdown-ascending" id="aging" aria-label="Receivables by age">
+    <li class="breakdown-item" style="--value: 42000" data-age="due"><button type="button" class="breakdown-label" aria-pressed="false">Not yet due <span class="breakdown-value">$42,000</span></button></li>
+    <li class="breakdown-item" style="--value: 28600" data-age="30"><button type="button" class="breakdown-label" aria-pressed="false">1–30 days <span class="breakdown-value">$28,600</span></button></li>
+    <li class="breakdown-item" style="--value: 14200" data-age="60"><button type="button" class="breakdown-label" aria-pressed="false">31–60 days <span class="breakdown-value">$14,200</span></button></li>
+    <li class="breakdown-item" style="--value: 7400" data-age="90"><button type="button" class="breakdown-label" aria-pressed="false">61–90 days <span class="breakdown-value">$7,400</span></button></li>
+    <li class="breakdown-item" style="--value: 4200" data-age="over"><button type="button" class="breakdown-label" aria-pressed="false">Over 90 days <span class="breakdown-value">$4,200</span></button></li>
+  </ul>
+  <p class="mt-lg mb(0) fg-text-muted text-xs" id="aging-status" role="status">All 6 invoices</p>
+  <ul class="list mt-xs" id="aging-invoices" aria-label="Invoices">
+    <li class="list-row" data-age="due">
+      <div class="list-body">
+        <p class="list-title">Northwind</p>
+        <p class="list-description">INV-1052 · Due Dec 28</p>
+      </div>
+      <span class="list-end">$24,000</span>
+    </li>
+    <li class="list-row" data-age="due">
+      <div class="list-body">
+        <p class="list-title">Atlas Studio</p>
+        <p class="list-description">INV-1051 · Due Dec 19</p>
+      </div>
+      <span class="list-end">$18,000</span>
+    </li>
+    <li class="list-row" data-age="30">
+      <div class="list-body">
+        <p class="list-title">Lumen</p>
+        <p class="list-description">INV-1047 · 12 days late</p>
+      </div>
+      <span class="list-end">$28,600</span>
+    </li>
+    <li class="list-row" data-age="60">
+      <div class="list-body">
+        <p class="list-title">Harbor & Co.</p>
+        <p class="list-description">INV-1039 · 41 days late</p>
+      </div>
+      <span class="list-end">$14,200</span>
+    </li>
+    <li class="list-row" data-age="90">
+      <div class="list-body">
+        <p class="list-title">Orbit Labs</p>
+        <p class="list-description">INV-1031 · 67 days late</p>
+      </div>
+      <span class="list-end">$7,400</span>
+    </li>
+    <li class="list-row" data-age="over">
+      <div class="list-body">
+        <p class="list-title">Kestrel</p>
+        <p class="list-description">INV-1018 · 104 days late</p>
+      </div>
+      <span class="list-end">$4,200</span>
+    </li>
+  </ul>
+</div>
+<script>
+const aging = document.getElementById('aging')
+const status = document.getElementById('aging-status')
+const invoices = document.querySelectorAll('#aging-invoices .list-row')
+aging.addEventListener('click', function (event) {
+  const item = event.target.closest('.breakdown-item')
+  if (!item) return
+  const button = item.querySelector('.breakdown-label')
+  const pressed = button.getAttribute('aria-pressed') !== 'true'
+  for (const other of aging.querySelectorAll('.breakdown-label')) other.setAttribute('aria-pressed', String(other === button && pressed))
+  let shown = 0
+  for (const invoice of invoices) {
+    invoice.hidden = pressed && invoice.dataset.age !== item.dataset.age
+    if (!invoice.hidden) shown++
+  }
+  const name = button.firstChild.textContent.trim()
+  status.textContent = pressed ? shown + (shown === 1 ? ' invoice, ' : ' invoices, ') + name.toLowerCase() : 'All 6 invoices'
+})
+</script>`} caption="按下某個部分或其名稱，即可顯示對應的發票；再按一次則顯示全部發票。" />
+
 ## 占比分布與圖表 \{#breakdown-or-chart\}
 
 占比分布回答「整體由哪些部分組成」，重點是各部分占總和的比例。[圖表](/components/chart)回答「哪個比較大」，讀者可以依刻度比較各長條。若要呈現單一數值在某個範圍內的位置，請用[量表](/components/meter)。
@@ -87,6 +183,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 - 使用 `<ul>` 標記清單，若順序代表名次則使用 `<ol>`，並以 `aria-label` 或標題為清單命名。
 - 在每個項目的 `breakdown-label` 中寫出名稱、數值與單位。長條由樣式表繪製，螢幕閱讀器不會朗讀它。
+- 用於篩選的部分，在其 `breakdown-label` 中是帶有 `aria-pressed` 的 `<button>`，因此名稱、數值和是否已按下會一起讀出；鍵盤可以到達每個名稱，點按區段只是指標操作的捷徑。請以 `role="status"` 的一行文字說明清單目前顯示的內容。
 - 請避免僅靠色調區分各區段。圖例會依長條上的順序列出各項名稱。在強制色彩模式下，所有區段都使用文字色，並以 2px 的間距分隔。
 
 ## 類別 \{#classes\}
