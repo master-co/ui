@@ -355,3 +355,29 @@ export function showFromPopoverTrigger(popover) {
   const source = invokers.length === 1 ? invokers[0] : undefined
   popover.showPopover(HTMLElement && source instanceof HTMLElement ? { source } : undefined)
 }
+
+/**
+ * Whether the last thing the reader did in a document was a press of a pointer rather than a key, heard once for
+ * each document that asks.
+ * @type {WeakMap<Document, { pointer: boolean }>}
+ */
+const modality = new WeakMap()
+
+/**
+ * Whether the reader's last act in a document was a press of a pointer rather than a key. Ask it once when a
+ * behavior is attached, so the first answer already knows.
+ * @param {Document} document
+ */
+export function pressed(document) {
+  let state = modality.get(document)
+  if (!state) {
+    const heard = { pointer: false }
+    state = heard
+    modality.set(document, heard)
+    document.addEventListener('pointerdown', () => { heard.pointer = true }, { capture: true })
+    document.addEventListener('keydown', (event) => {
+      if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) heard.pointer = false
+    }, { capture: true })
+  }
+  return state.pointer
+}

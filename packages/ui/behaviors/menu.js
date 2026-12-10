@@ -15,29 +15,7 @@
  * `contextMenu(target, menu)` opens a `menu-context` for a target: at the pointer on a right click or a
  * long press, and at the target from the keyboard.
  */
-import { enabled, isOpen, typeahead } from './internal.js'
-
-/**
- * Whether the last thing the reader did in a document was a press of a pointer rather than a key, heard once for
- * each document that has a menu.
- * @type {WeakMap<Document, { pointer: boolean }>}
- */
-const modality = new WeakMap()
-
-/** @param {Document} document */
-function pressed(document) {
-  let state = modality.get(document)
-  if (!state) {
-    const heard = { pointer: false }
-    state = heard
-    modality.set(document, heard)
-    document.addEventListener('pointerdown', () => { heard.pointer = true }, { capture: true })
-    document.addEventListener('keydown', (event) => {
-      if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) heard.pointer = false
-    }, { capture: true })
-  }
-  return state.pointer
-}
+import { enabled, isOpen, pressed, typeahead } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()

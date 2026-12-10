@@ -460,3 +460,65 @@ test('drawer: detaching takes the scrim it wrote away', () => {
   detach()
   assert.equal(scrim(), '')
 })
+
+test('drawer: a dialog opened by a press gives its focus back without the ring, and a field keeps it', async () => {
+  for (const classes of ['', 'dialog-sheet dialog-swipe']) {
+    const { root, open, pointer, one, window, document } = setup({ classes }) as any
+    drawer(root)
+    const reply = one('.dialog-body .btn')
+    // happy-dom draws no ring: a focused control here shows one until it is focused without it, as in Safari.
+    const ringed = new WeakSet<object>()
+    const calls: string[] = []
+    const matches = window.Element.prototype.matches
+    window.Element.prototype.matches = function (this: any, selector: string) {
+      if (selector === ':focus-visible') return document.activeElement === this && ringed.has(this)
+      return matches.call(this, selector)
+    }
+    const focus = window.HTMLElement.prototype.focus
+    const blur = window.HTMLElement.prototype.blur
+    reply.blur = function () { calls.push('blur'); blur.call(this) }
+    reply.focus = function (options: any = {}) {
+      calls.push(`focus ${options.focusVisible === false ? 'quiet' : 'ringed'}`)
+      focus.call(this, options)
+      if (options.focusVisible === false) ringed.delete(this)
+      else ringed.add(this)
+    }
+    const browserFocuses = (target: any) => { target.focus(); calls.length = 0 }
+
+    // Opened by a key: the ring stays where focus went.
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }))
+    open()
+    browserFocuses(reply)
+    root.dispatchEvent(Object.assign(new window.Event('toggle'), { newState: 'open' }))
+    await Promise.resolve()
+    assert.deepEqual(calls, [], `${classes || 'a dialog'}: opened by a key, nothing moves`)
+    assert.equal(reply.matches(':focus-visible'), true)
+    root.close?.() ?? root.removeAttribute('open')
+
+    // Opened by a press: the same control, without the ring.
+    pointer(document.body, 'pointerdown', { pointerType: 'touch' })
+    root.showModal?.() ?? root.setAttribute('open', '')
+    browserFocuses(reply)
+    root.dispatchEvent(Object.assign(new window.Event('beforetoggle'), { newState: 'open' }))
+    await Promise.resolve()
+    assert.deepEqual(calls, ['blur', 'focus quiet'], `${classes || 'a dialog'}: opened by a press, focus comes back quiet`)
+    assert.equal(document.activeElement, reply)
+    assert.equal(reply.matches(':focus-visible'), false)
+    root.dispatchEvent(Object.assign(new window.Event('toggle'), { newState: 'open' }))
+    assert.deepEqual(calls, ['blur', 'focus quiet'], 'and once')
+    root.close?.() ?? root.removeAttribute('open')
+
+    // A text field keeps its ring: it says where typing goes.
+    const field = document.createElement('input')
+    one('.dialog-body').append(field)
+    pointer(document.body, 'pointerdown', { pointerType: 'touch' })
+    root.showModal?.() ?? root.setAttribute('open', '')
+    field.focus()
+    ringed.add(field)
+    calls.length = 0
+    root.dispatchEvent(Object.assign(new window.Event('toggle'), { newState: 'open' }))
+    assert.equal(document.activeElement, field)
+    assert.equal(field.matches(':focus-visible'), true, `${classes || 'a dialog'}: a field keeps its ring`)
+    window.Element.prototype.matches = matches
+  }
+})

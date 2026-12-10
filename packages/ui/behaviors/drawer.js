@@ -19,15 +19,23 @@
  *   and full height: a press, Enter or Space goes to the other one, ArrowUp grows it and ArrowDown shrinks
  *   it. `aria-expanded` on the handle says whether the sheet is at full height.
  *
+ * On every dialog it is attached to, swiped or not, a dialog opened by a press gives the control the browser
+ * focused its focus again without the keyboard's ring, which Safari draws on it after a tap. A text field keeps
+ * its ring, which says where typing goes. Opened by a key, the ring shows where focus went.
+ *
  * Escape, the close buttons and the focus that returns to the trigger stay the browser's. Attached to a
- * dialog without `dialog-swipe` it does nothing, so a framework component may attach it to every dialog.
+ * dialog without `dialog-swipe` it does nothing else, so a framework component may attach it to every dialog.
  */
+import { pressed as byPointer } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
 
 /** Where a mouse press stays what it is instead of taking hold of the panel. */
 const controls = 'a[href], button, input, select, textarea, label, summary, [contenteditable]:not([contenteditable="false"]), [tabindex], .dialog-body'
+
+/** A field whose ring says where typing goes, so it keeps it. */
+const fields = 'input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="range"], [type="color"], [type="file"]), textarea, [contenteditable]:not([contenteditable="false"])'
 
 /** Where a key is the control's own, not a scroll of the track. */
 const typed = 'a[href], button, input, select, textarea, summary, [contenteditable]:not([contenteditable="false"])'
@@ -166,12 +174,33 @@ export function drawer(root) {
     watching.observe(own)
   }
 
+  // Listen for how the reader acts from now on, so the first opening already knows whether it was a press.
+  byPointer(root.ownerDocument)
+
+  /**
+   * Opened by a press, the control the browser focused takes focus again without the ring. Focusing it again
+   * alone keeps the ring it has, so it lets focus go first; the browser has already chosen it, and nothing
+   * scrolls.
+   */
+  const quiet = () => {
+    const focused = root.ownerDocument.activeElement
+    if (!root.open || !focused || focused === root || !root.contains(focused) || !byPointer(root.ownerDocument)) return
+    if (!focused.matches(':focus-visible') || focused.matches(fields)) return
+    const control = /** @type {HTMLElement} */ (focused)
+    control.blur()
+    control.focus(/** @type {FocusOptions} */ ({ focusVisible: false, preventScroll: true }))
+  }
+
   // A dialog that opens again starts with all its scrim, before its first frame where `beforetoggle` is known.
+  // Its focus is quieted as soon as the browser has given it, where a script opened it, and at `toggle` otherwise.
   root.addEventListener('beforetoggle', (event) => {
-    if (/** @type {ToggleEvent} */ (event).newState === 'open') root.style.removeProperty('--dialog-scrim')
+    if (/** @type {ToggleEvent} */ (event).newState !== 'open') return
+    root.style.removeProperty('--dialog-scrim')
+    queueMicrotask(quiet)
   }, { signal })
 
   root.addEventListener('toggle', (event) => {
+    if (/** @type {ToggleEvent} */ (event).newState === 'open') quiet()
     if (/** @type {ToggleEvent} */ (event).newState !== 'open' || !swiping()) {
       watching?.disconnect()
       return
