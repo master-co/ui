@@ -22,18 +22,20 @@ import PagePreview from '~/site/components/PagePreview.astro'
 
 区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，适应宽幅页面、侧边栏大小的空间或对话框。
 
-## 四种空白情形 \{#kinds\}
+## 六种空白情形 \{#kinds\}
 
-视图可能因四种原因而为空，每种情况都需要相应的文案。
+视图可能因六种原因而为空，每种情况都需要相应的文案。
 
 | 类型 | 说明 | 提供的操作 |
 | --- | --- | --- |
 | **暂无内容** | 这里会显示什么，这些内容有什么用途 | 创建第一项的操作 |
 | **首次使用** | 获得第一个结果所需的几个步骤 | 下一步操作 |
 | **无结果** | 搜索了什么，哪些筛选条件仍然生效 | 扩大搜索范围的方法 |
+| **全部完成** | 用户已处理完所有事项，以及出现什么情况时会有新内容 | 无需操作，或提供查看已完成事项的入口 |
+| **等待输入** | 用户提供输入后这里会显示什么 | 无：输入控件就在旁边 |
 | **操作失败** | 用通俗的话说明发生了什么，以及问题出在哪一方 | 在 [alert](/components/alert) 中提供重试操作 |
 
-上方展示了第一种情况，下方依次展示其余三种。
+上方展示了第一种情况，下方依次展示其余五种。
 
 ## 首次使用 \{#first-run\}
 
@@ -88,6 +90,42 @@ import PagePreview from '~/site/components/PagePreview.astro'
 
 该区域设为 `aria-live="polite"`，因此从有结果变为无结果时，会在用户停止输入后播报这一变化。
 
+## 全部完成 \{#all-done\}
+
+用户清空了一个待处理队列，队列因工作已完成而为空，这是好消息：直接说明这一点，并说明出现什么情况时会再有内容。框中的成功色调与文案相互呼应。不要提供创建内容的操作，因为并没有缺少什么；提供查看已完成事项的入口就够了。如果是用户处理完最后一项后才出现这一状态，用 `role="status"` 播报。
+
+<PagePreview name="all-done" touchHeight={{ desktop: 360, tablet: 360, phone: 360 }} title="全部完成" height={344} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="sheet container-inline" aria-labelledby="es-done-title">
+  <div class="empty" role="status">
+    <div class="icon-frame icon-frame-success empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M6 10L8.8597 12.3831A0.2 0.2 0 0 0 9.1291 12.3709L13.75 7.75"/></svg></div>
+    <h2 class="empty-title" id="es-done-title">Nothing waiting for approval</h2>
+    <p class="empty-description">You have approved or turned down every deployment sent to you. New requests show here, and we email you when one arrives.</p>
+    <div class="empty-actions">
+      <a class="btn btn-sm" href="#">See past approvals</a>
+    </div>
+  </div>
+</section>`} />
+
+## 等待输入 \{#waiting\}
+
+将用户提供的内容转换为结果的工具，在第一次输入前结果为空。这不是需要解决的问题，因此保持低调：在结果将出现的位置放一个[凹槽](/components/surface#well)，说明这里会显示什么，旁边是用于填写的字段。不需要图标，也不需要按钮：字段本身就是下一步。输入变化后，结果在同一位置替换它，下方内容不会移动。
+
+<PagePreview name="waiting" touchHeight={{ desktop: 280, tablet: 280, phone: 424 }} title="等待输入" height={264} phoneHeight={400} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="sheet container-inline p-lg" aria-labelledby="es-wait-title">
+  <h2 class="heading heading-sm mt(0) mb-md" id="es-wait-title">Check a page</h2>
+  <div class="flex flex-wrap gap-lg">
+    <form class="flex flex-col items-start gap-sm grow(1) basis(240)">
+      <label class="field w-full">
+        Page address
+        <input class="input" type="url" name="url" placeholder="https://" autocomplete="url">
+      </label>
+      <button type="submit" class="btn btn-sm btn-primary">Check page</button>
+    </form>
+    <div class="well flex flex-col justify-center gap-2xs grow(1) basis(240) min-h(128) p-lg text-center" role="status" aria-live="polite">
+      <p class="m(0) fg-text-strong font-medium">The report shows here</p>
+      <p class="m(0) fg-text-muted">How fast the page loads, what it weighs and what to fix first.</p>
+    </div>
+  </div>
+</section>`} />
+
 ## 操作失败 \{#failed\}
 
 操作失败和空状态是两回事，但都在视图的同一位置呈现。发生故障时，在该位置显示 [alert](/components/alert)。状态色和图标表明出了问题，文案说明具体情况，一个按钮提供后续操作。如果用户的工作未受影响，就明确告知。该区段保留发生故障的视图名称，用户仍能找到对应的无障碍地标区域。
@@ -106,7 +144,7 @@ import PagePreview from '~/site/components/PagePreview.astro'
 ## 无障碍 \{#accessibility\}
 
 - 空状态的标题与被替代视图的标题使用同一标题级别。
-- 因用户操作而出现的空状态需要播报。无结果时使用 `aria-live="polite"`，操作失败时使用 `role="alert"`。
+- 因用户操作而出现的空状态需要播报。无结果时使用 `aria-live="polite"`，用户刚清空队列时使用 `role="status"`，操作失败时使用 `role="alert"`。等待输入的结果区域是 polite 实时区域，因此替换它的结果一出现就会被朗读。
 - 图标仅用于装饰。切勿依靠图标或其颜色来区分这些情况。
 - “阅读指南”会跳转到其他位置，因此使用呈现为按钮样式的链接。“新建项目”会执行操作，因此使用按钮。
 - 空状态的主要操作应与视图有内容时提供的主要操作一致，用户只需学会一次。
