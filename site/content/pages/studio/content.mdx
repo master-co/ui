@@ -1,0 +1,58 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A studio is a form beside a live preview of what it edits: a site's home page, an email, a form a customer will fill in, a theme. The reader changes a field and sees the result at once, in a [window](/components/window) as on a desktop or on a [phone](/components/device), and publishes when it looks right. The frame is a [fixed app shell](/pages/app-shell#fixed) with a header across the top, the form in the main region and the preview in the aside, each scrolling by itself.
+
+<PagePreview name="default" title="Studio" example="studio" caption="Type a headline, or turn off the opening hours: the preview follows, and the foot counts what is not published. Choose Phone over the preview. Discard goes back to what was published, and Publish makes the changes the new start. Choose Tablet: the preview leaves, and Preview opens it in a drawer." />
+
+## How it is built \{#how-it-is-built\}
+
+- **The frame is `shell shell-fixed`, with no sidebar.** A studio is a place to finish one thing, so the header holds the way back, the name of what is edited and its state, and nothing else of the application stays on screen. The page never scrolls; the form and the preview do, each in its region.
+- **The preview takes the larger share.** `--shell-aside: 55cqi` makes the aside 55% of the shell's width, since the shell is a size container and the unit is measured on it; the form has the rest. A form needs a column, and a preview narrower than half the screen shows too little of a page.
+- **The form looks after itself.** `form` stacks each section's heading over its fields in the narrow main region, and puts it beside them from 40rem of form, as at Tablet.
+- **The actions stay in reach.** The foot is a [sticky foot](/components/sticky-foot), last in the form, `mx(-24) px-lg` to run to the edges of the column: it holds what has changed, Discard and Publish while the fields scroll under it. In a shell's region it keeps no room for the home indicator, since the region keeps it.
+- **The preview is a stage.** It is `container-size`, `grow(1) basis(0) min-h(0)`, so it is exactly the room under the preview's bar, and both frames are measured on it. The window fills it, `self-stretch grow(1) basis(0) min-h(0)`, and its `window-body` scrolls. The phone is as tall as the stage: `--device-width: min(17.5rem, calc(100cqb * 9 / 19.5))` turns the stage's height into the width of a body 9 by 19.5, and never past the phone's own width.
+- **The phone has a status bar.** The screen is `flex flex-col`, with a [`device-status`](/components/device#status-bar) at its top and the page under it in a region that scrolls, so the page starts clear of the corner.
+- **What the preview shows answers its frame.** The page in it is `container-inline`, so its own layout reads the width of the window or the phone, never the viewport's.
+
+## The preview \{#the-preview\}
+
+The example keeps one page in the preview, and the module moves it: into the window when Desktop is chosen and onto the phone when Phone is. Two copies would need every change written twice, and would scroll apart. The same holds one level up: the whole preview, its bar and its stage, is one set of elements that stands in the aside while the shell shows it and in a drawer while it does not.
+
+The page in the example is markup, filled by the module as the fields change. In an application the preview is more often an `<iframe>` of the draft, as the real page renders it: put `window-body` or the phone's scrolling region on the frame itself, give it a `title`, and send it each change instead of loading it again, so it keeps its scroll. Render it at the device's real width and scale it into the stage when the stage is narrower than a desktop, or the page inside reads its own narrow layout, as here.
+
+The link at the end of the preview's bar opens the same draft in a tab of its own, at the reader's real width.
+
+## Publishing \{#publishing\}
+
+The example keeps two states: what the fields hold and what was last published. The foot says how far apart they are, and the badge in the header says the same in short. Publish makes the fields the new published state; Discard goes back to it. Discard is a reset button, and the module cancels the browser's own reset, which would go back to what the page held when it opened, not to what was published since.
+
+With nothing changed, both buttons say they cannot act, with `aria-disabled="true"`, and stay where the reader found them, in the tab order. A studio that saves drafts as the reader types says so in the foot ("Draft saved at 9:41"), and keeps Publish for the step that makes them public.
+
+## Tablet and Phone \{#responsive\}
+
+- **Below 64rem of shell the aside leaves.** The Preview button, `hidden@container(--5xl)`, exists only then. It opens a [drawer](/components/dialog#drawer), `dialog dialog-drawer`, widened to 40rem with `--dialog-width` so a desktop page still has room; on a phone it takes the screen, 8px inside its edges. Its body is `flex flex-col p(0)`, so the preview's bar lines up with the drawer's title and the stage takes the height that is left.
+- **When the aside comes back, the drawer closes.** A `ResizeObserver` on the shell asks whether the aside is displayed and moves the preview, with `moveBefore()` where the browser has it, so the focus stays where it was. When the preview leaves for a closed drawer, the focus goes to the Preview button.
+- **Below 28rem of shell the badge steps aside**, `hidden@container(--max-md)`, so the name keeps its room; the foot says the same thing in words. Below 24rem the Preview button keeps only its glyph.
+- **The foot wraps.** The sentence takes the line, `grow(1) basis(192)`, and the buttons move under it, at its end, when they no longer fit beside it.
+
+## When to use it \{#when-to-use\}
+
+- **The result has to be seen to be judged**: a layout, a color, a line that must fit on a phone. When the fields are values whose effect is not visual, such as a build command or a notification setting, the page is [settings](/pages/settings).
+- **The thing edited is a document, and its properties are what change beside it**: a [workspace](/pages/app-shell#workspace), with the document in the main region and its properties in the aside.
+- **The preview is a check at the end, not a companion**: a button that opens it in a [dialog](/components/dialog) or a tab, from a form of any kind.
+
+## Accessibility \{#accessibility\}
+
+- The landmarks are one header, one `<main>` that holds the form, and one `<aside>` named Preview. The form is named by the header's heading, which is the name of what is edited and follows its field.
+- The page in the preview has no landmarks and no headings of its own: its title is a paragraph with the `heading` class. Otherwise its header, its navigation and its heading would join the studio's own lists, and a reader moving by landmarks or headings would land in the preview. An `<iframe>` keeps its document apart and needs only its `title`.
+- The region of the preview that scrolls is focusable, `tabindex="0"`, and named for what it shows, so it can be scrolled with the keys.
+- The sentence in the foot is a `role="status"`, set only when it changes, so it is announced once for each change and not for each key.
+- The switch of frames is a radio group named for what it chooses, "Show the preview on", and the drawer has a close button and closes with <kbd>Esc</kbd>.
+- The skip link at the start goes to the form, past the header.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['window', 'device', 'segmented', 'sticky-foot', 'form', 'input', 'switch', 'badge', 'button', 'dialog', 'quote', 'data-list', 'skip']} />
+
+<ComponentLinks kind="pages" slugs={['app-shell', 'settings', 'master-detail']} />
