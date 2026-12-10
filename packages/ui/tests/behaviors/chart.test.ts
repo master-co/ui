@@ -150,6 +150,16 @@ test('chartLayout: a dozen names at most stand under the plot, and every other o
   assert.equal(month.points.length, 30, 'every bar is still a point')
 })
 
+test('chartLayout: the name of a period still running, or of the current one, is not the one that gives way', () => {
+  const minor = (layout: ReturnType<typeof chartLayout>) => layout.ticks.filter(tick => tick.classes.includes('chart-tick-minor')).map(tick => tick.text)
+  const labels = ['6 Oct', '13 Oct', '20 Oct', '27 Oct', '3 Nov', '10 Nov', '17 Nov', '24 Nov']
+  const series = [{ name: 'Builds', values: [12, 18, 15, 21, 19, 24, 22, 9] }]
+  assert.deepEqual(minor(chartLayout({ type: 'line', labels, series })), ['13 Oct', '27 Oct', '10 Nov', '24 Nov'], 'every other name gives way, counted from the first')
+  assert.deepEqual(minor(chartLayout({ type: 'line', labels, partial: 7, series })), ['6 Oct', '20 Oct', '3 Nov', '17 Nov'], 'counted from the week still running, its name stays')
+  assert.deepEqual(minor(chartLayout({ type: 'bar', labels, current: 7, series })), ['6 Oct', '20 Oct', '3 Nov', '17 Nov'])
+  assert.deepEqual(minor(chartLayout({ type: 'line', labels, partial: 6, series })), ['13 Oct', '27 Oct', '10 Nov', '24 Nov'], 'a point the first count keeps changes nothing')
+})
+
 test('chartLayout: a pie\'s slices are shares of the whole, parted by a gap and turned at their corners', () => {
   const pie = chartLayout({ type: 'pie', label: 'Browsers', series: [{ name: 'Chrome', value: 75 }, { name: 'Safari', value: 25 }, { name: 'None', value: 0 }] })
   assert.equal(pie.classes, 'chart-plot chart-plot-radial')

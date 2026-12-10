@@ -574,6 +574,10 @@ export function chartLayout(config = {}) {
     // digits, give way until 32rem, so a plot of middle width does not set them over one another either.
     const crowded = kept > 7 || need > 36
     const long = need > 55
+    // The names that give way are counted from the point in its own period, the one still running or the current
+    // one, so its name is always kept: a dashed line ended on a point with none.
+    const own = config.partial ?? config.current
+    const shift = typeof own === 'number' && !(own % every) ? (own / every) % 2 : 0
     for (let index = 0; index < count; index++) {
       const text = labels[index] ?? ''
       if (!text || index % every) continue
@@ -581,7 +585,7 @@ export function chartLayout(config = {}) {
       if (options.across) layout.ticks.push({ text: [...text].length > 18 ? `${[...text].slice(0, 17).join('')}…` : text, classes: 'chart-tick chart-tick-y', x: '0', y: percent(middle(index)), at: null })
       else {
         const edge = options.edges ? (index === 0 ? ' chart-tick-start' : index === count - 1 ? ' chart-tick-end' : '') : ''
-        const minor = crowded && (index / every) % 2 === 1 ? ` chart-tick-minor${long ? ' chart-tick-long' : ''}` : ''
+        const minor = crowded && (index / every + shift) % 2 === 1 ? ` chart-tick-minor${long ? ' chart-tick-long' : ''}` : ''
         layout.ticks.push({ text, classes: `chart-tick chart-tick-x${edge}${minor}`, x: percent(middle(index)), y: '100%', at: null })
       }
     }
