@@ -6,6 +6,8 @@
  * the stretch under the avatar, an elbow into each reply, and the stretch on to the next one.
  * Geometry: a 32px avatar for a comment and 24px for a reply (avatar-sm), 12px between an avatar and its
  * words, 20px between comments and 14px between replies. The name stands level with the middle of its avatar.
+ * A note, thread-note, is a comment only the team sees: its words stand in a well. An event, thread-event, is a
+ * line between comments that says what happened, with a marker in the avatar's column.
  */
 @layer components.ui {
   .thread {
@@ -111,6 +113,95 @@
     line-height: 1.25rem;
   }
 
+  /*
+   * A note: a comment only the team sees, such as an internal note on a customer's conversation. Its words stand
+   * in a well, the recessed face of what is held back, which reaches into the gap toward the avatar so the words
+   * keep the line every comment's words start on. The well's top inset is taken back by its margin, so the name
+   * stays level with the middle of the avatar at either size. Replies inside a note are notes too, and take it.
+   */
+  .thread-note .thread-body {
+    --thread-note-inset: calc(var(--thread-gap) - .25rem);
+    margin-block-start: calc((var(--thread-avatar) - 1.25rem) / 2 - .5rem);
+    margin-inline-start: calc(-1 * var(--thread-note-inset));
+    padding: .5rem var(--thread-note-inset);
+    border-radius: calc(var(--radius-control) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    background: var(--color-surface-inset);
+    box-shadow: var(--shadow-pressed);
+
+    @media (forced-colors: active) {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+  }
+
+  /*
+   * An event: a line between comments that says what happened to what is discussed, a status changed or someone
+   * assigned. Its marker stands in the middle of the avatar's column, on the first line of its words, which are
+   * muted and a step smaller than a comment's. Events that follow one another stand closer, as one stretch.
+   */
+  .thread-event {
+    display: grid;
+    grid-template-columns: var(--thread-avatar) minmax(0, 1fr);
+    column-gap: var(--thread-gap);
+    align-items: start;
+    min-width: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-secondary);
+    line-height: 1.25rem;
+
+    & + & {
+      margin-block-start: calc(.5rem - var(--thread-space));
+    }
+  }
+
+  /* A small dot when empty, or a small well around an icon, as a timeline's marker is. */
+  .thread-event-marker {
+    --thread-event-marker: 1.5rem;
+    --icon-size: .875rem;
+    --icon-color: var(--color-text-muted);
+    display: grid;
+    grid-column: 1;
+    place-items: center;
+    justify-self: center;
+    width: var(--thread-event-marker);
+    height: var(--thread-event-marker);
+    margin-block: calc((1lh - var(--thread-event-marker)) / 2);
+    border-radius: 999px;
+
+    &:empty::before {
+      content: '';
+      width: .4375rem;
+      height: .4375rem;
+      border-radius: 999px;
+      background: var(--color-line-mark);
+    }
+
+    &:has(.icon) {
+      background: var(--color-surface-inset);
+      box-shadow: var(--shadow-pressed);
+    }
+
+    @media (forced-colors: active) {
+      &:empty::before {
+        background: CanvasText;
+      }
+
+      &:has(.icon) {
+        outline: 1px solid CanvasText;
+        outline-offset: -1px;
+      }
+    }
+  }
+
+  /* What happened. A thread-author in it names who did it, and a thread-meta says when. */
+  .thread-event-text {
+    grid-column: 2;
+    min-width: 0;
+    margin: 0;
+    text-wrap: pretty;
+  }
+
   /* The replies, under the words. Their avatars are a size smaller. */
   .thread-replies {
     --thread-parent: var(--thread-rail);
@@ -163,7 +254,7 @@
     }
   }
 
-  :is(.thread, .thread-item, .thread-avatar, .thread-body, .thread-header, .thread-replies)[hidden]:not([hidden="until-found" i]) {
+  :is(.thread, .thread-item, .thread-avatar, .thread-body, .thread-header, .thread-replies, .thread-event, .thread-event-marker)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }
