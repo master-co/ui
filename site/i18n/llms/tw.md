@@ -8,10 +8,11 @@
 - 用標記中的 Master CSS utility（如 `flex gap-md p-lg`）排版。請勿另寫 CSS 調整元件的底色、邊框或陰影，應設定主題 token 或公開自訂屬性。
 - 浮動介面使用平台功能。以 `command="show-modal"` 和 `commandfor` 開啟 `<dialog>`，或搭配使用 `popover` 屬性與 `popovertarget`。請勿另加定位或將焦點限制在浮動介面內的腳本。
 - 如果契約標示 `"script": "required"`，請從 `@master/ui/behaviors` 接入對應的參考腳本。
+- 沒有建置步驟的頁面（例如單一 HTML 檔案或聊天產出物）請連結 `{origin}/base.css` 和 `{origin}/standalone.css`，並為需要腳本的模式載入 `{origin}/behaviors.js`。這支腳本會定義 `MasterUI`，也就是範例呼叫行為時使用的名稱（如 `MasterUI.chart(element, options)`）。已編譯的 CSS 不含 utility，請自行以 CSS 排版頁面，或從 CDN 載入 Master CSS 執行階段。請參閱「與 AI 協作」指南中的「在聊天沙箱或聊天產出物中使用」。
 - 在 React、Svelte 和 Vue 中，依框架語法撰寫相同的標記。不要為了替類別改名而寫一層包裝元件，例如 `<Button variant="primary">`。只有持有狀態的互動才提供框架元件。用 `npx master-ui add <name>` 將其原始碼複製到專案。可用元件包括 {frameworkComponents}。
 - 執行 `npx master-ui check`，找出不符合契約的標記。
 - 調整外觀時，依下列順序採用第一個能達成需求的做法。先考慮元素上的 utility，再依序考慮主題 token、公開自訂屬性、主題檔案，最後才用 `npx master-ui own <name>` 接手元件原始碼。詳見自訂指南。
 
 元件庫與可重複使用的程式碼範例皆採用 MIT 授權。[授權條款]({origin}/license.txt)
 
-[所有契約]({origin}/contracts.json)、[契約結構描述]({origin}/contract.schema.json)、[主題 token]({origin}/theme.json)、[登錄庫]({origin}/r/registry.json)、[純 CSS 版本]({origin}/standalone.css)
+[所有契約]({origin}/contracts.json)、[契約結構描述]({origin}/contract.schema.json)、[主題 token]({origin}/theme.json)、[登錄庫]({origin}/r/registry.json)、[純 CSS 版本]({origin}/standalone.css)、[合併成單一腳本的所有行為]({origin}/behaviors.js)

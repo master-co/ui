@@ -8,10 +8,11 @@ Master UI のマークアップを書くときのルール
 - レイアウトはマークアップ内で Master CSS のユーティリティを使って指定します。たとえば `flex gap-md p-lg` と記述します。コンポーネントの面、輪郭、影を変更する場合は、CSS で直接描画せず、テーマトークンまたは公開カスタムプロパティを設定します。
 - オーバーレイにはブラウザー標準の機能を使います。`<dialog>` には `command="show-modal"` と `commandfor`、`popover` 属性には `popovertarget` を使います。位置の調整やフォーカスを閉じ込めるためのスクリプトは追加しません。
 - コントラクトに `"script": "required"` とあるパターンには、`@master/ui/behaviors` のリファレンススクリプトが必要です。
+- 1 つの HTML ファイルやチャットのアーティファクトなど、ビルド工程のないページでは、`{origin}/base.css` と `{origin}/standalone.css` をリンクし、スクリプトが必要なパターンのために `{origin}/behaviors.js` を読み込みます。このスクリプトは、例がビヘイビアを呼び出すときに使う名前 `MasterUI` を定義します（`MasterUI.chart(element, options)`）。コンパイル済み CSS にはユーティリティが含まれません。ページのレイアウトには独自の CSS を使うか、CDN から Master CSS のランタイムを追加してください。「AI の活用」ガイドの「チャットのサンドボックスやアーティファクトで使う」を参照してください。
 - React、Svelte、Vue では、同じマークアップをそれぞれの構文で書きます。クラスに別名を付けるだけの `<Button variant="primary">` のようなラッパーは作りません。フレームワークコンポーネントが用意されているのは、状態を持つパターンだけです。`npx master-ui add <name>` でプロジェクトにコピーできるコンポーネントは、{frameworkComponents} です。
 - `npx master-ui check` を実行すると、コントラクトに反するマークアップが報告されます。
 - 見た目を変更する場合は、目的を満たす最も小さな変更から選びます。要素のユーティリティ、テーマトークン、公開カスタムプロパティ、テーマファイルの順に検討し、必要な場合に `npx master-ui own <name>` でソースをプロジェクトに取り込みます。詳細はカスタマイズガイドを参照してください。
 
 ライブラリと再利用可能なコード例には、[MIT ライセンス]({origin}/license.txt)が適用されます。
 
-データと配布ファイルの一覧には、[全コントラクト]({origin}/contracts.json)、[コントラクトのスキーマ]({origin}/contract.schema.json)、[テーマトークン]({origin}/theme.json)、[レジストリ]({origin}/r/registry.json)、[ライブラリのプレーン CSS]({origin}/standalone.css)があります。
+データと配布ファイルの一覧には、[全コントラクト]({origin}/contracts.json)、[コントラクトのスキーマ]({origin}/contract.schema.json)、[テーマトークン]({origin}/theme.json)、[レジストリ]({origin}/r/registry.json)、[ライブラリのプレーン CSS]({origin}/standalone.css)、[全ビヘイビアを 1 つにまとめたスクリプト]({origin}/behaviors.js)があります。

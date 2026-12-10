@@ -7,6 +7,7 @@
  *   /contracts.json, /theme.json      the contracts and the tokens, as data
  *   /contract.schema.json             the schema every contract follows
  *   /standalone.css, /themes/*.css    the library compiled to plain CSS
+ *   /behaviors.js                     every behavior as one classic script that defines `MasterUI`, as the previews load it
  *   /r/registry.json, /r/<name>.json  a registry in the shadcn format: source to copy into a project and own
  *
  * Everything here is generated from `packages/ui` and `content`; none of it is written by hand.
@@ -30,6 +31,7 @@ import { editionOf } from './seo.mjs'
 import siteConfig from '../site.config.ts'
 import { markdownReferences, preserveFences, relatedMarkdown } from '../utils/portable-links.ts'
 import { documentSections } from '../i18n/sections.ts'
+import { behaviorsScript } from '../utils/ui-source.ts'
 
 const site = fileURLToPath(new URL('../', import.meta.url))
 const ui = join(site, '../packages/ui')
@@ -80,6 +82,8 @@ cpSync(join(ui, 'dist/contracts.json'), join(out, 'contracts.json'))
 cpSync(join(ui, 'dist/theme.json'), join(out, 'theme.json'))
 cpSync(join(ui, 'dist/standalone.css'), join(out, 'standalone.css'))
 cpSync(join(ui, 'dist/base.css'), join(out, 'base.css'))
+// The examples call a behavior as `MasterUI.<name>()`; a page with no build step loads the same script the previews do.
+write('behaviors.js', `/*! @master/ui | every behavior as one script that defines MasterUI | MIT License | ${origin} */\n${behaviorsScript()}`)
 cpSync(join(ui, 'dist/themes'), join(out, 'themes'), { recursive: true })
 cpSync(join(ui, 'contract.schema.json'), join(out, 'contract.schema.json'))
 
@@ -338,4 +342,4 @@ write('r/registry.json', `${JSON.stringify({
 }, null, 2)}\n`)
 
 const markdownCount = documents.size
-console.log(`Generated llms.txt, ${markdownCount} Markdown pages, contracts.json, theme.json, standalone.css and a registry of ${items.length} items`)
+console.log(`Generated llms.txt, ${markdownCount} Markdown pages, contracts.json, theme.json, standalone.css, behaviors.js and a registry of ${items.length} items`)
