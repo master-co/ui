@@ -63,7 +63,8 @@ test('the compiled library keeps its rules in components.ui and puts none in com
  */
 test('no compiled selector puts a pseudo-element inside :is(), :where(), :not() or :has()', () => {
   const { css } = compile(imports)
-  const pseudoElement = /::?(?:before|after|marker|placeholder|backdrop|selection|first-line|first-letter|file-selector-button)\b|::[\w-]+/
+  // A name ends where a letter or a hyphen does not follow: :placeholder-shown is a pseudo-class.
+  const pseudoElement = /::?(?:before|after|marker|placeholder|backdrop|selection|first-line|first-letter|file-selector-button)(?![\w-])|::[\w-]+/
   const dropped = new Set<string>()
   for (const match of css.matchAll(/:(?:is|where|not|has)\(/g)) {
     let at = match.index + match[0].length

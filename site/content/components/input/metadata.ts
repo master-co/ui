@@ -4,6 +4,6 @@ export default define({
   title: 'Input',
   description: 'Text fields cut into the surface, with labels, hints, errors and groups.',
   category: 'Forms',
-  addedSections: { help: '2026-11-28', 'read-only': '2026-12-10' },
+  addedSections: { help: '2026-11-28', 'read-only': '2026-12-10', 'search-and-autofill': '2026-12-10' },
   fileURL: import.meta.url
 })
