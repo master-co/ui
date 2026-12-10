@@ -174,3 +174,42 @@ test('toast: with remove off, a toast that has left stays for its owner, and the
   detach()
   assert.deepEqual(page.errors, [])
 })
+
+test('toast: a modal dialog that holds the region opens under none of the toasts it was showing', () => {
+  const page = dom(`<dialog id="confirm">${markup}</dialog><dialog id="other"></dialog>`)
+  const root = page.one('.toast-region')
+  const confirm = page.one<HTMLDialogElement>('#confirm')
+  const other = page.one<HTMLDialogElement>('#other')
+  const [timed, plain] = page.all<HTMLDialogElement>('.toast-region > .toast')
+  const matches = page.window.Element.prototype.matches
+  ;(page.window.Element.prototype as any).matches = function (selector: string) {
+    if (selector === ':modal') return (this === confirm || this === other) && this.open
+    return matches.call(this, selector)
+  }
+  plain!.removeAttribute('open')
+  const observer = new page.window.MutationObserver(() => {})
+  observer.observe(root, { subtree: true, attributes: true, attributeFilter: ['open'] })
+  const changes: string[] = []
+  const record = () => {
+    for (const each of observer.takeRecords()) changes.push(`${(each.target as Element).getAttribute('aria-labelledby')}:${each.attributeName}`)
+    return changes
+  }
+  const opened = (target: HTMLDialogElement) => {
+    const event = new page.window.Event('toggle') as any
+    event.newState = 'open'
+    target.dispatchEvent(event)
+  }
+  const detach = toast(root)
+  other.showModal()
+  opened(other)
+  assert.deepEqual(record(), [], 'a dialog that does not hold the region leaves its toasts alone')
+  confirm.showModal()
+  opened(confirm)
+  assert.deepEqual(record(), ['saved:open', 'saved:open'], 'the open toast is opened again, and a closed one is not')
+  assert.equal(timed!.open, true)
+  assert.equal(plain!.open, false)
+  detach()
+  opened(confirm)
+  assert.equal(record().length, 2, 'not once the script is removed')
+  assert.deepEqual(page.errors, [])
+})

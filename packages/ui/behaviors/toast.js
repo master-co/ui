@@ -13,6 +13,13 @@
  * them it reached, and passes it to what stands under that toast: the popover open in the dialog, or the dialog
  * itself. The toast that held the request leaves with it where the browser will not let it stay.
  *
+ * A modal dialog makes everything outside it inert, so a region that has to be used over one is inside it. A toast
+ * that region was already showing when the dialog opened stands under the dialog in the browser's list of open
+ * dialogs, and a click on it closed a dialog with `closedby="any"`, as a click on a dialog under it does. When a
+ * modal dialog that holds the region opens, the script takes `open` off those toasts and sets it again in the same
+ * task: nothing is drawn between, so no toast enters again or restarts its clock, and each is listed after the
+ * dialog.
+ *
  * It is for a region whose toasts are appended. A page that keeps a toast in its markup and opens it again by
  * setting `open` leaves this script out, and `attach()` does not attach it. An owner that takes its toasts out
  * itself, as a framework's list does, passes `remove: false` and keeps the close request handed on.
@@ -92,6 +99,17 @@ export function toast(root, { remove: removes = true } = {}) {
     if (!modal || modal.getAttribute('closedby') === 'none') return
     if (modal.requestClose) modal.requestClose()
     else if (modal.dispatchEvent(new Event('cancel', { cancelable: true }))) modal.close()
+  }, { capture: true, signal })
+
+  // `toggle` does not bubble either. It is queued after the dialog opened, before the next press can reach a toast.
+  page.addEventListener('toggle', (event) => {
+    const opened = /** @type {Element} */ (event.target)
+    if (/** @type {ToggleEvent} */ (event).newState !== 'open' || opened?.localName !== 'dialog' || !opened.matches(':modal') || !opened.contains(root)) return
+    for (const each of root.children) {
+      if (!each.matches('.toast[open]')) continue
+      each.removeAttribute('open')
+      each.setAttribute('open', '')
+    }
   }, { capture: true, signal })
 
   signal.addEventListener('abort', giveBack)
