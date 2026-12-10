@@ -52,6 +52,7 @@ import { drawer } from './drawer.js'
 import { cropper, cropperFit } from './cropper.js'
 import { listbox } from './listbox.js'
 import { contextMenu, menu } from './menu.js'
+import { navbar } from './navbar.js'
 import { schedule, scheduleLayout } from './schedule.js'
 import { otp } from './otp.js'
 import { signature, signaturePath, signatureSvg } from './signature.js'
@@ -71,7 +72,7 @@ import { tree } from './tree.js'
 import { vote } from './vote.js'
 import { wheel } from './wheel.js'
 
-export { avatar, calendar, calendarMonth, calendarPeriods, carousel, chart, chartCore, chartForms, chartLayout, chartMarkup, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, cropper, cropperFit, dial, drawer, editable, follow, gradient, gradientCss, gantt, kanban, listbox, menu, otp, panel, player, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, tabs, tags, toast, toolbar, tour, transcript, tree, vote, wheel }
+export { avatar, calendar, calendarMonth, calendarPeriods, carousel, chart, chartCore, chartForms, chartLayout, chartMarkup, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, cropper, cropperFit, dial, drawer, editable, follow, gradient, gradientCss, gantt, kanban, listbox, menu, navbar, otp, panel, player, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, tabs, tags, toast, toolbar, tour, transcript, tree, vote, wheel }
 
 /**
  * Each pattern's root class and the behavior that drives it.
@@ -86,6 +87,7 @@ const patterns = [
   ['.tree', tree],
   ['.tabs[role="tablist"]', tabs],
   ['.menu', menu],
+  ['.navbar', navbar],
   ['.stepper', stepper],
   ['.wheel', wheel],
   ['.compare', compare],
