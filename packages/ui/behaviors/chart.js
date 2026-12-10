@@ -43,6 +43,7 @@ chartForms(chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chart
 /** @typedef {import('./chart-core.js').ChartPoint} ChartPoint */
 /** @typedef {import('./chart-core.js').ChartLayout} ChartLayout */
 /** @typedef {import('./chart-core.js').ChartOptions} ChartOptions */
+/** @typedef {import('./chart-core.js').ChartSelectDetail} ChartSelectDetail */
 
 /** Work a chart, with every form. The same function as `chartCore`. */
 export const chart = chartCore

@@ -137,6 +137,72 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 
 `toggle: false` 會將圖例顯示為一般清單。若圖表周圍的文字已說明各資料序列的名稱，可用 `legend: false` 省略圖例。圖表的值是隱藏的資料序列名稱。可從 `chart()` 的回傳結果讀取這個值，也可從外部設定它來隱藏資料序列。
 
+## 選擇資料點 \{#select\}
+
+能開啟所呈現內容的圖表，可以讓讀者選擇資料點：某個月的營收會開啟該月的發票，某一天的部署會開啟當天的執行記錄。設定 `select: true` 後，點按、<kbd class="kbd">Enter</kbd> 或 <kbd class="kbd">Space</kbd> 就能選擇資料點；對已選擇的資料點再操作一次，則會取消選擇。行為會把繪圖區變成清單方塊、把每個資料點變成選項，為選擇的資料點標上 `aria-selected`，並從根元素發出 `chartselect`，附帶該資料點的 `index` 和 `label`；取消選擇後，兩者皆為 `null`。索引的計算方式與 `current` 相同：標籤的位置、扇形的位置或圓點的位置。
+
+選擇的資料點會以指標所在資料點的樣式呈現，其他資料點則淡化，直到取消選擇為止；指標所在的資料點仍會在旁一併顯示。請把它開啟的內容顯示在圖表旁，而不是放在會跟著指標移動的數值提示中。沒有選擇任何資料點時，請顯示整個期間，讓取消選擇具有意義。
+
+<ComponentPreview name="select" height={516} narrowHeight={585} title="選擇資料點" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Revenue</h3>
+    <p class="card-description">Thousands of dollars per month</p>
+  </div>
+  <figure class="chart" id="revenue" style="--chart-height: 10rem"></figure>
+  <section class="flex flex-col gap-xs mt-md" aria-labelledby="revenue-period">
+    <h4 class="heading heading-xs" id="revenue-period">June</h4>
+    <dl class="data-list">
+      <div class="data-list-item">
+        <dt class="data-list-term">Invoices</dt>
+        <dd class="data-list-value" id="revenue-invoices">24</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Paid</dt>
+        <dd class="data-list-value" id="revenue-paid">$61,000</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Outstanding</dt>
+        <dd class="data-list-value" id="revenue-due">$8,000</dd>
+      </div>
+    </dl>
+  </section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var months = ['January', 'February', 'March', 'April', 'May', 'June']
+  var invoices = [14, 16, 15, 18, 19, 24]
+  var paid = [42, 48, 45, 53, 52, 61]
+  var due = [0, 0, 0, 0, 6, 8]
+  var dollars = function (thousands) { return '$' + (thousands * 1000).toLocaleString('en-US') }
+  var sum = function (list) { return list.reduce(function (total, each) { return total + each }, 0) }
+  var root = document.getElementById('revenue')
+  function show(index) {
+    var all = index === null
+    document.getElementById('revenue-period').textContent = all ? 'January to June' : months[index]
+    document.getElementById('revenue-invoices').textContent = all ? sum(invoices) : invoices[index]
+    document.getElementById('revenue-paid').textContent = dollars(all ? sum(paid) : paid[index])
+    document.getElementById('revenue-due').textContent = dollars(all ? sum(due) : due[index])
+  }
+  root.addEventListener('chartselect', function (event) { show(event.detail.index) })
+  MasterUI.chart(root, {
+    type: 'bar',
+    label: 'Revenue per month, in thousands of dollars',
+    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+    series: [{ name: 'Revenue', values: [42, 48, 45, 53, 58, 69] }],
+    select: true,
+    selected: 5
+  })
+})
+</script>`} caption="按下某個月份，或用 Tab 鍵和方向鍵移到該月份後按 Enter，即可查看該月的發票。再按一次則顯示整個半年。" />
+
+從 `chart()` 回傳結果的 `selected` 讀取選擇的資料點；也可以設定它，從外部選擇資料點，例如依連結指定的期間選擇。設定時不會發出任何事件。沒有腳本時無法選擇任何資料點，因此圖表仍是一份清單。
+
+```js name=app.js
+const revenue = chart(figure, { type: 'bar', label, labels, series, select: true })
+figure.addEventListener('chartselect', (event) => showMonth(event.detail.index))
+revenue.selected = 5
+```
+
 ## 色彩 \{#color\}
 
 單一資料序列使用前景色 `--chart-color`。多個資料序列或整體的各個部分，依固定順序使用類別色：藍、橘、藍綠、紫、琥珀、粉紅、綠和天藍。無論淺色或深色配置，常見色覺辨識障礙的使用者仍能區分相鄰的色彩。超過八個就會循環使用配色，可將其餘項目合併為「其他」，或另畫一張圖表。
@@ -164,6 +230,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | `format`, `tickFormat` | 依語言標籤 | 數值與刻度的顯示格式。散佈圖的橫軸刻度使用 `xFormat` |
 | `dots`, `values` | `false` | 標示折線上的每個資料點，以及顯示各長條的數值 |
 | `current` | 無 | 標有 `aria-current` 的資料點索引 |
+| `select`, `selected` | `false`, 無 | 是否能以點按、Enter 或 Space [選擇資料點](#select)，以及一開始選擇的資料點索引 |
 | `legend`, `toggle` | 兩個以上資料序列時顯示、`true` | 是否顯示圖例，以及圖例項目是否使用核取方塊 |
 | `hole`, `center` | `.7`、無 | 圓環圖的中空比例，以及圓環圖或環形量表的中央內容 |
 | `total` | 無 | 瀑布圖最後一個長條的名稱 |
@@ -243,6 +310,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 - 為 `label` 撰寫一句話，說明測量的內容和單位。這句話是繪圖區的名稱，而繪圖區會以清單呈現。
 - 每個資料點都是以其數值命名的清單項目，例如「週四：東京 71、大阪 49」。無須腳本或表格，螢幕閱讀器就能像讀取清單一樣讀取圖表。極細線、刻度線和數值提示會對螢幕閱讀器隱藏，因為資料點已提供相同資訊。
 - 數值提示方便讀者直接查看數值。將指標停在資料點上、讓資料點取得焦點或用手指觸碰時都會顯示，按 <kbd class="kbd">Esc</kbd> 即可隱藏。
+- 使用 `select` 時，繪圖區是清單方塊，每個資料點都是選項，因此螢幕閱讀器會說出哪個資料點已選擇，按 <kbd class="kbd">Enter</kbd> 或 <kbd class="kbd">Space</kbd> 即可選擇。在強制色彩模式下，選擇的資料點的長條會使用醒目提示色。沒有腳本時，圖表仍是一份清單。
 - 除了色彩，圖例也會標示資料序列的名稱，數值提示則會並列顯示名稱與數值。類別色不代表狀態。
 - 資料點取得焦點時，焦點外框會沿著其帶狀區域、圓點、扇形或圓環的輪廓繪製。
 - 在強制色彩模式下，前景色與極細線會採用系統色，焦點則使用系統的醒目提示色。各資料序列會保留指定色彩，請在圖例中標示其名稱。
@@ -250,7 +318,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 
 ## React、Svelte 與 Vue \{#frameworks\}
 
-`chart` 元件依 `chartLayout()` 產生圖表，因此伺服器首次送出的 HTML 就包含圖表。元件也會加上互動行為，以填入數值提示並回應按鍵。元件以上述選項作為 props，其值為隱藏的資料序列名稱。使用 `npx master-ui add chart` 將元件複製到專案。請參閱 [React、Svelte 與 Vue](/guide/frameworks) 了解如何建置與使用元件。
+`chart` 元件依 `chartLayout()` 產生圖表，因此伺服器首次送出的 HTML 就包含圖表。元件也會加上互動行為，以填入數值提示並回應按鍵。元件以上述選項作為 props，其值為隱藏的資料序列名稱。使用 `select` 時，選擇的資料點索引是第二個值：在 React 中使用 `selected` 搭配 `onSelectedChange`，在 Svelte 中使用 `bind:selected`，在 Vue 中使用 `v-model:selected`。使用 `npx master-ui add chart` 將元件複製到專案。請參閱 [React、Svelte 與 Vue](/guide/frameworks) 了解如何建置與使用元件。
 
 <FrameworkSource name="chart" />
 

@@ -8,6 +8,12 @@
     /** The names of the hidden series, as the legend's unchecked boxes say. Bind it, or leave it out: none. */
     value?: string[]
     onValueChange?: (value: string[]) => void
+    /** A point can be chosen with a press, Enter or Space: the plot is then a listbox and the chosen point is marked `aria-selected`. */
+    select?: boolean
+    /** The index of the chosen point, counted as `current` is, or null for none. Bind it, or leave it out and the chart keeps its own. */
+    selected?: number | null
+    /** Called with the index of the point the reader chooses, and null when they let it go. */
+    onSelectedChange?: (selected: number | null) => void
   }
 </script>
 
@@ -16,13 +22,34 @@
   import { chart, chartLayout, type ChartLayout, type ChartMark } from '@master/ui/behaviors/chart.js'
   import { behavior } from './behavior.svelte.js'
 
-  let { type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, value = $bindable(), onValueChange, class: className, ...root }: ChartProps = $props()
+  let { type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, value = $bindable(), onValueChange, select, selected = $bindable(), onSelectedChange, class: className, ...root }: ChartProps = $props()
   const first = untrack(() => value ?? [])
   let hidden = $state.raw(first)
   const layout = $derived(chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, hidden }))
-  const attach = behavior(chart, () => ({ hidden: first, draw: (next: string[]) => { hidden = next } }), {
+  let handle = $state.raw<ReturnType<typeof chart> | null>(null)
+  /** The last chosen point the owner gave or was told. */
+  let given: number | null | undefined
+  const attach = behavior(chart, () => ({ hidden: first, draw: (next: string[]) => { hidden = next }, select }), {
     value: () => value,
     change: (next) => { value = next; onValueChange?.(next) },
+    // The chosen point is the behavior's: it is written in once the behavior holds the chart, and again when the owner gives another.
+    attached: (attached) => {
+      handle = attached as ReturnType<typeof chart> | null
+      if (handle && given !== undefined) handle.selected = given
+    },
+    on: {
+      chartselect: (event) => {
+        const next = (event as CustomEvent<{ index: number | null }>).detail.index
+        selected = given = next
+        onSelectedChange?.(next)
+      },
+    },
+  })
+
+  $effect(() => {
+    const next = selected
+    if (next === undefined || !handle || next === given) return
+    handle.selected = given = next
   })
   const classes = (item: ChartMark | ChartLayout['paths'][number]) => (item.category ? `${item.classes} category-${item.category}` : item.classes)
   /** What only a mark knows, a share of its color or a bubble's size, goes on as a custom property. */

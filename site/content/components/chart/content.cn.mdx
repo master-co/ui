@@ -124,11 +124,11 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 
 折线、面积和柱子共用同一个标尺，可以绘制在同一张图表中。为数据系列单独设置 `type`，即可按该类型绘制，例如在柱子上叠加折线。
 
-## 数据提示与键盘操作 \{#readout\}
+## 数值提示与键盘操作 \{#readout\}
 
-`chart-tip` 是数据提示，先显示数据点名称，再为每个数据系列各显示一行，列出对应颜色的短线、系列名称和数值。提示框放在数据点旁空间较大的一侧，并可在自身高度范围内上下移动，因此始终位于绘图区内，无需脚本计算提示框的位置。行为从数据点的图形标记中读取内容，并通过 `--chart-x`、`--chart-y` 和 `--chart-reach` 传递数据点的位置。
+`chart-tip` 是数值提示，先显示数据点名称，再为每个数据系列各显示一行，列出对应颜色的短线、系列名称和数值。提示框放在数据点旁空间较大的一侧，并可在自身高度范围内上下移动，因此始终位于绘图区内，无需脚本计算提示框的位置。行为从数据点的图形标记中读取内容，并通过 `--chart-x`、`--chart-y` 和 `--chart-reach` 传递数据点的位置。
 
-无论有多少数据点，整个绘图区在 Tab 顺序中只占一个焦点位置。按方向键可在数据点之间移动并查看各点的数据提示，沿图表滑动手指也可以逐点查看。
+无论有多少数据点，整个绘图区在 Tab 顺序中只占一个焦点位置。按方向键可在数据点之间移动并查看各点的数值提示，沿图表滑动手指也可以逐点查看。
 
 <ContractTable name="chart" show="keyboard" />
 
@@ -137,6 +137,72 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 包含两个或更多数据系列的图表带有图例，读者可以根据名称区分各个系列。每个图例项都是包裹复选框的标签，可用 Tab 键聚焦，用空格键切换。取消选中后，对应的数据系列会从图表中隐藏，标尺会适配剩余数据，其他系列的颜色保持不变。只有一个数据系列时无需图例，标题已经说明了绘制内容。
 
 `toggle: false` 将图例呈现为普通列表。若图表周围的文字已列出各数据系列的名称，可以用 `legend: false` 省略图例。图表的值是隐藏的数据系列名称列表，可以从 `chart()` 的返回值中读取，也可以从外部设置它来隐藏数据系列。
+
+## 选中数据点 \{#select\}
+
+如果图表可以打开它所展示的内容，就应让读者能够选中数据点：某个月的收入打开当月的账单，某一天的部署打开当天的运行记录。设置 `select: true` 后，点按、<kbd class="kbd">Enter</kbd> 或 <kbd class="kbd">Space</kbd> 会选中数据点；再次操作已选中的数据点则取消选中。行为会将绘图区设为列表框，将每个数据点设为选项，为选中的数据点标记 `aria-selected`，并从根元素派发 `chartselect`，附带该数据点的 `index` 和 `label`；取消选中后两者均为 `null`。索引的计数方式与 `current` 相同：标签、扇区或圆点的位置。
+
+选中的数据点与指针下的数据点显示方式相同，其他数据点退到后面，直到取消选中；指针下的数据点仍会在它旁边显示。请将它打开的内容显示在图表旁边，而不是显示在跟随指针的数值提示中。没有选中任何数据点时，显示整个时段的数据，这样取消选中才有意义。
+
+<ComponentPreview name="select" height={516} narrowHeight={585} title="选中数据点" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Revenue</h3>
+    <p class="card-description">Thousands of dollars per month</p>
+  </div>
+  <figure class="chart" id="revenue" style="--chart-height: 10rem"></figure>
+  <section class="flex flex-col gap-xs mt-md" aria-labelledby="revenue-period">
+    <h4 class="heading heading-xs" id="revenue-period">June</h4>
+    <dl class="data-list">
+      <div class="data-list-item">
+        <dt class="data-list-term">Invoices</dt>
+        <dd class="data-list-value" id="revenue-invoices">24</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Paid</dt>
+        <dd class="data-list-value" id="revenue-paid">$61,000</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Outstanding</dt>
+        <dd class="data-list-value" id="revenue-due">$8,000</dd>
+      </div>
+    </dl>
+  </section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var months = ['January', 'February', 'March', 'April', 'May', 'June']
+  var invoices = [14, 16, 15, 18, 19, 24]
+  var paid = [42, 48, 45, 53, 52, 61]
+  var due = [0, 0, 0, 0, 6, 8]
+  var dollars = function (thousands) { return '$' + (thousands * 1000).toLocaleString('en-US') }
+  var sum = function (list) { return list.reduce(function (total, each) { return total + each }, 0) }
+  var root = document.getElementById('revenue')
+  function show(index) {
+    var all = index === null
+    document.getElementById('revenue-period').textContent = all ? 'January to June' : months[index]
+    document.getElementById('revenue-invoices').textContent = all ? sum(invoices) : invoices[index]
+    document.getElementById('revenue-paid').textContent = dollars(all ? sum(paid) : paid[index])
+    document.getElementById('revenue-due').textContent = dollars(all ? sum(due) : due[index])
+  }
+  root.addEventListener('chartselect', function (event) { show(event.detail.index) })
+  MasterUI.chart(root, {
+    type: 'bar',
+    label: 'Revenue per month, in thousands of dollars',
+    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+    series: [{ name: 'Revenue', values: [42, 48, 45, 53, 58, 69] }],
+    select: true,
+    selected: 5
+  })
+})
+</script>`} caption="按下某个月份，或用 Tab 和方向键移到该月份后按 Enter，查看当月的账单。再按一次查看半年的数据。" />
+
+从 `chart()` 返回值的 `selected` 读取选中的数据点；也可以从外部设置它来选中数据点，例如根据链接指明的时段设置。设置该值不会派发任何事件。没有脚本时无法选中任何数据点，图表仍是一个列表。
+
+```js name=app.js
+const revenue = chart(figure, { type: 'bar', label, labels, series, select: true })
+figure.addEventListener('chartselect', (event) => showMonth(event.detail.index))
+revenue.selected = 5
+```
 
 ## 颜色 \{#color\}
 
@@ -148,7 +214,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 
 标尺从零开始，有负值时则从零以下开始，终点是高于最大值的易读整值，通常划分为约四个间隔。如果所有数值都是整数，例如账单数或访问次数，刻度不会落在两个整数之间；全为零的数据系列只标出零这一个刻度，柱子显示为基线上的一道短线，因为零以上的刻度会让人误以为数据中有过这样的数值。`min` 和 `max` 可固定两端，`ticks` 可指定其他间隔数量。柱状图的标尺应从零开始，因为柱长代表数值大小。
 
-`format` 用于设置数据提示和柱子末端的数值格式，`tickFormat` 用于设置刻度数字的格式。刻度数字小于 10,000 时完整显示，超过 10,000 时使用紧凑格式。两者都接收数值并返回字符串。`locale` 是用于数字格式化的 BCP 47 语言标签，默认值为 `en-US`。由服务器生成图表时请指定它，以确保两端格式一致。
+`format` 用于设置数值提示和柱子末端的数值格式，`tickFormat` 用于设置刻度数字的格式。刻度数字小于 10,000 时完整显示，超过 10,000 时使用紧凑格式。两者都接收数值并返回字符串。`locale` 是用于数字格式化的 BCP 47 语言标签，默认值为 `en-US`。由服务器生成图表时请指定它，以确保两端格式一致。
 
 | 选项 | 默认值 | |
 | --- | --- | --- |
@@ -165,6 +231,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | `format`, `tickFormat` | 由语言区域设置决定 | 数据值和刻度数字的显示格式，散点图的横轴使用 `xFormat` |
 | `dots`, `values` | `false` | 分别用于标出折线上的每个点和显示每根柱子的数值 |
 | `current` | 无 | 标记为 `aria-current` 的数据点索引 |
+| `select`, `selected` | `false`，无 | [是否可以通过点按、Enter 或 Space 选中数据点](#select)，以及初始选中的数据点索引 |
 | `legend`, `toggle` | 至少两个数据系列时显示，`true` | 是否显示图例，以及图例项是否使用复选框 |
 | `hole`, `center` | `.7`，无 | 环形图的内孔大小，以及环形图或多环图的中心内容 |
 | `total` | 无 | 瀑布图末尾汇总柱的名称 |
@@ -177,7 +244,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 
 ## 无脚本时 \{#without-a-script\}
 
-服务器生成的标记本身就是完整的图表，无需脚本。屏幕阅读器仍能读出各点的数值，样式表也能独立响应指针，显示细线和圆点，并淡化其余柱子。脚本会补充数据提示、键盘操作和图例切换功能。
+服务器生成的标记本身就是完整的图表，无需脚本。屏幕阅读器仍能读出各点的数值，样式表也能独立响应指针，显示细线和圆点，并淡化其余柱子。脚本会补充数值提示、键盘操作和图例切换功能。
 
 <ComponentPreview name="static" height={230} title="用标记编写" bodyClass="p-lg" html={`<figure class="chart max-w(400) mx-auto" style="--chart-height: 10rem">
   <div class="chart-body" style="--chart-gutter: 2">
@@ -225,7 +292,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 
 ## 动效 \{#motion\}
 
-图形标记首次出现时会逐步绘出：柱子依次从基线升起，折线从起点向前绘制，扇区和雷达图轮廓从中心展开，圆环逐渐填满。数据提示会在数据点之间滑动，细线、圆点和柱子的淡化则立即更新，让高亮跟上操作。启用减少动态效果的偏好后，图形标记直接以完整状态呈现，数据提示也会立即切换位置。
+图形标记首次出现时会逐步绘出：柱子依次从基线升起，折线从起点向前绘制，扇区和雷达图轮廓从中心展开，圆环逐渐填满。数值提示会在数据点之间滑动，细线、圆点和柱子的淡化则立即更新，让高亮跟上操作。启用减少动态效果的偏好后，图形标记直接以完整状态呈现，数值提示也会立即切换位置。
 
 ## 浏览器原生功能 \{#platform\}
 
@@ -242,16 +309,17 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 ## 无障碍 \{#accessibility\}
 
 - 用一句话为 `label` 说明测量的内容及其单位。这句话是绘图区的无障碍名称，绘图区以列表的形式呈现。
-- 每个数据点都是一个列表项，名称包含该点的数值，例如 "Thu: Tokyo 71, Osaka 49"。屏幕阅读器可以像读取普通列表一样读取图表，无需脚本或表格。细线、刻度和数据提示会对屏幕阅读器隐藏，因为这些信息已由数据点提供。
-- 数据提示便于直接查看数值。在悬停、聚焦或手指触碰时显示，按 <kbd class="kbd">Esc</kbd> 隐藏。
-- 除颜色外，图例还会标明数据系列的名称，数据提示也会在数值旁列出系列名称。类别与状态各有独立含义。
+- 每个数据点都是一个列表项，名称包含该点的数值，例如 "Thu: Tokyo 71, Osaka 49"。屏幕阅读器可以像读取普通列表一样读取图表，无需脚本或表格。细线、刻度和数值提示会对屏幕阅读器隐藏，因为这些信息已由数据点提供。
+- 数值提示便于直接查看数值。在悬停、聚焦或手指触碰时显示，按 <kbd class="kbd">Esc</kbd> 隐藏。
+- 使用 `select` 时，绘图区是列表框，每个数据点是一个选项，因此屏幕阅读器会读出哪个数据点已选中，按 <kbd class="kbd">Enter</kbd> 或 <kbd class="kbd">Space</kbd> 可以选中数据点。在强制颜色模式下，选中数据点的柱子使用高亮色。没有脚本时，图表仍是一个列表。
+- 除颜色外，图例还会标明数据系列的名称，数值提示也会在数值旁列出系列名称。类别与状态各有独立含义。
 - 数据点获得焦点时，焦点轮廓沿对应的带状区域、圆点、扇区或圆环绘制，不包围外接矩形。
 - 在强制颜色模式下，墨色和细线采用系统颜色，焦点轮廓使用系统高亮色。各数据系列会保留指定的颜色，因此请在图例中标明系列名称。
 - 在所有语言下，标尺都从左侧开始。名称、数值和图例遵循页面的文字方向。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
-`chart` 组件根据 `chartLayout()` 生成图表，因此服务器首次发送的 HTML 就包含图表。组件还会附加行为，用于填充数据提示和响应键盘操作。它将上面的选项作为 props 接收，其值为隐藏的数据系列名称列表。使用 `npx master-ui add chart` 将组件复制到项目中。[React、Svelte 和 Vue](/guide/frameworks)介绍了这些组件的实现和用法。
+`chart` 组件根据 `chartLayout()` 生成图表，因此服务器首次发送的 HTML 就包含图表。组件还会附加行为，用于填充数值提示和响应键盘操作。它将上面的选项作为 props 接收，其值为隐藏的数据系列名称列表。使用 `select` 时，选中数据点的索引是第二个值：React 中为 `selected` 和 `onSelectedChange`，Svelte 中为 `bind:selected`，Vue 中为 `v-model:selected`。使用 `npx master-ui add chart` 将组件复制到项目中。[React、Svelte 和 Vue](/guide/frameworks)介绍了这些组件的实现和用法。
 
 <FrameworkSource name="chart" />
 
@@ -264,7 +332,7 @@ import { chartCartesian } from '@master/ui/behaviors/chart-cartesian.js'
 chartForms(chartCartesian)
 ```
 
-导入别名让复制的组件沿用原有的行为绑定。服务器使用 `chartLayout()` 绘制，绑定后可用方向键在数据点之间移动，并用 Escape 关闭读数提示。
+导入别名让复制的组件沿用原有的行为绑定。服务器使用 `chartLayout()` 绘制，绑定后可用方向键在数据点之间移动，并用 Escape 关闭数值提示。
 
 ## 类名 \{#classes\}
 

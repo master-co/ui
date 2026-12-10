@@ -1747,6 +1747,25 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => mounted.unmount())
     assert.equal(page.all('.chart').length, 0)
 
+    // With select, a point can be chosen: the framework writes the chart and the behavior marks the point.
+    const chosen = await owned(driver, 'chart', { type: 'bar', label: 'Deployments per day', labels: ['Mon', 'Tue', 'Wed'], series: [series[0]], select: true, selected: 1 }, 'selected', 'onSelectedChange')
+    const marked = () => points().map(point => point.getAttribute('aria-selected'))
+    assert.equal(page.one('.chart-plot').getAttribute('role'), 'listbox', 'with select the plot is a listbox')
+    assert.deepEqual(points().map(point => point.getAttribute('role')), ['option', 'option', 'option'])
+    assert.deepEqual(marked(), ['false', 'true', 'false'], 'the point chosen to begin with is marked')
+    assert.deepEqual(points().map(point => point.getAttribute('tabindex')), ['-1', '0', '-1'], 'and is where the keys enter')
+    await driver.act(() => page.click(points()[2].querySelector('.chart-hit')))
+    assert.deepEqual(chosen.heard, [2], 'a press chooses a point and says its index')
+    assert.deepEqual(marked(), ['false', 'false', 'true'])
+    await driver.act(() => { points()[2].focus(); page.key(points()[2], 'Enter') })
+    assert.deepEqual(chosen.heard, [2, null], 'Enter on the chosen point lets it go')
+    assert.deepEqual(marked(), ['false', 'false', 'false'])
+    await driver.act(() => chosen.mounted.set({ selected: 0 }))
+    assert.deepEqual(marked(), ['true', 'false', 'false'], 'a point the owner chooses is marked')
+    assert.equal(chosen.heard.length, 2, 'and says nothing')
+    conforms(page)
+    await driver.act(() => chosen.mounted.unmount())
+
     // The forms beyond the first eight: each is mounted on its own and holds what its layout says.
     const canvas = () => page.one('.chart-canvas')
     const toned = (marks: Element[], property = '--chart-tone') => marks.length > 0 && marks.every(mark => mark.getAttribute('style')?.includes(property))

@@ -570,6 +570,74 @@ test('chart: a legend\'s checkbox hides its series and the chart is written agai
   assert.deepEqual(errors, [])
 })
 
+test('chart: with select, a press, Enter or Space chooses a point and says so, and again lets it go', () => {
+  const { root, one, all, key, click, document, handle, errors } = setup({ type: 'bar', label: 'Deployments', labels: week, series: [regions[0]], select: true })
+  const heard: unknown[] = []
+  root.addEventListener('chartselect', (event) => heard.push((event as CustomEvent).detail))
+  const points = all<HTMLElement>('.chart-point')
+  assert.equal(one('.chart-plot').getAttribute('role'), 'listbox', 'the plot is a listbox')
+  assert.deepEqual(points.map(point => [point.getAttribute('role'), point.getAttribute('aria-selected')]), week.map(() => ['option', 'false']))
+  assert.equal(handle.selected, null)
+
+  click(points[2].querySelector('.chart-hit'))
+  assert.equal(points[2].getAttribute('aria-selected'), 'true')
+  assert.deepEqual(heard, [{ index: 2, label: 'Wed' }])
+  assert.equal(handle.selected, 2)
+  assert.equal(points[2].getAttribute('tabindex'), '0', 'the keys come back to the chosen point')
+  assert.notEqual(document.activeElement, points[2], 'a press does not take the focus')
+
+  points[2].focus()
+  assert.equal(key(points[2], 'Enter'), true)
+  assert.equal(points[2].getAttribute('aria-selected'), 'false', 'the chosen point again lets it go')
+  assert.deepEqual(heard.at(-1), { index: null, label: null })
+  assert.equal(handle.selected, null)
+
+  key(points[2], 'ArrowRight')
+  assert.equal(key(points[3], ' '), true, 'Space chooses too, and the page does not scroll')
+  assert.deepEqual(all('.chart-point').map(point => point.getAttribute('aria-selected')), ['false', 'false', 'false', 'true', 'false', 'false', 'false'])
+
+  handle.selected = 5
+  assert.equal(points[5].getAttribute('aria-selected'), 'true')
+  assert.equal(points[3].getAttribute('aria-selected'), 'false')
+  assert.equal(heard.length, 3, 'a point chosen from outside says nothing')
+  assert.equal(points[3].getAttribute('tabindex'), '0', 'and leaves the keys on the point they are on')
+  assert.deepEqual(errors, [])
+})
+
+test('chart: without select a press chooses nothing and the chart stays a list', () => {
+  const { root, one, all, key, click, handle, errors } = setup({ type: 'bar', labels: week, series: [regions[0]] })
+  const heard: unknown[] = []
+  root.addEventListener('chartselect', (event) => heard.push((event as CustomEvent).detail))
+  const points = all<HTMLElement>('.chart-point')
+  click(points[1].querySelector('.chart-hit'))
+  points[1].focus()
+  assert.equal(key(points[1], 'Enter'), false, 'Enter is left alone')
+  handle.selected = 1
+  assert.equal(handle.selected, null)
+  assert.equal(one('.chart-plot').getAttribute('role'), 'list')
+  assert.equal(points[1].hasAttribute('aria-selected'), false)
+  assert.deepEqual(heard, [])
+  assert.deepEqual(errors, [])
+})
+
+test('chart: a chosen point stays chosen when the chart is written again, and detach makes it a list again', () => {
+  const { root, one, all, handle, errors } = setup({ type: 'bar', label: 'Latency', labels: week, series: regions, select: true, selected: 4 })
+  assert.equal(all('.chart-point')[4].getAttribute('aria-selected'), 'true', 'a point chosen to begin with')
+  assert.equal(all('.chart-point')[4].getAttribute('tabindex'), '0', 'is where the keys enter')
+  const box = all<HTMLInputElement>('.chart-key-input')[0]
+  box.checked = false
+  box.dispatchEvent(new Event('change', { bubbles: true }))
+  assert.deepEqual(all('.chart-point').map(point => point.getAttribute('aria-selected')), ['false', 'false', 'false', 'false', 'true', 'false', 'false'], 'written again, it is still chosen')
+
+  const again = chart(root)
+  assert.equal(again.selected, 4, 'found again, it keeps the point chosen')
+  again()
+  assert.equal(one('.chart-plot').getAttribute('role'), 'list')
+  assert.deepEqual(all('.chart-point').map(point => [point.getAttribute('role'), point.hasAttribute('aria-selected')]), week.map(() => ['listitem', false]))
+  assert.equal(handle.selected, 4)
+  assert.deepEqual(errors, [])
+})
+
 test('chart: with draw it writes nothing and hands over the hidden names', () => {
   const page = dom(`<figure class="chart">${chartMarkup({ type: 'line', labels: week, series: regions })}</figure>`)
   const root = page.one<HTMLElement>('.chart')

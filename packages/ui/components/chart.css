@@ -19,6 +19,8 @@
  * slices of the other points step back to a tint, at once. chart-tip is the readout beside the point: it stands
  * at --chart-x and --chart-y of the plot, on the side with more room, and never leaves the plot.
  * In a chart-quiet chart every bar is a tint and the point marked aria-current is ink.
+ * With the behavior's select, a point can be chosen: marked aria-selected, it shows as the point under the pointer
+ * does, and the others step back until it is let go, as they do beside the pointer and the focus.
  *
  * Marks that are steps of one color (a heatmap's cells, a funnel's stages, the outer ring of a sunburst) take
  * --chart-tone of it. A waterfall's steps up and down are the two status inks, beside the sign of their value.
@@ -77,7 +79,7 @@
       }
     }
 
-    /* Quiet: bars are a tint, and the point marked aria-current is the ink. For a period in which one day matters. */
+    /* Quiet: bars are a tint, and the point marked aria-current is the ink, as a chosen point is. For a period in which one day matters. */
     &.chart-quiet {
       /*
        * A bar that steps back keeps the quiet tint: stepping back to the louder tint of other charts would darken
@@ -85,17 +87,17 @@
        */
       --chart-bar-back: 16%;
 
-      .chart-point:not([aria-current='true']) .chart-bar {
+      .chart-point:not([aria-current='true'], [aria-selected='true']) .chart-bar {
         fill: color-mix(in oklab, var(--chart-bar-color) 16%, var(--chart-surface));
       }
 
       @media (hover: hover) {
-        .chart-point:not([aria-current='true']):hover .chart-bar {
+        .chart-point:not([aria-current='true'], [aria-selected='true']):hover .chart-bar {
           fill: color-mix(in oklab, var(--chart-bar-color) 36%, var(--chart-surface));
         }
       }
 
-      .chart-point:not([aria-current='true']):focus .chart-bar {
+      .chart-point:not([aria-current='true'], [aria-selected='true']):focus .chart-bar {
         fill: color-mix(in oklab, var(--chart-bar-color) 36%, var(--chart-surface));
       }
 
@@ -184,11 +186,13 @@
     }
 
     /*
-     * Under the pointer or with the focus, the bars and slices of the other points step back to a tint, at once.
-     * A box steps back with its whiskers and the readings far from it, so no whisker shows through a faded box.
+     * Under the pointer, with the focus or chosen, a point keeps its ink and the bars and slices of the other points
+     * step back to a tint, at once. A chosen point stays beside the one under the pointer, so both are seen. A box
+     * steps back with its whiskers and the readings far from it, so no whisker shows through a faded box. Where
+     * nothing hovers, a point a finger left keeps no hover, so the pointer is left out of it.
      */
     @media (hover: hover) {
-      &:has(.chart-point:hover) .chart-point:not(:hover) {
+      &:has(.chart-point:is(:hover, :focus, [aria-selected='true'])) .chart-point:not(:hover, :focus, [aria-selected='true']) {
         .chart-bar {
           fill: color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface));
         }
@@ -199,13 +203,15 @@
       }
     }
 
-    &:has(.chart-point:focus) .chart-point:not(:focus) {
-      .chart-bar {
-        fill: color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface));
-      }
+    @media (hover: none) {
+      &:has(.chart-point:is(:focus, [aria-selected='true'])) .chart-point:not(:focus, [aria-selected='true']) {
+        .chart-bar {
+          fill: color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface));
+        }
 
-      .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier {
-        opacity: .32;
+        .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier {
+          opacity: .32;
+        }
       }
     }
   }
@@ -352,10 +358,15 @@
       }
     }
 
-    &:focus {
+    &:focus, &[aria-selected='true'] {
       .chart-cursor, .chart-dot {
         opacity: 1;
       }
+    }
+
+    /* A point that can be chosen says so to the pointer. */
+    &[aria-selected] {
+      cursor: pointer;
     }
 
     &:focus-visible {
@@ -383,9 +394,14 @@
 
     /*
      * Every ring a point draws is the system's highlight, and along a line it stays a band of it, as it is
-     * without forced colors, so the line under it still shows.
+     * without forced colors, so the line under it still shows. A chosen point's bars are the highlight too, as a
+     * chosen option is.
      */
     @media (forced-colors: active) {
+      &[aria-selected='true'] .chart-bar {
+        fill: Highlight;
+      }
+
       &:focus-visible {
         .chart-hit, .chart-slice, .chart-track, .chart-stage, .chart-cell, .chart-unit, .chart-tile {
           stroke: Highlight;

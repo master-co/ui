@@ -5,14 +5,14 @@ export type { ChartConfig, ChartSeries }
 </script>
 
 <script setup lang="ts">
-import { computed, shallowRef, useTemplateRef } from 'vue'
+import { computed, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { chart, chartLayout, type ChartLayout, type ChartMark, type ChartType } from '@master/ui/behaviors/chart.js'
 import { useBehavior } from './use-behavior'
 
 defineOptions({ inheritAttrs: false })
 
 // A legend, its checkboxes and the scale's figures are the chart's to decide when they are left out: absent is not false.
-const { type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis = undefined, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend = undefined, toggle = undefined, legendLabel, hole, center, total, bins, ascending, words, locale } = defineProps<{
+const { type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis = undefined, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend = undefined, toggle = undefined, legendLabel, hole, center, total, bins, ascending, words, locale, select } = defineProps<{
   /** `bar` by default. */
   type?: ChartType
   /** What the chart shows and in what unit: the plot's accessible name. */
@@ -70,9 +70,13 @@ const { type, label, labels, series, stacked, horizontal, mark, curve, min, max,
   words?: { min?: string, q1?: string, median?: string, q3?: string, max?: string }
   /** A BCP 47 tag for the numbers. `en-US` by default. */
   locale?: string
+  /** A point can be chosen with a press, Enter or Space: the plot is then a listbox and the chosen point is marked `aria-selected`. */
+  select?: boolean
 }>()
 /** The names of the hidden series, as the legend's unchecked boxes say: `v-model`. None by default. */
 const model = defineModel<string[]>()
+/** The index of the chosen point, counted as `current` is, or null for none: `v-model:selected`. Leave it out and the chart keeps its own. */
+const selected = defineModel<number | null>('selected')
 
 /*
  * A chart, in every form the chart behavior lays out, in one SVG. Vue writes it from
@@ -87,7 +91,22 @@ const first = model.value ?? []
 const hidden = shallowRef<string[]>(first)
 const layout = computed(() => chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, hidden: hidden.value }))
 const root = useTemplateRef<HTMLElement>('root')
-useBehavior(root, chart, () => ({ hidden: first, draw: (next: string[]) => { hidden.value = next } }), model)
+/** The last chosen point the owner gave or was told. */
+let given: number | null | undefined
+// Attached again, the behavior starts from the point last chosen; `given` is no reactive value, so choosing does not attach it again.
+const behavior = useBehavior(root, chart, () => ({ hidden: first, draw: (next: string[]) => { hidden.value = next }, select, selected: given }), model, {
+  chartselect: (event) => { selected.value = given = (event as CustomEvent<{ index: number | null }>).detail.index },
+})
+const handle = () => behavior.handle() as ReturnType<typeof chart> | undefined
+/** The chosen point is the behavior's: it is written in once the behavior holds the chart, and again when the owner gives another. */
+const write = () => {
+  const next = selected.value
+  const current = handle()
+  if (next === undefined || !current || next === given) return
+  current.selected = given = next
+}
+onMounted(write)
+watch(selected, write, { flush: 'post' })
 const classes = (item: ChartMark | ChartLayout['paths'][number]) => (item.category ? `${item.classes} category-${item.category}` : item.classes)
 const named = (item: ChartMark) => (item.name === undefined ? undefined : item.value ?? '')
 /** What only a mark knows, a share of its color or a bubble's size, goes on as a custom property; any other mark has no style. */

@@ -132,6 +132,72 @@ A chart of two series or more has a legend: a color is never the only way a seri
 
 `toggle: false` writes the legend as a plain list, and `legend: false` leaves it out, for a chart whose series are named in the words around it. The chart's value is the names of the hidden series: read it from what `chart()` returns, or set it to hide a series from outside.
 
+## Choose a point \{#select\}
+
+A chart that opens what it shows lets the reader choose a point: a month of revenue opens its invoices, a day of deployments opens its runs. Give `select: true`, and a press, <kbd class="kbd">Enter</kbd> or <kbd class="kbd">Space</kbd> chooses a point; the chosen point again lets it go. The behavior makes the plot a listbox and each point an option, marks the chosen one `aria-selected`, and dispatches `chartselect` from the root with the point's `index` and `label`, both `null` once it is let go. The index counts as `current` does: a label's place, a slice's or a dot's.
+
+The chosen point shows as the point under the pointer does, and the others step back until it is let go; the point under the pointer still shows beside it. Show what it opens beside the chart, not in the readout, which follows the pointer. With nothing chosen, show the whole period, so letting go has a meaning.
+
+<ComponentPreview name="select" height={516} narrowHeight={585} title="Choose a point" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Revenue</h3>
+    <p class="card-description">Thousands of dollars per month</p>
+  </div>
+  <figure class="chart" id="revenue" style="--chart-height: 10rem"></figure>
+  <section class="flex flex-col gap-xs mt-md" aria-labelledby="revenue-period">
+    <h4 class="heading heading-xs" id="revenue-period">June</h4>
+    <dl class="data-list">
+      <div class="data-list-item">
+        <dt class="data-list-term">Invoices</dt>
+        <dd class="data-list-value" id="revenue-invoices">24</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Paid</dt>
+        <dd class="data-list-value" id="revenue-paid">$61,000</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Outstanding</dt>
+        <dd class="data-list-value" id="revenue-due">$8,000</dd>
+      </div>
+    </dl>
+  </section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var months = ['January', 'February', 'March', 'April', 'May', 'June']
+  var invoices = [14, 16, 15, 18, 19, 24]
+  var paid = [42, 48, 45, 53, 52, 61]
+  var due = [0, 0, 0, 0, 6, 8]
+  var dollars = function (thousands) { return '$' + (thousands * 1000).toLocaleString('en-US') }
+  var sum = function (list) { return list.reduce(function (total, each) { return total + each }, 0) }
+  var root = document.getElementById('revenue')
+  function show(index) {
+    var all = index === null
+    document.getElementById('revenue-period').textContent = all ? 'January to June' : months[index]
+    document.getElementById('revenue-invoices').textContent = all ? sum(invoices) : invoices[index]
+    document.getElementById('revenue-paid').textContent = dollars(all ? sum(paid) : paid[index])
+    document.getElementById('revenue-due').textContent = dollars(all ? sum(due) : due[index])
+  }
+  root.addEventListener('chartselect', function (event) { show(event.detail.index) })
+  MasterUI.chart(root, {
+    type: 'bar',
+    label: 'Revenue per month, in thousands of dollars',
+    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+    series: [{ name: 'Revenue', values: [42, 48, 45, 53, 58, 69] }],
+    select: true,
+    selected: 5
+  })
+})
+</script>`} caption="Press a month, or reach it with Tab and the arrow keys and press Enter, to see its invoices. Press it again for the half year." />
+
+Read the chosen point from `selected` on what `chart()` returns, and set it to choose one from outside, such as from the period a link names; setting it dispatches nothing. Without the script nothing can be chosen, so the chart stays a list.
+
+```js name=app.js
+const revenue = chart(figure, { type: 'bar', label, labels, series, select: true })
+figure.addEventListener('chartselect', (event) => showMonth(event.detail.index))
+revenue.selected = 5
+```
+
 ## Color \{#color\}
 
 A chart with one series is drawn in `--chart-color`, the ink. Series of a chart with several, and the parts of a whole, take a category each in a fixed order: blue, orange, teal, violet, amber, pink, green and sky. Neighbors in that order stay apart for the common kinds of color blindness, in both schemes. Past eight the order begins again, so fold the rest into "Other" or draw a second chart.
@@ -159,6 +225,7 @@ The scale starts at zero, or under it for a value under zero, and ends at a roun
 | `format`, `tickFormat` | the locale's | How a value and a tick are written; `xFormat` for a scatter's scale across |
 | `dots`, `values` | `false` | Mark every point of a line; write every bar's value |
 | `current` | none | The index of the point marked `aria-current` |
+| `select`, `selected` | `false`, none | [A point can be chosen](#select) with a press, Enter or Space, and the index of the one chosen to begin with |
 | `legend`, `toggle` | with two series, `true` | Whether a legend is written, and whether its entries are checkboxes |
 | `hole`, `center` | `.7`, none | A donut's hole, and what stands in the middle of a donut or rings |
 | `total` | none | A waterfall's closing bar: its name |
@@ -238,6 +305,7 @@ A chart is drawn for a few hundred marks, each an element a reader can reach. Th
 - Give `label` a sentence that says what is measured and in what unit: it is the plot's name, and the plot is a list.
 - Each point is a list item named with its values, such as "Thu: Tokyo 71, Osaka 49", so a screen reader reads the chart as it reads a list, with no script and no table. The hairlines, the ticks and the readout are hidden from it: they repeat what the points say.
 - The readout is a convenience for the eye. It appears on hover, on focus and under a finger, and <kbd class="kbd">Esc</kbd> hides it.
+- With `select`, the plot is a listbox and each point an option, so a screen reader says which point is chosen, and <kbd class="kbd">Enter</kbd> or <kbd class="kbd">Space</kbd> chooses one. In forced colors the chosen point's bars take the highlight color. Without the script the chart stays a list.
 - Color is never alone: a series is named in the legend, and the readout names it beside its value. A category is not a status.
 - A point with the focus is outlined on its band, its dot, its slice or its ring, not around a box.
 - In forced colors the ink and the hairlines take the system's colors, and the focus is drawn in the highlight color. Series keep the colors they were given, so name them in the legend.
@@ -245,7 +313,7 @@ A chart is drawn for a few hundred marks, each an element a reader can reach. Th
 
 ## React, Svelte and Vue \{#frameworks\}
 
-The `chart` component writes the chart from `chartLayout()`, so the first HTML a server sends holds it, and attaches the behavior, which fills the readout and answers the keys. It takes the options above as props, and its value is the names of the hidden series. Copy it into the project with `npx master-ui add chart`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
+The `chart` component writes the chart from `chartLayout()`, so the first HTML a server sends holds it, and attaches the behavior, which fills the readout and answers the keys. It takes the options above as props, and its value is the names of the hidden series. With `select`, the chosen point's index is a second value: `selected` with `onSelectedChange` in React, `bind:selected` in Svelte and `v-model:selected` in Vue. Copy it into the project with `npx master-ui add chart`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
 
 <FrameworkSource name="chart" />
 

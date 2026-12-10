@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState, type ComponentProps, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from 'react'
 import { chart, chartLayout, type ChartConfig, type ChartLayout, type ChartMark, type ChartPoint, type ChartSeries } from '@master/ui/behaviors/chart.js'
 import { useBehavior } from './use-behavior'
 
@@ -10,6 +10,12 @@ export interface ChartProps extends Omit<ComponentProps<'figure'>, 'defaultValue
   value?: string[]
   defaultValue?: string[]
   onValueChange?: (value: string[]) => void
+  /** A point can be chosen with a press, Enter or Space: the plot is then a listbox and the chosen point is marked `aria-selected`. */
+  select?: boolean
+  /** The index of the chosen point, counted as `current` is, or null for none. Leave it out and the chart keeps its own. */
+  selected?: number | null
+  /** Called with the index of the point the reader chooses, and null when they let it go. */
+  onSelectedChange?: (selected: number | null) => void
 }
 
 const style = (properties: Record<string, string | number>) => properties as CSSProperties
@@ -40,14 +46,33 @@ const entry = (key: ChartLayout['legend'][number]) => (
  * `chartLayout()`, the same layout the behavior writes, so it is in the first HTML; the behavior shows the
  * readout of the point under the pointer or the keys, and says which series the legend hides.
  */
-export function Chart({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, value, defaultValue, onValueChange, className, ...root }: ChartProps) {
+export function Chart({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, value, defaultValue, onValueChange, select, selected, onSelectedChange, className, ...root }: ChartProps) {
   const [first] = useState(() => value ?? defaultValue ?? [])
   const [hidden, setHidden] = useState(first)
   const layout = useMemo(
     () => chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, hidden }),
     [type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, hidden],
   )
-  const ref = useBehavior(chart, { hidden: first, draw: setHidden }, { value, defaultValue, onValueChange })
+  const handle = useRef<ReturnType<typeof chart> | null>(null)
+  /** The last chosen point the owner gave or was told. */
+  const known = useRef<number | null | undefined>(undefined)
+  const told = useRef(onSelectedChange)
+  told.current = onSelectedChange
+  const ref = useBehavior(chart, { hidden: first, draw: setHidden, select }, {
+    value,
+    defaultValue,
+    onValueChange,
+    // The chosen point is the behavior's: it is written in once the behavior holds the chart, and again when the owner gives another.
+    attached: (attached: unknown) => {
+      handle.current = attached as ReturnType<typeof chart> | null
+      if (handle.current && known.current !== undefined) handle.current.selected = known.current
+    },
+    on: { chartselect: (event: Event) => told.current?.(known.current = (event as CustomEvent<{ index: number | null }>).detail.index) },
+  } as never)
+  useEffect(() => {
+    if (selected === undefined || selected === known.current || !handle.current) return
+    handle.current.selected = known.current = selected
+  }, [selected])
 
   // The first point is the stop in the tab order of the first render; the behavior moves it from there.
   const points = layout.points.map((point, index) => (

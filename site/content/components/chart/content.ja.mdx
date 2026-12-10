@@ -137,6 +137,72 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 
 `toggle: false` は凡例を通常のリストとして出力します。周囲の文章に系列名が書かれている場合などは、`legend: false` で凡例を省略できます。チャートの値は非表示の系列名です。`chart()` の戻り値から読み取ったり、外部から設定して系列を非表示にしたりできます。
 
+## データ点の選択 \{#select\}
+
+表示内容の詳細を開くチャートでは、利用者がデータ点を選択できるようにします。たとえば、月ごとの売上ではその月の請求書を、日ごとのデプロイではその日の実行結果を開きます。`select: true` を指定すると、押す操作、<kbd class="kbd">Enter</kbd>、<kbd class="kbd">Space</kbd> のいずれかでデータ点を選択でき、選択中のデータ点をもう一度操作すると選択が解除されます。ビヘイビアはプロットをリストボックスに、各データ点をその選択肢にし、選択中のデータ点に `aria-selected` を付け、ルート要素から `chartselect` を発行します。イベントにはデータ点の `index` と `label` が含まれ、選択が解除されるとどちらも `null` になります。インデックスは `current` と同じ数え方で、ラベル、扇形、点の位置を表します。
+
+選択中のデータ点はポインターを合わせたデータ点と同じように表示され、選択が解除されるまでほかのデータ点は控えめに表示されます。ポインターを合わせたデータ点も、選択中のデータ点と並んで表示されます。選択で開く内容は、ポインターに追従する値の表示欄ではなく、チャートの横に表示します。何も選択されていないときは期間全体を表示し、選択の解除に意味を持たせます。
+
+<ComponentPreview name="select" height={516} narrowHeight={585} title="データ点の選択" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Revenue</h3>
+    <p class="card-description">Thousands of dollars per month</p>
+  </div>
+  <figure class="chart" id="revenue" style="--chart-height: 10rem"></figure>
+  <section class="flex flex-col gap-xs mt-md" aria-labelledby="revenue-period">
+    <h4 class="heading heading-xs" id="revenue-period">June</h4>
+    <dl class="data-list">
+      <div class="data-list-item">
+        <dt class="data-list-term">Invoices</dt>
+        <dd class="data-list-value" id="revenue-invoices">24</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Paid</dt>
+        <dd class="data-list-value" id="revenue-paid">$61,000</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Outstanding</dt>
+        <dd class="data-list-value" id="revenue-due">$8,000</dd>
+      </div>
+    </dl>
+  </section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var months = ['January', 'February', 'March', 'April', 'May', 'June']
+  var invoices = [14, 16, 15, 18, 19, 24]
+  var paid = [42, 48, 45, 53, 52, 61]
+  var due = [0, 0, 0, 0, 6, 8]
+  var dollars = function (thousands) { return '$' + (thousands * 1000).toLocaleString('en-US') }
+  var sum = function (list) { return list.reduce(function (total, each) { return total + each }, 0) }
+  var root = document.getElementById('revenue')
+  function show(index) {
+    var all = index === null
+    document.getElementById('revenue-period').textContent = all ? 'January to June' : months[index]
+    document.getElementById('revenue-invoices').textContent = all ? sum(invoices) : invoices[index]
+    document.getElementById('revenue-paid').textContent = dollars(all ? sum(paid) : paid[index])
+    document.getElementById('revenue-due').textContent = dollars(all ? sum(due) : due[index])
+  }
+  root.addEventListener('chartselect', function (event) { show(event.detail.index) })
+  MasterUI.chart(root, {
+    type: 'bar',
+    label: 'Revenue per month, in thousands of dollars',
+    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+    series: [{ name: 'Revenue', values: [42, 48, 45, 53, 58, 69] }],
+    select: true,
+    selected: 5
+  })
+})
+</script>`} caption="月を押すか、Tabキーと矢印キーで移動してEnterキーを押すと、その月の請求書を確認できます。もう一度押すと半年分を表示します。" />
+
+選択中のデータ点は、`chart()` の戻り値の `selected` から読み取れます。リンクが示す期間に合わせるなど、外部から選択する場合は `selected` を設定します。設定してもイベントは発行されません。スクリプトがない場合は何も選択できず、チャートはリストのままです。
+
+```js name=app.js
+const revenue = chart(figure, { type: 'bar', label, labels, series, select: true })
+figure.addEventListener('chartselect', (event) => showMonth(event.detail.index))
+revenue.selected = 5
+```
+
 ## 色 \{#color\}
 
 系列が1つのチャートは、インク色の `--chart-color` で描画します。複数の系列や全体の内訳には、青、オレンジ、ティール、紫、アンバー、ピンク、緑、空色の順でカテゴリ色を割り当てます。どちらの配色モードでも、一般的な色覚特性で隣り合う色を見分けられます。9つ目からは同じ順序を繰り返すため、残りを「その他」にまとめるか、別のチャートに分けてください。
@@ -164,6 +230,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | `format`, `tickFormat` | ロケールに従う | 値と目盛り値の表示形式。散布図の横方向には `xFormat` を使います |
 | `dots`, `values` | `false` | 折れ線の各データ点に点を描くか、各棒に値を表示するかを指定します |
 | `current` | なし | `aria-current` を付けるデータ点のインデックス |
+| `select`, `selected` | `false`、なし | 押す操作、Enter、Spaceで[データ点を選択できる](#select)ようにするかどうかと、最初に選択しておくデータ点のインデックス |
 | `legend`, `toggle` | 系列が2つ以上の場合、`true` | 凡例を出力するか、凡例の項目をチェックボックスにするかを指定します |
 | `hole`, `center` | `.7`、なし | ドーナツグラフの穴の大きさと、ドーナツグラフまたはリングチャートの中央に表示する内容 |
 | `total` | なし | ウォーターフォールグラフの最後に表示する棒の名前 |
@@ -243,6 +310,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 - `label` には、測定対象と単位が分かる文を指定してください。プロットはリストとして扱われ、この文がその名前になります。
 - 各データ点は「木曜：東京 71、大阪 49」のように値を名前に含むリスト項目です。そのため、スクリプトや表がなくても、スクリーンリーダーは通常のリストと同じようにチャートを読み上げます。細い補助線、目盛り、値の表示欄は、データ点と情報が重複するため読み上げの対象外です。
 - 値の表示欄は目で確認するための補助です。ホバー時、フォーカス時、タッチ操作時に表示され、<kbd class="kbd">Esc</kbd> で閉じられます。
+- `select` を指定すると、プロットはリストボックスに、各データ点はその選択肢になります。そのため、スクリーンリーダーはどのデータ点が選択されているかを読み上げ、<kbd class="kbd">Enter</kbd> または <kbd class="kbd">Space</kbd> でデータ点を選択できます。強制カラーモードでは、選択中のデータ点の棒にハイライト色を使います。スクリプトがない場合、チャートはリストのままです。
 - 色に加えて、凡例には系列名を、値の表示欄には系列名と値を示します。カテゴリ色はステータスの表示とは別です。
 - フォーカスされたデータ点は、外接する四角形を使わず、帯、点、扇形、リングのいずれかの形に沿って輪郭を描きます。
 - 強制カラーモードでは、インク色と細い補助線にシステムカラーを使い、フォーカスをハイライト色で示します。系列には割り当てられた色が残るため、凡例に系列名を示してください。
@@ -250,7 +318,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 
 ## React、Svelte、Vue \{#frameworks\}
 
-`chart` コンポーネントは `chartLayout()` からチャートを生成するため、サーバーが最初に送るHTMLにチャートが含まれます。さらにビヘイビアを適用して、値の表示欄とキー操作を有効にします。上記のオプションをpropsとして受け取り、値として非表示の系列名を保持します。`npx master-ui add chart` でプロジェクトにコピーできます。コンポーネントの構成と使い方は[React、Svelte、Vue](/guide/frameworks)を参照してください。
+`chart` コンポーネントは `chartLayout()` からチャートを生成するため、サーバーが最初に送るHTMLにチャートが含まれます。さらにビヘイビアを適用して、値の表示欄とキー操作を有効にします。上記のオプションをpropsとして受け取り、値として非表示の系列名を保持します。`select` を指定すると、選択中のデータ点のインデックスが2つ目の値になります。Reactでは `selected` と `onSelectedChange`、Svelteでは `bind:selected`、Vueでは `v-model:selected` を使います。`npx master-ui add chart` でプロジェクトにコピーできます。コンポーネントの構成と使い方は[React、Svelte、Vue](/guide/frameworks)を参照してください。
 
 <FrameworkSource name="chart" />
 

@@ -24,6 +24,11 @@
  *
  * The value is the names of the hidden series. A legend's checkbox dispatches the `input` and `change` that say
  * it changed; setting the returned function's `value` dispatches nothing.
+ *
+ * Give `select`, and a point can be chosen, one at a time: a press, Enter or Space chooses it, and again lets it
+ * go. The plot is then a listbox and its points options, marked `aria-selected`, and the root dispatches
+ * `chartselect` with the point's `index` and `label`, both null once it is let go. The returned function's
+ * `selected` is the index, and setting it dispatches nothing. Without the script the chart stays a list.
  */
 
 /**
@@ -198,7 +203,7 @@ export function chartForms(...given) {
   return [...forms.keys()]
 }
 
-/** @type {WeakMap<Element, { controller: AbortController, options: object }>} */
+/** @type {WeakMap<Element, { controller: AbortController, options: object, selected: () => number | null }>} */
 const attached = new WeakMap()
 
 const tau = Math.PI * 2
@@ -651,6 +656,14 @@ export function chartMarkup(chart) {
 /**
  * @typedef {object} ChartOptions
  * @property {(hidden: string[]) => void} [draw] Takes over the writing: called with the names of the hidden series.
+ * @property {boolean} [select] A point can be chosen with a press, Enter or Space, and the root says so with `chartselect`.
+ * @property {number | null} [selected] The index of the point chosen to begin with, counted as `current` is.
+ */
+
+/**
+ * @typedef {object} ChartSelectDetail What `chartselect` says: the point chosen, or null for both once it is let go.
+ * @property {number | null} index Its index, counted as `current` is: a label's, a slice's or a dot's place in order.
+ * @property {string | null} label Its name, as the readout's title says it.
  */
 
 /**
@@ -661,13 +674,16 @@ export function chartMarkup(chart) {
 export function chartCore(root, options = {}) {
   const before = attached.get(root)
   before?.controller.abort()
-  // Found again with nothing to draw from, as `attach()` finds it, a chart keeps the series it was given.
-  if (before && options.series === undefined && !options.draw) options = before.options
+  // Found again with nothing to draw from, as `attach()` finds it, a chart keeps the series it was given and the
+  // point chosen.
+  if (before && options.series === undefined && !options.draw) options = { ...before.options, selected: before.selected() }
   const controller = new AbortController()
-  attached.set(root, { controller, options })
+  attached.set(root, { controller, options, selected: () => selected })
   const { signal } = controller
-  const { draw, ...config } = options
+  const { draw, select = false, selected: first = null, ...config } = options
   const writes = !draw && config.series !== undefined
+  /** @type {number | null} The index of the chosen point, with `select`. */
+  let selected = select ? first : null
   let hidden = [...(config.hidden ?? [])]
   /** @type {Element | null} */
   let shown = null
@@ -676,18 +692,54 @@ export function chartCore(root, options = {}) {
   const boxes = () => /** @type {HTMLInputElement[]} */ ([...root.querySelectorAll('.chart-key-input')])
   const tip = () => /** @type {HTMLElement | null} */ (root.querySelector('.chart-tip'))
 
-  /** @type {WeakMap<Element, string | null>} Each point's `tabindex` before the script wrote one, given back on detach. */
+  /** @type {WeakMap<Element, Record<string, string | null>>} Each attribute the script wrote, as the page had it, given back on detach. */
   const original = new WeakMap()
+  /**
+   * Write an attribute the script owns, keeping what the page had. Asked after every change a renderer makes, it
+   * writes only what differs.
+   * @param {Element} element @param {string} name @param {string} value
+   */
+  function keep(element, name, value) {
+    const had = original.get(element) ?? {}
+    if (!(name in had)) original.set(element, { ...had, [name]: element.getAttribute(name) })
+    if (element.getAttribute(name) !== value) element.setAttribute(name, value)
+  }
+
+  /** A point's index, counted as `current` is, which the point carries for its stagger. @param {Element} point */
+  const indexOf = (point) => {
+    const index = /** @type {SVGElement} */ (point).style.getPropertyValue('--chart-index')
+    return index === '' ? points().indexOf(/** @type {SVGElement} */ (point)) : Number(index)
+  }
+  const chosen = () => (selected === null ? undefined : points().find((point) => indexOf(point) === selected))
+
   /** One point is a stop in the tab order: the one last visited, or the first. @param {Element} [stop] */
   function rove(stop) {
     const all = points()
     const next = stop && all.includes(/** @type {SVGElement} */ (stop)) ? stop : all.find((point) => point.getAttribute('tabindex') === '0') ?? all[0]
-    // Asked after every change a renderer makes: a point is written only when its place in the tab order changes.
-    for (const point of all) {
-      if (!original.has(point)) original.set(point, point.getAttribute('tabindex'))
-      const wanted = point === next ? '0' : '-1'
-      if (point.getAttribute('tabindex') !== wanted) point.setAttribute('tabindex', wanted)
+    // A point is written only when its place in the tab order changes.
+    for (const point of all) keep(point, 'tabindex', point === next ? '0' : '-1')
+  }
+
+  /** With `select`, the plot is a listbox and its points options, and the chosen one is marked. */
+  function mark() {
+    if (!select) return
+    const plot = root.querySelector('.chart-plot')
+    if (plot) keep(plot, 'role', 'listbox')
+    for (const point of points()) {
+      keep(point, 'role', 'option')
+      keep(point, 'aria-selected', String(indexOf(point) === selected))
     }
+  }
+
+  /** Choose a point, or let it go when it is the one chosen, and say so. @param {Element} point */
+  function pick(point) {
+    const index = indexOf(point)
+    selected = selected === index ? null : index
+    mark()
+    rove(point)
+    /** @type {ChartSelectDetail} */
+    const detail = { index: selected, label: selected === null ? null : point.getAttribute('data-label') }
+    root.dispatchEvent(new CustomEvent('chartselect', { bubbles: true, detail }))
   }
 
   function write() {
@@ -718,6 +770,7 @@ export function chartCore(root, options = {}) {
       else root.append(next)
     } else for (const box of boxes()) box.checked = !hidden.includes(box.value)
     rove()
+    mark()
   }
 
   /** Fill the readout from a point's marks and stand it by the point. @param {Element} point */
@@ -784,6 +837,10 @@ export function chartCore(root, options = {}) {
   root.addEventListener('mousedown', (event) => {
     if (pointOf(event.target)) event.preventDefault()
   }, { signal })
+  root.addEventListener('click', (event) => {
+    const point = select ? pointOf(event.target) : null
+    if (point) pick(point)
+  }, { signal })
   root.addEventListener('focusin', (event) => {
     const point = pointOf(event.target)
     if (!point) return
@@ -796,6 +853,10 @@ export function chartCore(root, options = {}) {
   root.addEventListener('keydown', (event) => {
     const point = pointOf(event.target)
     if (!point || event.altKey || event.ctrlKey || event.metaKey) return
+    if (select && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault()
+      return pick(point)
+    }
     const all = points()
     const index = all.indexOf(/** @type {SVGElement} */ (point))
     const column = (/** @type {Element} */ each) => Number(/** @type {SVGElement} */ (each).style.getPropertyValue('--chart-x'))
@@ -826,7 +887,8 @@ export function chartCore(root, options = {}) {
   }, { signal })
 
   write()
-  rove()
+  rove(chosen())
+  mark()
 
   // A renderer may write the points again at any time. Whatever it wrote, one point is still a stop in the tab
   // order, and a readout that is open says what its point says now.
@@ -834,6 +896,7 @@ export function chartCore(root, options = {}) {
     const observer = new MutationObserver((records) => {
       if (records.every((record) => record.target instanceof Element && record.target.closest('.chart-tip'))) return
       rove()
+      mark()
       const readout = tip()
       if (!readout || readout.hidden || !shown) return
       const point = shown
@@ -848,25 +911,43 @@ export function chartCore(root, options = {}) {
   const detach = () => {
     controller.abort()
     hide()
-    // The points the page wrote get back the tabindex they had, as the rows of a tree and the tabs do.
-    for (const point of points()) {
-      if (!original.has(point)) continue
-      const index = original.get(point)
-      if (index === null || index === undefined) point.removeAttribute('tabindex')
-      else point.setAttribute('tabindex', index)
+    // The points the page wrote get back the tabindex they had, as the rows of a tree and the tabs do, and a
+    // chart that could be chosen from is a list again.
+    for (const element of [root.querySelector('.chart-plot'), ...points()]) {
+      const had = element && original.get(element)
+      if (!had) continue
+      for (const [name, value] of Object.entries(had)) {
+        if (value === null) element.removeAttribute(name)
+        else element.setAttribute(name, value)
+      }
     }
     if (attached.get(root)?.controller === controller) attached.delete(root)
   }
-  return /** @type {(() => void) & { value: string[] }} */ (Object.defineProperty(detach, 'value', {
-    enumerable: true,
-    get: () => (boxes().length ? boxes().filter((box) => !box.checked).map((box) => box.value) : [...hidden]),
-    set(/** @type {string[]} */ value) {
-      const next = [...(value ?? [])]
-      if (next.length === hidden.length && next.every((name) => hidden.includes(name))) return
-      hidden = next
-      for (const box of boxes()) box.checked = !hidden.includes(box.value)
-      if (draw) draw([...hidden])
-      else write()
+  return /** @type {(() => void) & { value: string[], selected: number | null }} */ (Object.defineProperties(detach, {
+    value: {
+      enumerable: true,
+      get: () => (boxes().length ? boxes().filter((box) => !box.checked).map((box) => box.value) : [...hidden]),
+      set(/** @type {string[]} */ value) {
+        const next = [...(value ?? [])]
+        if (next.length === hidden.length && next.every((name) => hidden.includes(name))) return
+        hidden = next
+        for (const box of boxes()) box.checked = !hidden.includes(box.value)
+        if (draw) draw([...hidden])
+        else write()
+      },
+    },
+    selected: {
+      enumerable: true,
+      get: () => selected,
+      set(/** @type {number | null} */ index) {
+        const next = select && Number.isInteger(index) ? index : null
+        if (next === selected) return
+        selected = next
+        mark()
+        // The keys come back to the chosen point, unless they are on another one now.
+        const point = chosen()
+        if (point && !pointOf(root.ownerDocument.activeElement)) rove(point)
+      },
     },
   }))
 }

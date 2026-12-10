@@ -34,7 +34,7 @@ One scale to a chart: two measures of different size are two charts, never a sca
 
 Do not write the SVG by hand. Three things write the same chart from the same options:
 
-- **In a framework**, the component: `npx master-ui add chart` copies it into `ui/`. Its props are the options below; its value is the names of the hidden series.
+- **In a framework**, the component: `npx master-ui add chart` copies it into `ui/`. Its props are the options below; its value is the names of the hidden series, and with `select` the chosen point's index is a second one (`selected`: `onSelectedChange` in React, `bind:selected` in Svelte, `v-model:selected` in Vue).
 - **In a page with a script**, the behavior, on an element with the class `chart`:
 
   ```js
@@ -76,6 +76,7 @@ Calling `chart()` again on the same element replaces the chart, and the function
 - `stacked: 'percent'` makes every stack a whole; `stacked: 'stream'` centers stacked areas on a middle line. `mark: 'lollipop'` draws bars as stems with a dot.
 - A waterfall's `total` names a closing bar at the sum. A histogram's `bins` asks for about that many bins. A bump chart ranks the highest value first unless `ascending`. A box plot's `words` names its five figures in the page's language.
 - `current` marks one point with `aria-current`; with the class `chart-quiet` on the chart, its bars alone are ink.
+- `select: true` lets the reader choose a point with a press, Enter or Space, for a chart that opens what a point stands for. Listen for `chartselect` on the chart and read `event.detail.index` and `label`, both null when the point is let go; show what it opens beside the chart, and the whole period when nothing is chosen. `selected` chooses one to begin with, and the returned function's `selected` reads or sets it without an event. Do not reach for `--chart-index` or the points' order to find the data.
 - A chart fills the width it is given. In a row of things give it a width or let it grow; set its height with `--chart-height`, and a pie's, a donut's or rings' width with `--chart-size`.
 
 ## Color
