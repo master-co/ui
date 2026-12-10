@@ -544,6 +544,56 @@ test('contextMenu: Android\'s own long press during a hold opens the menu once, 
   assert.deepEqual(thrown, [])
 })
 
+test('contextMenu: with on, the menu opens for an item of the target and the browser keeps its menu elsewhere', () => {
+  const page = dom(`<ul id="rows"><li class="row" id="first" tabindex="0">Invoice 1</li><li class="row" id="second" tabindex="0">Invoice 2</li><li id="empty">No more</li></ul>
+<div id="rows-menu" popover class="menu menu-context"><button type="button" class="menu-item">Open</button></div>`)
+  const target = page.one('#rows')
+  const root = page.one('#rows-menu')
+  page.one('#second').getBoundingClientRect = () => ({ left: 0, top: 40, right: 200, bottom: 80, width: 200, height: 40, x: 0, y: 40 })
+  const right = (on: Element) => {
+    const event = new page.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 20, clientY: 10 })
+    on.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  contextMenu(target, root, { on: '.row' })
+  assert.equal(right(page.one('#empty')), false, 'outside every item the browser\'s menu stays')
+  assert.equal(page.isOpen(root), false)
+  assert.equal(right(page.one('#first')), true)
+  assert.equal(page.isOpen(root), true)
+  root.hidePopover()
+  const key = new page.window.KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true })
+  page.one('#empty').dispatchEvent(key)
+  assert.equal(key.defaultPrevented, false)
+  assert.equal(page.isOpen(root), false)
+  page.one('#second').dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true }))
+  assert.equal(page.isOpen(root), true)
+  assert.deepEqual([root.style.getPropertyValue('--menu-x'), root.style.getPropertyValue('--menu-y')], ['100px', '60px'], 'the keys open it at the middle of the item')
+  assert.deepEqual(thrown, [])
+})
+
+test('contextMenu: a finger\'s long press reaches the page as a contextmenu on the item, and opens the menu once', async () => {
+  const page = dom(`<ul id="rows"><li class="row" id="first">Invoice 1</li><li id="empty">No more</li></ul>
+<div id="rows-menu" popover class="menu menu-context"><button type="button" class="menu-item">Open</button></div>`) as any
+  const target = page.one('#rows')
+  const root = page.one('#rows-menu')
+  contextMenu(target, root, { on: '.row' })
+  const heard: string[] = []
+  target.addEventListener('contextmenu', (event: MouseEvent) => heard.push(`${(event.target as Element).id} ${event.clientX},${event.clientY}`))
+  const toggles: boolean[] = []
+  root.addEventListener('toggle', () => toggles.push(page.isOpen(root)))
+  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+  page.pointer(page.one('#empty'), 'pointerdown', { pointerType: 'touch', isPrimary: true, pointerId: 1, clientX: 30, clientY: 90 })
+  await wait(550)
+  page.pointer(page.document, 'pointerup', { pointerType: 'touch', pointerId: 1 })
+  assert.equal(page.isOpen(root), false, 'a long press outside every item opens nothing')
+  page.pointer(page.one('#first'), 'pointerdown', { pointerType: 'touch', isPrimary: true, pointerId: 2, clientX: 30, clientY: 10 })
+  await wait(550)
+  page.pointer(page.document, 'pointerup', { pointerType: 'touch', pointerId: 2 })
+  assert.deepEqual(heard, ['first 30,10'], 'the page hears which item, where it was pressed')
+  assert.deepEqual(toggles, [true], 'and the menu opens once')
+  assert.deepEqual(thrown, [])
+})
+
 test('menu: opened by a press, the first item takes focus without the keyboard\'s ring; opened by a key, with it', () => {
   const page = dom(`<button id="open" popovertarget="actions">Actions</button>
 <div class="menu" id="actions" popover role="menu"><button class="menu-item" role="menuitem" id="rename">Rename</button></div>`)

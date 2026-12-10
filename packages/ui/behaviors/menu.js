@@ -165,11 +165,18 @@ const slop = 10
  * prevented, the pointer's place is passed to the stylesheet in `--menu-x` and `--menu-y`, and the menu is
  * shown. The ContextMenu key and Shift+F10 open it at the middle of the target, which must be focusable to
  * hear them. Attach `menu(menu)` as well for the keys inside it.
+ *
+ * A target that holds many items, a list or a table with one menu for its rows, names them in `on`: the menu
+ * opens only for a press, a click or a key on one of them, and anywhere else in the target the browser keeps its
+ * own menu. A finger's long press, which no browser on iOS reports, is sent on to the item as a `contextmenu`
+ * with the place it was pressed, so the page learns which item the menu is for from the same event, whatever
+ * pointer opened it.
  * @param {HTMLElement} target What the menu belongs to.
  * @param {HTMLElement} menu The element with the classes `menu menu-context` and the popover attribute.
+ * @param {{ on?: string }} [options] `on`: a selector for the items of the target the menu opens for.
  * @returns {() => void} Removes everything the behavior added.
  */
-export function contextMenu(target, menu) {
+export function contextMenu(target, menu, { on } = {}) {
   targets.get(target)?.abort()
   const controller = new AbortController()
   const { signal } = controller
@@ -184,10 +191,18 @@ export function contextMenu(target, menu) {
     menu.showPopover()
   }
 
-  // The keyboard has no pointer. The target's box is read to say where the target is; the stylesheet does the placing.
-  function atTarget() {
-    const box = target.getBoundingClientRect()
+  // The keyboard has no pointer. The box of the target, or of its item, is read to say where it is; the
+  // stylesheet does the placing.
+  function atTarget(/** @type {Element} */ at = target) {
+    const box = at.getBoundingClientRect()
     open(box.left + box.width / 2, box.top + box.height / 2)
+  }
+
+  /** The item an event is on, or the target itself when it names none: null outside every item. */
+  const itemOf = (/** @type {Event} */ event) => {
+    if (!on) return target
+    const found = event.target instanceof Element ? event.target.closest(on) : null
+    return found && target.contains(found) ? found : null
   }
 
   // Some engines dispatch contextmenu before the secondary pointer is released. Opening an auto
@@ -219,8 +234,10 @@ export function contextMenu(target, menu) {
    * half a second, and the menu opens where it began when the finger lifts. Android's own contextmenu during the
    * hold only marks it held. The click the release would make is not sent on.
    */
-  /** @type {{ id: number, x: number, y: number, held: boolean, timer: ReturnType<typeof setTimeout> } | null} */
+  /** @type {{ id: number, x: number, y: number, held: boolean, item: Element, timer: ReturnType<typeof setTimeout> } | null} */
   let hold = null
+  /** The long press being sent on as a `contextmenu`, which opens the menu like any other. */
+  let relayed = false
   let swallow = false
   const letGo = () => {
     if (hold) clearTimeout(hold.timer)
@@ -228,19 +245,28 @@ export function contextMenu(target, menu) {
   }
   target.addEventListener('pointerdown', (event) => {
     letGo()
-    if (event.pointerType !== 'touch' || !event.isPrimary || inside(event)) return
+    const item = itemOf(event)
+    if (event.pointerType !== 'touch' || !event.isPrimary || inside(event) || !item) return
     const timer = setTimeout(() => { if (hold) hold.held = true }, longPress)
-    hold = { id: event.pointerId, x: event.clientX, y: event.clientY, held: false, timer }
+    hold = { id: event.pointerId, x: event.clientX, y: event.clientY, held: false, item, timer }
   }, { signal })
   target.addEventListener('pointermove', (event) => {
     if (hold && event.pointerId === hold.id && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > slop) letGo()
   }, { signal })
   target.ownerDocument.addEventListener('pointerup', (event) => {
     if (!hold || event.pointerId !== hold.id) return
-    const { held, x, y } = hold
+    const { held, x, y, item } = hold
     letGo()
     if (!held) return
     swallow = true
+    // The page hears the press as the `contextmenu` it would have heard for a right click, on the same item.
+    const view = target.ownerDocument.defaultView
+    relayed = true
+    try {
+      if (view) item.dispatchEvent(new view.MouseEvent('contextmenu', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 2 }))
+    } finally {
+      relayed = false
+    }
     open(x, y)
   }, { signal })
   target.ownerDocument.addEventListener('pointercancel', (event) => {
@@ -256,8 +282,12 @@ export function contextMenu(target, menu) {
   target.addEventListener('pointerdown', () => { swallow = false }, { capture: true, signal })
 
   target.addEventListener('contextmenu', (event) => {
+    // Outside every item the browser's own menu stays.
+    if (!itemOf(event) && !inside(event)) return
     event.preventDefault()
     if (inside(event)) return
+    // The long press sent on: the release that sent it opens the menu.
+    if (relayed) return
     // The browser's own long press, during a hold that is timed here: the release opens the menu.
     if (hold) {
       hold.held = true
@@ -275,9 +305,11 @@ export function contextMenu(target, menu) {
   // Not every browser sends `contextmenu` for these keys; macOS sends it for neither.
   target.addEventListener('keydown', (event) => {
     if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+    const item = itemOf(event)
+    if (!item && !inside(event)) return
     event.preventDefault()
-    if (inside(event)) return
-    atTarget()
+    if (inside(event) || !item) return
+    atTarget(item)
   }, { signal })
 
   // A browser that sends `contextmenu` when the key is released finds focus already in the menu, and a right
