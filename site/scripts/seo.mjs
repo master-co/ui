@@ -85,9 +85,42 @@ ${entries.join('\n')}
 `
 }
 
+/**
+ * What an article of each section is, as searchers name it. The phrase goes into the document title only: the heading,
+ * sidebar, links and social card keep the bare name. The phrases are interface copy, translated in `i18n/<locale>.json`.
+ */
+export const headTitlePhrases = { components: '{name} UI component', charts: '{name} component', blocks: '{name} UI block' }
+
+/** The phrase with the name in place; a name that already ends with the phrase's noun gives it up, so the noun appears once, where the phrase puts it. */
+export function headTitleOf(name, phrase) {
+  const noun = phrase.replace('{name}', '').replace(/\bUI\b/, '').trim()
+  const stem = noun && name.toLowerCase().endsWith(noun.toLowerCase()) ? name.slice(0, -noun.length).trimEnd() : name
+  return phrase.replace('{name}', stem || name)
+}
+
+/** A section article's document title with its phrase; other pages, and titles written by hand, keep theirs. */
+export function withHeadTitle(html, page, dictionary) {
+  const section = /^\/([^/]+)\/[^/]+$/.exec(page.identity)?.[1]
+  const phrase = headTitlePhrases[section]
+  if (!phrase || !page.title) return html
+  const localized = page.locale === 'en' ? phrase : dictionary[phrase]
+  if (!localized?.includes('{name}')) throw new Error(`Missing ${page.locale} translation of "${phrase}"`)
+  const match = /<title>([^<]*) - Master UI<\/title>/.exec(html.slice(0, page.end))
+  const name = match && parseFragment(`<p>${match[1]}</p>`).childNodes[0].childNodes[0]?.value
+  if (name !== page.title) return html
+  const title = headTitleOf(name, localized).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  return html.slice(0, match.index) + `<title>${title} - Master UI</title>` + html.slice(match.index + match[0].length)
+}
+
+/** A name for a breadcrumb: an overview's document title without the site's name. */
+const crumbName = title => title?.replace(/\s*[-|｜·]\s*Master UI$/, '')
+
 /** Completes every built page's Open Graph tags, then writes `sitemap.xml` and the `robots.txt` that names it. */
 export async function writeSeoIn(directory, origin) {
   origin = new URL(origin).origin
+  const dictionaries = Object.fromEntries(locales.filter(locale => locale !== 'en').map(locale => [
+    locale, JSON.parse(readFileSync(new URL(`../i18n/${locale}.json`, import.meta.url), 'utf8'))
+  ]))
   const sizes = new Map()
   /** The pixel size of a PNG this site serves, read from its header. */
   const sizeOf = url => {
@@ -123,10 +156,11 @@ export async function writeSeoIn(directory, origin) {
     if (pathname === '/') {
       schema = { '@type': 'WebSite', name: 'Master UI', url: page.url }
     } else if (page.identity !== '/') {
+      // The guide has no overview page of its own: its introduction is a sibling article, not its parent.
       const section = page.identity.split('/')[1]
-      const overview = pages.get(prefix + '/' + (section === 'guide' ? 'guide/introduction' : section))
+      const overview = section === 'guide' ? undefined : pages.get(prefix + '/' + section)
       const crumbs = [{ name: 'Master UI', url: origin + (prefix || '/') }]
-      if (overview && overview.url !== page.url) crumbs.push({ name: overview.title, url: overview.url })
+      if (overview && overview.url !== page.url) crumbs.push({ name: crumbName(overview.title), url: overview.url })
       crumbs.push({ name: page.title, url: page.url })
       schema = { '@type': 'BreadcrumbList', itemListElement: crumbs.map(({ name, url }, index) => ({
         '@type': 'ListItem', position: index + 1, name, item: url
@@ -137,8 +171,11 @@ export async function writeSeoIn(directory, origin) {
       links.push(`<script type="application/ld+json">${json}</script>`)
     }
     const added = links.filter(tag => !html.slice(0, page.end).includes(tag)).join('')
-    const graph = completeGraph(html, page, sizeOf)
-    const completed = graph.slice(0, page.end) + added + graph.slice(page.end)
+    const titled = withHeadTitle(html, page, dictionaries[page.locale])
+    // The head ends later or earlier once the title changes length.
+    const head = { ...page, end: page.end + titled.length - html.length }
+    const graph = completeGraph(titled, head, sizeOf)
+    const completed = graph.slice(0, head.end) + added + graph.slice(head.end)
     if (html !== completed) await writeFile(path, completed)
   }
   if (!groups.size) throw new Error('No indexable page declares a canonical URL on ' + origin)

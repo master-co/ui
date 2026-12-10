@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { completeGraph, editionOf, pageOf, pngSize, renderSitemap } from '../scripts/seo.mjs'
+import { completeGraph, editionOf, headTitleOf, pageOf, pngSize, renderSitemap, withHeadTitle } from '../scripts/seo.mjs'
 
 const origin = 'https://ui.master.co'
 const page = (head, body = '') => `<!doctype html><html><head>${head}</head><body>${body}</body></html>`
@@ -69,4 +69,25 @@ test('sitemap bytes do not depend on the order in which pages and locales were f
   ])
   assert.equal(xml.match(/hreflang="x-default" href="https:\/\/ui\.master\.co\/z"/g)?.length, 2)
   assert.equal(xml.match(/hreflang="ja"/g)?.length, 2)
+})
+
+test('a section article names what it is in its document title, not in its heading', () => {
+  assert.equal(headTitleOf('Coachmark', '{name} UI component'), 'Coachmark UI component')
+  assert.equal(headTitleOf('棒グラフ', '{name}コンポーネント'), '棒グラフコンポーネント')
+  // A name that already ends with the phrase's noun gives it up, so every title reads in the phrase's order.
+  assert.equal(headTitleOf('빈 상태 블록', '{name} UI 블록'), '빈 상태 UI 블록')
+  assert.equal(headTitleOf('空狀態區塊', '{name} UI 區塊'), '空狀態 UI 區塊')
+  assert.equal(headTitleOf('空の状態ブロック', '{name} UI ブロック'), '空の状態 UI ブロック')
+  const html = page('<title>코치마크 - Master UI</title><link rel="canonical" href="https://ui.master.co/ko/components/coachmark"><meta property="og:title" content="코치마크">', '<h1>코치마크</h1>')
+  const titled = withHeadTitle(html, pageOf(html, origin), { '{name} UI component': '{name} UI 컴포넌트' })
+  assert.match(titled, /<title>코치마크 UI 컴포넌트 - Master UI<\/title>/)
+  assert.match(titled, /<meta property="og:title" content="코치마크"><\/head><body><h1>코치마크<\/h1>/)
+  assert.throws(() => withHeadTitle(html, pageOf(html, origin), {}), /Missing ko translation/)
+  const escaped = page('<title>Q &amp; A - Master UI</title><link rel="canonical" href="https://ui.master.co/blocks/faq"><meta property="og:title" content="Q &amp; A">')
+  assert.match(withHeadTitle(escaped, pageOf(escaped, origin), {}), /<title>Q &amp; A UI block - Master UI<\/title>/)
+  // Overviews, guides and titles written by hand keep theirs.
+  for (const [path, title] of [['/components', 'Components'], ['/guide/theme', 'Theme'], ['/charts/bar', 'Bars']]) {
+    const other = page(`<title>${title} - Master UI</title><link rel="canonical" href="https://ui.master.co${path}"><meta property="og:title" content="${path === '/charts/bar' ? 'Bar chart' : title}">`)
+    assert.equal(withHeadTitle(other, pageOf(other, origin), {}), other)
+  }
 })
