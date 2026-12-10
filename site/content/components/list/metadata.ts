@@ -4,5 +4,6 @@ export default define({
   title: 'List',
   description: 'Rows of things with media, words and something at the end.',
   category: 'Content',
+  addedSections: { holder: '2026-12-10' },
   fileURL: import.meta.url
 })
