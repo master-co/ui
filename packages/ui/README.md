@@ -185,7 +185,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Sortable | `sortable`, `sortable-row`, `sortable-item`, `sortable-item-back`, `sortable-item-forward`, `sortable-handle`, `sortable-status` |
 | Kanban | `kanban`, `kanban-column`, `kanban-header`, `kanban-title`, `kanban-items`, `kanban-items-target`, `kanban-item`, `kanban-item-target`, `kanban-handle`, `kanban-controls`, `kanban-move`, `kanban-empty`, `kanban-preview`, `kanban-preview-landing`, `kanban-mover`, `kanban-mover-actions`, `kanban-status` |
 | Swipe | `swipe`, `swipe-content`, `swipe-actions`, `swipe-action`, `swipe-action-danger` |
-| Data list | `data-list`, `data-list-item`, `data-list-term`, `data-list-value` |
+| Data list | `data-list`, `data-list-ruled`, `data-list-stacked`, `data-list-item`, `data-list-term`, `data-list-value` |
 | File | `file`, `file-failed`, `file-sm`, `file-interactive`, `file-page`, `file-thumb`, `file-body`, `file-name`, `file-meta`, `file-end`, `file-progress` |
 | Stat | `stat`, `stat-label`, `stat-row`, `stat-value`, `stat-delta`, `stat-delta-up`, `stat-delta-down`, `stat-description` |
 | Odometer | `odometer`, `odometer-value`, `odometer-figures`, `odometer-digit` |
