@@ -55,6 +55,24 @@ test('check accepts absolute files and directories and reads each match once', (
   } finally { remove() }
 })
 
+test('check fails on a path or a glob that names no file, as on paths passed as one argument', () => {
+  const { cwd, run, write, remove } = project()
+  try {
+    mkdirSync(join(cwd, 'views'))
+    write('views/page.html', '<button type="button" class="btn">Save</button>')
+    const missing = run('check', 'views/page.html', 'views/gone.html')
+    assert.equal(missing.status, 1)
+    assert.match(missing.err, /"views\/gone\.html" names no file/)
+    const joined = run('check', 'views/page.html views/other.html')
+    assert.equal(joined.status, 1, 'two paths in one argument are one path that is not there')
+    assert.match(joined.err, /Pass each path as its own argument/)
+    assert.equal(run('check', 'views/*.vue').status, 1, 'a glob that matches nothing')
+    assert.equal(run('check', 'views').status, 0, 'a directory with nothing wrong in it passes')
+    mkdirSync(join(cwd, 'empty'))
+    assert.equal(run('check', 'empty').status, 0, 'and so does an empty one: the path is there')
+  } finally { remove() }
+})
+
 test('check reports a stylesheet of the library that is loaded twice', () => {
   const { run, write, remove } = project()
   try {

@@ -253,13 +253,17 @@ const commands = {
     const isMarkup = (/** @type {string} */ file) => !/\.(?:css|scss|sass|less|pcss|postcss|[cm]?[jt]s)$/.test(file)
     const settings = config()
     const patterns = names.length ? names : [`**/*.{${sources}}`]
+    /** A path or a glob that was named and found nothing: a typo, or several paths passed as one argument. */
+    const missing = []
     const found = [...new Set(patterns.flatMap(pattern => {
       const path = resolve(cwd, pattern)
       const kind = statSync(path, { throwIfNoEntry: false })
       if (kind?.isFile()) return [path]
       const directory = kind?.isDirectory() ? path : cwd
       const glob = kind?.isDirectory() ? `**/*.{${sources}}` : pattern
-      return globSync(glob, { cwd: directory, exclude: file => /(^|\/)(node_modules|dist|out|build|\.git|\.astro|\.next|\.svelte-kit)(\/|$)/.test(file) }).map(file => resolve(directory, file))
+      const matches = globSync(glob, { cwd: directory, exclude: file => /(^|\/)(node_modules|dist|out|build|\.git|\.astro|\.next|\.svelte-kit)(\/|$)/.test(file) }).map(file => resolve(directory, file))
+      if (names.length && !kind && !matches.length) missing.push(pattern)
+      return matches
     }).map(file => {
       const path = relative(cwd, file)
       // macOS can spell the working directory as /var or /private/var. Keep one spelling for both.
@@ -269,6 +273,8 @@ const commands = {
       }
       return path.replaceAll('\\', '/')
     }))]
+    // Checking nothing passes nothing: a CI step that names a path no longer there would report success.
+    if (missing.length) fail(`${missing.map(pattern => JSON.stringify(pattern)).join(', ')} ${missing.length === 1 ? 'names' : 'name'} no file. Pass each path as its own argument.`)
     const files = found.filter(isMarkup)
     const all = contracts()
     const index = createIndex(all)
