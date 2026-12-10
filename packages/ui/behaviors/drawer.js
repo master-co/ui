@@ -4,7 +4,10 @@
  * A dialog with `dialog-swipe` is a track that scrolls and snaps, so following a finger, a trackpad or a
  * wheel, the momentum and the fling are the browser's. This script does what scrolling cannot:
  *
- * - It closes the dialog once the panel has gone past the edge it rests on.
+ * - It closes the dialog once the panel has gone past the edge it rests on, moved there by the reader: a finger
+ *   or a pen the browser took to scroll, a wheel, a mouse drag or a key. A scroll of the browser's own, which
+ *   brings a focused or clicked control into view, once carried a menu's panel out of the track and closed it:
+ *   the panel goes back to the rest it left instead.
  * - It gives `closedby="any"` back: the track covers the scrim the browser listens on, so a press on the
  *   track beside the panel closes the dialog here.
  * - It lets a mouse drag the panel, which a mouse cannot scroll, by its handle or by any part of it that is
@@ -25,6 +28,12 @@ const attached = new WeakMap()
 
 /** Where a mouse press stays what it is instead of taking hold of the panel. */
 const controls = 'a[href], button, input, select, textarea, label, summary, [contenteditable]:not([contenteditable="false"]), [tabindex], .dialog-body'
+
+/** Where a key is the control's own, not a scroll of the track. */
+const typed = 'a[href], button, input, select, textarea, summary, [contenteditable]:not([contenteditable="false"])'
+
+/** The keys that scroll what has focus. */
+const scrolls = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' ']
 
 /** How far a mouse moves before a press is a drag, in pixels. */
 const slop = 4
@@ -52,6 +61,14 @@ export function drawer(root) {
   let watching
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer
+  /**
+   * Whether the reader has moved the track since the panel last stood at a rest, and where that was. Only a
+   * reader's move lets the panel go; it is forgotten once the panel rests in view again.
+   */
+  let moved = false
+  let rested = 0
+  /** Fingers on the track: a finger that holds still is still moving the track when it moves again. */
+  let fingers = 0
 
   const swiping = () => root.classList.contains('dialog-swipe')
   const panel = () => /** @type {HTMLElement | null} */ (root.querySelector('.dialog-panel'))
@@ -107,10 +124,15 @@ export function drawer(root) {
   /** @param {boolean} full */
   const say = (full) => handle()?.setAttribute('aria-expanded', String(full))
 
-  /** After the track has settled, say where the sheet rests. */
+  /** After the track has settled, say where the sheet rests, and remember the rest it stands at in view. */
   const settled = () => {
     const found = measure()
-    if (found && handle()) say(found.now < 1)
+    if (!found) return
+    if (handle()) say(found.now < 1)
+    const at = found.rests.find(each => Math.abs(each - found.now) < 1)
+    if (at === undefined || at === found.rests.at(-1) || fingers) return
+    rested = at
+    moved = false
   }
 
   /**
@@ -136,7 +158,10 @@ export function drawer(root) {
     watching = new IntersectionObserver((entries) => {
       const ratio = entries.at(-1)?.intersectionRatio ?? 0
       if (ratio >= least) seen = true
-      else if (seen && root.open && swiping()) root.close()
+      else if (!seen || !root.open || !swiping()) return
+      else if (moved) root.close()
+      // Carried out by a scroll of the browser's own: it comes back to where it rested.
+      else go(rested, 'instant')
     }, { root, threshold: [least] })
     watching.observe(own)
   }
@@ -152,14 +177,37 @@ export function drawer(root) {
       return
     }
     root.style.removeProperty('--dialog-scrim')
+    moved = false
+    fingers = 0
     watch()
     // The panel opens at its first rest: half height in a sheet with detents, open otherwise. A browser that
     // scrolls the focused control into view while the dialog still slides in may have moved it away.
     const found = measure()
-    if (found) go(found.rests.length > 2 ? found.rests[1] : 0, 'instant')
+    rested = found && found.rests.length > 2 ? found.rests[1] : 0
+    if (found) go(rested, 'instant')
     // A sheet too short for a half rest opens, and stays, at full height.
     if (handle()) say(Boolean(found && found.rests.length < 3))
   }, { signal })
+
+  // What moves the track for the reader. A tap that ends as a click is none of them: a finger the browser takes
+  // to scroll is cancelled as a pointer, and a mouse moves the panel only through the drag below.
+  root.addEventListener('pointercancel', (event) => { if (event.pointerType !== 'mouse') moved = true }, { signal })
+  root.addEventListener('wheel', () => { moved = true }, { signal, passive: true })
+  // A key scrolls the track only where no control takes it: Space on a button presses the button.
+  root.addEventListener('keydown', (event) => {
+    if (!scrolls.includes(event.key) || /** @type {Element} */ (event.target).closest?.(typed)) return
+    moved = true
+  }, { signal })
+  root.addEventListener('touchstart', (event) => { fingers = event.touches.length }, { signal, passive: true })
+  for (const type of ['touchend', 'touchcancel']) {
+    root.addEventListener(type, (event) => {
+      fingers = /** @type {TouchEvent} */ (event).touches.length
+      // A finger let go of a still track: nothing scrolls after it, so the track has settled once it stays still.
+      if (fingers) return
+      clearTimeout(timer)
+      timer = setTimeout(settled, still)
+    }, { signal, passive: true })
+  }
 
   root.addEventListener('scroll', () => {
     if (!swiping()) return
@@ -207,6 +255,7 @@ export function drawer(root) {
     const along = x * (event.clientX - drag.x) + y * (event.clientY - drag.y)
     if (!drag.moved && Math.abs(along) < slop) return
     drag.moved = true
+    moved = true
     const by = along - drag.last
     const elapsed = event.timeStamp - drag.at
     if (elapsed > 0) drag.speed = drag.speed * .2 + (by / elapsed) * .8

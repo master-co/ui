@@ -137,7 +137,7 @@ test('drawer: without detents the handle is only a groove, and its keys are left
 })
 
 test('drawer: the dialog closes once the panel has gone, and only after it was seen', () => {
-  const { root, open, observers, panel } = setup()
+  const { root, open, observers, panel, pointer } = setup()
   drawer(root)
   open()
   assert.equal(observers.length, 1)
@@ -147,8 +147,58 @@ test('drawer: the dialog closes once the panel has gone, and only after it was s
   watching.callback([{ intersectionRatio: 0 }])
   assert.equal(root.open, true, 'a panel not yet laid out has not gone')
   watching.callback([{ intersectionRatio: .5 }])
+  pointer(panel, 'pointerdown', { pointerType: 'touch', pointerId: 1 })
+  pointer(panel, 'pointercancel', { pointerType: 'touch', pointerId: 1 })
   watching.callback([{ intersectionRatio: 0 }])
-  assert.equal(root.open, false, 'it went past the edge, so the dialog closed')
+  assert.equal(root.open, false, 'a finger the browser took to scroll carried it past the edge, so the dialog closed')
+})
+
+test('drawer: a panel the browser\'s own scroll carried out goes back to its rest, and the dialog stays', async () => {
+  const { root, open, observers, panel, layout, pointer, frame } = setup()
+  drawer(root)
+  open()
+  const [watching] = observers
+  assert.equal(layout.pushed, 352, 'open at half height')
+  watching.callback([{ intersectionRatio: .5 }])
+  // A tap on an item is a press and a release, never a scroll of the track.
+  pointer(panel, 'pointerdown', { pointerType: 'touch', pointerId: 1 })
+  pointer(panel, 'pointerup', { pointerType: 'touch', pointerId: 1 })
+  root.scrollBy({ top: -800, behavior: 'instant' })
+  assert.equal(layout.pushed, 752, 'the browser brought something into view and the panel left the track')
+  watching.callback([{ intersectionRatio: 0 }])
+  assert.equal(root.open, true)
+  assert.equal(layout.pushed, 352, 'it is back at the rest it left')
+
+  // A wheel lets it go; once it rests in view again, the wheel is forgotten.
+  root.dispatchEvent(new root.ownerDocument.defaultView.WheelEvent('wheel', { deltaY: 40 }))
+  root.dispatchEvent(new root.ownerDocument.defaultView.Event('scrollend'))
+  await frame()
+  root.scrollBy({ top: -800, behavior: 'instant' })
+  watching.callback([{ intersectionRatio: 0 }])
+  assert.equal(root.open, true, 'the wheel was over once the panel had settled at its rest')
+  assert.equal(layout.pushed, 352)
+  root.dispatchEvent(new root.ownerDocument.defaultView.WheelEvent('wheel', { deltaY: 400 }))
+  root.scrollBy({ top: -800, behavior: 'instant' })
+  watching.callback([{ intersectionRatio: 0 }])
+  assert.equal(root.open, false, 'a wheel that carries it out lets it go')
+})
+
+test('drawer: Space on a control in the panel is no scroll of the track, and a key on the track is', () => {
+  const { root, open, observers, one, layout } = setup()
+  drawer(root)
+  open()
+  const [watching] = observers
+  watching.callback([{ intersectionRatio: .5 }])
+  const reply = one<HTMLButtonElement>('.dialog-body .btn')
+  reply.dispatchEvent(new root.ownerDocument.defaultView.KeyboardEvent('keydown', { key: ' ', bubbles: true }))
+  root.scrollBy({ top: -800, behavior: 'instant' })
+  watching.callback([{ intersectionRatio: 0 }])
+  assert.equal(root.open, true, 'a button pressed with Space does not let the panel go')
+  assert.equal(layout.pushed, 352)
+  root.dispatchEvent(new root.ownerDocument.defaultView.KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }))
+  root.scrollBy({ top: -800, behavior: 'instant' })
+  watching.callback([{ intersectionRatio: 0 }])
+  assert.equal(root.open, false)
 })
 
 test('drawer: closedby="any" closes the dialog on a press on the track beside the panel', () => {
