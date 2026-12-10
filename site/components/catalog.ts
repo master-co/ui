@@ -230,6 +230,7 @@ export const blocks = [
   { slug: 'support-conversation', name: 'Support conversation', category: 'Application blocks', description: "A customer's emails and the team's replies, with notes only the team sees, what happened in between and the reply being written." },
   { slug: 'needs-attention', name: 'Needs attention', category: 'Application blocks', description: 'What is waiting on the reader, one condition to a row with how many it holds, and a word when nothing is.' },
   { slug: 'setup-guide', name: 'Setup guide', category: 'Application blocks', description: 'What a new workspace needs to be ready, each task with a way to do it, checked off as it happens.' },
+  { slug: 'sign-request', name: 'Sign request', category: 'Application blocks', description: 'The page a client opens from a link to sign: who asks, for what and by when, a code to prove it is them, and the signature.' },
 ] as const
 
 /** The sections by the first segment of their URL. */
