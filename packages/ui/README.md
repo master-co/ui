@@ -93,7 +93,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Stylesheet | Classes |
 | --- | --- |
 | Surface | `sheet`, `sheet-flat`, `sheet-raised`, `sheet-floating`, `sheet-inverse`, `well`, `tray` |
-| Card | `card`, `card-flat`, `card-interactive`, `card-split`, `card-link`, `card-media`, `card-header`, `card-title`, `card-description`, `card-action`, `card-close`, `card-body`, `card-footer` |
+| Card | `card`, `card-flat`, `card-bare`, `card-interactive`, `card-split`, `card-link`, `card-media`, `card-header`, `card-title`, `card-description`, `card-action`, `card-close`, `card-body`, `card-footer` |
 | Window | `window`, `window-flat`, `window-bar`, `window-controls`, `window-title`, `window-address`, `window-end`, `window-body` |
 | Ticket | `ticket`, `ticket-row`, `ticket-body`, `ticket-stub` |
 | Pile | `pile` |

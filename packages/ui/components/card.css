@@ -23,6 +23,10 @@
      * color, and in a column of cards the current one was hard to find: the mark is a pixel wider than the contour.
      */
     --card-mark: calc(var(--contour-width) + 1px);
+    /* The card's depth, which each state names and the card's shadow draws under the ring; a bare card draws none. */
+    --card-depth: var(--shadow-lifted);
+    --card-media-ratio: 16 / 9;
+    --card-media-radius: calc(var(--card-radius) * var(--corner-scale) - var(--card-media-inset));
     --surface-color: var(--color-surface-raised);
     container: card / inline-size;
     position: relative;
@@ -35,15 +39,15 @@
     corner-shape: var(--corner-shape);
     @apply --surface-sheet;
     color: var(--color-text-body);
-    box-shadow: var(--card-ring), var(--shadow-lifted);
+    box-shadow: var(--card-ring), var(--card-depth);
     font-size: var(--font-size-body);
     line-height: 1.55;
     text-decoration: none;
 
     /* One contour and no lift, for cards in a dense list or on a tray. */
     &.card-flat {
+      --card-depth: var(--shadow-flat);
       background: var(--color-surface-raised);
-      box-shadow: var(--card-ring), var(--shadow-flat);
     }
 
     /* A card that is one link or button: it lifts under the pointer and sinks when pressed, as a button does. */
@@ -65,14 +69,14 @@
       /* The card that is open beside the others has nowhere further to go: it rests under the pointer. */
       @media (hover: hover) {
         &:hover:not(:disabled, [aria-disabled="true"], [aria-current="true"]) {
+          --card-depth: var(--shadow-floating);
           translate: 0 var(--card-lift);
-          box-shadow: var(--card-ring), var(--shadow-floating);
         }
       }
 
       &:active:not(:disabled, [aria-disabled="true"]) {
+        --card-depth: var(--shadow-raised);
         translate: 0 0;
-        box-shadow: var(--card-ring), var(--shadow-raised);
         transition-duration: var(--duration-press);
       }
 
@@ -95,9 +99,9 @@
 
       /* A card that cannot be followed now lies flat in a well, in disabled ink, as a disabled button does. */
       &:is(:disabled, [aria-disabled="true"]) {
+        --card-depth: var(--shadow-flat);
         background: var(--color-surface-inset);
         color: var(--color-text-disabled);
-        box-shadow: var(--card-ring), var(--shadow-flat);
         cursor: not-allowed;
 
         /* Chosen and disabled: the mark stays, in the disabled ink and without its echo, as a choice's does. */
@@ -144,15 +148,55 @@
     /* A pointer on a nested card's link changes that card's depth only, and a current card rests under it. */
     @media (hover: hover) {
       &:has(.card-link:hover):not(:has(.card .card-link:hover), :has(.card-link[aria-current="true"]:hover)) {
+        --card-depth: var(--shadow-floating);
         translate: 0 var(--card-lift);
-        box-shadow: var(--card-ring), var(--shadow-floating);
       }
     }
 
     &:has(.card-link:active):not(:has(.card .card-link:active)) {
+      --card-depth: var(--shadow-raised);
       translate: 0 0;
-      box-shadow: var(--card-ring), var(--shadow-raised);
       transition-duration: var(--duration-press);
+    }
+
+    /*
+     * Bare: the picture and the words alone, with no face, contour or padding, as the works on a portfolio's page
+     * are. The media meets the card's edge and keeps its corner. It has no depth to change, so a bare card that is
+     * a link stays where it is under the pointer and its title takes a quiet link's line instead: none at rest,
+     * a firm one under the pointer, ink when pressed. Disabled, it keeps no well to lie in: its ink says it.
+     */
+    &.card-bare {
+      --card-padding: 0px;
+      --card-media-inset: 0px;
+      --card-lift: 0px;
+      background: none;
+      box-shadow: var(--card-ring);
+
+      &:is(.card-interactive, :has(.card-link)) .card-title {
+        text-decoration: underline;
+        text-decoration-color: transparent;
+        text-decoration-thickness: max(1px, .0625em);
+        text-underline-offset: .2em;
+        transition: text-decoration-color var(--duration-quick) var(--easing-glide);
+      }
+
+      @media (hover: hover) {
+        &:is(.card-interactive:hover:not(:disabled, [aria-disabled="true"]), :has(.card-link:hover)) .card-title {
+          text-decoration-color: var(--color-line-mark);
+        }
+      }
+
+      &:is(.card-interactive:active:not(:disabled, [aria-disabled="true"]), :has(.card-link:active)) .card-title {
+        text-decoration-color: currentColor;
+      }
+
+      &.card-interactive:is(:disabled, [aria-disabled="true"]) {
+        background: none;
+      }
+
+      @media (forced-colors: active) {
+        outline: none;
+      }
     }
 
     @media (forced-colors: active) {
@@ -222,9 +266,9 @@
     max-width: none;
     margin: calc(var(--card-media-inset) - var(--card-padding));
     margin-block-end: 0;
-    border-radius: calc(var(--card-radius) * var(--corner-scale) - var(--card-media-inset));
+    border-radius: var(--card-media-radius);
     corner-shape: var(--corner-shape);
-    aspect-ratio: 16 / 9;
+    aspect-ratio: var(--card-media-ratio);
     object-fit: cover;
     background: var(--color-surface-chip);
     outline: 1px solid var(--color-line-image);
