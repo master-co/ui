@@ -540,12 +540,19 @@ export function chartLayout(config = {}) {
   /** @type {ChartKit['nameAxis']} */
   const nameAxis = (labels, middle, options = {}) => {
     const count = labels.length
-    const every = options.across ? 1 : Math.ceil(count / 12)
+    // How many digits the names kept at a step take side by side, with a digit's room between two.
+    const span = (/** @type {number} */ step) => Math.ceil(count / step) * (1 + Math.max(0, ...labels.filter((_, index) => !(index % step)).map((text) => width(text ?? ''))))
+    let every = options.across ? 1 : Math.ceil(count / 12)
+    // Long names thin out until all that are kept stand side by side in a plot of 32rem, about 72 digits wide; past
+    // that, a dozen dates met under the plot at every width up to a whole page.
+    while (!options.across && every < count && span(every) > 72) every++
     const kept = Math.ceil(count / every)
+    const need = span(every)
     // Every other name gives way in a narrow plot when there are many, or when they are too long to stand side by
-    // side in the plot a phone's card gives, about 36 digits wide with a digit's room between two names.
-    const widest = Math.max(0, ...labels.filter((_, index) => !(index % every)).map((text) => width(text ?? '')))
-    const crowded = kept > 7 || kept * (widest + 1) > 36
+    // side in the plot a phone's card gives, about 36 digits wide. Names too long for a plot of 24rem, about 55
+    // digits, give way until 32rem, so a plot of middle width does not set them over one another either.
+    const crowded = kept > 7 || need > 36
+    const long = need > 55
     for (let index = 0; index < count; index++) {
       const text = labels[index] ?? ''
       if (!text || index % every) continue
@@ -553,7 +560,7 @@ export function chartLayout(config = {}) {
       if (options.across) layout.ticks.push({ text: [...text].length > 18 ? `${[...text].slice(0, 17).join('')}…` : text, classes: 'chart-tick chart-tick-y', x: '0', y: percent(middle(index)), at: null })
       else {
         const edge = options.edges ? (index === 0 ? ' chart-tick-start' : index === count - 1 ? ' chart-tick-end' : '') : ''
-        const minor = crowded && (index / every) % 2 === 1 ? ' chart-tick-minor' : ''
+        const minor = crowded && (index / every) % 2 === 1 ? ` chart-tick-minor${long ? ' chart-tick-long' : ''}` : ''
         layout.ticks.push({ text, classes: `chart-tick chart-tick-x${edge}${minor}`, x: percent(middle(index)), y: '100%', at: null })
       }
     }
