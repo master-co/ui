@@ -79,6 +79,33 @@ test('chartLayout: a smooth line never passes a value, and a step turns halfway'
   assert.equal(step.paths[0].d, 'M0 100H50V0H100')
 })
 
+test('chartLayout: a period still running is hatched, the line into and out of it is dashed, and its name says so', () => {
+  const whole = chartLayout({ type: 'line', labels: ['a', 'b', 'c', 'd', 'e'], series: [{ name: 'Sign-ups', values: [1, 3, 2, 5, 4] }] })
+  const line = chartLayout({ type: 'line', labels: ['a', 'b', 'c', 'd', 'e'], series: [{ name: 'Sign-ups', values: [1, 3, 2, 5, 4] }], partial: 2 })
+  assert.deepEqual(line.paths.map(path => path.classes), ['chart-line', 'chart-line chart-line-partial'])
+  const steps = (d: string) => d.split(/(?=[MC])/).filter(step => step.startsWith('C'))
+  assert.deepEqual([...steps(line.paths[0].d), ...steps(line.paths[1].d)].sort(), steps(whole.paths[0].d).sort(), 'the two pens draw the one curve between them')
+  assert.equal(line.paths[1].d.match(/M/g)?.length, 1, 'the steps into and out of the point are one dashed stroke')
+  assert.equal(line.paths[0].d.match(/M/g)?.length, 2, 'the solid line stops before it and goes on after it')
+  assert.equal(line.points[2].label, 'c (so far)')
+  assert.equal(line.points[2].text, 'c (so far): 2')
+  assert.equal(line.points[1].label, 'b', 'only the period still running says so')
+
+  const last = chartLayout({ type: 'line', labels: ['Nov', 'Dec'], series: [{ name: 'Revenue', values: [4, 2] }], partial: 1, curve: 'linear', max: 4 })
+  assert.deepEqual(last.paths.map(path => path.d), ['M0 0L100 50'], 'with two points, the only step is dashed')
+  assert.match(last.paths[0].classes, /chart-line-partial/)
+
+  const bars = chartLayout({ type: 'bar', labels: ['Nov', 'Dec'], series: [{ name: 'Revenue', values: [40, 24] }], partial: 1, words: { partial: 'até agora' } })
+  assert.doesNotMatch(bars.points[0].marks[0].classes, /chart-bar-partial/)
+  assert.match(bars.points[1].marks[0].classes, /chart-bar-partial/)
+  assert.equal(bars.points[1].text, 'Dec (até agora): 24', 'the words are in the page\'s language')
+
+  const gap = chartLayout({ type: 'line', labels: ['a', 'b', 'c'], series: [{ name: 'Sign-ups', values: [1, 2, null] }], partial: 2 })
+  assert.deepEqual(gap.paths.map(path => path.classes), ['chart-line'], 'a period with no value yet leaves the line whole')
+  const far = chartLayout({ type: 'line', labels: ['a', 'b'], series: [{ name: 'Sign-ups', values: [1, 2] }], partial: 9 })
+  assert.deepEqual(far.paths.map(path => path.classes), ['chart-line'], 'an index past the labels changes nothing')
+})
+
 test('chartLayout: an area closes on the baseline, and a stacked one on the area under it', () => {
   const area = chartLayout({ type: 'area', labels: ['a', 'b', 'c'], series: [{ name: 'Web', values: [10, 20, 10] }], curve: 'linear', max: 20 })
   assert.deepEqual(area.paths.map(path => path.kind), ['area', 'line'])
@@ -389,6 +416,8 @@ test('chartMarkup: every chart satisfies the contract, and words are escaped', (
       { type: 'line', label: 'Forecast', labels: week, series: [{ ...regions[0], low: regions[0].values.map(value => value - 5), high: regions[0].values.map(value => value + 5) }] },
       { type: 'area', stacked: 'stream', label: 'Listening', labels: week, series: regions },
       { type: 'bar', mark: 'lollipop', label: 'Response', labels: week, series: [regions[0]] },
+      { type: 'bar', label: 'Revenue', labels: week, series: [regions[0]], partial: 6 },
+      { type: 'area', label: 'Sign-ups', labels: week, series: regions, partial: 6 },
       { type: 'waterfall', label: 'Cash', total: 'End', values: true, labels: week, series: [{ name: 'Cash', values: [40, 10, -20, 5, -8, 12, 3] }] },
       { type: 'range', label: 'Temperature', labels: ['a', 'b'], series: [{ name: 'Tokyo', ranges: [[1, 4], [2, 6]] }] },
       { type: 'dumbbell', label: 'Pay', labels: week, series: regions },

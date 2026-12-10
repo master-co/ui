@@ -83,6 +83,7 @@ A scale runs between round numbers. `scale()` picks the round step (1, 2, 5, and
 | Slice | A constant gap along its whole edge and turned corners, computed in `sector()`; a pie's edges meet at a point the gap's width from the center |
 | Ring | A track in a tint of its own color and an arc from the top with round ends, shortened by the cap so the drawn length is the value |
 | Radar | A hairline web, each series an outline with a 14% wash, so two show through each other |
+| Partial | A period still running, the `partial` point: its bars hatched with a mask of fine stripes, the steps of a line into and out of it a dashed path cut from the same curve, and `so far` after its name |
 | Grid | Hairlines across, `--color-line-hair`, the baseline one step firmer; no lines down except in a scatter and under bars that run across |
 | Band, whisker | What a value may be: a wash between `low` and `high` behind a line, a stroke halfway between ink and surface through a bar's end, so it reads on both |
 | Lollipop, dumbbell | A stem in a tint of the series' color and a dot at the value; a dumbbell's stem runs from its lowest dot to its highest |

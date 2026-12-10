@@ -22,10 +22,10 @@
   import { chart, chartLayout, type ChartLayout, type ChartMark } from '@master/ui/behaviors/chart.js'
   import { behavior } from './behavior.svelte.js'
 
-  let { type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, value = $bindable(), onValueChange, select, selected = $bindable(), onSelectedChange, class: className, ...root }: ChartProps = $props()
+  let { type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, value = $bindable(), onValueChange, select, selected = $bindable(), onSelectedChange, class: className, ...root }: ChartProps = $props()
   const first = untrack(() => value ?? [])
   let hidden = $state.raw(first)
-  const layout = $derived(chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, hidden }))
+  const layout = $derived(chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, hidden }))
   let handle = $state.raw<ReturnType<typeof chart> | null>(null)
   /** The last chosen point the owner gave or was told. */
   let given: number | null | undefined

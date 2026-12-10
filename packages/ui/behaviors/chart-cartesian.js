@@ -5,7 +5,8 @@
  * to the other. `stacked: 'percent'` makes every stack a whole, and `stacked: 'stream'` centers stacked areas on a
  * middle line, where their thickness is read and their height is not. A series with `low` and `high` carries what
  * its values may be: a band around a line, a whisker on a bar. `mark: 'lollipop'` draws a bar as a stem with a
- * dot at its end.
+ * dot at its end. A `partial` point is a period still running: its bars are hatched and the line into and out of
+ * it is dashed, so a month half over is not read as a month that fell.
  */
 
 /** @typedef {import('./chart-core.js').ChartKit} ChartKit */
@@ -13,7 +14,7 @@
 /** @typedef {import('./chart-core.js').ChartEntry} ChartEntry */
 
 /** @param {ChartKit} kit */
-function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis, scale, curve, runs, round, percent, clamp, real, width, numbers }) {
+function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis, scale, curve, segments, runs, round, percent, clamp, real, width, numbers }) {
   const kindOf = (/** @type {ChartEntry} */ series) => series.type ?? (type === 'area' ? 'area' : type === 'bar' ? 'bar' : 'line')
   const labels = config.labels ?? []
   const count = Math.max(labels.length, ...shown.map((series) => series.values?.length ?? 0), 0)
@@ -25,6 +26,7 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
   const whole = config.stacked === 'percent'
   const stream = config.stacked === 'stream' && areas.length > 0 && !bars.length
   const lollipop = config.mark === 'lollipop' && !stacked
+  const partial = Number.isInteger(config.partial) && /** @type {number} */ (config.partial) >= 0 ? /** @type {number} */ (config.partial) : -1
   const value = (/** @type {ChartEntry} */ series, /** @type {number} */ index) => {
     const number = series.values?.[index]
     return real(number) ? number : null
@@ -138,8 +140,32 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
   for (const series of lines) {
     // In a stream the layers are read by their thickness: an edge between them would say a value it does not hold.
     if (stream) continue
-    const d = runs(/** @type {(number[] | null)[]} */ (tops.get(series.index))).map((run) => `M${round(run[0][0])} ${round(run[0][1])}${curve(run, shape)}${run.length === 1 ? 'h0' : ''}`).join('')
-    layout.paths.push({ kind: 'line', classes: 'chart-line', d, category: series.category })
+    const top = /** @type {(number[] | null)[]} */ (tops.get(series.index))
+    if (!top[partial]) {
+      const d = runs(top).map((run) => `M${round(run[0][0])} ${round(run[0][1])}${curve(run, shape)}${run.length === 1 ? 'h0' : ''}`).join('')
+      layout.paths.push({ kind: 'line', classes: 'chart-line', d, category: series.category })
+      continue
+    }
+    // A period still running: the steps into it and out of it are a dashed line of their own, cut from the one curve.
+    const parts = { solid: '', dashed: '' }
+    /** Where each pen last stopped, so a step that goes on from there needs no move. */
+    const ends = { solid: -1, dashed: -1 }
+    for (let index = 0; index < count; index++) {
+      if (!top[index]) continue
+      const first = index
+      while (index + 1 < count && top[index + 1]) index++
+      const run = /** @type {number[][]} */ (top.slice(first, index + 1))
+      const move = (/** @type {number} */ at) => `M${round(run[at - first][0])} ${round(run[at - first][1])}`
+      if (run.length === 1) parts[first === partial ? 'dashed' : 'solid'] += `${move(first)}h0`
+      segments(run, shape).forEach((step, offset) => {
+        const from = first + offset
+        const pen = from === partial || from + 1 === partial ? 'dashed' : 'solid'
+        parts[pen] += `${ends[pen] === from ? '' : move(from)}${step}`
+        ends[pen] = from + 1
+      })
+    }
+    if (parts.solid) layout.paths.push({ kind: 'line', classes: 'chart-line', d: parts.solid, category: series.category })
+    layout.paths.push({ kind: 'line', classes: 'chart-line chart-line-partial', d: parts.dashed, category: series.category })
   }
 
   const share = numbers(config.locale, { style: 'percent', maximumFractionDigits: 1 })
@@ -181,7 +207,7 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
           : { kind: 'line', classes: 'chart-stem', category: series.category, x1: percent(mid), y1: percent(1 - from), x2: percent(mid), y2: percent(1 - to) })
         marks.push({ kind: 'dot', classes: 'chart-dot', ...named, cx: percent(across ? to : mid), cy: percent(across ? mid : 1 - to), r: 4 })
       } else {
-        const classes = `chart-bar${across ? ' chart-bar-across' : ''}${number < 0 ? ' chart-bar-down' : ''}${outer ? '' : ' chart-bar-inner'}`
+        const classes = `chart-bar${across ? ' chart-bar-across' : ''}${number < 0 ? ' chart-bar-down' : ''}${outer ? '' : ' chart-bar-inner'}${index === partial ? ' chart-bar-partial' : ''}`
         marks.push(across
           ? { kind: 'bar', classes, ...named, x: percent(near), y: percent(start), width: percent(length), height: percent(thick) }
           : { kind: 'bar', classes, ...named, x: percent(start), y: percent(1 - near - length), width: percent(thick), height: percent(length) })
@@ -219,7 +245,8 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
     }
     const from = clamp(center - band / 2, 0, 1)
     const to = clamp(center + band / 2, 0, 1)
-    const label = labels[index] ?? ''
+    // A period still running says so wherever its name is read: in the readout and in the point's sentence.
+    const label = index === partial && labels[index] ? `${labels[index]} (${config.words?.partial ?? 'so far'})` : labels[index] ?? ''
     layout.points.push({
       index,
       label,

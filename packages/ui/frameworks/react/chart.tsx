@@ -46,12 +46,12 @@ const entry = (key: ChartLayout['legend'][number]) => (
  * `chartLayout()`, the same layout the behavior writes, so it is in the first HTML; the behavior shows the
  * readout of the point under the pointer or the keys, and says which series the legend hides.
  */
-export function Chart({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, value, defaultValue, onValueChange, select, selected, onSelectedChange, className, ...root }: ChartProps) {
+export function Chart({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, value, defaultValue, onValueChange, select, selected, onSelectedChange, className, ...root }: ChartProps) {
   const [first] = useState(() => value ?? defaultValue ?? [])
   const [hidden, setHidden] = useState(first)
   const layout = useMemo(
-    () => chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, hidden }),
-    [type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, hidden],
+    () => chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, hidden }),
+    [type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, hidden],
   )
   const handle = useRef<ReturnType<typeof chart> | null>(null)
   /** The last chosen point the owner gave or was told. */

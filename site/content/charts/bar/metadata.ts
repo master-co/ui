@@ -5,5 +5,6 @@ export default define({
   description: 'Amounts compared as bars on a baseline: side by side, stacked or across.',
   category: 'Comparison',
   order: 1,
+  addedSections: { partial: '2026-12-10' },
   fileURL: import.meta.url
 })

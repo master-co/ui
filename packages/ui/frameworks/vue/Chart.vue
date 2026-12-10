@@ -12,7 +12,7 @@ import { useBehavior } from './use-behavior'
 defineOptions({ inheritAttrs: false })
 
 // A legend, its checkboxes and the scale's figures are the chart's to decide when they are left out: absent is not false.
-const { type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis = undefined, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend = undefined, toggle = undefined, legendLabel, hole, center, total, bins, ascending, words, locale, select } = defineProps<{
+const { type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis = undefined, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend = undefined, toggle = undefined, legendLabel, hole, center, total, bins, ascending, words, locale, select } = defineProps<{
   /** `bar` by default. */
   type?: ChartType
   /** What the chart shows and in what unit: the plot's accessible name. */
@@ -50,6 +50,8 @@ const { type, label, labels, series, stacked, horizontal, mark, curve, min, max,
   values?: boolean
   /** The index of the point that is the point of the chart: it is marked `aria-current`. */
   current?: number
+  /** The index of a period still running, counted as `current` is: its bars are hatched and the line into it is dashed. */
+  partial?: number
   /** Whether a legend is written. With two series or more by default. */
   legend?: boolean
   /** Whether the legend's entries are checkboxes that show and hide a series. True by default. */
@@ -66,8 +68,8 @@ const { type, label, labels, series, stacked, horizontal, mark, curve, min, max,
   bins?: number
   /** In a bump chart, the lowest value ranks first. */
   ascending?: boolean
-  /** The names of a box plot's five figures, in the page's language. */
-  words?: { min?: string, q1?: string, median?: string, q3?: string, max?: string }
+  /** The words the chart writes, in the page's language: a box plot's five figures, and what follows the name of a period still running. */
+  words?: { min?: string, q1?: string, median?: string, q3?: string, max?: string, partial?: string }
   /** A BCP 47 tag for the numbers. `en-US` by default. */
   locale?: string
   /** A point can be chosen with a press, Enter or Space: the plot is then a listbox and the chosen point is marked `aria-selected`. */
@@ -89,7 +91,7 @@ const selected = defineModel<number | null>('selected')
  */
 const first = model.value ?? []
 const hidden = shallowRef<string[]>(first)
-const layout = computed(() => chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, hidden: hidden.value }))
+const layout = computed(() => chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, hidden: hidden.value }))
 const root = useTemplateRef<HTMLElement>('root')
 /** The last chosen point the owner gave or was told. */
 let given: number | null | undefined

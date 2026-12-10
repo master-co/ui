@@ -74,6 +74,7 @@
  * @property {boolean} [dots] A line's points are always marked, not only the one under the pointer.
  * @property {boolean} [values] Every bar's value is written at its end.
  * @property {number} [current] The index of the point that is the point of the chart: it is marked `aria-current`.
+ * @property {number} [partial] The index of a point whose period is still running, such as this month so far, counted as `current` is. In a line, an area or a bar chart its bars are hatched and the line into it and out of it is dashed, so it is not read as a fall, and its name says so.
  * @property {boolean} [legend] Whether a legend is written. With two series or more by default.
  * @property {boolean} [toggle] Whether the legend's entries are checkboxes that show and hide a series. True by default.
  * @property {string} [legendLabel] The legend's accessible name. `Series` by default.
@@ -82,7 +83,7 @@
  * @property {string} [total] A waterfall's closing bar: its name. Without one the chart ends on its last step.
  * @property {number} [bins] About how many bins a histogram sorts its readings into. Chosen from their count by default.
  * @property {boolean} [ascending] In a bump chart, the lowest value ranks first.
- * @property {{ min?: string, q1?: string, median?: string, q3?: string, max?: string }} [words] The names of a box plot's five figures, in the page's language. `Min`, `Q1`, `Median`, `Q3` and `Max` by default.
+ * @property {{ min?: string, q1?: string, median?: string, q3?: string, max?: string, partial?: string }} [words] The words the chart writes, in the page's language: the names of a box plot's five figures, `Min`, `Q1`, `Median`, `Q3` and `Max` by default, and `partial`, what follows the name of a period still running, `so far` by default.
  * @property {string} [locale] A BCP 47 tag for the numbers. `en-US` by default.
  */
 
@@ -169,6 +170,7 @@
  * @property {(labels: string[], middle: (index: number) => number, options?: { across?: boolean, edges?: boolean }) => void} nameAxis Writes the names along the other side, thinned so that a dozen at most stand under the plot.
  * @property {typeof scale} scale
  * @property {typeof curve} curve
+ * @property {typeof segments} segments
  * @property {typeof runs} runs
  * @property {typeof pen} pen
  * @property {typeof sector} sector
@@ -272,16 +274,26 @@ function scale(low, high, count, from, to, counted) {
 
 /** @param {number[][]} points Each an x and a y. @param {string} curve The commands that go on from the first point. */
 function curve(points, curve) {
-  let path = ''
+  return segments(points, curve).join('')
+}
+
+/**
+ * The commands from each point to the next, one string to a step. Each is computed with the whole run in view, so a
+ * line drawn in parts, some of them dashed, meets itself as one curve.
+ * @param {number[][]} points Each an x and a y. @param {string} curve @returns {string[]}
+ */
+function segments(points, curve) {
+  /** @type {string[]} */
+  const path = []
   if (curve === 'step') {
     for (let index = 1; index < points.length; index++) {
       const [x, y] = points[index]
-      path += `H${round((points[index - 1][0] + x) / 2)}V${round(y)}H${round(x)}`
+      path.push(`H${round((points[index - 1][0] + x) / 2)}V${round(y)}H${round(x)}`)
     }
     return path
   }
   if (curve !== 'smooth' || points.length < 3) {
-    for (let index = 1; index < points.length; index++) path += `L${round(points[index][0])} ${round(points[index][1])}`
+    for (let index = 1; index < points.length; index++) path.push(`L${round(points[index][0])} ${round(points[index][1])}`)
     return path
   }
   // A monotone cubic: the tangent at each point is held under both of its slopes, so the line never passes a value.
@@ -303,7 +315,7 @@ function curve(points, curve) {
     const third = run[index] / 3
     const [x0, y0] = points[index]
     const [x1, y1] = points[index + 1]
-    path += `C${round(x0 + third)} ${round(y0 + tangent[index] * third)} ${round(x1 - third)} ${round(y1 - tangent[index + 1] * third)} ${round(x1)} ${round(y1)}`
+    path.push(`C${round(x0 + third)} ${round(y0 + tangent[index] * third)} ${round(x1 - third)} ${round(y1 - tangent[index + 1] * third)} ${round(x1)} ${round(y1)}`)
   }
   return path
 }
@@ -575,7 +587,7 @@ export function chartLayout(config = {}) {
     }
   }
 
-  form({ type, config, layout, all, shown, format, tickFormat, legend, valueAxis, nameAxis, scale, curve, runs, pen, sector, circle, round, percent, clamp, real, width, numbers })
+  form({ type, config, layout, all, shown, format, tickFormat, legend, valueAxis, nameAxis, scale, curve, segments, runs, pen, sector, circle, round, percent, clamp, real, width, numbers })
 
   for (const point of layout.points) (point.x = round(point.x, 4)), (point.y = round(point.y, 4)), (point.reach = round(point.reach, 4))
   layout.foot = layout.ticks.some((tick) => tick.classes.includes('chart-tick-x'))
