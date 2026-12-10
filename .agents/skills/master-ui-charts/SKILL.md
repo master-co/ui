@@ -69,7 +69,7 @@ A chart fits any width with no script on resize. Keep it that way.
 - **What only one mark knows goes on as a custom property.** A share of a color is `tone` on the mark, written as `--chart-tone`; a bubble's radius is `size`, written as `--chart-dot`. The stylesheet does the mixing.
 - **Words on the plot are counted too.** A name on a treemap's tile is written only where the tile would hold it in the smallest plot a card gives, 20rem by 10rem, counted in digits. Labels at the ends of a slope are nudged apart by a share of the plot's height. Nothing is measured to decide either.
 
-A scale runs between round numbers. `scale()` picks the round step (1, 2, 5, and 2.5 only where it is whole) that marks the scale in the number of steps asked for, four by default, and of two equally near takes the finer. Bars and areas include zero; a scatter fits its points. Ticks are written in full under 10,000 and compact once the scale reaches it, one style to a scale.
+A scale runs between round numbers. `scale()` picks the round step (1, 2, 5, and 2.5 only where it is whole) that marks the scale in the number of steps asked for, four by default, and of two equally near takes the finer. A line, an area or a bar whose values are all whole numbers takes no step finer than 1, and a scale of nothing but zeros has one tick, at zero. Bars and areas include zero; a scatter fits its points. Ticks are written in full under 10,000 and compact once the scale reaches it, one style to a scale.
 
 ## Marks
 

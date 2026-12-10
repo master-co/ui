@@ -72,7 +72,9 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
     }
   }
   if (!shown.length || !count) high = 1
-  const axis = whole ? scale(0, 100, 4, 0, 100) : stream ? scale(low, high, 4, low, high) : scale(low, high, config.ticks ?? 4, config.min, config.max)
+  // Counts of things, and amounts kept in whole units, are not marked between whole numbers.
+  const counted = shown.every((series) => [...(series.values ?? []), ...(series.low ?? []), ...(series.high ?? [])].every((number) => !real(number) || Number.isInteger(number)))
+  const axis = whole ? scale(0, 100, 4, 0, 100) : stream ? scale(low, high, 4, low, high) : scale(low, high, config.ticks ?? 4, config.min, config.max, counted)
   const base = clamp(axis.at(clamp(0, axis.start, axis.end)), 0, 1)
   const at = (/** @type {number} */ number) => clamp(axis.at(number), 0, 1)
 

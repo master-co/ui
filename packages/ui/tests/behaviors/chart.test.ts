@@ -25,6 +25,13 @@ test('chartLayout: the scale runs between round numbers, with a tick at each rou
   const large = chartLayout({ type: 'line', labels: ['a', 'b'], series: [{ name: 'Requests', values: [12000, 48000] }] })
   assert.deepEqual(large.ticks.filter(tick => tick.classes.includes('chart-tick-y')).map(tick => tick.text), ['0', '10K', '20K', '30K', '40K', '50K'], 'a scale that reaches 10,000 is written compact')
 
+  const y = (config: Parameters<typeof chartLayout>[0]) => chartLayout(config).ticks.filter(tick => tick.classes.includes('chart-tick-y')).map(tick => tick.text)
+  assert.deepEqual(y({ type: 'bar', labels: ['a', 'b', 'c'], series: [{ name: 'Invoices', values: [0, 2, 1] }] }), ['0', '1', '2'], 'counts are not marked between whole numbers')
+  assert.deepEqual(y({ type: 'line', labels: ['a', 'b', 'c'], series: [{ name: 'Hours', values: [0, 1.5, 1] }] }), ['0', '0.5', '1', '1.5'], 'a value between whole numbers keeps the finer steps')
+  const nothing = chartLayout({ type: 'bar', labels: ['a', 'b', 'c'], series: [{ name: 'Invoices', values: [0, 0, 0] }] })
+  assert.deepEqual(nothing.ticks.filter(tick => tick.classes.includes('chart-tick-y')).map(tick => tick.text), ['0'], 'nothing but zeros is marked at zero alone')
+  assert.deepEqual(nothing.grid.map(line => line.y1), ['100%'], 'the baseline is the one hairline, at the foot of the plot')
+
   const bare = chartLayout({ type: 'bar', labels: week, series: [regions[0]], axis: false })
   assert.equal(bare.gutter, 0, 'with no figures the plot takes the whole width')
   assert.equal(bare.grid.length, 5, 'the hairlines stay')

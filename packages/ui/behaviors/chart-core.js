@@ -235,15 +235,19 @@ function numbers(locale, options) {
 }
 
 /**
- * A scale from a round number to a round number, with a tick at each round step between them.
+ * A scale from a round number to a round number, with a tick at each round step between them. A scale of values
+ * that are all whole numbers, counts of things, is not marked between whole numbers, and a scale of nothing but
+ * zeros is marked at zero alone: a step above it would read as a value the data never had.
  * @param {number} low @param {number} high @param {number} count @param {number} [from] @param {number} [to]
+ * @param {boolean} [counted] Every value is a whole number.
  */
-function scale(low, high, count, from, to) {
+function scale(low, high, count, from, to, counted) {
   if (real(from)) low = from
   if (real(to)) high = to
+  if (low === 0 && high === 0) return { start: 0, end: 1, ticks: [0], at: (/** @type {number} */ value) => value }
   if (!(high > low)) high = low + (Math.abs(low) || 1)
   const steps = Math.max(1, count)
-  const power = 10 ** Math.floor(Math.log10((high - low) / steps))
+  const power = Math.max(counted ? 1 : 0, 10 ** Math.floor(Math.log10((high - low) / steps)))
   // The round step that marks the scale in the number of steps asked for, or the nearest to it: of two as near,
   // the finer. A quarter (25, 250) is a step only where it is a whole number.
   let step = power
