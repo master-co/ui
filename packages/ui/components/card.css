@@ -1,12 +1,13 @@
 /*
  * Card: a raised sheet with a small structure: media, a header, a body and a footer of actions.
  * The card is a size container, so its parts follow the room the card is given, not the viewport: the header's
- * action drops under the words (a button under 24rem, anything under 15rem) and the footer's buttons stack in a narrow card, and a split card sets its
- * media beside its content once it is wide enough. Queries measure the card's content box, inside its padding.
+ * action drops under the words (a button with a label under 24rem, anything under 15rem) while a close stays in
+ * the corner, the footer's buttons stack in a narrow card, and a split card sets its media beside its content
+ * once it is wide enough. Queries measure the card's content box, inside its padding.
  * Media sits 4px inside, and its corner is the card's corner minus that inset.
  * A card that is one destination and also holds other controls marks its title's link card-link: the link's
- * target is stretched over the card, under the description, the body, the action and the footer, so the words
- * stay selectable and every other control stays its own target.
+ * target is stretched over the card, under the description, the body, the action, the close and the footer, so
+ * the words stay selectable and every other control stays its own target.
  * In a browser without :has(), the links keep their targets and focus rings while the cards stay at rest.
  */
 @layer components.ui {
@@ -125,7 +126,7 @@
       transition-timing-function: var(--easing-glide);
 
       /* What stands over the link's target keeps the pointer: words to select, and controls of its own. */
-      .card-description, .card-action, .card-body, .card-footer {
+      .card-description, .card-action, .card-close, .card-body, .card-footer {
         position: relative;
         z-index: 1;
       }
@@ -230,10 +231,13 @@
     outline-offset: -1px;
   }
 
-  /* The title and its description, with an optional action at the end of the first line. */
+  /*
+   * The title and its description, with an optional action at the end of the first line. The words are the
+   * columns the title, the description and the action share; a close stands after them, in a column of its own.
+   */
   .card-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: [words-start] minmax(0, 1fr) auto [words-end];
     gap: .25rem 1rem;
     align-items: start;
   }
@@ -250,7 +254,7 @@
 
   /* The description runs under the title and under an action that stands beside the title, to the header's end. */
   .card-description {
-    grid-column: 1 / -1;
+    grid-column: words;
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-secondary);
@@ -316,12 +320,13 @@
   /*
    * Under 24rem of content a button would leave the description a column of two or three words a line, as on a
    * phone: the button moves under the words it belongs to, as every action does under 15rem, and the description
-   * takes the header's width. A switch is narrow and stays beside the title.
+   * takes the header's width. A switch and a square button (a menu, a close) are narrow and stay beside the title:
+   * a close button under the description, at the start, was no longer found where a close is looked for.
    */
-  .card-header:has(.card-action.btn, .card-action .btn) {
+  .card-header:has(.card-action.btn:not(.btn-square), .card-action .btn:not(.btn-square)) {
     @container card (inline-size < 24rem) {
-      .card-description {
-        grid-column: 1 / -1;
+      .card-title, .card-description {
+        grid-column: words;
       }
 
       .card-action {
@@ -335,6 +340,43 @@
         margin-block: 0;
       }
     }
+  }
+
+  /* Under 15rem every action is below the words, and the title takes the column it left. */
+  .card-header:has(.card-action) {
+    @container card (inline-size < 15rem) {
+      .card-title {
+        grid-column: words;
+      }
+    }
+  }
+
+  /*
+   * A close: a quiet square button that dismisses the card, a tip or a notice the reader can put away. It stands at
+   * the end of the header, after an action, beside the title's first line at every width, since a close is looked
+   * for in the corner; the words never run under it. Its glyph hangs into the padding, as a dialog's close does, so
+   * it lines up with the end of the words below.
+   */
+  .card-header:has(.card-close) {
+    grid-template-columns: [words-start] minmax(0, 1fr) auto [words-end] auto;
+
+    &:not(:has(.card-action)) {
+      grid-template-columns: [words-start] minmax(0, 1fr) [words-end] auto;
+    }
+  }
+
+  .card-close {
+    grid-row: 1;
+    grid-column: -2;
+    align-self: start;
+    justify-self: end;
+  }
+
+  /* As a hanging button does, it may be wider than its column by its hang. */
+  .card-close.btn, .card-close .btn {
+    max-width: calc(100% - var(--btn-hang));
+    margin-block: calc((var(--card-title-size) * 1.4 - var(--btn-height)) / 2);
+    margin-inline-end: var(--btn-hang);
   }
 
   .card-body {
