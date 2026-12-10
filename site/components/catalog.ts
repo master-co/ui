@@ -189,6 +189,7 @@ export const pages = [
   { slug: 'multi-step', name: 'Multi-step task', category: 'Application pages', description: 'A task in a few steps: where you are, the step in hand and the way on and back.' },
   { slug: 'board', name: 'Board', category: 'Application pages', description: 'A kanban across the viewport: the columns scroll across, each list scrolls by itself.' },
   { slug: 'studio', name: 'Studio', category: 'Application pages', description: 'A form beside a live preview of what it edits, in a window or on a phone.' },
+  { slug: 'checkout', name: 'Checkout', category: 'Application pages', description: 'A payment for a plan: the order in sight beside the form, hosted card fields and one button that says the amount.' },
 ] as const
 
 export const blocks = [
