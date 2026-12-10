@@ -97,7 +97,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Window | `window`, `window-flat`, `window-bar`, `window-controls`, `window-title`, `window-address`, `window-end`, `window-body` |
 | Ticket | `ticket`, `ticket-row`, `ticket-body`, `ticket-stub` |
 | Pile | `pile` |
-| Device | `device`, `device-screen` |
+| Device | `device`, `device-screen`, `device-status`, `device-status-end` |
 | Hotspot | `hotspot`, `hotspot-pin` |
 | Divider | `divider`, `divider-vertical`, `divider-label` |
 | Texture | `texture`, `texture-grid`, `texture-stripes`, `texture-crosshatch`, `texture-checker`, `texture-fade` |

@@ -30,11 +30,12 @@ SOFTWARE.
 
 ## Drawings made after other works
 
-Of the 102 icons in use, Master Icons records these 14 as studies or redraws of another library's icon. Their notices are kept here.
+Of the 105 icons in use, Master Icons records these 16 as studies or redraws of another library's icon. Their notices are kept here.
 
 | Icon | Copyright | License | Reference |
 | --- | --- | --- | --- |
 | `arrow-right` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/arrow-right-02.svg) |
+| `battery-full` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/battery-full.svg) |
 | `bell` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/notification-03.svg) |
 | `calendar` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/calendar-03.svg) |
 | `check` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/tick-02.svg) |
@@ -47,6 +48,7 @@ Of the 102 icons in use, Master Icons records these 14 as studies or redraws of 
 | `picture-in-picture` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/picture-in-picture-2.svg) |
 | `rocket` | Copyright (c) 2023 Phosphor Icons | MIT | [source](https://github.com/phosphor-icons/core/blob/2b75f3ad12b420c9504ef05df8d2564a28f8500e/assets/regular/rocket.svg) |
 | `search` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/search-01.svg) |
+| `signal-bars` | Copyright (c) 2020-2026 Paweł Kuna | MIT | [source](https://github.com/tabler/tabler-icons/blob/4581ad20d8d13e24f6c3be75caaea1c4ad6c4b35/icons/outline/antenna-bars-5.svg) |
 | `user` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/user.svg) |
 
 ### hugeicons-MIT.txt
