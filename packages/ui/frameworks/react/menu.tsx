@@ -12,10 +12,12 @@ export interface MenuProps extends Omit<ComponentProps<'div'>, 'children' | 'ref
   trigger?: (attributes: { popoverTarget: string, 'aria-haspopup': 'menu' }) => ReactNode
   /** Instead of a button: the element the menu belongs to. It opens at the pointer on a right click or a long press. */
   context?: RefObject<HTMLElement | null>
+  /** With `context`: a selector for the items of the target the menu opens for, such as its rows. Elsewhere in the target the browser keeps its own menu. */
+  on?: string
 }
 
 /** A menu of actions with the keys of a menu. Name it with `aria-label`. */
-export function Menu({ items, trigger, context, className, id, ...root }: MenuProps) {
+export function Menu({ items, trigger, context, on, className, id, ...root }: MenuProps) {
   const generated = useId()
   const name = id ?? generated
   const element = useRef<HTMLDivElement>(null)
@@ -24,12 +26,13 @@ export function Menu({ items, trigger, context, className, id, ...root }: MenuPr
 
   // The target of a context menu is whatever the ref holds once a render is done: one mounted after the menu, or
   // mounted again, is another element, and the menu opens from it. A ref never changes, so every render looks.
-  const opens = useRef<{ target: HTMLElement, forget: () => void } | null>(null)
+  // Other items to open for attach it again.
+  const opens = useRef<{ target: HTMLElement, on?: string, forget: () => void } | null>(null)
   useEffect(() => {
     const target = context?.current ?? null
-    if (target === (opens.current?.target ?? null)) return
+    if (target === (opens.current?.target ?? null) && on === opens.current?.on) return
     opens.current?.forget()
-    opens.current = target ? { target, forget: contextMenu(target, element.current!) } : null
+    opens.current = target ? { target, on, forget: contextMenu(target, element.current!, { on }) } : null
   })
   useEffect(() => () => {
     opens.current?.forget()

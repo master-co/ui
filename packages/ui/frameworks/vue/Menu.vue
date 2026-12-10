@@ -10,7 +10,7 @@ import { contextMenu, menu } from '@master/ui/behaviors/menu.js'
 
 defineOptions({ inheritAttrs: false })
 
-const { id, context } = defineProps<{
+const { id, context, on } = defineProps<{
   items: MenuItem[]
   id?: string
   /**
@@ -18,6 +18,11 @@ const { id, context } = defineProps<{
    * pointer on a right click or a long press.
    */
   context?: HTMLElement | null
+  /**
+   * With `context`: a selector for the items of the target the menu opens for, such as its rows. Elsewhere in the
+   * target the browser keeps its own menu.
+   */
+  on?: string
 }>()
 defineSlots<{
   /** The button that opens the menu: bind what it is given on a button of your own. */
@@ -33,7 +38,7 @@ watchEffect((onCleanup) => {
   const element = root.value
   if (!element) return
   const detach = menu(element)
-  const forget = context ? contextMenu(context, element) : undefined
+  const forget = context ? contextMenu(context, element, { on }) : undefined
   onCleanup(() => {
     detach()
     forget?.()

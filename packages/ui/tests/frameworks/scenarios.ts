@@ -857,6 +857,21 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => page.one('.sheet').dispatchEvent(new page.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 80 })))
     assert.equal(page.isOpen(opened), true, 'a right click on the target opens it')
     assert.equal(opened.style.getPropertyValue('--menu-x'), '120px')
+    await driver.act(() => opened.hidePopover())
+
+    // Named items: the menu opens for them, and elsewhere in the target the browser keeps its own menu.
+    await driver.act(() => context.set({ on: '.badge' }))
+    const right = (at: Element) => {
+      const event = new page.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 30 })
+      at.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    let kept = false
+    await driver.act(() => { kept = !right(page.one('.sheet')) })
+    assert.equal(kept, true, 'outside the items the browser keeps its menu')
+    assert.equal(page.isOpen(page.one('.menu.menu-context')), false)
+    await driver.act(() => { right(page.one('.sheet .badge')) })
+    assert.equal(page.isOpen(page.one('.menu.menu-context')), true, 'a right click on an item opens it, after the prop changed')
     await driver.act(() => context.unmount())
   },
 

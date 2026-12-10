@@ -9,5 +9,5 @@
 
 <!-- The sheet takes focus so that the keys that open a context menu reach it. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class="sheet" tabindex="0" bind:this={target}>Right-click this sheet</div>
+<div class="sheet" tabindex="0" bind:this={target}>Right-click this sheet or <span class="badge">its badge</span></div>
 <Menu context={target} {...props} />

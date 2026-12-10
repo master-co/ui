@@ -15,6 +15,11 @@
      * pointer on a right click or a long press. Null stands for an element that is not there yet.
      */
     context?: HTMLElement | null
+    /**
+     * With `context`: a selector for the items of the target the menu opens for, such as its rows. Elsewhere in
+     * the target the browser keeps its own menu.
+     */
+    on?: string
   }
 </script>
 
@@ -22,14 +27,14 @@
   import type { Attachment } from 'svelte/attachments'
   import { contextMenu, menu } from '@master/ui/behaviors/menu.js'
 
-  let { items, trigger, context, class: className, id, ...root }: MenuProps = $props()
+  let { items, trigger, context, on, class: className, id, ...root }: MenuProps = $props()
   const generated = $props.id()
   const name = $derived(id ?? generated)
 
-  // Attached again once the element the menu belongs to is there, and when it is another.
+  // Attached again once the element the menu belongs to is there, when it is another, and for other items.
   const attach: Attachment<HTMLDivElement> = (element) => {
     const detach = menu(element)
-    const forget = context ? contextMenu(context, element) : undefined
+    const forget = context ? contextMenu(context, element, { on }) : undefined
     return () => {
       detach()
       forget?.()

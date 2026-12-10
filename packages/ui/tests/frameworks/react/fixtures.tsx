@@ -180,7 +180,7 @@ function ContextMenuExample(props: MenuProps) {
   const target = useRef<HTMLDivElement>(null)
   return (
     <>
-      <div className="sheet" tabIndex={0} ref={target}>Right-click this sheet</div>
+      <div className="sheet" tabIndex={0} ref={target}>Right-click this sheet or <span className="badge">its badge</span></div>
       <Menu context={target} {...props} />
     </>
   )

@@ -8,6 +8,6 @@ const target = useTemplateRef<HTMLDivElement>('target')
 </script>
 
 <template>
-  <div class="sheet" tabindex="0" ref="target">Right-click this sheet</div>
+  <div class="sheet" tabindex="0" ref="target">Right-click this sheet or <span class="badge">its badge</span></div>
   <Menu :items="items" :context="target" v-bind="$attrs" />
 </template>
