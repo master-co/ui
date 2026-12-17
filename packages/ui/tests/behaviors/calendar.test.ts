@@ -1,7 +1,7 @@
 import { test, mock, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { dom } from './dom.ts'
-import { calendar } from '../../behaviors/calendar.js'
+import { calendar, calendarMonth, calendarPeriods, type CalendarFormat } from '../../behaviors/calendar.js'
 
 /**
  * The calendar's behavior writes the month into the grid and moves through it. Every test stands on
@@ -437,6 +437,78 @@ test('calendar: the names follow the locale, which is the lang of the page when 
   assert.equal(german.title(), 'November 2026')
   assert.deepEqual(german.all('.calendar-weekday').map((cell) => cell.textContent), ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'])
   assert.equal(setup({ locale: undefined }, 'lang="not a language"').all('.calendar-weekday').length, 7, 'a lang that is no language falls back to the browser\'s')
+})
+
+/** A product that writes "2026 年 11 月" and "11 月 27 日（週五）" where the locale writes "2026年11月" and "2026年11月27日 星期五". */
+const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+const product: CalendarFormat = {
+  title: (date) => `${date.getFullYear()} 年 ${date.getMonth() + 1} 月`,
+  weekday: (date) => weekdays[date.getDay()],
+  weekdayName: (date) => `週${weekdays[date.getDay()]}`,
+  day: (date) => `${date.getMonth() + 1} 月 ${date.getDate()} 日（週${weekdays[date.getDay()]}）`,
+  month: (date) => `${date.getMonth() + 1} 月`,
+  year: (date) => `${date.getFullYear()} 年`,
+}
+
+test('calendar: format writes the title, the weekday names and a day\'s name in place of the locale\'s', () => {
+  const { title, all, day, click, next, stop } = setup({ locale: 'zh-TW', format: product })
+  assert.equal(title(), '2026 年 11 月')
+  assert.deepEqual(all('.calendar-weekday').map((cell) => cell.textContent), ['一', '二', '三', '四', '五', '六', '日'])
+  assert.deepEqual(all('.calendar-weekday').map((cell) => cell.getAttribute('aria-label')), ['週一', '週二', '週三', '週四', '週五', '週六', '週日'])
+  assert.equal(day(27).getAttribute('aria-label'), '11 月 27 日（週五）')
+  assert.equal(day(27).textContent, '27', 'the number shown stays the locale\'s')
+  assert.equal(stop(), '11 月 11 日（週三）', 'the day in the tab order is named the same way')
+  click(next)
+  assert.equal(title(), '2026 年 12 月', 'a month the buttons turn to is written the same way')
+  assert.equal(day(1).getAttribute('aria-label'), '12 月 1 日（週二）')
+})
+
+test('calendar: a word format leaves out stays the locale\'s, and the default is the locale\'s own', () => {
+  const some = setup({ locale: 'zh-TW', format: { title: product.title } })
+  assert.equal(some.title(), '2026 年 11 月')
+  assert.equal(some.day(27).getAttribute('aria-label'), '2026年11月27日 星期五')
+  assert.deepEqual(some.all('.calendar-weekday').map((cell) => [cell.textContent, cell.getAttribute('aria-label')])[0], ['週一', '星期一'])
+  const none = setup({ locale: 'zh-TW' })
+  assert.equal(none.title(), '2026年11月')
+  assert.equal(none.day(27).getAttribute('aria-label'), '2026年11月27日 星期五')
+  assert.equal(setup({ format: {} }).title(), 'November 2026')
+})
+
+test('calendar: format writes the months and the years the title jumps to', () => {
+  const { click, one, all, title } = setup({ value: '2026-11-13', locale: 'zh-TW', format: product }, '', jumping)
+  const jump = one<HTMLButtonElement>('.calendar-title-button')
+  click(jump)
+  assert.equal(title(), '2026 年')
+  const months = all<HTMLButtonElement>('.calendar-period')
+  assert.deepEqual(months.slice(0, 3).map((cell) => cell.textContent), ['1 月', '2 月', '3 月'])
+  assert.deepEqual([months[10].value, months[10].getAttribute('aria-label')], ['2026-11', '2026 年 11 月'], 'a month\'s full name is the title\'s')
+  click(jump)
+  assert.equal(title(), '2020 年 – 2029 年', 'a decade is its first and its last year')
+  assert.deepEqual(all<HTMLButtonElement>('.calendar-period').slice(0, 2).map((cell) => [cell.textContent, cell.getAttribute('aria-label')]), [['2019 年', '2019 年'], ['2020 年', '2020 年']])
+  click(all<HTMLButtonElement>('.calendar-period')[7])
+  click(all<HTMLButtonElement>('.calendar-period')[10])
+  assert.equal(title(), '2026 年 11 月', 'back in the days the title is the month\'s again')
+})
+
+test('calendarMonth and calendarPeriods: format writes the data a renderer draws from, and cannot move a day', () => {
+  const month = calendarMonth('2026-11', { locale: 'zh-TW', weekStart: 1, format: product })
+  assert.equal(month.title, '2026 年 11 月')
+  assert.deepEqual(month.weekdays[4], { name: '週五', short: '五' })
+  assert.deepEqual(month.weeks.flat().find((day) => day.date === '2026-11-27'), { date: '2026-11-27', text: '27', label: '11 月 27 日（週五）', outside: false, selected: false, tab: false, range: '' })
+  assert.equal(calendarMonth('2026-11', { locale: 'zh-TW', format: product, offset: 2 }).title, '2027 年 1 月', 'the months after it are written the same way')
+  assert.equal(calendarMonth('2026-11', { locale: 'en-US' }).title, 'November 2026')
+  const months = calendarPeriods('2026-11', { locale: 'zh-TW', format: product })
+  assert.equal(months.title, '2026 年')
+  assert.deepEqual(months.rows[3][1], { value: '2026-11', text: '11 月', label: '2026 年 11 月', outside: false })
+  const years = calendarPeriods('2026-11', { view: 'years', locale: 'zh-TW', format: product })
+  assert.equal(years.title, '2020 年 – 2029 年')
+  assert.deepEqual(years.rows[0][0], { value: '2019', text: '2019 年', label: '2019 年', outside: true })
+  // A formatter is handed a day of its own: one that changes it, or returns no string, changes no other word.
+  const careless = calendarMonth('2026-11', { locale: 'en-US', weekStart: 1, format: { title: (date) => { date.setFullYear(1999); return 'Now' }, weekday: (date) => date.getDay() as unknown as string } })
+  assert.equal(careless.title, 'Now')
+  assert.equal(careless.month, '2026-11')
+  assert.deepEqual(careless.weekdays.map((weekday) => weekday.short), ['1', '2', '3', '4', '5', '6', '0'])
+  assert.equal(careless.weeks[0][6].label, 'Sunday, November 1, 2026')
 })
 
 test('calendar: a value that is no date is ignored', () => {

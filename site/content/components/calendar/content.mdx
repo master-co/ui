@@ -290,6 +290,7 @@ root.addEventListener('change', (event) => console.log(event.detail.value))
 | `labels` | The names of the month buttons in the months and the years: `previousYear`, `nextYear`, `previousDecade`, `nextDecade`. English by default |
 | `weekStart` | The day in the first column, 0 for Sunday to 6 for Saturday. By default the locale's own, and Monday where the browser cannot say |
 | `locale` | A BCP 47 tag for the names of months and days. By default the `lang` the calendar stands in |
+| `format` | Functions that write the title, the weekday names and a day's full name in place of the locale's own. See [words of your own](#format) |
 | `disabled` | A function that takes a `Date` and says whether that day cannot be chosen |
 | `draw` | A function that writes the grids instead of the script. It is called with the month to show, as `YYYY-MM`, and the view: `days`, `months` or `years`. In the days it writes that month and, in the next grids, the months after it; `calendarMonth(month, { offset })` gives each. In the months or the years it writes the cells `calendarPeriods(month, { view })` gives. See [a grid of your own](/guide/behaviors#a-grid-of-your-own) |
 
@@ -297,6 +298,37 @@ root.addEventListener('change', (event) => console.log(event.detail.value))
 - **The events.** Choosing a day dispatches a bubbling `input`, then `change`, from the root, each with `detail.value`: the day as `YYYY-MM-DD`, `[start, end]` once both ends of a range are chosen, or the sorted list of days with `multiple`. The first end of a range dispatches `input` alone, with `[start, null]`: the value has moved, but it is not complete until the second end. A jump to the months or the years dispatches nothing.
 - **The value.** It lives in the script, not in the markup. Read it from the returned function's `value`: `picker.value`. In a range the end is `null` until it is chosen; with `multiple` nothing chosen is `[]`. Set it to choose from outside: `picker.value = '2026-11-20'` shows the month of the new day and dispatches nothing.
 - **Days.** They are local and Gregorian.
+
+## Words of your own \{#format\}
+
+The words are the locale's: `November 2026` over the grid, `Fri` over a column, `Friday, November 27, 2026` as a day's name. A product that writes dates another way everywhere else, with a space the locale leaves out or a shorter name for the day, gives `format`: a function for each of the words it writes itself. Each takes a `Date`, local and at noon, and returns the words. One left out keeps what the locale writes, and with no `format` nothing changes.
+
+```js name=app.js
+import { calendar } from '@master/ui/behaviors/calendar.js'
+
+const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+
+calendar(document.querySelector('.calendar'), {
+  locale: 'zh-TW',
+  format: {
+    // 2026 年 11 月, where the locale writes 2026年11月
+    title: (date) => date.getFullYear() + ' 年 ' + (date.getMonth() + 1) + ' 月',
+    // 11 月 27 日（週五）, where the locale writes 2026年11月27日 星期五
+    day: (date) => (date.getMonth() + 1) + ' 月 ' + date.getDate() + ' 日（週' + weekdays[date.getDay()] + '）'
+  }
+})
+```
+
+| Function | Writes | By default, in `en-US` |
+| --- | --- | --- |
+| `title` | The month and its year: the title over a month, and a month's full name in the months of a year | `November 2026` |
+| `weekday` | A column's heading, as it is shown | `Fri` |
+| `weekdayName` | The heading's full name, its `aria-label` | `Friday` |
+| `day` | A day's full name, its `aria-label` | `Friday, November 27, 2026` |
+| `month` | A month in the months of a year, given its first day | `Nov` |
+| `year` | A year, given its first day: the title over the months, and a year in the years of a decade, whose title is then the first and the last year with a dash between | `2026` |
+
+The number in a day's cell stays the locale's. `calendarMonth()` and `calendarPeriods()` take the same `format`, so a grid a template or a framework writes says the same words. Keep a day's name whole: it is what a screen reader says for the day, and a number alone would not say which month it is in.
 
 ## Structure \{#structure\}
 
@@ -325,7 +357,7 @@ The behavior gives the grid the keys of a date grid. A move past the edge of the
 
 ## React, Svelte and Vue \{#frameworks\}
 
-The `calendar` component draws the month from the same data as the behavior, so it is in the first HTML, and passes the chosen day in and out. With `range` the value comes out twice: as `[start, null]` when the first end is chosen, and as `[start, end]` when the second is. It takes `range` and `multiple`, `months` for several months side by side, and has the title button when it shows one month; `jumpLabel` is the button's description and `labels` the names of the month buttons in the months and the years. Copy it into the project with `npx master-ui add calendar`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
+The `calendar` component draws the month from the same data as the behavior, so it is in the first HTML, and passes the chosen day in and out. With `range` the value comes out twice: as `[start, null]` when the first end is chosen, and as `[start, end]` when the second is. It takes `range` and `multiple`, `months` for several months side by side, and has the title button when it shows one month; `jumpLabel` is the button's description and `labels` the names of the month buttons in the months and the years. `format` writes [words of your own](#format), in the first HTML too. Copy it into the project with `npx master-ui add calendar`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
 
 <FrameworkSource name="calendar" />
 

@@ -33,8 +33,14 @@
  * `calendarPeriods()` the months of a year or the years of a decade. Each day is a button whose `value` is its
  * date, which is how the script knows the days it did not write.
  *
+ * The words are the locale's: the name of the month, the names of the weekdays, a day's full name. A product
+ * that writes dates its own way gives `format`, a function for each of the words it writes itself; the others
+ * stay the locale's. `calendarMonth()` and `calendarPeriods()` take the same `format`.
+ *
  * Days are local and Gregorian, kept at noon so that no daylight-saving change moves one to the day before.
  */
+import { pressed } from './internal.js'
+
 
 /** @typedef {'days' | 'months' | 'years'} CalendarView What the grid shows: the days of a month, the months of a year, or the years of a decade. */
 
@@ -48,6 +54,20 @@
  */
 
 /**
+ * @typedef {object} CalendarFormat How the calendar writes its words, for a product that writes dates its own
+ * way. Each function takes a day, local and at noon, and returns the words for it; one left out keeps what the
+ * locale writes.
+ * @property {(date: Date) => string} [title] The month and its year: the title over a month, and a month's full
+ *   name in the months of a year. `November 2026` as the locale writes it by default.
+ * @property {(date: Date) => string} [weekday] A column's heading, as it is shown. `Fri` by default.
+ * @property {(date: Date) => string} [weekdayName] A column heading's full name, for assistive technology. `Friday` by default.
+ * @property {(date: Date) => string} [day] A day's full name, for assistive technology. `Friday, November 27, 2026` by default.
+ * @property {(date: Date) => string} [month] A month as it is shown in the months of a year, given its first day. `Nov` by default.
+ * @property {(date: Date) => string} [year] A year, given its first day: the title over the months of a year, and
+ *   a year in the years of a decade, whose title is then its first and its last year with a dash between. `2026` by default.
+ */
+
+/**
  * @typedef {object} CalendarOptions
  * @property {string | string[]} [value] The chosen day as `YYYY-MM-DD`, the two ends of a range, or the days chosen with `multiple`.
  * @property {string} [month] The month to show first, as `YYYY-MM`. The month of the value, or of today, by default.
@@ -57,6 +77,7 @@
  * @property {boolean} [multiple] Choose any number of separate days; each click turns one on or off. `range` wins over it.
  * @property {number} [weekStart] The day in the first column, 0 for Sunday to 6 for Saturday. The locale's own by default, and Monday where the browser cannot say.
  * @property {string} [locale] A BCP 47 tag for the names of months and days. The `lang` the calendar stands in by default.
+ * @property {CalendarFormat} [format] Functions that write the title, the weekday names and a day's full name in place of the locale's own.
  * @property {(date: Date) => boolean} [disabled] Says whether a day cannot be chosen.
  * @property {CalendarLabels} [labels] The names of the month buttons while the grid shows months or years.
  * @property {(month: string, view: CalendarView) => void} [draw] Takes over writing the grids: called with the
@@ -68,7 +89,7 @@
 /**
  * @typedef {object} CalendarMonth A month as data, for a renderer that writes the grid itself.
  * @property {string} month The month, as `YYYY-MM`.
- * @property {string} title The month and the year, as the locale writes them.
+ * @property {string} title The month and the year, as the locale writes them, or as `format.title` does.
  * @property {{ name: string, short: string }[]} weekdays The seven column headings, from the first day of the week.
  * @property {{ date: string, text: string, label: string, outside: boolean, selected: boolean, tab: boolean, range: string }[][]} weeks
  *   The weeks that hold a day of the month. `date` is `YYYY-MM-DD`, `text` the number shown, `label` the full
@@ -189,6 +210,14 @@ function canonical(tag) {
 }
 
 /**
+ * How a word is written: by the function the page gives for it, which is handed a day of its own to keep, or by
+ * the locale.
+ * @param {((date: Date) => string) | undefined} own @param {Intl.DateTimeFormat} fallback
+ * @returns {(date: Date) => string}
+ */
+const written = (own, fallback) => (typeof own === 'function' ? (date) => String(own(new Date(date))) : (date) => fallback.format(date))
+
+/**
  * What is chosen, from a value as it is given: the valid days, sorted; one for a day, two for a range, and
  * each once for `multiple`.
  * @param {unknown} value @param {boolean} [range] @param {boolean} [multiple]
@@ -204,9 +233,10 @@ function chosen(value, range, multiple) {
  * with the `draw` option, reads the same.
  * @param {string} [of] The month as `YYYY-MM`, or any day of it as `YYYY-MM-DD`. The month of the first day of
  *   `value`, or this month, by default.
- * @param {{ weekStart?: number, locale?: string, value?: string | (string | null)[] | null, range?: boolean, multiple?: boolean, offset?: number }} [options]
+ * @param {{ weekStart?: number, locale?: string, format?: CalendarFormat, value?: string | (string | null)[] | null, range?: boolean, multiple?: boolean, offset?: number }} [options]
  *   `weekStart`: the day in the first column, 0 for Sunday to 6 for Saturday; the locale's own by default.
- *   `locale`: a BCP 47 tag for the names. `value`, `range` and `multiple`: what is chosen, as the behavior
+ *   `locale`: a BCP 47 tag for the names. `format`: functions that write the title, the weekday names and a
+ *   day's full name in place of the locale's own. `value`, `range` and `multiple`: what is chosen, as the behavior
  *   takes them, to have its days marked in the data. The behavior marks the days itself once it attaches.
  *   `offset`: months to go on from `of`, 1 for the month after it, for the next grids of several months.
  * @returns {CalendarMonth}
@@ -215,10 +245,11 @@ export function calendarMonth(of, options = {}) {
   const locale = canonical(options.locale)
   /** @param {Intl.DateTimeFormatOptions} parts */
   const format = (parts) => new Intl.DateTimeFormat(locale, { calendar: 'gregory', ...parts })
-  const monthName = format({ month: 'long', year: 'numeric' })
-  const dayName = format({ dateStyle: 'full' })
-  const weekdayName = format({ weekday: 'long' })
-  const weekdayShort = format({ weekday: 'short' })
+  const words = options.format ?? {}
+  const monthName = written(words.title, format({ month: 'long', year: 'numeric' }))
+  const dayName = written(words.day, format({ dateStyle: 'full' }))
+  const weekdayName = written(words.weekdayName, format({ weekday: 'long' }))
+  const weekdayShort = written(words.weekday, format({ weekday: 'short' }))
   const dayNumber = new Intl.NumberFormat(locale, { useGrouping: false })
   const weekStart = Number.isInteger(options.weekStart)
     ? ((/** @type {number} */ (options.weekStart) % 7) + 7) % 7
@@ -247,7 +278,7 @@ export function calendarMonth(of, options = {}) {
       return {
         date: key,
         text: dayNumber.format(date.getDate()),
-        label: dayName.format(date),
+        label: dayName(date),
         outside,
         selected,
         tab: key === start && !outside,
@@ -259,8 +290,8 @@ export function calendarMonth(of, options = {}) {
   }
   return {
     month: iso(from).slice(0, 7),
-    title: monthName.format(from),
-    weekdays: week.map((index) => ({ name: weekdayName.format(shift(corner, index)), short: weekdayShort.format(shift(corner, index)) })),
+    title: monthName(from),
+    weekdays: week.map((index) => ({ name: weekdayName(shift(corner, index)), short: weekdayShort(shift(corner, index)) })),
     weeks
   }
 }
@@ -270,16 +301,19 @@ export function calendarMonth(of, options = {}) {
  * The behavior writes its grid from this; a renderer that writes the grid itself, with the `draw` option,
  * reads the same.
  * @param {string} [of] A month as `YYYY-MM`, a day as `YYYY-MM-DD` or a year as `YYYY`. This month by default.
- * @param {{ view?: 'months' | 'years', locale?: string }} [options] `view`: `months`, the default, for the
+ * @param {{ view?: 'months' | 'years', locale?: string, format?: CalendarFormat }} [options] `view`: `months`, the default, for the
  *   twelve months of the year, or `years` for the decade, with the year before and the year after it.
- *   `locale`: a BCP 47 tag for the names.
+ *   `locale`: a BCP 47 tag for the names. `format`: functions that write a month, its full name and a year in
+ *   place of the locale's own.
  * @returns {CalendarPeriods}
  */
 export function calendarPeriods(of, options = {}) {
   const locale = canonical(options.locale)
   /** @param {Intl.DateTimeFormatOptions} parts */
   const format = (parts) => new Intl.DateTimeFormat(locale, { calendar: 'gregory', ...parts })
-  const yearName = format({ year: 'numeric' })
+  const words = options.format ?? {}
+  const years = format({ year: 'numeric' })
+  const yearName = written(words.year, years)
   const day = parse(of) ?? parse(`${of}-01`) ?? parse(`${of}-01-01`) ?? today()
   const year = day.getFullYear()
   const cells = []
@@ -287,18 +321,19 @@ export function calendarPeriods(of, options = {}) {
   if (options.view === 'years') {
     const first = decade(year)
     const [from, to] = [noon(first, 0, 1), noon(first + 9, 0, 1)]
-    title = typeof yearName.formatRange === 'function' ? yearName.formatRange(from, to) : `${yearName.format(from)} – ${yearName.format(to)}`
+    // The locale joins the two years its own way; a year the page writes is joined with a dash.
+    title = typeof years.formatRange === 'function' && !words.year ? years.formatRange(from, to) : `${yearName(from)} – ${yearName(to)}`
     for (let each = first - 1; each <= first + 10; each++) {
-      const text = yearName.format(noon(each, 0, 1))
+      const text = yearName(noon(each, 0, 1))
       cells.push({ value: pad(each, 4), text, label: text, outside: each < first || each > first + 9 })
     }
   } else {
-    const monthShort = format({ month: 'short' })
-    const monthName = format({ month: 'long', year: 'numeric' })
-    title = yearName.format(day)
+    const monthShort = written(words.month, format({ month: 'short' }))
+    const monthName = written(words.title, format({ month: 'long', year: 'numeric' }))
+    title = yearName(noon(year, 0, 1))
     for (let month = 0; month < 12; month++) {
       const date = noon(year, month, 1)
-      cells.push({ value: iso(date).slice(0, 7), text: monthShort.format(date), label: monthName.format(date), outside: false })
+      cells.push({ value: iso(date).slice(0, 7), text: monthShort(date), label: monthName(date), outside: false })
     }
   }
   const rows = []
@@ -353,6 +388,10 @@ export function calendar(root, options = {}) {
   const grids = () => /** @type {HTMLElement[]} */ ([...root.querySelectorAll('.calendar-grid')])
   if (!grids().length) return detach
   const document = root.ownerDocument
+  // Listen for how the reader acts from now on, so the first focus this moves already knows whether it was a press.
+  pressed(document)
+  /** After a press a day takes the focus without the keyboard's ring, which Safari would draw on it after a tap. */
+  const quiet = () => /** @type {FocusOptions} */ (pressed(document) ? { focusVisible: false } : {})
   /** The title over a grid: the one in its `calendar-month`, or the calendar's. @param {HTMLElement} grid */
   const titleOf = (grid) => (grid.closest('.calendar-month') ?? root).querySelector('.calendar-title')
   /** The button in the title that jumps to the months and the years; a calendar of one month has it. */
@@ -473,7 +512,7 @@ export function calendar(root, options = {}) {
   function build() {
     if (view !== 'days') {
       const grid = grids()[0]
-      const periods = calendarPeriods(iso(focused), { view, locale })
+      const periods = calendarPeriods(iso(focused), { view, locale, format: options.format })
       grid.replaceChildren(...periods.rows.map((row) => make('div', { class: 'calendar-week', role: 'row' }, ...row.map((cell) =>
         make('button', {
           type: 'button',
@@ -487,7 +526,7 @@ export function calendar(root, options = {}) {
       return
     }
     grids().forEach((grid, offset) => {
-      const month = calendarMonth(iso(anchor), { weekStart, locale, offset })
+      const month = calendarMonth(iso(anchor), { weekStart, locale, format: options.format, offset })
       grid.replaceChildren(
         make('div', { class: 'calendar-week', role: 'row' }, ...month.weekdays.map((weekday) =>
           make('span', { class: 'calendar-weekday', role: 'columnheader', 'aria-label': weekday.name }, weekday.short))),
@@ -514,7 +553,7 @@ export function calendar(root, options = {}) {
    */
   function limit(button, reached) {
     if (!button) return
-    if (reached && document.activeElement === button) cells.get(stop())?.focus()
+    if (reached && document.activeElement === button) cells.get(stop())?.focus(quiet())
     button.disabled = reached
   }
 
@@ -593,7 +632,7 @@ export function calendar(root, options = {}) {
       collect()
     }
     paint()
-    if (follow) cells.get(stop())?.focus()
+    if (follow) cells.get(stop())?.focus(quiet())
     follow = false
   }
 

@@ -5,12 +5,12 @@ export type CalendarValue = string | [string, string | null] | string[] | null
 
 <script setup lang="ts">
 import { computed, shallowRef, useId, useTemplateRef } from 'vue'
-import { calendar, calendarMonth, calendarPeriods, type CalendarLabels, type CalendarView } from '@master/ui/behaviors/calendar.js'
+import { calendar, calendarMonth, calendarPeriods, type CalendarFormat, type CalendarLabels, type CalendarView } from '@master/ui/behaviors/calendar.js'
 import { useBehavior } from './use-behavior'
 
 defineOptions({ inheritAttrs: false })
 
-const { range, multiple, months = 1, min, max, month, weekStart, locale, disabled, previousLabel = 'Previous month', nextLabel = 'Next month', jumpLabel = 'Choose a month or a year', labels } = defineProps<{
+const { range, multiple, months = 1, min, max, month, weekStart, locale, format, disabled, previousLabel = 'Previous month', nextLabel = 'Next month', jumpLabel = 'Choose a month or a year', labels } = defineProps<{
   /** Choose two days and every day between them. */
   range?: boolean
   /** Choose any number of separate days; the value is their list. `range` wins over it. */
@@ -26,6 +26,8 @@ const { range, multiple, months = 1, min, max, month, weekStart, locale, disable
   weekStart?: number
   /** A BCP 47 tag for the names. Give it when the calendar is rendered on a server, so both sides agree. */
   locale?: string
+  /** Functions that write the title, the weekday names, a day's full name, and a month and a year in the jump, in place of the locale's own. Each takes a day and returns the words; one left out keeps the locale's. */
+  format?: CalendarFormat
   /** Says whether a day cannot be chosen. */
   disabled?: (date: Date) => boolean
   previousLabel?: string
@@ -49,8 +51,8 @@ const shown = shallowRef(calendarMonth(month, { value: first }).month)
 const view = shallowRef<CalendarView>('days')
 const count = computed(() => Math.max(1, Math.floor(months)))
 // The first value's days are marked in the first render; after that the behavior marks what is chosen.
-const grids = computed(() => Array.from({ length: count.value }, (_, offset) => calendarMonth(shown.value, { weekStart, locale, value: first, range, multiple, offset })))
-const periods = computed(() => (view.value === 'days' ? null : calendarPeriods(shown.value, { view: view.value, locale })))
+const grids = computed(() => Array.from({ length: count.value }, (_, offset) => calendarMonth(shown.value, { weekStart, locale, format, value: first, range, multiple, offset })))
+const periods = computed(() => (view.value === 'days' ? null : calendarPeriods(shown.value, { view: view.value, locale, format })))
 const several = computed(() => range || multiple || undefined)
 const root = useTemplateRef<HTMLDivElement>('root')
 useBehavior(root, calendar, () => ({

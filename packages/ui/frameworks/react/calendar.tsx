@@ -1,6 +1,6 @@
 'use client'
 import { Fragment, useId, useMemo, useState, type ComponentProps } from 'react'
-import { calendar, calendarMonth, calendarPeriods, type CalendarLabels, type CalendarView } from '@master/ui/behaviors/calendar.js'
+import { calendar, calendarMonth, calendarPeriods, type CalendarFormat, type CalendarLabels, type CalendarView } from '@master/ui/behaviors/calendar.js'
 import { useBehavior } from './use-behavior'
 
 /** A day as `YYYY-MM-DD`; in a range, its two ends, the second null until it is chosen; with `multiple`, the days chosen, sorted. */
@@ -25,6 +25,8 @@ export interface CalendarProps extends Omit<ComponentProps<'div'>, 'defaultValue
   weekStart?: number
   /** A BCP 47 tag for the names. Give it when the calendar is rendered on a server, so both sides agree. */
   locale?: string
+  /** Functions that write the title, the weekday names, a day's full name, and a month and a year in the jump, in place of the locale's own. Each takes a day and returns the words; one left out keeps the locale's. */
+  format?: CalendarFormat
   /** Says whether a day cannot be chosen. */
   disabled?: (date: Date) => boolean
   previousLabel?: string
@@ -40,15 +42,15 @@ export interface CalendarProps extends Omit<ComponentProps<'div'>, 'defaultValue
  * the behavior marks today, the chosen days and the day in the tab order, and asks for other months, or for
  * the months of a year or the years of a decade when the title jumps.
  */
-export function Calendar({ value, defaultValue, onValueChange, range, multiple, months = 1, min, max, month, weekStart, locale, disabled, previousLabel = 'Previous month', nextLabel = 'Next month', jumpLabel = 'Choose a month or a year', labels, className, ...root }: CalendarProps) {
+export function Calendar({ value, defaultValue, onValueChange, range, multiple, months = 1, min, max, month, weekStart, locale, format, disabled, previousLabel = 'Previous month', nextLabel = 'Next month', jumpLabel = 'Choose a month or a year', labels, className, ...root }: CalendarProps) {
   const id = useId()
   const [first] = useState(value ?? defaultValue)
   const [shown, setShown] = useState(() => calendarMonth(month, { value: first }).month)
   const [view, setView] = useState<CalendarView>('days')
   const count = Math.max(1, Math.floor(months))
   // The first value's days are marked in the first render; after that the behavior marks what is chosen.
-  const grids = useMemo(() => Array.from({ length: count }, (_, offset) => calendarMonth(shown, { weekStart, locale, value: first, range, multiple, offset })), [count, shown, weekStart, locale, first, range, multiple])
-  const periods = view === 'days' ? null : calendarPeriods(shown, { view, locale })
+  const grids = useMemo(() => Array.from({ length: count }, (_, offset) => calendarMonth(shown, { weekStart, locale, format, value: first, range, multiple, offset })), [count, shown, weekStart, locale, format, first, range, multiple])
+  const periods = view === 'days' ? null : calendarPeriods(shown, { view, locale, format })
   const ref = useBehavior(calendar, {
     value: (first ?? undefined) as string | string[] | undefined,
     range,

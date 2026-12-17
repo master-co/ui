@@ -294,6 +294,7 @@ root.addEventListener('change', (event) => console.log(event.detail.value))
 | `labels` | 月と年の一覧で使う月切り替えボタンの名前：`previousYear`、`nextYear`、`previousDecade`、`nextDecade`。既定は英語 |
 | `weekStart` | 最初の列の曜日。日曜の 0 から土曜の 6 まで。既定はロケールの週の開始曜日で、ブラウザーから取得できない場合は月曜 |
 | `locale` | 月名と曜日名に使う BCP 47 言語タグ。既定はカレンダーに適用される `lang` 属性の値 |
+| `format` | タイトル、曜日名、日付の完全な名前を、ロケールの表記に代えて書き出す関数。[独自の文言](#format) を参照してください。 |
 | `disabled` | `Date` を受け取り、その日付が選択不可かどうかを返す関数 |
 | `draw` | スクリプトに代わってグリッドを生成する関数。表示する月が `YYYY-MM` 形式で、表示の種類が `days`、`months`、`years` のいずれかで渡されます。日付の表示では、その月と、続くグリッドにはその後の月を書き込みます。各月は `calendarMonth(month, { offset })` で取得できます。月や年の表示では、`calendarPeriods(month, { view })` が返すセルを書き込みます。[独自のグリッド](/guide/behaviors#a-grid-of-your-own) を参照してください。 |
 
@@ -301,6 +302,37 @@ root.addEventListener('change', (event) => console.log(event.detail.value))
 - **イベント。** 日付を選択すると、ルートからバブリングする `input` と `change` がこの順に発行されます。どちらのイベントでも、`detail.value` には、単一選択なら `YYYY-MM-DD` 形式の日付、期間選択なら両端を選び終えた時点で `[start, end]`、`multiple` なら日付順に並べたリストが入ります。期間の 1 つ目の端を選んだときは `input` だけが発行され、値は `[start, null]` になります。値は変わっていますが、2 つ目の端を選ぶまで期間は完成しません。月や年の表示への移動ではイベントは発行されません。
 - **値。** 値の保持先はスクリプト内です。返された関数の `value` から、`picker.value` のように読み取ります。期間の終了日は、選択されるまで `null` です。`multiple` で何も選択されていない場合は `[]` です。外部から選択を変更するには値を設定します。`picker.value = '2026-11-20'` は新しく選んだ日付が属する月を表示し、イベントは発行しません。
 - **日付。** ローカルのタイムゾーンとグレゴリオ暦に従います。
+
+## 独自の文言 \{#format\}
+
+文言はロケールの表記に従います。グリッドの上には `November 2026`、列の上には `Fri`、日付の名前には `Friday, November 27, 2026` が書き出されます。ロケールが入れない空白を入れたり、曜日を短い名前にしたりと、ほかの場所では日付を別の書き方で表している製品では、`format` を指定します。自分で書き出したい文言ごとに、関数を 1 つ渡します。各関数は、ローカル時刻の正午を指す `Date` を受け取り、文言を返します。省略した関数についてはロケールの表記がそのまま使われ、`format` を指定しなければ何も変わりません。
+
+```js name=app.js
+import { calendar } from '@master/ui/behaviors/calendar.js'
+
+const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+
+calendar(document.querySelector('.calendar'), {
+  locale: 'zh-TW',
+  format: {
+    // 2026 年 11 月, where the locale writes 2026年11月
+    title: (date) => date.getFullYear() + ' 年 ' + (date.getMonth() + 1) + ' 月',
+    // 11 月 27 日（週五）, where the locale writes 2026年11月27日 星期五
+    day: (date) => (date.getMonth() + 1) + ' 月 ' + date.getDate() + ' 日（週' + weekdays[date.getDay()] + '）'
+  }
+})
+```
+
+| 関数 | 書き出す内容 | `en-US` での既定 |
+| --- | --- | --- |
+| `title` | 月とその年。1 か月の上に表示するタイトルと、1 年の月の一覧で使う月の完全な名前 | `November 2026` |
+| `weekday` | 列の見出し。表示される文字 | `Fri` |
+| `weekdayName` | 列の見出しの完全な名前。見出しの `aria-label` | `Friday` |
+| `day` | 日付の完全な名前。日付の `aria-label` | `Friday, November 27, 2026` |
+| `month` | 1 年の月の一覧に表示する月。その月の最初の日を受け取ります | `Nov` |
+| `year` | 年。その年の最初の日を受け取ります。月の一覧の上に表示するタイトルと、10 年間の年の一覧に表示する年に使われます。年の一覧のタイトルは、最初の年と最後の年をダッシュでつないだものになります | `2026` |
+
+日付のセルに表示する数字は、ロケールの表記のままです。`calendarMonth()` と `calendarPeriods()` も同じ `format` を受け取るため、テンプレートやフレームワークが書き出すグリッドでも同じ文言になります。日付の名前は省略せずに書いてください。スクリーンリーダーがその日について読み上げるのはこの名前で、数字だけではどの月の日付なのかが伝わりません。
 
 ## 構造 \{#structure\}
 
@@ -329,7 +361,7 @@ root.addEventListener('change', (event) => console.log(event.detail.value))
 
 ## React、Svelte、Vue \{#frameworks\}
 
-`calendar` コンポーネントは、ビヘイビアと同じデータから月の表示を生成するため、最初の HTML にカレンダーが含まれます。選択日は外部から受け取り、選択の変更を外部に通知します。`range` では値が 2 回通知されます。1 つ目の端を選んだときは `[start, null]`、2 つ目の端を選んだときは `[start, end]` です。`range` と `multiple` を受け取り、`months` で複数の月を横に並べます。1 か月を表示するときはタイトルボタンを持ちます。`jumpLabel` はボタンの説明、`labels` は月と年の一覧で使う月切り替えボタンの名前です。`npx master-ui add calendar` でプロジェクトにコピーできます。構成と使い方は [React、Svelte、Vue](/guide/frameworks) を参照してください。
+`calendar` コンポーネントは、ビヘイビアと同じデータから月の表示を生成するため、最初の HTML にカレンダーが含まれます。選択日は外部から受け取り、選択の変更を外部に通知します。`range` では値が 2 回通知されます。1 つ目の端を選んだときは `[start, null]`、2 つ目の端を選んだときは `[start, end]` です。`range` と `multiple` を受け取り、`months` で複数の月を横に並べます。1 か月を表示するときはタイトルボタンを持ちます。`jumpLabel` はボタンの説明、`labels` は月と年の一覧で使う月切り替えボタンの名前です。`format` は[独自の文言](#format)を書き出し、最初の HTML にも反映されます。`npx master-ui add calendar` でプロジェクトにコピーできます。構成と使い方は [React、Svelte、Vue](/guide/frameworks) を参照してください。
 
 <FrameworkSource name="calendar" />
 

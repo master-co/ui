@@ -295,6 +295,7 @@ root.addEventListener('change', (event) => console.log(event.detail.value))
 | `labels` | 月份视图和年份视图中月份切换按钮的名称：`previousYear`、`nextYear`、`previousDecade`、`nextDecade`。默认为英文 |
 | `weekStart` | 第一列对应的星期几，0 表示星期日，6 表示星期六。默认遵循区域设置，浏览器无法确定时使用星期一 |
 | `locale` | 用于显示月份和星期名称的 BCP 47 标签。默认取日历所在范围的 `lang` |
+| `format` | 一组函数，代替区域设置自身的写法，输出标题、星期名称和日期的完整名称。参见[自定义文字](#format) |
 | `disabled` | 接收 `Date` 并判断该日期是否不可选的函数 |
 | `draw` | 代替脚本生成各网格的函数。调用时传入以 `YYYY-MM` 表示的要显示的月份，以及视图：`days`、`months` 或 `years`。在日期视图中，它写入该月份，并在后续网格中写入之后的各月，每个月份由 `calendarMonth(month, { offset })` 提供。在月份或年份视图中，它写入 `calendarPeriods(month, { view })` 提供的单元格。参见[自定义网格](/guide/behaviors#a-grid-of-your-own) |
 
@@ -302,6 +303,37 @@ root.addEventListener('change', (event) => console.log(event.detail.value))
 - **事件。** 选择日期时，根元素会先派发 `input`，再派发 `change`。两个事件都会冒泡，并通过 `detail.value` 携带所选值。单个日期以 `YYYY-MM-DD` 表示，选定范围的两端后以 `[start, end]` 表示，启用 `multiple` 时则为排序后的日期列表。选定范围的第一端时只派发 `input`，值为 `[start, null]`：值已经改变，但要等选定第二端后才算完整。跳转到月份或年份视图时不会派发事件。
 - **值。** 值保存在脚本中，不写入标记。通过返回函数的 `value` 读取，例如 `picker.value`。选择范围时，终点选定前为 `null`；启用 `multiple` 时，未选任何日期则为 `[]`。也可以从外部设置这个值来选择日期。`picker.value = '2026-11-20'` 会显示新日期所在的月份，且不会派发事件。
 - **日期。** 日期采用本地时区和公历。
+
+## 自定义文字 \{#format\}
+
+日历上的文字由区域设置决定：网格上方的 `November 2026`、列上方的 `Fri`，以及作为日期名称的 `Friday, November 27, 2026`。如果产品在其他所有地方都用另一种方式书写日期，例如加上区域设置省略的空格，或使用更短的星期名称，就提供 `format`：为每一种要自行书写的文字各给一个函数。每个函数接收一个本地时间正午的 `Date`，并返回文字。省略的函数沿用区域设置的写法；不提供 `format` 时，一切保持不变。
+
+```js name=app.js
+import { calendar } from '@master/ui/behaviors/calendar.js'
+
+const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+
+calendar(document.querySelector('.calendar'), {
+  locale: 'zh-TW',
+  format: {
+    // 2026 年 11 月, where the locale writes 2026年11月
+    title: (date) => date.getFullYear() + ' 年 ' + (date.getMonth() + 1) + ' 月',
+    // 11 月 27 日（週五）, where the locale writes 2026年11月27日 星期五
+    day: (date) => (date.getMonth() + 1) + ' 月 ' + date.getDate() + ' 日（週' + weekdays[date.getDay()] + '）'
+  }
+})
+```
+
+| 函数 | 输出内容 | `en-US` 下的默认值 |
+| --- | --- | --- |
+| `title` | 月份及其年份：月份上方的标题，以及年份的月份视图中月份的完整名称 | `November 2026` |
+| `weekday` | 列的标题，即显示出来的文字 | `Fri` |
+| `weekdayName` | 列标题的完整名称，即它的 `aria-label` | `Friday` |
+| `day` | 日期的完整名称，即它的 `aria-label` | `Friday, November 27, 2026` |
+| `month` | 年份的月份视图中的一个月份，传入该月的第一天 | `Nov` |
+| `year` | 一个年份，传入该年的第一天：月份视图上方的标题，以及十年的年份视图中的一个年份；年份视图的标题则是第一年和最后一年，中间用连接号相连 | `2026` |
+
+日期单元格中的数字仍按区域设置显示。`calendarMonth()` 和 `calendarPeriods()` 接受同一个 `format`，因此由模板或框架生成的网格会显示相同的文字。日期的名称要保持完整：屏幕阅读器读出的就是它，只有一个数字无法说明这一天属于哪个月。
 
 ## 结构 \{#structure\}
 
@@ -330,7 +362,7 @@ root.addEventListener('change', (event) => console.log(event.detail.value))
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
-`calendar` 组件使用与行为脚本相同的数据渲染月份，使月份内容出现在初始 HTML 中，并支持传入和传出所选日期。启用 `range` 时，值会传出两次：选定第一端时为 `[start, null]`，选定第二端时为 `[start, end]`。它接受 `range` 和 `multiple`，用 `months` 并排显示多个月，只显示一个月时带有标题按钮；`jumpLabel` 是该按钮的描述，`labels` 是月份视图和年份视图中月份切换按钮的名称。使用 `npx master-ui add calendar` 将组件复制到项目中，参见 [React、Svelte 和 Vue](/guide/frameworks) 了解这些组件的实现和用法。
+`calendar` 组件使用与行为脚本相同的数据渲染月份，使月份内容出现在初始 HTML 中，并支持传入和传出所选日期。启用 `range` 时，值会传出两次：选定第一端时为 `[start, null]`，选定第二端时为 `[start, end]`。它接受 `range` 和 `multiple`，用 `months` 并排显示多个月，只显示一个月时带有标题按钮；`jumpLabel` 是该按钮的描述，`labels` 是月份视图和年份视图中月份切换按钮的名称。`format` 用于输出[自定义文字](#format)，在初始 HTML 中同样生效。使用 `npx master-ui add calendar` 将组件复制到项目中，参见 [React、Svelte 和 Vue](/guide/frameworks) 了解这些组件的实现和用法。
 
 <FrameworkSource name="calendar" />
 

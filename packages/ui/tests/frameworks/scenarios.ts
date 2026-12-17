@@ -477,6 +477,37 @@ export const scenarios: Record<string, Scenario> = {
     assert.deepEqual(titles(), ['November 2026', 'December 2026'])
     assert.equal(day('2026-12-03').classList.contains('calendar-day-range-end'), true)
     await driver.act(() => two.mounted.unmount())
+
+    // A product that writes dates its own way gives format: the framework writes the words with it, in the first
+    // HTML, in a month it turns to and in the months and the years, and writes them again when it changes.
+    const spaced = {
+      title: (date: Date) => `${date.getFullYear()} / ${date.getMonth() + 1}`,
+      weekday: (date: Date) => `d${date.getDay()}`,
+      weekdayName: (date: Date) => `Day ${date.getDay()}`,
+      day: (date: Date) => `${date.getMonth() + 1}/${date.getDate()} (d${date.getDay()})`,
+      month: (date: Date) => `M${date.getMonth() + 1}`,
+      year: (date: Date) => `Y${date.getFullYear()}`,
+    }
+    const formatted = await owned(driver, 'calendar', { value: '2026-11-13', locale: 'en-GB', weekStart: 1, format: spaced })
+    conforms(page)
+    assert.equal(title(), '2026 / 11', 'the framework names the month as format does')
+    assert.deepEqual(page.all('.calendar-weekday').map(each => [each.textContent, each.getAttribute('aria-label')]).slice(0, 2), [['d1', 'Day 1'], ['d2', 'Day 2']])
+    assert.equal(stop().getAttribute('aria-label'), '11/13 (d5)')
+    assert.equal(stop().textContent, '13', 'the number of a day is not format\'s to write')
+    await driver.act(() => { stop().focus(); page.key(stop(), 'PageDown') })
+    assert.equal(title(), '2026 / 12', 'a month the behavior asks for is named the same way')
+    await driver.act(() => page.click(jump()))
+    assert.equal(title(), 'Y2026')
+    assert.deepEqual([cell('2026-12').textContent, cell('2026-12').getAttribute('aria-label')], ['M12', '2026 / 12'])
+    await driver.act(() => page.click(jump()))
+    assert.equal(title(), 'Y2020 – Y2029')
+    await driver.act(() => page.key(tab(), 'Escape'))
+    await driver.act(() => formatted.mounted.set({ format: { title: (date: Date) => `Month ${date.getMonth() + 1}` } }))
+    assert.equal(title(), 'Month 12', 'another format writes the words again')
+    assert.match(stop().getAttribute('aria-label')!, /^Sunday,? 13 December 2026$/, 'and a word it leaves out is the locale\'s')
+    assert.equal(stop().value, '2026-12-13', 'the day in the tab order stays')
+    assert.deepEqual(formatted.heard, [], 'a format chooses nothing')
+    await driver.act(() => formatted.mounted.unmount())
   },
 
   async command(driver, page) {

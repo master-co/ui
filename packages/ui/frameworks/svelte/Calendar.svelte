@@ -1,6 +1,6 @@
 <script lang="ts" module>
   import type { HTMLAttributes } from 'svelte/elements'
-  import type { CalendarLabels } from '@master/ui/behaviors/calendar.js'
+  import type { CalendarFormat, CalendarLabels } from '@master/ui/behaviors/calendar.js'
 
   /** A day as `YYYY-MM-DD`; in a range, its two ends, the second null until it is chosen; with `multiple`, the days chosen, sorted. */
   export type CalendarValue = string | [string, string | null] | string[] | null
@@ -24,6 +24,8 @@
     weekStart?: number
     /** A BCP 47 tag for the names. Give it when the calendar is rendered on a server, so both sides agree. */
     locale?: string
+    /** Functions that write the title, the weekday names, a day's full name, and a month and a year in the jump, in place of the locale's own. Each takes a day and returns the words; one left out keeps the locale's. */
+    format?: CalendarFormat
     /** Says whether a day cannot be chosen. */
     disabled?: (date: Date) => boolean
     previousLabel?: string
@@ -40,15 +42,15 @@
   import { calendar, calendarMonth, calendarPeriods, type CalendarMonth, type CalendarView } from '@master/ui/behaviors/calendar.js'
   import { behavior } from './behavior.svelte.js'
 
-  let { value = $bindable(), onValueChange, range, multiple, months = 1, min, max, month, weekStart, locale, disabled, previousLabel = 'Previous month', nextLabel = 'Next month', jumpLabel = 'Choose a month or a year', labels, class: className, ...root }: CalendarProps = $props()
+  let { value = $bindable(), onValueChange, range, multiple, months = 1, min, max, month, weekStart, locale, format, disabled, previousLabel = 'Previous month', nextLabel = 'Next month', jumpLabel = 'Choose a month or a year', labels, class: className, ...root }: CalendarProps = $props()
   const id = $props.id()
   const first = untrack(() => value)
   let shown = $state(untrack(() => calendarMonth(month, { value: first }).month))
   let view = $state<CalendarView>('days')
   const count = $derived(Math.max(1, Math.floor(months)))
   // The first value's days are marked in the first render; after that the behavior marks what is chosen.
-  const grids = $derived(Array.from({ length: count }, (_, offset) => calendarMonth(shown, { weekStart, locale, value: first, range, multiple, offset })))
-  const periods = $derived(view === 'days' ? null : calendarPeriods(shown, { view, locale }))
+  const grids = $derived(Array.from({ length: count }, (_, offset) => calendarMonth(shown, { weekStart, locale, format, value: first, range, multiple, offset })))
+  const periods = $derived(view === 'days' ? null : calendarPeriods(shown, { view, locale, format }))
   const several = $derived(range || multiple || undefined)
   const attach = behavior(calendar, () => ({
     value: (first ?? undefined) as string | string[] | undefined,
