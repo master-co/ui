@@ -2,6 +2,9 @@
  * List: rows of things, each with something to recognize it by, its words, and something at its end:
  * members, files, settings. Rows sit on hairlines that start at the text, not under the media, so the
  * column of avatars or icons reads as one edge. A list has no surface of its own.
+ * The hairline is one pixel of --color-line-hair, as every rule of the library is. Its width, its color and how far
+ * it stands in from the row's edges are --list-rule-width, --list-rule-color and --list-rule-inset, read and not
+ * declared, so a list, a theme or a region sets them once for every row it holds.
  * A row follows one alignment: its media, its words and its end center on one another, which holds while the
  * words are a title and one line under it. Anything more is list-meta, a line under the words.
  */
@@ -56,15 +59,17 @@
 
   /*
    * The hairline under a row. It spans the row, and where anchor positioning exists it starts at the body's
-   * edge instead: the body names itself as an anchor, scoped to its own row.
+   * edge instead: the body names itself as an anchor, scoped to its own row. --list-rule-inset takes the place
+   * of both: the room the hairline keeps from the row's two edges, so 0px runs it under the media from one edge
+   * to the other, as a table's rule runs under its cells.
    */
   .list-row:not(:last-child)::after {
     content: '';
     position: absolute;
-    inset-inline: 0;
+    inset-inline: var(--list-rule-inset, 0px);
     inset-block-end: 0;
-    height: 1px;
-    background: var(--color-line-hair);
+    height: var(--list-rule-width, 1px);
+    background: var(--list-rule-color, var(--color-line-hair));
     pointer-events: none;
 
     /* Forced colors would turn the hairline's fill to the canvas: it keeps a system color, as a checklist's does. */
@@ -92,7 +97,7 @@
 
     /* A row with no body has no anchor: its hairline then spans the row, as it does without anchor positioning. */
     .list-row:not(:last-child)::after {
-      inset-inline-start: anchor(--list-body start, 0px);
+      inset-inline-start: var(--list-rule-inset, anchor(--list-body start, 0px));
     }
   }
 
@@ -318,7 +323,9 @@
    * In a list that is not interactive the rows keep their hairlines, which part rows where no pointer passes
    * over them: a list of records on a phone. A row with a main link still answers the pointer and a press. Its
    * tone reaches --list-inset past the words on each side, as an interactive row's does, so the words keep the
-   * edge the list starts on and the hairline keeps to the words.
+   * edge the list starts on and the hairline keeps to the words. With --list-rule-inset the hairline is measured
+   * from the edges of that tone, the row's own: at 0px it is as wide as the tone, as a table's rule is as wide
+   * as its row.
    */
   .list:not(.list-interactive) .list-row:has(.list-link) {
     margin-inline: calc(-1 * var(--list-inset, .625rem));
@@ -329,7 +336,7 @@
     touch-action: manipulation;
 
     &:not(:last-child)::after {
-      inset-inline: var(--list-inset, .625rem);
+      inset-inline: var(--list-rule-inset, var(--list-inset, .625rem));
     }
 
     @media (hover: hover) {
@@ -390,7 +397,7 @@
 
   @supports (anchor-scope: --list-body) {
     .list:not(.list-interactive) .list-row:has(.list-link):not(:last-child)::after {
-      inset-inline-start: anchor(--list-body start, var(--list-inset, .625rem));
+      inset-inline-start: var(--list-rule-inset, anchor(--list-body start, var(--list-inset, .625rem)));
     }
   }
 
