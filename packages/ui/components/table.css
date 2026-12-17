@@ -3,17 +3,23 @@
  * and a grid of roles. Headings are quiet captions; a sortable heading shows its direction from aria-sort;
  * numbers line up on tabular figures. Put the table in a sheet for a surface and in a scroll area when it can
  * be wider than its column.
+ *
+ * There are two tables. `table` is laid out by the table algorithm: its columns are as wide as their cells ask.
+ * `table-grid` sets the same headings, cells and states on a CSS grid: the table names its tracks once, in
+ * --table-columns, and every group and row is a subgrid of them. A row is then a box of its own, so it draws its
+ * own line and its own selection, a cell can run across tracks, and, since a grid is a size container where a
+ * table cannot be one, the rows of a table-stack restack into labelled lines in a narrow column. Its rows and
+ * cells have names of their own, table-grid-row and table-grid-cell: `table`, `table-row` and `table-cell` are
+ * also the preset's display utilities, which would lay them out as a table again. Without subgrid each row lays
+ * the same tracks by itself, so only a track sized by its content can differ from row to row.
  */
 @layer components.ui {
-  .table {
+  .table, .table-grid {
     --table-padding-x: 1rem;
     --table-padding-y: .75rem;
     /* The height of a row's line of words, which a button in a table-baseline row keeps to. */
     --table-line: calc(var(--font-size-body) * 1.45);
-    display: table;
     width: 100%;
-    border-spacing: 0;
-    border-collapse: separate;
     color: var(--color-text-body);
     font-size: var(--font-size-body);
     /* As --table-line counts it. */
@@ -27,6 +33,12 @@
       --table-line: calc(var(--font-size-secondary) * 1.45);
       font-size: var(--font-size-secondary);
     }
+  }
+
+  .table {
+    display: table;
+    border-spacing: 0;
+    border-collapse: separate;
   }
 
   /* A column heading: a quiet caption on a firmer rule than the rows below it. */
@@ -206,11 +218,8 @@
     text-wrap: balance;
   }
 
-  .table-cell {
-    display: table-cell;
+  .table-cell, .table-grid-cell {
     padding: var(--table-padding-y) var(--table-padding-x);
-    border-block-end: 1px solid var(--color-line-hair);
-    vertical-align: middle;
     font-variant-numeric: tabular-nums;
     font-family: var(--font-family-figures, inherit);
     font-weight: inherit;
@@ -220,6 +229,12 @@
     &:is([scope="row"], [scope="rowgroup"], [role="rowheader"]) {
       font-weight: var(--font-weight-control);
     }
+  }
+
+  .table-cell {
+    display: table-cell;
+    border-block-end: 1px solid var(--color-line-hair);
+    vertical-align: middle;
 
     @media (forced-colors: active) {
       border-block-end-color: GrayText;
@@ -233,7 +248,9 @@
    */
   .table-baseline .table-cell {
     vertical-align: baseline;
+  }
 
+  .table-baseline :is(.table-cell, .table-grid-cell) {
     /* A row's button reaches into the cell's padding, so it stands on the line and leaves the row no taller. */
     & .btn {
       margin-block: calc((var(--table-line) - var(--btn-height)) / 2);
@@ -260,14 +277,14 @@
   }
 
   /* Numbers and amounts: on the end edge, in figures of one width, so digits stack in columns. */
-  .table-heading.table-numeric, .table-cell.table-numeric {
+  .table-heading.table-numeric, .table-cell.table-numeric, .table-grid-cell.table-numeric {
     font-variant-numeric: tabular-nums;
     font-family: var(--font-family-figures, inherit);
     text-align: end;
   }
 
   /* The identifying cell of a row, in strong ink. */
-  .table-cell.table-primary {
+  .table-cell.table-primary, .table-grid-cell.table-primary {
     color: var(--color-text-strong);
   }
 
@@ -290,6 +307,7 @@
      * is written first and the sheet of a selected row lies over the tone.
      */
     &:is([aria-current="true"], :has(.table-link[aria-current="true"])) {
+      --table-tone: var(--color-surface-chip);
       background: var(--color-surface-chip);
     }
 
@@ -379,19 +397,21 @@
   }
 
   /* Rows that can be opened or selected answer the pointer at once, like rows in a menu. */
-  .table-interactive .table-row {
+  .table-interactive :is(.table-row, .table-grid-row) {
     /* The pressed tone answers a tap, so the browser's own grey flash would only double it. */
     -webkit-tap-highlight-color: transparent;
 
     /* The pointer's tone leaves a selected row alone: hover is a tone, selected is a sheet. */
     @media (hover: hover) {
-      &:hover:has(.table-cell):not([aria-selected="true"]) {
+      &:hover:has(.table-cell, .table-grid-cell):not([aria-selected="true"]) {
+        --table-tone: var(--color-surface-chip);
         background: var(--color-surface-chip);
       }
     }
 
     /* Pressed: a step deeper than the pointer's tone. */
-    &:active:has(.table-cell):not([aria-selected="true"]) {
+    &:active:has(.table-cell, .table-grid-cell):not([aria-selected="true"]) {
+      --table-tone: var(--color-surface-inset-hover);
       background: var(--color-surface-inset-hover);
     }
 
@@ -404,6 +424,11 @@
     @media (pointer: coarse) {
       &:has(.table-cell) {
         height: 2.75rem;
+      }
+
+      /* A grid's row is a box, whose height would be all it may have: it is no shorter than the target. */
+      &:has(.table-grid-cell) {
+        min-height: 2.75rem;
       }
     }
   }
@@ -421,7 +446,7 @@
   }
 
   /* A row or a cell the keys bring into view stops below the headings that stand over the rows, not under them. */
-  .table-sticky :is(.table-row, .table-cell) {
+  .table-sticky :is(.table-row, .table-cell, .table-grid-row, .table-grid-cell) {
     scroll-margin-block-start: calc(2.5rem + var(--table-sticky-top, 0px));
   }
 
@@ -472,7 +497,7 @@
     }
   }
 
-  .table-row:has(.table-link) :is(.table-select, .btn, .checkbox, .switch, .input, .select) {
+  :is(.table-row, .table-grid-row):has(.table-link) :is(.table-select, .btn, .checkbox, .switch, .input, .select) {
     position: relative;
     z-index: 1;
   }
@@ -488,7 +513,415 @@
     white-space: nowrap;
   }
 
-  :is(.table, .table-heading, .table-sort, .table-title, .table-cell, .table-row, .table-link, .table-truncate)[hidden]:not([hidden="until-found" i]) {
+  /*
+   * The cell at a row's end that holds its actions, a button or two, on its heading and its cells: the mirror of
+   * table-select. It is as wide as what it holds, which stands at the end edge, and it has no padding at its
+   * start, since the cell before it brings the same padding.
+   */
+  .table-actions {
+    width: 0;
+    padding-inline-start: 0;
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  /*
+   * Pinned: a column that stays at the start edge while the others scroll across under it, on its heading and
+   * its cells, such as the name every other column is read against; table-pinned-end stays at the end edge, as
+   * a column of actions does. It stands on the color of the surface the table is in, under the tone of its row,
+   * and a hairline closes it on the side the others pass. --table-pinned-inset is how far from the edge it
+   * stays: the width of a column pinned before it.
+   */
+  .table-pinned, .table-pinned-end {
+    position: sticky;
+    z-index: 1;
+    background: linear-gradient(var(--table-tone, transparent), var(--table-tone, transparent)) var(--surface-color, var(--color-surface-base));
+  }
+
+  .table-pinned {
+    inset-inline-start: var(--table-pinned-inset, 0px);
+    border-inline-end: 1px solid var(--color-line-hair);
+  }
+
+  .table-pinned-end {
+    inset-inline-end: var(--table-pinned-inset, 0px);
+    border-inline-start: 1px solid var(--color-line-hair);
+  }
+
+  /* Where the headings stay too, the heading of a pinned column stands over both: the rows and the columns pass under it. */
+  .table-heading:is(.table-pinned, .table-pinned-end) {
+    z-index: 2;
+  }
+
+  /* In a selected row the pinned cell is the same sheet as its row, so no seam shows where the row passes under it. */
+  :is(.table-row, .table-grid-row)[aria-selected="true"] :is(.table-pinned, .table-pinned-end) {
+    @apply --surface-sheet;
+  }
+
+  @media (forced-colors: active) {
+    .table-pinned, .table-pinned-end {
+      border-inline-color: GrayText;
+    }
+  }
+
+  /*
+   * What a cell is called once its heading is gone: the column's name, written in the cell before its value. It
+   * shows only in the rows of a table-stack that has restacked.
+   */
+  .table-label {
+    display: none;
+    width: var(--table-label-width);
+    /* It stands in the room its cell keeps at its start, so the value's every line begins on one edge. */
+    margin-inline: calc(-1 * (var(--table-label-width) + .75rem)) .75rem;
+    /* Clipped, not hidden: it keeps the baseline of its words, which the value beside it stands on. */
+    overflow: clip;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-control);
+    font-variant-numeric: normal;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: baseline;
+  }
+
+  /*
+   * Table grid. The table is a grid of the tracks --table-columns names, and a size container, so its rows can
+   * answer its width. A column is as wide as its track says: a length, a share (1fr), or its content (auto).
+   */
+  .table-grid {
+    /* The column of labels in a stack. */
+    --table-label-width: 7rem;
+    container: table-grid / inline-size;
+    display: grid;
+    grid-template-columns: var(--table-columns);
+    align-content: start;
+  }
+
+  /*
+   * A group of rows, on a <thead>, a <tbody>, a <tfoot> or a role="rowgroup", and a row: each runs across every
+   * track and hands the same tracks on. Where subgrid is missing, each lays the tracks again by itself.
+   */
+  .table-grid .table-group, .table-grid-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: var(--table-columns);
+    grid-template-columns: subgrid;
+  }
+
+  /*
+   * A row is a box here, so it draws its own line, its own selection and the mark of a current row, and it is
+   * what places a main link's target. The last row ends the table, unless another group follows its own.
+   */
+  .table-grid-row {
+    --table-rule: var(--color-line-hair);
+    position: relative;
+    border-block-end: 1px solid var(--table-rule);
+
+    @media (forced-colors: active) {
+      --table-rule: GrayText;
+    }
+
+    &:last-child {
+      --table-rule: transparent;
+    }
+
+    /* The headings draw their own firmer rule, as they do in a table. */
+    &:has(.table-heading) {
+      border-block-end-width: 0;
+    }
+
+    &:is([aria-current="true"], :has(.table-link[aria-current="true"])) {
+      --table-tone: var(--color-surface-chip);
+      background: var(--color-surface-chip);
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset-block: .375rem;
+        inset-inline-start: 0;
+        z-index: 1;
+        width: 2px;
+        border-radius: 999px;
+        corner-shape: round;
+        background: var(--color-text-strong);
+        pointer-events: none;
+
+        @media (forced-colors: active) {
+          background: Highlight;
+          forced-color-adjust: none;
+        }
+      }
+    }
+
+    /* Selected: the row itself is the sheet in an ink hairline, and the rules over and under it give way. */
+    &[aria-selected="true"] {
+      @apply --surface-sheet;
+      border-block-end-color: transparent;
+      border-radius: calc(var(--radius-control-sm) * var(--corner-scale));
+      corner-shape: var(--corner-shape);
+      box-shadow: inset 0 0 0 var(--contour-width) var(--color-text-strong);
+
+      @media (forced-colors: active) {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+      }
+    }
+
+    &:has(+ .table-grid-row[aria-selected="true"]) {
+      border-block-end-color: transparent;
+    }
+  }
+
+  .table-grid :not(:last-child) .table-grid-row:last-child {
+    --table-rule: var(--color-line-hair);
+
+    @media (forced-colors: active) {
+      --table-rule: GrayText;
+    }
+  }
+
+  /*
+   * A cell stands in the middle of its row and runs across --table-span tracks, one by default. table-full runs
+   * it across the whole row: a group's name, an empty state, a row's detail.
+   */
+  .table-grid-cell, .table-grid .table-heading {
+    grid-column: span var(--table-span, 1);
+  }
+
+  .table-grid-cell {
+    align-content: center;
+
+    &.table-full {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /*
+   * After the cells of its row a full cell is a second line of that same row, its detail: a note under a line of
+   * an invoice. It is one row still, with one hairline, one tone and one selection, so the row's padding stands
+   * between the two lines once, not twice.
+   */
+  .table-grid-cell ~ .table-grid-cell.table-full {
+    padding-block-start: 0;
+  }
+
+  .table-grid .table-heading {
+    display: block;
+    align-content: end;
+  }
+
+  .table-grid .table-title {
+    display: block;
+    grid-column: 1 / -1;
+  }
+
+  /* A grid's track is as wide as it says, so these two columns take the width of what they hold from an auto track. */
+  .table-grid :is(.table-select, .table-actions) {
+    width: auto;
+  }
+
+  /* Baseline: the cells of a row stand on the baseline of their first line, each as tall as its own words. */
+  .table-grid.table-baseline .table-grid-row:has(.table-grid-cell) {
+    align-items: baseline;
+  }
+
+  /*
+   * A heading cannot leave its row, so the row of headings, or the group that holds it, is what stays in view
+   * while the rows scroll under it.
+   */
+  .table-grid.table-sticky :is(.table-group, .table-grid-row):has(.table-heading) {
+    position: sticky;
+    inset-block-start: var(--table-sticky-top, 0px);
+    z-index: 2;
+    background: var(--surface-color, var(--color-surface-base));
+  }
+
+  /*
+   * Stack: in a narrow table each row restacks into lines. The row's checkbox, its table-primary cell and its
+   * actions share the first line; every other cell is a line under it, with its table-label at the start and
+   * its value, a word, a badge or a field, on the same baseline beside it. The nodes do not move, so a field keeps its focus and what is typed in it when the
+   * table restacks. table-stack restacks below 45rem; table-stack-sm only below 30rem, for two or three short
+   * columns; table-stack-lg below 60rem, for a table of many.
+   */
+  @container table-grid (inline-size < 30rem) {
+    .table-grid.table-stack-sm, .table-grid.table-stack, .table-grid.table-stack-lg {
+      /* The headings give way: each cell says its own column in its table-label. */
+      & .table-grid-row:has(.table-heading) {
+        display: none;
+      }
+
+      & .table-grid-row {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: baseline;
+        padding-block: calc(var(--table-padding-y) - .25rem);
+      }
+
+      & .table-grid-cell {
+        grid-column: 2 / -1;
+        padding-block: .25rem;
+
+        &:has(.table-label) {
+          padding-inline-start: calc(var(--table-padding-x) + var(--table-label-width) + .75rem);
+        }
+
+        &.table-primary {
+          grid-column: 2;
+          grid-row: 1;
+        }
+
+        &.table-select {
+          grid-column: 1;
+          grid-row: 1;
+        }
+
+        &.table-actions {
+          grid-column: 3;
+          grid-row: 1;
+        }
+
+        &.table-full {
+          grid-column: 1 / -1;
+        }
+
+        /* A figure begins where the other values do, beside its label. */
+        &.table-numeric {
+          text-align: start;
+        }
+
+        /* Nothing scrolls across a stack, so a pinned cell is a line like the others. */
+        &:is(.table-pinned, .table-pinned-end) {
+          position: static;
+          border-inline: 0;
+          background: none;
+        }
+      }
+
+      & .table-label {
+        display: inline-block;
+      }
+    }
+  }
+
+  @container table-grid (inline-size >= 30rem) and (inline-size < 45rem) {
+    .table-grid.table-stack, .table-grid.table-stack-lg {
+      /* The headings give way: each cell says its own column in its table-label. */
+      & .table-grid-row:has(.table-heading) {
+        display: none;
+      }
+
+      & .table-grid-row {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: baseline;
+        padding-block: calc(var(--table-padding-y) - .25rem);
+      }
+
+      & .table-grid-cell {
+        grid-column: 2 / -1;
+        padding-block: .25rem;
+
+        &:has(.table-label) {
+          padding-inline-start: calc(var(--table-padding-x) + var(--table-label-width) + .75rem);
+        }
+
+        &.table-primary {
+          grid-column: 2;
+          grid-row: 1;
+        }
+
+        &.table-select {
+          grid-column: 1;
+          grid-row: 1;
+        }
+
+        &.table-actions {
+          grid-column: 3;
+          grid-row: 1;
+        }
+
+        &.table-full {
+          grid-column: 1 / -1;
+        }
+
+        /* A figure begins where the other values do, beside its label. */
+        &.table-numeric {
+          text-align: start;
+        }
+
+        /* Nothing scrolls across a stack, so a pinned cell is a line like the others. */
+        &:is(.table-pinned, .table-pinned-end) {
+          position: static;
+          border-inline: 0;
+          background: none;
+        }
+      }
+
+      & .table-label {
+        display: inline-block;
+      }
+    }
+  }
+
+  @container table-grid (inline-size >= 45rem) and (inline-size < 60rem) {
+    .table-grid.table-stack-lg {
+      /* The headings give way: each cell says its own column in its table-label. */
+      & .table-grid-row:has(.table-heading) {
+        display: none;
+      }
+
+      & .table-grid-row {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: baseline;
+        padding-block: calc(var(--table-padding-y) - .25rem);
+      }
+
+      & .table-grid-cell {
+        grid-column: 2 / -1;
+        padding-block: .25rem;
+
+        &:has(.table-label) {
+          padding-inline-start: calc(var(--table-padding-x) + var(--table-label-width) + .75rem);
+        }
+
+        &.table-primary {
+          grid-column: 2;
+          grid-row: 1;
+        }
+
+        &.table-select {
+          grid-column: 1;
+          grid-row: 1;
+        }
+
+        &.table-actions {
+          grid-column: 3;
+          grid-row: 1;
+        }
+
+        &.table-full {
+          grid-column: 1 / -1;
+        }
+
+        /* A figure begins where the other values do, beside its label. */
+        &.table-numeric {
+          text-align: start;
+        }
+
+        /* Nothing scrolls across a stack, so a pinned cell is a line like the others. */
+        &:is(.table-pinned, .table-pinned-end) {
+          position: static;
+          border-inline: 0;
+          background: none;
+        }
+      }
+
+      & .table-label {
+        display: inline-block;
+      }
+    }
+  }
+
+  :is(.table, .table-heading, .table-sort, .table-title, .table-cell, .table-row, .table-link, .table-truncate, .table-grid, .table-group, .table-grid-row, .table-grid-cell, .table-label)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }

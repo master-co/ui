@@ -94,6 +94,8 @@ Read the row that matches the job, then the contract of the component it names.
 | The job | Component |
 | --- | --- |
 | Many records with the same columns, compared down a column | `table` |
+| The same records where the columns are tracks the layout names, a cell runs across tracks, or the rows restack into labelled lines in a narrow column (a list of records in a split pane, the lines of a quote with fields) | `table-grid` with `--table-columns`, `table-group`, `table-grid-row` and `table-grid-cell`; `table-stack` and a `table-label` in each cell to restack. Never `table`, `table-row` or `table-cell` on its parts: they are also display utilities |
+| A wide table whose name column or actions must stay in view | `table-pinned` / `table-pinned-end` on that column's heading and cells, in a `scroll-area-inline` |
 | Records as rows with media, words and an action | `list` |
 | The facts about one thing | `data-list` |
 | A value the reader carries elsewhere: an id, a key, a command | `copy` on a button that names the value's element, or holds the value itself |

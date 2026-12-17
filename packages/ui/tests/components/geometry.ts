@@ -34,6 +34,8 @@ export const geometryMarkup = `
   <div class="kanban"><section class="kanban-column" aria-label="To do"><ol class="kanban-items kanban-items-target" data-marked-list><li class="kanban-item">Brief</li><li class="kanban-item">Copy</li></ol></section></div>
   <dialog class="dialog"><div class="dialog-header"><h2 class="dialog-title">Publish deployment</h2></div><div class="dialog-body">The browser owns this modal.</div><div class="dialog-footer"><button class="btn" type="button">Cancel</button></div></dialog>
   <dialog class="dialog command" aria-label="Search commands"><label class="command-search"><input class="command-input" type="search" role="combobox" aria-label="Search commands" aria-expanded="true" aria-controls="geometry-results"></label><div class="listbox command-list" id="geometry-results" role="listbox" aria-label="Commands"><div class="listbox-empty">No commands match.</div></div></dialog>
+  <table class="table-grid table-stack-sm" data-grid="wide" style="--table-columns:minmax(0,2fr) minmax(0,1fr) auto"><thead class="table-group"><tr class="table-grid-row"><th class="table-heading">Invoice</th><th class="table-heading">Status</th><th class="table-heading table-numeric">Amount</th></tr></thead><tbody class="table-group"><tr class="table-grid-row" aria-selected="true"><td class="table-grid-cell table-primary">INV-2041</td><td class="table-grid-cell"><span class="table-label">Status</span>Paid</td><td class="table-grid-cell table-numeric"><span class="table-label">Amount</span>$4,200.00</td></tr><tr class="table-grid-row"><td class="table-grid-cell table-primary">INV-2040</td><td class="table-grid-cell"><span class="table-label">Status</span>Overdue</td><td class="table-grid-cell table-numeric"><span class="table-label">Amount</span>$12,800.00</td></tr></tbody></table>
+  <div style="width:320px"><table class="table-grid table-stack-sm" data-grid="narrow" style="--table-columns:minmax(0,2fr) minmax(0,1fr) auto"><thead class="table-group"><tr class="table-grid-row"><th class="table-heading">Invoice</th><th class="table-heading">Status</th><th class="table-heading table-numeric">Amount</th></tr></thead><tbody class="table-group"><tr class="table-grid-row" aria-selected="true"><td class="table-grid-cell table-primary">INV-2041</td><td class="table-grid-cell"><span class="table-label">Status</span>Paid</td><td class="table-grid-cell table-numeric"><span class="table-label">Amount</span>$4,200.00</td></tr><tr class="table-grid-row"><td class="table-grid-cell table-primary">INV-2040</td><td class="table-grid-cell"><span class="table-label">Status</span>Overdue</td><td class="table-grid-cell table-numeric"><span class="table-label">Amount</span>$12,800.00</td></tr></tbody></table></div>
 </main>`
 
 export async function verifyComponentGeometry(browser: Browser, { theme, scheme, direction = 'ltr', screenshot, touch = false, forcedColors = false }: {
@@ -62,6 +64,27 @@ export async function verifyComponentGeometry(browser: Browser, { theme, scheme,
         roleDisplays: [...document.querySelectorAll('[role="table"],[role="row"],[role="rowheader"],[role="cell"]')].map(element => getComputedStyle(element).display),
         rowHeaders: [...document.querySelectorAll('[scope="row"],[scope="rowgroup"],[role="rowheader"]')].map(element => ({ weight: getComputedStyle(element).fontWeight, align: getComputedStyle(element).textAlign })),
         numeric: read.style('td.table-numeric').textAlign,
+        grids: [...document.querySelectorAll<HTMLElement>('[data-grid]')].map(grid => {
+          const rows = [...grid.querySelectorAll('.table-grid-row')]
+          // No named function in here: the bundler's helper for a function's name does not exist in the page.
+          const tracks = [rows[0], rows[2]].map(row => JSON.stringify([...row.children].map(cell => Math.round(cell.getBoundingClientRect().left))))
+          const cells = [...rows[1].children].map(cell => cell.getBoundingClientRect())
+          const label = rows[1].querySelector('.table-label')!
+          const labelled = label.parentElement!.getBoundingClientRect(), mark = label.getBoundingClientRect()
+          const rtl = getComputedStyle(grid).direction === 'rtl'
+          return {
+            name: grid.dataset.grid,
+            display: getComputedStyle(grid).display,
+            headings: getComputedStyle(rows[0]).display,
+            label: getComputedStyle(label).display,
+            aligned: tracks[0] === tracks[1],
+            stacked: cells[1].top >= cells[0].bottom - 1 && cells[2].top >= cells[1].bottom - 1,
+            labelInset: Math.round(rtl ? labelled.right - mark.right : mark.left - labelled.left),
+            padding: parseFloat(getComputedStyle(grid).getPropertyValue('--table-padding-x')) * parseFloat(getComputedStyle(document.documentElement).fontSize),
+            selectedRadius: parseFloat(getComputedStyle(rows[1]).borderTopLeftRadius),
+            rule: getComputedStyle(rows[2]).borderBottomWidth,
+          }
+        }),
         bodyWeight: read.style('td.table-cell').fontWeight,
         held: [...document.querySelectorAll('[data-held]')].map(parent => {
           const outer = parent.getBoundingClientRect(), inner = parent.firstElementChild!.getBoundingClientRect()
@@ -130,6 +153,14 @@ export async function verifyComponentGeometry(browser: Browser, { theme, scheme,
     for (const header of values.rowHeaders) assert.deepEqual(header, { weight: values.weight, align: 'start' }, 'native and ARIA row headers agree')
     assert.deepEqual(values.roleDisplays, ['table', 'table-row', 'table-cell', 'table-cell'], 'standalone CSS lays out role-based tables without generated utilities')
     assert.equal(values.numeric, 'end', 'numeric cells retain their logical end alignment')
+    const [wideGrid, narrowGrid] = values.grids
+    assert.deepEqual({ name: wideGrid.name, display: wideGrid.display, headings: wideGrid.headings, label: wideGrid.label, aligned: wideGrid.aligned, stacked: wideGrid.stacked },
+      { name: 'wide', display: 'grid', headings: 'grid', label: 'none', aligned: true, stacked: false }, 'a table grid lays its rows on the tracks it names, and a native table takes them without a utility')
+    assert.deepEqual({ name: narrowGrid.name, headings: narrowGrid.headings, label: narrowGrid.label, stacked: narrowGrid.stacked },
+      { name: 'narrow', headings: 'none', label: 'inline-block', stacked: true }, 'below its threshold a table stack restacks its rows and shows each label')
+    assert.equal(narrowGrid.labelInset, narrowGrid.padding, 'a label stands at the padding of its cell, in the room the cell keeps for it')
+    assert.ok(wideGrid.selectedRadius > 0, 'a selected row of a grid is a sheet with a corner of its own')
+    assert.equal(wideGrid.rule, '1px', 'a row of a grid draws its own line')
     assert.equal(values.bodyWeight, '400', 'ordinary values do not acquire header emphasis')
     for (const held of values.held) {
       assert.ok(Math.abs(held.gap - held.inset) < .02, `${held.kind}: the radius-box difference matches the actual tray inset`)
