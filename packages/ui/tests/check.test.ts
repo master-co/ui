@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { beside, check, iconHolders, together, checkImports, checkMaterial, checkStyles, compoundClasses, createIndex, declared, imports, overlaps, parse, pseudoElement, styles, subject, scopeReads } from '../check/index.js'
+import { beside, check, iconHolders, together, checkImports, checkMaterial, checkStyles, compoundClasses, createIndex, declared, imports, overlaps, parse, pseudoElement, styles, subject, scopeMakes, scopeReads } from '../check/index.js'
 import { contracts, imports as libraryFiles, read as readSource } from './support.ts'
 
 /** The checker's own rules, each with markup that breaks it and markup that must be left alone. */
@@ -321,6 +321,12 @@ test('a region that retunes what the theme\'s shadows are made of is told to be 
   assert.deepEqual(restyled('.alert { --color-line-contour: transparent }', 'site.css', { scope: reads }), [], 'and so does a rule for a class of the library')
   assert.deepEqual(restyled(':root { --color-line-contour: red } .site { --radius-control: 4px; --color-text-body: black }', 'site.css', { scope: reads }), [], 'the root is where they are worked out, and a token read directly needs no scope')
   assert.deepEqual(restyled(region, 'site.css'), [], 'without the theme\'s scope nothing is asked')
+  const makes = scopeMakes(theme.mixins.get('--scope') ?? [])
+  assert.ok(makes.has('--shadow-flat') && !makes.has('--color-line-contour'), 'what the scope declares is not what it reads')
+  const whole = `.shared { --color-line-contour: red; ${[...makes].map(name => `${name}: initial`).join('; ')} }`
+  const shared = page('<header class="shared"><button class="btn">Go</button></header>')
+  assert.deepEqual(restyled(whole, 'site.css', { scope: reads, scopeMakes: makes, beside: shared }), [], 'a rule that declares the whole recipe is a theme of its own')
+  assert.equal(restyled('.shared { --color-line-contour: red; --shadow-flat: none }', 'site.css', { scope: reads, scopeMakes: makes, beside: shared })[0]?.code, 'unscoped-token', 'a part of the recipe leaves the rest at the root\'s value')
 })
 
 test('the first tone of a face the theme draws from two is reported when it is set alone', () => {

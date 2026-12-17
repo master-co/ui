@@ -855,6 +855,16 @@ export function scopeReads(mixin) {
 }
 
 /**
+ * The tokens the theme's `--scope` mixin declares: its shadows and aliases. A rule that declares every one of
+ * them itself is a theme of its own, such as a header shared by apps on different themes, and needs no scope.
+ *
+ * @param {{ property: string, value: string }[]} mixin The declarations of the theme's `--scope` mixin.
+ */
+export function scopeMakes(mixin) {
+  return new Set(mixin.map(declaration => declaration.property))
+}
+
+/**
  * Check the project's own stylesheets, and the `<style>` of its templates, against the components they style.
  *
  * - `material-override`: a rule whose element is a component (one of its classes, or a class of the project's
@@ -866,7 +876,8 @@ export function scopeReads(mixin) {
  *   and gives it an edge or a corner of its own: a sheet, a tray or a well made by hand. Always a warning.
  * - `unscoped-token`: a rule for a region (a class of the project's own that stands on no component) that sets a
  *   token the theme's shadows and aliases are made of, on an element that is no `scope`. Those tokens were worked
- *   out at the root, so the region's value never reaches a contour drawn through a shadow. Always a warning.
+ *   out at the root, so the region's value never reaches a contour drawn through a shadow. A rule that declares
+ *   every token the scope would work out is a theme of its own and is not reported. Always a warning.
  * - `half-pair`: a rule that sets the first tone of a face the theme draws from two or three (a raised face from
  *   its high end to its low end) and leaves the others at the theme's, which draws a fall nobody chose. Always a warning.
  *
@@ -874,7 +885,7 @@ export function scopeReads(mixin) {
  *   beside: for a template whose `<style>` is scoped to it (Svelte, Astro, Vue's `scoped`), what `beside()` found
  *   in its own markup; a selector inside `:global()` still reads the project's.
  * @param {ReturnType<typeof createIndex>} index
- * @param {{ beside?: Map<string, Set<string>>, declared?: Map<string, Set<string>>, internal?: Set<string>, mixins?: Iterable<string>, own?: Iterable<string>, scope?: Iterable<string>, strict?: boolean }} [options]
+ * @param {{ beside?: Map<string, Set<string>>, declared?: Map<string, Set<string>>, internal?: Set<string>, mixins?: Iterable<string>, own?: Iterable<string>, scope?: Iterable<string>, scopeMakes?: Iterable<string>, strict?: boolean }} [options]
  *   beside: what `beside()` found in the project's markup.
  *   own: the project's own components, written with a contract of its own: a rule may draw them anywhere.
  *   declared: what `declared()` found in the library's stylesheets. Without it, every property of a material is
@@ -890,6 +901,7 @@ export function checkStyles(files, index, options = {}) {
   const library = new Set(options.mixins ?? [])
   const own = new Set(options.own ?? [])
   const reads = new Set(options.scope ?? [])
+  const makes = [...options.scopeMakes ?? []]
   /** @type {{ file: string, diagnostics: Diagnostic[] }[]} */
   const results = []
   for (const { file, styles: found, beside: local } of files) {
@@ -913,7 +925,9 @@ export function checkStyles(files, index, options = {}) {
         })
       }
       const retuned = reads.size ? rule.declarations.filter(declaration => reads.has(declaration.property)) : []
-      if (retuned.length) {
+      // A rule that writes the whole recipe is the theme of its region: nothing is left at the root's value.
+      const whole = makes.length > 0 && makes.every(name => declarations.some(declaration => declaration.property === name))
+      if (retuned.length && !whole) {
         const region = rule.selectors.find(selector => {
           const names = compoundClasses(subject(selector))
           if (!names.length || names.some(name => index.classes.has(name))) return false

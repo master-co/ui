@@ -31,7 +31,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, globSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { beside, check, checkImports, checkMaterial, checkStyles, createIndex, declared, format, iconHolders, imports as importsOf, parse, scopeReads, styles as stylesOf } from '../check/index.js'
+import { beside, check, checkImports, checkMaterial, checkStyles, createIndex, declared, format, iconHolders, imports as importsOf, parse, scopeMakes, scopeReads, styles as stylesOf } from '../check/index.js'
 
 const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const pkg = JSON.parse(readFileSync(join(pkgRoot, 'package.json'), 'utf8'))
@@ -120,13 +120,21 @@ function contracts() {
   return [...found.values()]
 }
 
+/** Where a module is from one place, or nothing when it is not installed there. */
+function resolveFrom(/** @type {NodeJS.Require} */ require, /** @type {string} */ id) {
+  try { return require.resolve(id) } catch { return undefined }
+}
+
 /** Whether a class is a Master CSS preset utility, when the project has Master CSS installed. */
 async function utilities() {
   try {
     const { createRequire } = await import('node:module')
     const require = createRequire(join(cwd, 'package.json'))
-    const { createRenderSessionSync } = await import(require.resolve('@master/css/node'))
-    const manifest = JSON.parse(read(require.resolve('@master/css-preset/default-manifest.json')))
+    const engineFile = require.resolve('@master/css/node')
+    const { createRenderSessionSync } = await import(engineFile)
+    // An isolated install (bun, pnpm) links the preset where only @master/css finds it, so ask from there as well.
+    const preset = '@master/css-preset/default-manifest.json'
+    const manifest = JSON.parse(read(resolveFrom(require, preset) ?? createRequire(engineFile).resolve(preset)))
     const engine = createRenderSessionSync({ manifest })
     const cache = new Map()
     return (/** @type {string} */ name) => {
@@ -304,7 +312,7 @@ const commands = {
         return { file, styles: stylesOf(source, file), beside: scoped ? beside([documents.get(file) ?? []], index, knows) : undefined }
       })
       .filter(item => item.styles.rules.length || item.styles.mixins.size)
-    add(checkStyles(styled, index, { beside: beside([...documents.values()], index, knows), declared: drawnHere, internal: internals(all), mixins: theme.mixins.keys(), own: all.filter(contract => !library.has(contract.name)).map(contract => contract.name), scope: scopeReads(theme.mixins.get('--scope') ?? []), strict }))
+    add(checkStyles(styled, index, { beside: beside([...documents.values()], index, knows), declared: drawnHere, internal: internals(all), mixins: theme.mixins.keys(), own: all.filter(contract => !library.has(contract.name)).map(contract => contract.name), scope: scopeReads(theme.mixins.get('--scope') ?? []), scopeMakes: scopeMakes(theme.mixins.get('--scope') ?? []), strict }))
 
     // A material of the project's own: each component is adopted once, and shown, before a page uses it.
     if (settings.material) {
