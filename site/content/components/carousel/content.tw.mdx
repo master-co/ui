@@ -41,7 +41,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - `::scroll-button(inline-start)` 和 `::scroll-button(inline-end)` 每次將軌道捲動一頁。它們和其他按鈕一樣帶有浮起效果，指標移入時會抬高，按下時會下沉。到達任一端時，瀏覽器會停用對應的按鈕，樣式表則將它淡出並隱藏，避免遮住下方的投影片。
 - 每張投影片的 `::scroll-marker` 是一個圓點，`::scroll-marker-group` 將這些圓點集中在軌道下方。目前可見投影片的圓點會符合 `:target-current`，拉長並填上墨色。每個圓點周圍都有內距以擴大操作範圍，觸控螢幕上還會再加大，手指不必精準點中 6px 的圓點。
 
-這些控制項以各自的輪播為錨點定位。錨點名稱的作用範圍限於個別輪播，因此同一頁上的多組輪播可各自使用自己的控制項。瀏覽器不支援這些偽元素時，輪播只會少了這些控制項，仍是一排可滑動、可捲動的投影片，並顯示一條細捲軸，讓無法滑動的滑鼠也能左右移動。瀏覽器繪製按鈕和圓點時，以及在 `carousel-view` 中，捲軸都會隱藏。
+這些控制項以各自的輪播為錨點定位。錨點名稱的作用範圍限於個別輪播，因此同一頁上的多組輪播可各自使用自己的控制項。瀏覽器不支援這些偽元素時，輪播只會少了這些控制項，仍是一排可滑動、可捲動的投影片，並顯示一條細捲軸，讓無法滑動的滑鼠也能左右移動。瀏覽器繪製按鈕和圓點時，以及在 `carousel-view` 中，捲軸都會隱藏。頁面若希望在每個瀏覽器中都有上一張和下一張，又不執行腳本，可以把它們寫成[連結](#links)。
 
 ## 同時顯示多張 \{#several-in-view\}
 
@@ -246,7 +246,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 - `IntersectionObserver` 會追蹤每張投影片的可見比例。捲動在 `scrollend` 時停止後，可見比例最大的投影片成為目前項目。不支援此事件時，在短暫停頓後判定。可見比例相同時，如果目前投影片也在其中，就維持選取，否則取文件順序的第一張。畫面同時容納多張投影片時，瀏覽器回報的貼齊目標可能是另一張。
 - 上一張、下一張和圓點會請平台依投影片自身的貼齊對齊方式將它捲入可見範圍；啟用減少動態效果時則立即跳到該位置。行為本身從不設定捲動位置。
-- 目前投影片的圓點帶有 `aria-current="true"`，到達兩端時會停用上一張或下一張按鈕。畫面上可能同時顯示多張投影片，但目前投影片仍只有一張，其他投影片也不會被隱藏。
+- 目前投影片的圓點帶有 `aria-current="true"`，到達兩端時會停用上一張或下一張按鈕。按鈕若在持有焦點時被停用，會把焦點交給另一個按鈕；以指標按下時不顯示鍵盤的焦點外框，否則 Safari 會在點按後畫出外框。畫面上可能同時顯示多張投影片，但目前投影片仍只有一張，其他投影片也不會被隱藏。
 - 每張投影片以其 `data-value`（或 `id`）作為代表值，因此在它之前插入投影片時，目前投影片仍維持不變。讀者造成的變更會觸發 `input` 和 `change`；行為傳回的函式帶有可讀寫的 `value`，以程式設定它則不會觸發任何事件。
 
 <ComponentPreview name="view" height={168} narrowHeight={176} title="讀取與設定目前投影片" bodyClass="p-lg" behaviors html={`<div class="carousel-view w-full">
@@ -286,6 +286,48 @@ const releases = carousel(document.querySelector('.carousel-view'), { value: 'bo
 releases.value // 'borealis'
 ```
 
+## 不用腳本的上一張與下一張 \{#links\}
+
+自動產生的按鈕只存在於支援 `::scroll-button()` 的瀏覽器，檢視容器的按鈕則要等行為掛載後才有作用。不執行腳本的頁面，仍然可以讓每個瀏覽器都有上一張和下一張。在 `carousel-view` 中，每張投影片各放一個連往前一張的連結和一個連往後一張的連結：也就是套用同樣的 `carousel-previous` 和 `carousel-next` 類別、並寫上目標投影片 `id` 的 `<a href="#…">`。前往頁面上某個位置的連結，本來就由瀏覽器自己處理：它會把那張投影片帶入可見範圍，軌道也隨之貼齊；除非啟用減少動態效果，否則會平滑地滑過去。
+
+每個連結位於自己那張投影片的邊緣上，檢視容器的按鈕則位於軌道的邊緣上，因此一次顯示一張投影片時，兩者會畫在相同的位置。第一張投影片沒有上一張，最後一張沒有下一張；換成按鈕的話，這兩處的按鈕也會淡出。
+
+<ComponentPreview name="links" height={152} narrowHeight={184} title="不用腳本的上一張與下一張" bodyClass="p-lg" html={`<div class="carousel-view w-full">
+  <div class="carousel" role="region" aria-label="Releases" tabindex="0">
+    <article class="carousel-slide card card-flat px-2xl" id="plain-atlas">
+      <header class="card-header">
+        <h3 class="card-title">Atlas</h3>
+        <p class="card-description">A map of every deployment, live.</p>
+      </header>
+      <a class="btn btn-square btn-sm btn-pill carousel-next" href="#plain-borealis" aria-label="Next slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></a>
+    </article>
+    <article class="carousel-slide card card-flat px-2xl" id="plain-borealis">
+      <a class="btn btn-square btn-sm btn-pill carousel-previous" href="#plain-atlas" aria-label="Previous slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></a>
+      <header class="card-header">
+        <h3 class="card-title">Borealis</h3>
+        <p class="card-description">Edge functions close to the reader.</p>
+      </header>
+      <a class="btn btn-square btn-sm btn-pill carousel-next" href="#plain-cirrus" aria-label="Next slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></a>
+    </article>
+    <article class="carousel-slide card card-flat px-2xl" id="plain-cirrus">
+      <a class="btn btn-square btn-sm btn-pill carousel-previous" href="#plain-borealis" aria-label="Previous slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></a>
+      <header class="card-header">
+        <h3 class="card-title">Cirrus</h3>
+        <p class="card-description">Storage that follows the project.</p>
+      </header>
+    </article>
+  </div>
+</div>`} />
+
+它們是連結，行為也就和連結一樣。這就是不執行腳本的代價：
+
+- 頁面會和軌道一起移動。瀏覽器會把投影片帶到視窗頂端，就像處理任何連往頁面內位置的連結一樣。請為投影片設定 `scroll-margin-top`，高度等於黏附在它們上方的內容，投影片才不會落在那些內容底下。
+- 每一步都是一筆瀏覽記錄：按「上一頁」會沿著投影片逐張返回，網址也會標示讀者前往的投影片。
+- <kbd>Enter</kbd> 會前往連結，<kbd>Space</kbd> 則不會。<kbd>Tab</kbd> 會依序經過每張投影片的連結，軌道也會跟著焦點移動。
+- 這種安排適用於一次顯示一張投影片。同時顯示多張時，每一張都會顯示自己的那一組。
+
+如果同時也掛載了 `carousel` 行為，它會把這些連結交給瀏覽器處理，並從連結造成的捲動讀出目前投影片。執行行為的頁面則改用按鈕：按鈕只移動軌道，而且一組按鈕就能服務每一張投影片。
+
 ## 無障礙 \{#accessibility\}
 
 - 在軌道上設定 `role="region"`、標籤和 `tabindex="0"`，讓使用者能以方向鍵捲動。
@@ -293,7 +335,7 @@ releases.value // 'borealis'
 - 輪播本身不會自行捲動。若用計時器自動切換內容，必須透過腳本提供暫停控制項。
 - 啟用減少動態效果時，軌道會直接跳到另一張投影片，省略平滑捲動。
 - 在強制色彩模式下，按鈕會以系統按鈕色繪製外框，圓點也會保留系統色彩，其中目前可見投影片的圓點會使用醒目提示色。
-- 在 `carousel-view` 中，請用頁面的語言為按鈕和圓點命名；圓點應說明它前往的是共幾張中的第幾張。
+- 在 `carousel-view` 中，請用頁面的語言為按鈕和圓點命名；圓點應說明它前往的是共幾張中的第幾張。寫在投影片中的連結也以相同方式命名，每一個都要。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 

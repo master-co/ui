@@ -17,7 +17,12 @@
  * follows its slide, not its place, so a slide added before it does not change what is current. A change the
  * reader makes dispatches a bubbling `input` and `change` from the root; setting `value` dispatches nothing.
  * The carousel never moves by itself.
+ *
+ * A page that runs no script writes previous and next as links inside each slide, to the slides beside it. They
+ * are the browser's to follow and this script leaves them alone: it is the scroll they make that names the
+ * current slide, as a swipe's does.
  */
+import { pressed } from './internal.js'
 
 /**
  * @typedef {object} CarouselOptions
@@ -34,6 +39,8 @@ const attached = new WeakMap()
  *   the current slide.
  */
 export function carousel(root, options = {}) {
+  // Listen for how the reader acts from now on, so the first focus this moves already knows whether it was a press.
+  pressed(root.ownerDocument)
   attached.get(root)?.abort()
   const controller = new AbortController()
   const { signal } = controller
@@ -64,8 +71,11 @@ export function carousel(root, options = {}) {
   /** @param {string} value */
   const find = (value) => slides().find((slide) => key(slide) === value) ?? null
   const dots = () => /** @type {HTMLButtonElement[]} */ ([...root.querySelectorAll('.carousel-dot')])
-  const previous = /** @type {HTMLButtonElement | null} */ (root.querySelector('.carousel-previous'))
-  const next = /** @type {HTMLButtonElement | null} */ (root.querySelector('.carousel-next'))
+  // The view's own buttons, which stand outside the slides. A previous or next inside a slide is a link to the
+  // slide beside it, for a page that runs no script: the browser follows it, and it is never disabled.
+  const own = (/** @type {string} */ name) => /** @type {HTMLButtonElement | null} */ ([...root.querySelectorAll(name)].find((each) => !each.closest('.carousel-slide')) ?? null)
+  const previous = own('.carousel-previous')
+  const next = own('.carousel-next')
 
   /** How much of each slide is in view, from the observer. */
   /** @type {Map<Element, number>} */
@@ -103,7 +113,9 @@ export function carousel(root, options = {}) {
     const limit = (/** @type {HTMLButtonElement | null} */ button, /** @type {boolean} */ reached, /** @type {HTMLButtonElement | null} */ other) => {
       if (!button || button.disabled === reached) return
       // The other button stands beside it: focus moves there without scrolling the page, as a popover gives it back.
-      if (reached && root.ownerDocument.activeElement === button) (other && !other.disabled ? other : track)?.focus({ preventScroll: true })
+      // After a press it moves without the keyboard's ring, which Safari would draw on it after a tap; after a key
+      // the browser draws the ring where focus went.
+      if (reached && root.ownerDocument.activeElement === button) (other && !other.disabled ? other : track)?.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(root.ownerDocument) ? { focusVisible: false } : {}) }))
       button.disabled = reached
     }
     limit(previous, at <= 0, next)

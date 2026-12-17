@@ -40,7 +40,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - `::scroll-button(inline-start)`と`::scroll-button(inline-end)`はトラックを1ページ分スクロールします。ほかのボタンと同様に、通常時も浮き上がって見え、ポインターを重ねるとさらに浮き、押すと沈みます。先頭と末尾では、ブラウザーがそれぞれ該当するボタンを無効にし、スタイルシートがフェードアウトさせて非表示にするため、下のスライドを覆わなくなります。
 - 各スライドの`::scroll-marker`がドットになり、`::scroll-marker-group`がドットをトラックの下にまとめます。表示中のスライドのドットは`:target-current`にマッチし、横長になってインク色で表示されます。各ドットの周囲に余白を設けて操作領域を広げ、タッチ画面ではさらに広くするため、指で6pxの範囲を狙う必要はありません。
 
-コントロールはアンカー配置で各カルーセルを基準に配置されます。アンカー名のスコープがカルーセルごとに限定されるため、同じページに複数あってもコントロールが混ざりません。これらの擬似要素に対応していないブラウザーでも、ボタンとドット以外の機能は維持され、スワイプやスクロールで操作できます。その場合は細いスクロールバーが表示され、スワイプできないマウスでも横に移動できます。ボタンとドットが描かれる場合や`carousel-view`の中では、スクロールバーは表示されません。
+コントロールはアンカー配置で各カルーセルを基準に配置されます。アンカー名のスコープがカルーセルごとに限定されるため、同じページに複数あってもコントロールが混ざりません。これらの擬似要素に対応していないブラウザーでも、ボタンとドット以外の機能は維持され、スワイプやスクロールで操作できます。その場合は細いスクロールバーが表示され、スワイプできないマウスでも横に移動できます。ボタンとドットが描かれる場合や`carousel-view`の中では、スクロールバーは表示されません。スクリプトを実行せずに、どのブラウザーでも前後の移動を用意したいページでは、前後の移動を[リンクとして](#links)書きます。
 
 ## 複数枚を表示 \{#several-in-view\}
 
@@ -245,7 +245,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 - `IntersectionObserver` で各スライドの表示割合を追跡します。`scrollend` でスクロールが止まると、最も多く表示されているスライドが現在の項目になります。このイベントに対応していないブラウザーでは、スクロールが少し途切れた後に判定します。同率の場合は、その中に現在のスライドがあれば選択を保ち、なければ文書順で最初のスライドを選びます。複数のスライドが同時に収まる場合、ブラウザーのスナップ先が別のスライドになることがあります。
 - 前後のボタンとドットは、スライドをそれぞれのスナップ位置までスクロールして表示するようプラットフォームに要求します。動きを抑える設定では即座に移動します。ビヘイビアがスクロール位置を直接設定することはありません。
-- 現在のスライドのドットには`aria-current="true"`が付き、先頭と末尾では前後のボタンが無効になります。複数のスライドが表示されていても、現在のスライドは1つだけで、ほかのスライドが隠されることはありません。
+- 現在のスライドのドットには`aria-current="true"`が付き、先頭と末尾では前後のボタンが無効になります。フォーカスを持ったまま無効になるボタンは、もう一方のボタンにフォーカスを渡します。ポインターで押した後であれば、キーボード操作用のフォーカスリングは表示されません。こうしないと、Safariではタップの後にリングが描かれます。複数のスライドが表示されていても、現在のスライドは1つだけで、ほかのスライドが隠されることはありません。
 - スライドは`data-value`、なければ`id`で識別されるため、前にスライドが追加されても現在のスライドは変わりません。読み手の操作による変更では`input`と`change`が発行されます。ビヘイビアが返す関数には読み書きできる`value`があり、値を設定してもイベントは発行されません。
 
 <ComponentPreview name="view" height={168} narrowHeight={176} title="表示中のスライドの取得と設定" bodyClass="p-lg" behaviors html={`<div class="carousel-view w-full">
@@ -285,6 +285,48 @@ const releases = carousel(document.querySelector('.carousel-view'), { value: 'bo
 releases.value // 'borealis'
 ```
 
+## スクリプトを使わない前後の移動 \{#links\}
+
+生成されるボタンは、ブラウザーが`::scroll-button()`に対応している場合にしか存在せず、ビューのボタンはビヘイビアが適用されるまで機能しません。スクリプトを実行しないページでも、すべてのブラウザーで前後の移動を用意できます。`carousel-view`の中で、各スライドに、前のスライドへのリンクと次のスライドへのリンクを入れます。ボタンと同じ`carousel-previous`と`carousel-next`のクラスを付けた`<a href="#…">`で、移動先のスライドの`id`を指定します。ページ内の位置へのリンクをたどる処理は、ブラウザー自身が行います。ブラウザーがそのスライドを表示範囲に入れ、トラックはそのスライドにスナップします。動きを抑える設定でなければ、滑らかに移動します。
+
+ビューのボタンがトラックの端に重なるのに対し、各リンクは自身のスライドの端に重なります。そのため、スライドを1枚ずつ表示する場合は、どちらも同じ位置に描かれます。最初のスライドには前へのリンクを、最後のスライドには次へのリンクを入れません。ボタンであれば薄れて消える位置です。
+
+<ComponentPreview name="links" height={152} narrowHeight={184} title="スクリプトを使わない前後の移動" bodyClass="p-lg" html={`<div class="carousel-view w-full">
+  <div class="carousel" role="region" aria-label="Releases" tabindex="0">
+    <article class="carousel-slide card card-flat px-2xl" id="plain-atlas">
+      <header class="card-header">
+        <h3 class="card-title">Atlas</h3>
+        <p class="card-description">A map of every deployment, live.</p>
+      </header>
+      <a class="btn btn-square btn-sm btn-pill carousel-next" href="#plain-borealis" aria-label="Next slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></a>
+    </article>
+    <article class="carousel-slide card card-flat px-2xl" id="plain-borealis">
+      <a class="btn btn-square btn-sm btn-pill carousel-previous" href="#plain-atlas" aria-label="Previous slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></a>
+      <header class="card-header">
+        <h3 class="card-title">Borealis</h3>
+        <p class="card-description">Edge functions close to the reader.</p>
+      </header>
+      <a class="btn btn-square btn-sm btn-pill carousel-next" href="#plain-cirrus" aria-label="Next slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></a>
+    </article>
+    <article class="carousel-slide card card-flat px-2xl" id="plain-cirrus">
+      <a class="btn btn-square btn-sm btn-pill carousel-previous" href="#plain-borealis" aria-label="Previous slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></a>
+      <header class="card-header">
+        <h3 class="card-title">Cirrus</h3>
+        <p class="card-description">Storage that follows the project.</p>
+      </header>
+    </article>
+  </div>
+</div>`} />
+
+これらはリンクであり、リンクとして動作します。スクリプトを実行しない代わりに、次の点が伴います。
+
+- トラックだけでなく、ページも動きます。ページ内の位置へのリンクと同じように、ブラウザーはスライドをウィンドウの上端まで移動します。スライドが上部に固定された要素の下に入らないよう、その要素の高さと同じ`scroll-margin-top`をスライドに指定します。
+- 1回の移動ごとに、履歴の項目が1つ増えます。「戻る」ではスライドを順にさかのぼり、アドレスには読者が移動した先のスライドの名前が入ります。
+- <kbd>Enter</kbd>ではリンクをたどれますが、<kbd>Space</kbd>ではたどれません。<kbd>Tab</kbd>はすべてのスライドのリンクを順に移動し、トラックはフォーカスに追従します。
+- この配置は、スライドを1枚ずつ表示する場合のためのものです。複数枚を表示する場合は、それぞれのスライドが自身のリンクの組を表示します。
+
+`carousel`ビヘイビアも適用している場合、ビヘイビアはこれらのリンクの処理をブラウザーに任せ、リンクによるスクロールから現在のスライドを読み取ります。ビヘイビアを実行するページでは、代わりにボタンを書きます。ボタンはトラックだけを動かし、1組ですべてのスライドに対応します。
+
 ## アクセシビリティ \{#accessibility\}
 
 - 矢印キーでスクロールできるように、トラックに`role="region"`、ラベル、`tabindex="0"`を指定します。
@@ -292,7 +334,7 @@ releases.value // 'borealis'
 - カルーセルは自動で切り替わりません。タイマーでコンテンツを切り替える場合は、スクリプトで一時停止用のコントロールを実装する必要があります。
 - 動きを抑える設定では、スライド間を滑らかにスクロールせず、次の位置に即座に移動します。
 - 強制カラーモードでは、ボタンの輪郭はシステムのボタン色で描画されます。ドットもシステム色を使い、表示中のスライドのドットにはハイライト色を使います。
-- `carousel-view`では、ボタンとドットにページの言語で名前を付けます。ドットの名前では、全体の何枚目のスライドに移動するかを示します。
+- `carousel-view`では、ボタンとドットにページの言語で名前を付けます。ドットの名前では、全体の何枚目のスライドに移動するかを示します。スライドの中に書いたリンクにも、1つずつ同じように名前を付けます。
 
 ## React、Svelte、Vue \{#frameworks\}
 

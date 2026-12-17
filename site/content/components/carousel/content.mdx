@@ -36,7 +36,7 @@ Nothing in the markup stands for the buttons or the dots. They are pseudo-elemen
 - `::scroll-button(inline-start)` and `::scroll-button(inline-end)` scroll the track by a page. They are raised like every button, lift under the pointer and sink when pressed. The browser disables one at each end, and the stylesheet fades it out and takes it away, so it no longer covers the slide under it.
 - `::scroll-marker` on each slide is a dot; `::scroll-marker-group` gathers them under the track. The dot of the slide in view matches `:target-current`, lengthens and takes ink. Each dot is padded into a larger target, larger still on a touch screen, so a finger does not have to find six pixels.
 
-They are placed with anchor positioning against their own carousel, whose anchor name is scoped, so several carousels on a page do not share controls. In a browser without these pseudo-elements, the carousel is a swipeable, scrollable row with a thin scrollbar, which is how a mouse that cannot swipe gets across, and it loses nothing else. The scrollbar steps aside wherever the buttons and the dots are drawn, and in a `carousel-view`.
+They are placed with anchor positioning against their own carousel, whose anchor name is scoped, so several carousels on a page do not share controls. In a browser without these pseudo-elements, the carousel is a swipeable, scrollable row with a thin scrollbar, which is how a mouse that cannot swipe gets across, and it loses nothing else. The scrollbar steps aside wherever the buttons and the dots are drawn, and in a `carousel-view`. A page that wants a previous and a next in every browser, and runs no script, writes them [as links](#links).
 
 ## Several in view \{#several-in-view\}
 
@@ -241,7 +241,7 @@ A page that needs to know which slide is in view, or to show one, puts the track
 
 - An `IntersectionObserver` tracks how much of each slide is in view. When scrolling settles at `scrollend`, or after a short pause in browsers without it, the most visible slide becomes current. When slides are equally visible, the current one stays selected if it is among them. Otherwise the first one in document order wins. A native snap target can be a different slide when several fit in view.
 - Previous, next and a dot ask the platform to scroll the slide into view at its own snap alignment, at once under reduced motion. The behavior never sets a position.
-- The current slide's dot is `aria-current="true"`, and previous and next are disabled at the ends. Several slides may be in view; there is still one current slide, and the others are not hidden.
+- The current slide's dot is `aria-current="true"`, and previous and next are disabled at the ends. A button that is disabled while it has the focus hands it to the other one, without the keyboard's ring after a press, which Safari would otherwise draw after a tap. Several slides may be in view; there is still one current slide, and the others are not hidden.
 - A slide stands for its `data-value`, or its `id`, so the current slide stays current when a slide is added before it. A change the reader makes dispatches `input` and `change`; the function it returns has a `value` to read and to set, and setting it dispatches nothing.
 
 <ComponentPreview name="view" height={168} narrowHeight={176} title="Read and set the slide in view" bodyClass="p-lg" behaviors html={`<div class="carousel-view w-full">
@@ -281,6 +281,48 @@ const releases = carousel(document.querySelector('.carousel-view'), { value: 'bo
 releases.value // 'borealis'
 ```
 
+## Previous and next without a script \{#links\}
+
+The generated buttons exist only where the browser has `::scroll-button()`, and a view's buttons wait for the behavior. A page that runs no script can still give every browser a previous and a next. In a `carousel-view`, each slide holds a link to the slide before it and a link to the slide after it: `<a href="#…">` with the same `carousel-previous` and `carousel-next` classes, naming the slide's `id`. Following a link to a place on the page is the browser's own work. It brings that slide into view, and the track snaps to it, gliding unless motion is reduced.
+
+Each link stands over its own slide's edge, where a view's buttons stand over the track's, so with one slide in view the two are drawn in the same place. The first slide holds no previous and the last no next, where a button would have faded away.
+
+<ComponentPreview name="links" height={152} narrowHeight={184} title="Previous and next without a script" bodyClass="p-lg" html={`<div class="carousel-view w-full">
+  <div class="carousel" role="region" aria-label="Releases" tabindex="0">
+    <article class="carousel-slide card card-flat px-2xl" id="plain-atlas">
+      <header class="card-header">
+        <h3 class="card-title">Atlas</h3>
+        <p class="card-description">A map of every deployment, live.</p>
+      </header>
+      <a class="btn btn-square btn-sm btn-pill carousel-next" href="#plain-borealis" aria-label="Next slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></a>
+    </article>
+    <article class="carousel-slide card card-flat px-2xl" id="plain-borealis">
+      <a class="btn btn-square btn-sm btn-pill carousel-previous" href="#plain-atlas" aria-label="Previous slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></a>
+      <header class="card-header">
+        <h3 class="card-title">Borealis</h3>
+        <p class="card-description">Edge functions close to the reader.</p>
+      </header>
+      <a class="btn btn-square btn-sm btn-pill carousel-next" href="#plain-cirrus" aria-label="Next slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></a>
+    </article>
+    <article class="carousel-slide card card-flat px-2xl" id="plain-cirrus">
+      <a class="btn btn-square btn-sm btn-pill carousel-previous" href="#plain-borealis" aria-label="Previous slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></a>
+      <header class="card-header">
+        <h3 class="card-title">Cirrus</h3>
+        <p class="card-description">Storage that follows the project.</p>
+      </header>
+    </article>
+  </div>
+</div>`} />
+
+They are links, and they behave as links. That is what running no script costs:
+
+- The page moves as well as the track. The browser brings the slide to the top of the window, as it does for any link to a place on the page. Give the slides a `scroll-margin-top` as tall as whatever sticks above them, so the slide does not land under it.
+- Each step is an entry in the history: Back returns through the slides, and the address names the slide the reader went to.
+- <kbd>Enter</kbd> follows a link; <kbd>Space</kbd> does not. <kbd>Tab</kbd> passes through the links of every slide in turn, and the track follows the focus.
+- The arrangement is for one slide in view. With several in view, each of them shows its own pair.
+
+Where the `carousel` behavior is attached as well, it leaves these links to the browser and reads the current slide from the scroll they make. A page that runs the behavior writes buttons instead: they move the track alone, and one pair serves every slide.
+
 ## Accessibility \{#accessibility\}
 
 - Give the track `role="region"`, a label and `tabindex="0"`, so the arrow keys can scroll it.
@@ -288,7 +330,7 @@ releases.value // 'borealis'
 - A carousel does not move by itself. Content that advances on a timer needs a pause control, which is a script's job.
 - With reduced motion the track jumps between slides instead of gliding.
 - In forced colors the buttons are drawn with an outline in the button color, and the dots keep their system colors, the one in view in the highlight.
-- In a `carousel-view`, name the buttons and the dots in the page's language; a dot says which slide of how many it goes to.
+- In a `carousel-view`, name the buttons and the dots in the page's language; a dot says which slide of how many it goes to. Links written in the slides are named the same way, each of them.
 
 ## React, Svelte and Vue \{#frameworks\}
 

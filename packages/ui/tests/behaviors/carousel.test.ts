@@ -143,6 +143,50 @@ test('carousel: focus that leaves a button with nowhere to go does not scroll th
   assert.deepEqual(options, [{ preventScroll: true }])
 })
 
+test('carousel: focus that leaves a button after a press moves without the keyboard\'s ring; after a key, as the browser gives it', () => {
+  const { click, key, pointer, next, previous, document } = setup()
+  const options: unknown[] = []
+  previous.focus = (init?: unknown) => { options.push(init) }
+  next.focus = (init?: unknown) => { options.push(init) }
+  // A tap on next, twice, reaches the last slide: focus goes to previous, quietly.
+  pointer(next, 'pointerdown', { pointerType: 'touch' })
+  Object.defineProperty(document, 'activeElement', { value: next, configurable: true })
+  click(next)
+  click(next)
+  assert.equal(next.disabled, true)
+  assert.deepEqual(options, [{ preventScroll: true, focusVisible: false }])
+  // Enter on previous, twice, reaches the first: focus goes to next, and the ring is the browser's to draw.
+  options.length = 0
+  Object.defineProperty(document, 'activeElement', { value: previous, configurable: true })
+  key(previous, 'Enter')
+  click(previous)
+  click(previous)
+  assert.equal(previous.disabled, true)
+  assert.deepEqual(options, [{ preventScroll: true }])
+})
+
+test('carousel: previous and next written as links inside the slides are left to the browser', () => {
+  const page = dom(`<div class="carousel-view">
+  <div class="carousel" role="region" aria-label="Projects" tabindex="0">
+    <article class="carousel-slide" id="l-atlas">Atlas<a class="btn btn-square carousel-next" href="#l-borealis" aria-label="Next slide"></a></article>
+    <article class="carousel-slide" id="l-borealis"><a class="btn btn-square carousel-previous" href="#l-atlas" aria-label="Previous slide"></a>Borealis<a class="btn btn-square carousel-next" href="#l-cirrus" aria-label="Next slide"></a></article>
+    <article class="carousel-slide" id="l-cirrus"><a class="btn btn-square carousel-previous" href="#l-borealis" aria-label="Previous slide"></a>Cirrus</article>
+  </div>
+</div>`)
+  const scrolled: string[] = []
+  for (const slide of page.all('.carousel-slide')) slide.scrollIntoView = () => { scrolled.push(slide.id) }
+  const handle = carousel(page.one('.carousel-view'))
+  assert.equal(handle.value, 'l-atlas')
+  for (const link of page.all<HTMLAnchorElement>('.carousel-previous, .carousel-next')) {
+    assert.equal('disabled' in link, false, 'a link is never disabled')
+    assert.equal(page.click(link), true, 'its click is not taken from the browser')
+  }
+  assert.deepEqual(scrolled, [], 'the script scrolls nothing for a link')
+  assert.equal(handle.value, 'l-atlas', 'the current slide waits for the scroll the browser makes')
+  assert.deepEqual(page.errors, [])
+  handle()
+})
+
 test('carousel: a slide hidden when it attached and shown later is watched, and one hidden later is let go', async () => {
   const watched = new Set<Element>()
   ;(globalThis as any).IntersectionObserver = class {

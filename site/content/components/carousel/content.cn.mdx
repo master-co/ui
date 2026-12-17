@@ -41,7 +41,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - `::scroll-button(inline-start)` 和 `::scroll-button(inline-end)` 每次将轨道滚动一页。它们和其他按钮一样，默认凸起，指针悬停时抬高，按下时下沉。滚动到任一端时，浏览器会禁用对应的按钮，样式表会将其淡出并隐藏，露出下方的幻灯片。
 - 每张幻灯片上的 `::scroll-marker` 生成一个圆点，`::scroll-marker-group` 将这些圆点集中在轨道下方。当前可见幻灯片的圆点匹配 `:target-current`，会拉长并使用墨色。每个圆点都通过内边距扩大点击区域，在触屏上还会进一步扩大，无需用手指精确点中 6 像素宽的圆点。
 
-这些控件通过锚点定位放在各自的轮播上。锚点名称限定在各自的作用域内，因此同一页面上的多个轮播各用各的控件。浏览器不支持这些伪元素时，轮播只会少了这些控件，仍可滑动和滚动。此时会显示一条细滚动条，让无法滑动的鼠标也能左右移动。浏览器绘制按钮和圆点时，以及在 `carousel-view` 中，滚动条会隐藏。
+这些控件通过锚点定位放在各自的轮播上。锚点名称限定在各自的作用域内，因此同一页面上的多个轮播各用各的控件。浏览器不支持这些伪元素时，轮播只会少了这些控件，仍可滑动和滚动。此时会显示一条细滚动条，让无法滑动的鼠标也能左右移动。浏览器绘制按钮和圆点时，以及在 `carousel-view` 中，滚动条会隐藏。如果页面希望在所有浏览器中都有上一张和下一张，又不运行脚本，就把它们[写成链接](#links)。
 
 ## 同时显示多张 \{#several-in-view\}
 
@@ -246,7 +246,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 - `IntersectionObserver` 会追踪每张幻灯片的可见比例。滚动在 `scrollend` 时停止后，可见比例最大的幻灯片成为当前项。不支持此事件的浏览器会在短暂停顿后判定。可见比例相同时，如果当前幻灯片也在其中，就保留选中状态，否则取文档顺序中的第一张。视图可以同时容纳多张幻灯片时，浏览器报告的吸附目标可能是另一张。
 - 上一张、下一张按钮和圆点会请求平台按幻灯片自身的吸附对齐方式将其滚动到视图中；启用减少动态效果时则立即跳转。行为脚本从不直接设置滚动位置。
-- 当前幻灯片的圆点带有 `aria-current="true"`，到达两端时，上一张或下一张按钮会被禁用。视图中可能同时显示多张幻灯片，但当前幻灯片始终只有一张，其余幻灯片也不会被隐藏。
+- 当前幻灯片的圆点带有 `aria-current="true"`，到达两端时，上一张或下一张按钮会被禁用。拥有焦点的按钮被禁用时，会把焦点交给另一个按钮；按下按钮后交出的焦点不显示键盘焦点环，否则 Safari 会在轻点后画出焦点环。视图中可能同时显示多张幻灯片，但当前幻灯片始终只有一张，其余幻灯片也不会被隐藏。
 - 幻灯片以其 `data-value` 或 `id` 作为标识，因此在当前幻灯片之前插入新幻灯片时，当前幻灯片保持不变。读者造成的变化会派发 `input` 和 `change` 事件；行为脚本返回的函数带有可读写的 `value`，通过代码设置它不会派发任何事件。
 
 <ComponentPreview name="view" height={168} narrowHeight={176} title="读取和设置当前幻灯片" bodyClass="p-lg" behaviors html={`<div class="carousel-view w-full">
@@ -286,6 +286,48 @@ const releases = carousel(document.querySelector('.carousel-view'), { value: 'bo
 releases.value // 'borealis'
 ```
 
+## 不用脚本的上一张和下一张 \{#links\}
+
+生成的按钮只存在于支持 `::scroll-button()` 的浏览器中，`carousel-view` 的按钮则要等行为脚本挂载后才起作用。不运行脚本的页面仍然可以让所有浏览器都有上一张和下一张。在 `carousel-view` 中，每张幻灯片都包含一个指向前一张幻灯片的链接和一个指向后一张幻灯片的链接：即带有同样的 `carousel-previous` 和 `carousel-next` 类、写着那张幻灯片 `id` 的 `<a href="#…">`。跟随指向页面某处的链接是浏览器自己的工作。它把那张幻灯片带入视图，轨道随之吸附到它上面；除非启用了减少动态效果，否则会平滑滑动过去。
+
+每个链接位于它所在幻灯片的边缘上，而 `carousel-view` 的按钮位于轨道的边缘上，因此视图中只有一张幻灯片时，两者画在同一个位置。第一张幻灯片不放上一张链接，最后一张不放下一张链接，按钮在这些地方本来也会淡出。
+
+<ComponentPreview name="links" height={152} narrowHeight={184} title="不用脚本的上一张和下一张" bodyClass="p-lg" html={`<div class="carousel-view w-full">
+  <div class="carousel" role="region" aria-label="Releases" tabindex="0">
+    <article class="carousel-slide card card-flat px-2xl" id="plain-atlas">
+      <header class="card-header">
+        <h3 class="card-title">Atlas</h3>
+        <p class="card-description">A map of every deployment, live.</p>
+      </header>
+      <a class="btn btn-square btn-sm btn-pill carousel-next" href="#plain-borealis" aria-label="Next slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></a>
+    </article>
+    <article class="carousel-slide card card-flat px-2xl" id="plain-borealis">
+      <a class="btn btn-square btn-sm btn-pill carousel-previous" href="#plain-atlas" aria-label="Previous slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></a>
+      <header class="card-header">
+        <h3 class="card-title">Borealis</h3>
+        <p class="card-description">Edge functions close to the reader.</p>
+      </header>
+      <a class="btn btn-square btn-sm btn-pill carousel-next" href="#plain-cirrus" aria-label="Next slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></a>
+    </article>
+    <article class="carousel-slide card card-flat px-2xl" id="plain-cirrus">
+      <a class="btn btn-square btn-sm btn-pill carousel-previous" href="#plain-borealis" aria-label="Previous slide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></a>
+      <header class="card-header">
+        <h3 class="card-title">Cirrus</h3>
+        <p class="card-description">Storage that follows the project.</p>
+      </header>
+    </article>
+  </div>
+</div>`} />
+
+它们是链接，行为也和链接一样。这就是不运行脚本的代价：
+
+- 页面会随轨道一起移动。浏览器会把幻灯片带到窗口顶部，对任何指向页面某处的链接都是如此。给幻灯片设置 `scroll-margin-top`，高度与固定在它们上方的内容相同，以免幻灯片落到那些内容下面。
+- 每一步都是历史记录中的一个条目：“后退”会依次回到之前的幻灯片，地址中写着读者前往的那张幻灯片。
+- <kbd>Enter</kbd> 会跟随链接，<kbd>Space</kbd> 不会。<kbd>Tab</kbd> 依次经过每张幻灯片的链接，轨道跟随焦点移动。
+- 这种排列适用于视图中只有一张幻灯片的情况。同时显示多张时，每一张都会显示自己的一对链接。
+
+同时挂载了 `carousel` 行为的地方，行为脚本把这些链接交给浏览器处理，并从它们造成的滚动中读取当前幻灯片。运行该行为的页面应改用按钮：按钮只移动轨道，而且一对按钮就能服务所有幻灯片。
+
 ## 无障碍 \{#accessibility\}
 
 - 为轨道设置 `role="region"`、无障碍名称和 `tabindex="0"`，使用户可以用方向键滚动轨道。
@@ -293,7 +335,7 @@ releases.value // 'borealis'
 - 轮播不会自动切换幻灯片。如果内容定时切换，需要由脚本提供暂停控件。
 - 启用减少动态效果后，轨道会直接跳到另一张幻灯片，省去平滑滚动。
 - 在强制颜色模式下，按钮使用系统按钮颜色绘制轮廓，圆点沿用系统颜色，当前可见幻灯片的圆点使用系统高亮色。
-- 在 `carousel-view` 中，用页面所用的语言为按钮和圆点命名；每个圆点都应说明它跳转到总共几张中的第几张。
+- 在 `carousel-view` 中，用页面所用的语言为按钮和圆点命名；每个圆点都应说明它跳转到总共几张中的第几张。写在幻灯片中的链接也用同样的方式命名，每一个都要命名。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
