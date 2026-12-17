@@ -4,10 +4,14 @@
  * size container: in a narrow column each term moves above its value.
  * data-list-ruled draws a hairline over the first row and under the last as well; data-list-stacked sets each
  * term over its value and the facts side by side, in as many columns as fit.
+ * A hairline is a rule, one pixel of --color-line-hair, and no contour: it does not follow --contour-width. Its
+ * width and its color are --data-list-rule-width and --data-list-rule-color, read and not declared, so a theme
+ * or a region that rules its page otherwise sets them once for every list it holds.
  */
 @layer components.ui {
   .data-list {
     --data-list-column: 8rem;
+    --data-list-repeat: auto-fill;
     container: data-list / inline-size;
     display: grid;
     /*
@@ -23,19 +27,21 @@
 
     /* Ruled: the facts stand between two hairlines, set apart from what is around them. */
     &.data-list-ruled {
-      box-shadow: inset 0 1px 0 var(--color-line-hair), inset 0 -1px 0 var(--color-line-hair);
+      box-shadow: inset 0 var(--data-list-rule-width, 1px) 0 var(--data-list-rule-color, var(--color-line-hair)), inset 0 calc(-1 * var(--data-list-rule-width, 1px)) 0 var(--data-list-rule-color, var(--color-line-hair));
 
       @media (forced-colors: active) {
-        border-block: 1px solid GrayText;
+        border-block: var(--data-list-rule-width, 1px) solid GrayText;
       }
     }
 
     /*
      * Stacked: a few facts side by side, a project's client, year and role, each column at least
-     * --data-list-column wide, and one under another where they do not fit.
+     * --data-list-column wide, and one under another where they do not fit. The columns are counted by what
+     * fits (auto-fill), so three facts in room for five keep their width and leave two columns empty.
+     * --data-list-repeat: auto-fit drops the empty columns, and the facts share the row.
      */
     &.data-list-stacked {
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--data-list-column)), 1fr));
+      grid-template-columns: repeat(var(--data-list-repeat), minmax(min(100%, var(--data-list-column)), 1fr));
     }
   }
 
@@ -48,7 +54,7 @@
     padding: .625rem 0;
 
     &:not(:last-child) {
-      box-shadow: inset 0 -1px 0 var(--color-line-hair);
+      box-shadow: inset 0 calc(-1 * var(--data-list-rule-width, 1px)) 0 var(--data-list-rule-color, var(--color-line-hair));
     }
 
     @container data-list (inline-size < 20rem) {
@@ -56,11 +62,11 @@
       gap: .125rem;
     }
 
-    /* The shadow is not drawn here, so the rule becomes a border, and the row gives up a pixel of padding for it. */
+    /* The shadow is not drawn here, so the rule becomes a border, and the row gives up its width of padding for it. */
     @media (forced-colors: active) {
       &:not(:last-child) {
-        padding-block-end: calc(.625rem - 1px);
-        border-block-end: 1px solid GrayText;
+        padding-block-end: calc(.625rem - var(--data-list-rule-width, 1px));
+        border-block-end: var(--data-list-rule-width, 1px) solid GrayText;
       }
     }
 
