@@ -68,18 +68,54 @@ function literals(/** @type {string} */ expression) {
 const words = (/** @type {string} */ value) => value.split(/\s+/).filter(word => /^[\w@:()./%#,!*-]+$/.test(word))
 
 /**
- * The two sides of each conditional in an expression whose sides are both strings: `open ? "a b" : "c d"`. The
- * classes of one side are never on the element with the classes of the other.
+ * The two sides of each conditional in an expression: `open ? "a b" : "c d"`. The classes of one side are never
+ * on the element with the classes of the other. A side is whatever expression stands there, so the classes a
+ * call or a list names on it are read too (`open ? "day day-open" : cn("schedule-event", tone)`), and a
+ * conditional on a side is one more pair of its own (`a ? "x" : b ? "y" : "z"`).
  * @param {string} expression
  * @returns {[string[], string[]][]}
  */
 function branches(expression) {
   /** @type {[string[], string[]][]} */
   const found = []
-  const string = '"([^"\\\\]*(?:\\\\.[^"\\\\]*)*)"|\'([^\'\\\\]*(?:\\\\.[^\'\\\\]*)*)\'|`([^`\\\\]*(?:\\\\.[^`\\\\]*)*)`'
-  for (const match of expression.matchAll(new RegExp(`\\?\\s*(?:${string})\\s*:\\s*(?:${string})`, 'g'))) {
-    const one = words((match[1] ?? match[2] ?? match[3] ?? '').replace(/\$\{[^}]*\}/g, computed))
-    const other = words((match[4] ?? match[5] ?? match[6] ?? '').replace(/\$\{[^}]*\}/g, computed))
+  const length = expression.length
+  /** The closing quote of the string that opens at `at`. */
+  const quoted = (/** @type {number} */ at) => {
+    const quote = expression[at]
+    for (at++; at < length && expression[at] !== quote; at++) if (expression[at] === '\\') at++
+    return at
+  }
+  /** Whether the `?` at `at` chooses between two sides: not `??`, and not the `?.` of an optional member. */
+  const chooses = (/** @type {number} */ at) => expression[at + 1] !== '?' && expression[at - 1] !== '?' && !(expression[at + 1] === '.' && !/\d/.test(expression[at + 2] ?? ''))
+  for (let at = 0; at < length; at++) {
+    const char = expression[at]
+    if (char === '"' || char === '\'' || char === '`') {
+      at = quoted(at)
+      continue
+    }
+    if (char !== '?' || !chooses(at)) continue
+    // Its colon is the first one at its own depth that no conditional inside its first side takes; its second
+    // side runs to a comma or a bracket that closes what the conditional stands in, or to the end.
+    let depth = 0
+    let inner = 0
+    let colon = -1
+    let end = length
+    for (let to = at + 1; to < length; to++) {
+      const next = expression[to]
+      if (next === '"' || next === '\'' || next === '`') to = quoted(to)
+      else if (next === '(' || next === '[' || next === '{') depth++
+      else if (next === ')' || next === ']' || next === '}') {
+        if (depth === 0) { end = to; break }
+        depth--
+      } else if (depth === 0 && colon === -1 && next === '?' && chooses(to)) inner++
+      else if (depth === 0 && colon === -1 && next === ':') {
+        if (inner === 0) colon = to
+        else inner--
+      } else if (depth === 0 && colon !== -1 && next === ',') { end = to; break }
+    }
+    if (colon === -1) continue
+    const one = words(literals(expression.slice(at + 1, colon)))
+    const other = words(literals(expression.slice(colon + 1, end)))
     if (one.length && other.length) found.push([one, other])
   }
   return found

@@ -354,6 +354,43 @@ test('the two sides of a conditional are not on the element together, and a util
   assert.deepEqual([...beside(page, index).keys()].sort(), ['font-mono', 'mine'])
 })
 
+test('a side of a conditional is whatever expression stands there: a call, a list, or one more conditional', () => {
+  const near = (markup: string) => Object.fromEntries([...beside([parse(markup)], index)].map(([name, components]) => [name, [...components].sort()]))
+  // The report this was written for: a class of the project's on one side, a component a helper names on the other.
+  const [chip] = parse(`<button
+    type="button"
+    class={timeSlot
+      ? "calendar-item event-open (padding:inherit)"
+      : cn(
+          "schedule-event schedule-event-lane calendar-item",
+          category,
+          className,
+        )}
+  >9:00</button>`)
+  assert.deepEqual(chip.apart, [[['calendar-item', 'event-open', '(padding:inherit)'], ['schedule-event', 'schedule-event-lane', 'calendar-item']]])
+  assert.equal(together(chip, 'event-open', 'schedule-event'), false)
+  assert.equal(together(chip, 'calendar-item', 'schedule-event'), true, 'a class both sides name is on the element either way')
+  const utility = (name: string) => name.startsWith('(')
+  assert.deepEqual([...beside([[chip]], index, utility)].map(([name, components]) => [name, [...components].sort()]), [['calendar-item', ['schedule-event', 'schedule-event-lane']]])
+  const rule = '.event-open { position: absolute; padding: 0; background: none; border: 0 }'
+  assert.deepEqual(checkStyles([{ file: 'calendar.css', styles: styles(rule, 'calendar.css') }], index, { beside: beside([[chip]], index, utility) }), [], 'a rule for the class of one side is no rule for the component on the other')
+  // JSX with a helper, and Vue with a list.
+  assert.deepEqual(near('<button className={open ? "day-item day-open" : clsx("schedule-event", tone)}>9:00</button>'), {})
+  assert.deepEqual(near('<button :class="open ? \'day-item day-open\' : [\'schedule-event\', tone]">9:00</button>'), {})
+  // A conditional on a side is a pair of its own, and its classes are all apart from the first side's.
+  const [nested] = parse('<div class={a ? "mine" : b ? "card yours" : "list theirs"}></div>')
+  assert.deepEqual(nested.apart, [[['mine'], ['card', 'yours', 'list', 'theirs']], [['card', 'yours'], ['list', 'theirs']]])
+  assert.deepEqual(near('<div class={a ? "mine" : b ? "card yours" : "list theirs"}></div>'), { theirs: ['list'], yours: ['card'] })
+  // A conditional inside a call keeps apart only its own two sides; what the call names beside it is on both.
+  assert.deepEqual(near('<button class={cn("btn", large ? "btn-lg mine" : "btn-sm yours", "ours")}>Save</button>'), { mine: ['btn', 'btn-lg'], ours: ['btn', 'btn-lg', 'btn-sm'], yours: ['btn', 'btn-sm'] })
+  // What only looks like a conditional is none: an optional member, a nullish default, a question mark in a string.
+  assert.equal(parse('<div class={[item?.tone ?? "card", "mine"]}></div>')[0].apart, undefined)
+  assert.equal(parse('<div class={open && "card what?: mine"}></div>')[0].apart, undefined)
+  assert.deepEqual(near('<div class={[item?.tone ?? "card", "mine"]}></div>'), { mine: ['card'] })
+  // A side with nothing to name keeps nothing apart.
+  assert.equal(parse('<div class={open ? "card mine" : undefined}></div>')[0].apart, undefined)
+})
+
 test('aria-busy on a component that does not draw it is a warning, unless busy or a part that waits is there', () => {
   const found = (markup: string) => check(markup, index).filter(diagnostic => diagnostic.code === 'busy-undrawn')
   const [warning] = found('<section class="tray" aria-busy="true"><p>Results</p></section>')
