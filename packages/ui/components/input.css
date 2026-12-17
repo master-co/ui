@@ -58,12 +58,27 @@
      * the grip, and the marks that open a picker or step a number are gone, since none of them would act. It is as
      * light as the base rule and comes before focus, so a reader who tabs into it still sees where the keys are,
      * and an error after it still draws its edge.
+     *
+     * One read-only field keeps an edge: a textarea with more lines than it shows scrolls inside itself, and with
+     * no edge its last line is cut halfway with nothing to say where the field ends. It takes the flat contour a
+     * read-only value has in a group. An animation on the field's own scroll timeline sets it: while nothing
+     * overflows the timeline is inactive and the property stays unset, so a value shown whole keeps no frame.
+     * Only the property is animated, never the shadow itself, so focus and an error still draw theirs over it.
+     * Without scroll timelines a read-only field that scrolls keeps no edge.
      */
     &:where([readonly]:not(:disabled)) {
       background: transparent;
-      box-shadow: none;
+      box-shadow: var(--input-scroll-edge, none);
       caret-color: transparent;
       resize: none;
+
+      @supports (animation-timeline: scroll()) {
+        /* Longhands: tools that fold the timeline into the shorthand write a value no browser reads. */
+        animation-name: input-scrolls;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: scroll(self block);
+      }
 
       &::-webkit-calendar-picker-indicator {
         display: none;
@@ -332,9 +347,9 @@
       outline: 1px solid FieldText;
       outline-offset: -1px;
 
-      /* A read-only field draws no edge here either, until it has focus. */
+      /* A read-only field draws no edge here either, until it has focus, unless it scrolls inside itself. */
       &:where([readonly]:not(:disabled)) {
-        outline: none;
+        outline-style: var(--input-scroll-outline, none);
       }
 
       &:focus {
@@ -749,7 +764,7 @@
   /*
    * A button of the page's that clears the field, the same in every browser, Firefox included, which draws none.
    * The group hides the browser's own clear button while it holds one, so two crosses never stand side by side,
-   * and while a field with a placeholder is empty the button keeps its room unseen.
+   * and while a field with a placeholder is empty the button is unseen: there is nothing to clear.
    */
   .input-group:has(.input-group-clear) .input-group-field::-webkit-search-cancel-button {
     display: none;
@@ -757,6 +772,29 @@
 
   .input-group:has(.input-group-field:placeholder-shown) .input-group-clear {
     visibility: hidden;
+  }
+
+  /*
+   * Unseen, the button gives its room to the field, so the placeholder has the whole well: a narrow search field
+   * lost a button's width of its words to a button nobody could see. The room goes to the field without leaving
+   * the group. The field asks for all of the group and the button is the first to give way, down to nothing, so
+   * in a group whose width is given the field ends where the well's inset does; and the button still counts in
+   * the width of a group sized by what it holds, a search field in a bar, which is therefore as wide empty as it
+   * is once typed in and moves nothing beside it at the first letter. The typed words start where the
+   * placeholder did, so the button comes back at the end without moving them. The two shrink factors are tiers,
+   * not sizes: the button gives way before the field, and the field before anything else in the group, which
+   * keeps its width to the last fraction of a pixel. A group that wraps its values keeps the button's room.
+   */
+  .input-group:not(.input-group-wrap):has(.input-group-clear):has(.input-group-field:placeholder-shown) {
+    .input-group-field {
+      flex: 1 1000000 100%;
+    }
+
+    .input-group-clear {
+      flex-shrink: 1000000000000;
+      min-width: 0;
+      padding-inline: 0;
+    }
   }
 
   /* Fixed text beside the value, such as a protocol, a unit or a domain. */
@@ -920,5 +958,13 @@
 
   :is(.input-group, .input-group-host, .fieldset, .field)[hidden]:not([hidden="until-found" i]) {
     display: none;
+  }
+}
+
+/* Runs only while a read-only field has lines to scroll to: the flat contour, and its outline in forced colors. */
+@keyframes input-scrolls {
+  from, to {
+    --input-scroll-edge: var(--shadow-flat);
+    --input-scroll-outline: solid;
   }
 }
