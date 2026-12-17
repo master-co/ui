@@ -4,6 +4,9 @@
  * primary button is ink. A bubble's corners are those of a surface, except the one that points at its
  * author, which is tight. A bubble takes most of a narrow thread and no more than a comfortable measure of
  * a wide one. The thread itself is any list: turns keep their own distance from each other.
+ * A note, message-note, is a turn only the team sees: its bubble is a well, on whichever side its author
+ * stands. An event, message-event, is a line between two turns that says what happened to the conversation:
+ * it belongs to neither side, so it stands in the middle of the row.
  */
 @layer components.ui {
   .message {
@@ -21,11 +24,16 @@
       grid-template-columns: minmax(0, 1fr) auto;
       justify-items: end;
 
+      /* The tight corner points at the end of the row, for every turn of your own. */
       .message-bubble {
-        --surface-color: var(--color-surface-inverse);
-        @apply --on-ink;
         border-end-start-radius: calc(var(--message-radius) * var(--corner-scale));
         border-end-end-radius: calc(var(--message-tail) * var(--corner-scale));
+      }
+
+      /* Ink is for what was sent. A note of your own was sent to nobody: it keeps the well of a note. */
+      &:not(.message-note) .message-bubble {
+        --surface-color: var(--color-surface-inverse);
+        @apply --on-ink;
         @apply --surface-ink;
         color: var(--color-text-inverse);
         box-shadow:
@@ -95,6 +103,17 @@
     grid-column: 1;
   }
 
+  /*
+   * A note: a turn only the team sees, such as an internal note on a customer's conversation. Its bubble is a
+   * well, the recessed face of what is held back, where a received turn is raised and a sent one is ink. It
+   * keeps the side of its author and the corner that points at them.
+   */
+  .message-note .message-bubble {
+    --surface-color: var(--color-surface-inset);
+    background: var(--color-surface-inset);
+    box-shadow: var(--shadow-pressed);
+  }
+
   /* Without an avatar the bubble takes the first column of a received row. */
   .message:not(.message-sent, :has(.message-avatar)) .message-bubble {
     grid-column: 1 / -1;
@@ -152,14 +171,48 @@
     }
   }
 
+  /*
+   * An event: a line between two turns that says what happened to the conversation, someone assigned or a
+   * status changed. It belongs to neither side, so it stands in the middle of the row, muted and a step smaller
+   * than a bubble's words. It stands 16px from the turns around it, further than two turns stand apart, and
+   * events that follow one another stand 4px apart, as one stretch. An icon in it is 14px.
+   */
+  .message-event {
+    --icon-size: .875rem;
+    display: block;
+    min-width: 0;
+    margin: 0;
+    padding: 0 .25rem;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-secondary);
+    line-height: 1.4;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    list-style: none;
+
+    .message + &, & + .message {
+      margin-block-start: 1rem;
+    }
+
+    & + & {
+      margin-block-start: .25rem;
+    }
+  }
+
   @media (forced-colors: active) {
     .message-bubble {
       outline: 1px solid CanvasText;
       outline-offset: -1px;
     }
+
+    /* A well and a sheet are one outline here: a note's is dashed, and its meta says in words who sees it. */
+    .message-note .message-bubble {
+      outline-style: dashed;
+    }
   }
 
-  :is(.message, .message-typing)[hidden]:not([hidden="until-found" i]) {
+  :is(.message, .message-typing, .message-event)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }

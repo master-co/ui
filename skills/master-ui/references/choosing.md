@@ -109,6 +109,7 @@ Read the row that matches the job, then the contract of the component it names.
 | Things that last, placed on a scale of time | `gantt` |
 | One file | `file` |
 | A turn of a conversation | `message` |
+| A turn only the team sees in a conversation with someone outside it, or a line between two turns that says what happened (assigned, solved) | `message-note` on the `message`, and `message-event` between two |
 | Comments and the replies to them | `thread` |
 | Words added and words struck in a sentence | `ins` and `del` |
 | A list of sentences with markers hung beside them: points, what a plan includes | `bullets` |
