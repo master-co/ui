@@ -6,6 +6,7 @@ import { locales } from '@master/internal-site/common/locales.js'
 import site from './site.config'
 import { stabilizeIslandIdsIn } from './scripts/stable-island-ids.mjs'
 import { sharePreviewAssetsIn } from './scripts/preview-assets.mjs'
+import { compactCodeMarkupIn } from './scripts/code-markup.mjs'
 import { addSpeculationRulesIn } from './scripts/speculation-rules.mjs'
 import { writeSeoIn } from './scripts/seo.mjs'
 
@@ -38,6 +39,8 @@ export default defineConfig({
     },
     // Deliver the previews' shared stylesheet and large scripts as files, once, instead of inside every preview.
     { name: 'ui-preview-assets', hooks: { 'astro:build:done': ({ dir }) => sharePreviewAssetsIn(fileURLToPath(dir)) } },
+    // Drop the editor marks Master CSS's highlighter writes around every class in a code block; no page reads them.
+    { name: 'ui-code-markup', hooks: { 'astro:build:done': ({ dir }) => compactCodeMarkupIn(fileURLToPath(dir)) } },
     { name: 'ui-speculation-rules', hooks: { 'astro:build:done': ({ dir }) => addSpeculationRulesIn(fileURLToPath(dir)) } },
     // Draw each page's social card into `/og/` in place of the shell's `/api/og-image` link, which a static site cannot
     // answer; then complete the Open Graph tags and write the sitemap and the robots.txt that names it.
