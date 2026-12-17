@@ -60,6 +60,29 @@ Moonstone 和 Obsidian 的材质选择见[设计](/guide/design)。[默认主题
 
 这会更改品牌色表面和控件的默认圆角半径。小号和大号控件各有自己的圆角半径令牌。请在新的表面颜色下检查 `--color-brand-ink` 的表现。品牌色文字使用独立的 `--color-brand-text` 令牌，需要单独调整才能采用新色相。
 
+### 一个表面由两个色调构成 \{#faces\}
+
+有些表面是光从一个令牌落到另一个令牌的渐变，因此只设置其中一个令牌，只完成了半个表面。单独设置 `--color-surface-raised`（无论在根元素上还是为某个区域），每张卡片和每个面板都会从新色调渐变到主题的 `--color-surface-raised-low`：一个没有人选择的渐变。同一个表面的令牌要一起设置；要得到平坦的表面，就给它们同一个值。
+
+| 表面 | 需要一起设置的令牌 | 绘制它的配方 |
+| --- | --- | --- |
+| 凸起表面：卡片、面板、凸起的控件 | `--color-surface-raised`, `--color-surface-raised-low` | `--surface-sheet` |
+| 墨色面板：反色面板、已发送的消息 | `--color-surface-inverse`, `--color-surface-inverse-high`, `--color-surface-inverse-low` | `--surface-ink` |
+| 主按钮 | `--color-ink-high`, `--color-ink-low` | `--control-ink` |
+| 指针悬停时的主按钮 | `--color-ink-high-hover`, `--color-ink-low-hover` | `--control-ink-hover` |
+| 滑块 | `--color-thumb-high`, `--color-thumb-low` | `--surface-thumb` |
+| 已开启的开关的滑块 | `--color-thumb-on-high`, `--color-thumb-on-low` | 开关本身 |
+
+```css name=app.css
+.aside {
+  /* Both ends take one tone, so a card in this region is flat. */
+  --color-surface-raised: var(--color-surface-tray);
+  --color-surface-raised-low: var(--color-surface-tray);
+}
+```
+
+如果一条规则设置了某个表面的第一个令牌，却没有设置其余令牌，`npx master-ui check` 会将其报告为 [`half-pair`](/guide/contracts#diagnostics)。主题可以用上方色调得出下方色调，[Paper](#paper) 就是这样把表面绘制成平面的。这个值与任何由其他令牌组成的令牌一样，在根元素上计算，因此在这样的主题中，区域仍要一起设置它们，或者只设置第一个并加上 [`scope`](/components/scope) 类。
+
 ### 将覆盖限制在一个区域内 \{#scope\}
 
 令牌是自定义属性，因此也遵循层叠规则。在元素上设置令牌即可调整其后代，无需重新构建。此处，结账区的两个按钮继承较小的圆角半径，区域外的按钮保留默认值：
@@ -93,6 +116,23 @@ Moonstone 和 Obsidian 的材质选择见[设计](/guide/design)。[默认主题
   <div class="card">…</div>
 </section>
 ```
+
+作用域应用的是构建页面所用主题的配方：同一个区域在一个应用中取默认主题的阴影，在另一个应用中取 Paper 的阴影。如果某个部分在使用不同主题的应用中必须保持相同的外观，例如网站和产品共用的页头，它就是一个独立的主题，不加 `scope`。它的规则自己声明整组令牌，就像主题的 `--scope` 混入那样：
+
+```css name=site-header.css
+.site-header {
+  --color-line-contour: var(--color-line-mark);
+  --contour-width: 1px;
+
+  /* Every token the --scope mixin lists, as this part draws it. */
+  --shadow-flat: 0 0 0 var(--contour-width) var(--color-line-contour);
+  --shadow-raised: 0 0 0 var(--contour-width) var(--color-line-contour), 0 1px 2px -1px var(--color-shade-1);
+  --shadow-pressed: inset 0 0 0 var(--contour-width) var(--color-line-contour);
+  /* …and the rest: the other shadows, the ink shadows, --shadow-tip, and the aliases */
+}
+```
+
+从已安装的 `@master/ui/theme.css` 的 `--scope` 混入中复制这份列表，并按该部分的画法写出每个值。漏掉一个，它就保留页面主题在根元素上计算出的值，两个应用之间的差异也就随之重现。`master-ui check` 以同样的方式读取这条规则：声明了整份列表的规则是一个独立的主题，漏掉某个令牌的规则仍会被要求改为作用域（`unscoped-token`）。令牌声明在该部分上时，每个令牌都在那里计算，依据是该部分设置的值和它继承的值。在它内部使用 `scope` 会再次应用页面的配方，因此该部分内要调整线条的区域，需要重复它用到的声明。参见[在自己的主题中使用作用域](/components/scope#themes)。
 
 浅色页面中的深色区域两者都不需要：在它上面设置 `color-scheme: dark`，每个 `light-dark()` 颜色都由使用它的元素解析。
 

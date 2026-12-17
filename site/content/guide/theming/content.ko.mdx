@@ -60,6 +60,29 @@ Moonstone과 Obsidian의 표면 스타일을 어떻게 정했는지는 [디자�
 
 이렇게 하면 브랜드색 표면과 컨트롤의 기본 모서리 반경이 바뀝니다. 작은 컨트롤과 큰 컨트롤은 크기별 반경 토큰을 사용합니다. 새 표면 위에서 `--color-brand-ink` 색상이 어떻게 보이는지 확인하세요. 브랜드색 텍스트는 별도의 `--color-brand-text` 토큰을 사용하므로 새 색상이 자동으로 적용되지 않습니다.
 
+### 두 색조로 이루어진 표면 \{#faces\}
+
+어떤 표면은 한 토큰에서 다른 토큰으로 빛이 떨어지는 그라데이션이므로, 토큰 하나만으로는 표면의 절반에 지나지 않습니다. 루트에서든 영역에서든 `--color-surface-raised`만 설정하면 모든 카드와 시트가 새 색조에서 테마의 `--color-surface-raised-low`로 떨어집니다. 아무도 고르지 않은 그라데이션입니다. 한 표면을 이루는 토큰은 함께 설정하고, 평평한 표면을 원하면 모두 같은 값으로 지정하세요.
+
+| 표면 | 함께 설정할 토큰 | 표면을 그리는 스타일 조합 |
+| --- | --- | --- |
+| 높인 표면: 카드, 시트, 높인 컨트롤 | `--color-surface-raised`, `--color-surface-raised-low` | `--surface-sheet` |
+| 잉크 시트: 반전 시트, 보낸 메시지 | `--color-surface-inverse`, `--color-surface-inverse-high`, `--color-surface-inverse-low` | `--surface-ink` |
+| 주요 버튼 | `--color-ink-high`, `--color-ink-low` | `--control-ink` |
+| 포인터를 올린 주요 버튼 | `--color-ink-high-hover`, `--color-ink-low-hover` | `--control-ink-hover` |
+| 손잡이 | `--color-thumb-high`, `--color-thumb-low` | `--surface-thumb` |
+| 켜진 스위치의 손잡이 | `--color-thumb-on-high`, `--color-thumb-on-low` | 스위치 자체 |
+
+```css name=app.css
+.aside {
+  /* Both ends take one tone, so a card in this region is flat. */
+  --color-surface-raised: var(--color-surface-tray);
+  --color-surface-raised-low: var(--color-surface-tray);
+}
+```
+
+`npx master-ui check`는 한 표면의 첫 번째 토큰만 설정하고 나머지는 설정하지 않은 규칙을 [`half-pair`](/guide/contracts#diagnostics)로 보고합니다. [Paper](#paper)가 표면을 평평하게 그리려고 그렇게 하듯, 테마는 아래쪽 색조를 위쪽 색조에서 가져와 정의할 수 있습니다. 이 값은 다른 토큰으로 구성된 여느 토큰처럼 루트에서 계산되므로, 그런 테마에서도 영역은 두 토큰을 함께 설정하거나, 첫 번째 토큰을 설정하고 [`scope`](/components/scope) 클래스를 추가해야 합니다.
+
 ### 특정 영역에만 적용하는 재정의 \{#scope\}
 
 토큰은 사용자 지정 속성이므로 캐스케이드의 적용을 받습니다. 요소에 토큰 값을 지정하면 다시 빌드할 필요 없이 하위 요소의 스타일을 조정할 수 있습니다. 이 예에서 결제 영역의 두 버튼은 더 작은 반경을 상속하고, 영역 밖의 버튼은 기본값을 유지합니다.
@@ -93,6 +116,23 @@ Moonstone과 Obsidian의 표면 스타일을 어떻게 정했는지는 [디자�
   <div class="card">…</div>
 </section>
 ```
+
+토큰 범위는 페이지를 빌드한 테마의 스타일 조합을 적용합니다. 같은 영역이 어떤 앱에서는 기본 테마의 그림자를, 다른 앱에서는 Paper의 그림자를 받습니다. 사이트와 제품이 함께 쓰는 헤더처럼 테마가 서로 다른 앱에서도 똑같이 보여야 하는 부분은 그 자체로 하나의 테마이며 `scope`를 적용하지 않습니다. 그 규칙은 테마의 `--scope` 믹스인이 하듯 토큰 전체를 직접 선언합니다.
+
+```css name=site-header.css
+.site-header {
+  --color-line-contour: var(--color-line-mark);
+  --contour-width: 1px;
+
+  /* Every token the --scope mixin lists, as this part draws it. */
+  --shadow-flat: 0 0 0 var(--contour-width) var(--color-line-contour);
+  --shadow-raised: 0 0 0 var(--contour-width) var(--color-line-contour), 0 1px 2px -1px var(--color-shade-1);
+  --shadow-pressed: inset 0 0 0 var(--contour-width) var(--color-line-contour);
+  /* …and the rest: the other shadows, the ink shadows, --shadow-tip, and the aliases */
+}
+```
+
+설치된 `@master/ui/theme.css`의 `--scope` 믹스인에서 목록을 복사하고, 각 값을 그 부분이 그리는 대로 작성하세요. 하나를 빠뜨리면 그 토큰은 페이지의 테마가 루트에서 계산한 값을 유지하므로, 두 앱 사이의 차이가 되살아납니다. `master-ui check`도 규칙을 같은 방식으로 읽습니다. 목록 전체를 선언한 규칙은 그 자체로 하나의 테마이며, 토큰을 하나라도 빠뜨린 규칙에는 여전히 토큰 범위로 만들라고 알립니다(`unscoped-token`). 그 부분에 선언한 각 토큰은 그 부분이 설정한 값과 상속받은 값을 바탕으로 그곳에서 계산됩니다. 그 안에 `scope`를 두면 페이지의 스타일 조합이 다시 적용되므로, 그 부분 안에서 경계선을 조정하는 영역은 필요한 선언을 다시 작성합니다. [직접 만든 테마 안의 토큰 범위](/components/scope#themes)를 참고하세요.
 
 밝은 페이지 안의 어두운 영역에는 둘 다 필요하지 않습니다. 영역에 `color-scheme: dark`를 설정하면 각 `light-dark()` 색상은 그 색상을 사용하는 요소에서 해석됩니다.
 

@@ -59,6 +59,29 @@ Moonstone と Obsidian の質感の設計については、[デザイン](/guide
 
 この指定で、ブランド色のサーフェスとコントロールの既定の角丸半径が変わります。小サイズと大サイズのコントロールは、それぞれ専用の半径トークンを使います。新しい背景色に対して `--color-brand-ink` が読みやすいか確認してください。ブランド色のテキストには別のトークン `--color-brand-text` が使われるため、新しい色相は自動では反映されません。
 
+### 面は 2 つの色調でできている \{#faces\}
+
+一部の面は、あるトークンから別のトークンへ光が落ちていくグラデーションで描かれます。そのため、トークンの片方だけでは面の半分にしかなりません。ルートでも領域でも、`--color-surface-raised` だけを設定すると、すべてのカードとシートが、新しい色調からテーマの `--color-surface-raised-low` へ向かうグラデーションになります。誰も選んでいないグラデーションです。1 つの面のトークンは一緒に設定し、平らな面にする場合は同じ値を指定します。
+
+| 面 | 一緒に設定するトークン | 描画するレシピ |
+| --- | --- | --- |
+| 浮き上がった面：カード、シート、浮き上がったコントロール | `--color-surface-raised`, `--color-surface-raised-low` | `--surface-sheet` |
+| インクのシート：反転シート、送信したメッセージ | `--color-surface-inverse`, `--color-surface-inverse-high`, `--color-surface-inverse-low` | `--surface-ink` |
+| プライマリボタン | `--color-ink-high`, `--color-ink-low` | `--control-ink` |
+| ポインターを重ねたプライマリボタン | `--color-ink-high-hover`, `--color-ink-low-hover` | `--control-ink-hover` |
+| つまみ | `--color-thumb-high`, `--color-thumb-low` | `--surface-thumb` |
+| オンのスイッチのつまみ | `--color-thumb-on-high`, `--color-thumb-on-low` | スイッチ自体 |
+
+```css name=app.css
+.aside {
+  /* Both ends take one tone, so a card in this region is flat. */
+  --color-surface-raised: var(--color-surface-tray);
+  --color-surface-raised-low: var(--color-surface-tray);
+}
+```
+
+`npx master-ui check` は、面の 1 つ目のトークンだけを設定し、残りを設定していないルールを [`half-pair`](/guide/contracts#diagnostics) として報告します。テーマは、下側の色調を上側の色調から作ることもできます。[Paper](#paper) は、面を平らに描くためにそうしています。この値は、ほかのトークンから作られるトークンと同じく、ルートで計算されます。そのため、そうしたテーマでも、領域では両方を一緒に設定するか、1 つ目を設定して [`scope`](/components/scope) クラスを付けます。
+
 ### 上書きの適用範囲を限定する \{#scope\}
 
 トークンはカスタムプロパティなので、カスケードに従います。要素にトークンを設定すると、再ビルドせずに子孫要素に変更を反映できます。ここでは、購入手続き内の 2 つのボタンに小さな角丸半径が継承され、その外側にあるボタンには既定値が適用されます。
@@ -92,6 +115,23 @@ Moonstone と Obsidian の質感の設計については、[デザイン](/guide
   <div class="card">…</div>
 </section>
 ```
+
+スコープは、ページのビルドに使われているテーマのレシピを適用します。同じ領域でも、あるアプリでは既定のテーマの影になり、別のアプリでは Paper の影になります。サイトとプロダクトで共有するヘッダーのように、異なるテーマのアプリで同じ見た目にする必要がある部分は、それ自体が 1 つのテーマであり、`scope` を付けません。その部分のルールが、テーマの `--scope` ミックスインと同じように、トークン一式を自分で宣言します。
+
+```css name=site-header.css
+.site-header {
+  --color-line-contour: var(--color-line-mark);
+  --contour-width: 1px;
+
+  /* Every token the --scope mixin lists, as this part draws it. */
+  --shadow-flat: 0 0 0 var(--contour-width) var(--color-line-contour);
+  --shadow-raised: 0 0 0 var(--contour-width) var(--color-line-contour), 0 1px 2px -1px var(--color-shade-1);
+  --shadow-pressed: inset 0 0 0 var(--contour-width) var(--color-line-contour);
+  /* …and the rest: the other shadows, the ink shadows, --shadow-tip, and the aliases */
+}
+```
+
+インストールされている `@master/ui/theme.css` の `--scope` ミックスインから一覧をコピーし、それぞれの値をその部分が描画するとおりに書きます。1 つでも省くと、そのトークンはページのテーマがルートで計算した値のままになり、2 つのアプリの間の違いが再び現れます。`master-ui check` もルールを同じように読み取ります。一覧をすべて宣言しているルールは独自のテーマとして扱われ、トークンを 1 つでも省いたルールは、引き続きスコープにするよう指摘されます（`unscoped-token`）。その部分で宣言した各トークンは、その部分が設定した値と継承した値から、その場所で計算されます。その内側に `scope` を置くと、ページのレシピがもう一度適用されます。そのため、その部分の中で線を調整し直す領域では、必要な宣言を繰り返します。[独自のテーマでのスコープ](/components/scope#themes)を参照してください。
 
 ライトのページ内にあるダークの領域には、どちらも必要ありません。その領域に `color-scheme: dark` を設定すれば、`light-dark()` の各色は、それを使う要素で解決されます。
 

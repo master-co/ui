@@ -60,13 +60,36 @@ Moonstone 和 Obsidian 的材質設計請見[設計](/guide/design)。[預設主
 
 這會調整品牌色表面與控制項的預設圓角半徑。小型和大型控制項各有自己的半徑 token。請檢查 `--color-brand-ink` 與新表面的對比。品牌色文字使用獨立的 `--color-brand-text` token，因此文字色相不會隨品牌色自動變更。
 
+### 一個表面有兩個色調 \{#faces\}
+
+有些表面是從一個 token 到另一個 token 的光線漸變，因此只設定其中一個 token，只算半個表面。在根元素或某個區域單獨設定 `--color-surface-raised`，每張卡片和面板就會從新的色調漸變到主題的 `--color-surface-raised-low`，形成一道沒有人選擇的漸層。請一起設定同一個表面的 token；要呈現平面，就給它們相同的值。
+
+| 表面 | 要一起設定的 token | 繪製它的配方 |
+| --- | --- | --- |
+| 凸起的表面：卡片、面板、凸起的控制項 | `--color-surface-raised`, `--color-surface-raised-low` | `--surface-sheet` |
+| 墨色表面：反相面板、已傳送的訊息 | `--color-surface-inverse`, `--color-surface-inverse-high`, `--color-surface-inverse-low` | `--surface-ink` |
+| 主要按鈕 | `--color-ink-high`, `--color-ink-low` | `--control-ink` |
+| 指標懸停時的主要按鈕 | `--color-ink-high-hover`, `--color-ink-low-hover` | `--control-ink-hover` |
+| 滑塊 | `--color-thumb-high`, `--color-thumb-low` | `--surface-thumb` |
+| 已開啟的開關的滑塊 | `--color-thumb-on-high`, `--color-thumb-on-low` | 開關本身 |
+
+```css name=app.css
+.aside {
+  /* Both ends take one tone, so a card in this region is flat. */
+  --color-surface-raised: var(--color-surface-tray);
+  --color-surface-raised-low: var(--color-surface-tray);
+}
+```
+
+規則若只設定某個表面的第一個 token，而沒有設定其餘的，`npx master-ui check` 會回報為 [`half-pair`](/guide/contracts#diagnostics)。主題可以讓下端色調取自上端色調，[Paper](#paper) 就是這樣把表面畫成平面的。這個值和任何由其他 token 組成的 token 一樣，是在根元素計算的，因此在這類主題中，區域仍要一起設定這些 token，或只設定第一個並加上 [`scope`](/components/scope) 類別。
+
 ### 將覆寫限制在單一區域 \{#scope\}
 
 Token 是自訂屬性，也會參與 CSS 串接。在元素上設定 token，就能調整其後代元素，無須重新建置。此處結帳區的兩個按鈕會繼承較小的圓角半徑，區域外的按鈕則維持預設值：
 
 <GuideFigure name="theming" title="Token 的作用範圍與繼承">
 
-**作用範圍決定後代元素會繼承哪些值。** 結帳區將 `--radius-control` 從預設的 10px 改為 4px，套用至「確認」和「付款」按鈕。「繼續瀏覽」在區域外，仍維持 10px。每個按鈕都透過自身的 `--btn-radius` 讀取繼承到的 token。祖先元素上的 `--btn-radius` 無法覆寫按鈕自身的宣告。此處顯示的是套用主題圓角縮放係數前的數值。
+**作用範圍決定後代元素會繼承哪些值。** 結帳區將 `--radius-control` 從預設的 10px 改為 4px，套用至「審閱」和「付款」按鈕。「繼續瀏覽」在區域外，仍維持 10px。每個按鈕都透過自身的 `--btn-radius` 讀取繼承到的 token。祖先元素上的 `--btn-radius` 無法覆寫按鈕自身的宣告。此處顯示的是套用主題圓角縮放係數前的數值。
 
 </GuideFigure>
 
@@ -93,6 +116,23 @@ Token 是自訂屬性，也會參與 CSS 串接。在元素上設定 token，就
   <div class="card">…</div>
 </section>
 ```
+
+作用範圍套用的是頁面建置時所用主題的配方：同一個區域在某個應用程式中取得預設主題的陰影，在另一個應用程式中則取得 Paper 的陰影。必須在採用不同主題的應用程式中看起來相同的部件，例如網站與產品共用的頁首，本身就是一套主題，不加 `scope`。它的規則要像主題的 `--scope` mixin 一樣，自行宣告整組 token：
+
+```css name=site-header.css
+.site-header {
+  --color-line-contour: var(--color-line-mark);
+  --contour-width: 1px;
+
+  /* Every token the --scope mixin lists, as this part draws it. */
+  --shadow-flat: 0 0 0 var(--contour-width) var(--color-line-contour);
+  --shadow-raised: 0 0 0 var(--contour-width) var(--color-line-contour), 0 1px 2px -1px var(--color-shade-1);
+  --shadow-pressed: inset 0 0 0 var(--contour-width) var(--color-line-contour);
+  /* …and the rest: the other shadows, the ink shadows, --shadow-tip, and the aliases */
+}
+```
+
+請從已安裝的 `@master/ui/theme.css` 的 `--scope` mixin 複製這份清單，並依這個部件的畫法寫出每個值。漏掉任何一個，它就會維持頁面主題在根元素算出的值，兩個應用程式之間的差異也就跟著回來了。`master-ui check` 也以同樣的方式判讀這條規則：宣告整份清單的規則本身就是一套主題，漏掉某個 token 的規則則仍會被要求成為作用範圍（`unscoped-token`）。宣告在部件上的每個 token 都在該處計算，依據的是部件設定的值與它繼承到的值。部件內的 `scope` 會再次套用頁面的配方，因此部件內要重新調整線條的區域，必須重複寫出所需的宣告。請參閱[自訂主題中的作用範圍](/components/scope#themes)。
 
 淺色頁面中的深色區域則兩者都不需要：在區域上設定 `color-scheme: dark`，每個 `light-dark()` 色彩都會由使用它的元素解析。
 

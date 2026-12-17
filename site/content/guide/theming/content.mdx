@@ -55,6 +55,29 @@ Override a token after the import. Every component that reads it follows.
 
 This changes brand surfaces and the default control radius. Small and large controls use their own radius tokens. Check `--color-brand-ink` against the new face; brand-colored text uses the separate `--color-brand-text` token and does not automatically take the new hue.
 
+### A face is two tones \{#faces\}
+
+Some faces are a fall of light from one token to another, so one of the tokens alone is half a face. Set `--color-surface-raised` by itself, at the root or for a region, and every card and sheet falls from the new tone to the theme's `--color-surface-raised-low`: a gradient nobody chose. Set the tokens of a face together, and give them one value for a flat face.
+
+| Face | Tokens to set together | Recipe that draws it |
+| --- | --- | --- |
+| A raised face: a card, a sheet, a raised control | `--color-surface-raised`, `--color-surface-raised-low` | `--surface-sheet` |
+| A sheet of ink: an inverse sheet, a sent message | `--color-surface-inverse`, `--color-surface-inverse-high`, `--color-surface-inverse-low` | `--surface-ink` |
+| The primary button | `--color-ink-high`, `--color-ink-low` | `--control-ink` |
+| The primary button under the pointer | `--color-ink-high-hover`, `--color-ink-low-hover` | `--control-ink-hover` |
+| A thumb | `--color-thumb-high`, `--color-thumb-low` | `--surface-thumb` |
+| The thumb of a switch that is on | `--color-thumb-on-high`, `--color-thumb-on-low` | The switch itself |
+
+```css name=app.css
+.aside {
+  /* Both ends take one tone, so a card in this region is flat. */
+  --color-surface-raised: var(--color-surface-tray);
+  --color-surface-raised-low: var(--color-surface-tray);
+}
+```
+
+`npx master-ui check` reports a rule that sets the first token of a face and not the others as [`half-pair`](/guide/contracts#diagnostics). A theme may make the lower tone of the upper one, as [Paper](#paper) does to draw its faces flat. That is worked out at the root like any token made of another, so in such a theme a region still sets them together, or sets the first and takes the [`scope`](/components/scope) class.
+
 ### Limit an override to one region \{#scope\}
 
 A token is a custom property, so it also cascades. Set one on an element to retune its descendants without a second build. Here the two checkout buttons inherit a smaller radius, while the button outside that region keeps the default:
@@ -88,6 +111,23 @@ A token that is made of other tokens does not follow a region by itself. The the
   <div class="card">…</div>
 </section>
 ```
+
+A scope applies the recipe of the theme the page is built with: the same region takes the default theme's shadows in one app and Paper's in another. A part that has to look the same in apps on different themes, such as a header shared by a site and a product, is a theme of its own and takes no `scope`. Its rule declares the whole set itself, as a theme's `--scope` mixin does:
+
+```css name=site-header.css
+.site-header {
+  --color-line-contour: var(--color-line-mark);
+  --contour-width: 1px;
+
+  /* Every token the --scope mixin lists, as this part draws it. */
+  --shadow-flat: 0 0 0 var(--contour-width) var(--color-line-contour);
+  --shadow-raised: 0 0 0 var(--contour-width) var(--color-line-contour), 0 1px 2px -1px var(--color-shade-1);
+  --shadow-pressed: inset 0 0 0 var(--contour-width) var(--color-line-contour);
+  /* …and the rest: the other shadows, the ink shadows, --shadow-tip, and the aliases */
+}
+```
+
+Copy the list from the `--scope` mixin of the installed `@master/ui/theme.css` and write each value as the part draws it. Leave one out and it keeps what the page's theme worked out at the root, which is the difference between the two apps coming back. `master-ui check` reads the rule the same way: one that declares the whole list is a theme of its own, and one that leaves a token out is still told to be a scope (`unscoped-token`). Declared on the part, each token is worked out there, from what the part sets and what it inherits. A `scope` inside it would apply the page's recipe again, so a region within the part that retunes a line repeats the declarations it needs. See [a scope in a theme of your own](/components/scope#themes).
 
 A dark region in a light page needs neither: set `color-scheme: dark` on it, and each `light-dark()` color is resolved by the element that uses it.
 
