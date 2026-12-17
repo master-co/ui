@@ -68,7 +68,7 @@ const { type, label, labels, series, stacked, horizontal, mark, curve, min, max,
   bins?: number
   /** In a bump chart, the lowest value ranks first. */
   ascending?: boolean
-  /** The words the chart writes, in the page's language: a box plot's five figures, and what follows the name of a period still running. */
+  /** The words the chart writes, in the page's language: a box plot's five figures, and what follows the name of a period still running, or that whole name when `partial` holds `{label}`. */
   words?: { min?: string, q1?: string, median?: string, q3?: string, max?: string, partial?: string }
   /** A BCP 47 tag for the numbers. `en-US` by default. */
   locale?: string

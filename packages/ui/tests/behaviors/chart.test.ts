@@ -99,6 +99,12 @@ test('chartLayout: a period still running is hatched, the line into and out of i
   assert.doesNotMatch(bars.points[0].marks[0].classes, /chart-bar-partial/)
   assert.match(bars.points[1].marks[0].classes, /chart-bar-partial/)
   assert.equal(bars.points[1].text, 'Dec (até agora): 24', 'the words are in the page\'s language')
+  // A language that brackets another way gives the whole name, with the label put where `{label}` stands.
+  const named = chartLayout({ type: 'bar', labels: ['11 月', '12 月'], series: [{ name: '營收', values: [40, 24] }], partial: 1, words: { partial: '{label}（至今）' } })
+  assert.equal(named.points[0].label, '11 月', 'only the period still running is named so')
+  assert.equal(named.points[1].label, '12 月（至今）')
+  assert.equal(named.points[1].text, '12 月（至今）: 24')
+  assert.equal(chartLayout({ type: 'line', labels: ['$& Nov', '$1 Dec'], series: [{ name: 'Revenue', values: [4, 2] }], partial: 1, words: { partial: 'So far: {label}, {label}' } }).points[1].label, 'So far: $1 Dec, $1 Dec', 'the label is put in as it is, wherever it stands')
 
   const gap = chartLayout({ type: 'line', labels: ['a', 'b', 'c'], series: [{ name: 'Sign-ups', values: [1, 2, null] }], partial: 2 })
   assert.deepEqual(gap.paths.map(path => path.classes), ['chart-line'], 'a period with no value yet leaves the line whole')

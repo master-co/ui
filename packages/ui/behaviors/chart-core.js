@@ -83,7 +83,7 @@
  * @property {string} [total] A waterfall's closing bar: its name. Without one the chart ends on its last step.
  * @property {number} [bins] About how many bins a histogram sorts its readings into. Chosen from their count by default.
  * @property {boolean} [ascending] In a bump chart, the lowest value ranks first.
- * @property {{ min?: string, q1?: string, median?: string, q3?: string, max?: string, partial?: string }} [words] The words the chart writes, in the page's language: the names of a box plot's five figures, `Min`, `Q1`, `Median`, `Q3` and `Max` by default, and `partial`, what follows the name of a period still running, `so far` by default.
+ * @property {{ min?: string, q1?: string, median?: string, q3?: string, max?: string, partial?: string }} [words] The words the chart writes, in the page's language: the names of a box plot's five figures, `Min`, `Q1`, `Median`, `Q3` and `Max` by default, and `partial`, what follows the name of a period still running, `so far` by default, written `Dec (so far)`. A `partial` that holds `{label}` is the whole name instead, with the label put there: `{label}（至今）` writes `12 月（至今）`.
  * @property {string} [locale] A BCP 47 tag for the numbers. `en-US` by default.
  */
 

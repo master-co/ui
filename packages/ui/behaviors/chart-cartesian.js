@@ -6,7 +6,8 @@
  * middle line, where their thickness is read and their height is not. A series with `low` and `high` carries what
  * its values may be: a band around a line, a whisker on a bar. `mark: 'lollipop'` draws a bar as a stem with a
  * dot at its end. A `partial` point is a period still running: its bars are hatched and the line into and out of
- * it is dashed, so a month half over is not read as a month that fell.
+ * it is dashed, so a month half over is not read as a month that fell. Its name says so, `Dec (so far)`:
+ * `words.partial` is that word, or the whole name when it holds `{label}`.
  */
 
 /** @typedef {import('./chart-core.js').ChartKit} ChartKit */
@@ -27,6 +28,15 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
   const stream = config.stacked === 'stream' && areas.length > 0 && !bars.length
   const lollipop = config.mark === 'lollipop' && !stacked
   const partial = Number.isInteger(config.partial) && /** @type {number} */ (config.partial) >= 0 ? /** @type {number} */ (config.partial) : -1
+  /**
+   * The name of a period still running. `words.partial` is the word that follows the name in brackets, `Dec (so far)`,
+   * or, when it holds `{label}`, the whole name with the label put there: a language that brackets or spaces
+   * another way writes its own, as `{label}（至今）` does.
+   */
+  const running = (/** @type {string} */ label) => {
+    const word = config.words?.partial ?? 'so far'
+    return word.includes('{label}') ? word.replaceAll('{label}', () => label) : `${label} (${word})`
+  }
   const value = (/** @type {ChartEntry} */ series, /** @type {number} */ index) => {
     const number = series.values?.[index]
     return real(number) ? number : null
@@ -246,7 +256,7 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
     const from = clamp(center - band / 2, 0, 1)
     const to = clamp(center + band / 2, 0, 1)
     // A period still running says so wherever its name is read: in the readout and in the point's sentence.
-    const label = index === partial && labels[index] ? `${labels[index]} (${config.words?.partial ?? 'so far'})` : labels[index] ?? ''
+    const label = index === partial && labels[index] ? running(labels[index]) : labels[index] ?? ''
     layout.points.push({
       index,
       label,
