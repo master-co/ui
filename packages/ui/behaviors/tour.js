@@ -34,7 +34,7 @@
  * when it ends, `change` with null and then `end`, whose `detail.completed` says whether the reader went
  * through to the last step or left before it.
  */
-import { enabled, isOpen, valued } from './internal.js'
+import { enabled, isOpen, pressed, valued } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -54,6 +54,8 @@ const attached = new WeakMap()
  *   added. Its `value` is the index of the open step, or null.
  */
 export function tour(root, { target, wait = 3000 } = {}) {
+  // Listen for how the reader acts from now on, so the first focus this moves already knows whether it was a press.
+  pressed(root.ownerDocument)
   attached.get(root)?.abort()
   const controller = new AbortController()
   const { signal } = controller
@@ -121,17 +123,19 @@ export function tour(root, { target, wait = 3000 } = {}) {
     show(step, found)
     shown = step
     if (!step.contains(document.activeElement)) {
+      // A step a press opened takes focus without the keyboard's ring, which Safari would draw after a tap.
+      const quiet = /** @type {FocusOptions} */ (pressed(document) ? { focusVisible: false } : {})
       // The action with autofocus, or the way on: Next, or Done on the last step.
       const first = /** @type {HTMLElement[]} */ ([...step.querySelectorAll('[autofocus], button[value="next"], button[value="done"]')])
         .sort((a, b) => Number(b.hasAttribute('autofocus')) - Number(a.hasAttribute('autofocus')))
         .find(enabled)
-      if (first) first.focus()
+      if (first) first.focus(quiet)
       else {
         if (!step.hasAttribute('tabindex')) {
           step.tabIndex = -1
           given.add(step)
         }
-        step.focus()
+        step.focus(quiet)
       }
     }
     listening = new AbortController()
@@ -225,7 +229,7 @@ export function tour(root, { target, wait = 3000 } = {}) {
     current = null
     close()
     // Given back as the browser gives it back from a popover, without scrolling the page away from the last step.
-    if (inside && origin?.isConnected) origin.focus({ preventScroll: true })
+    if (inside && origin?.isConnected) origin.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(document) ? { focusVisible: false } : {}) }))
     origin = null
     if (quiet) return
     changed()

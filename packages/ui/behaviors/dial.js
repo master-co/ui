@@ -202,7 +202,8 @@ export function dial(root, { step = 1, page, text, wheel = false } = {}) {
     try { root.setPointerCapture(event.pointerId) } catch {}
     // The dial a finger turns has focus after, as one a mouse pressed does, so the keys go on from there; the
     // page does not scroll to the dial under the pointer.
-    if (root.ownerDocument.activeElement !== root) root.focus({ preventScroll: true })
+    // The pointer asked for it, so no ring is drawn, which Safari would draw after a tap.
+    if (root.ownerDocument.activeElement !== root) root.focus(/** @type {FocusOptions} */ ({ preventScroll: true, focusVisible: false }))
     const degrees = pointed(event)
     if (degrees === null) return
     const target = /** @type {Element | null} */ (event.target)

@@ -26,7 +26,7 @@
  * the four numbers in pixels or `null` where the stylesheet's default holds. Set it to put the panel back where
  * it was; that dispatches nothing.
  */
-import { valued } from './internal.js'
+import { pressed, valued } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -62,6 +62,8 @@ const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], Arrow
  *   the panel is, how large and whether it is folded.
  */
 export function panel(root, { step = 16 } = {}) {
+  // Listen for how the reader acts from now on, so the first focus this moves already knows whether it was a press.
+  pressed(root.ownerDocument)
   attached.get(root)?.abort()
   const controller = new AbortController()
   const { signal } = controller
@@ -137,7 +139,7 @@ export function panel(root, { step = 16 } = {}) {
       raising = false
     }
     // Hiding a popover can send focus back to the control that opened it; the reader was here.
-    if (focused && root.contains(focused) && document.activeElement !== focused) focused.focus({ preventScroll: true })
+    if (focused && root.contains(focused) && document.activeElement !== focused) focused.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(document) ? { focusVisible: false } : {}) }))
   }
   if (open()) stack.push(root)
   signal.addEventListener('abort', remove)
@@ -163,7 +165,8 @@ export function panel(root, { step = 16 } = {}) {
       // Closing with focus inside: focus goes back before the panel leaves, so it is never lost to the page.
       // As the browser gives it back from a popover: without scrolling the page to the control.
       const back = opener?.isConnected ? opener : invoker()
-      back?.focus({ preventScroll: true })
+      // After a press it goes back without the keyboard's ring, which Safari would draw after a tap.
+      back?.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(document) ? { focusVisible: false } : {}) }))
     }
   }, { signal })
   root.addEventListener('toggle', () => {
@@ -174,7 +177,7 @@ export function panel(root, { step = 16 } = {}) {
     if (stack.includes(root)) return
     stack.push(root)
     // Opened from a control: focus goes to the panel. Opened by a page as it loads, focus stays where it is.
-    if (opener && !root.contains(document.activeElement)) part('panel-handle')?.focus()
+    if (opener && !root.contains(document.activeElement)) part('panel-handle')?.focus(/** @type {FocusOptions} */ (pressed(document) ? { focusVisible: false } : {}))
   }, { signal })
 
   // The pointer: the handle carries the panel, the corner resizes it.

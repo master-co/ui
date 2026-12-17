@@ -231,6 +231,23 @@ test('follow: a finger dragging the content down stops following', () => {
   assert.equal(handle.value, false)
 })
 
+test('follow: the way back pressed by a pointer gives the region focus without the keyboard\'s ring; pressed by a key, as the browser gives it', () => {
+  const { root, scroll, click, key, pointer, latest } = setup()
+  follow(root)
+  const asked: unknown[] = []
+  const original = root.focus.bind(root)
+  root.focus = (options?: FocusOptions) => { asked.push(options); original(options) }
+  scroll(200)
+  latest().focus()
+  pointer(latest(), 'pointerdown', { pointerType: 'touch' })
+  click(latest())
+  scroll(200)
+  latest().focus()
+  key(latest(), 'Enter')
+  click(latest())
+  assert.deepEqual(asked, [{ preventScroll: true, focusVisible: false }, { preventScroll: true }])
+})
+
 test('follow: the way back scrolls to the end, follows again and gives the region the focus it had', async () => {
   const { root, scroll, click, latest, top, max, scrolledTo, heard, append, document } = setup()
   const handle = follow(root)

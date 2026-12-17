@@ -140,7 +140,14 @@ test('transcript: scrolled away by the reader, the list stops following and offe
   assert.equal(back.hidden, false)
   control.advance(5)
   assert.equal(scrolled.length, followed, 'the list does not follow while the reader is away')
+  // The way back is pressed by a finger: the cue takes focus without the keyboard's ring.
+  const asked: unknown[] = []
+  const cue = all('.transcript-time')[1]
+  const focus = cue.focus.bind(cue)
+  cue.focus = (options?: FocusOptions) => { asked.push(options); focus(options) }
+  back.dispatchEvent(new (document.defaultView as any).PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }))
   back.click()
+  assert.deepEqual(asked, [{ preventScroll: true, focusVisible: false }])
   assert.equal(back.hidden, true)
   assert.equal(scrolled.length, followed + 1, 'the way back follows again')
   assert.equal(document.activeElement, all('.transcript-time')[1], 'and focus goes to the current cue, not to a hidden button')

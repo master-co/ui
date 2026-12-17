@@ -200,7 +200,15 @@ test('schedule: the switch chooses the view, and a day\'s number opens the day w
   assert.equal(words(page.one('.schedule-view-title').textContent), 'Nov 9 – 15, 2026')
 
   handle.value = { date: '2026-11-13', view: 'month' }
-  page.click(page.all<HTMLButtonElement>('.schedule-date-number').find(button => button.value === '2026-11-20'))
+  // The number is pressed by a finger: the name takes focus without the keyboard's ring.
+  const asked: unknown[] = []
+  const name = page.one<HTMLElement>('.schedule-view-title')
+  const focus = name.focus.bind(name)
+  name.focus = (options?: FocusOptions) => { asked.push(options); focus(options) }
+  const number = page.all<HTMLButtonElement>('.schedule-date-number').find(button => button.value === '2026-11-20')
+  page.pointer(number, 'pointerdown', { pointerType: 'touch' })
+  page.click(number)
+  assert.deepEqual(asked, [{ focusVisible: false }])
   assert.deepEqual(handle.value, { date: '2026-11-20', view: 'day' })
   assert.equal(page.all('.schedule-day').length, 1)
   assert.equal(page.document.activeElement, page.one('.schedule-view-title'))

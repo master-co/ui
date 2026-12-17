@@ -19,6 +19,7 @@
  * returns has a `value`: whether it follows. Set it to true to scroll to the end and follow again, as an
  * application does when the reader sends a message; set it to false to stop. That dispatches nothing.
  */
+import { pressed } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -32,6 +33,8 @@ const NEAR = 8
  *   `scroll-area-latest` buttons back the `hidden` they had. Its `value` is whether the region follows.
  */
 export function follow(root) {
+  // Listen for how the reader acts from now on, so the first focus this moves already knows whether it was a press.
+  pressed(root.ownerDocument)
   attached.get(root)?.abort()
   const controller = new AbortController()
   const { signal } = controller
@@ -181,7 +184,8 @@ export function follow(root) {
     // the focus the hidden button had does not fall to the page.
     if (button.contains(root.ownerDocument.activeElement)) {
       if (!root.hasAttribute('tabindex')) root.setAttribute('tabindex', '-1')
-      root.focus({ preventScroll: true })
+      // After a press the region takes it without the keyboard's ring, which Safari would draw on it after a tap.
+      root.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(root.ownerDocument) ? { focusVisible: false } : {}) }))
     }
     set(true)
     end(reduced() ? 'instant' : 'smooth')

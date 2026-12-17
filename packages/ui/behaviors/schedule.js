@@ -24,6 +24,7 @@
  * all-day event on the 13th alone ends on the 14th. Time zones and repeating events are the application's to
  * resolve before the events arrive here.
  */
+import { pressed } from './internal.js'
 
 /**
  * @typedef {object} ScheduleEvent
@@ -486,6 +487,8 @@ export function scheduleLayout(given, options = {}) {
  *   view it wrote stays. Its `value` is the day and the view on show.
  */
 export function schedule(root, options = {}) {
+  // Listen for how the reader acts from now on, so the first focus this moves already knows whether it was a press.
+  pressed(root.ownerDocument)
   attached.get(root)?.abort()
   const controller = new AbortController()
   const { signal } = controller
@@ -636,7 +639,8 @@ export function schedule(root, options = {}) {
           title.setAttribute('tabindex', '-1')
           gave = true
         }
-        title.focus()
+        // After a press, without the keyboard's ring, which Safari would draw on the name after a tap.
+        title.focus(/** @type {FocusOptions} */ (pressed(root.ownerDocument) ? { focusVisible: false } : {}))
       }
     }
   }, { signal })

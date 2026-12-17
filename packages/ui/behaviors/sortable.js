@@ -38,7 +38,7 @@
  * `move`, and the script moves no node: it calls `move(from, to)` with the two places, and waits for the
  * promise it returns, if any, before the view transition takes its second picture.
  */
-import { label, valued } from './internal.js'
+import { label, pressed, valued } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -76,6 +76,8 @@ const hysteresis = 6
  *   order of the items.
  */
 export function sortable(root, { messages = {}, move } = {}) {
+  // Listen for how the reader acts from now on, so the first focus this moves already knows whether it was a press.
+  pressed(root.ownerDocument)
   attached.get(root)?.abort()
   const controller = new AbortController()
   const { signal } = controller
@@ -212,7 +214,8 @@ export function sortable(root, { messages = {}, move } = {}) {
       // A node inserted again loses focus; the handle gets it back without scrolling the page again.
       const moved = move ? items()[to] : item
       const again = /** @type {HTMLElement | null} */ (moved?.querySelector('.sortable-handle'))
-      if (focused && again && document.activeElement !== again) again.focus({ preventScroll: true })
+      // After a press, without the keyboard's ring, which Safari would draw on it after a tap.
+      if (focused && again && document.activeElement !== again) again.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(document) ? { focusVisible: false } : {}) }))
       moved?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     })
   }

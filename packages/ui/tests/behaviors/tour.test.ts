@@ -117,6 +117,34 @@ test('tour: focus goes back to where the tour started without scrolling the page
   assert.deepEqual(asked, [{ preventScroll: true }])
 })
 
+test('tour: a step a press opened, and the focus a press gives back, take no keyboard ring; after a key the browser draws it', () => {
+  const { root, one, click, key, pointer, command } = setup()
+  tour(root)
+  const told: string[] = []
+  for (const id of ['start', 'next-1', 'next-2']) {
+    const element = one<HTMLElement>(`#${id}`)
+    const focus = element.focus.bind(element)
+    element.focus = (options?: FocusOptions) => { told.push(`${id} ${(options as any)?.focusVisible === false ? 'quiet' : 'as the browser gives it'}`); focus(options) }
+  }
+  const start = one<HTMLElement>('#start')
+  // A tap starts the tour, another moves it on, and a tap on Skip ends it.
+  pointer(start, 'pointerdown', { pointerType: 'touch' })
+  command(root, '--start', start)
+  pointer(one('#next-1'), 'pointerdown', { pointerType: 'touch' })
+  click(one('#next-1'))
+  pointer(one('#skip-2'), 'pointerdown', { pointerType: 'touch' })
+  click(one('#skip-2'))
+  assert.deepEqual(told, ['next-1 quiet', 'next-2 quiet', 'start quiet'])
+  // The keys do the same.
+  told.length = 0
+  key(start, 'Enter')
+  command(root, '--start', start)
+  key(one('#next-1'), 'Enter')
+  click(one('#next-1'))
+  key(one('#next-2'), 'Escape')
+  assert.deepEqual(told, ['next-1 as the browser gives it', 'next-2 as the browser gives it', 'start as the browser gives it'])
+})
+
 test('tour: Next, Back and Done move through the steps, each a change, and Done ends it complete', () => {
   const { root, one, click, heard, focused, open, sources, spotlight } = setup()
   const handle = tour(root)

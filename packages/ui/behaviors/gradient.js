@@ -28,6 +28,7 @@
  */
 import { colorPicker, colorPickerFormat } from './color-picker.js'
 import { dial } from './dial.js'
+import { pressed } from './internal.js'
 
 /**
  * @typedef {{ id: string, offset: number, color: string }} GradientStop
@@ -98,6 +99,8 @@ const same = (/** @type {GradientValue} */ a, /** @type {GradientValue} */ b) =>
  * @returns {(() => void) & { value: GradientValue }} Removes everything the behavior added. Its `value` is the gradient.
  */
 export function gradient(root, options = {}) {
+  // Listen for how the reader acts from now on, so the first focus this moves already knows whether it was a press.
+  pressed(root.ownerDocument)
   attached.get(root)?.abort()
   const controller = new AbortController()
   const { signal } = controller
@@ -254,7 +257,8 @@ export function gradient(root, options = {}) {
     const handle = handleOf(id)
     // A renderer may not have written the handle yet: it takes focus when it arrives.
     wanted = handle ? null : id
-    handle?.focus()
+    // After a press on Add or Remove, without the keyboard's ring, which Safari would draw on it after a tap.
+    handle?.focus(/** @type {FocusOptions} */ (pressed(root.ownerDocument) ? { focusVisible: false } : {}))
   }
   /** @type {string | null} The stop whose handle is to take focus once a renderer has written it. */
   let wanted = null

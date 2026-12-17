@@ -445,7 +445,7 @@ test('dial: a dial without a label or a field still turns', () => {
   assert.equal(root.getAttribute('aria-valuenow'), '4')
 })
 
-test('dial: a press gives the dial focus without scrolling the page, so the keys go on from it', () => {
+test('dial: a press gives the dial focus without scrolling the page or drawing the keyboard\'s ring, so the keys go on from it', () => {
   const { root, pointer, toward, document, key, now } = setup()
   dial(root)
   const asked: unknown[] = []
@@ -454,7 +454,7 @@ test('dial: a press gives the dial focus without scrolling the page, so the keys
   pointer(root, 'pointerdown', { pointerId: 1, pointerType: 'touch', ...toward(0) })
   pointer(root, 'pointerup', { pointerId: 1 })
   assert.equal(document.activeElement, root)
-  assert.deepEqual(asked, [{ preventScroll: true }])
+  assert.deepEqual(asked, [{ preventScroll: true, focusVisible: false }])
   const value = Number(now())
   key(root, 'ArrowUp')
   assert.equal(Number(now()), value + 1)

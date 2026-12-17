@@ -234,6 +234,44 @@ test('sortable: with move, the page moves the items, and the behavior waits for 
   assert.deepEqual(order(), ['billing', 'onboarding', 'search', 'exports'])
 })
 
+test('sortable: a handle the page rendered again gets focus back without the keyboard\'s ring after a press; after a key, as the browser gives it', async () => {
+  const { root, handle, click, pointer, key, press, order, window } = setup()
+  // The page renders the list again: every handle is a new node, and the one that was focused has lost it.
+  sortable(root, {
+    move: async (from, to) => {
+      const items = [...root.querySelectorAll('.sortable-item')].map(each => each.cloneNode(true) as Element)
+      const [moved] = items.splice(from, 1)
+      items.splice(to, 0, moved!)
+      for (const each of root.querySelectorAll('.sortable-item')) each.remove()
+      root.prepend(...items)
+    },
+  })
+  const asked: unknown[] = []
+  const focus = window.HTMLElement.prototype.focus
+  window.HTMLElement.prototype.focus = function (this: HTMLElement, options?: FocusOptions) {
+    asked.push(options)
+    focus.call(this, options)
+  } as any
+  // A press picks Billing up, and a press on the handle of Exports moves it there.
+  pointer(handle('billing'), 'pointerdown', { button: 0, isPrimary: true, pointerId: 1 })
+  click(handle('billing'), { detail: 1 })
+  await settle()
+  pointer(handle('exports'), 'pointerdown', { button: 0, isPrimary: true, pointerId: 1 })
+  click(handle('exports'), { detail: 1 })
+  await settle()
+  await settle()
+  assert.deepEqual(order(), ['onboarding', 'search', 'exports', 'billing'])
+  assert.deepEqual(asked, [{ preventScroll: true, focusVisible: false }, { preventScroll: true, focusVisible: false }], 'the pick, then the handle rendered again')
+  // The keys: Enter picks it up and an arrow moves it.
+  asked.length = 0
+  await key('billing', 'Enter')
+  await press('billing')
+  await key('billing', 'ArrowUp')
+  await settle()
+  assert.deepEqual(order(), ['onboarding', 'search', 'billing', 'exports'])
+  assert.deepEqual(asked, [{ preventScroll: true }])
+})
+
 test('sortable: a drag moves the item once, on the release, and the items it passes make room on the way', async () => {
   const { root, handle, order, pressed, pointer, all, heard, document, window } = setup()
   // happy-dom has no layout: each item is 40px tall, one under the other.

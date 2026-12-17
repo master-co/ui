@@ -266,6 +266,30 @@ test('panel: focus goes back to the control without scrolling the page to it, as
   assert.deepEqual(asked, [{ preventScroll: true }])
 })
 
+test('panel: opened and closed by a press, focus moves in and back without the keyboard\'s ring; by a key, as the browser gives it', () => {
+  const page = setup()
+  const { root, handle, key, pointer, one } = page
+  panel(root)
+  const opener = one<HTMLElement>('.opener')
+  const told: string[] = []
+  for (const [name, element] of [['handle', handle], ['opener', opener]] as const) {
+    const focus = element.focus.bind(element)
+    element.focus = (options?: FocusOptions) => {
+      if (options) told.push(`${name} ${(options as any).focusVisible === false ? 'quiet' : 'as the browser gives it'}`)
+      focus(options)
+    }
+  }
+  pointer(opener, 'pointerdown', { pointerType: 'touch' })
+  open(page)
+  root.hidePopover()
+  assert.deepEqual(told, ['handle quiet', 'opener quiet'])
+  told.length = 0
+  key(opener, 'Enter')
+  open(page)
+  key(handle, 'Escape')
+  assert.deepEqual(told, ['handle as the browser gives it', 'opener as the browser gives it'])
+})
+
 test('panel: a panel opened by the page, not from a control, leaves focus where it is', () => {
   const page = setup()
   const { root, document } = page

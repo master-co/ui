@@ -20,7 +20,7 @@
  * track loads its cues only once it is not disabled, so the behavior sets a disabled track to `hidden`, which
  * shows nothing over the picture, and removes the rows it wrote when it detaches.
  */
-import { clock } from './internal.js'
+import { clock, pressed } from './internal.js'
 
 /** How a time is written on the controls, for a renderer that writes the first HTML itself: 0:05, 12:40, 1:02:09. */
 export { clock }
@@ -55,6 +55,8 @@ function words(text, document) {
  * @returns {() => void} Removes everything the behavior added.
  */
 export function transcript(root, options = {}) {
+  // Listen for how the reader acts from now on, so the first focus this moves already knows whether it was a press.
+  pressed(root.ownerDocument)
   attached.get(root)?.abort()
   const controller = new AbortController()
   const { signal } = controller
@@ -264,7 +266,8 @@ export function transcript(root, options = {}) {
   back?.addEventListener('click', () => {
     setAway(false)
     follow()
-    time(current)?.focus({ preventScroll: true })
+    // After a press, without the keyboard's ring, which Safari would draw on it after a tap.
+    time(current)?.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(root.ownerDocument) ? { focusVisible: false } : {}) }))
     rove()
   }, { signal })
 

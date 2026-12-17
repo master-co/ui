@@ -125,6 +125,22 @@ test('gradient: add takes the color of the stop in hand ten points on; remove ha
   assert.equal(document.activeElement?.getAttribute('data-id'), 'b', 'the next stop on the bar')
 })
 
+test('gradient: remove pressed by a pointer hands focus on without the keyboard\'s ring; pressed by a key, as the browser gives it', () => {
+  const { click, key, pointer, one, window } = setup({ value: { ...value, stops: [...value.stops, { id: 'c', offset: 33, color: '#00ff00' }, { id: 'd', offset: 66, color: '#ffff00' }] } })
+  const told: unknown[] = []
+  const focus = window.HTMLElement.prototype.focus
+  window.HTMLElement.prototype.focus = function (this: HTMLElement, options?: FocusOptions) {
+    if (this.matches('.gradient-stop')) told.push((options as any)?.focusVisible)
+    focus.call(this, options)
+  } as any
+  const remove = one('.gradient-remove')
+  pointer(remove, 'pointerdown', { pointerType: 'touch' })
+  click(remove)
+  key(remove, 'Enter')
+  click(remove)
+  assert.deepEqual(told, [false, undefined])
+})
+
 test('gradient: the stop add writes is in hand when the gradient says it changed; a locked gradient adds none', () => {
   const { click, one, stop, document } = setup()
   const root = one<HTMLElement>('.gradient')
