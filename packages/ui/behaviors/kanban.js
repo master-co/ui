@@ -57,6 +57,14 @@
  * for the promise it returns, if any, before it gives focus back and dispatches. An owner that does not take
  * the arrangement leaves the board as it was, and nothing is dispatched.
  *
+ * A column may be collapsed: a button in its header, `kanban-toggle`, says so with `aria-expanded="false"`, and
+ * the stylesheet draws the column as an upright strip without its list. A click on the toggle, which Enter and
+ * Space make too, turns the attribute over, unless a listener of the page's prevented it. A collapsed column is
+ * one place, its end: the pointer over it, the arrows into it and the mover all choose that place, and
+ * `kanban-items-target` on its list marks it, which the stylesheet draws around the strip. An item dropped
+ * there is out of sight, so focus goes to the column's toggle. `move` and `value` are the page's and place an
+ * item anywhere in it.
+ *
  * This behavior measures: where the pointer is among the columns and the items, how far a list has to
  * scroll, and where the carried sheet stands. It writes only the three custom properties named above.
  */
@@ -137,6 +145,9 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
   const itemsOf = (/** @type {Element} */ column) => /** @type {HTMLElement[]} */ ([...column.querySelectorAll('.kanban-item')]).filter((item) => item.closest('.kanban-column') === column)
   const columnOf = (/** @type {Element} */ item) => /** @type {HTMLElement | null} */ (item.closest('.kanban-column'))
   const handleOf = (/** @type {Element | null | undefined} */ item) => /** @type {HTMLButtonElement | null} */ (item?.querySelector('.kanban-handle') ?? null)
+  /** The button that collapses a column, and whether the column is collapsed: its toggle says `aria-expanded="false"`. */
+  const toggleOf = (/** @type {Element} */ column) => /** @type {HTMLButtonElement | null} */ ([...column.querySelectorAll('.kanban-toggle')].find((each) => each.closest('.kanban-column') === column) ?? null)
+  const collapsed = (/** @type {Element} */ column) => toggleOf(column)?.getAttribute('aria-expanded') === 'false'
   const valueOf = (/** @type {Element} */ element) => element.getAttribute('data-value') ?? label(element)
   const find = (/** @type {string} */ value) => columns().flatMap(itemsOf).find((item) => valueOf(item) === value)
   const status = () => /** @type {HTMLElement | null} */ (root.querySelector('.kanban-status') ?? (root.nextElementSibling?.matches('.kanban-status') ? root.nextElementSibling : null))
@@ -372,11 +383,14 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
     const after = () => {
       moving = false
       const moved = find(value) ?? item
+      // In a collapsed column the item is out of sight: the column stands for it, and its toggle for its handle.
+      const home = columnOf(moved)
+      const shut = !!home && collapsed(home)
       // A reader's own move is brought into view; one the page makes, with `move`, leaves the view where it is.
-      if (seen) moved.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+      if (seen) (shut ? home : moved).scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
       // Another item picked up while this one was drawn is held on the board as it now is.
       if (carry) carry.written = written()
-      if (focus) handleOf(moved)?.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(focus === 'pointer' ? { focusVisible: false } : {}) }))
+      if (focus) (shut ? toggleOf(home) : handleOf(moved))?.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(focus === 'pointer' ? { focusVisible: false } : {}) }))
       // A node inserted again loses focus; what had it gets it back without scrolling again.
       else if (active?.isConnected && document.activeElement !== active && !root.contains(document.activeElement)) active.focus({ preventScroll: true })
       const now = written() !== before
@@ -576,6 +590,8 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
       if (column) next = { column, index: Math.min(count(column), target.index) }
     }
     if (!next) return
+    // A collapsed column is one place, its end, whichever key chose it.
+    if (collapsed(next.column)) next.index = count(next.column)
     event.preventDefault()
     if (same(next, target)) return
     carry.target = next
@@ -630,7 +646,8 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
     else {
       const list = itemsOf(column).filter((each) => each !== carry?.item)
       const current = carry.target?.column === column ? carry.target.index : -1
-      let index = list.findIndex((each, at) => {
+      // A collapsed column shows no item to stand before: the whole strip is its end.
+      let index = collapsed(column) ? -1 : list.findIndex((each, at) => {
         const box = each.getBoundingClientRect()
         return y < box.top + box.height / 2 + (current < 0 ? 0 : at < current ? -hysteresis : hysteresis)
       })
@@ -836,7 +853,9 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
     if (!item || !column || !position) return
     const count = itemsOf(column).filter((each) => each !== item).length + 1
     const own = columnOf(item) === column ? itemsOf(column).indexOf(item) + 1 : count
-    fill(position, Array.from({ length: count }, (_, at) => [String(at + 1), String(at + 1)]), String(own))
+    // A collapsed column has one place to offer, its end.
+    if (collapsed(column)) fill(position, [[String(count), String(count)]], String(count))
+    else fill(position, Array.from({ length: count }, (_, at) => [String(at + 1), String(at + 1)]), String(own))
   }
 
   root.addEventListener('click', (event) => {
@@ -896,6 +915,18 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
     // A move that changed nothing still leaves focus on the handle, where the keys go on from.
     if (!now) handleOf(moved)?.focus({ preventScroll: true })
     if (moved.isConnected) announce(say.drop(...spoken(moved, placeOf(moved))))
+  }, { signal })
+
+  /* A column that collapses. */
+
+  root.addEventListener('click', (event) => {
+    const toggle = /** @type {HTMLButtonElement | null} */ (/** @type {Element} */ (event.target).closest('.kanban-toggle'))
+    const column = toggle?.closest('.kanban-column')
+    // A listener of the page's that prevented the click keeps the column as it is.
+    if (!toggle || !column || !within(column) || toggle.disabled || event.defaultPrevented) return
+    // A move in progress was chosen on the board as it stood: it ends, and the item stays where it was.
+    stop(false)
+    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') === 'false'))
   }, { signal })
 
   /* The value, and the way out. */

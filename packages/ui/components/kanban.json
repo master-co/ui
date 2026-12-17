@@ -17,16 +17,17 @@
   "keyboard": [
     { "keys": "Enter, Space", "action": "On a handle, pick the item up; again, drop it in the place chosen" },
     { "keys": "ArrowUp, ArrowDown", "action": "Choose the place before or after, in the column the item would land in" },
-    { "keys": "ArrowLeft, ArrowRight", "action": "Choose the column beside it, as it is seen: the other way around from right to left. The place stays, or is the column's last when it has fewer" },
+    { "keys": "ArrowLeft, ArrowRight", "action": "Choose the column beside it, as it is seen: the other way around from right to left. The place stays, or is the column's last when it has fewer; a collapsed column has one place, its end" },
     { "keys": "Home, End", "action": "Choose the first or the last place of that column" },
     { "keys": "Escape", "action": "Leave the item where it was and keep focus on its handle; during a drag, end the drag" },
-    { "keys": "Tab", "action": "Drop the item in the place chosen, then leave the handle as Tab does" }
+    { "keys": "Tab", "action": "Drop the item in the place chosen, then leave the handle as Tab does" },
+    { "keys": "Enter, Space", "action": "On a column's toggle, collapse the column or open it again. The toggle is a button, so the browser turns the key into its click" }
   ],
   "platform": [
     { "feature": "The popover API, for the carried item's name in the top layer", "fallback": "Nothing follows the pointer: the item fades in its place and the line marks where it would land" },
     { "feature": "Element.moveBefore()", "fallback": "The item is inserted again, and what had focus in it is focused again" },
     { "feature": "Element.startViewTransition() with view-transition-name: match-element, for the items' way to their new places", "fallback": "The items take their new places at once" },
-    { "feature": ":has(), for the carried item and the empty column", "fallback": "The carried item does not fade and an empty column shows no well; the line still marks the place" }
+    { "feature": ":has(), for the carried item, the empty column and the collapsed column", "fallback": "The carried item does not fade, an empty column shows no well and a collapsed column keeps its width and its list; the line still marks the place" }
   ],
   "classes": [
     { "name": "kanban", "kind": "root", "description": "The board: a row of columns that scrolls across. Give it a height and its columns stop there, each list scrolling by itself. While an item is carried the cursor is a closed hand" },
@@ -34,7 +35,8 @@
     { "name": "kanban-header", "kind": "part", "of": "kanban", "description": "The head of a column: its title and whatever stands beside it, such as a count. It stays while the list scrolls" },
     { "name": "kanban-title", "kind": "part", "of": "kanban", "description": "The column's name, on the line the items' words start on" },
     { "name": "kanban-items", "kind": "part", "of": "kanban", "elements": ["ol", "ul"], "description": "The list of a column, in the order of the document. It is the part that scrolls" },
-    { "name": "kanban-items-target", "kind": "modifier", "of": "kanban-items", "description": "Set by the behavior on the list whose end is the place the carried item would land in: a line after its last item, or a ring around the well of an empty column" },
+    { "name": "kanban-items-target", "kind": "modifier", "of": "kanban-items", "description": "Set by the behavior on the list whose end is the place the carried item would land in: a line after its last item, a ring around the well of an empty column, or a ring around the strip of a collapsed one" },
+    { "name": "kanban-toggle", "kind": "part", "of": "kanban", "elements": ["button"], "label": true, "attributes": { "type": "button", "aria-expanded": ["true", "false"] }, "description": "The button in a column's header that collapses the column and opens it again, holding an icon that points the way the column folds, which is turned over while it is collapsed: a 24px target at the end of the header, and the whole strip of a collapsed column. Name it with its column, such as \"Interview column\": aria-expanded says whether the column is open" },
     { "name": "kanban-item", "kind": "part", "of": "kanban", "elements": ["li"], "description": "An item. It stands for its data-value, which no other item of the board has. Carried, it keeps its place and fades. A mouse carries it by any part that is not a link, a button or a field" },
     { "name": "kanban-item-target", "kind": "modifier", "of": "kanban-item", "description": "Set by the behavior on the item the carried one would land before: a line in the gap over it" },
     { "name": "kanban-handle", "kind": "part", "of": "kanban", "elements": ["button"], "label": true, "attributes": { "type": "button", "aria-pressed": ["true", "false"] }, "description": "The button that carries the item, holding a grip icon: name it with what it moves. A 24px target, 44px tall on touch screens, that stops halfway to the move button beside it" },
@@ -51,7 +53,8 @@
     { "on": "kanban-handle", "name": "carried", "mark": "aria-pressed=\"true\"", "description": "The item is picked up, by the pointer or the keys: the grip sits in a well and the item fades in its place" },
     { "on": "kanban-handle", "name": "disabled", "mark": ":disabled", "description": "The item stays where it is: the pointer, the keys and the mover all leave it" },
     { "on": "kanban-move", "name": "open", "mark": "aria-expanded=\"true\"", "description": "Written by the behavior while the mover this button opened is open: the button stays in sight under it" },
-    { "on": "kanban-column", "name": "hidden", "mark": "hidden", "description": "The column is not shown and takes no item" }
+    { "on": "kanban-column", "name": "hidden", "mark": "hidden", "description": "The column is not shown and takes no item" },
+    { "on": "kanban-toggle", "name": "collapsed", "mark": "aria-expanded=\"false\"", "description": "Its column is an upright strip as wide as --kanban-collapsed-width and as tall as the board: the toggle at its head, the column's name written down it, and no list. It takes an item at its end, and is ringed in the marker's ink while it would. The behavior turns the attribute over on a click" }
   ],
   "properties": [
     { "name": "--kanban-column-width", "default": "17.5rem", "description": "The width of a column, which is never wider than the board less 2rem" },
@@ -60,7 +63,8 @@
     { "name": "--kanban-item-gap", "default": ".375rem", "description": "The room between two items, where the line of a place stands" },
     { "name": "--kanban-padding", "default": ".75rem", "description": "The padding of a card the board holds; a column's title starts on the same line" },
     { "name": "--kanban-radius", "default": "var(--radius-control-lg)", "description": "The corner of a card the board holds, of an empty column's well and of the carried sheet" },
-    { "name": "--kanban-marker", "default": "var(--color-focus)", "description": "The ink of the line, and of the ring around an empty column, that marks a place" },
+    { "name": "--kanban-marker", "default": "var(--color-focus)", "description": "The ink of the line, and of the ring around an empty or a collapsed column, that marks a place" },
+    { "name": "--kanban-collapsed-width", "default": "2.75rem", "description": "The width of a collapsed column: 44px, which a finger is owed" },
     { "name": "--kanban-line", "on": "kanban-controls", "default": "calc(var(--font-size-title) * 1.4)", "description": "The height of the line the pair of controls centers on: a card title's by default" },
     { "name": "--kanban-x", "on": "kanban-preview", "description": "Where the carried sheet's start edge is, from the viewport's left; the script writes it" },
     { "name": "--kanban-y", "on": "kanban-preview", "description": "Where the carried sheet's top is, from the viewport's top; the script writes it" },

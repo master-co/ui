@@ -14,6 +14,10 @@
  * moves: the sheet holds only the item's name, and sent on to the item's place it slid, a second and smaller
  * picture of the item, over the item itself.
  * Without the popover API there is no sheet: the faded item and the line still say what is carried and where.
+ * A column whose kanban-toggle says aria-expanded="false" is collapsed: an upright strip as wide as
+ * --kanban-collapsed-width and as tall as the board, with the toggle at its head and the column's name written
+ * down it. Its list is not drawn, so it has no gap for a line: as the place an item would land in, the whole
+ * strip takes the marker's ink as a ring.
  */
 @layer components.ui {
   .kanban {
@@ -24,6 +28,7 @@
     --kanban-padding: .75rem;
     --kanban-radius: var(--radius-control-lg);
     --kanban-marker: var(--color-focus);
+    --kanban-collapsed-width: 2.75rem;
     position: relative;
     display: flex;
     align-items: flex-start;
@@ -291,9 +296,11 @@
    * An item's two controls, a quiet pair of the same size: the handle, which carries the item, and the button
    * that opens the mover. Each holds its icon, a grip and two arrows that pass, at 14px; each is 24px and shows
    * only that icon until the pointer or the keys reach it, and its target is 44px tall on touch without moving it.
+   * A column's toggle, in its header, is a third of the same make.
    */
   .kanban-handle,
-  .kanban-move {
+  .kanban-move,
+  .kanban-toggle {
     --icon-size: .875rem;
     position: relative;
     display: inline-grid;
@@ -416,6 +423,75 @@
   }
 
   /*
+   * The toggle of a column, at the end of its header: the button that collapses the column and opens it again.
+   * It hangs into the header's padding by the room around its glyph, so the glyph meets the edge the items'
+   * words end on. Its icon points the way the column folds, and is turned over while the column is collapsed.
+   */
+  .kanban-toggle {
+    margin-inline-end: calc((var(--icon-size) - 1.5rem) / 2);
+    cursor: pointer;
+    touch-action: manipulation;
+
+    &[aria-expanded="false"] .icon {
+      rotate: y 180deg;
+    }
+  }
+
+  /*
+   * A collapsed column: its toggle says aria-expanded="false". It is a strip as wide as --kanban-collapsed-width,
+   * 44px, and as tall as the board, on the tray every column is. The toggle stands at its head; under it the
+   * column's name is written upright and cut short where the strip ends, and what else the header holds, such as
+   * a count, follows the name. The list and the empty well are not drawn, so its items are out of sight and out
+   * of the tab order. The toggle's target is the whole strip: a press anywhere on it opens the column again.
+   * It still takes an item, at its end. A strip has no gap to draw a line in, so while its list is the place an
+   * item would land in, kanban-items-target, the strip takes the marker's ink as a ring.
+   */
+  .kanban-column:has(.kanban-toggle[aria-expanded="false"]) {
+    position: relative;
+    align-self: stretch;
+    width: var(--kanban-collapsed-width);
+
+    .kanban-header {
+      flex: 1 1 auto;
+      flex-direction: column;
+      min-height: 0;
+      padding: .625rem 0;
+    }
+
+    .kanban-title {
+      flex: 0 1 auto;
+      min-height: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      writing-mode: vertical-rl;
+    }
+
+    .kanban-toggle {
+      position: static;
+      order: -1;
+      margin: 0;
+
+      &::after {
+        inset: 0;
+      }
+    }
+
+    .kanban-items, .kanban-empty:not([hidden]) {
+      display: none;
+    }
+
+    &:has(.kanban-items-target) {
+      box-shadow: inset 0 0 0 1.5px var(--kanban-marker);
+
+      @media (forced-colors: active) {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+      }
+    }
+  }
+
+  /*
    * The carried item's name on a small raised sheet, in the top layer, where no column clips it. It is a manual
    * popover the behavior shows; it stands at the viewport's corner and --kanban-x and --kanban-y carry it to the
    * pointer, with no easing between the two. On the release it leaves where it is, in the time of a press.
@@ -511,7 +587,7 @@
 
   :is(
     .kanban, .kanban-column, .kanban-header, .kanban-items, .kanban-empty, .kanban-handle,
-    .kanban-move, .kanban-controls, .kanban-preview, .kanban-mover, .kanban-mover-actions
+    .kanban-move, .kanban-toggle, .kanban-controls, .kanban-preview, .kanban-mover, .kanban-mover-actions
   )[hidden]:not([hidden="until-found" i]) {
     display: none;
   }

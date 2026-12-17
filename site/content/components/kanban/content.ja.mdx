@@ -180,6 +180,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - **運ばれている項目**　項目は元の位置にとどまったまま薄くなるため、どこから運んできたかがわかります。グリップはくぼみに収まります。
 - **移動先**　隙間の中央に引かれる線です。`kanban-item-target` が付いた項目の前、または `kanban-items-target` が付いたリストの最後の項目の後ろに描かれます。ほかの項目は場所を空けません。ポインターの下でボードが動かないため、移動先が自身を追いかけるように揺れ動くことはありません。
 - **空の列**　リストの代わりに `kanban-empty` を表示します。浅いくぼみに収めた短い文言です。この列が移動先になると、くぼみは目印の色のリングで囲まれます。
+- **折りたたんだ列**　列の名前を縦に書いた縦長の帯で、折りたたんだままでもドロップ先になります。[折りたたんだ列](#collapsed)を参照してください。
 - **運ばれているシート**　`kanban-preview` は、浮き上がった小さなシートに項目の名前を載せたもので、幅は項目と同じです。手動のポップオーバーなので最上位レイヤーに表示され、どの列のスクロールにも切り取られません。カードの複製は持たないため、id、フィールド、画像が重複することもありません。ポインターを離すと、その場で押下と同じ短い時間のうちに消え、その間は `kanban-preview-landing` が付きます。そこから動くのは、元の姿に戻った項目そのものです。名前だけのシートが項目の位置まで滑っていくと、項目の小さな別の姿が項目の上を滑ることになるためです。
 
 動きを抑える設定では、何も滑るように移動せず、運ばれている項目が薄くなるときも元の姿に戻るときも、トランジションはかかりません。強制カラーモードでは、列、くぼみ、シートに輪郭線が付き、線はシステムのハイライト色で描かれます。
@@ -216,7 +217,7 @@ document.querySelector('.kanban').addEventListener('change', (event) => {
 - **移動の途中**　項目を運んでいる間に、値の代入や `move` の呼び出しなど、ボードを並べ替える操作が行われると、まずその移動が取り消されます。
 - **読み上げ**　持ち上げ、移動先の選択、ドロップ、取り消しのたびに、`kanban-status` 領域で項目の名前、列、位置を伝えます（例：「Price the annual plan: In review, position 1 of 1.」）。ページの言語で伝えるには `messages` を渡します。項目は `aria-label`、なければ項目内の最初のテキストで呼ばれ、列はタイトルで呼ばれます。
 
-列の順序はマークアップの順序です。`hidden` を指定した列は項目を受け取らず、キー操作でも飛ばされます。
+列の順序はマークアップの順序です。`hidden` を指定した列は項目を受け取らず、キー操作でも飛ばされます。[折りたたんだ列](#collapsed)は末尾で項目を受け取り、ビヘイビアはそのトグルの `aria-expanded` を切り替えます。
 
 カード内のフィールドや移動フォーム自体のセレクトが発行する `input` と `change` も、フォームの場合と同じようにボードを通って伝わります。移動によるイベントは、`target` がボードであるものです。
 
@@ -300,6 +301,86 @@ document.querySelector('.kanban').addEventListener('change', (event) => {
   <p class="kanban-status" role="status"></p>
 </div>`} />
 
+## 折りたたんだ列 \{#collapsed\}
+
+段階の多いボードでは、誰も作業していない列をしまっておけます。列のヘッダーに `kanban-toggle` を置きます。`aria-expanded` で状態を伝えるボタンです。`false` のとき列は折りたたまれ、幅 44px でボードと同じ高さの帯になります。帯の先頭にトグルが置かれ、列の名前が縦に書かれます。件数など、ヘッダーに入れたほかの要素は名前の後に続きます。この例では、Interview が折りたたまれた状態で始まります。カードをその上にドラッグするか、帯を押して開いてみてください。
+
+<ComponentPreview name="collapsed" height={264} title="折りたたんだ列" bodyClass="content-start p-lg" behaviors html={`<div class="kanban" role="group" aria-label="Candidates by stage" style="--kanban-column-width: 13rem">
+  <section class="kanban-column" data-value="applied" aria-labelledby="stages-applied">
+    <header class="kanban-header"><h3 class="kanban-title" id="stages-applied">Applied</h3><button type="button" class="kanban-toggle" aria-expanded="true" aria-label="Applied column"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button></header>
+    <ol class="kanban-items">
+      <li class="kanban-item" data-value="rivera">
+        <div class="card card-flat flex-row items-center gap-2xs">
+          <span class="grow(1) min-w(0) fg-text-strong">Dana Rivera</span>
+          <span class="kanban-controls">
+            <button type="button" class="kanban-move" popovertarget="stages-mover" aria-label="Move Dana Rivera"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2559 2.3817A0.4996 0.4996 0 0 0 4.1667 2.6667L4.1673 13.3578A0.5 0.5 0 0 0 5.1613 13.4067L5.1667 13.3333L5.1653 2.6288A0.5007 0.5007 0 0 0 5.0775 2.3817A0.7044 0.7044 0 0 0 4.2559 2.3817Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(90 8 8)"/><path d="M2.3333 5L4.5253 2.8081A0.2 0.2 0 0 1 4.8081 2.8081L7 5" transform="rotate(90 8 8)"/><path d="M11.8333 13.3333L11.8327 2.6422A0.5 0.5 0 0 0 10.8387 2.5933L10.8333 2.6667L10.8347 13.3712A0.5007 0.5007 0 0 0 10.9225 13.6183A0.7044 0.7044 0 0 0 11.7441 13.6183A0.4996 0.4996 0 0 0 11.8333 13.3333Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(90 8 8)"/><path d="M9 11L11.1919 13.1919A0.2 0.2 0 0 0 11.4747 13.1919L13.6667 11" transform="rotate(90 8 8)"/></svg></button>
+            <button type="button" class="kanban-handle" aria-pressed="false" aria-label="Drag Dana Rivera"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></button>
+          </span>
+        </div>
+      </li>
+      <li class="kanban-item" data-value="okafor">
+        <div class="card card-flat flex-row items-center gap-2xs">
+          <span class="grow(1) min-w(0) fg-text-strong">Chidi Okafor</span>
+          <span class="kanban-controls">
+            <button type="button" class="kanban-move" popovertarget="stages-mover" aria-label="Move Chidi Okafor"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2559 2.3817A0.4996 0.4996 0 0 0 4.1667 2.6667L4.1673 13.3578A0.5 0.5 0 0 0 5.1613 13.4067L5.1667 13.3333L5.1653 2.6288A0.5007 0.5007 0 0 0 5.0775 2.3817A0.7044 0.7044 0 0 0 4.2559 2.3817Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(90 8 8)"/><path d="M2.3333 5L4.5253 2.8081A0.2 0.2 0 0 1 4.8081 2.8081L7 5" transform="rotate(90 8 8)"/><path d="M11.8333 13.3333L11.8327 2.6422A0.5 0.5 0 0 0 10.8387 2.5933L10.8333 2.6667L10.8347 13.3712A0.5007 0.5007 0 0 0 10.9225 13.6183A0.7044 0.7044 0 0 0 11.7441 13.6183A0.4996 0.4996 0 0 0 11.8333 13.3333Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(90 8 8)"/><path d="M9 11L11.1919 13.1919A0.2 0.2 0 0 0 11.4747 13.1919L13.6667 11" transform="rotate(90 8 8)"/></svg></button>
+            <button type="button" class="kanban-handle" aria-pressed="false" aria-label="Drag Chidi Okafor"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></button>
+          </span>
+        </div>
+      </li>
+      <li class="kanban-item" data-value="sato">
+        <div class="card card-flat flex-row items-center gap-2xs">
+          <span class="grow(1) min-w(0) fg-text-strong">Hana Sato</span>
+          <span class="kanban-controls">
+            <button type="button" class="kanban-move" popovertarget="stages-mover" aria-label="Move Hana Sato"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2559 2.3817A0.4996 0.4996 0 0 0 4.1667 2.6667L4.1673 13.3578A0.5 0.5 0 0 0 5.1613 13.4067L5.1667 13.3333L5.1653 2.6288A0.5007 0.5007 0 0 0 5.0775 2.3817A0.7044 0.7044 0 0 0 4.2559 2.3817Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(90 8 8)"/><path d="M2.3333 5L4.5253 2.8081A0.2 0.2 0 0 1 4.8081 2.8081L7 5" transform="rotate(90 8 8)"/><path d="M11.8333 13.3333L11.8327 2.6422A0.5 0.5 0 0 0 10.8387 2.5933L10.8333 2.6667L10.8347 13.3712A0.5007 0.5007 0 0 0 10.9225 13.6183A0.7044 0.7044 0 0 0 11.7441 13.6183A0.4996 0.4996 0 0 0 11.8333 13.3333Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(90 8 8)"/><path d="M9 11L11.1919 13.1919A0.2 0.2 0 0 0 11.4747 13.1919L13.6667 11" transform="rotate(90 8 8)"/></svg></button>
+            <button type="button" class="kanban-handle" aria-pressed="false" aria-label="Drag Hana Sato"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></button>
+          </span>
+        </div>
+      </li>
+    </ol>
+    <p class="kanban-empty">No applicants</p>
+  </section>
+  <section class="kanban-column" data-value="interview" aria-labelledby="stages-interview">
+    <header class="kanban-header"><h3 class="kanban-title" id="stages-interview">Interview</h3><button type="button" class="kanban-toggle" aria-expanded="false" aria-label="Interview column"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button></header>
+    <ol class="kanban-items">
+      <li class="kanban-item" data-value="meyer">
+        <div class="card card-flat flex-row items-center gap-2xs">
+          <span class="grow(1) min-w(0) fg-text-strong">Lena Meyer</span>
+          <span class="kanban-controls">
+            <button type="button" class="kanban-move" popovertarget="stages-mover" aria-label="Move Lena Meyer"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2559 2.3817A0.4996 0.4996 0 0 0 4.1667 2.6667L4.1673 13.3578A0.5 0.5 0 0 0 5.1613 13.4067L5.1667 13.3333L5.1653 2.6288A0.5007 0.5007 0 0 0 5.0775 2.3817A0.7044 0.7044 0 0 0 4.2559 2.3817Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(90 8 8)"/><path d="M2.3333 5L4.5253 2.8081A0.2 0.2 0 0 1 4.8081 2.8081L7 5" transform="rotate(90 8 8)"/><path d="M11.8333 13.3333L11.8327 2.6422A0.5 0.5 0 0 0 10.8387 2.5933L10.8333 2.6667L10.8347 13.3712A0.5007 0.5007 0 0 0 10.9225 13.6183A0.7044 0.7044 0 0 0 11.7441 13.6183A0.4996 0.4996 0 0 0 11.8333 13.3333Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(90 8 8)"/><path d="M9 11L11.1919 13.1919A0.2 0.2 0 0 0 11.4747 13.1919L13.6667 11" transform="rotate(90 8 8)"/></svg></button>
+            <button type="button" class="kanban-handle" aria-pressed="false" aria-label="Drag Lena Meyer"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></button>
+          </span>
+        </div>
+      </li>
+    </ol>
+    <p class="kanban-empty">No interviews</p>
+  </section>
+  <section class="kanban-column" data-value="offer" aria-labelledby="stages-offer">
+    <header class="kanban-header"><h3 class="kanban-title" id="stages-offer">Offer</h3><button type="button" class="kanban-toggle" aria-expanded="true" aria-label="Offer column"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button></header>
+    <ol class="kanban-items"></ol>
+    <p class="kanban-empty">No offers yet</p>
+  </section>
+  <div class="popover popover-end" popover id="stages-mover">
+    <form class="kanban-mover">
+      <label class="field">Column<select class="select" name="column"></select></label>
+      <label class="field">Position<select class="select" name="position"></select></label>
+      <div class="kanban-mover-actions">
+        <button type="button" class="btn btn-sm" popovertarget="stages-mover" popovertargetaction="hide">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-primary">Move</button>
+      </div>
+    </form>
+  </div>
+  <div class="kanban-preview" popover="manual" aria-hidden="true"></div>
+  <p class="kanban-status" role="status"></p>
+</div>`} />
+
+- **描かれるもの**　リストと空の列のくぼみは描かれません。そのため、列の項目は見えなくなり、タブ順序からも外れます。名前は、帯の終わりで切り詰められます。トグルには、列が折りたたまれる方向を指すアイコンを入れます。列が折りたたまれている間は、スタイルシートがこのアイコンを反転します。トグルのターゲットは帯全体なので、帯のどこを押しても列が再び開きます。帯の幅は `--kanban-collapsed-width` で設定します。
+- **移動先であり続けます**　折りたたんだ列は、唯一の位置である末尾で項目を受け取ります。ポインターを列の上のどこに置いても、矢印キーで列に入っても、移動フォームを使っても、この位置が選ばれます。移動フォームが示す位置も、この 1 つだけです。帯には線を引く隙間がないため、移動先になっている間は、帯全体が目印の色のリングで囲まれます。ビヘイビアは、ほかの列の末尾を示すときと同じように、列のリストに `kanban-items-target` を付けてこれを示します。
+- **ドロップの後**　項目は見えなくなるため、フォーカスは列のトグルに移り、ステータス領域が項目の場所を伝えます。
+- **状態は属性です**　ビヘイビアは、トグルのクリックで `aria-expanded` を切り替えます。クリックは <kbd class="kbd">Enter</kbd> と <kbd class="kbd">Space</kbd> でも発生します。進行中の移動があれば、先にそれを取り消します。どの列が折りたたまれているかを記憶するには、ビヘイビアを適用した後でボードに追加した `click` リスナーの中で、この属性を読み取ります。トグル自体に付けたリスナーが `preventDefault()` を呼び出すと、列はそのままの状態を保ちます。
+- **ページが移動するとき**　`move` と `value` は、折りたたんだ列の中の任意の位置に項目を置けます。ページは、必要な順序を知っているためです。
+
+トグルには、「Interview column」のように列を含む名前を付けます。開いているかどうかは `aria-expanded` が伝えるため、開いているときと閉じているときのどちらかで誤りになる動詞を、名前に入れる必要はありません。[フレームワークのコンポーネント](#frameworks)では、トグルは `header` が返す内容の一部です。
+
 ## スクリプトなしの場合 \{#without-script\}
 
 ボードはセクション、見出し、リストでできているため、ビヘイビアを適用しなくても、列ごとに順番どおり読め、スクロールもできます。ただし、何も移動できません。移動には、ビヘイビアか、順序を自分で書き換えるページが必要です。何もしないハンドルや移動ボタンは、ないよりも悪いため、スクリプトなしで動く可能性があるページでは、スクリプトが読み込まれてからこれらを描画します。
@@ -313,6 +394,7 @@ document.querySelector('.kanban').addEventListener('change', (event) => {
 - 2 つのコントロールには、どちらも移動する対象を含む名前を付けます（例：「Drag Price the annual plan」「Move Price the annual plan」）。
 - ステータス領域は、最初から空の状態でページに置いておきます。読み上げる瞬間に追加した領域は、読み上げられないことがよくあります。
 - 移動の後、フォーカスは移動した項目のハンドルにあり、項目は表示範囲に入っています。<kbd class="kbd">Tab</kbd> でハンドルを離れると移動が確定し、フォーカスが引き戻されることはありません。
+- 折りたたんだ列も、名前の付いた領域のままです。トグルは `aria-expanded="false"` を伝え、列の項目はリストとともにタブ順序から外れます。折りたたんだ列に項目をドロップすると、フォーカスはトグルに移り、見えない要素に移ることはありません。
 - 配置は、ページのほかのデータと同じ方法で、`change` のときに保存します。移動が利用者に見えない影響を及ぼす場合は、ボードの近くでそのことを説明します。
 
 ## React、Svelte、Vue \{#frameworks\}
@@ -320,6 +402,8 @@ document.querySelector('.kanban').addEventListener('change', (event) => {
 `kanban` コンポーネントは、`columns`、`items`、保持している配置から列とその項目を書き出し、2 つのボタンの属性を、展開して使えるように項目のマークアップへ渡し、ビヘイビアを適用します。移動が確定すると、ビヘイビアは描画すべき配置をコンポーネントに渡し、その描画を待ってからフォーカスを戻してイベントを発行します。配置を受け取らない所有者の場合、ボードは元のまま残ります。`npx master-ui add kanban` でプロジェクトにコピーできます。コンポーネントの構成と使い方は [React、Svelte、Vue](/guide/frameworks) を参照してください。
 
 コンポーネントも `allow` を受け取り、ビヘイビアに渡します。1 つの移動を受け取り、その移動を行ってよいかどうかを返す関数です。
+
+折りたためる列のために、コンポーネント側で必要なものはありません。`header` から、タイトルの横に置くほかの要素と並べて `kanban-toggle` を返せば、ビヘイビアがその `aria-expanded` を切り替えます。状態を自分で保持する場合は、その状態から属性を書き出し、ボタンのクリックで状態を変更します。
 
 列が変わった項目は、新しいリストの中で描画し直されます。親が変わった項目をフレームワークが描画し直すのと同じです。カードに表示する内容は、カード内の状態ではなく、データとして保持してください。
 
