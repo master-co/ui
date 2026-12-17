@@ -46,7 +46,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ## 窄导航栏 \{#narrow\}
 
-导航栏也是一个尺寸容器。栏宽小于 36rem 时，`navbar-nav` 隐藏，`navbar-toggle` 显示。栏宽达到或超过 36rem 时，两者的显示状态互换。将切换按钮指向包含相同链接的[抽屉](/components/dialog#drawer)或[菜单](/components/menu)。其中指向同一页面某处的链接不会跳转到别的页面，菜单或抽屉会一直盖在目标位置上方：它们的行为会为这类链接关闭菜单或抽屉。没有脚本时，没有任何东西会关闭它们，因此不运行脚本的页面不要把这类链接放进菜单，而是在窄导航栏中只保留最重要的那个操作。
+导航栏也是一个尺寸容器。栏宽小于 36rem 时，`navbar-nav` 隐藏，`navbar-toggle` 显示。栏宽达到或超过 36rem 时，两者的显示状态互换。将切换按钮指向包含相同链接的[抽屉](/components/dialog#drawer)或[菜单](/components/menu)。其中指向同一页面某处的链接不会跳转到别的页面，菜单或抽屉会一直盖在目标位置上方：它们的行为会为这类链接关闭菜单或抽屉。没有脚本时，没有任何东西会关闭它们，因此不运行脚本的页面不要把这类链接放进菜单：它的窄导航栏只保留最重要的那个操作，或者把这些链接放在[可滚动的一行](#anchors)中。
 
 <ComponentPreview name="narrow" height={240} narrowHeight={272} title="窄导航栏" html={`<div class="max-w(380) mx-auto">
   <header class="navbar">
@@ -68,7 +68,64 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </header>
 </div>`} bodyClass="content-start p-md min-h(240)" />
 
-链接较多的导航栏，例如六个链接加两个按钮，远在栏宽缩到 36rem 之前就会放不下。`navbar-wide` 把阈值改为栏宽 64rem。它是修饰类而不是属性，因为容器查询的条件无法读取自定义属性。两个阈值衡量的都是栏的内容区，即 `--navbar-padding-x` 以内、链接实际拥有的空间。用较宽的内边距让内容居中的导航栏，可用空间比窗口宽度看起来的要少；如果链接需要自己的阈值，就用自己的媒体查询隐藏 `navbar-nav`、显示 `navbar-toggle`。
+### 铺满屏幕的菜单 \{#screen-menu\}
+
+[抽屉](/components/dialog#drawer)宽 24rem：在小屏手机上这就是整个屏幕，在更宽的设备上，它靠在边缘，页面留在它旁边。要让菜单在显示切换按钮的所有宽度下都铺满屏幕，用 `--dialog-width: 100%` 把抽屉设为与窗口等宽。它保留悬浮在窗口内时留出的 8px、自身的圆角和阴影，避开刘海和主屏幕指示条，并有空间放下包含所有链接的[纵向导航](/components/nav)，以及在页脚中放下导航栏的操作。它仍然是原生对话框，由 `commandfor` 打开，用 <kbd>Esc</kbd> 或它的关闭按钮关闭，无需脚本。导航栏没有为它提供类：菜单属于对话框，导航栏只显示打开它的切换按钮。
+
+<ComponentPreview name="screen-menu" height={400} title="铺满屏幕的菜单" html={`<div class="max-w(380) mx-auto">
+  <header class="navbar">
+    <a class="navbar-brand" href="#">Atlas</a>
+    <nav class="navbar-nav" aria-label="Main">
+      <a class="navbar-link" href="#" aria-current="page">Overview</a>
+      <a class="navbar-link" href="#">Projects</a>
+    </nav>
+    <div class="navbar-end">
+      <a class="btn btn-primary btn-sm" href="#">Get started</a>
+      <button type="button" class="btn btn-quiet btn-square btn-sm navbar-toggle" commandfor="navbar-screen-menu" command="show-modal" aria-label="Open the menu"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5L13 5.5"/><path d="M3 10.5L13 10.5"/></svg></button>
+    </div>
+    <dialog class="dialog dialog-drawer" id="navbar-screen-menu" closedby="any" aria-label="Menu" style="--dialog-width: 100%">
+      <div class="dialog-body">
+        <nav class="nav" aria-label="Main, in the menu">
+          <a class="nav-item" href="#" aria-current="page">Overview</a>
+          <a class="nav-item" href="#">Projects</a>
+          <a class="nav-item" href="#">Deployments</a>
+          <a class="nav-item" href="#">Docs</a>
+        </nav>
+      </div>
+      <footer class="dialog-footer">
+        <a class="btn" href="#">Sign in</a>
+        <a class="btn btn-primary" href="#">Get started</a>
+      </footer>
+      <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="navbar-screen-menu" command="close" aria-label="Close the menu"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+    </dialog>
+  </header>
+</div>`} bodyClass="content-start p-md" caption="打开菜单：抽屉占满整个预览，就像占满手机的整个屏幕一样。" />
+
+### 指向页面内位置的链接 \{#anchors\}
+
+切换按钮打开的菜单适合指向其他页面的链接：新到达的页面会取代被菜单盖住的页面。如果页面的链接指向它自己的各个章节，而且发布时不带脚本，就在所有宽度下都把这些链接留在导航栏中。去掉 `navbar-nav` 和 `navbar-toggle`，把各个 `navbar-link` 放进一个 `nav`，并让它成为沿行内轴滚动的[滚动区域](/components/scroll-area#inline)。没有内容让位，也没有内容打开：这一行比可用空间长时会横向滚动，还有链接延续的那一侧边缘会渐隐。链接可以获得焦点，因此用按键可以到达每一个链接并把它带入视图；`nav` 上的几像素内边距，是在会裁切内容的区域内留给焦点环的空间。
+
+<ComponentPreview name="anchors" height={104} title="指向页面内位置的链接" html={`<div class="max-w(380) mx-auto">
+  <header class="navbar">
+    <a class="navbar-brand" href="#">Atlas</a>
+    <nav class="scroll-area scroll-area-inline flex gap(2) py(6) px(2)" aria-label="On this page">
+      <a class="navbar-link" href="#">Work</a>
+      <a class="navbar-link" href="#">Services</a>
+      <a class="navbar-link" href="#">Studio</a>
+      <a class="navbar-link" href="#">Journal</a>
+      <a class="navbar-link" href="#">Contact</a>
+    </nav>
+    <div class="navbar-end">
+      <a class="btn btn-primary btn-sm" href="#">Book a call</a>
+    </div>
+  </header>
+</div>`} bodyClass="content-start p-md" caption="滑动这些链接，或用 Tab 键逐个经过：这一行在品牌标识和操作之间横向滚动。" />
+
+### 更长的一排链接 \{#thresholds\}
+
+链接较多的导航栏，例如六个链接加两个按钮，远在栏宽缩到 36rem 之前就会放不下。`navbar-medium` 把阈值改为栏宽 56rem，`navbar-wide` 改为 64rem。它们是修饰类而不是属性，因为容器查询的条件无法读取自定义属性。
+
+每个阈值衡量的都是栏的内容区，即 `--navbar-padding-x` 以内、链接实际拥有的空间，链接能否放下正取决于它。容器查询没有别的衡量方式，也无法把内边距再扣除。因此导航栏的可用空间比窗口宽度看起来的要少。在 1024px 宽的窗口中，即横放的平板电脑或小型笔记本电脑上，内边距为 1rem 的导航栏有 62rem 的内容区，内边距为 2rem 的有 60rem，都低于 `navbar-wide` 的 64rem，此时它的链接是隐藏的。`navbar-medium` 是这样的窗口能够超过的阈值，每侧内边距最多可到 4rem。如果导航栏用比这更宽的内边距让内容居中，或者它的链接需要自己的阈值，就用自己的媒体查询隐藏 `navbar-nav`、显示 `navbar-toggle`。
 
 ## 始终显示磨砂玻璃背景 \{#pane\}
 
