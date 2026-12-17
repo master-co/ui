@@ -92,6 +92,72 @@ test('copy: where the clipboard refuses, the value is selected for the keys and 
   assert.equal(page.one('#by-target').nextElementSibling.textContent, '')
 })
 
+test('copy: with words for a refusal, the status says them as an alert, and never as a copy', async () => {
+  const page = dom(markup)
+  clipboard(page, true)
+  const button = page.one('#by-target')
+  const status = button.nextElementSibling
+  copy(button, { refused: 'Not copied. Press Ctrl+C to copy the selected key.', duration: 30 })
+  page.click(button)
+  await tick()
+  assert.equal(page.document.getSelection()?.toString().trim(), 'pk_live_9f2c', 'the value is selected for the keys')
+  assert.equal(status.textContent, 'Not copied. Press Ctrl+C to copy the selected key.')
+  assert.equal(status.getAttribute('role'), 'alert', 'which is how the stylesheet keeps the check away')
+  assert.ok(!status.matches(':not(:empty, [role="alert"])'), 'the status does not read as copied')
+  await new Promise(resolve => setTimeout(resolve, 50))
+  assert.equal(status.textContent, '', 'the words leave after a moment')
+  assert.equal(status.hasAttribute('role'), false, 'and the status is an output again')
+
+  // A button with a value of its own and nothing to point at has nothing to select, and still says it.
+  const alone = page.one('#by-value')
+  alone.removeAttribute('commandfor')
+  copy(alone, { refused: 'Not copied' })
+  page.click(alone)
+  await tick()
+  assert.equal(alone.nextElementSibling.textContent, 'Not copied')
+  assert.equal(alone.nextElementSibling.getAttribute('role'), 'alert')
+  assert.deepEqual(page.errors, [])
+})
+
+test('copy: a page with no clipboard at all is told the same, and a copy after a refusal is a copy again', async () => {
+  const page = dom(markup)
+  Object.defineProperty(page.window.navigator, 'clipboard', { value: undefined, configurable: true })
+  const button = page.one('#by-field')
+  const status = button.nextElementSibling
+  const detach = copy(button, { refused: 'Press Ctrl+C to copy the link.' })
+  page.click(button)
+  assert.equal(page.document.activeElement, page.one('#field'), 'the field takes the focus')
+  assert.equal(status.textContent, 'Press Ctrl+C to copy the link.', 'at once: there was nothing to wait for')
+  assert.equal(status.getAttribute('role'), 'alert')
+
+  const written = clipboard(page)
+  page.click(button)
+  await tick()
+  assert.deepEqual(written, ['https://atlas.dev/p/9f2c'])
+  assert.equal(status.textContent, 'Copied')
+  assert.equal(status.hasAttribute('role'), false, 'the alert is gone with its words, so the check may show')
+
+  // The other way round: a refusal takes back a "Copied" that is still held, with or without words for it.
+  clipboard(page, true)
+  page.click(button)
+  await tick()
+  assert.equal(status.textContent, 'Press Ctrl+C to copy the link.')
+  assert.equal(status.getAttribute('role'), 'alert')
+  detach()
+  assert.equal(status.textContent, '')
+  assert.equal(status.hasAttribute('role'), false, 'detaching leaves no alert behind')
+
+  clipboard(page)
+  copy(button)
+  page.click(button)
+  await tick()
+  assert.equal(status.textContent, 'Copied')
+  clipboard(page, true)
+  page.click(button)
+  await tick()
+  assert.equal(status.textContent, '', 'without words, a refusal still takes the check away')
+})
+
 test('copy: detaching empties the status and stops copying', async () => {
   const page = dom(markup)
   const written = clipboard(page)

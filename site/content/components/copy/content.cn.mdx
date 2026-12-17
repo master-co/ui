@@ -68,7 +68,19 @@ export const copyBlock = `<div class="code-panel max-w(420) mx-auto">
 
 ## 无法使用剪贴板时 \{#without-the-clipboard\}
 
-只有通过 HTTPS 或从 localhost 提供的页面才能使用剪贴板，浏览器也可能拒绝访问。此时行为脚本会改为选中该值，以便用 <kbd>Ctrl</kbd> <kbd>C</kbd> 或 <kbd>⌘</kbd> <kbd>C</kbd> 复制；如果是字段，字段会获得焦点并选中其值。这种情况下状态不播报任何内容，图标也保持不变，因为值尚未被复制。
+只有通过 HTTPS 或从 localhost 提供的页面才能使用剪贴板，浏览器也可能拒绝访问。此时行为脚本会改为选中该值，以便用 <kbd>Ctrl</kbd> <kbd>C</kbd> 或 <kbd>⌘</kbd> <kbd>C</kbd> 复制；如果是字段，字段会获得焦点并选中其值。这种情况下图标保持不变，状态也绝不会说“已复制”，因为值尚未被复制。
+
+看不到选区的读者听不到任何提示，因此要通过 `refused` 把这时要说的文字交给行为脚本。状态保留这段文字的时间与保留“已复制”的时间相同，并带有 `role="alert"`：正是这一点让对勾不出现，因为图标只跟随含有文字且不是警报的状态。不提供 `refused` 时，状态保持为空。
+
+```js name=app.js
+import { copy } from '@master/ui/behaviors/copy.js'
+
+copy(document.querySelector('[commandfor="copy-key"]'), {
+  refused: 'Not copied. Press Ctrl+C to copy the selected key.'
+})
+```
+
+这段文字要按页面能够兑现的情况来写。指向某个元素或字段的按钮会让其值保持选中，因此文字可以说出按键；只有自身 `value` 的按钮在页面上没有可选中的内容，只能说明没有复制任何内容。状态是看不见的，因此在屏幕上，被选中的值就是提示。
 
 ## 行为脚本 \{#behavior\}
 
@@ -80,11 +92,11 @@ import { copy } from '@master/ui/behaviors/copy.js'
 copy(document.querySelector('[commandfor="copy-key"]'), { label: '已复制' })
 ```
 
-`duration` 设置状态文字保留的时长，默认为 2000 毫秒。该函数返回另一个函数，用于移除监听器并清空状态。
+`refused` 是[剪贴板拒绝写入时](#without-the-clipboard)状态所说的文字，默认为空。`duration` 设置状态文字保留的时长，默认为 2000 毫秒。该函数返回另一个函数，用于移除监听器并清空状态。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
-`copy` 组件渲染按钮及其两个图标，以及紧随其后的状态元素，并在按钮位于页面上期间挂载行为。`text` 是要复制的内容，写入按钮的 `value`；不设置时，由 `target` 指定从哪个元素或字段复制。`label` 和 `duration` 是行为的选项，按钮上的文字作为子元素传入。用 `npx master-ui add copy` 将组件复制到项目中。
+`copy` 组件渲染按钮及其两个图标，以及紧随其后的状态元素，并在按钮位于页面上期间挂载行为。`text` 是要复制的内容，写入按钮的 `value`；不设置时，由 `target` 指定从哪个元素或字段复制。`label`、`refused` 和 `duration` 是行为的选项，按钮上的文字作为子元素传入。用 `npx master-ui add copy` 将组件复制到项目中。
 
 <FrameworkSource name="copy" />
 
@@ -94,6 +106,7 @@ copy(document.querySelector('[commandfor="copy-key"]'), { label: '已复制' })
 - 按下后焦点留在按钮上，因此读者复制、粘贴后再回来，仍在原来的位置。
 - 值是文本，而不是文本的图片：读者可以选中它，翻译工具可以不处理 `code` 中的内容，屏幕阅读器会先读出值，再读出按钮。
 - “已复制”只播报一次，两秒后从状态中移除，因此读者继续浏览时不会再次读到它。
+- 剪贴板拒绝写入时，复制是无声的，除非页面提供了 `refused`：它留下的选区只能用眼睛看到。提供之后，这段文字是一条警报，会立即读出，并以同样的方式从状态中移除。
 
 ## 键盘操作 \{#keyboard\}
 

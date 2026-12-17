@@ -63,7 +63,19 @@ export const copyBlock = `<div class="code-panel max-w(420) mx-auto">
 
 ## Without the clipboard \{#without-the-clipboard\}
 
-The clipboard is there only on a page served over HTTPS or from localhost, and a browser may refuse it. Then the behavior selects the value instead, so <kbd>Ctrl</kbd> <kbd>C</kbd> or <kbd>⌘</kbd> <kbd>C</kbd> copies it, and a field takes the focus with its value selected. The status says nothing then, and the icon stays: nothing was copied yet.
+The clipboard is there only on a page served over HTTPS or from localhost, and a browser may refuse it. Then the behavior selects the value instead, so <kbd>Ctrl</kbd> <kbd>C</kbd> or <kbd>⌘</kbd> <kbd>C</kbd> copies it, and a field takes the focus with its value selected. The icon stays and the status never says "Copied": nothing was copied yet.
+
+A reader who cannot see the selection hears nothing of it, so give the behavior the words to say then, as `refused`. The status holds them for as long as it holds "Copied", with `role="alert"`: that is what keeps the check away, since the icons follow a status that holds words and is no alert. Without `refused` the status stays empty.
+
+```js name=app.js
+import { copy } from '@master/ui/behaviors/copy.js'
+
+copy(document.querySelector('[commandfor="copy-key"]'), {
+  refused: 'Not copied. Press Ctrl+C to copy the selected key.'
+})
+```
+
+Write the words for what the page can promise. A button that points at an element or a field leaves its value selected, so the words can name the keys; a button with only a `value` of its own has nothing on the page to select, and can only say that nothing was copied. The status is not seen, so on screen the selected value is the sign.
 
 ## The behavior \{#behavior\}
 
@@ -75,11 +87,11 @@ import { copy } from '@master/ui/behaviors/copy.js'
 copy(document.querySelector('[commandfor="copy-key"]'), { label: '已複製' })
 ```
 
-`duration` sets how long the status holds its words, 2000 milliseconds by default. The function returns one that removes the listener and empties the status.
+`refused` is what the status says [where the clipboard refuses](#without-the-clipboard), nothing by default. `duration` sets how long the status holds its words, 2000 milliseconds by default. The function returns one that removes the listener and empties the status.
 
 ## React, Svelte and Vue \{#frameworks\}
 
-The `copy` component writes the button with its two icons and the status after it, and attaches the behavior for as long as the button is on the page. `text` is what it copies, written as the button's `value`; without it, `target` names the element or the field to copy from. `label` and `duration` are the behavior's options, and words for the button go in as its children. Copy it into the project with `npx master-ui add copy`.
+The `copy` component writes the button with its two icons and the status after it, and attaches the behavior for as long as the button is on the page. `text` is what it copies, written as the button's `value`; without it, `target` names the element or the field to copy from. `label`, `refused` and `duration` are the behavior's options, and words for the button go in as its children. Copy it into the project with `npx master-ui add copy`.
 
 <FrameworkSource name="copy" />
 
@@ -89,6 +101,7 @@ The `copy` component writes the button with its two icons and the status after i
 - Focus stays on the button after a press, so a reader who copies, pastes and comes back is where they were.
 - The value is text, not an image of it: a reader can select it, a translation tool can leave it alone in a `code`, and a screen reader reads it before the button.
 - "Copied" is announced once and leaves the status after two seconds, so it is not read again when the reader moves on.
+- A copy the clipboard refused is silent unless the page gives `refused`: the selection it leaves is only seen. With it, the words are an alert, read at once, and leave the same way.
 
 ## Keyboard \{#keyboard\}
 

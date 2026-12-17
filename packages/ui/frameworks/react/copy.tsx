@@ -10,6 +10,11 @@ export interface CopyProps extends Omit<ComponentProps<'button'>, 'value' | 'ref
   target?: string
   /** What the status says once the clipboard has taken the value, in the page's language. `Copied` by default. */
   label?: string
+  /**
+   * What the status says where the clipboard is missing or refuses, in the page's language: by then what `target`
+   * names is selected, so the words can name the keys that copy it. Nothing by default.
+   */
+  refused?: string
   /** How long the status says it, in milliseconds. 2000 by default. */
   duration?: number
   /** Words beside the icon, such as Copy. Without them the button is its icon alone: name it with `aria-label`. */
@@ -19,10 +24,11 @@ export interface CopyProps extends Omit<ComponentProps<'button'>, 'value' | 'ref
 /**
  * A button that hands a value to the clipboard and says so. React writes the button, its two icons and the status
  * after it; the copy behavior does the copying, swaps the icon for a check while the status says "Copied", and
- * selects the value where the clipboard refuses. The button's classes are `btn btn-quiet btn-square` by default.
+ * selects the value where the clipboard refuses, saying `refused` when it is given. The button's classes are
+ * `btn btn-quiet btn-square` by default.
  */
-export function Copy({ text, target, label, duration, children, className, ...button }: CopyProps) {
-  const ref = useBehavior(copy, { label, duration })
+export function Copy({ text, target, label, refused, duration, children, className, ...button }: CopyProps) {
+  const ref = useBehavior(copy, { label, refused, duration })
   // React's types do not list the invoker attributes yet, so they are spread.
   const invoker = target ? { commandfor: target, command: '--copy' } : {}
   return (

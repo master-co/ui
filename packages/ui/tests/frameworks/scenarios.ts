@@ -1642,6 +1642,18 @@ export const scenarios: Record<string, Scenario> = {
     assert.deepEqual(written, ['pk_live_9f2c1a7e04', 'https://atlas.dev/p/9f2c'], 'without a value it copies what it names')
     assert.equal(page.one('.copy-status').textContent, 'Link copied')
     conforms(page)
+
+    // Words for a refusal, given after mounting: the clipboard refuses, the field is selected and the status says them.
+    Object.defineProperty(page.window.navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('NotAllowedError')) }, configurable: true })
+    await driver.act(() => named.set({ refused: 'Press Ctrl+C to copy the link' }))
+    const third = page.one<HTMLButtonElement>('.copy')
+    assert.equal(page.one('.copy-status').textContent, '', 'attaching again emptied the status')
+    await driver.act(async () => { page.click(third); await tick() })
+    assert.deepEqual(written, ['pk_live_9f2c1a7e04', 'https://atlas.dev/p/9f2c'], 'nothing more reached the clipboard')
+    assert.equal(page.document.activeElement, field, 'the field it names takes the focus, its value selected for the keys')
+    assert.equal(page.one('.copy-status').textContent, 'Press Ctrl+C to copy the link', 'a refusal is said in the words given')
+    assert.equal(page.one('.copy-status').getAttribute('role'), 'alert', 'as an alert, so it never reads as a copy')
+    conforms(page)
     await driver.act(() => named.unmount())
     field.remove()
   },

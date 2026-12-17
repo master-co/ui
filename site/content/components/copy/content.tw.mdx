@@ -68,7 +68,19 @@ export const copyBlock = `<div class="code-panel max-w(420) mx-auto">
 
 ## 無法使用剪貼簿時 \{#without-the-clipboard\}
 
-只有透過 HTTPS 或從 localhost 提供的頁面才能使用剪貼簿，瀏覽器也可能拒絕存取。這時行為會改為選取值，讓 <kbd>Ctrl</kbd> <kbd>C</kbd> 或 <kbd>⌘</kbd> <kbd>C</kbd> 可以複製；若是欄位，它會取得焦點並選取其中的值。此時狀態不發出任何訊息，圖示也維持不變，因為還沒有複製任何內容。
+只有透過 HTTPS 或從 localhost 提供的頁面才能使用剪貼簿，瀏覽器也可能拒絕存取。這時行為會改為選取值，讓 <kbd>Ctrl</kbd> <kbd>C</kbd> 或 <kbd>⌘</kbd> <kbd>C</kbd> 可以複製；若是欄位，它會取得焦點並選取其中的值。此時圖示維持不變，狀態也絕不會說「已複製」，因為還沒有複製任何內容。
+
+看不到選取範圍的讀者不會聽到任何提示，因此請以 `refused` 為行為提供這時要說的文字。狀態保留這段文字的時間與保留「已複製」的時間相同，並帶有 `role="alert"`：勾號就是因此不會出現，因為圖示只跟隨含有文字、且不是警示的狀態。沒有 `refused` 時，狀態會保持空白。
+
+```js name=app.js
+import { copy } from '@master/ui/behaviors/copy.js'
+
+copy(document.querySelector('[commandfor="copy-key"]'), {
+  refused: 'Not copied. Press Ctrl+C to copy the selected key.'
+})
+```
+
+請依頁面能保證的情況撰寫這段文字。指向元素或欄位的按鈕會讓值保持選取，因此文字可以指明要按的按鍵；只有自身 `value` 的按鈕在頁面上沒有可選取的內容，只能說明沒有複製任何內容。狀態不會顯示在畫面上，因此在畫面上，被選取的值就是提示。
 
 ## 行為 \{#behavior\}
 
@@ -80,11 +92,11 @@ import { copy } from '@master/ui/behaviors/copy.js'
 copy(document.querySelector('[commandfor="copy-key"]'), { label: '已複製' })
 ```
 
-`duration` 設定狀態保留文字的時間，預設為 2000 毫秒。函式會傳回另一個函式，用來移除監聽器並清空狀態。
+`refused` 是[剪貼簿拒絕時](#without-the-clipboard)狀態要說的文字，預設不說任何內容。`duration` 設定狀態保留文字的時間，預設為 2000 毫秒。函式會傳回另一個函式，用來移除監聽器並清空狀態。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
-`copy` 元件會產生帶有兩個圖示的按鈕及其後的狀態，並在按鈕留在頁面上期間掛載行為。`text` 是要複製的內容，會寫成按鈕的 `value`；沒有 `text` 時，由 `target` 指定要從哪個元素或欄位複製。`label` 和 `duration` 是行為的選項，按鈕上的文字則以子元素傳入。使用 `npx master-ui add copy` 將它複製到專案中。
+`copy` 元件會產生帶有兩個圖示的按鈕及其後的狀態，並在按鈕留在頁面上期間掛載行為。`text` 是要複製的內容，會寫成按鈕的 `value`；未提供時，由 `target` 指定要從哪個元素或欄位複製。`label`、`refused` 和 `duration` 是行為的選項，按鈕上的文字則以子元素傳入。使用 `npx master-ui add copy` 將它複製到專案中。
 
 <FrameworkSource name="copy" />
 
@@ -94,6 +106,7 @@ copy(document.querySelector('[commandfor="copy-key"]'), { label: '已複製' })
 - 按下後焦點仍留在按鈕上，讀者複製、貼上後再回來時，仍在原來的位置。
 - 值是文字而不是文字的圖片：讀者可以選取它，放在 `code` 中時翻譯工具可以略過它，螢幕閱讀器也會在按鈕之前讀出它。
 - 「已複製」只會朗讀一次，兩秒後便從狀態中移除，讀者繼續瀏覽時不會再次讀到。
+- 除非頁面提供 `refused`，否則被剪貼簿拒絕的複製不會發出任何聲音：它留下的選取範圍只能用眼睛看到。提供之後，這段文字就是警示，會立即朗讀，之後也以同樣的方式從狀態中移除。
 
 ## 鍵盤操作 \{#keyboard\}
 

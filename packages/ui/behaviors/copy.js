@@ -9,7 +9,10 @@
  * `<output>` that is announced and not seen, and empties it two seconds later; the stylesheet turns the copy icon
  * into a check while the status holds words. The clipboard is there only on a page served over HTTPS or from
  * localhost: where it is missing or refuses, the script selects the value for the keys to copy instead, and a
- * field takes the focus with it. The status says nothing then, since nothing was copied.
+ * field takes the focus with it. Nothing was copied, so the status never says "Copied" then and the check never
+ * shows. With `refused` it says the page's own words for that, such as which keys copy what is now selected, and
+ * takes `role="alert"` for as long as it holds them: that is how the stylesheet, which draws the check from a
+ * status that holds words, knows these are not the words of a copy. Without `refused` it says nothing.
  */
 
 /** @type {WeakMap<Element, AbortController>} */
@@ -18,6 +21,8 @@ const attached = new WeakMap()
 /**
  * @typedef {object} CopyOptions
  * @property {string} [label] What the status says once the value is on the clipboard, in the page's language. `Copied` by default.
+ * @property {string} [refused] What the status says where the clipboard is missing or refuses, in the page's language, such as
+ *   `Not copied. Press Ctrl+C to copy the selected value.` By then the value the button points at is selected. Nothing by default.
  * @property {number} [duration] How long the status holds its words, in milliseconds. 2000 by default.
  */
 
@@ -49,26 +54,46 @@ export function copy(root, options = {}) {
   const { signal } = controller
   attached.set(root, controller)
   const label = options.label ?? 'Copied'
+  const refused = options.refused ?? ''
   const duration = options.duration ?? 2000
   const next = root.nextElementSibling
   const status = next?.classList.contains('copy-status') ? /** @type {HTMLElement} */ (next) : null
   let timer = 0
 
-  const copied = () => {
-    if (!status) return
+  /** The status is empty again, and an output again: nothing is said and the copy icon is back. */
+  const quiet = () => {
     clearTimeout(timer)
-    status.textContent = label
-    timer = window.setTimeout(() => { status.textContent = '' }, duration)
+    if (!status) return
+    status.textContent = ''
+    status.removeAttribute('role')
   }
 
-  /** The clipboard is not there or refused: select the value, so the keys copy it. @param {HTMLElement | null} target */
+  /**
+   * The status holds words for a moment. Words that say the value was not copied are an alert, set before the
+   * words, so the status is never a moment in which they read as a copy.
+   * @param {string} words
+   * @param {boolean} [alert]
+   */
+  const say = (words, alert = false) => {
+    quiet()
+    if (!status || !words) return
+    if (alert) status.setAttribute('role', 'alert')
+    status.textContent = words
+    timer = window.setTimeout(quiet, duration)
+  }
+
+  /**
+   * The clipboard is not there or refused: select the value, so the keys copy it, and say so in the page's words
+   * where it gave any. A "Copied" still held from the press before is taken back either way.
+   * @param {HTMLElement | null} target
+   */
   const select = (target) => {
-    if (!target) return
-    if (target.matches('input, textarea')) {
+    if (target?.matches('input, textarea')) {
       const field = /** @type {HTMLInputElement} */ (target)
       field.focus()
       field.select()
-    } else target.ownerDocument.getSelection()?.selectAllChildren(target)
+    } else if (target) target.ownerDocument.getSelection()?.selectAllChildren(target)
+    say(refused, true)
   }
 
   root.addEventListener('click', () => {
@@ -78,14 +103,13 @@ export function copy(root, options = {}) {
     const clipboard = root.ownerDocument.defaultView?.navigator.clipboard
     if (!clipboard?.writeText) return select(target)
     clipboard.writeText(text).then(
-      () => { if (!signal.aborted) copied() },
+      () => { if (!signal.aborted) say(label) },
       () => { if (!signal.aborted) select(target) },
     )
   }, { signal })
 
   signal.addEventListener('abort', () => {
-    clearTimeout(timer)
-    if (status) status.textContent = ''
+    quiet()
     if (attached.get(root) === controller) attached.delete(root)
   })
   return () => controller.abort()
