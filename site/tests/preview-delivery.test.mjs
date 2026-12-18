@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { sharePreviewAssetsIn, sharedSplits, topLevelBoundaries } from '../scripts/preview-assets.mjs'
 import { addSpeculationRules, speculationRules } from '../scripts/speculation-rules.mjs'
+import { compactCodeMarkup } from '../scripts/code-markup.mjs'
 
 const site = fileURLToPath(new URL('../', import.meta.url))
 const sha256 = value => createHash('sha256').update(value).digest('hex')
@@ -71,6 +72,25 @@ test('previews link the shared stylesheet and their own, and load large scripts 
     } finally {
         await rm(out, { recursive: true, force: true })
     }
+})
+
+test('a code block keeps its tokens, colors, hover class and text, and loses the marks no page reads', () => {
+    const semantic = color => `<span class="mcss-semantic mcss-semantic-enumMember mcss-semantic-role-utility-semantic" data-semantic-token-type="enumMember" data-semantic-token-modifiers data-highlight-role="utility.semantic" style="color:${color}">`
+    const host = active => `<span class="mcss-host mcss-host-role-class-attribute-value${active ? ' mcss-host-active-on-hover' : ''}" data-master-css-host-role="class-attribute-value" style="color:var(--ui-code-string)">`
+    const line = inner => `<span class="line code-line ui-code-line"><span class="ha">class</span><span class="hp">=</span>${inner}</span>`
+    const code = [
+        line(`${host(true)}<span class="hs">sheet </span>${semantic('var(--ui-code-string)')}overflow-hidden</span>${semantic('var(--ui-code-number)')}2</span></span>`),
+        line(`${host(false)}${semantic('var(--ui-code-string)')}p-lg</span></span>`)
+    ].join('\n')
+    const page = `<p class="mcss-host" data-highlight-role="x">prose</p><pre class="shiki master-site code-block" tabindex="0"><code>${code}</code></pre>`
+    assert.equal(compactCodeMarkup(page), '<p class="mcss-host" data-highlight-role="x">prose</p><pre class="shiki master-site code-block" tabindex="0"><code>' + [
+        line('<span class="mcss-host-active-on-hover" style="color:var(--ui-code-string)"><span class="hs">sheet </span>overflow-hidden<span style="color:var(--ui-code-number)">2</span></span>'),
+        line('<span style="color:var(--ui-code-string)">p-lg</span>')
+    ].join('\n') + '</code></pre>')
+    const nested = `<pre class="shiki"><code>${host(true)}${'x'.repeat(50_000)}<span class="hs"><span>deeper</span></span></span></code></pre>`
+    const started = performance.now()
+    assert.ok(!compactCodeMarkup(nested).includes('data-'))
+    assert.ok(performance.now() - started < 1000, 'a span the unwrapping cannot read fails at once')
 })
 
 test('every page prefetches the pages its links lead to, once', () => {
