@@ -10,7 +10,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 应用框架是应用的页面框架，主区域滚动时，侧边栏留在原位。它基于 `shell` 布局类，由这些类处理工具类无法表达的布局细节，包括以 `dvh` 为单位的高度、可独立滚动的粘性侧边栏、为主屏幕指示条预留的安全区内边距，以及隐藏侧边栏的宽度阈值。
 
-应用框架只负责布局。示例用边框工具类绘制细线，用[导航栏](/components/navbar)显示顶部栏，用[导航](/components/nav)组织链接，并在[自动网格](/components/auto-grid)中排列[卡片](/components/card)。
+应用框架只负责布局。示例用边框工具类绘制细线，用[导航栏](/components/navbar)显示顶部栏，用[纵向导航](/components/nav)组织链接，并在[自动网格](/components/auto-grid)中排列[卡片](/components/card)。
 
 <PagePreview name="default" title="应用框架" caption="滚动页面时，侧边栏和顶部栏留在原位。选择手机视图后，侧边栏隐藏，页面会显示一个按钮，可将侧边栏作为抽屉打开。" html={`<div class="shell bg-surface-base fg-text-body text-sm">
   <a class="skip" href="#app-main">Skip to content</a>
@@ -111,7 +111,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </dialog>
 </div>`} />
 
-## 布局结构 \{#how-it-is-built\}
+## 实现方式 \{#how-it-is-built\}
 
 | 部分 | 类名 | 作用 |
 | --- | --- | --- |
@@ -119,6 +119,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 | 侧边栏 | `shell-sidebar` | 粘附在页眉下方，占满视口剩余高度，并可独立滚动 |
 | 主区域 | `shell-main` | 占据剩余的一列，宽度始终限制在该列内 |
 | 切换控件 | `shell-toggle` | 仅在侧边栏退出布局时才出现的任意控件 |
+| 收起按钮 | `shell-collapse` | 通过 `aria-pressed` [把侧边栏收窄为图标栏](#collapsing)的按钮，只在侧边栏位于布局中时显示 |
 
 默认由**文档整体滚动**。粘性[导航栏](/components/navbar)照常工作，标题链接会跳转到对应位置，返回时浏览器会恢复滚动位置。
 
@@ -333,6 +334,179 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </dialog>
 </div>`} />
 
+## 收起侧边栏 \{#collapsing\}
+
+把宽度让给工作内容的侧边栏，仍保留一条图标栏。在应用框架中的任意位置放一个带 `shell-collapse` 的按钮，并切换它的 `aria-pressed`：值为 `true` 时，侧边栏的宽度是 `--shell-rail`，即 3.5rem，而不是 `--shell-sidebar`。标记无需做其他任何改动。其中的[纵向导航](/components/nav#collapsed)会根据剩下的宽度作出调整：图标留在原来的位置，标签则隐去。
+
+<PagePreview name="collapsing" title="收起侧边栏" caption="按下标题旁的按钮：侧边栏收窄到只剩图标，每个图标都留在原来的位置。将指针悬停在某个图标上，或用 Tab 键移到它上面，即可看到它的标签。在图标栏中按下 Deployments：侧边栏会展开并显示其中的各行。这个选择会被保留：先收起侧边栏，再选择其他宽度，然后切换回来。" html={`<div class="shell bg-surface-base fg-text-body text-sm">
+  <a class="skip" href="#app-main-rail">Skip to content</a>
+  <aside class="shell-sidebar gap-md p-sm bxe(1) bxe-solid b-line-hair">
+    <a class="navbar-brand h(40) px-xs overflow-hidden" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.3333A3.6667 3.6667 0 0 1 8 11.6667Z" fill="currentColor" stroke="none"/></svg>Atlas</a>
+    <nav class="nav" id="rail-nav" aria-label="Workspace">
+      <a class="nav-item" href="#" interestfor="rail-overview"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.75 13L2.75 6.9771A1 1 0 0 1 3.1208 6.1998L7.3708 2.7594A1 1 0 0 1 8.6292 2.7594L12.8792 6.1998A1 1 0 0 1 13.25 6.9771L13.25 13A1 1 0 0 1 12.25 14L3.75 14A1 1 0 0 1 2.75 13Z"/><path d="M6.5 14L6.5 11A1 1 0 0 1 7.5 10L8.5 10A1 1 0 0 1 9.5 11L9.5 14"/></svg>Overview</a>
+      <div class="tooltip tooltip-inline-end nav-hint" id="rail-overview" popover="hint">Overview</div>
+      <a class="nav-item" href="#" aria-current="page" interestfor="rail-projects"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4" rx="1"/><rect x="9.5" y="2.5" width="4" height="4" rx="1"/><rect x="2.5" y="9.5" width="4" height="4" rx="1"/><rect x="9.5" y="9.5" width="4" height="4" rx="1"/></svg>Projects<span class="nav-end">12</span></a>
+      <div class="tooltip tooltip-inline-end nav-hint" id="rail-projects" popover="hint">Projects</div>
+      <details class="nav-group">
+        <summary class="nav-item nav-toggle"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5892 2.215A0.4996 0.4996 0 0 0 7.5 2.5L7.5006 10.0245A0.5 0.5 0 0 0 8.4946 10.0734L8.5 10L8.4986 2.4621A0.5007 0.5007 0 0 0 8.4108 2.215A0.7044 0.7044 0 0 0 7.5892 2.215Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 5.5L7.8586 2.6414A0.2 0.2 0 0 1 8.1414 2.6414L11 5.5"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg>Deployments<svg class="icon nav-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+        <div class="nav-sub">
+          <a class="nav-item" href="#">Production</a>
+          <a class="nav-item" href="#">Preview<span class="nav-end">3</span></a>
+        </div>
+      </details>
+      <a class="nav-item" href="#" interestfor="rail-domains"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8.7707 2.0497A6.0005 6.0005 0 0 0 7.2293 2.0497Q6.1162 3.1938 5.4813 4.6077Q4.8542 6.0044 4.7648 7.5H2.0209A5.9913 5.9913 0 0 0 2.0209 8.5H4.7648Q4.8542 9.9956 5.4813 11.3923Q6.1162 12.8062 7.2293 13.9503A6.0005 6.0005 0 0 0 8.7707 13.9503Q9.8838 12.8062 10.5187 11.3923Q11.1458 9.9956 11.2352 8.5H13.9791A5.9913 5.9913 0 0 0 13.9791 7.5H11.2352Q11.1458 6.0044 10.5187 4.6077Q9.8838 3.1938 8.7707 2.0497ZM9.6064 5.0173Q10.1455 6.2181 10.2331 7.5H5.7669Q5.8545 6.2181 6.3936 5.0173Q6.971 3.7314 8 2.6921Q9.029 3.7314 9.6064 5.0173ZM6.3936 10.9827Q5.8545 9.7819 5.7669 8.5H10.2331Q10.1455 9.7819 9.6064 10.9827Q9.029 12.2686 8 13.3079Q6.971 12.2686 6.3936 10.9827Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>Domains</a>
+      <div class="tooltip tooltip-inline-end nav-hint" id="rail-domains" popover="hint">Domains</div>
+      <a class="nav-item" href="#" interestfor="rail-analytics"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="8" width="2.5" height="6" rx="0.75"/><rect x="6.75" y="3" width="2.5" height="11" rx="0.75"/><rect x="11.5" y="6" width="2.5" height="8" rx="0.75"/></svg>Analytics<span class="badge badge-sm nav-end">New</span></a>
+      <div class="tooltip tooltip-inline-end nav-hint" id="rail-analytics" popover="hint">Analytics</div>
+      <div class="nav-label">Team</div>
+      <a class="nav-item" href="#" interestfor="rail-members"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.25" cy="4.5" r="2"/><path d="M2.25 13.75V12.5C2.25 10.7 3.85 9.5 5.35 9.5H7.15C8.65 9.5 10.25 10.7 10.25 12.5V13.75"/><path d="M11.1 2.6C13.8 2.6 13.8 6.6 11.1 6.6"/><path d="M12 9.5C13.5 9.75 14.25 11.25 14.25 12.5V13.75"/></svg>Members</a>
+      <div class="tooltip tooltip-inline-end nav-hint" id="rail-members" popover="hint">Members</div>
+      <a class="nav-item" href="#" interestfor="rail-billing"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.6667" y="3.3333" width="12.6667" height="9.3333" rx="1"/><path d="M1.6667 6.6667L14.3333 6.6667"/><path d="M4 10L6.6667 10"/></svg>Billing</a>
+      <div class="tooltip tooltip-inline-end nav-hint" id="rail-billing" popover="hint">Billing</div>
+      <a class="nav-item" href="#" interestfor="rail-settings"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5L4.5 4.5"/><circle cx="6" cy="4.5" r="1.5"/><path d="M7.5 4.5L13.5 4.5"/><path d="M2.5 11.5L8.5 11.5"/><circle cx="10" cy="11.5" r="1.5"/><path d="M11.5 11.5L13.5 11.5"/></svg>Settings</a>
+      <div class="tooltip tooltip-inline-end nav-hint" id="rail-settings" popover="hint">Settings</div>
+    </nav>
+    <button type="button" class="btn btn-quiet justify-start px(6) mt-auto overflow-hidden whitespace-nowrap"><span class="avatar avatar-xs" aria-hidden="true"><img class="avatar-image" src="/demo/people/yiching-lin.webp" alt="" width="20" height="20"><span class="avatar-fallback">YL</span></span>Yi-ching Lin</button>
+  </aside>
+  <main class="shell-main" id="app-main-rail" tabindex="-1">
+    <header class="navbar" style="--navbar-padding-x: 1.5rem">
+      <button type="button" class="btn btn-quiet btn-square btn-sm shell-toggle" commandfor="shell-nav-rail" command="show-modal" aria-label="Open navigation"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5L13 5.5"/><path d="M3 10.5L13 10.5"/></svg></button>
+      <button type="button" class="btn btn-quiet btn-square btn-sm btn-hang-start shell-collapse" id="rail-collapse" aria-pressed="false" aria-label="Collapse sidebar" interestfor="rail-collapse-hint"><svg class="icon (scale:-1|1):dir(rtl)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.6667" width="12" height="10.6667" rx="1"/><path d="M6 2.6667L6 13.3333"/></svg></button>
+      <div class="tooltip tooltip-bottom tooltip-start" id="rail-collapse-hint" popover="hint">Collapse sidebar</div>
+      <script>
+        var collapse = document.getElementById('rail-collapse')
+        function setRail(rail) {
+          collapse.setAttribute('aria-pressed', rail)
+          localStorage.setItem('atlas-sidebar', rail ? 'rail' : 'full')
+        }
+        // Here, right after the button, this runs before the page is first painted.
+        collapse.setAttribute('aria-pressed', localStorage.getItem('atlas-sidebar') === 'rail')
+        collapse.addEventListener('click', function () { setRail(collapse.getAttribute('aria-pressed') !== 'true') })
+        // A group shows nothing in the rail: pressing its row opens the sidebar on it.
+        document.getElementById('rail-nav').addEventListener('click', function (event) {
+          var row = event.target.closest('.nav-toggle')
+          if (!row || collapse.getAttribute('aria-pressed') !== 'true') return
+          event.preventDefault()
+          row.parentElement.open = true
+          setRail(false)
+        })
+      </script>
+      <h1 class="heading heading-sm">Projects</h1>
+      <div class="navbar-end">
+        <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Search"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.182 10.182L14 14"/></svg></button>
+        <button type="button" class="btn btn-primary btn-sm"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>New project</button>
+      </div>
+    </header>
+    <div class="p-lg">
+      <ul class="auto-grid">
+        <li>
+          <article class="card">
+            <header class="card-header">
+              <h2 class="card-title">Atlas</h2>
+              <p class="card-description">atlas.dev</p>
+              <span class="badge badge-success badge-dot card-action">Ready</span>
+            </header>
+          </article>
+        </li>
+        <li>
+          <article class="card">
+            <header class="card-header">
+              <h2 class="card-title">Borealis</h2>
+              <p class="card-description">borealis.app</p>
+              <span class="badge badge-info badge-dot card-action">Building</span>
+            </header>
+          </article>
+        </li>
+        <li>
+          <article class="card">
+            <header class="card-header">
+              <h2 class="card-title">Cinder</h2>
+              <p class="card-description">cinder.io</p>
+              <span class="badge badge-success badge-dot card-action">Ready</span>
+            </header>
+          </article>
+        </li>
+        <li>
+          <article class="card">
+            <header class="card-header">
+              <h2 class="card-title">Drift</h2>
+              <p class="card-description">drift.so</p>
+              <span class="badge badge-danger badge-dot card-action">Failed</span>
+            </header>
+          </article>
+        </li>
+        <li>
+          <article class="card">
+            <header class="card-header">
+              <h2 class="card-title">Ember</h2>
+              <p class="card-description">ember.dev</p>
+              <span class="badge badge-success badge-dot card-action">Ready</span>
+            </header>
+          </article>
+        </li>
+        <li>
+          <article class="card">
+            <header class="card-header">
+              <h2 class="card-title">Fathom</h2>
+              <p class="card-description">fathom.app</p>
+              <span class="badge badge-success badge-dot card-action">Ready</span>
+            </header>
+          </article>
+        </li>
+      </ul>
+    </div>
+  </main>
+  <dialog class="dialog dialog-drawer dialog-drawer-start" id="shell-nav-rail" closedby="any" aria-label="Navigation">
+    <div class="dialog-body flex flex-col gap-md">
+      <a class="navbar-brand h(40) px-xs" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.3333A3.6667 3.6667 0 0 1 8 11.6667Z" fill="currentColor" stroke="none"/></svg>Atlas</a>
+      <nav class="nav" aria-label="Workspace, in the drawer">
+        <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.75 13L2.75 6.9771A1 1 0 0 1 3.1208 6.1998L7.3708 2.7594A1 1 0 0 1 8.6292 2.7594L12.8792 6.1998A1 1 0 0 1 13.25 6.9771L13.25 13A1 1 0 0 1 12.25 14L3.75 14A1 1 0 0 1 2.75 13Z"/><path d="M6.5 14L6.5 11A1 1 0 0 1 7.5 10L8.5 10A1 1 0 0 1 9.5 11L9.5 14"/></svg>Overview</a>
+        <a class="nav-item" href="#" aria-current="page"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4" rx="1"/><rect x="9.5" y="2.5" width="4" height="4" rx="1"/><rect x="2.5" y="9.5" width="4" height="4" rx="1"/><rect x="9.5" y="9.5" width="4" height="4" rx="1"/></svg>Projects<span class="nav-end">12</span></a>
+        <details class="nav-group">
+          <summary class="nav-item nav-toggle"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5892 2.215A0.4996 0.4996 0 0 0 7.5 2.5L7.5006 10.0245A0.5 0.5 0 0 0 8.4946 10.0734L8.5 10L8.4986 2.4621A0.5007 0.5007 0 0 0 8.4108 2.215A0.7044 0.7044 0 0 0 7.5892 2.215Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 5.5L7.8586 2.6414A0.2 0.2 0 0 1 8.1414 2.6414L11 5.5"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg>Deployments<svg class="icon nav-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+          <div class="nav-sub">
+            <a class="nav-item" href="#">Production</a>
+            <a class="nav-item" href="#">Preview<span class="nav-end">3</span></a>
+          </div>
+        </details>
+        <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8.7707 2.0497A6.0005 6.0005 0 0 0 7.2293 2.0497Q6.1162 3.1938 5.4813 4.6077Q4.8542 6.0044 4.7648 7.5H2.0209A5.9913 5.9913 0 0 0 2.0209 8.5H4.7648Q4.8542 9.9956 5.4813 11.3923Q6.1162 12.8062 7.2293 13.9503A6.0005 6.0005 0 0 0 8.7707 13.9503Q9.8838 12.8062 10.5187 11.3923Q11.1458 9.9956 11.2352 8.5H13.9791A5.9913 5.9913 0 0 0 13.9791 7.5H11.2352Q11.1458 6.0044 10.5187 4.6077Q9.8838 3.1938 8.7707 2.0497ZM9.6064 5.0173Q10.1455 6.2181 10.2331 7.5H5.7669Q5.8545 6.2181 6.3936 5.0173Q6.971 3.7314 8 2.6921Q9.029 3.7314 9.6064 5.0173ZM6.3936 10.9827Q5.8545 9.7819 5.7669 8.5H10.2331Q10.1455 9.7819 9.6064 10.9827Q9.029 12.2686 8 13.3079Q6.971 12.2686 6.3936 10.9827Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>Domains</a>
+        <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="8" width="2.5" height="6" rx="0.75"/><rect x="6.75" y="3" width="2.5" height="11" rx="0.75"/><rect x="11.5" y="6" width="2.5" height="8" rx="0.75"/></svg>Analytics<span class="badge badge-sm nav-end">New</span></a>
+        <div class="nav-label">Team</div>
+        <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.25" cy="4.5" r="2"/><path d="M2.25 13.75V12.5C2.25 10.7 3.85 9.5 5.35 9.5H7.15C8.65 9.5 10.25 10.7 10.25 12.5V13.75"/><path d="M11.1 2.6C13.8 2.6 13.8 6.6 11.1 6.6"/><path d="M12 9.5C13.5 9.75 14.25 11.25 14.25 12.5V13.75"/></svg>Members</a>
+        <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.6667" y="3.3333" width="12.6667" height="9.3333" rx="1"/><path d="M1.6667 6.6667L14.3333 6.6667"/><path d="M4 10L6.6667 10"/></svg>Billing</a>
+        <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5L4.5 4.5"/><circle cx="6" cy="4.5" r="1.5"/><path d="M7.5 4.5L13.5 4.5"/><path d="M2.5 11.5L8.5 11.5"/><circle cx="10" cy="11.5" r="1.5"/><path d="M11.5 11.5L13.5 11.5"/></svg>Settings</a>
+      </nav>
+      <button type="button" class="btn btn-quiet justify-start px(6) mt-auto"><span class="avatar avatar-xs" aria-hidden="true"><img class="avatar-image" src="/demo/people/yiching-lin.webp" alt="" width="20" height="20"><span class="avatar-fallback">YL</span></span>Yi-ching Lin</button>
+    </div>
+    <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="shell-nav-rail" command="close" aria-label="Close navigation"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+  </dialog>
+</div>`} />
+
+- **一个属性就是全部状态。** 样式表通过 `:has()` 读取 `shell-collapse` 按钮上的 `aria-pressed="true"`，因此读者按下的按钮与看到的宽度不可能不一致。它是切换按钮，而不是展开控件：没有任何内容对辅助技术隐藏，因为每一行都保留自己的名称。按钮自身的名称在两种状态下都是“Collapse sidebar”，由按下状态说明当前是哪一种。
+- **侧边栏自行测量。** 包含 `shell-collapse` 的应用框架会把侧边栏设为名为 `shell-sidebar` 的尺寸容器，并让宽度平滑过渡；启用减少动态效果时则立即变化。没有这个按钮的应用框架保持原样。
+- **图标栏正好容纳一行。** `--shell-rail` 等于 2rem 的行宽，加上侧边栏两侧各一份 `p-sm`。如果更改内边距，请相应设置这个属性，并让内容宽度保持在 8rem 以下：在这个宽度以下，纵向导航才会呈现图标栏形态。
+- **品牌保留其标志，账户保留其头像。** 两者都不需要专门的类名：都设有 `overflow-hidden`，因此文字在图标栏的边缘被截断，但仍作为它们的名称；账户按钮还设有 `whitespace-nowrap`，因此名称绝不会换行到头像下方。应当整体隐去的部分，例如搜索框或套餐用量，设置 `hidden@container(width<8rem)`。
+- **提示为图标命名。** 每一行都在 `interestfor` 中指向一个带 `nav-hint` 的[工具提示](/components/tooltip)；提示显示在图标旁边，而且只在图标栏中显示。
+- **分组会展开侧边栏。** 分组中的各行没有可以留在图标栏中的图标，因此在图标栏中按下分组所在的行时，脚本会展开侧边栏并显示该分组。包含当前页面的分组会使用当前行的凸起面板样式。
+- **手机上没有图标栏。** 应用框架窄于 48rem 时，侧边栏成为抽屉，`shell-collapse` 也随之隐去，抽屉中的导航保持原有宽度。
+
+这是读者自己的选择，应当保留下来。脚本紧接在按钮之后：在这个位置，它会在浏览器绘制页面之前运行，因此已收起的侧边栏在页面载入时不会先展开再收起。
+
+```html
+<button type="button" class="btn btn-quiet btn-square btn-sm shell-collapse" id="collapse" aria-pressed="false" aria-label="Collapse sidebar">…</button>
+<script>
+  var collapse = document.getElementById('collapse')
+  collapse.setAttribute('aria-pressed', localStorage.getItem('sidebar') === 'rail')
+  collapse.addEventListener('click', function () {
+    var rail = collapse.getAttribute('aria-pressed') !== 'true'
+    collapse.setAttribute('aria-pressed', rail)
+    localStorage.setItem('sidebar', rail ? 'rail' : 'full')
+  })
+</script>
+```
+
+在服务器上渲染的页面还能做得更好：把这个选择保存在 Cookie 中，并把 `aria-pressed` 写进标记，这样在绘制之前就无需运行任何脚本。如需快捷键，可在文档上监听 <kbd>Ctrl</kbd> 或 <kbd>⌘</kbd> 加 <kbd>B</kbd>，调用按钮的 `click()`，并在按钮的 `aria-keyshortcuts` 中说明。
+
 ## 固定布局 \{#fixed\}
 
 `shell-fixed` 让应用框架的尺寸与视口完全一致。只有各区域可以独立滚动，阅读已打开的内容时，列表会保持原来的滚动位置。收件箱、编辑器或聊天界面需要并排查看两处内容，适合使用固定布局。其他场景使用默认布局，让文档整体滚动。手机浏览器的工具栏会随页面滚动收起，因此整体滚动在手机上表现更好。
@@ -523,6 +697,7 @@ npm error While resolving: drift@2.4.0</code></pre>
 - 在固定布局中，这一栏是通过 `aria-labelledby` 以标题命名的 `<aside>`，每个时间都是带有程序可读 `datetime` 的 `<time>`。
 - 在工作区中，两个 `<aside>` 元素都有名称：侧边栏使用 `aria-label`，属性栏以其标题命名。文档是以页面标题命名的 `textbox`，工具栏是它之前 Tab 键顺序中的一个停靠点，属性在源码中位于它之后，与阅读顺序一致。属性按钮在 `aria-label` 中写明“Properties”，因为在最窄的应用框架中它的文字会隐藏。
 - 高度使用 `dvh`，确保侧边栏底部始终不会被手机浏览器的工具栏遮挡。侧边栏还会根据主屏幕指示条的安全区设置底部内边距。
+- 收起侧边栏的按钮是一个切换按钮：`aria-pressed` 表示侧边栏是否为图标栏，按钮的名称保持不变。在图标栏中，每个链接都以其文字作为无障碍名称，指针悬停和键盘聚焦时，提示会显示这些文字。提示通过兴趣触发器打开；浏览器不支持时不显示提示，但名称仍会被朗读。分组所在的行是 `<summary>`，不能设置 `interestfor`：按下它会展开侧边栏，从而显示其名称。
 
 ## 类名 \{#classes\}
 

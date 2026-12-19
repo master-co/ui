@@ -143,7 +143,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Tab bar | `tabbar`, `tabbar-floating`, `tabbar-item`, `tabbar-label` |
 | Dock | `dock`, `dock-item`, `dock-image`, `dock-label`, `dock-divider` |
 | Table of contents | `toc`, `toc-title`, `toc-list`, `toc-link` |
-| Nav | `nav`, `nav-item`, `nav-end`, `nav-label`, `nav-group`, `nav-toggle`, `nav-chevron`, `nav-sub` |
+| Nav | `nav`, `nav-item`, `nav-end`, `nav-label`, `nav-group`, `nav-toggle`, `nav-chevron`, `nav-sub`, `nav-hint` |
 | Breadcrumb | `breadcrumb`, `breadcrumb-item`, `breadcrumb-link` |
 | Pagination | `pagination`, `pagination-gap` |
 | Pager | `pager`, `pager-link`, `pager-label`, `pager-title` |
@@ -224,7 +224,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Mention | `mention`, `mention-self` |
 | Citation | `citation` |
 | Page (layout) | `page` |
-| Shell (layout) | `shell`, `shell-fixed`, `shell-header`, `shell-sidebar`, `shell-main`, `shell-aside`, `shell-footer`, `shell-toggle` |
+| Shell (layout) | `shell`, `shell-fixed`, `shell-header`, `shell-sidebar`, `shell-main`, `shell-aside`, `shell-footer`, `shell-toggle`, `shell-collapse` |
 | Auto grid (layout) | `auto-grid`, `auto-grid-fit` |
 | Bento (layout) | `bento`, `bento-dense`, `bento-wide`, `bento-tall`, `bento-large`, `bento-full` |
 | Masonry (layout) | `masonry`, `masonry-item` |

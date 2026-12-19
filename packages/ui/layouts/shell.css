@@ -10,11 +10,19 @@
  * The shell is a size container. Below 48rem of shell the sidebar leaves the layout and `shell-toggle`
  * appears: put the same navigation in a drawer that the toggle opens. The aside leaves first, below 64rem.
  *
+ * A shell that holds a `shell-collapse` button lets the reader narrow the sidebar to a rail. The button's
+ * aria-pressed is the state: while it is "true" the sidebar is `--shell-rail` wide. In such a shell the sidebar
+ * is a size container too, so what stands in it answers the width by itself, as a nav does when its labels
+ * leave, and the width is eased, at once under reduced motion. The button leaves with the sidebar below 48rem,
+ * where the sidebar is a drawer and has no rail. Without :has() the sidebar keeps its width.
+ *
  * A shell draws nothing. Its surfaces and lines come from components and utilities.
  */
 @layer components.ui {
   .shell {
     --shell-sidebar: 16rem;
+    /* The collapsed sidebar: a 2rem row of icons and the column's .75rem of padding on each side. */
+    --shell-rail: 3.5rem;
     --shell-aside: 14rem;
     --shell-header: 3.5rem;
     /* The room a header takes at the top; the sticky regions start under it. */
@@ -99,6 +107,23 @@
     }
   }
 
+  /*
+   * A sidebar that collapses. It is a size container only in a shell with the button, so a shell without one
+   * is as it was: what stands in its sidebar still answers the shell's own width.
+   */
+  .shell:has(.shell-collapse) .shell-sidebar {
+    container: shell-sidebar / inline-size;
+    transition: width var(--duration-base) var(--easing-glide);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  .shell:has(.shell-collapse[aria-pressed="true"]) .shell-sidebar {
+    width: var(--shell-rail);
+  }
+
   .shell-aside {
     grid-column: 3;
     width: var(--shell-aside);
@@ -126,6 +151,13 @@
   /* A control that exists only while the sidebar is away, such as the button that opens it as a drawer. */
   .shell-toggle {
     @container shell (inline-size >= 48rem) {
+      display: none;
+    }
+  }
+
+  /* The button that collapses the sidebar: there only while the sidebar is in the layout, the toggle's opposite. */
+  .shell-collapse {
+    @container shell (inline-size < 48rem) {
       display: none;
     }
   }
