@@ -150,7 +150,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Steps | `steps`, `steps-vertical`, `steps-complete`, `steps-item`, `steps-body`, `steps-title`, `steps-description` |
 | Dialog | `dialog`, `dialog-sm`, `dialog-lg`, `dialog-drawer`, `dialog-drawer-start`, `dialog-sheet`, `dialog-swipe`, `dialog-detents`, `dialog-panel`, `dialog-handle`, `dialog-header`, `dialog-title`, `dialog-description`, `dialog-body`, `dialog-footer`, `dialog-close` |
 | Lightbox | `lightbox`, `lightbox-media`, `lightbox-caption`, `lightbox-close` |
-| Popover | `popover`, `popover-end`, `popover-center`, `popover-top` |
+| Popover | `popover`, `popover-end`, `popover-center`, `popover-top`, `popover-inline-end`, `popover-inline-start`, `popover-sheet-small` |
 | Color picker | `color-picker`, `color-picker-area`, `color-picker-thumb`, `color-picker-hue`, `color-picker-alpha`, `color-picker-swatch`, `color-picker-fields`, `color-picker-format`, `color-picker-text`, `color-picker-popover` |
 | Gradient | `gradient`, `gradient-preview`, `gradient-bar`, `gradient-stop`, `gradient-fields`, `gradient-color`, `gradient-offset`, `gradient-type`, `gradient-angle`, `gradient-center`, `gradient-add`, `gradient-remove`, `gradient-reverse`, `gradient-css` |
 | Panel | `panel`, `panel-header`, `panel-handle`, `panel-title`, `panel-actions`, `panel-minimize`, `panel-body`, `panel-resize` |
@@ -158,7 +158,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Listbox | `listbox`, `listbox-option`, `listbox-body`, `listbox-description`, `listbox-path`, `listbox-crumb`, `listbox-excerpt`, `listbox-end`, `listbox-group`, `listbox-label`, `listbox-separator`, `listbox-empty` |
 | Combobox | `combobox`, `combobox-toggle` |
 | Command palette | `command`, `command-search`, `command-input`, `command-list`, `command-footer`, `command-hint` |
-| Tooltip | `tooltip`, `tooltip-bottom` |
+| Tooltip | `tooltip`, `tooltip-bottom`, `tooltip-inline-end`, `tooltip-inline-start`, `tooltip-start`, `tooltip-end` |
 | Coachmark | `coachmark`, `coachmark-top`, `coachmark-count`, `coachmark-title`, `coachmark-text`, `coachmark-actions`, `coachmark-tour`, `coachmark-spotlight`, `coachmark-spotlight-dim`, `coachmark-beacon` |
 | Toast | `toast-region`, `toast-region-top`, `toast-region-center`, `toast`, `toast-timed`, `toast-info`, `toast-success`, `toast-warning`, `toast-danger`, `toast-icon`, `toast-body`, `toast-title`, `toast-description`, `toast-action`, `toast-close` |
 | Alert | `alert`, `alert-info`, `alert-success`, `alert-warning`, `alert-danger`, `alert-icon`, `alert-body`, `alert-title`, `alert-description` |
