@@ -1,0 +1,255 @@
+/*
+ * Emoji picker: a grid of emoji to choose one from, for a reaction or to write into a message.
+ * An emoji is a character, drawn by the font of the system it is read on: the picker ships no pictures and no
+ * list of its own, and what an emoji looks like, and whether there is a glyph for it at all, is the reader's
+ * platform's to say. Each one is a button named in words. Without script they are plain buttons, in a popover
+ * or on the page; the behavior turns the grid into a list the arrow keys walk in two directions while focus
+ * stays in the search field, filters it by what is typed and applies a skin tone.
+ * Geometry: square cells of 36px, eight to a row, around a 22px glyph, with 8px between the grid and the
+ * picker's edge, so the picker is 304px wide. On a touch screen a cell is 44px around a 26px glyph and a row
+ * holds seven, in very nearly the same width. A cell's corner is the small control's; the picker's, in a popover, is that corner plus
+ * the 8px inset, so the search field and the cells stay concentric with the sheet.
+ * A group's caption stays at the top of the grid while its emoji scroll under it.
+ */
+@layer components.ui {
+  .emoji {
+    --emoji-columns: 8;
+    --emoji-cell: 2.25rem;
+    --emoji-size: 1.375rem;
+    --emoji-inset: .5rem;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: calc(var(--emoji-columns) * var(--emoji-cell) + 2 * var(--emoji-inset));
+    min-width: 0;
+    max-width: 100%;
+    max-height: min(23rem, calc(100dvh - 1rem));
+    color: var(--color-text-strong);
+    font: 400 var(--font-size-control)/1.2 var(--font-family-sans);
+    font-feature-settings: inherit;
+
+    /* On the page it is a column at once; as a popover, only while it is open. */
+    &:not([popover]), &:popover-open {
+      display: flex;
+    }
+
+    /* Where the status, which takes no room, is placed from. A popover is placed already. */
+    &:not([popover]) {
+      position: relative;
+    }
+
+    &[hidden]:not([hidden="until-found" i]) {
+      display: none;
+    }
+
+    /* A finger needs 44px: the cell grows, the character with it, and a row gives up one emoji. */
+    @media (pointer: coarse) {
+      --emoji-columns: 7;
+      --emoji-cell: 2.75rem;
+      --emoji-size: 1.625rem;
+    }
+  }
+
+  /* In a popover: the sheet is the popover's, without its padding, and the grid scrolls inside it. */
+  .popover.emoji {
+    --popover-padding: 0;
+    max-width: calc(100vw - 1rem);
+    border-radius: calc(var(--radius-control-sm) * var(--corner-scale) + var(--emoji-inset));
+    overflow: hidden;
+  }
+
+  /* The search field: on an input-group, which it sets in from the picker's edge. */
+  .emoji-search {
+    flex: none;
+    margin: var(--emoji-inset) var(--emoji-inset) 0;
+  }
+
+  /* The emoji: one grid for every group, so the columns of one group stand over the next one's. */
+  .emoji-grid {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: repeat(var(--emoji-columns), minmax(0, 1fr));
+    align-content: start;
+    min-height: 0;
+    padding: var(--emoji-inset);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+
+    /* Under a search field the caption of the first group already parts the two. */
+    .emoji-search + & {
+      padding-block-start: 0;
+    }
+
+    /*
+     * With no search field the grid holds focus while aria-activedescendant moves through it: the active
+     * cell shows where. Until one is active, the grid itself shows that it holds the keys.
+     */
+    &:focus-visible {
+      outline: none;
+    }
+
+    &:focus-visible:not(:has(.emoji-option[aria-selected="true"]:not([hidden]))) {
+      outline: 2px solid var(--color-focus);
+      outline-offset: -2px;
+    }
+  }
+
+  /* A group: its caption and its emoji, on the columns of the grid. With every emoji filtered out, it steps aside. */
+  .emoji-group {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+
+    &:not(:has(.emoji-option:not([hidden]))) {
+      display: none;
+    }
+  }
+
+  /*
+   * A quiet caption over a group. It stays at the top of the grid while the group scrolls under it, on the
+   * surface the picker stands on, and starts where the glyphs under it do.
+   */
+  .emoji-label {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: .625rem calc((var(--emoji-cell) - var(--emoji-size)) / 2) .25rem;
+    background: var(--surface-color, var(--color-surface-base));
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* One emoji: a square cell around the character, which the system's emoji font draws. */
+  .emoji-option {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: calc(var(--radius-control-sm) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    outline: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: var(--emoji-size);
+    font-variant-emoji: emoji;
+    line-height: 1;
+    scroll-margin: calc(var(--emoji-cell) * .75) 0 var(--emoji-inset);
+    appearance: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+    touch-action: manipulation;
+
+    /* A cell answers at once: no fade between cells as the pointer or the keys travel. */
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-surface-chip);
+      }
+    }
+
+    /* Pressed: a step deeper than the pointer's tone, and the glyph is pushed in. */
+    &:active {
+      background: var(--color-surface-inset-hover);
+      scale: .92;
+
+      @media (prefers-reduced-motion: reduce) {
+        scale: none;
+      }
+    }
+
+    /* The active one, the emoji the arrow keys are on. */
+    &[aria-selected="true"] {
+      background: var(--color-surface-chip);
+    }
+
+    /* With real focus on the button, as without the behavior, the ink outline says so. */
+    &:focus-visible {
+      background: var(--color-surface-chip);
+      outline: 2px solid var(--color-focus);
+      outline-offset: -2px;
+    }
+
+    @media (forced-colors: active) {
+      &[aria-selected="true"] {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+      }
+    }
+  }
+
+  /*
+   * While the keys are in the search field or in the grid, the active cell takes the ink outline the keys
+   * leave inside a cell, so it never reads as the cell under the pointer.
+   */
+  .emoji:has(.emoji-search:focus-within) .emoji-option[aria-selected="true"], .emoji-grid:focus-visible .emoji-option[aria-selected="true"] {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+
+  /* What the grid says when no emoji matches. It shows by itself once every emoji is hidden. */
+  .emoji-empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 2rem .75rem;
+    color: var(--color-text-muted);
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .emoji-grid:has(.emoji-option:not([hidden])) .emoji-empty {
+    display: none;
+  }
+
+  /* Under the grid: what is said of the whole picker, such as the skin tone its hands and faces take. */
+  .emoji-footer {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding-block: .375rem;
+    /* The caption starts where the glyphs do; the control at the end stands where the search field ends. */
+    padding-inline: calc(var(--emoji-inset) + (var(--emoji-cell) - var(--emoji-size)) / 2) var(--emoji-inset);
+    color: var(--color-text-muted);
+    box-shadow: inset 0 1px 0 var(--color-line-hair);
+    font-size: var(--font-size-caption);
+    white-space: nowrap;
+
+    /* A painted hairline is dropped with every other shadow: a real one parts the footer from the grid. */
+    @media (forced-colors: active) {
+      border-block-start: 1px solid CanvasText;
+    }
+  }
+
+  /* The skin tones: on a small select, which is as wide as the tone it shows and no wider. */
+  .emoji-tones {
+    flex: none;
+    width: auto;
+  }
+
+  /* The region that tells a screen reader how many emoji a search left. It takes no room; the behavior writes it. */
+  .emoji-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :is(.emoji-search, .emoji-grid, .emoji-group, .emoji-option, .emoji-footer)[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+}

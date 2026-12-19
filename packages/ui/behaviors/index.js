@@ -47,6 +47,7 @@ import { command } from './command.js'
 import { compare } from './compare.js'
 import { copy } from './copy.js'
 import { editable } from './editable.js'
+import { emoji, emojiTone } from './emoji.js'
 import { gradient, gradientCss } from './gradient.js'
 import { dial } from './dial.js'
 import { follow } from './follow.js'
@@ -80,7 +81,7 @@ import { tree } from './tree.js'
 import { vote } from './vote.js'
 import { wheel } from './wheel.js'
 
-export { avatar, calendar, calendarMonth, calendarPeriods, carousel, cascader, chart, chartCore, chartForms, chartLayout, chartMarkup, chartRows, chartCsv, chartSync, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, drawer, editable, follow, gradient, gradientCss, gantt, kanban, listbox, menu, navbar, otp, panel, password, player, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, suggest, table, tabs, tags, toast, toolbar, tour, transcript, transfer, tree, vote, wheel }
+export { avatar, calendar, calendarMonth, calendarPeriods, carousel, cascader, chart, chartCore, chartForms, chartLayout, chartMarkup, chartRows, chartCsv, chartSync, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, drawer, editable, emoji, emojiTone, follow, gradient, gradientCss, gantt, kanban, listbox, menu, navbar, otp, panel, password, player, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, suggest, table, tabs, tags, toast, toolbar, tour, transcript, transfer, tree, vote, wheel }
 
 /**
  * Each pattern's root class and the behavior that drives it.
@@ -129,6 +130,7 @@ const patterns = [
   ['.copy', copy],
   ['.input-group-reveal', password],
   ['.composer', suggest],
+  ['.emoji', emoji],
 ]
 
 /**

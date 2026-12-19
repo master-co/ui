@@ -1,0 +1,55 @@
+{
+  "$schema": "../contract.schema.json",
+  "name": "emoji",
+  "title": "Emoji picker",
+  "tier": "component",
+  "category": "Forms",
+  "description": "A grid of emoji to choose one from, with a search.",
+  "use": "Choosing one emoji out of many: a reaction to a message, or a character to write into one. It stands in a popover opened by a button, or on the page. The emoji are characters the reader's system draws; the library ships none, so the page writes the ones it offers, or gives the behavior a list. Each is a button named in words, and works as one without script.",
+  "instead": [
+    { "when": "The answers are a few fixed emoji under a message, each with a count", "use": "reaction" },
+    { "when": "The reader types the name after a colon in a message", "use": "composer" },
+    { "when": "The choice is a value of a form field from a list of words", "use": "combobox" }
+  ],
+  "composes": ["popover", "input", "select", "button", "icon"],
+  "script": "optional",
+  "behavior": "emoji",
+  "keyboard": [
+    { "keys": "Tab", "action": "Without the behavior: every emoji is a button in the Tab order. With it: one stop, the search field, or the grid when there is none" },
+    { "keys": "Typing", "action": "With the behavior, in the search field: hide the emoji whose name and keywords do not match and make the first match the active one" },
+    { "keys": "ArrowRight, ArrowLeft", "action": "With the behavior: move to the next emoji and the one before, onto the next row at an end, the other way round from right to left. In a search field they move the caret until an emoji is active" },
+    { "keys": "ArrowDown, ArrowUp", "action": "With the behavior: move to the same column of the row below and above, across groups. ArrowDown from the search field enters the grid at its first emoji" },
+    { "keys": "Home, End", "action": "With the behavior and no search field: move to the first and the last emoji of the row" },
+    { "keys": "Enter", "action": "With the behavior: choose the active emoji. Space does too when there is no search field. Without the behavior, both press the focused button" },
+    { "keys": "Escape", "action": "Close the popover and return focus to the button that opened it, as the popover attribute does" }
+  ],
+  "platform": [
+    { "feature": "The system's emoji font", "fallback": "An emoji newer than the reader's system is drawn as an empty box or as its parts side by side, and flags are two letters on Windows. The picker does not detect either: offer emoji old enough for the readers the page has" },
+    { "feature": "font-variant-emoji: emoji", "fallback": "A character that is text by default, such as ☝ or ❤, is drawn as text unless it is written with its variation selector, U+FE0F, as emoji data sets write it" },
+    { "feature": "The popover attribute and CSS anchor positioning", "fallback": "As the popover component: without anchor positioning the picker is centered in the viewport" }
+  ],
+  "classes": [
+    { "name": "emoji", "kind": "root", "description": "The picker: a column of an optional search, the grid and an optional footer, 304px wide. Beside popover on a popover it is the floating sheet without padding; elsewhere it has no surface of its own and stands on the one it is written in" },
+    { "name": "emoji-search", "kind": "part", "of": "emoji", "description": "On the input-group that holds the search field, set in from the picker's edge. It may be written hidden: the behavior, without which a search finds nothing, shows it" },
+    { "name": "emoji-grid", "kind": "part", "of": "emoji", "label": true, "description": "The emoji, in rows of --emoji-columns, scrolling inside the picker. The behavior makes it the listbox the keys walk; name it with aria-label" },
+    { "name": "emoji-group", "kind": "part", "of": "emoji", "attributes": { "role": "group" }, "description": "A group of emoji under a caption, named by it with aria-labelledby. It steps aside when a search leaves it empty" },
+    { "name": "emoji-label", "kind": "part", "of": "emoji", "description": "The caption of a group, first in it. It stays at the top of the grid while its emoji scroll under it" },
+    { "name": "emoji-option", "kind": "part", "of": "emoji", "elements": ["button"], "label": true, "attributes": { "type": ["button", "submit"] }, "description": "One emoji: a button whose text is the character and whose aria-label is its name. Words a search should also find it by go in data-keywords. It says its type: button where a script hears the choice, submit, with a name and a value, where a form sends it without one" },
+    { "name": "emoji-empty", "kind": "part", "of": "emoji", "description": "Last in the grid: what it says when a search leaves no emoji. It shows by itself once every emoji is hidden" },
+    { "name": "emoji-footer", "kind": "part", "of": "emoji", "description": "A row under the grid, on a hairline: a caption at its start and the skin tones at its end. It may be written hidden, as the search" },
+    { "name": "emoji-tones", "kind": "part", "of": "emoji", "description": "On the select that chooses a skin tone, small and as wide as the tone it shows. Each option's value is the modifier character of its tone, and the first, for no tone, has none. The behavior writes the chosen tone into every emoji that takes one. A group of radios with the same values works too" },
+    { "name": "emoji-status", "kind": "part", "of": "emoji", "attributes": { "role": "status" }, "description": "A region that tells a screen reader how many emoji a search left. Leave it empty: the behavior writes it, after a pause. It takes no room" }
+  ],
+  "states": [
+    { "on": "emoji-option", "name": "active", "mark": "aria-selected=\"true\"", "description": "Set by the behavior on the emoji the arrow keys are on: the pointer's tone, and an ink outline while the keys are in the search field or the grid" },
+    { "on": "emoji-option", "name": "filtered out", "mark": "hidden", "description": "Set by the behavior on an emoji a search does not match" },
+    { "on": "emoji", "name": "open", "mark": ":popover-open", "description": "On a popover: the picker is a column only while it is open" }
+  ],
+  "properties": [
+    { "name": "--emoji-columns", "default": "8", "description": "How many emoji a row holds, as a plain number: the behavior reads it to know which emoji is above and below. On a touch screen it is 7" },
+    { "name": "--emoji-cell", "default": "2.25rem", "description": "Width and height of a cell. On a touch screen it is 2.75rem, the size a finger is owed" },
+    { "name": "--emoji-size", "default": "1.375rem", "description": "Size of the character in its cell. On a touch screen it is 1.625rem" },
+    { "name": "--emoji-inset", "default": ".5rem", "description": "Room between the grid, the search and the picker's edge" }
+  ],
+  "example": "<button type=\"button\" class=\"btn btn-quiet btn-square\" popovertarget=\"picker\" aria-label=\"Add an emoji\"><svg class=\"icon\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"6\"/><circle cx=\"5.8\" cy=\"6.3333\" r=\"0.7\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"10.2\" cy=\"6.3333\" r=\"0.7\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M5.6667 9.6667Q8 12 10.3333 9.6667\"/></svg></button>\n<div id=\"picker\" popover class=\"popover emoji\">\n  <label class=\"input-group input-group-sm emoji-search\" hidden>\n    <svg class=\"icon\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"7\" cy=\"7\" r=\"4.5\"/><path d=\"M10.182 10.182L14 14\"/></svg>\n    <input class=\"input-group-field\" type=\"search\" aria-label=\"Search emoji\" placeholder=\"Search emoji\" autocomplete=\"off\" spellcheck=\"false\" autofocus>\n  </label>\n  <div class=\"emoji-grid\" aria-label=\"Emoji\">\n    <div class=\"emoji-group\" role=\"group\" aria-labelledby=\"picker-smileys\">\n      <div class=\"emoji-label\" id=\"picker-smileys\">Smileys</div>\n      <button type=\"button\" class=\"emoji-option\" aria-label=\"grinning face\" data-keywords=\"happy smile\">😀</button>\n      <button type=\"button\" class=\"emoji-option\" aria-label=\"face with tears of joy\" data-keywords=\"laugh funny\">😂</button>\n      <button type=\"button\" class=\"emoji-option\" aria-label=\"smiling face with heart-eyes\" data-keywords=\"love\">😍</button>\n    </div>\n    <div class=\"emoji-group\" role=\"group\" aria-labelledby=\"picker-gestures\">\n      <div class=\"emoji-label\" id=\"picker-gestures\">Gestures</div>\n      <button type=\"button\" class=\"emoji-option\" aria-label=\"thumbs up\" data-keywords=\"yes approve\">👍</button>\n      <button type=\"button\" class=\"emoji-option\" aria-label=\"clapping hands\" data-keywords=\"applause bravo\">👏</button>\n      <button type=\"button\" class=\"emoji-option\" aria-label=\"folded hands\" data-keywords=\"thanks please\">🙏</button>\n    </div>\n    <p class=\"emoji-empty\">No emoji match.</p>\n  </div>\n  <div class=\"emoji-status\" role=\"status\"></div>\n</div>"
+}

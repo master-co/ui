@@ -161,6 +161,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Transfer | `transfer`, `transfer-pane`, `transfer-header`, `transfer-count`, `transfer-filter`, `transfer-list`, `transfer-unmatched`, `transfer-actions`, `transfer-move`, `transfer-status` |
 | Cascader | `cascader`, `cascader-field`, `cascader-value`, `cascader-placeholder`, `cascader-lead`, `cascader-leaf`, `cascader-clear`, `cascader-panel`, `cascader-column`, `cascader-chevron`, `cascader-busy`, `cascader-back`, `cascader-title` |
 | Command palette | `command`, `command-search`, `command-input`, `command-list`, `command-footer`, `command-hint`, `command-status` |
+| Emoji picker | `emoji`, `emoji-search`, `emoji-grid`, `emoji-group`, `emoji-label`, `emoji-option`, `emoji-empty`, `emoji-footer`, `emoji-tones`, `emoji-status` |
 | Tooltip | `tooltip`, `tooltip-bottom`, `tooltip-inline-end`, `tooltip-inline-start`, `tooltip-start`, `tooltip-end` |
 | Coachmark | `coachmark`, `coachmark-top`, `coachmark-count`, `coachmark-title`, `coachmark-text`, `coachmark-actions`, `coachmark-tour`, `coachmark-spotlight`, `coachmark-spotlight-dim`, `coachmark-beacon` |
 | Toast | `toast-region`, `toast-region-top`, `toast-region-center`, `toast`, `toast-timed`, `toast-info`, `toast-success`, `toast-warning`, `toast-danger`, `toast-icon`, `toast-body`, `toast-title`, `toast-description`, `toast-action`, `toast-close` |

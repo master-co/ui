@@ -31,6 +31,7 @@ const others: Record<string, Record<string, unknown>> = {
   'dialog': {},
   'dialog-sheet': {},
   'combobox-action': { options: [{ value: 'hnd', label: 'Tokyo' }], listLabel: 'Regions', toggleLabel: 'Show regions', empty: 'No regions match.', 'aria-label': 'Region' },
+  'emoji': { groups: [{ name: 'Smileys', emoji: [{ emoji: '😀', name: 'grinning face' }] }], label: 'Emoji', searchLabel: 'Search emoji' },
   'field': { label: 'Work email', hint: 'We only send receipts.' },
   'listbox': { options: [{ value: 'hnd', label: 'Tokyo' }], value: 'hnd', 'aria-label': 'Region' },
   'listbox-action': { options: [{ value: 'hnd', label: 'Tokyo' }], value: 'hnd', empty: 'No regions match.', 'aria-label': 'Region' },

@@ -72,6 +72,7 @@ export const components = [
   { slug: 'stepper', name: 'Stepper', category: 'Forms', description: 'A number between the two buttons that step it.' },
   { slug: 'wheel', name: 'Wheel', category: 'Forms', description: 'A value picked by turning a column until it rests under a mark.' },
   { slug: 'composer', name: 'Composer', category: 'Forms', description: 'Where a message or a prompt is written: a growing field over a row of tools.' },
+  { slug: 'emoji', name: 'Emoji picker', category: 'Forms', description: 'A grid of emoji to choose one from, with a search.' },
   { slug: 'calendar', name: 'Calendar', category: 'Forms', description: 'A month of days to pick from, with ranges.' },
   { slug: 'tabs', name: 'Tabs', category: 'Navigation', description: 'Words on one hairline, the current one underlined in ink.' },
   { slug: 'navbar', name: 'Navbar', category: 'Navigation', description: 'The bar at the top of a page, which takes its material once content scrolls under it.' },

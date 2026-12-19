@@ -10,6 +10,7 @@ import { Editable } from '../../../frameworks/react/editable.tsx'
 import { Command } from '../../../frameworks/react/command.tsx'
 import { Compare } from '../../../frameworks/react/compare.tsx'
 import { Composer } from '../../../frameworks/react/composer.tsx'
+import { Emoji } from '../../../frameworks/react/emoji.tsx'
 import { Copy } from '../../../frameworks/react/copy.tsx'
 import { Dial } from '../../../frameworks/react/dial.tsx'
 import { Cropper, type CropperProps } from '../../../frameworks/react/cropper.tsx'
@@ -295,6 +296,7 @@ export const fixtures = {
   'dial': Dial,
   'dialog': DialogExample,
   'editable': Editable,
+  'emoji': Emoji,
   'dialog-sheet': DialogSheetExample,
   'field': FieldExample,
   'gantt': Gantt,

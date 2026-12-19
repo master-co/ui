@@ -936,6 +936,56 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => plain.unmount())
   },
 
+  async emoji(driver, page) {
+    const chosen: unknown[] = []
+    const tones: string[] = []
+    const groups = [
+      { name: 'Smileys', emoji: [{ emoji: '😀', name: 'grinning face', keywords: ['happy', 'smile'] }, { emoji: '😂', name: 'face with tears of joy', keywords: 'laugh' }] },
+      { name: 'Gestures', emoji: [{ emoji: '👍', name: 'thumbs up', keywords: ['yes'] }, { emoji: '🚀', name: 'rocket' }] },
+    ]
+    const skin = [{ value: '', label: '✋ Default' }, { value: '🏽', label: '✋🏽 Medium' }]
+    const tone = driver.framework === 'vue' ? { 'onUpdate:tone': (next: string) => tones.push(next) } : { onToneChange: (next: string) => tones.push(next) }
+    const mounted = await driver.mount('emoji', { groups, label: 'Emoji', searchLabel: 'Search emoji', empty: 'No emoji match.', tones: skin, toneLabel: 'Skin tone', onSelect: (choice: unknown) => chosen.push(choice), ...tone })
+    conforms(page)
+    const grid = page.one<HTMLElement>('.emoji-grid')
+    const search = page.one<HTMLInputElement>('.emoji-search input')
+    const shown = () => page.all<HTMLElement>('.emoji-option').filter(option => !option.hidden).map(option => option.textContent)
+    assert.equal(grid.getAttribute('role'), 'listbox', 'the behavior makes the grid a list')
+    assert.equal(search.getAttribute('aria-controls'), grid.id)
+    assert.deepEqual(page.all('.emoji-group').map(group => page.document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent), ['Smileys', 'Gestures'], 'a group is named by its caption')
+    assert.deepEqual(page.all('.emoji-option').map(option => option.getAttribute('aria-label')), ['grinning face', 'face with tears of joy', 'thumbs up', 'rocket'])
+    assert.equal(page.one('.emoji-option').getAttribute('data-keywords'), 'happy smile')
+
+    await driver.act(() => page.type(search, 'thumb'))
+    assert.deepEqual(shown(), ['👍'], 'typing filters')
+    await driver.act(() => page.key(search, 'Enter'))
+    assert.deepEqual(chosen, [{ emoji: '👍', name: 'thumbs up' }], 'the chosen emoji comes out')
+
+    const select = page.one<HTMLSelectElement>('.emoji-tones')
+    await driver.act(() => { select.value = '🏽'; select.dispatchEvent(new page.window.Event('change', { bubbles: true })) })
+    assert.deepEqual(tones, ['🏽'], 'the owner hears the tone')
+    assert.deepEqual(shown(), ['👍🏽'], 'and the emoji that take one are written in it')
+    await driver.act(() => page.click(page.all<HTMLElement>('.emoji-option')[2]))
+    assert.deepEqual(chosen.at(-1), { emoji: '👍🏽', name: 'thumbs up' })
+
+    // Emoji given later are written in the tone, and found by the search that is typed.
+    await driver.act(() => mounted.set({ groups: [{ name: 'Gestures', emoji: [{ emoji: '👋', name: 'waving hand' }, { emoji: '👍', name: 'thumbs up' }] }] }))
+    assert.deepEqual(page.all('.emoji-option').map(option => option.textContent), ['👋🏽', '👍🏽'])
+    assert.deepEqual(shown(), ['👍🏽'])
+    conforms(page)
+    await driver.act(() => mounted.unmount())
+
+    // With no search field and no tones, the grid holds the keys.
+    const bare = await driver.mount('emoji', { groups, label: 'Reactions', onSelect: (choice: unknown) => chosen.push(choice) })
+    const alone = page.one<HTMLElement>('.emoji-grid')
+    assert.equal(page.all('.emoji-search, .emoji-footer').length, 0)
+    assert.equal(alone.getAttribute('tabindex'), '0')
+    await driver.act(() => { page.key(alone, 'ArrowDown'); page.key(alone, 'ArrowRight'); page.key(alone, 'Enter') })
+    assert.deepEqual(chosen.at(-1), { emoji: '😂', name: 'face with tears of joy' })
+    conforms(page)
+    await driver.act(() => bare.unmount())
+  },
+
   async otp(driver, page) {
     const complete: string[] = []
     const known: unknown[] = []

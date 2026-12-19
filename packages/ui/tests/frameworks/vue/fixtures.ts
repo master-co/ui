@@ -7,6 +7,7 @@ import ColorPicker from '../../../frameworks/vue/ColorPicker.vue'
 import Combobox from '../../../frameworks/vue/Combobox.vue'
 import Command from '../../../frameworks/vue/Command.vue'
 import Composer from '../../../frameworks/vue/Composer.vue'
+import Emoji from '../../../frameworks/vue/Emoji.vue'
 import Editable from '../../../frameworks/vue/Editable.vue'
 import Dial from '../../../frameworks/vue/Dial.vue'
 import Gantt from '../../../frameworks/vue/Gantt.vue'
@@ -70,6 +71,7 @@ export const fixtures: Record<string, Component> = {
   'dial': Dial,
   'dialog': DialogExample,
   'editable': Editable,
+  'emoji': Emoji,
   'dialog-sheet': DialogSheetExample,
   'field': FieldExample,
   'gantt': Gantt,

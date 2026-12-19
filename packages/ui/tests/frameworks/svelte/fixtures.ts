@@ -7,6 +7,7 @@ import ColorPicker from '../../../frameworks/svelte/ColorPicker.svelte'
 import Combobox from '../../../frameworks/svelte/Combobox.svelte'
 import Command from '../../../frameworks/svelte/Command.svelte'
 import Composer from '../../../frameworks/svelte/Composer.svelte'
+import Emoji from '../../../frameworks/svelte/Emoji.svelte'
 import Editable from '../../../frameworks/svelte/Editable.svelte'
 import Dial from '../../../frameworks/svelte/Dial.svelte'
 import Gantt from '../../../frameworks/svelte/Gantt.svelte'
@@ -70,6 +71,7 @@ export const fixtures = {
   'dial': Dial,
   'dialog': DialogExample,
   'editable': Editable,
+  'emoji': Emoji,
   'dialog-sheet': DialogSheetExample,
   'field': FieldExample,
   'gantt': Gantt,
