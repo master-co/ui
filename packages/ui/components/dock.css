@@ -6,6 +6,9 @@
  * apart instead of being covered; they grow upward from the tray's foot and over its top edge.
  * The growth needs a pointer that hovers and is left out with reduced motion; the dock is then a plain row.
  * A label in ink rises over the tile under the pointer or the keys, and a dot under a tile marks the current one.
+ * A launcher that cannot be opened now lies flat: its face is a well in disabled ink and its picture fades to
+ * half, while the tile itself is not faded, since the label that names it rises from it. It keeps its size in the
+ * lens, under the pointer and beside it: the row still bends around the pointer, and the flat tile does not rise.
  * Geometry: 40px tiles with the control's 10px corner, 8px from the tray's edge, so the tray is 56px tall, a
  * bar's height, and its corner is the tile's corner plus that inset. The dock places nothing: the page puts it
  * where it goes, usually centered along the foot of a screen.
@@ -120,9 +123,15 @@
       box-shadow: 0 0 0 2px var(--dock-color);
     }
 
+    /*
+     * Cannot be opened now: the face lies flat in a well with disabled ink, as a disabled button's does. The tile
+     * is not faded as a whole, or its label, the one thing that says what it is and why it is off, would fade too.
+     */
     &:is(:disabled, [aria-disabled="true"]) {
+      background: var(--color-surface-inset);
+      color: var(--color-text-disabled);
+      box-shadow: var(--shadow-flat);
       cursor: not-allowed;
-      opacity: .5;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -156,9 +165,12 @@
    * The lens. The tile under the pointer takes the full magnification, the next one on each side a little over
    * half of it and the one after that a sixth, so the row bends smoothly instead of stepping. A divider is
    * stepped over, as if it were not there. Only with a pointer that hovers, and not with reduced motion.
+   * A disabled tile is no target and takes no part of the magnification, under the pointer or beside it: it keeps
+   * its size. Its neighbors still grow while the pointer is over it, so the row does not fall shut and open again
+   * as the pointer crosses it.
    */
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .dock-item {
+    .dock-item:not(:disabled, [aria-disabled="true"]) {
       &:hover {
         --dock-scale: var(--dock-magnify);
       }
@@ -183,6 +195,14 @@
         --dock-scale: calc(1 + (var(--dock-magnify) - 1) * .18);
       }
     }
+
+    /*
+     * Under the pointer, the label of a disabled tile rises from a tile that stays small between neighbors that
+     * have grown: it stands as far over their tops as any label stands over its own tile.
+     */
+    .dock-item:is(:disabled, [aria-disabled="true"]):hover .dock-label {
+      bottom: calc(100% * (1 + (var(--dock-magnify) - 1) * .55) + 8px);
+    }
   }
 
   /* A picture that fills the tile, with a faint inward edge so a pale one keeps its shape. */
@@ -196,6 +216,11 @@
     object-fit: cover;
     outline: 1px solid var(--color-line-image);
     outline-offset: -1px;
+  }
+
+  /* On a disabled tile the picture fades to half over the well, as the photo of a disabled avatar does. */
+  .dock-item:is(:disabled, [aria-disabled="true"]) .dock-image {
+    opacity: .5;
   }
 
   /*
