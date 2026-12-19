@@ -1,0 +1,96 @@
+---
+title: "API 密钥"
+description: "工作区已发放的密钥，每个都带有权限范围和上次使用时间，新密钥只显示一次，供复制。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+API 密钥区块是工作区授权脚本代为操作、并在需要时收回这项权限的地方。它列出现有的密钥，每个密钥显示名称、密钥最后四个字符、可执行的操作和上次使用时间；新建密钥要经过两个[对话框](/components/dialog)：先填写表单，再显示密钥，密钥只显示一次，旁边带有[复制](/components/copy)按钮。列表是放在[面板](/components/surface#sheet)中、以网格布局的[表格](/components/table)，因此在手机上，每个密钥会重新堆叠成一条记录，不会出现横向滚动。
+
+<PagePreview name="default" title="API 密钥" example="api-keys" caption="新建一个密钥，即可看到它只显示一次的密钥内容：勾选复选框之前，对话框不会关闭。行菜单可以重命名、轮换或吊销密钥。离开本次预览后不保留任何内容，这里的密钥也都不是真的。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **列表之前，先说明密钥是什么。** 标题下的一行文字说明密钥代表谁执行操作，以及如何限定它的权限范围。“Create key”（创建密钥）是唯一的主[按钮](/components/button)，位于标题区末尾，通过 `commandfor` 和 `command="show-modal"` 打开对应的对话框。
+- **密钥只显示名称，从不显示内容。** 每行的标题单元格包含名称，名称下方另起一行，以行内[代码](/components/code)显示前缀和最后四个字符：`atl_live_…4f2a`。这足以把密钥与 CI 机密变量中的那个对上号，旁观者却拿它毫无用处。密钥内容本身不在页面中，因为服务器也没有它：服务器只保存哈希值。
+- **权限范围用中性色调的[徽标](/components/badge)表示**，每个范围一个，使用 API 自己的用词。徽标在所在单元格内换行。
+- **创建时间写日期，上次使用写距今多久**，各自放在一个 `<time>` 中。从未使用过的密钥写“Never”（从未），颜色与日期相同：整理密钥时，它是最先要看的那个，弱化显示的“Never”会把它藏起来。
+- **快要到期的密钥用文字说明。** 名称旁边是一个 `badge-warning`，写着“Expires in 5 days”（5 天后过期），具体日期放在它的 `<time>` 中。色调只是重复文字的意思，从来不是唯一的提示。
+- **已吊销的密钥会保留在列表末尾，以弱化样式显示。** 它的单元格使用 `fg-text-muted`，一个徽标写着“Revoked”（已吊销），并且没有菜单，因为已经无法再对它进行任何操作。列表下方的一行文字说明它会保留多久。如果密钥一吊销就消失，第二天早上发现脚本出错的人就无迹可寻。
+- **重命名、轮换和吊销都在行的[菜单](/components/menu)中**，藏在一个低调的方形按钮后面，按钮以所属密钥命名，例如“Actions for CI deploys”（CI deploys 的操作）。“Revoke”（吊销）排在最后，位于分隔线之后，使用危险色。
+- **表单询问三件事。** 名称，附有一条提示，说明怎样的名称才好；权限范围，是 `fieldset` 中的[复选框](/components/checkbox)，每一项用行内代码写出 API 的用词，再用普通文字说明它允许做什么；以及密钥何时过期，是一个默认为 90 天的[下拉选择框](/components/select)。只勾选了 `read`：密钥只获得其任务所需的权限，表单不应默认发放更多权限。
+- **密钥内容只显示一次，放在[代码面板](/components/code#panel)中**，完整显示在一行内，“Copy”（复制）位于面板的头部。一条警告色调的[行内提示](/components/alert)说明它不会再次显示，以及丢失后该怎么办。
+
+## 在手机上 \{#phone\}
+
+列表自身的空间小于 45rem 时，`table-stack` 把每一行变成一条记录。名称、遮掩后的密钥和菜单保留在第一行，菜单位于行尾；权限范围、创建时间和上次使用时间随后各占一行并带有标签，每个标签都在 `table-label` 中写出对应的列标题。不会丢掉任何内容，也不会横向滚动。`--table-label-width: 4.5rem` 让这三个简短的标签不至于占去一行的三分之一。
+
+## 只显示一次 \{#reveal\}
+
+显示密钥内容的对话框，是区块中唯一一个无法被误触关闭的对话框，原因就在于它显示的内容。
+
+- **`closedby="none"`** 取消了 <kbd class="kbd">Esc</kbd> 和点击对话框外部的关闭方式，对话框的角落也没有关闭按钮。不认识这个属性的浏览器引擎仍会把 <kbd class="kbd">Esc</kbd> 作为 `cancel` 事件发送，脚本会拒绝它。
+- **“Done”（完成）从不禁用。** 离开的途径是一个复选框，“I have stored this key somewhere safe”（我已将此密钥保存在安全的地方），它在 `method="dialog"` 的表单中设为 `required`。复选框未勾选时按下“Done”，焦点会移到复选框上，浏览器会说明缺少什么。禁用的按钮则不会说明原因。
+- **对话框打开时聚焦“Copy”**，通过 `autofocus` 实现，因此按 <kbd class="kbd">Enter</kbd> 即可复制。在剪贴板被拒绝访问的环境中，可以聚焦面板，手动选中内容。
+- **关闭即清空。** 对话框一关闭，脚本就从页面中清除密钥内容；此后列表只保留最后四个字符，别无其他。
+
+轮换密钥最后也会进入同一个对话框，标题为“Copy your new key now”（立即复制新密钥）。
+
+## 吊销 \{#revoke\}
+
+吊销和轮换都会让仍在发送旧密钥的程序失效，因此两者都会先询问，使用一个小对话框，标题写出密钥的名称：“Revoke CI deploys?”（吊销 CI deploys？）。标题下的句子显示遮掩后的密钥，说明哪些功能将停止工作，以及此操作无法撤销。“Cancel”（取消）带有 `autofocus`，因此误开对话框时按 <kbd class="kbd">Enter</kbd> 不会改变任何东西；执行操作的按钮使用 `btn-primary btn-danger`，并重复这个动词：“Revoke key”（吊销密钥）。这个对话框带有 `closedby="any"`：离开它总是安全的。
+
+## 还没有密钥 \{#empty\}
+
+创建第一个密钥之前，列表在同一块面板中显示为[空状态](/components/empty)：用一句话说明密钥用来做什么，并附上指南的链接。“Create key”仍然留在标题区，这是它在两种状态下唯一的位置，因此空状态不会在第一个主按钮下方再添一个主按钮。
+
+<PagePreview name="empty" title="还没有密钥" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={424} tabletHeight={424} phoneHeight={496} html={`<section class="container-inline flex flex-col gap-lg max-w(880) mx-auto" aria-labelledby="keys-empty-title">
+  <header class="flex flex-wrap items-end justify-between gap-md">
+    <div class="flex flex-col gap-2xs min-w(0)">
+      <h2 class="heading heading-lg" id="keys-empty-title">API keys</h2>
+      <p class="m(0) max-w(520) fg-text-muted">A key lets a script or your CI act for Atlas Labs without signing in as a person. Give each key one job, and only the scopes that job needs.</p>
+    </div>
+    <button type="button" class="btn btn-primary"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>Create key</button>
+  </header>
+  <div class="sheet">
+    <div class="empty">
+      <span class="icon-frame empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.3333" cy="6.25" r="3.75"/><path d="M10.6833 8.9L2.9167 16.6667"/><path d="M5 14.5833L6.6667 16.25"/><path d="M7.5 12.0833L9.1667 13.75"/></svg></span>
+      <h3 class="empty-title">No keys yet</h3>
+      <p class="empty-description">Create one for each place that deploys or reads for you: a CI job, a script, a dashboard.</p>
+      <div class="empty-actions">
+        <a class="btn btn-sm" href="#">Read the API guide</a>
+      </div>
+    </div>
+  </div>
+</section>`} />
+
+## 哪些操作需要脚本 \{#script\}
+
+各行是服务器写出的标记，对话框会自行打开和关闭。`main.js` 负责两者之间发生的事，这段脚本属于页面：
+
+- 菜单项先关闭所在的菜单，再打开它指向的对话框，并填入该行的信息。先关闭菜单，焦点就会回到该行的按钮上，对话框关闭时也会把焦点交还到这里。
+- 表单有一条任何属性都表达不了的规则：至少选择一个权限范围。脚本把它设为第一个复选框的自定义有效性，浏览器就会像报告其他问题一样报告它。
+- 新的一行来自区块中的一个 `<template>`，因此它的标记只需写一次，就写在它要加入的那些行旁边。
+- 每项操作的结果都会写入一行不显示出来的 `role="status"` 文字：“CI deploys was revoked.”（CI deploys 已被吊销。）
+- [复制](/components/copy)行为脚本只绑定在唯一需要它的按钮上，并用页面自己的文字说明剪贴板拒绝访问的情况。
+
+预览中的密钥是页面生成的随机字符。在实际应用中，由服务器生成密钥，在创建密钥的那次请求的响应中返回一次，然后保存它的哈希值；脚本只显示返回的内容。不要在途中把它放进 URL、存储或分析事件中。
+
+## 无障碍 \{#accessibility\}
+
+- 列表无论显示为网格还是记录，都保留表格的语义：`role="table"`、`role="row"`、`role="columnheader"` 和 `role="cell"` 都写在元素上，因为样式表赋予它们的显示方式会去掉这些角色。名称是该行的行标题，因此朗读单元格时会同时读出它所属的密钥。
+- 每个菜单按钮都以所属密钥命名。最后一列的列标题是“Actions”（操作），放在 `sr-only` 中。
+- 遮掩后的密钥是文本，按书写的样子朗读。日期是 `<time>` 元素，完整日期写在 `datetime` 中。
+- 每个对话框都以标题命名，以标题下的句子作为描述。表单打开时聚焦名称字段；确认对话框聚焦“Cancel”；密钥对话框聚焦“Copy”。
+- 对话框关闭时，焦点回到打开它的元素：“Create key”，或该行的菜单按钮。吊销之后，那个按钮已经不在了，因此焦点移到下一个密钥的菜单；一个密钥都不剩时，移到“Create key”。
+- “Copy”在按钮后的状态文字中说“Copied”（已复制）；剪贴板拒绝访问时，也会如实说明，并让密钥保持选中状态。
+- “Revoked”和“Expires in 5 days”是行中的文字。已吊销行的弱化颜色仍然满足次要文字的对比度要求。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['table', 'dialog', 'copy', 'code', 'badge', 'menu', 'checkbox', 'select', 'alert', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['members', 'domain-verification', 'integrations', 'billing-summary']} />

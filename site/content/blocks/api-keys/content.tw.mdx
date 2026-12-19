@@ -1,0 +1,96 @@
+---
+title: "API 金鑰"
+description: "工作區發出的金鑰，每一把都附有權限範圍和上次使用的時間，以及只顯示一次、供複製的新密鑰。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+API 金鑰區塊讓工作區授權腳本代為執行操作，也讓它收回這項授權。它列出現有的金鑰，每一把都顯示名稱、密鑰的最後四個字元、可以做什麼，以及上次使用的時間；建立新金鑰則經過兩個[對話框](/components/dialog)：先是表單，再來是密鑰，只顯示一次，並附有[複製](/components/copy)按鈕。清單是放在[面板](/components/surface#sheet)中、以網格排列的[表格](/components/table)，因此在手機上，每把金鑰會重新堆疊成一筆紀錄，不會出現橫向捲動。
+
+<PagePreview name="default" title="API 金鑰" example="api-keys" caption="建立一把金鑰，看看只顯示一次的密鑰：勾選方框之前，對話框都會留著。每一列的選單可以重新命名、輪替或撤銷金鑰。預覽結束後不會保留任何資料，這裡的密鑰也都不是真的。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **先說明金鑰是什麼，再列出清單。** 標題下方的那一行說明金鑰代表誰執行操作，以及如何限定它的權限範圍。「Create key」（建立金鑰）是唯一的主要[按鈕](/components/button)，位於標頭結尾，並以 `commandfor` 和 `command="show-modal"` 開啟它的對話框。
+- **金鑰只顯示名稱，絕不顯示本身。** 該列的標頭儲存格包含名稱，下方一行則以[程式碼](/components/code)樣式的小標籤顯示前綴和最後四個字元：`atl_live_…4f2a`。這足以讓人把金鑰和 CI 機密設定中的那一把互相比對，旁觀者卻無從利用。密鑰本身不在頁面中，因為伺服器也沒有它：伺服器只保存雜湊值。
+- **權限範圍是[徽章](/components/badge)**，使用中性色調，每個權限範圍一個，並使用 API 本身的用詞。它們會在所在的儲存格內換行。
+- **建立時間是日期，上次使用則是多久以前**，各自放在 `<time>` 中。從未使用過的金鑰會寫「Never」（從未），顏色和日期相同：整理金鑰時，它是第一個該查看的，把「Never」調淡反而會把它藏起來。
+- **快到期的金鑰會以文字說明。** 「Expires in 5 days」（5 天後到期）是名稱旁的 `badge-warning`，日期放在它的 `<time>` 中。色調只是重複文字所說的內容，絕不是唯一的訊號。
+- **已撤銷的金鑰會淡化並留在清單最後。** 它的儲存格套用 `fg-text-muted`，徽章寫著「Revoked」（已撤銷），而且沒有選單，因為已經無法對它做任何事。清單下方的那一行說明它會保留多久。如果金鑰一撤銷就消失，隔天早上發現腳本失敗的人就找不到任何線索。
+- **重新命名、輪替和撤銷都放在該列的[選單](/components/menu)中**，由一個以所屬金鑰命名的低調方形按鈕開啟，例如「Actions for CI deploys」（CI deploys 的操作）。撤銷排在最後，位於分隔線之後，使用危險色。
+- **表單詢問三件事。** 名稱，並附上怎樣才算好名稱的提示；權限範圍，以 `fieldset` 中的[核取方塊](/components/checkbox)呈現，每一項都以程式碼樣式寫出 API 的用詞，再以一般文字說明它允許做什麼；以及金鑰何時到期，這是一個預設為 90 天的[下拉選單](/components/select)。只有 `read` 是勾選的：金鑰只取得工作需要的權限，表單不應預設就給出更多。
+- **密鑰只在[程式碼面板](/components/code#panel)中顯示一次**，完整寫在同一行，面板標頭中有「Copy」（複製）。一則警告色調的[提示訊息](/components/alert)說明它不會再顯示，以及遺失時該怎麼辦。
+
+## 在手機上 \{#phone\}
+
+清單本身的空間小於 45rem 時，`table-stack` 會把每一列變成一筆紀錄。名稱、遮蔽後的金鑰和選單留在第一行，選單位於該行結尾；權限範圍、建立時間和上次使用時間則以加上標籤的行接在後面，每一行都在 `table-label` 中寫出該欄的標題。沒有任何內容被省略，也不會橫向捲動。`--table-label-width: 4.5rem` 讓這三個簡短的標籤不會占去一列的三分之一。
+
+## 只顯示一次 \{#reveal\}
+
+顯示密鑰的對話框，是區塊中唯一不會因誤按而關閉的對話框，原因就在於它裝著的內容。
+
+- **`closedby="none"`** 會取消 <kbd class="kbd">Esc</kbd> 和點擊對話框外側的關閉方式，對話框角落也沒有關閉按鈕。不支援這個屬性的瀏覽器引擎，仍會把 <kbd class="kbd">Esc</kbd> 當成 `cancel` 事件送出，而腳本會拒絕這個事件。
+- **「Done」（完成）絕不停用。** 離開的方式是一個核取方塊「I have stored this key somewhere safe」（我已將這把金鑰存放在安全的地方），它在帶有 `method="dialog"` 的表單中設為 `required`。方框未勾選時按下「Done」，焦點會移到方框，瀏覽器也會說明缺少什麼。停用的按鈕則無法說明原因。
+- **它開啟時焦點在「Copy」上**，因為設有 `autofocus`，所以按 <kbd class="kbd">Enter</kbd> 就會複製。剪貼簿拒絕存取時，可以讓面板取得焦點，再手動選取內容。
+- **關閉時會清空內容。** 對話框一關閉，腳本就會把密鑰從頁面中清除；從那之後，清單中只剩最後四個字元，別無其他。
+
+輪替金鑰最後也會進入同一個對話框，標題為「Copy your new key now」（立即複製新的金鑰）。
+
+## 撤銷 \{#revoke\}
+
+撤銷和輪替都會讓仍在送出舊密鑰的程式失效，因此兩者都會先詢問，使用一個標題寫出金鑰名稱的小型對話框：「Revoke CI deploys?」（要撤銷 CI deploys 嗎？）。標題下方的句子顯示遮蔽後的金鑰，並說明什麼會停止運作，以及這個操作無法復原。「Cancel」（取消）設有 `autofocus`，因此誤開對話框時按 <kbd class="kbd">Enter</kbd> 不會改變任何東西；執行操作的按鈕則是 `btn-primary btn-danger`，並重複這個動詞：「Revoke key」（撤銷金鑰）。這個對話框設有 `closedby="any"`：離開它永遠是安全的。
+
+## 還沒有金鑰 \{#empty\}
+
+在建立第一把金鑰之前，清單會是同一塊面板中的[空狀態](/components/empty)：用一句話說明可以建立金鑰來做什麼，再加上一個前往指南的連結。「Create key」仍留在標頭中，兩種狀態下都只放在這一個位置，因此空狀態不會在第一個主要按鈕下方再加上第二個。
+
+<PagePreview name="empty" title="還沒有金鑰" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={424} tabletHeight={424} phoneHeight={496} html={`<section class="container-inline flex flex-col gap-lg max-w(880) mx-auto" aria-labelledby="keys-empty-title">
+  <header class="flex flex-wrap items-end justify-between gap-md">
+    <div class="flex flex-col gap-2xs min-w(0)">
+      <h2 class="heading heading-lg" id="keys-empty-title">API keys</h2>
+      <p class="m(0) max-w(520) fg-text-muted">A key lets a script or your CI act for Atlas Labs without signing in as a person. Give each key one job, and only the scopes that job needs.</p>
+    </div>
+    <button type="button" class="btn btn-primary"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>Create key</button>
+  </header>
+  <div class="sheet">
+    <div class="empty">
+      <span class="icon-frame empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.3333" cy="6.25" r="3.75"/><path d="M10.6833 8.9L2.9167 16.6667"/><path d="M5 14.5833L6.6667 16.25"/><path d="M7.5 12.0833L9.1667 13.75"/></svg></span>
+      <h3 class="empty-title">No keys yet</h3>
+      <p class="empty-description">Create one for each place that deploys or reads for you: a CI job, a script, a dashboard.</p>
+      <div class="empty-actions">
+        <a class="btn btn-sm" href="#">Read the API guide</a>
+      </div>
+    </div>
+  </div>
+</section>`} />
+
+## 哪些功能需要腳本 \{#script\}
+
+各列是伺服器寫出的標記，對話框也會自行開啟和關閉。`main.js` 負責兩者之間發生的事，而且是頁面自己的程式碼：
+
+- 選單項目會先關閉選單，再開啟它指定的對話框，並填入該列的資料。先關閉選單，焦點就會回到該列的按鈕，對話框關閉時也會把焦點交還到這裡。
+- 表單有一條任何屬性都無法表達的規則：至少要有一個權限範圍。腳本把它設為第一個方框的自訂驗證狀態，讓瀏覽器像回報其他規則一樣回報它。
+- 新的一列來自區塊中的 `<template>`，因此它的標記只寫一次，就放在它要加入的那些列旁邊。
+- 每個操作的結果都會寫入一行看不見的 `role="status"`：「CI deploys was revoked.」
+- [複製](/components/copy)行為只掛在需要它的那一個按鈕上，並以頁面自己的文字說明剪貼簿拒絕存取的情況。
+
+預覽中的密鑰是在頁面中產生的隨機字元。在應用程式中，密鑰由伺服器產生，只在回應建立金鑰的請求時傳回一次，並保存它的雜湊值；腳本只負責顯示傳回的內容。在這個過程中，請不要把它放進 URL、儲存空間或分析事件。
+
+## 無障礙 \{#accessibility\}
+
+- 清單無論以網格或紀錄呈現，都保留表格的語意：元素上寫明 `role="table"`、`role="row"`、`role="columnheader"` 和 `role="cell"`，否則樣式表賦予它們的 display 會移除這些角色。名稱是該列的標頭，因此儲存格會連同所屬的金鑰一起讀出。
+- 每個選單按鈕都以所屬金鑰命名。最後一欄的標題是「Actions」，放在 `sr-only` 中。
+- 遮蔽後的金鑰是文字，按照寫出的樣子讀出。日期是 `<time>` 元素，`datetime` 中有完整日期。
+- 每個對話框都以其標題命名，並以標題下方的句子作為描述。表單開啟時焦點在名稱上，確認對話框在「Cancel」上，密鑰對話框則在「Copy」上。
+- 對話框關閉時，焦點會回到開啟它的元素：「Create key」，或該列的選單按鈕。撤銷之後那個按鈕就不在了，因此焦點會移到下一把金鑰的選單；若已經沒有任何金鑰，則移到「Create key」。
+- 「Copy」會在按鈕後方的狀態中說「Copied」；剪貼簿拒絕存取時，它會說明這一點，並讓金鑰保持選取。
+- 「Revoked」和「Expires in 5 days」都是列中的文字。已撤銷列的淡色文字，仍符合次要文字的對比要求。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['table', 'dialog', 'copy', 'code', 'badge', 'menu', 'checkbox', 'select', 'alert', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['members', 'domain-verification', 'integrations', 'billing-summary']} />

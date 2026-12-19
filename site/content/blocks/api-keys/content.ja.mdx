@@ -1,0 +1,95 @@
+---
+title: "API キー"
+description: "ワークスペースが発行したキーを、スコープと最終使用日時とともに一覧にし、新しいシークレットは一度だけ表示してコピーさせます。"
+---
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+API キーブロックは、ワークスペースが自分の代わりに操作する権限をスクリプトに与え、その権限を取り消す場所です。既存のキーを一覧にし、それぞれを名前、シークレットの末尾 4 文字、許可された操作、最終使用日時で示します。新しいキーは 2 つの[ダイアログ](/components/dialog)で作成します。まずフォーム、次に[コピー](/components/copy)ボタンを添えて一度だけ表示するシークレットです。一覧は[シート](/components/surface#sheet)の中でグリッドとして配置した[テーブル](/components/table)なので、スマートフォンでは各キーがレコードとして縦に並び直し、横にスクロールするものはありません。
+
+<PagePreview name="default" title="API キー" example="api-keys" caption="キーを作成すると、そのシークレットを一度だけ確認できます。ダイアログはチェックボックスにチェックを付けるまで閉じません。行のメニューから名前の変更、ローテーション、取り消しを行います。このプレビューの外には何も保持されず、ここにあるシークレットはすべて本物ではありません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **一覧の前に、キーとは何かを伝えます。** 見出しの下の行で、キーが誰の代わりに操作するのか、どのようにスコープを絞るのかを示します。「Create key」は唯一のプライマリー[ボタン](/components/button)で、ヘッダーの末尾に置き、`commandfor` と `command="show-modal"` でダイアログを開きます。
+- **キーは名前で示し、決して表示しません。** 行の見出しセルには名前を入れ、その下の行に、プレフィックスと末尾 4 文字を[コード](/components/code)のチップとして `atl_live_…4f2a` のように示します。CI のシークレットに入っているキーと照合するにはこれで十分で、横からのぞいた人が使えるものは何もありません。シークレットそのものはページにありません。サーバーが持っていないからです。サーバーが保存しているのはハッシュです。
+- **スコープはニュートラルなトーンの[バッジ](/components/badge)です。** スコープごとに 1 つ、API で使う言葉のまま示します。バッジはセルの中で折り返します。
+- **作成日は日付、最終使用は経過時間で示します。** それぞれ `<time>` に入れます。一度も使われていないキーは「Never」と示し、日付と同じインク色にします。整理するときに最初に確認すべきキーなので、控えめな色の「Never」では目立たなくなってしまいます。
+- **期限が近いキーは、そのことを言葉で伝えます。** 「Expires in 5 days」は名前の横の `badge-warning` で、日付をその `<time>` に入れます。トーンは言葉が伝えることを繰り返すだけで、トーンだけで示すことはありません。
+- **取り消したキーは、控えめな色で末尾に残します。** セルには `fg-text-muted` を使い、バッジが「Revoked」と伝えます。何も操作できないため、メニューはありません。一覧の下の行で、どのくらいの期間残るかを伝えます。取り消した途端にキーが消えると、翌朝スクリプトの失敗に気づいた人には何の手がかりも残りません。
+- **名前の変更、ローテーション、取り消しは、行の[メニュー](/components/menu)にあります。** メニューは、「Actions for CI deploys」のようにキーにちなんだ名前を持つ、控えめな正方形のボタンの奥にあります。「Revoke」は区切り線の後の最後に、危険を示すインク色で置きます。
+- **フォームが尋ねるのは 3 つです。** よい名前の付け方を示すヒントを添えた名前、`fieldset` 内の[チェックボックス](/components/checkbox)で選ぶスコープ（それぞれ API の言葉をコードのチップで、許可する内容を平易な言葉で示します）、そしてキーの有効期限で、これは 90 日から始まる[セレクト](/components/select)です。チェックが付いているのは `read` だけです。キーにはその仕事に必要な権限だけを与え、フォームが既定でそれ以上を与えてはいけません。
+- **シークレットは、[コードパネル](/components/code#panel)で一度だけ表示します。** 全体を 1 行で示し、パネルのヘッダーに「Copy」を置きます。警告のトーンの[アラート](/components/alert)が、再び表示されないことと、なくした場合にどうすればよいかを伝えます。
+
+## スマートフォンでの表示 \{#phone\}
+
+一覧自身の幅が 45rem 未満になると、`table-stack` が各行をレコードに変えます。名前、マスクしたキー、メニューが最初の行に残り、メニューはその末尾に置かれます。スコープ、作成日、最終使用がラベル付きの行として続き、それぞれ列の見出しを `table-label` に入れます。何も省かれず、横にスクロールするものもありません。`--table-label-width: 4.5rem` により、3 つの短いラベルが行の 3 分の 1 を占めないようにします。
+
+## 一度だけの表示 \{#reveal\}
+
+シークレットを表示するダイアログは、ブロックの中で唯一、うっかり押しても閉じないダイアログです。その理由は、中にあるものにあります。
+
+- **`closedby="none"`** で、<kbd class="kbd">Esc</kbd> とダイアログの外側を押す操作を無効にします。ダイアログの角に閉じるボタンもありません。この属性を知らないエンジンでも、<kbd class="kbd">Esc</kbd> は `cancel` イベントとして送られ、スクリプトがそれを拒否します。
+- **「Done」は決して無効にしません。** 閉じる手段は「I have stored this key somewhere safe」（このキーを安全な場所に保存しました）というチェックボックスで、`method="dialog"` のフォーム内で `required` を指定します。チェックを付けずに「Done」を押すと、フォーカスがチェックボックスに移り、何が足りないかをブラウザーが伝えます。無効なボタンでは、理由を何も伝えられません。
+- **「Copy」にフォーカスを置いて開きます。** `autofocus` を指定するため、<kbd class="kbd">Enter</kbd> でコピーできます。クリップボードへのアクセスが拒否される環境でも、パネルにフォーカスを当てて手で選択できます。
+- **閉じると中身を消します。** スクリプトはダイアログが閉じた瞬間にシークレットをページから消去します。それ以降、一覧にあるのは末尾 4 文字だけです。
+
+キーのローテーションも、「Copy your new key now」というタイトルの同じダイアログで終わります。
+
+## 取り消し \{#revoke\}
+
+取り消しとローテーションは、どちらも古いシークレットをまだ送っているものを動かなくします。そのため、どちらも先に確認を求めます。確認は、タイトルにキーの名前を入れた「Revoke CI deploys?」という小さなダイアログ 1 つです。その下の文でマスクしたキーを示し、何が動かなくなるか、元に戻せないことを伝えます。「Cancel」には `autofocus` を指定するため、誤って開いたダイアログで <kbd class="kbd">Enter</kbd> を押しても何も変わりません。実行するボタンは `btn-primary btn-danger` で、「Revoke key」と動詞を繰り返します。このダイアログは `closedby="any"` です。閉じても常に安全だからです。
+
+## キーがまだない状態 \{#empty\}
+
+最初のキーができるまで、一覧は同じシートの中の[空の状態](/components/empty)です。何のためにキーを作るのかを 1 文で示し、ガイドへのリンクを添えます。「Create key」はヘッダーに残します。どちらの状態でもそこが唯一の置き場所なので、空の状態の中に 2 つ目のプライマリーボタンを加えることはありません。
+
+<PagePreview name="empty" title="キーがまだない状態" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={424} tabletHeight={424} phoneHeight={496} html={`<section class="container-inline flex flex-col gap-lg max-w(880) mx-auto" aria-labelledby="keys-empty-title">
+  <header class="flex flex-wrap items-end justify-between gap-md">
+    <div class="flex flex-col gap-2xs min-w(0)">
+      <h2 class="heading heading-lg" id="keys-empty-title">API keys</h2>
+      <p class="m(0) max-w(520) fg-text-muted">A key lets a script or your CI act for Atlas Labs without signing in as a person. Give each key one job, and only the scopes that job needs.</p>
+    </div>
+    <button type="button" class="btn btn-primary"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>Create key</button>
+  </header>
+  <div class="sheet">
+    <div class="empty">
+      <span class="icon-frame empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.3333" cy="6.25" r="3.75"/><path d="M10.6833 8.9L2.9167 16.6667"/><path d="M5 14.5833L6.6667 16.25"/><path d="M7.5 12.0833L9.1667 13.75"/></svg></span>
+      <h3 class="empty-title">No keys yet</h3>
+      <p class="empty-description">Create one for each place that deploys or reads for you: a CI job, a script, a dashboard.</p>
+      <div class="empty-actions">
+        <a class="btn btn-sm" href="#">Read the API guide</a>
+      </div>
+    </div>
+  </div>
+</section>`} />
+
+## スクリプトが必要な処理 \{#script\}
+
+行はサーバーが書き出すマークアップで、ダイアログはそれ自体で開閉します。`main.js` はその間で起きることを担い、このスクリプトはページ自身のものです。
+
+- メニューの項目は、メニューを閉じてから、指定したダイアログをその行の内容で埋めて開きます。先にメニューを閉じると、フォーカスは行のボタンに戻ります。ダイアログが閉じたときにフォーカスを戻す先も、このボタンです。
+- フォームには、属性では表せない規則が 1 つあります。少なくとも 1 つのスコープを選ぶことです。スクリプトはこれを最初のチェックボックスのカスタムバリデーションとして設定するため、ブラウザーはほかの規則と同じように報告します。
+- 新しい行はブロック内の `<template>` から作るため、そのマークアップは、加わる先の行の横に一度だけ書けば済みます。
+- 各操作の結果は、見えない `role="status"` の行に「CI deploys was revoked.」のように書き込みます。
+- [コピー](/components/copy)のビヘイビアは、それを必要とする 1 つのボタンにだけ適用し、クリップボードへのアクセスが拒否されたときの文言はページ自身の言葉で渡します。
+
+プレビューのシークレットは、ページ内で作ったランダムな文字列です。アプリケーションでは、サーバーがシークレットを作り、キーを作成したリクエストへの応答で一度だけ返し、ハッシュを保存します。スクリプトは返ってきたものを表示するだけです。その途中で、URL、ストレージ、アナリティクスのイベントにシークレットを入れてはいけません。
+
+## アクセシビリティ \{#accessibility\}
+
+- 一覧は、グリッドとしてもレコードとしても、テーブルのセマンティクスを保ちます。`role="table"`、`role="row"`、`role="columnheader"`、`role="cell"` を要素に書きます。スタイルシートが与える display によって、本来のロールが失われてしまうからです。名前は行の見出しなので、セルは所属するキーと一緒に読み上げられます。
+- 各メニューボタンには、キーにちなんだ名前を付けます。最後の列の見出しは `sr-only` の「Actions」です。
+- マスクしたキーはテキストで、書かれたとおりに読み上げられます。日付は `<time>` 要素で、`datetime` に完全な日付を入れます。
+- どのダイアログも、タイトルを名前、その下の文を説明とします。フォームは名前のフィールド、確認ダイアログは「Cancel」、シークレットのダイアログは「Copy」にフォーカスを置いて開きます。
+- ダイアログが閉じると、フォーカスは開いたもの、つまり「Create key」か行のメニューボタンに戻ります。取り消しの後はそのボタンがなくなっているため、フォーカスは次のキーのメニューに移ります。キーが 1 つも残っていない場合は「Create key」に移ります。
+- 「Copy」は、ボタンの後のステータスで「Copied」と伝えます。クリップボードへのアクセスが拒否された場合はそのことを伝え、キーを選択した状態にします。
+- 「Revoked」と「Expires in 5 days」は行の中の言葉です。取り消した行の控えめなインク色も、補助テキストのコントラスト基準を満たします。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['table', 'dialog', 'copy', 'code', 'badge', 'menu', 'checkbox', 'select', 'alert', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['members', 'domain-verification', 'integrations', 'billing-summary']} />
