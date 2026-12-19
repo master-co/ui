@@ -28,6 +28,7 @@ const others: Record<string, Record<string, unknown>> = {
   'copy': { text: 'pk_live_9f2c1a7e04', 'aria-label': 'Copy the key' },
   'dialog': {},
   'dialog-sheet': {},
+  'combobox-action': { options: [{ value: 'hnd', label: 'Tokyo' }], listLabel: 'Regions', toggleLabel: 'Show regions', empty: 'No regions match.', 'aria-label': 'Region' },
   'field': { label: 'Work email', hint: 'We only send receipts.' },
   'listbox': { options: [{ value: 'hnd', label: 'Tokyo' }], value: 'hnd', 'aria-label': 'Region' },
   'listbox-action': { options: [{ value: 'hnd', label: 'Tokyo' }], value: 'hnd', empty: 'No regions match.', 'aria-label': 'Region' },

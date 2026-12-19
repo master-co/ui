@@ -89,7 +89,7 @@ A listbox with `aria-multiselectable="true"` holds several values. The field is 
 - **The form.** A chip the behavior writes carries a hidden input with the value when the chips already carry one with a `name`, or when `name` is given. `removeLabel` names its remove button in the page's language.
 - **The value** is the list of chosen values, in the order they were chosen.
 
-When the values are typed freely rather than chosen from a list, use a [tags field](/components/tags).
+When the values are typed freely rather than chosen from a list, use a [tags field](/components/tags). When what is chosen must stay in view beside the rest, or has an order, use a [transfer](/components/transfer). When the options live in a tree the reader walks level by level, use a [cascader](/components/cascader), and keep a combobox of whole paths as [its search](/components/cascader#search).
 
 ## Autocomplete \{#autocomplete\}
 
@@ -153,13 +153,200 @@ addEventListener('DOMContentLoaded', function () {
 - **Read `query`, not the event.** The query is the field's text; `query` reads it the same way whether the reader typed it or a framework wrote it.
 - **A choice dispatches `input` too.** Its text is the chosen option's, and `value` is no longer null: there is nothing to look for, and writing new options then would take the chosen one away.
 - **Answers arrive out of order.** Keep only the answer to the newest query.
-- **The empty state is the stylesheet's.** `listbox-empty` shows by itself while the list holds no option.
+- **The empty state is the stylesheet's.** `listbox-empty` shows by itself while the list holds no option. An answer that takes longer than a moment needs a state of its own, [while the options load](#loading).
 
 In React, Svelte and Vue, the component's `query` and `onQueryChange` (a bindable `query` in Svelte, `v-model:query` in Vue) carry the same text: search for it, and give the matches as `options` with `filter` set to false.
 
 An option hidden in the markup stays hidden when its label matches a query and when the search is cleared. Use `filter: false` when the application supplies the matching options itself.
 
 For a remote city search, keep track of which request is current. If a search for “Lon” finishes after the one for “London”, discard the older result before replacing the options. Otherwise the reader can press Enter on a city that matched a previous query.
+
+### While the options load \{#loading\}
+
+A request takes time, and the list has to say so: it does not know yet whether it is empty. While a request is out, set `aria-busy="true"` on the list, the element with `role="listbox"`, which is the thing that is incomplete; remove it when the answer is written, or when it could not be loaded.
+
+<ComponentPreview name="loading" height={336} title="While the options load" background="plain" bodyClass="content-start p-lg min-h(336)" behaviors html={`<div class="field max-w(320) mx-auto">
+  <label for="owner">Owner</label>
+  <div class="combobox" id="owner-combobox">
+    <div class="input-group">
+      <input class="input-group-field" id="owner" role="combobox" aria-expanded="false" aria-controls="owner-list" aria-autocomplete="list" autocomplete="off" placeholder="Search people">
+      <button type="button" class="combobox-toggle" tabindex="-1" aria-label="Show people"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg><span class="spinner" aria-hidden="true"></span></button>
+    </div>
+    <div id="owner-list" popover="manual" class="listbox" role="listbox" aria-label="People">
+      <div class="listbox-busy">Searching people…</div>
+      <div class="listbox-empty" id="owner-empty">No one matches.</div>
+      <div class="listbox-option listbox-action" role="option" id="owner-retry" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.1767 6.5674A5.9666 5.9666 0 0 1 12.3585 3.6514L13.7126 5.0075A0.5 0.5 0 0 1 13.8253 5.2444A0.7044 0.7044 0 0 1 13.2444 5.8253A0.5008 0.5008 0 0 1 12.9797 5.6869L11.6364 4.3432Q10.6813 3.3314 9.3396 2.9629Q7.9979 2.5945 6.66 2.9768Q5.3222 3.359 4.3776 4.3807Q3.4331 5.4023 3.1567 6.766A0.5 0.5 0 0 1 2.1667 6.6649A0.4988 0.4988 0 0 1 2.1767 6.5674Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M13.3333 2.3333L13.3333 5.1333A0.2 0.2 0 0 1 13.1333 5.3333L10.3333 5.3333"/><path d="M2.1747 10.7556A0.5008 0.5008 0 0 0 2.3131 11.0203L3.6415 12.3486A5.9659 5.9659 0 0 0 13.8276 9.4084A0.5 0.5 0 0 0 12.8631 9.1632L12.8433 9.234Q12.5669 10.5977 11.6224 11.6193Q10.6778 12.641 9.34 13.0232Q8.0021 13.4055 6.6604 13.0371Q5.3187 12.6686 4.3636 11.6568L2.9925 10.2874A0.5 0.5 0 0 0 2.7556 10.1747A0.7044 0.7044 0 0 0 2.1747 10.7556Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.6667 13.6667L2.6667 10.8667A0.2 0.2 0 0 1 2.8667 10.6667L5.6667 10.6667"/></svg>Retry</div>
+    </div>
+    <p class="combobox-status" role="status"></p>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var root = document.getElementById('owner-combobox')
+  var field = document.getElementById('owner')
+  var list = document.getElementById('owner-list')
+  var empty = document.getElementById('owner-empty')
+  var retry = document.getElementById('owner-retry')
+  var people = [['Ada Lovelace', 'ada@atlas.dev'], ['Alan Turing', 'alan@atlas.dev'], ['Annie Easley', 'annie@atlas.dev'], ['Barbara Liskov', 'barbara@atlas.dev'], ['Dennis Ritchie', 'dennis@atlas.dev'], ['Edsger Dijkstra', 'edsger@atlas.dev'], ['Grace Hopper', 'grace@atlas.dev'], ['Hedy Lamarr', 'hedy@atlas.dev'], ['Katherine Johnson', 'katherine@atlas.dev'], ['Linus Torvalds', 'linus@atlas.dev'], ['Margaret Hamilton', 'margaret@atlas.dev'], ['Radia Perlman', 'radia@atlas.dev']]
+  var box = MasterUI.combobox(root, { filter: false })
+  var asked = 0
+
+  // Stands for a request to a server: the people whose name holds the query, most of a second later.
+  // A search for 404 fails, as a request sometimes does.
+  function search(query) {
+    return new Promise(function (resolve, reject) {
+      setTimeout(function () {
+        var text = query.trim().toLowerCase()
+        if (text === '404') reject(new Error('Not found'))
+        else resolve(people.filter(function (person) { return person[0].toLowerCase().indexOf(text) > -1 }).slice(0, 4))
+      }, 700)
+    })
+  }
+
+  function write(matches) {
+    list.querySelectorAll('.listbox-option:not(.listbox-action)').forEach(function (option) { option.remove() })
+    matches.forEach(function (person) {
+      var option = document.createElement('div')
+      var body = document.createElement('span')
+      var name = document.createElement('span')
+      var address = document.createElement('span')
+      option.className = 'listbox-option'
+      option.setAttribute('role', 'option')
+      option.setAttribute('aria-checked', 'false')
+      option.setAttribute('data-value', person[1])
+      body.className = 'listbox-body'
+      name.textContent = person[0]
+      address.className = 'listbox-description'
+      address.textContent = person[1]
+      body.appendChild(name)
+      body.appendChild(address)
+      option.appendChild(body)
+      list.insertBefore(option, list.querySelector('.listbox-busy'))
+    })
+  }
+
+  function load() {
+    var ticket = ++asked
+    retry.hidden = true
+    list.setAttribute('aria-busy', 'true')
+    search(box.query).then(function (matches) {
+      // An answer to an older query that arrives late is dropped.
+      if (ticket !== asked) return
+      empty.textContent = 'No one matches.'
+      write(matches)
+      list.removeAttribute('aria-busy')
+    }, function () {
+      // And so is its failure: only the newest request may say the list could not be loaded.
+      if (ticket !== asked) return
+      empty.textContent = 'Could not load people.'
+      retry.hidden = false
+      write([])
+      list.removeAttribute('aria-busy')
+    })
+  }
+
+  root.addEventListener('input', function (event) {
+    // A choice says input too; its text is the option's, with nothing more to look for.
+    if (event.target !== field || box.value !== null) return
+    load()
+  })
+
+  // The action is an option: Enter in the field and a press both click it, and focus never leaves the field.
+  retry.addEventListener('click', load)
+
+  load()
+})
+</script>`} caption="Type a name: the answer takes most of a second. Type on before it arrives, and Enter waits for the newest answer. A search for 404 fails, and Retry, an option the arrow keys reach, asks again." />
+
+**What the stylesheet draws.** All of it follows from the one attribute.
+
+- A `spinner` in the `combobox-toggle`, after the chevron and hidden from assistive technology, takes the chevron's place while the list is busy, so the field's text keeps its room. It is not drawn otherwise.
+- The list never says it is empty while it waits. With no option to show it shows `listbox-busy` instead, a line such as "Searching people…" written before the `listbox-empty`, in the same place and as tall, so the one gives way to the other and the list does not jump.
+- Options still in the list answered an older query. They stay, so the list keeps its height, and step back to half their ink after 160ms: an answer that comes at once changes nothing on the way.
+
+**What the behavior does.** It reads the attribute and needs no option for it.
+
+- A busy list has no active option of the behavior's choosing, so <kbd>Enter</kbd> cannot choose an option of an older answer. It does not reach the form either: it waits, and the list stays open.
+- When the list is busy no longer, the first option of the answer becomes the active one, as after any typing.
+- An option the reader moved to with the arrow keys stays theirs: they looked at it, and <kbd>Enter</kbd> chooses it.
+
+**What a screen reader hears.** A sighted reader sees the line in the list; focus is in the field, so nothing reads it out. Put an empty `combobox-status` with `role="status"` in the root, after the list. The behavior tells it what the open list shows in place of options, the words of `listbox-busy` while it waits and those of `listbox-empty` when the answer holds none, 400ms after the list last changed. A quick answer and each key of a reader still typing say nothing; options that arrive are announced as the active option is.
+
+**What the page's script does.** Four things, and the example does them in its `load`.
+
+1. Set `aria-busy="true"` on the list when it asks, on every `input` that is not a choice.
+2. Number the requests, and drop every answer but the newest one's. A search for "Gra" that ends after the one for "Grace" must not write over it. Drop a late failure the same way.
+3. Write the options, then remove `aria-busy`. Write the same options, with the same ids, when an answer repeats, so the active option is not announced again.
+4. When the request fails, remove the options and `aria-busy`, write what happened into `listbox-empty`, "Could not load people.", and show a way to ask again: a Retry that is [an action of the list](#actions), so <kbd>Enter</kbd> in the field reaches it. Typing again asks again too.
+
+In React, Svelte and Vue, give the component `busy` while the request is out and `loading` with the words of the busy line; it writes the attribute, the line, the spinner and the status region. The Retry goes in `action`.
+
+### An action in the list \{#actions\}
+
+"No labels match" is where a reader who typed a new label wants to make it, and a failed request is where they want to ask again. Focus is in the field and stays there, so a button inside `listbox-empty` is out of the keys' reach. Write the action as an option instead: `listbox-option listbox-action`, after the `listbox-empty`. The [listbox](/components/listbox#actions) draws it; the behavior treats it as something to click and never as a value.
+
+<ComponentPreview name="create" height={336} title="An action in the list" background="plain" bodyClass="content-start p-lg min-h(336)" behaviors html={`<div class="field max-w(320) mx-auto">
+  <label for="label">Label</label>
+  <div class="combobox" id="label-combobox">
+    <div class="input-group">
+      <input class="input-group-field" id="label" role="combobox" aria-expanded="false" aria-controls="label-list" aria-autocomplete="list" autocomplete="off" placeholder="Find or create a label">
+      <button type="button" class="combobox-toggle" tabindex="-1" aria-label="Show labels"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></button>
+    </div>
+    <div id="label-list" popover="manual" class="listbox" role="listbox" aria-label="Labels">
+      <div class="listbox-option" role="option" aria-checked="false">bug</div>
+      <div class="listbox-option" role="option" aria-checked="false">design</div>
+      <div class="listbox-option" role="option" aria-checked="false">documentation</div>
+      <div class="listbox-option" role="option" aria-checked="false">infrastructure</div>
+      <div class="listbox-empty">No labels match.</div>
+      <hr class="listbox-separator">
+      <div class="listbox-option listbox-action" role="option" id="label-create" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg><span id="label-create-name">Create label</span></div>
+    </div>
+    <p class="combobox-status" role="status"></p>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var root = document.getElementById('label-combobox')
+  var field = document.getElementById('label')
+  var list = document.getElementById('label-list')
+  var create = document.getElementById('label-create')
+  var name = document.getElementById('label-create-name')
+  var box = MasterUI.combobox(root)
+
+  function labels() {
+    return Array.prototype.map.call(list.querySelectorAll('.listbox-option:not(.listbox-action)'), function (option) { return option.textContent })
+  }
+
+  // The action offers the label the list does not hold yet, and goes once it does.
+  function offer() {
+    var text = box.query.trim()
+    create.hidden = !text || box.value !== null || labels().indexOf(text.toLowerCase()) > -1
+    name.textContent = 'Create “' + text + '”'
+  }
+
+  create.addEventListener('click', function () {
+    var option = document.createElement('div')
+    option.className = 'listbox-option'
+    option.setAttribute('role', 'option')
+    option.setAttribute('aria-checked', 'false')
+    option.textContent = box.query.trim().toLowerCase()
+    list.insertBefore(option, list.querySelector('.listbox-empty'))
+    // The new label is an option like any other: choose it, and close the list, as a choice does.
+    box.value = option.textContent
+    list.hidePopover()
+    offer()
+  })
+
+  root.addEventListener('input', offer)
+})
+</script>`} caption="Type a label the list does not hold, such as edge: Create is the option Enter reaches. Type des, and it stands under the match." />
+
+- **Enter, the arrow keys and a press reach it.** It is the active option when it is the only one, and the last one under matches. The behavior clicks it and does nothing else: the list stays open, nothing is checked, the field keeps its text and no `change` is said. Listen for its `click`.
+- **The page shows and hides it** with `hidden`, and writes its words, as the reader types: the behavior's filter leaves an action alone.
+- **It is not a match.** `listbox-empty` still says nothing matches while the action stands under it, and the status region still tells a screen reader so; the action is then announced as the active option.
+- **What happens next is the page's.** After Create, write the new option, set `value` to it and close the list with `hidePopover()`, as the example does. After Retry, set `aria-busy` and ask again; the list stays open for the answer.
+
+In React, Svelte and Vue the action is the `action` render prop, snippet or slot: it is given the class and the role to spread on a `div`, and the component writes it after `empty`.
 
 ## Choosing a control \{#choosing-a-control\}
 
@@ -177,6 +364,8 @@ The keys are those of the behavior. With the list closed, and with <kbd>Shift</k
 - Focus stays in the input; the active option is announced through `aria-activedescendant`.
 - Take the toggle button out of the tab order with `tabindex="-1"`: the arrow keys already open the list from the field.
 - Set `autocomplete="off"` so the browser's own suggestions do not cover the list.
+- Where the options come from a server, say `aria-busy="true"` on the list [while they load](#loading), and give the root a `combobox-status` so the wait and an empty answer are announced.
+- What the reader can do from an empty list is [an option with `listbox-action`](#actions), not a button in `listbox-empty`: focus stays in the field, and only an option is within reach of it.
 
 ## React, Svelte and Vue \{#frameworks\}
 
@@ -192,9 +381,7 @@ It is used with [`input-group`](/components/input#input-group), `input-group-fie
 
 ## Related \{#related\}
 
-A combobox is composed from these components; each keeps its own classes and states.
-
-<ComponentLinks slugs={['input', 'listbox', 'tags', 'select']} />
+<ComponentLinks slugs={['listbox', 'select', 'tags', 'command', 'cascader']} />
 
 ## Source \{#source\}
 

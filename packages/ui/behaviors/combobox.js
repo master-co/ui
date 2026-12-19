@@ -23,6 +23,22 @@
  * holds, and writes them while the reader types. It reads `query` on the field's `input` to know what to
  * look for. Options that arrive while the list is open get an active option again.
  *
+ * While the options are on their way the page says so with `aria-busy="true"` on the list, and takes it
+ * away when they are written, or when they could not be loaded. A busy list has no active option of the
+ * script's choosing: the options it still shows answered an older query, so Enter waits for the answer
+ * instead of choosing one of them, or of reaching the form. An option the reader moved to with the arrows
+ * stays theirs to choose. When the list is busy no longer, the first option becomes the active one.
+ *
+ * A `combobox-status` in the root, a `role="status"` that takes no room, is told what the open list shows
+ * in place of options: the words of its `listbox-busy` line while it is busy, those of its
+ * `listbox-empty` once it holds no option. It is told after a pause, so an answer that comes at once, and
+ * each key of a reader still typing, say nothing.
+ *
+ * An option with `listbox-action` is an action of the list, such as Create or Retry, and not one of its
+ * values. The keys land on it as on any option, and typing makes it the active one when nothing else
+ * matches, but it is never filtered out, written into the field or checked: Enter clicks it, as the pointer
+ * does, the page hears that `click`, and the list stays open.
+ *
  * A list with `aria-multiselectable="true"` holds several values. The field is then an input group with
  * `input-group-wrap`, and each chosen option is a chip before the field. Choosing checks or unchecks an
  * option, empties the field and keeps the list open, so the next value is a few keys away. The field is the
@@ -31,7 +47,7 @@
  * order they were chosen. A chip this script writes carries a hidden input with the value when the chips
  * already carry one with a `name`, or when `name` is given; with `draw`, the page writes the chips itself.
  */
-import { activate, chipKeys, chipName, chipValue, chipsOf, enabled, filter, isOpen, label, options, step, valued, valueOf, write, writeChip } from './internal.js'
+import { activate, chipKeys, chipName, chipValue, chipsOf, enabled, filter, isAction, isOpen, label, options, step, valued, valueOf, write, writeChip } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -74,7 +90,8 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
   const field = /** @type {HTMLInputElement | null} */ (root.querySelector('[role="combobox"]'))
   const list = /** @type {HTMLElement | null} */ (root.querySelector('[role="listbox"]'))
   const toggle = root.querySelector('.combobox-toggle')
-  const all = () => (list ? [...list.querySelectorAll('[role="option"]')] : [])
+  /** The options that stand for a value: every one but an action of the list. */
+  const all = () => (list ? [...list.querySelectorAll('[role="option"]')].filter((option) => !isAction(option)) : [])
   const multiple = () => list?.getAttribute('aria-multiselectable') === 'true'
   const group = field?.closest('.input-group') ?? root
   const named = name ?? chipName(group)
@@ -114,7 +131,7 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
     () => controller.abort(),
     () => {
       if (multiple()) return chosen()
-      const checked = list?.querySelector('[role="option"][aria-checked="true"]')
+      const checked = all().find((option) => option.getAttribute('aria-checked') === 'true')
       return checked ? valueOf(checked) : null
     },
     (next) => {
@@ -158,6 +175,34 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
   let seeking = false
   /** True from an Enter that chose an option until the key is let go. */
   let entered = false
+  /** True once the reader has moved the active option with the keys, until they type again or the list closes. */
+  let moved = false
+
+  /** The page says its options are on their way: the ones the list shows answered an older query. */
+  const busy = () => list.getAttribute('aria-busy') === 'true'
+
+  const status = root.querySelector('.combobox-status')
+  /** What the status region was last told. */
+  let said = ''
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let saying
+  /**
+   * Tell the status region what the open list shows in place of options, after a pause: that they are on
+   * their way, or that there are none. The same words are not said twice in a row, and nothing is said of a
+   * list that holds an option, whose name the active option already gives. An action is not such an option:
+   * the line over it is still what the list says.
+   */
+  const say = () => {
+    if (!status) return
+    const line = !isOpen(list) || options(list).some((option) => !isAction(option)) ? null : list.querySelector(busy() ? '.listbox-busy' : '.listbox-empty')
+    const words = line ? label(line) : ''
+    if (words === said) return
+    clearTimeout(saying)
+    said = words
+    if (!words) status.textContent = ''
+    else saying = setTimeout(() => { status.textContent = words }, 400)
+  }
+  signal.addEventListener('abort', () => clearTimeout(saying))
 
   /** Keep `aria-expanded` in step with the popover. A closed list has no active option. */
   const sync = () => {
@@ -165,7 +210,9 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
     if (!isOpen(list)) {
       activate(field, list, null)
       seeking = false
+      moved = false
     }
+    say()
   }
 
   /** A disabled or read-only field takes no value: its list does not open and no option is chosen. */
@@ -222,22 +269,29 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
     if (filtering) filter(list, field.value)
     // Typing over a chosen value takes its check away: the field no longer holds it. With several values the
     // field only searches, and the chips keep what is chosen.
-    const checked = multiple() ? null : list.querySelector('[role="option"][aria-checked="true"]')
+    const checked = multiple() ? null : all().find((option) => option.getAttribute('aria-checked') === 'true')
     if (checked && text(checked) !== field.value) checked.setAttribute('aria-checked', 'false')
     open()
     seeking = true
-    activate(field, list, options(list)[0])
+    moved = false
+    activate(field, list, busy() ? null : options(list)[0])
+    say()
   }, { signal })
 
   // Options written after the typing that asked for them, by a framework or from a server, find the list
-  // open with no active option, or with one that has left: the first of them becomes it.
+  // open with no active option, or with one that has left: the first of them becomes it. While the page
+  // says the list is busy, what it shows is an older answer: the option typing made active is let go, and
+  // the first of the new ones becomes it once the list is busy no longer.
   if (typeof MutationObserver === 'function') {
     const observer = new MutationObserver(() => {
       if (filtering && seeking) filter(list, field.value)
       const current = active()
-      if (seeking && isOpen(list) && !(current && enabled(current))) activate(field, list, options(list)[0])
+      if (busy()) {
+        if (seeking && !moved && current) activate(field, list, null)
+      } else if (seeking && isOpen(list) && !(current && enabled(current))) activate(field, list, options(list)[0])
+      say()
     })
-    observer.observe(list, { childList: true, characterData: true, subtree: true })
+    observer.observe(list, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] })
     signal.addEventListener('abort', () => observer.disconnect())
   }
 
@@ -254,6 +308,7 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
         open()
         // A list that stays closed, on a read-only field, has no active option.
         if (!isOpen(list)) return
+        moved = true
         activate(field, list, step(options(list), current, event.key === 'ArrowDown' ? 1 : -1))
         break
       // With the list closed, and with Shift held, Home and End stay the field's own: they move the caret.
@@ -261,18 +316,23 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
       case 'End':
         if (!expanded || event.shiftKey) return
         event.preventDefault()
+        moved = true
         activate(field, list, event.key === 'Home' ? options(list)[0] : options(list).at(-1))
         break
       // Without an active option Enter is left alone, so it still submits a form, and an open list closes with
       // it: a list left open over a form that a script sent showed choices for a question already answered.
       // Enter held down chooses once: its repeats neither check and uncheck an option by turns nor, once the
-      // list has closed, reach the form.
+      // list has closed, reach the form. In a busy list with no active option it waits: the answer to what
+      // was typed is on its way, and neither an older option nor the form is what the reader meant.
       case 'Enter':
         if (event.repeat && entered) return event.preventDefault()
+        if (expanded && busy() && !(current && enabled(current))) return event.preventDefault()
         if (expanded && (!current || !enabled(current))) return close()
         if (!expanded || !current) return
         event.preventDefault()
-        choose(current)
+        // An action is clicked, as the pointer would: the page hears it, and nothing is chosen.
+        if (isAction(current)) /** @type {HTMLElement} */ (current).click()
+        else choose(current)
         entered = true
         break
       // Prevented while the list is open, so a dialog around the field stays open.
@@ -312,7 +372,7 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
 
   list.addEventListener('click', (event) => {
     const option = /** @type {Element} */ (event.target).closest('[role="option"]')
-    if (option && enabled(option)) choose(option)
+    if (option && enabled(option) && !isAction(option)) choose(option)
   }, { signal })
 
   toggle?.addEventListener('click', () => {

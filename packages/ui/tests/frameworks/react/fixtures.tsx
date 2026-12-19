@@ -4,7 +4,7 @@ import { Calendar } from '../../../frameworks/react/calendar.tsx'
 import { Carousel, type CarouselProps } from '../../../frameworks/react/carousel.tsx'
 import { Chart } from '../../../frameworks/react/chart.tsx'
 import { ColorPicker, type ColorPickerProps } from '../../../frameworks/react/color-picker.tsx'
-import { Combobox } from '../../../frameworks/react/combobox.tsx'
+import { Combobox, type ComboboxProps } from '../../../frameworks/react/combobox.tsx'
 import { Editable } from '../../../frameworks/react/editable.tsx'
 import { Command } from '../../../frameworks/react/command.tsx'
 import { Compare } from '../../../frameworks/react/compare.tsx'
@@ -188,6 +188,11 @@ function ContextMenuExample(props: MenuProps) {
   )
 }
 
+/** A list with an action: when no region matches, the reader can ask for one. */
+function ComboboxActionExample({ onAction, ...props }: ComboboxProps & { onAction?: () => void }) {
+  return <Combobox {...props} action={attributes => <div {...attributes} onClick={onAction}>Request a region</div>} />
+}
+
 /** A list with an action: when no framework fits, the reader can suggest one. */
 function ListboxActionExample({ onAction, ...props }: ListboxProps & { onAction?: () => void }) {
   return <Listbox {...props} action={attributes => <div {...attributes} onClick={onAction}>Suggest a framework</div>} />
@@ -276,6 +281,7 @@ export const fixtures = {
   'color-picker': ColorPicker,
   'color-picker-popover': ColorPickerPopoverExample,
   'combobox': Combobox,
+  'combobox-action': ComboboxActionExample,
   'command': Command,
   'compare': CompareExample,
   'copy': Copy,

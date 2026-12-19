@@ -255,6 +255,25 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => page.key(field, 'Enter'))
     assert.equal(heard.at(-1), 'zrh')
 
+    // While the owner waits for the answer the list is busy: it says so, and Enter chooses nothing older.
+    await driver.act(() => mounted.set({ loading: 'Searching regions…', value: null }))
+    assert.equal(page.one('.listbox-busy').textContent, 'Searching regions…')
+    assert.equal(page.all('.combobox-toggle .spinner').length, 1, 'the toggle holds the spinner that takes the chevron\'s place')
+    assert.equal(page.one('.combobox-status').getAttribute('role'), 'status')
+    await driver.act(() => page.type(field, 'gen'))
+    await driver.act(() => mounted.set({ busy: true }))
+    assert.equal(page.one('[role="listbox"]').getAttribute('aria-busy'), 'true')
+    await new Promise(resolve => setTimeout(resolve))
+    assert.equal(field.getAttribute('aria-activedescendant'), null, 'a busy list has no active option')
+    await driver.act(() => page.key(field, 'Enter'))
+    assert.equal(heard.at(-1), 'zrh', 'so Enter chose none')
+    await driver.act(() => mounted.set({ busy: false, options: [{ value: 'gva', label: 'Geneva' }] }))
+    await new Promise(resolve => setTimeout(resolve))
+    assert.equal(page.one('[role="listbox"]').hasAttribute('aria-busy'), false)
+    assert.equal(field.getAttribute('aria-activedescendant'), page.one('[role="option"]').id, 'the answer brings one')
+    await driver.act(() => page.key(field, 'Enter'))
+    assert.equal(heard.at(-1), 'gva')
+
     await driver.act(() => mounted.unmount())
     assert.equal(page.all('.combobox').length, 0)
 
@@ -296,6 +315,24 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act()
     assert.equal(page.all<HTMLInputElement>('[role="combobox"]').at(-1)!.value, 'Singapore', 'the chosen option is still named once the component has mounted')
     await driver.act(() => both.unmount())
+
+    // An action the page writes after the empty line is an option the keys land on: typing never filters it
+    // out, Enter clicks it, and it is neither chosen nor written into the field.
+    let requested = 0
+    const acting = await owned(driver, 'combobox-action', { options: regions, value: null, listLabel: 'Regions', toggleLabel: 'Show regions', empty: 'No regions match.', 'aria-label': 'Region', onAction: () => { requested++ } })
+    conforms(page)
+    const typed = page.one<HTMLInputElement>('[role="combobox"]')
+    const action = page.one<HTMLElement>('.listbox-action')
+    assert.equal(action.getAttribute('role'), 'option', 'the action is an option of the list')
+    assert.equal(action.previousElementSibling, page.one('.listbox-empty'), 'written after the line that says nothing matches')
+    await driver.act(() => page.type(typed, 'osaka'))
+    assert.deepEqual(page.all('[role="option"]').map(option => option.hidden), [true, true, true, false], 'typing filters the regions and leaves the action')
+    assert.equal(typed.getAttribute('aria-activedescendant'), action.id, 'the keys land on it when it is all there is')
+    await driver.act(() => page.key(typed, 'Enter'))
+    assert.equal(requested, 1, 'Enter clicks the action')
+    assert.deepEqual(acting.heard, [], 'which is not a value')
+    assert.equal(typed.value, 'osaka', 'and is not written into the field')
+    await driver.act(() => acting.mounted.unmount())
   },
 
   async listbox(driver, page) {

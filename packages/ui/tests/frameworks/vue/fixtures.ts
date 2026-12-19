@@ -28,6 +28,7 @@ import Copy from '../../../frameworks/vue/Copy.vue'
 import CropperExample from './CropperExample.vue'
 import ContextMenuExample from './ContextMenuExample.vue'
 import DialogExample from './DialogExample.vue'
+import ComboboxActionExample from './ComboboxActionExample.vue'
 import ListboxActionExample from './ListboxActionExample.vue'
 import DialogSheetExample from './DialogSheetExample.vue'
 import FieldExample from './FieldExample.vue'
@@ -55,6 +56,7 @@ export const fixtures: Record<string, Component> = {
   'color-picker': ColorPicker,
   'color-picker-popover': ColorPickerPopoverExample,
   'combobox': Combobox,
+  'combobox-action': ComboboxActionExample,
   'command': Command,
   'compare': CompareExample,
   'copy': Copy,

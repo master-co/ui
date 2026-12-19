@@ -34,7 +34,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - **配置**　`combobox` ラッパーは自身にアンカー名を付け、その名前のスコープを自身に限定します。リストボックスはフィールド全体の下端から 6px 下に開き、`anchor-size()` によって少なくともフィールドと同じ幅を確保します。基準となるのはキャレットやボタンではなくフィールド全体です。寸法の計測は不要で、同じページに複数のコンボボックスがあっても互いに干渉しません。
 - **開閉ボタン**　`combobox-toggle` はフィールドの端にある小さなボタンで、山形アイコンを入れます。フィールドが `aria-expanded="true"` の間は、山形アイコンの向きが反転します。
 - **空の状態**　すべての選択肢が `hidden` になると、`listbox-empty` が自動で表示されます。
-- **フィールドの状態**　ホバー、フォーカス、無効な入力、操作不可の各状態は、入力グループが管理します。
+- **フィールドの状態**　ホバー、フォーカス、エラー、無効の各状態は、入力グループが管理します。
 
 アンカー位置指定に対応していないブラウザーでも、リストボックスは開きます。その場合はマークアップ上の位置どおりフィールドの直下に、リストボックス自身の幅で表示されます。
 
@@ -53,7 +53,7 @@ box.query // the text in the field
 返される関数には 2 つのプロパティがあり、外部から読み取りと設定ができます。どちらを設定してもイベントは発行されません。
 
 - **`value`**　選択した選択肢が表す値で、その `data-value` またはテキストです。フィールドにテキストがあり、選択が確定していない間は null です。設定すると、その選択肢にチェックを付け、そのテキストをフィールドに書き込みます。
-- **`query`**　フィールドのテキストで、読者が探しているものです。値とは異なり、キーを押すたびに変わり、選択肢を選ぶとその選択肢のテキストになります。設定するとフィールドに書き込まれ、文字入力時と同じように選択肢が絞り込まれます。
+- **`query`**　フィールドのテキストで、利用者が探しているものです。値とは異なり、キーを押すたびに変わり、選択肢を選ぶとその選択肢のテキストになります。設定するとフィールドに書き込まれ、文字入力時と同じように選択肢が絞り込まれます。
 
 - **文字入力**　大文字と小文字を区別せず、テキストに入力文字列を含まない選択肢に `hidden` を設定します。リストを開き、最初に一致した選択肢をアクティブにします。
 - **アクティブな選択肢**　アクティブな選択肢には `aria-selected="true"` が付き、フィールドの `aria-activedescendant` がその選択肢を参照します。フォーカスはフィールドに留まります。
@@ -93,7 +93,7 @@ box.query // the text in the field
 - **フォーム**　既存のチップが `name` 付きの hidden input を持っている場合、または `name` を指定した場合、ビヘイビアが書き込むチップは値を持つ hidden input を含みます。`removeLabel` で、削除ボタンの名前をページの言語で指定できます。
 - **値**　選択した値を、選択した順に並べたものです。
 
-値をリストから選ぶのではなく自由に入力する場合は、[タグ入力](/components/tags)を使います。
+値をリストから選ぶのではなく自由に入力する場合は、[タグ入力](/components/tags)を使います。選んだものをほかの選択肢と並べて見えるようにしておく必要がある場合や、選んだものに順序がある場合は、[トランスファーリスト](/components/transfer)を使います。選択肢が、利用者が階層ごとにたどるツリーになっている場合は[カスケード選択](/components/cascader)を使い、パス全体を選択肢にしたコンボボックスは、カスケード選択の[検索](/components/cascader#search)として使います。
 
 ## オートコンプリート \{#autocomplete\}
 
@@ -154,16 +154,203 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} caption="数文字入力すると、ページがその文字列を検索し、少し後に選択肢を書き込みます。矢印キーと Enter で選択します。" />
 
-- **イベントではなく `query` を読み取る**　クエリはフィールドのテキストです。`query` は、読者が入力した場合もフレームワークが書き込んだ場合も同じように読み取れます。
+- **イベントではなく `query` を読み取る**　クエリーはフィールドのテキストです。`query` は、利用者が入力した場合もフレームワークが書き込んだ場合も同じように読み取れます。
 - **選択でも `input` が発行される**　そのときのテキストは選択した選択肢のもので、`value` は null ではなくなります。検索する必要はなく、この時点で新しい選択肢を書き込むと、選択した選択肢が消えてしまいます。
-- **応答の順序は前後する**　最新のクエリに対する応答だけを使います。
-- **空の状態はスタイルシートが担う**　リストに選択肢がない間は、`listbox-empty` が自動で表示されます。
+- **応答の順序は前後する**　最新のクエリーに対する応答だけを使います。
+- **空の状態はスタイルシートが担う**　リストに選択肢がない間は、`listbox-empty` が自動で表示されます。少し時間がかかる応答には、[選択肢の読み込み中](#loading)という専用の状態が必要です。
 
 React、Svelte、Vue では、コンポーネントの `query` と `onQueryChange`（Svelte ではバインド可能な `query`、Vue では `v-model:query`）が同じテキストを受け渡します。そのテキストで検索し、一致した候補を `options` として渡し、`filter` を false にします。
 
 マークアップで非表示にした選択肢は、ラベルが検索語に一致したときも検索欄を空にしたときも非表示のままです。アプリ側で検索結果を用意する場合は `filter: false` を指定します。
 
 都市をサーバーで検索する場合は、どのリクエストが最新かを記録します。「Lon」の結果が「London」より後に届いたら、候補を書き換える前に古い結果を破棄します。こうすると Enter キーで以前の検索語の候補を選んでしまうことを防げます。
+
+### 選択肢の読み込み中 \{#loading\}
+
+リクエストには時間がかかり、リストはそのことを伝える必要があります。空かどうかはまだわからないからです。リクエストの送信中は、不完全な状態にあるもの、つまりリスト（`role="listbox"` を持つ要素）に `aria-busy="true"` を設定し、応答を書き込んだとき、または読み込めなかったときに取り除きます。
+
+<ComponentPreview name="loading" height={336} title="選択肢の読み込み中" background="plain" bodyClass="content-start p-lg min-h(336)" behaviors html={`<div class="field max-w(320) mx-auto">
+  <label for="owner">Owner</label>
+  <div class="combobox" id="owner-combobox">
+    <div class="input-group">
+      <input class="input-group-field" id="owner" role="combobox" aria-expanded="false" aria-controls="owner-list" aria-autocomplete="list" autocomplete="off" placeholder="Search people">
+      <button type="button" class="combobox-toggle" tabindex="-1" aria-label="Show people"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg><span class="spinner" aria-hidden="true"></span></button>
+    </div>
+    <div id="owner-list" popover="manual" class="listbox" role="listbox" aria-label="People">
+      <div class="listbox-busy">Searching people…</div>
+      <div class="listbox-empty" id="owner-empty">No one matches.</div>
+      <div class="listbox-option listbox-action" role="option" id="owner-retry" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.1767 6.5674A5.9666 5.9666 0 0 1 12.3585 3.6514L13.7126 5.0075A0.5 0.5 0 0 1 13.8253 5.2444A0.7044 0.7044 0 0 1 13.2444 5.8253A0.5008 0.5008 0 0 1 12.9797 5.6869L11.6364 4.3432Q10.6813 3.3314 9.3396 2.9629Q7.9979 2.5945 6.66 2.9768Q5.3222 3.359 4.3776 4.3807Q3.4331 5.4023 3.1567 6.766A0.5 0.5 0 0 1 2.1667 6.6649A0.4988 0.4988 0 0 1 2.1767 6.5674Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M13.3333 2.3333L13.3333 5.1333A0.2 0.2 0 0 1 13.1333 5.3333L10.3333 5.3333"/><path d="M2.1747 10.7556A0.5008 0.5008 0 0 0 2.3131 11.0203L3.6415 12.3486A5.9659 5.9659 0 0 0 13.8276 9.4084A0.5 0.5 0 0 0 12.8631 9.1632L12.8433 9.234Q12.5669 10.5977 11.6224 11.6193Q10.6778 12.641 9.34 13.0232Q8.0021 13.4055 6.6604 13.0371Q5.3187 12.6686 4.3636 11.6568L2.9925 10.2874A0.5 0.5 0 0 0 2.7556 10.1747A0.7044 0.7044 0 0 0 2.1747 10.7556Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.6667 13.6667L2.6667 10.8667A0.2 0.2 0 0 1 2.8667 10.6667L5.6667 10.6667"/></svg>Retry</div>
+    </div>
+    <p class="combobox-status" role="status"></p>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var root = document.getElementById('owner-combobox')
+  var field = document.getElementById('owner')
+  var list = document.getElementById('owner-list')
+  var empty = document.getElementById('owner-empty')
+  var retry = document.getElementById('owner-retry')
+  var people = [['Ada Lovelace', 'ada@atlas.dev'], ['Alan Turing', 'alan@atlas.dev'], ['Annie Easley', 'annie@atlas.dev'], ['Barbara Liskov', 'barbara@atlas.dev'], ['Dennis Ritchie', 'dennis@atlas.dev'], ['Edsger Dijkstra', 'edsger@atlas.dev'], ['Grace Hopper', 'grace@atlas.dev'], ['Hedy Lamarr', 'hedy@atlas.dev'], ['Katherine Johnson', 'katherine@atlas.dev'], ['Linus Torvalds', 'linus@atlas.dev'], ['Margaret Hamilton', 'margaret@atlas.dev'], ['Radia Perlman', 'radia@atlas.dev']]
+  var box = MasterUI.combobox(root, { filter: false })
+  var asked = 0
+
+  // Stands for a request to a server: the people whose name holds the query, most of a second later.
+  // A search for 404 fails, as a request sometimes does.
+  function search(query) {
+    return new Promise(function (resolve, reject) {
+      setTimeout(function () {
+        var text = query.trim().toLowerCase()
+        if (text === '404') reject(new Error('Not found'))
+        else resolve(people.filter(function (person) { return person[0].toLowerCase().indexOf(text) > -1 }).slice(0, 4))
+      }, 700)
+    })
+  }
+
+  function write(matches) {
+    list.querySelectorAll('.listbox-option:not(.listbox-action)').forEach(function (option) { option.remove() })
+    matches.forEach(function (person) {
+      var option = document.createElement('div')
+      var body = document.createElement('span')
+      var name = document.createElement('span')
+      var address = document.createElement('span')
+      option.className = 'listbox-option'
+      option.setAttribute('role', 'option')
+      option.setAttribute('aria-checked', 'false')
+      option.setAttribute('data-value', person[1])
+      body.className = 'listbox-body'
+      name.textContent = person[0]
+      address.className = 'listbox-description'
+      address.textContent = person[1]
+      body.appendChild(name)
+      body.appendChild(address)
+      option.appendChild(body)
+      list.insertBefore(option, list.querySelector('.listbox-busy'))
+    })
+  }
+
+  function load() {
+    var ticket = ++asked
+    retry.hidden = true
+    list.setAttribute('aria-busy', 'true')
+    search(box.query).then(function (matches) {
+      // An answer to an older query that arrives late is dropped.
+      if (ticket !== asked) return
+      empty.textContent = 'No one matches.'
+      write(matches)
+      list.removeAttribute('aria-busy')
+    }, function () {
+      // And so is its failure: only the newest request may say the list could not be loaded.
+      if (ticket !== asked) return
+      empty.textContent = 'Could not load people.'
+      retry.hidden = false
+      write([])
+      list.removeAttribute('aria-busy')
+    })
+  }
+
+  root.addEventListener('input', function (event) {
+    // A choice says input too; its text is the option's, with nothing more to look for.
+    if (event.target !== field || box.value !== null) return
+    load()
+  })
+
+  // The action is an option: Enter in the field and a press both click it, and focus never leaves the field.
+  retry.addEventListener('click', load)
+
+  load()
+})
+</script>`} caption="名前を入力してください。応答には 1 秒近くかかります。応答が届く前に入力を続けると、Enter は最新の応答を待ちます。404 を検索すると失敗し、矢印キーで到達できる選択肢の Retry で再度問い合わせます。" />
+
+**スタイルシートが描画するもの。** すべてはこの 1 つの属性から決まります。
+
+- `combobox-toggle` の中、シェブロンの後に置き、支援技術から隠した `spinner` は、リストが処理中の間シェブロンの位置に表示されます。そのため、フィールドのテキストの領域は変わりません。それ以外のときは描画されません。
+- 待っている間、リストは空とは表示しません。表示する選択肢がない場合は、代わりに `listbox-busy` を表示します。これは `listbox-empty` の前に書く「Searching people…」のような行で、同じ位置に同じ高さで表示されるため、一方がもう一方と入れ替わるだけで、リストががたつきません。
+- リストに残っている選択肢は、前の検索語への応答です。リストの高さを保つためにそのまま残り、160ms 後にインク色が半分の濃さに下がります。そのため、すぐに届いた応答では途中で何も変わりません。
+
+**ビヘイビアの動作。** 属性を読み取るだけで、オプションの指定は不要です。
+
+- 処理中のリストではビヘイビアがアクティブな選択肢を選ばないため、<kbd>Enter</kbd> で前の応答の選択肢を選んでしまうことはありません。フォームにも届かず、<kbd>Enter</kbd> は待機し、リストは開いたままです。
+- 処理中でなくなると、通常の入力の後と同じく、応答の最初の選択肢がアクティブになります。
+- 利用者が矢印キーで移動した選択肢は、そのまま利用者が選んだものとして扱われます。利用者はそれを見ているので、<kbd>Enter</kbd> でその選択肢が選択されます。
+
+**スクリーンリーダーに伝わる内容。** 目で見る利用者にはリスト内の行が見えますが、フォーカスは入力欄にあるため、その行は読み上げられません。ルート要素の中、リストの後に、`role="status"` を持つ空の `combobox-status` を置きます。ビヘイビアは、リストが最後に変化してから 400ms 後に、開いているリストが選択肢の代わりに表示している内容、つまり待機中は `listbox-busy` の文言を、応答に選択肢がない場合は `listbox-empty` の文言をそこに書き込みます。すぐに届いた応答や、入力を続けている利用者のキー操作のたびに読み上げられることはありません。届いた選択肢は、アクティブな選択肢として読み上げられます。
+
+**ページのスクリプトが行うこと。** 次の 4 つで、例ではその `load` の中で行っています。
+
+1. 選択によるものではないすべての `input` で問い合わせるときに、リストに `aria-busy="true"` を設定します。
+2. リクエストに番号を付け、最新のリクエスト以外への応答はすべて破棄します。「Gra」の検索が「Grace」の検索より後に終わっても、その結果で上書きしてはいけません。遅れて届いた失敗も同じように破棄します。
+3. 選択肢を書き込んでから、`aria-busy` を取り除きます。同じ応答が繰り返されたときは、同じ選択肢を同じ id で書き込みます。こうすると、アクティブな選択肢が再び読み上げられません。
+4. リクエストが失敗したら、選択肢と `aria-busy` を取り除き、何が起きたかを「Could not load people.」のように `listbox-empty` に書き込んで、再度問い合わせる手段を示します。入力欄で <kbd>Enter</kbd> を押して到達できるよう、Retry は[リスト内のアクション](#actions)にします。もう一度入力しても、再度問い合わせます。
+
+React、Svelte、Vue では、リクエストの送信中にコンポーネントへ `busy` を渡し、`loading` に読み込み中の行の文言を渡します。属性、行、スピナー、ステータス領域はコンポーネントが書き出します。Retry は `action` に入れます。
+
+### リスト内のアクション \{#actions\}
+
+「No labels match」と表示されたとき、新しいラベルを入力した利用者はそれを作成したいと考えます。リクエストが失敗したときは、もう一度問い合わせたいと考えます。フォーカスは入力欄にあってそこから動かないため、`listbox-empty` の中のボタンにはキー操作が届きません。代わりに、アクションを選択肢として、`listbox-empty` の後に `listbox-option listbox-action` で書きます。描画は[リストボックス](/components/listbox#actions)が担い、ビヘイビアはそれをクリックする対象として扱い、値としては扱いません。
+
+<ComponentPreview name="create" height={336} title="リスト内のアクション" background="plain" bodyClass="content-start p-lg min-h(336)" behaviors html={`<div class="field max-w(320) mx-auto">
+  <label for="label">Label</label>
+  <div class="combobox" id="label-combobox">
+    <div class="input-group">
+      <input class="input-group-field" id="label" role="combobox" aria-expanded="false" aria-controls="label-list" aria-autocomplete="list" autocomplete="off" placeholder="Find or create a label">
+      <button type="button" class="combobox-toggle" tabindex="-1" aria-label="Show labels"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></button>
+    </div>
+    <div id="label-list" popover="manual" class="listbox" role="listbox" aria-label="Labels">
+      <div class="listbox-option" role="option" aria-checked="false">bug</div>
+      <div class="listbox-option" role="option" aria-checked="false">design</div>
+      <div class="listbox-option" role="option" aria-checked="false">documentation</div>
+      <div class="listbox-option" role="option" aria-checked="false">infrastructure</div>
+      <div class="listbox-empty">No labels match.</div>
+      <hr class="listbox-separator">
+      <div class="listbox-option listbox-action" role="option" id="label-create" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg><span id="label-create-name">Create label</span></div>
+    </div>
+    <p class="combobox-status" role="status"></p>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var root = document.getElementById('label-combobox')
+  var field = document.getElementById('label')
+  var list = document.getElementById('label-list')
+  var create = document.getElementById('label-create')
+  var name = document.getElementById('label-create-name')
+  var box = MasterUI.combobox(root)
+
+  function labels() {
+    return Array.prototype.map.call(list.querySelectorAll('.listbox-option:not(.listbox-action)'), function (option) { return option.textContent })
+  }
+
+  // The action offers the label the list does not hold yet, and goes once it does.
+  function offer() {
+    var text = box.query.trim()
+    create.hidden = !text || box.value !== null || labels().indexOf(text.toLowerCase()) > -1
+    name.textContent = 'Create “' + text + '”'
+  }
+
+  create.addEventListener('click', function () {
+    var option = document.createElement('div')
+    option.className = 'listbox-option'
+    option.setAttribute('role', 'option')
+    option.setAttribute('aria-checked', 'false')
+    option.textContent = box.query.trim().toLowerCase()
+    list.insertBefore(option, list.querySelector('.listbox-empty'))
+    // The new label is an option like any other: choose it, and close the list, as a choice does.
+    box.value = option.textContent
+    list.hidePopover()
+    offer()
+  })
+
+  root.addEventListener('input', offer)
+})
+</script>`} caption="edge のようにリストにないラベルを入力すると、Enter で到達できる選択肢は Create になります。des と入力すると、一致した項目の下に表示されます。" />
+
+- **Enter、矢印キー、押す操作で到達できる**　ほかに選択肢がないときはアクティブな選択肢になり、一致する項目があるときはその下の最後の選択肢になります。ビヘイビアはそれをクリックするだけで、ほかには何もしません。リストは開いたまま、何もチェックされず、入力欄のテキストも変わらず、`change` も発行されません。その `click` を受け取ります。
+- **表示と非表示はページが切り替える**　利用者の入力に合わせて、ページが `hidden` で表示を切り替え、文言を書き込みます。ビヘイビアの絞り込みはアクションに触れません。
+- **一致する項目ではない**　アクションがその下にあっても、`listbox-empty` は一致するものがないことを伝え続け、ステータス領域もそのことをスクリーンリーダーに伝えます。その後、アクションがアクティブな選択肢として読み上げられます。
+- **その後の処理はページが担う**　Create の後は、例のように新しい選択肢を書き込み、`value` をそれに設定し、`hidePopover()` でリストを閉じます。Retry の後は `aria-busy` を設定して再度問い合わせます。リストは応答を待って開いたままです。
+
+React、Svelte、Vue では、アクションは `action` で渡します（React ではレンダープロップ、Svelte ではスニペット、Vue ではスロット）。`div` に展開するクラスとロールが渡され、コンポーネントはそれを `empty` の後に書き出します。
 
 ## コントロールの選び方 \{#choosing-a-control\}
 
@@ -181,10 +368,12 @@ React、Svelte、Vue では、コンポーネントの `query` と `onQueryChang
 - フォーカスは入力欄に留まり、アクティブな選択肢は `aria-activedescendant` を通じて読み上げられます。
 - フィールドから矢印キーでリストを開けるため、開閉ボタンは `tabindex="-1"` で Tab キーの移動順序から外します。
 - ブラウザーの入力候補がリストに重ならないように、`autocomplete="off"` を設定します。
+- 選択肢をサーバーから取得する場合は、[読み込み中](#loading)のリストに `aria-busy="true"` を指定し、ルート要素に `combobox-status` を置きます。これで、待機中であることと応答が空であることが読み上げられます。
+- 空のリストから利用者が実行できる操作は、`listbox-empty` の中のボタンではなく、[`listbox-action` を持つ選択肢](#actions)にします。フォーカスは入力欄にとどまり、そこから届くのは選択肢だけです。
 
 ## React、Svelte、Vue \{#frameworks\}
 
-`combobox` コンポーネントは、選択肢のリストからこのマークアップを生成し、ビヘイビアを適用します。選択値の受け渡しにも対応します。`multiple` を指定すると値はリストになり、その値からチップを描画します。`group` を持つ選択肢は、その見出しの下に、`role="group"` を持ち `listbox-label` でラベル付けされた `listbox-group` 内に書き出されます。選択肢がすべて絞り込みで除外されたグループは、選択肢と一緒に非表示になります。値のほかにクエリも受け渡します。React では `query` と `onQueryChange`、Svelte ではバインド可能な `query` と `onQueryChange`、Vue では `v-model:query` を使います。クエリは読者の入力に合わせて、また選択時には値の後に外部へ通知されます。所有側が渡したクエリはフィールドに書き込まれ、選択肢を絞り込みます。`npx master-ui add combobox` でプロジェクトにコピーできます。コンポーネントの構成と使い方は [React、Svelte、Vue](/guide/frameworks) を参照してください。
+`combobox` コンポーネントは、選択肢のリストからこのマークアップを生成し、ビヘイビアを適用します。選択値の受け渡しにも対応します。`multiple` を指定すると値はリストになり、その値からチップを描画します。`group` を持つ選択肢は、その見出しの下に、`role="group"` を持ち `listbox-label` でラベル付けされた `listbox-group` 内に書き出されます。選択肢がすべて絞り込みで除外されたグループは、選択肢と一緒に非表示になります。値のほかにクエリーも受け渡します。React では `query` と `onQueryChange`、Svelte ではバインド可能な `query` と `onQueryChange`、Vue では `v-model:query` を使います。クエリーは利用者の入力に合わせて、また選択時には値の後に外部へ通知されます。所有側が渡したクエリーはフィールドに書き込まれ、選択肢を絞り込みます。`npx master-ui add combobox` でプロジェクトにコピーできます。コンポーネントの構成と使い方は [React、Svelte、Vue](/guide/frameworks) を参照してください。
 
 <FrameworkSource name="combobox" />
 
@@ -194,11 +383,9 @@ React、Svelte、Vue では、コンポーネントの `query` と `onQueryChang
 
 [`input-group`](/components/input#input-group)、`input-group-field`、および `popover` 属性を持つ [`listbox`](/components/listbox) と組み合わせて使います。
 
-## 関連コンポーネント \{#related\}
+## 関連項目 \{#related\}
 
-コンボボックスは、以下のコンポーネントを組み合わせて構成します。それぞれが固有のクラスと状態を持ちます。
-
-<ComponentLinks slugs={['input', 'listbox', 'tags', 'select']} />
+<ComponentLinks slugs={['listbox', 'select', 'tags', 'command', 'cascader']} />
 
 ## ソース \{#source\}
 

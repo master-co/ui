@@ -29,8 +29,21 @@ interface Shared extends Omit<ComponentProps<'input'>, 'value' | 'defaultValue' 
   listLabel: string
   /** The name of the button that opens the list. */
   toggleLabel: string
-  /** What the list says when no option matches. */
+  /** What the list says when no option matches: words. What can be done about it goes in `action`. */
   empty?: ReactNode
+  /**
+   * An action of the list, written after `empty`: "Create “atlas-edge”", "Retry". It is an option the keys
+   * land on, so spread the attributes it is given on a `div` and listen for its click; Enter in the field
+   * clicks it. It is never filtered out or chosen: leave it out of the render when it does not apply.
+   */
+  action?: (attributes: { className: 'listbox-option listbox-action', role: 'option' }) => ReactNode
+  /**
+   * True while the options are on their way from a server: the list says `aria-busy`, shows `loading` where
+   * it would say it is empty, and Enter waits for the answer instead of choosing an option of an older one.
+   */
+  busy?: boolean
+  /** What the list says while it is busy and has no option to show, such as "Searching people…". */
+  loading?: ReactNode
 }
 
 interface One extends Shared {
@@ -62,7 +75,7 @@ export type ComboboxProps = One | Several
  * chips in the field, which React writes from the value.
  */
 export function Combobox(props: ComboboxProps) {
-  const { options, value, defaultValue, onValueChange, query, onQueryChange, filter = true, listLabel, toggleLabel, empty, className, multiple, ...rest } = props
+  const { options, value, defaultValue, onValueChange, query, onQueryChange, filter = true, listLabel, toggleLabel, empty, action, busy, loading, className, multiple, ...rest } = props
   const { name, removeLabel = (label: string) => `Remove ${label}`, ...field } = rest as Omit<Several, keyof Shared | 'multiple' | 'value' | 'defaultValue' | 'onValueChange'> & ComponentProps<'input'>
   const id = useId()
   const handle = useRef<ReturnType<typeof combobox> | null>(null)
@@ -113,9 +126,9 @@ export function Combobox(props: ComboboxProps) {
           </span>
         ))}
         <input className="input-group-field" role="combobox" aria-expanded="false" aria-controls={`${id}list`} aria-autocomplete="list" autoComplete="off" defaultValue={(multiple ? undefined : options.find(option => option.value === first)?.label) ?? firstQuery} {...field} />
-        <button type="button" className="combobox-toggle" tabIndex={-1} aria-label={toggleLabel}><svg className="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)" /></svg></button>
+        <button type="button" className="combobox-toggle" tabIndex={-1} aria-label={toggleLabel}><svg className="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)" /></svg>{loading !== undefined && <span className="spinner" aria-hidden="true" />}</button>
       </div>
-      <div id={`${id}list`} popover="manual" className="listbox" role="listbox" aria-label={listLabel} aria-multiselectable={multiple || undefined}>
+      <div id={`${id}list`} popover="manual" className="listbox" role="listbox" aria-label={listLabel} aria-multiselectable={multiple || undefined} aria-busy={busy || undefined}>
         {groups.map((group, index) => {
           const rows = options.filter(option => option.group === group).map(option => (
             <div className="listbox-option" role="option" key={option.value} data-value={option.value} aria-checked={chosen(option)} aria-disabled={option.disabled || undefined}>
@@ -133,8 +146,12 @@ export function Combobox(props: ComboboxProps) {
                 </div>
               )
         })}
+        {loading !== undefined && <div className="listbox-busy">{loading}</div>}
         {empty !== undefined && <div className="listbox-empty">{empty}</div>}
+        {action?.({ className: 'listbox-option listbox-action', role: 'option' })}
       </div>
+      {/* The behavior writes what the list shows in place of options; React gives it no children to write over. */}
+      {(loading !== undefined || empty !== undefined) && <p className="combobox-status" role="status" />}
     </div>
   )
 }

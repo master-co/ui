@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import type { Snippet } from 'svelte'
   import type { HTMLInputAttributes } from 'svelte/elements'
 
   export interface ComboboxOption {
@@ -39,8 +40,21 @@
     listLabel: string
     /** The name of the button that opens the list. */
     toggleLabel: string
-    /** What the list says when no option matches. */
+    /** What the list says when no option matches: words. What can be done about it goes in `action`. */
     empty?: string
+    /**
+     * An action of the list, written after `empty`: "Create “atlas-edge”", "Retry". It is an option the keys
+     * land on, so spread the attributes it is given on a `div` and listen for its click; Enter in the field
+     * clicks it. It is never filtered out or chosen: render nothing when it does not apply.
+     */
+    action?: Snippet<[{ class: 'listbox-option listbox-action', role: 'option' }]>
+    /**
+     * True while the options are on their way from a server: the list says `aria-busy`, shows `loading` where
+     * it would say it is empty, and Enter waits for the answer instead of choosing an option of an older one.
+     */
+    busy?: boolean
+    /** What the list says while it is busy and has no option to show, such as "Searching people…". */
+    loading?: string
   }
 </script>
 
@@ -49,7 +63,7 @@
   import { combobox } from '@master/ui/behaviors/combobox.js'
   import { behavior } from './behavior.svelte.js'
 
-  let { options, value = $bindable(), onValueChange, query = $bindable(), onQueryChange, multiple, name, removeLabel = (label: string) => `Remove ${label}`, filter = true, listLabel, toggleLabel, empty, class: className, ...field }: ComboboxProps = $props()
+  let { options, value = $bindable(), onValueChange, query = $bindable(), onQueryChange, multiple, name, removeLabel = (label: string) => `Remove ${label}`, filter = true, listLabel, toggleLabel, empty, action, busy, loading, class: className, ...field }: ComboboxProps = $props()
   const id = $props.id()
   const first = untrack(() => value)
   const several = untrack(() => multiple)
@@ -114,9 +128,9 @@
       </span>
     {/each}
     <input class="input-group-field" role="combobox" aria-expanded="false" aria-controls="{id}list" aria-autocomplete="list" autocomplete="off" value={text} {...field} />
-    <button type="button" class="combobox-toggle" tabindex={-1} aria-label={toggleLabel}><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)" /></svg></button>
+    <button type="button" class="combobox-toggle" tabindex={-1} aria-label={toggleLabel}><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)" /></svg>{#if loading !== undefined}<span class="spinner" aria-hidden="true"></span>{/if}</button>
   </div>
-  <div id="{id}list" popover="manual" class="listbox" role="listbox" aria-label={listLabel} aria-multiselectable={several || undefined}>
+  <div id="{id}list" popover="manual" class="listbox" role="listbox" aria-label={listLabel} aria-multiselectable={several || undefined} aria-busy={busy || undefined}>
     {#each groups as group, index (group)}
       {#if group === undefined}
         {#each options.filter(option => option.group === undefined) as option (option.value)}{@render row(option)}{/each}
@@ -127,6 +141,10 @@
         </div>
       {/if}
     {/each}
+    {#if loading !== undefined}<div class="listbox-busy">{loading}</div>{/if}
     {#if empty !== undefined}<div class="listbox-empty">{empty}</div>{/if}
+    {@render action?.({ class: 'listbox-option listbox-action', role: 'option' })}
   </div>
+  <!-- The behavior writes what the list shows in place of options. -->
+  {#if loading !== undefined || empty !== undefined}<p class="combobox-status" role="status"></p>{/if}
 </div>

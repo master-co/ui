@@ -28,6 +28,7 @@ import Copy from '../../../frameworks/svelte/Copy.svelte'
 import CropperExample from './CropperExample.svelte'
 import ContextMenuExample from './ContextMenuExample.svelte'
 import DialogExample from './DialogExample.svelte'
+import ComboboxActionExample from './ComboboxActionExample.svelte'
 import ListboxActionExample from './ListboxActionExample.svelte'
 import DialogSheetExample from './DialogSheetExample.svelte'
 import FieldExample from './FieldExample.svelte'
@@ -55,6 +56,7 @@ export const fixtures = {
   'color-picker': ColorPicker,
   'color-picker-popover': ColorPickerPopoverExample,
   'combobox': Combobox,
+  'combobox-action': ComboboxActionExample,
   'command': Command,
   'compare': CompareExample,
   'copy': Copy,
