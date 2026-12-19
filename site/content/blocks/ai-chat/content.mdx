@@ -1,0 +1,326 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+An AI conversation block is one conversation with an assistant: the reader's prompts, the assistant's answers and a [composer](/components/composer) for the next prompt. An answer is prose on the page, not a bubble: paragraphs with [citations](/components/citation), code that can be copied, lists. Before its first word a [trace](/components/trace) says what the assistant is doing, and folds into one line once the answer starts.
+
+<PagePreview name="default" title="AI conversation" example="ai-chat" caption="Ask a follow-up and press Enter, or write the answer again to see it arrive. Stop takes the place of Send while it does. New chat shows the first screen, where one suggestion fails the first time." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width: in a wide page, a sidebar's worth of room or a dialog.
+
+## What is in it \{#anatomy\}
+
+- **The conversation scrolls with the page, and the composer stays at its foot.** The block is a column that takes the height it is given, `grow(1)`: the previews put it in a body that is a [page](/pages/page), and in an [app shell](/pages/app-shell) it is the main region that gives it. The composer stands in a [sticky foot](/components/sticky-foot) painted `bg-surface-base`, so the conversation passes under it, and the title stays in a [navbar](/components/navbar) at the top.
+- **One reading column**, `max-w(752) mx-auto`, for the turns and the composer alike. An answer wider than that is hard to read however wide the window is.
+- **The reader's turn is a [message](/components/message); the assistant's is not.** A prompt is a few words in a sent bubble at the end of the row. An answer is long, and holds code and lists that a bubble would cramp, so it is set straight on the page. Each turn starts with a visually hidden "You:" or "Assistant:", since nothing else says whose it is without the drawing.
+- **The work comes before the answer.** A trace of one step holds the steps the assistant took, "Searched the docs", "Read 3 pages", each with what it found. While it runs it is open, its step carries `aria-busy="true"` and its words a [shimmer](/components/shimmer); once the answer starts it closes to one line with the time it took, and opens again for a reader who wants to check.
+- **A citation opens its source.** Each mark is a button with a [popover](/components/popover) written right after it: the page's title as a link and where it is from. The same sources are listed under the answer as numbered [badges](/components/badge#compound) that are links, for a reader who wants all of them at once, and for one who cannot hold a popover open.
+- **Code is a [code panel](/components/code#panel)**: a header that names the file, a [copy](/components/copy) button that copies that block only, and a `<pre>` that scrolls inside itself, so a long line never widens the conversation.
+- **The actions under an answer are quiet.** Copy the answer, write it again, and whether it was a good one: two toggle buttons with `aria-pressed`, of which one can be on. They are not a [vote](/components/vote), which is a score everybody sees; this is a word to the product, and nobody else reads it.
+- **The composer takes a file, a model and a prompt.** The model is a small [select](/components/select) in the toolbar. Send is disabled until there is something to send, and while an answer is being written a Stop button stands where Send was.
+- **The assistant can be wrong, and the block says so** in one line under the composer, where it is read before a prompt is sent and not in a dialog nobody reads.
+
+## The first screen \{#first\}
+
+Before the first prompt there is no log to show. The room holds a greeting that says what the assistant answers from, and three prompts it can be asked, each a button that sends its own words: a [card](/components/card#interactive) that is the button itself. They stand in one row in a wide column and stack in a narrow one. The composer is where it will stay.
+
+<PagePreview name="first" title="The first screen" bodyClass="p(0) page bg-surface-base fg-text-body text-sm" height={560} tabletHeight={560} phoneHeight={700} html={`<section class="container-inline flex flex-col grow(1)" aria-labelledby="ai-chat-first-title">
+  <header class="navbar">
+    <h2 class="heading heading-sm" id="ai-chat-first-title">Assistant</h2>
+    <div class="navbar-end">
+      <button type="button" class="btn btn-sm"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 2.5L12.5 2.5A1 1 0 0 1 13.5 3.5L13.5 10A1 1 0 0 1 12.5 11L7.777 11A1 1 0 0 0 7.2625 11.1425L4.0145 13.0913A1 1 0 0 1 2.5 12.2338L2.5 3.5A1 1 0 0 1 3.5 2.5Z"/><path d="M6.3333 6.6667L9.6667 6.6667"/><path d="M8 5L8 8.3333"/></svg>New chat</button>
+    </div>
+  </header>
+
+  <div class="flex flex-col grow(1) w-full max-w(752) mx-auto px-md">
+    <div class="grow(1) content-center">
+      <div class="flex flex-col gap-lg py-xl">
+        <div class="flex flex-col gap-xs">
+          <h3 class="heading heading-xl">Good morning, Yi-ching</h3>
+          <p class="lead lead-sm">Ask about a deployment, a domain or a build. I answer from the Atlas documentation and from Atlas Labs’ own projects.</p>
+        </div>
+        <div class="grid grid-cols(3)@container(--2xl) gap-sm" role="group" aria-label="Suggestions">
+          <button type="button" class="card card-interactive">
+            <span class="card-body flex gap-sm text-left">
+              <svg class="icon fg-text-muted" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.3Q2 3 2.3 2.925C4 2.3333 6.3333 2.6667 8 4C9.6667 2.6667 12 2.3333 13.7 2.925Q14 3 14 3.3V12.3667Q14 12.6667 13.7 12.5917C12 12 9.6667 12.3333 8 13.6667C6.3333 12.3333 4 12 2.3 12.5917Q2 12.6667 2 12.3667Z"/><path d="M8.5 13.3085C8.3279 13.4187 8.1608 13.538 8 13.6667C7.8392 13.538 7.6721 13.4187 7.5 13.3085L7.5016 3.9606A0.4984 0.4984 0 0 1 7.5964 3.7049C7.7346 3.7971 7.8694 3.8955 8 4C8.1306 3.8955 8.2654 3.7971 8.4036 3.7049A0.4992 0.4992 0 0 1 8.5 4V13.3085Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>
+              <span>How long does Atlas keep a preview deployment, and can I change that?</span>
+            </span>
+          </button>
+          <button type="button" class="card card-interactive">
+            <span class="card-body flex gap-sm text-left">
+              <svg class="icon fg-text-muted" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1"/><path d="M4.5 6L6.3586 7.8586A0.2 0.2 0 0 1 6.3586 8.1414L4.5 10"/><path d="M9 10L11.5 10"/></svg>
+              <span>Why did the last build of Ember fail?</span>
+            </span>
+          </button>
+          <button type="button" class="card card-interactive">
+            <span class="card-body flex gap-sm text-left">
+              <svg class="icon fg-text-muted" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8.7707 2.0497A6.0005 6.0005 0 0 0 7.2293 2.0497Q6.1162 3.1938 5.4813 4.6077Q4.8542 6.0044 4.7648 7.5H2.0209A5.9913 5.9913 0 0 0 2.0209 8.5H4.7648Q4.8542 9.9956 5.4813 11.3923Q6.1162 12.8062 7.2293 13.9503A6.0005 6.0005 0 0 0 8.7707 13.9503Q9.8838 12.8062 10.5187 11.3923Q11.1458 9.9956 11.2352 8.5H13.9791A5.9913 5.9913 0 0 0 13.9791 7.5H11.2352Q11.1458 6.0044 10.5187 4.6077Q9.8838 3.1938 8.7707 2.0497ZM9.6064 5.0173Q10.1455 6.2181 10.2331 7.5H5.7669Q5.8545 6.2181 6.3936 5.0173Q6.971 3.7314 8 2.6921Q9.029 3.7314 9.6064 5.0173ZM6.3936 10.9827Q5.8545 9.7819 5.7669 8.5H10.2331Q10.1455 9.7819 9.6064 10.9827Q9.029 12.2686 8 13.3079Q6.971 12.2686 6.3936 10.9827Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>
+              <span>How do I move a domain to Atlas without downtime?</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sticky-foot mt-auto pt-xs pb-sm bg-surface-base">
+      <form class="composer">
+        <textarea class="composer-field" name="prompt" aria-label="Message to the assistant" placeholder="Ask about Atlas"></textarea>
+        <div class="composer-toolbar">
+          <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Attach a file"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.3333 5.3333V10A4 4 0 0 1 3.3333 10V4.6667A2.6667 2.6667 0 0 1 8.6667 4.6667V10A1.3333 1.3333 0 0 1 6 10V5.3333" transform="rotate(45 8 8)"/></svg></button>
+          <select class="select select-sm" name="model" aria-label="Model">
+            <option class="select-option" value="atlas-2" selected>Atlas 2</option>
+            <option class="select-option" value="atlas-2-fast">Atlas 2 Fast</option>
+          </select>
+          <div class="composer-end">
+            <span class="composer-hint hidden@container(--max-md)">Enter to send</span>
+            <button class="btn btn-primary btn-square btn-sm" aria-label="Send" disabled><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(-90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(-90 8 8)"/></svg></button>
+          </div>
+        </div>
+      </form>
+      <p class="m(0) mt-xs text-xs text-center fg-text-muted">The assistant can be wrong. Check its sources.</p>
+    </div>
+  </div>
+</section>`} />
+
+## While it answers \{#answering\}
+
+Two things happen before an answer is whole. First the assistant works: the trace is open, the step it is on shimmers, and the steps it has finished stand under it. The turn carries `aria-busy="true"`.
+
+<PagePreview name="working" title="Before the first word" bodyClass="p(0) page bg-surface-base fg-text-body text-sm" height={400} tabletHeight={400} phoneHeight={440} html={`<section class="container-inline flex flex-col grow(1)" aria-labelledby="ai-chat-working-title">
+  <header class="navbar">
+    <h2 class="heading heading-sm" id="ai-chat-working-title">Assistant</h2>
+    <div class="navbar-end">
+      <button type="button" class="btn btn-sm"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 2.5L12.5 2.5A1 1 0 0 1 13.5 3.5L13.5 10A1 1 0 0 1 12.5 11L7.777 11A1 1 0 0 0 7.2625 11.1425L4.0145 13.0913A1 1 0 0 1 2.5 12.2338L2.5 3.5A1 1 0 0 1 3.5 2.5Z"/><path d="M6.3333 6.6667L9.6667 6.6667"/><path d="M8 5L8 8.3333"/></svg>New chat</button>
+    </div>
+  </header>
+
+  <div class="flex flex-col grow(1) w-full max-w(752) mx-auto px-md">
+    <div role="log" aria-label="Conversation with the assistant">
+      <ol class="flex flex-col m(0) p(0) pt-xs scroll-mb(176)_*">
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>How long does Atlas keep a preview deployment, and can I change that?</div>
+        </li>
+        <li class="flex flex-col gap-sm mt-md mb-xl" aria-busy="true">
+          <div class="trace" inert>
+            <details class="trace-step" aria-busy="true" open>
+              <summary class="trace-summary"><span class="trace-marker"></span><span class="shimmer">Reading 3 pages</span><span class="trace-meta"></span><svg class="icon trace-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+              <div class="trace-detail">
+                <div class="trace">
+                  <div class="trace-step">
+                    <p class="trace-summary"><span class="trace-marker"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.182 10.182L14 14"/></svg></span><span>Searched the docs for “preview retention”</span><span class="trace-meta">8 results</span></p>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
+        </li>
+      </ol>
+    </div>
+
+    <div class="sticky-foot mt-auto pt-xs pb-sm bg-surface-base">
+      <form class="composer">
+        <textarea class="composer-field" name="prompt" aria-label="Message to the assistant" placeholder="Ask about Atlas"></textarea>
+        <div class="composer-toolbar">
+          <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Attach a file"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.3333 5.3333V10A4 4 0 0 1 3.3333 10V4.6667A2.6667 2.6667 0 0 1 8.6667 4.6667V10A1.3333 1.3333 0 0 1 6 10V5.3333" transform="rotate(45 8 8)"/></svg></button>
+          <select class="select select-sm" name="model" aria-label="Model">
+            <option class="select-option" value="atlas-2" selected>Atlas 2</option>
+            <option class="select-option" value="atlas-2-fast">Atlas 2 Fast</option>
+          </select>
+          <div class="composer-end">
+            <span class="composer-hint hidden@container(--max-md)">Esc to stop</span>
+            <button type="button" class="btn btn-primary btn-square btn-sm" aria-label="Stop the answer"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1"/></svg></button>
+          </div>
+        </div>
+      </form>
+      <p class="m(0) mt-xs text-xs text-center fg-text-muted">The assistant can be wrong. Check its sources.</p>
+    </div>
+  </div>
+</section>`} />
+
+Then it writes. The trace has closed, and the words arrive behind a [caret](/components/caret), which leaves with the last one. The paragraph being written is `inert` until it is whole: [Accessibility](#accessibility) says why. Stop stands where Send was the whole time, the hint beside it says that Esc does the same, and the field stays open, so the next prompt can be written while this answer arrives.
+
+<PagePreview name="writing" title="While the words arrive" bodyClass="p(0) page bg-surface-base fg-text-body text-sm" height={460} tabletHeight={460} phoneHeight={540} html={`<section class="container-inline flex flex-col grow(1)" aria-labelledby="ai-chat-writing-title">
+  <header class="navbar">
+    <h2 class="heading heading-sm" id="ai-chat-writing-title">Assistant</h2>
+    <div class="navbar-end">
+      <button type="button" class="btn btn-sm"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 2.5L12.5 2.5A1 1 0 0 1 13.5 3.5L13.5 10A1 1 0 0 1 12.5 11L7.777 11A1 1 0 0 0 7.2625 11.1425L4.0145 13.0913A1 1 0 0 1 2.5 12.2338L2.5 3.5A1 1 0 0 1 3.5 2.5Z"/><path d="M6.3333 6.6667L9.6667 6.6667"/><path d="M8 5L8 8.3333"/></svg>New chat</button>
+    </div>
+  </header>
+
+  <div class="flex flex-col grow(1) w-full max-w(752) mx-auto px-md">
+    <div role="log" aria-label="Conversation with the assistant">
+      <ol class="flex flex-col m(0) p(0) pt-xs scroll-mb(176)_*">
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>How long does Atlas keep a preview deployment, and can I change that?</div>
+        </li>
+        <li class="flex flex-col gap-sm mt-md mb-xl" aria-busy="true">
+          <div class="trace">
+            <details class="trace-step">
+              <summary class="trace-summary"><span class="trace-marker"></span><span><span class="sr-only">Assistant: </span>Searched the docs and read 3 pages</span><span class="trace-meta">6s</span><svg class="icon trace-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+              <div class="trace-detail">
+                <div class="trace">
+                  <div class="trace-step">
+                    <p class="trace-summary"><span class="trace-marker"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.182 10.182L14 14"/></svg></span><span>Searched the docs for “preview retention”</span><span class="trace-meta">8 results</span></p>
+                  </div>
+                  <div class="trace-step">
+                    <p class="trace-summary"><span class="trace-marker"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 7.75L8.5 7.75"/><path d="M6 10.75L10 10.75"/></svg></span><span>Read Retention, the atlas.json reference and Plans and limits</span><span class="trace-meta">3 pages</span></p>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
+          <div class="flex flex-col gap-sm leading-md">
+            <p class="m(0)">A preview deployment is removed 30 days after its branch is merged or deleted. Until then it keeps its own address, so a link in an old pull request still opens. A production deployment is never removed for you: it stays until someone on the team deletes it.<button type="button" class="citation" popovertarget="ai-chat-writing-source-1" aria-label="Source 1: Retention">1</button><span class="popover" id="ai-chat-writing-source-1" popover><span class="flex flex-col gap-3xs"><a class="link" href="#">Retention</a><span class="text-xs fg-text-muted">Atlas documentation · Deployments</span></span></span></p>
+            <p class="m(0)" inert>You can change the 30 days for one project. Set <code class="code">retention.preview</code> in its <span class="caret" aria-hidden="true"></span></p>
+          </div>
+        </li>
+      </ol>
+    </div>
+
+    <div class="sticky-foot mt-auto pt-xs pb-sm bg-surface-base">
+      <form class="composer">
+        <textarea class="composer-field" name="prompt" aria-label="Message to the assistant" placeholder="Ask about Atlas">And for production?</textarea>
+        <div class="composer-toolbar">
+          <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Attach a file"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.3333 5.3333V10A4 4 0 0 1 3.3333 10V4.6667A2.6667 2.6667 0 0 1 8.6667 4.6667V10A1.3333 1.3333 0 0 1 6 10V5.3333" transform="rotate(45 8 8)"/></svg></button>
+          <select class="select select-sm" name="model" aria-label="Model">
+            <option class="select-option" value="atlas-2" selected>Atlas 2</option>
+            <option class="select-option" value="atlas-2-fast">Atlas 2 Fast</option>
+          </select>
+          <div class="composer-end">
+            <span class="composer-hint hidden@container(--max-md)">Esc to stop</span>
+            <button type="button" class="btn btn-primary btn-square btn-sm" aria-label="Stop the answer"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1"/></svg></button>
+          </div>
+        </div>
+      </form>
+      <p class="m(0) mt-xs text-xs text-center fg-text-muted">The assistant can be wrong. Check its sources.</p>
+    </div>
+  </div>
+</section>`} />
+
+## Stopped, and failed \{#ended\}
+
+An answer the reader stopped keeps what was written, and says in a line of its own that it is not the whole answer: half an instruction that reads as complete is worse than none. It can only be written again; nothing is offered to copy or to rate. An answer that could not be made is an [alert](/components/alert) where the answer would be, which says what failed, that nothing was changed and how to try again. Its trace stays, with the step that failed marked `trace-failed`.
+
+<PagePreview name="ended" title="Stopped, and failed" bodyClass="p(0) page bg-surface-base fg-text-body text-sm" height={736} tabletHeight={736} phoneHeight={840} html={`<section class="container-inline flex flex-col grow(1)" aria-labelledby="ai-chat-ended-title">
+  <header class="navbar">
+    <h2 class="heading heading-sm" id="ai-chat-ended-title">Assistant</h2>
+    <div class="navbar-end">
+      <button type="button" class="btn btn-sm"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 2.5L12.5 2.5A1 1 0 0 1 13.5 3.5L13.5 10A1 1 0 0 1 12.5 11L7.777 11A1 1 0 0 0 7.2625 11.1425L4.0145 13.0913A1 1 0 0 1 2.5 12.2338L2.5 3.5A1 1 0 0 1 3.5 2.5Z"/><path d="M6.3333 6.6667L9.6667 6.6667"/><path d="M8 5L8 8.3333"/></svg>New chat</button>
+    </div>
+  </header>
+
+  <div class="flex flex-col grow(1) w-full max-w(752) mx-auto px-md">
+    <div role="log" aria-label="Conversation with the assistant">
+      <ol class="flex flex-col m(0) p(0) pt-xs scroll-mb(176)_*">
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>How long does Atlas keep a preview deployment, and can I change that?</div>
+        </li>
+        <li class="flex flex-col gap-sm mt-md mb-xl">
+          <div class="trace">
+            <details class="trace-step">
+              <summary class="trace-summary"><span class="trace-marker"></span><span><span class="sr-only">Assistant: </span>Searched the docs and read 3 pages</span><span class="trace-meta">6s</span><svg class="icon trace-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+              <div class="trace-detail">
+                <div class="trace">
+                  <div class="trace-step">
+                    <p class="trace-summary"><span class="trace-marker"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.182 10.182L14 14"/></svg></span><span>Searched the docs for “preview retention”</span><span class="trace-meta">8 results</span></p>
+                  </div>
+                  <div class="trace-step">
+                    <p class="trace-summary"><span class="trace-marker"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 7.75L8.5 7.75"/><path d="M6 10.75L10 10.75"/></svg></span><span>Read Retention, the atlas.json reference and Plans and limits</span><span class="trace-meta">3 pages</span></p>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
+          <div class="flex flex-col gap-sm leading-md">
+            <p class="m(0)">A preview deployment is removed 30 days after its branch is merged or deleted. Until then it keeps its own address, so a link in an old pull request still opens. A production deployment is never removed for you: it stays until someone on the team deletes it.<button type="button" class="citation" popovertarget="ai-chat-ended-source-1" aria-label="Source 1: Retention">1</button><span class="popover" id="ai-chat-ended-source-1" popover><span class="flex flex-col gap-3xs"><a class="link" href="#">Retention</a><span class="text-xs fg-text-muted">Atlas documentation · Deployments</span></span></span></p>
+            <p class="m(0)">You can change the 30 days for one project. Set</p>
+          </div>
+          <p class="m(0) text-xs fg-text-muted">You stopped this answer. What is written above is not the whole of it.</p>
+          <div class="flex items-center gap-3xs ml(-8)" role="group" aria-label="This answer">
+            <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Write the answer again"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.1767 6.5674A5.9666 5.9666 0 0 1 12.3585 3.6514L13.7126 5.0075A0.5 0.5 0 0 1 13.8253 5.2444A0.7044 0.7044 0 0 1 13.2444 5.8253A0.5008 0.5008 0 0 1 12.9797 5.6869L11.6364 4.3432Q10.6813 3.3314 9.3396 2.9629Q7.9979 2.5945 6.66 2.9768Q5.3222 3.359 4.3776 4.3807Q3.4331 5.4023 3.1567 6.766A0.5 0.5 0 0 1 2.1667 6.6649A0.4988 0.4988 0 0 1 2.1767 6.5674Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M13.3333 2.3333L13.3333 5.1333A0.2 0.2 0 0 1 13.1333 5.3333L10.3333 5.3333"/><path d="M2.1747 10.7556A0.5008 0.5008 0 0 0 2.3131 11.0203L3.6415 12.3486A5.9659 5.9659 0 0 0 13.8276 9.4084A0.5 0.5 0 0 0 12.8631 9.1632L12.8433 9.234Q12.5669 10.5977 11.6224 11.6193Q10.6778 12.641 9.34 13.0232Q8.0021 13.4055 6.6604 13.0371Q5.3187 12.6686 4.3636 11.6568L2.9925 10.2874A0.5 0.5 0 0 0 2.7556 10.1747A0.7044 0.7044 0 0 0 2.1747 10.7556Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.6667 13.6667L2.6667 10.8667A0.2 0.2 0 0 1 2.8667 10.6667L5.6667 10.6667"/></svg></button>
+          </div>
+        </li>
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>Why did the last build of Ember fail?</div>
+        </li>
+        <li class="flex flex-col gap-sm mt-md mb-xl">
+          <div class="trace">
+            <details class="trace-step trace-failed">
+              <summary class="trace-summary"><span class="trace-marker"></span><span><span class="sr-only">Assistant: </span>Could not read the build log</span><span class="trace-meta"></span><svg class="icon trace-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+              <div class="trace-detail">
+                <div class="trace">
+                  <div class="trace-step">
+                    <p class="trace-summary"><span class="trace-marker"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.182 10.182L14 14"/></svg></span><span>Found the last deployment of Ember</span><span class="trace-meta">dpl_41c7e9</span></p>
+                  </div>
+                  <div class="trace-step trace-failed">
+                    <p class="trace-summary"><span class="trace-marker"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 7.75L8.5 7.75"/><path d="M6 10.75L10 10.75"/></svg></span><span>Could not read the build log</span><span class="trace-meta">No answer in 10s</span></p>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
+          <div class="alert alert-danger">
+            <svg class="icon alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6" transform="rotate(180 8 8)"/><circle cx="8" cy="5" r="0.5" fill="currentColor" stroke="none" transform="rotate(180 8 8)"/><path d="M8 8L8 11" transform="rotate(180 8 8)"/></svg>
+            <div class="alert-body">
+              <p class="alert-title">The build log could not be read</p>
+              <p class="alert-description">The build service did not answer within 10 seconds, so there is no answer yet. Nothing was changed.</p>
+            </div>
+            <button type="button" class="btn btn-xs">Try again</button>
+          </div>
+        </li>
+      </ol>
+    </div>
+
+    <div class="sticky-foot mt-auto pt-xs pb-sm bg-surface-base">
+      <form class="composer">
+        <textarea class="composer-field" name="prompt" aria-label="Message to the assistant" placeholder="Ask about Atlas"></textarea>
+        <div class="composer-toolbar">
+          <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Attach a file"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.3333 5.3333V10A4 4 0 0 1 3.3333 10V4.6667A2.6667 2.6667 0 0 1 8.6667 4.6667V10A1.3333 1.3333 0 0 1 6 10V5.3333" transform="rotate(45 8 8)"/></svg></button>
+          <select class="select select-sm" name="model" aria-label="Model">
+            <option class="select-option" value="atlas-2" selected>Atlas 2</option>
+            <option class="select-option" value="atlas-2-fast">Atlas 2 Fast</option>
+          </select>
+          <div class="composer-end">
+            <span class="composer-hint hidden@container(--max-md)">Enter to send</span>
+            <button class="btn btn-primary btn-square btn-sm" aria-label="Send" disabled><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(-90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(-90 8 8)"/></svg></button>
+          </div>
+        </div>
+      </form>
+      <p class="m(0) mt-xs text-xs text-center fg-text-muted">The assistant can be wrong. Check its sources.</p>
+    </div>
+  </div>
+</section>`} />
+
+## What needs a script \{#script\}
+
+`main.js` writes the answers. It reads the parts of a turn from `<template>` elements in the markup, so every class is written where it can be read, and sets what the reader wrote as text, never as markup. A timer stands in for the model's stream: where the example waits, an application reads the next chunk. Around that it does what any conversation needs:
+
+- **It holds each block back until it is whole.** The paragraph, the code or the list item being written is `inert`; when its last word is in, the script takes it out and puts it back without the attribute.
+- **It follows the end of the conversation** while the reader is there, and stops following once they scroll away to read; coming back to the end follows again.
+- **It turns Send into Stop** and back, stops on Esc in the field, and leaves a stopped answer where it stood.
+- **It sends on Enter**, keeps Shift+Enter for a new line, and leaves Enter to an input method while it composes.
+- **It keeps the focus where the reader is.** A prompt sent from the composer leaves the focus in the field. A suggestion, or the button that writes an answer again, leaves the page when it is pressed, so the focus goes to Stop, and to the new answer's own button when it ends.
+- **It gives each copy button the [copy](/components/copy) behavior**, the answer's own with the answer as plain text, without the citation marks.
+
+Which model answers, what it may read, and the answers themselves are the application's, as is keeping a conversation: New chat here only empties the page.
+
+## Accessibility \{#accessibility\}
+
+- The conversation is in an element with `role="log"` and a name. A log is a polite live region: what is added to it is announced without moving the focus, and what was already there is not read again.
+- **An answer is announced a block at a time, each once.** Text added a word at a time to a live region is announced a word at a time, or all over again from the start. So the block being written is `inert`, which keeps it out of the accessibility tree while it grows, and it joins the log whole: taken out and put back, it is one addition. A paragraph, a block of code and a list item are each heard once, as they are finished, and the line the trace folds into is the first of them.
+- A line with `role="status"` outside the log, which nobody sees, says "The assistant is answering." when a prompt is sent and "The answer is complete." or "The answer was stopped." at the end, so the silence before the first paragraph and after the last one is not a question.
+- **Stop can always be reached.** It is a button of its own, named "Stop the answer", the next stop after the field in the tab order, and Esc in the field does the same. The field is never disabled, so the focus is never thrown out of the composer.
+- A failed answer is not `role="alert"`: it arrives in the log, which announces it once, politely, in its place in the conversation.
+- A citation's name is its number and its source, "Source 1: Retention", not the digit alone. The sources under the answer are a group named "Sources", and the actions a group named "This answer".
+- Good and bad are toggle buttons whose state is `aria-pressed`; the buttons that are an icon each have a name. Copying says "Copied" in the button's own [status](/components/copy#accessibility).
+- The `<pre>` of a code panel is in the tab order, so it can be scrolled with the keys.
+- The list of turns carries `scroll-mb(176)_*`: a citation or a button in the conversation that takes the focus scrolls clear of the composer instead of under it.
+- With reduced motion nothing is written word by word: each block arrives whole, the caret does not blink, the shimmer rests, and following the end is a jump, not a glide.
+- On a phone the sticky foot keeps the composer above the home indicator. The field is in that foot, so when the keyboard opens the browser brings the composer into view with it.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['message', 'trace', 'citation', 'popover', 'code', 'copy', 'bullets', 'badge', 'shimmer', 'caret', 'composer', 'select', 'sticky-foot', 'navbar', 'card', 'alert', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['messaging', 'support-conversation', 'comments']} />
+
+<ComponentLinks kind="pages" slugs={['page', 'app-shell']} />
