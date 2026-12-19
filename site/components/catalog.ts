@@ -249,6 +249,7 @@ export const blocks = [
   { slug: 'comments', name: 'Comments', category: 'Application blocks', description: 'The discussion under a document: comments and their replies, reactions, a thread resolved to one line, and a comment being sent or not sent.' },
   { slug: 'search', name: 'Global search', category: 'Application blocks', description: 'A product’s search in a command palette: recent searches, results grouped by kind with the match marked, docs that arrive later, and a way out of no results.' },
   { slug: 'api-keys', name: 'API keys', category: 'Application blocks', description: 'The keys a workspace has given out, each with its scopes and when it was last used, and a new secret shown once to copy.' },
+  { slug: 'share', name: 'Share', category: 'Application blocks', description: 'The dialog behind a Share button: who has access and as what, people to invite, what anyone else may do, and the link to copy.' },
 ] as const
 
 /** The sections by the first segment of their URL. */
