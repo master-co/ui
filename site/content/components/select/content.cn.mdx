@@ -5,6 +5,7 @@ description: "原生下拉选择框，选项列表与控件使用同一套材质
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 将 `.select` 直接用在原生 `<select>` 上。浏览器负责键盘操作、键入匹配和表单值，组件类负责绘制凹槽和低调的折角箭头，箭头在两种主题下都清晰可见。浏览器支持可自定义的选择框时，选项列表采用与界面其余部分相同的材质。
@@ -28,6 +29,32 @@ import ContractTable from '~/site/components/ContractTable.astro'
 - 控件的折角箭头由 `::picker-icon` 绘制，列表打开时箭头会翻转。
 
 不支持可自定义选择框的浏览器会忽略这些样式，照常显示平台原生的选项列表。沿用同一份标记即可，`select-option` 不会影响原生列表。
+
+## 分组 \{#groups\}
+
+长列表分组后读起来更快：时区按地区分组，模型按提供商分组。把一组选项包进带 `select-group` 的 `<optgroup>`，并为它命名两次，因为有两种列表会读取组名。`label` 属性是平台原生列表显示的内容。写在组内最前面、带 `select-label` 的 `<legend>`，则是可自定义的列表在相应位置绘制的内容：一行低调的组标题，与[菜单](/components/menu#groups)的分组标题相同。组标题靠上方的留白把本组与前面的内容分开。需要更明确的分隔时，例如在各组与不属于任何组的选项之间，放一个带 `select-separator` 的 `<hr>`。
+
+<ComponentPreview name="groups" height={408} title="分组" background="plain" bodyClass="content-start p-lg" html={`<label class="field">
+  Time zone
+  <select class="select w(240)" name="timezone">
+    <option class="select-option" value="UTC">UTC</option>
+    <hr class="select-separator">
+    <optgroup class="select-group" label="Asia Pacific">
+      <legend class="select-label">Asia Pacific</legend>
+      <option class="select-option" value="Asia/Taipei" selected>Taipei</option>
+      <option class="select-option" value="Asia/Tokyo">Tokyo</option>
+    </optgroup>
+    <optgroup class="select-group" label="Europe">
+      <legend class="select-label">Europe</legend>
+      <option class="select-option" value="Europe/Berlin">Berlin</option>
+      <option class="select-option" value="Europe/London">London</option>
+    </optgroup>
+  </select>
+</label>`} />
+
+不支持可自定义选择框的浏览器不会绘制这个组标题。它自己的列表用 `label` 属性为每组命名，通常使用较粗或较灰的字体，组内选项缩进排在下方，并为 `<hr>` 绘制自己的分隔线。因此，请让该属性与组标题使用相同的文字。
+
+分组也能在不使用脚本的情况下承载逐级做出的选择：每一级用一个下拉选择框，后面各级按上一级分组，就是[三个联动下拉选择框](/components/cascader#without-script)。[级联选择器](/components/cascader)则在一个字段中完成同样的选择。
 
 ## 带图标的选项 \{#options-with-icons\}
 
@@ -53,6 +80,53 @@ import ContractTable from '~/site/components/ContractTable.astro'
   })
 </script>`} />
 
+## 按钮中的简短形式 \{#short-form\}
+
+列表可以写得比收起的控件所能容纳的更多。把只有列表才需要的文字包进 `select-detail`，并在下拉选择框的最前面写一个包含 `<selectedcontent>` 的 `<button>`。列表中显示“US dollar USD”，名称使用选项的墨色，代码使用弱化墨色；收起的控件只以自身的墨色显示 `USD`，宽度也与之相当。把详情放在前面，这样键入字母时仍能按名称找到选项。
+
+<ComponentPreview name="short-form" height={360} title="按钮中的简短形式" background="plain" bodyClass="content-start p-lg" html={`<form class="flex flex-col items-start gap-md">
+  <label class="field">
+    Currency
+    <select class="select" name="currency">
+      <button type="button"><selectedcontent></selectedcontent></button>
+      <option class="select-option" value="EUR"><span class="select-detail">Euro</span> EUR</option>
+      <option class="select-option" value="JPY"><span class="select-detail">Japanese yen</span> JPY</option>
+      <option class="select-option" value="TWD"><span class="select-detail">New Taiwan dollar</span> TWD</option>
+      <option class="select-option" value="GBP"><span class="select-detail">Pound sterling</span> GBP</option>
+      <option class="select-option" value="USD" selected><span class="select-detail">US dollar</span> USD</option>
+    </select>
+  </label>
+</form>`} caption="打开列表，然后选择另一种货币。" />
+
+表单提交的始终是选项的 `value`，屏幕阅读器在列表中会读出完整的选项。浏览器保留平台原生列表时，没有 `<selectedcontent>`：解析器丢弃这些标签、保留其中的文字，因此收起的下拉选择框显示完整的选项“US dollar USD”，宽度与最长的选项相同。请为此预留空间，或为下拉选择框设置宽度，这时值会以省略号结尾。
+
+时区、语言区域和国际区号也可以这样写。在[输入框组](/components/input#input-group)中，下拉选择框会与旁边的字段连成一体，[电话号码](/components/input#phone-number)就是这样构建的。
+
+## 一行说明 \{#description\}
+
+角色、套餐或地区代码本身，未必足以让人做出选择。给这样的选项加一行说明：把它的文字包进 `select-body`，并在其中用 `select-description` 写出这行说明。两者上下堆叠，说明使用提示的弱化墨色，勾号在两者旁边垂直居中。与简短形式一样，在下拉选择框的最前面写一个包含 `<selectedcontent>` 的 `<button>`：收起的控件就只显示标题，并保持自身的高度。
+
+<ComponentPreview name="description" height={328} title="一行说明" background="plain" bodyClass="content-start p-lg" html={`<form class="flex flex-col items-start gap-md">
+  <label class="field">
+    Role
+    <select class="select w(220)" name="role">
+      <button type="button"><selectedcontent></selectedcontent></button>
+      <option class="select-option" value="viewer"><span class="select-body">Viewer <span class="select-description">Reads projects, deployments and logs</span></span></option>
+      <option class="select-option" value="developer" selected><span class="select-body">Developer <span class="select-description">Deploys, and changes environment variables</span></span></option>
+      <option class="select-option" value="admin"><span class="select-body">Admin <span class="select-description">Manages members, domains and billing</span></span></option>
+      <option class="select-option" value="owner" disabled><span class="select-body">Owner <span class="select-description">One for each team, transferred in Settings</span></span></option>
+    </select>
+  </label>
+</form>`} caption="打开列表。收起的下拉选择框只显示角色名称。" />
+
+说明只写一个短语。行内文字和勾号的居中方式，是按一个标题加一行说明设计的，列表也不适合放段落：每个答案都需要一句或更多说明的选择，应使用一组带提示的[选项卡片](/components/choice)或[单选按钮](/components/radio)，这些提示在按下任何东西之前就能读到。图标放在 `select-body` 之前，与标题同一行。
+
+说明按这个顺序成为选项文本的一部分，因此屏幕阅读器在列表中会读出完整的选项，键入字母时仍能按标题找到选项。保留平台原生列表的浏览器会把选项绘制成一行纯文本：解析器丢弃标签、保留文字，列表和收起的下拉选择框都显示“Developer Deploys, and changes environment variables”。因此也要为这一行文字着想：
+
+- 让标题本身就能说明选项，说明的措辞要能隔着一个空格接在标题后面。
+- 为下拉选择框设置宽度。否则在这类浏览器中，收起的下拉选择框会与最长的一行同宽；设置宽度后，较长的值会以省略号结尾。
+- 不要在选项上用 `label` 属性缩短这一行。自定义列表的浏览器会用该属性的文字代替选项包含的全部内容，说明也包括在内。
+
 ## 凸起样式 \{#raised\}
 
 在工具栏或筛选栏中，使用 `select-raised` 将选择框呈现为与按钮并排的凸起控件。
@@ -73,6 +147,35 @@ import ContractTable from '~/site/components/ContractTable.astro'
 <select class="select select-lg" aria-label="Large"><option class="select-option">Large</option></select>`} />
 
 
+## 提示选项 \{#prompt\}
+
+下拉选择框总是显示它的某个选项。表单不能替读者做选择时，第一个选项就不代表任何选择：它是一个 `value` 为空的提示选项，所在的下拉选择框带有 `required`。这样，只要仍选着提示选项，平台就会拒绝提交表单。把提示选项写成 `disabled selected hidden`：下拉选择框一开始显示它，按键无法回到它，列表中也不会出现它。
+
+提示选项作为值时，下拉选择框使用字段[占位文字](/components/input)的弱化墨色，做出第一次选择后改用值的墨色。读者尝试提交表单后，`:user-invalid` 会绘制危险色边缘并显示 `field-error`，无需脚本；做出选择后两者都会消失。此示例的表单设置了 `novalidate`，脚本会把焦点移到下拉选择框，因此读者只会看到一条消息，即页面自己的消息，而不会再看到浏览器叠加在上方的气泡提示。
+
+<ComponentPreview name="prompt" height={264} title="提示选项" background="plain" bodyClass="content-start p-lg" html={`<form class="flex flex-col items-start gap-md" novalidate>
+  <div class="field w(280) max-w-full">
+    <label for="select-data-region">Data region</label>
+    <select class="select" id="select-data-region" name="region" required aria-describedby="select-data-region-error">
+      <option class="select-option" value="" disabled selected hidden>Choose a region…</option>
+      <option class="select-option" value="apac">Asia Pacific</option>
+      <option class="select-option" value="eu">Europe</option>
+      <option class="select-option" value="na">North America</option>
+    </select>
+    <span class="field-error" id="select-data-region-error">Choose where this project keeps its data.</span>
+  </div>
+  <button type="submit" class="btn btn-primary">Create project</button>
+</form>
+<script>
+  document.querySelector('form').addEventListener('submit', function (event) {
+    event.preventDefault()
+    var first = event.target.querySelector('.select:invalid')
+    if (first) first.focus()
+  })
+</script>`} caption="不做选择直接按 Create project，然后选择一个地区。" />
+
+提示选项的墨色通过 `:has()` 从选中的选项判断。不支持它的浏览器以值的墨色显示提示选项，其他一切照常。可以不填的下拉选择框不需要提示选项：让第一个选项本身就是一个答案，例如“不指定地区”。
+
 ## 无效状态 \{#invalid\}
 
 表单不接受的选择，标上 `aria-invalid="true"`：下拉选择框会像[字段](/components/input#hint-and-error)一样带上危险色边缘，获得焦点或展开时也保持不变；同一字段中的 `field-error` 会显示出来并取代提示。设为 `required` 且第一个选项为空的下拉选择框，在读者改过选项或尝试提交表单后，也会通过 `:user-invalid` 呈现同样的状态。
@@ -87,9 +190,56 @@ import ContractTable from '~/site/components/ContractTable.astro'
   <span class="field-error" id="select-region-error">Asia Pacific is full. Choose another region.</span>
 </div>`} />
 
+## 多项选择 \{#several-choices\}
+
+带有 `multiple`，或 `size` 大于 1 时，下拉选择框不会展开：它是页面中的一个列表。`.select` 把它绘制成一个由若干行组成的凹槽，不显示折角箭头，高度为 `size` 要求的行数；带 `multiple` 而没有 `size` 时为四行；选项更多时可以滚动。每一行都是 `select-option`，分组及其标题的写法与展开的列表相同。
+
+<ComponentPreview name="several" height={272} narrowHeight={344} title="多项选择" background="plain" bodyClass="p-lg" html={`<div class="field w(240) max-w-full mx-auto">
+  <label for="select-teams">Notify</label>
+  <select class="select" id="select-teams" name="teams" multiple size="5">
+    <option class="select-option" value="design" selected>Design</option>
+    <option class="select-option" value="engineering">Engineering</option>
+    <option class="select-option" value="marketing" selected>Marketing</option>
+    <option class="select-option" value="finance" disabled>Finance</option>
+    <option class="select-option" value="support">Support</option>
+    <option class="select-option" value="sales">Sales</option>
+  </select>
+</div>`} caption="五行显示六个团队：列表滚动后可看到第六个。" />
+
+如何从中选择取决于浏览器，而两种方式相差很大：
+
+- 浏览器也自定义这种列表时（如 Chromium），各行与展开的列表中的行相同。单击、按 <kbd>Space</kbd> 或 <kbd>Enter</kbd> 会选中或取消选中一行，其他行不受影响，选中的行带有勾号。
+- 在其他浏览器中，凹槽内是平台原生的列表框，有自己的行，选中的行也用自己的方式高亮。在那里，普通单击会选中一行并取消其他所有行；追加一行要按住 <kbd>Ctrl</kbd> 或 <kbd>⌘</kbd>，选中连续的多行要按住 <kbd>Shift</kbd>。手机一向把这种下拉选择框显示为单独一行，点按后打开系统的选择器，无论 `size` 是多少。
+
+在支持可自定义选择框的浏览器中，即 Chromium 和 Safari 27，凹槽本身的尺寸都相同。使用鼠标时，无论包含什么内容，它的高度都恰好是 `size` 要求的行数乘以每行 32px，因此同一行中的两个列表高度齐平，表单在两种浏览器中也一样高。里面的行则另当别论。Chromium 按 32px 绘制各行。Safari 在凹槽中绘制自己的列表框，行高约 19px，随字号变化，任何属性都无法调整：同样的凹槽在那里能显示更多行，选项数与 `size` 相等的列表在最后一行下方会留出空白。在触摸屏上，凹槽保持其内容的高度，因为手机把这种下拉选择框显示为点按后打开选择器的一行。不支持可自定义选择框的浏览器（如 Firefox）按自身的行高确定列表框的高度。
+
+因此，请在了解这些情况后再选用它。它是用于多个纯文本值的原生控件，不需要脚本，每个选中的选项都会以下拉选择框的 `name` 随表单提交。它的弱点在于上面的第二种方式：屏幕上没有任何东西表明单击会取消其余的选择。
+
+- 选项只有几个时，在字段集中写一组[复选框](/components/checkbox#in-a-group)：在所有浏览器中，每个选项都清晰可见，可以单独勾选。
+- 读者需要搜索的长列表，使用[多值组合框](/components/combobox#several-values)，它把每个选中的值显示为胶囊标签。
+- 少量可切换的简短筛选条件，使用[胶囊标签](/components/chip)。
+- 行中不只有文字，或列表由脚本筛选时，使用带 `aria-multiselectable` 的[列表框](/components/listbox)。
+- 从长列表中做出许多选择，且选中的项要与其余项并排保持可见，或需要排序时，使用[穿梭框](/components/transfer)。两个这样的下拉选择框加一个表单，就是[它不使用脚本时的基准方案](/components/transfer#without-script)。
+
 ## 禁用 \{#disabled\}
 
 <ComponentPreview name="disabled" height={96} title="禁用" html={`<select class="select" aria-label="Region" disabled><option class="select-option">Asia Pacific</option></select>`} />
+
+## 键盘操作 \{#keyboard\}
+
+无论是可自定义的列表，还是平台原生的列表，按键操作都沿用原生下拉选择框的行为。
+
+<ContractTable name="select" show="keyboard" />
+
+## 无障碍 \{#accessibility\}
+
+- 用 `field` 标签为下拉选择框命名；工具栏中没有空间放标签时，使用 `aria-label`。提示选项不是名称：做出第一次选择后它就消失了。
+- 它仍是 `<select>`，因此方向键、键入匹配、表单值和自动填充都由浏览器提供，屏幕阅读器读出的也是它早已熟悉的控件。浏览器不自定义列表时，手机会打开用户习惯的选择器；自定义列表时，手机上的列表也由页面绘制。
+- 方向键会改变收起的下拉选择框的值，因此不要在值一改变时就立即执行操作，例如提交表单或跳转到其他页面。请在按下按钮时再执行。
+- 在做出选择之前，屏幕阅读器会把提示选项读作值，因此请把它写成要做的事，例如“Choose a region…”。原生列表无法隐藏选项的浏览器，会把提示选项显示为禁用的第一行。
+- 被 `aria-describedby` 引用的 `field-error`，即使没有显示，也会随下拉选择框一起读出。请把它写成指引，让它在出错前后都成立。
+- 组名不一定会随选项一起读出。请让选项自己的文字足以说明：写“Taipei”，而不是在“Asia Pacific”下写“East”。
+- 选项少于五个左右时，不需要用下拉选择框把它们藏在一次点按之后。直接显示出来：使用[单选按钮](/components/radio)；两到五个简短选项也可以使用[分段控件](/components/segmented)。
 
 ## 类名 \{#classes\}
 
@@ -100,6 +250,10 @@ import ContractTable from '~/site/components/ContractTable.astro'
 这些属性声明在下拉选择框本身上，因此请在下拉选择框上设置它们：在 `select` 旁加上项目自己的类，或使用只设置这些属性的规则，例如 `.toolbar .select { --select-height: 2rem }`。
 
 <ContractTable name="select" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['combobox', 'listbox', 'radio', 'segmented', 'cascader']} />
 
 ## 源码 \{#source\}
 
