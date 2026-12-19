@@ -199,6 +199,7 @@ export const pages = [
   { slug: 'board', name: 'Board', category: 'Application pages', description: 'A kanban across the viewport: the columns scroll across, each list scrolls by itself.' },
   { slug: 'studio', name: 'Studio', category: 'Application pages', description: 'A form beside a live preview of what it edits, in a window or on a phone.' },
   { slug: 'checkout', name: 'Checkout', category: 'Application pages', description: 'A payment for a plan: the order in sight beside the form, hosted card fields and one button that says the amount.' },
+  { slug: 'files', name: 'File manager', category: 'Application pages', description: 'A drive on one screen: folders in a tree, a list or a grid with a selection, details beside it, uploads, moving and a Trash that restores.' },
 ] as const
 
 export const blocks = [

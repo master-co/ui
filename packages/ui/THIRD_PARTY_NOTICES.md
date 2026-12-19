@@ -30,7 +30,7 @@ SOFTWARE.
 
 ## Drawings made after other works
 
-Of the 150 icons in use, Master Icons records these 24 as studies or redraws of another library's icon. Their notices are kept here.
+Of the 158 icons in use, Master Icons records these 25 as studies or redraws of another library's icon. Their notices are kept here.
 
 | Icon | Copyright | License | Reference |
 | --- | --- | --- | --- |
@@ -57,6 +57,7 @@ Of the 150 icons in use, Master Icons records these 24 as studies or redraws of 
 | `search` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/search-01.svg) |
 | `settings` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/settings-01.svg) |
 | `signal-bars` | Copyright (c) 2020-2026 Paweł Kuna | MIT | [source](https://github.com/tabler/tabler-icons/blob/4581ad20d8d13e24f6c3be75caaea1c4ad6c4b35/icons/outline/antenna-bars-5.svg) |
+| `star` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/star.svg) |
 | `user` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/user.svg) |
 
 ### hugeicons-MIT.txt
