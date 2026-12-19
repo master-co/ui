@@ -158,6 +158,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Menu | `menu`, `menu-end`, `menu-top`, `menu-sub`, `menu-context`, `menu-item`, `menu-chevron`, `menu-item-danger`, `menu-input`, `menu-shortcut`, `menu-label`, `menu-separator` |
 | Listbox | `listbox`, `listbox-option`, `listbox-body`, `listbox-description`, `listbox-path`, `listbox-crumb`, `listbox-excerpt`, `listbox-end`, `listbox-group`, `listbox-label`, `listbox-separator`, `listbox-empty`, `listbox-busy`, `listbox-action` |
 | Combobox | `combobox`, `combobox-toggle`, `combobox-status` |
+| Transfer | `transfer`, `transfer-pane`, `transfer-header`, `transfer-count`, `transfer-filter`, `transfer-list`, `transfer-unmatched`, `transfer-actions`, `transfer-move`, `transfer-status` |
 | Command palette | `command`, `command-search`, `command-input`, `command-list`, `command-footer`, `command-hint`, `command-status` |
 | Tooltip | `tooltip`, `tooltip-bottom`, `tooltip-inline-end`, `tooltip-inline-start`, `tooltip-start`, `tooltip-end` |
 | Coachmark | `coachmark`, `coachmark-top`, `coachmark-count`, `coachmark-title`, `coachmark-text`, `coachmark-actions`, `coachmark-tour`, `coachmark-spotlight`, `coachmark-spotlight-dim`, `coachmark-beacon` |

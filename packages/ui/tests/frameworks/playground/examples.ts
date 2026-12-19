@@ -58,6 +58,7 @@ export const examples: Record<string, Record<string, unknown>> = {
   'dialog-sheet': {},
   'avatar': { src: 'data:image/png;base64,AAAA', alt: 'Alan Turing', initials: 'AT' },
   'carousel': { value: 'atlas' },
+  'transfer': { options: [{ value: 'deploy', label: 'Deploy to production' }, { value: 'domains', label: 'Add domains' }, { value: 'logs', label: 'Read logs' }, { value: 'preview', label: 'Create previews' }], value: ['preview'], name: 'permissions', availableLabel: 'Available', chosenLabel: 'Granted', addLabel: 'Grant the selected permissions', removeLabel: 'Revoke the selected permissions', addAllLabel: 'Grant every permission', removeAllLabel: 'Revoke every permission', upLabel: 'Move up', downLabel: 'Move down', filterLabel: 'Filter the permissions', filterPlaceholder: 'Filter', emptyAvailable: 'Every permission is granted.', emptyChosen: 'Nothing granted yet.', unmatched: 'No permission matches.', 'aria-label': 'Permissions' },
   'schedule': {
     today: '2026-11-13', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'month' },
     events: [
@@ -89,6 +90,7 @@ export const outputs: Record<string, string[]> = {
   'dial': ['onValueChange', 'onValueCommit'], 'color-picker': ['onValueChange'], 'color-picker-popover': ['onValueChange'], 'signature': ['onValueChange'],
   'cropper': ['onValueChange', 'onValueCommit'], 'gantt': ['onValueChange', 'onValueCommit'], 'panel': ['onValueChange', 'onValueCommit'],
   'tour': ['onValueChange'],
+  'transfer': ['onValueChange'],
   'carousel': ['onValueChange'], 'schedule': ['onValueChange'], 'gradient': ['onValueChange'], 'chart': ['onValueChange'],
 }
 

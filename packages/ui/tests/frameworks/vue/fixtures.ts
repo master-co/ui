@@ -18,6 +18,7 @@ import Player from '../../../frameworks/vue/Player.vue'
 import Stepper from '../../../frameworks/vue/Stepper.vue'
 import Tabs from '../../../frameworks/vue/Tabs.vue'
 import Tags from '../../../frameworks/vue/Tags.vue'
+import Transfer from '../../../frameworks/vue/Transfer.vue'
 import Toaster, { toast } from '../../../frameworks/vue/Toaster.vue'
 import Tree from '../../../frameworks/vue/Tree.vue'
 import Wheel from '../../../frameworks/vue/Wheel.vue'
@@ -91,6 +92,7 @@ export const fixtures: Record<string, Component> = {
   'tooltip': TooltipExample,
   'tour': TourExample,
   'transcript': TranscriptExample,
+  'transfer': Transfer,
   'tree': Tree,
   'wheel': Wheel,
 }

@@ -2515,6 +2515,105 @@ export const scenarios: Record<string, Scenario> = {
     assert.equal(page.all('.gradient').length, 0)
   },
 
+  async transfer(driver, page) {
+    const options = [
+      { value: 'deploy', label: 'Deploy to production' },
+      { value: 'domains', label: 'Add domains' },
+      { value: 'billing', label: 'Read invoices', disabled: true },
+      { value: 'logs', label: 'Read logs' },
+      { value: 'preview', label: 'Create previews' },
+    ]
+    const names = { availableLabel: 'Available', chosenLabel: 'Granted', addLabel: 'Grant the selected permissions', removeLabel: 'Revoke the selected permissions', emptyAvailable: 'Every permission is granted.', emptyChosen: 'Nothing granted yet.', 'aria-label': 'Permissions' }
+    const { mounted, heard } = await owned(driver, 'transfer', { options, value: ['preview'], name: 'permissions', ...names })
+    conforms(page)
+    const lists = () => page.all<HTMLElement>('.transfer-list')
+    const held = (list: HTMLElement) => [...list.querySelectorAll('[role="option"]')].map(option => option.getAttribute('data-value'))
+    const row = (value: string) => page.one<HTMLElement>(`.transfer-list [data-value="${value}"]`)
+    const move = (value: string) => page.one<HTMLButtonElement>(`.transfer-move[value="${value}"]`)
+    const posted = () => page.all<HTMLInputElement>('.transfer input[type="hidden"]').map(input => `${input.name}=${input.value}`)
+    const counts = () => page.all('.transfer-count').map(count => count.textContent)
+    const [source, target] = lists()
+    assert.deepEqual([held(source), held(target)], [['deploy', 'domains', 'billing', 'logs'], ['preview']], 'the value is drawn from the first render')
+    assert.deepEqual(lists().map(list => page.document.getElementById(list.getAttribute('aria-labelledby')!)?.textContent), ['Available', 'Granted'], 'each list is named by its header')
+    assert.deepEqual(posted(), ['permissions=preview'])
+    assert.deepEqual(counts(), ['4 items', '1 item'], 'the behavior writes the counts')
+    assert.deepEqual(page.all<HTMLButtonElement>('.transfer-move').map(button => button.value), ['add', 'remove'], 'only the buttons that were named')
+    assert.equal(move('add').disabled, true, 'with nothing checked there is nothing to move')
+
+    await driver.act(() => { page.click(row('deploy')); page.click(row('logs')) })
+    assert.deepEqual(counts(), ['2 of 4 selected', '1 item'])
+    assert.equal(move('add').disabled, false)
+    await driver.act(() => page.click(move('add')))
+    assert.deepEqual(heard, [['preview', 'deploy', 'logs']], 'the chosen values come out, in order')
+    assert.deepEqual([held(source), held(target)], [['domains', 'billing'], ['preview', 'deploy', 'logs']], 'the framework wrote both lists')
+    assert.equal(page.all('.transfer-list [aria-checked="true"]').length, 0, 'an option that crossed is no longer checked')
+    assert.deepEqual(posted(), ['permissions=preview', 'permissions=deploy', 'permissions=logs'], 'a hidden input for each chosen value')
+    assert.equal(page.document.activeElement, source, 'focus goes to the list the options left, once they are written')
+    assert.equal(source.querySelector('[aria-selected="true"]')?.getAttribute('data-value'), 'domains')
+    await driver.act(() => new Promise(resolve => setTimeout(resolve, 420)))
+    assert.equal(page.one('.transfer-status').textContent, '2 items moved to Granted.', 'the status names the list by its header')
+
+    await driver.act(() => { target.focus(); page.key(target, 'End'); page.key(target, 'ArrowUp'); page.key(target, 'Enter') })
+    assert.deepEqual(heard.at(-1), ['preview', 'logs'], 'Enter moves the active option back')
+    assert.deepEqual(held(source), ['deploy', 'domains', 'billing'], 'to the place it has among the options')
+    assert.equal(page.document.activeElement, target)
+
+    await driver.act(() => mounted.set({ value: ['logs', 'domains'] }))
+    assert.deepEqual([held(source), held(target)], [['deploy', 'billing', 'preview'], ['logs', 'domains']], 'a value set by the owner is written, in its order')
+    assert.deepEqual(posted(), ['permissions=logs', 'permissions=domains'])
+    assert.equal(heard.length, 2, 'and says nothing')
+
+    // A value no option stands for is kept: it is drawn in neither list, and a move leaves it in its place.
+    await driver.act(() => mounted.set({ value: ['logs', 'archived', 'domains'] }))
+    assert.deepEqual([held(source), held(target)], [['deploy', 'billing', 'preview'], ['logs', 'domains']], 'the lists show the values an option stands for')
+    assert.deepEqual(posted(), ['permissions=logs', 'permissions=archived', 'permissions=domains'], 'and the whole value is submitted')
+    await driver.act(() => page.click(row('deploy')))
+    await driver.act(() => page.click(move('add')))
+    assert.deepEqual(heard.at(-1), ['logs', 'archived', 'domains', 'deploy'], 'the value that came out still holds it')
+    assert.equal(page.document.activeElement, source, 'and focus lands once the lists are written')
+    assert.equal(source.querySelector('[aria-selected="true"]')?.getAttribute('data-value'), 'preview')
+    await driver.act(() => mounted.set({ value: ['logs', 'domains'] }))
+    assert.deepEqual([held(source), held(target)], [['deploy', 'billing', 'preview'], ['logs', 'domains']])
+
+    // Buttons, a filter and a limit given later: the behavior finds them, and still answers.
+    await driver.act(() => mounted.set({ addAllLabel: 'Grant every permission', removeAllLabel: 'Revoke every permission', upLabel: 'Move up', downLabel: 'Move down', filterLabel: 'Filter the permissions', unmatched: 'No permission matches.' }))
+    conforms(page)
+    assert.deepEqual(page.all<HTMLButtonElement>('.transfer-actions .transfer-move').map(button => button.value), ['add-all', 'add', 'remove', 'remove-all'])
+    assert.deepEqual(page.all<HTMLButtonElement>('.transfer-header .transfer-move').map(button => button.value), ['up', 'down'], 'the chosen list has its order')
+    assert.equal(move('up').disabled, true, 'a button written later is told at once what it can do: nothing is above the first option')
+    await driver.act(() => page.click(row('domains')))
+    await driver.act(() => page.click(move('up')))
+    assert.deepEqual(heard.at(-1), ['domains', 'logs'], 'up moves the checked option one place')
+    assert.deepEqual(held(target), ['domains', 'logs'])
+    assert.equal(row('domains').getAttribute('aria-checked'), 'true', 'an option that only changes place stays checked')
+    assert.equal(page.document.activeElement, move('down'), 'the button that can do no more hands focus to the other')
+
+    const filter = page.one<HTMLInputElement>('.transfer .input-group-field')
+    assert.equal(filter.getAttribute('aria-label'), 'Filter the permissions')
+    await driver.act(() => page.type(filter, 'dep'))
+    assert.deepEqual(held(source).filter(value => !row(value!).hidden), ['deploy'], 'the filter hides what does not match')
+    await driver.act(() => page.click(move('add-all')))
+    assert.deepEqual(heard.at(-1), ['domains', 'logs', 'deploy'], 'add-all moves what the list shows')
+    assert.deepEqual(held(source).filter(value => !row(value!).hidden), [], 'and what is left stays filtered')
+    await driver.act(() => page.type(filter, ''))
+    await driver.act(() => mounted.set({ max: 3 }))
+    assert.deepEqual(held(target), ['domains', 'logs', 'deploy'], 'attached again for the limit, it holds the value it had')
+    await driver.act(() => page.click(row('preview')))
+    assert.equal(move('add').disabled, true, 'the limit leaves no room')
+    conforms(page)
+    await driver.act(() => mounted.unmount())
+    assert.equal(page.all('.transfer').length, 0)
+
+    // Without a value from its owner the transfer keeps its own.
+    const own = await driver.mount('transfer', { options, ...names })
+    assert.deepEqual(posted(), [], 'without a name nothing is posted')
+    await driver.act(() => page.click(row('logs')))
+    await driver.act(() => page.click(move('add')))
+    assert.deepEqual(lists().map(held), [['deploy', 'domains', 'billing', 'preview'], ['logs']])
+    assert.equal(page.document.activeElement, lists()[0])
+    await driver.act(() => own.unmount())
+  },
+
   async toast(driver, page) {
     const mounted = await driver.mount('toast')
     assert.equal(page.all('.toast').length, 0)

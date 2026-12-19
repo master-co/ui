@@ -44,6 +44,7 @@ const others: Record<string, Record<string, unknown>> = {
   'tooltip': {},
   'tour': { spotlight: true },
   'transcript': { cues: [{ start: 0.3, text: 'This is a short recording.' }] },
+  'transfer': { options: [{ value: 'deploy', label: 'Deploy to production' }, { value: 'domains', label: 'Add domains' }, { value: 'logs', label: 'Read logs' }, { value: 'preview', label: 'Create previews' }], value: ['logs', 'preview'], name: 'permissions', availableLabel: 'Available', chosenLabel: 'Granted', addLabel: 'Grant the selected permissions', removeLabel: 'Revoke the selected permissions', 'aria-label': 'Permissions' },
   'tree': { nodes: [{ label: 'themes', children: [{ label: 'paper.css', value: 'themes/paper.css' }] }], 'aria-label': 'Files' },
 }
 

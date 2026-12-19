@@ -36,6 +36,7 @@ import { Toolbar, type ToolbarProps } from '../../../frameworks/react/toolbar.ts
 import { Tooltip } from '../../../frameworks/react/tooltip.tsx'
 import { Tour, type TourProps } from '../../../frameworks/react/tour.tsx'
 import { Transcript, type TranscriptProps } from '../../../frameworks/react/transcript.tsx'
+import { Transfer } from '../../../frameworks/react/transfer.tsx'
 import { Tree } from '../../../frameworks/react/tree.tsx'
 import { Wheel } from '../../../frameworks/react/wheel.tsx'
 import { type CompareProps } from '../../../frameworks/react/compare.tsx'
@@ -316,6 +317,7 @@ export const fixtures = {
   'tooltip': TooltipExample,
   'tour': TourExample,
   'transcript': TranscriptExample,
+  'transfer': Transfer,
   'tree': Tree,
   'wheel': Wheel,
 } as unknown as Record<string, ComponentType<Record<string, unknown>>>

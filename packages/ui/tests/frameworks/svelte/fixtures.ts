@@ -18,6 +18,7 @@ import Player from '../../../frameworks/svelte/Player.svelte'
 import Stepper from '../../../frameworks/svelte/Stepper.svelte'
 import Tabs from '../../../frameworks/svelte/Tabs.svelte'
 import Tags from '../../../frameworks/svelte/Tags.svelte'
+import Transfer from '../../../frameworks/svelte/Transfer.svelte'
 import Toaster, { toast } from '../../../frameworks/svelte/Toaster.svelte'
 import Tree from '../../../frameworks/svelte/Tree.svelte'
 import Wheel from '../../../frameworks/svelte/Wheel.svelte'
@@ -91,6 +92,7 @@ export const fixtures = {
   'tooltip': TooltipExample,
   'tour': TourExample,
   'transcript': TranscriptExample,
+  'transfer': Transfer,
   'tree': Tree,
   'wheel': Wheel,
 } as unknown as Record<string, Component<Record<string, unknown>>>

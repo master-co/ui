@@ -73,11 +73,12 @@ import { toast } from './toast.js'
 import { toolbar } from './toolbar.js'
 import { tour } from './tour.js'
 import { transcript } from './transcript.js'
+import { transfer } from './transfer.js'
 import { tree } from './tree.js'
 import { vote } from './vote.js'
 import { wheel } from './wheel.js'
 
-export { avatar, calendar, calendarMonth, calendarPeriods, carousel, chart, chartCore, chartForms, chartLayout, chartMarkup, chartRows, chartCsv, chartSync, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, drawer, editable, follow, gradient, gradientCss, gantt, kanban, listbox, menu, navbar, otp, panel, password, player, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, table, tabs, tags, toast, toolbar, tour, transcript, tree, vote, wheel }
+export { avatar, calendar, calendarMonth, calendarPeriods, carousel, chart, chartCore, chartForms, chartLayout, chartMarkup, chartRows, chartCsv, chartSync, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, drawer, editable, follow, gradient, gradientCss, gantt, kanban, listbox, menu, navbar, otp, panel, password, player, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, table, tabs, tags, toast, toolbar, tour, transcript, transfer, tree, vote, wheel }
 
 /**
  * Each pattern's root class and the behavior that drives it.
@@ -101,6 +102,7 @@ const patterns = [
   ['.signature', signature],
   ['.cropper', cropper],
   ['.scroll-area[role="log"]', follow],
+  ['.transfer', transfer],
   ['.listbox', listbox],
   ['.tags', tags],
   ['.editable', editable],
@@ -137,8 +139,8 @@ export function attach(root = document) {
     const found = [...root.querySelectorAll(selector)]
     if ('matches' in root && root.matches(selector)) found.unshift(root)
     for (const element of found) {
-      // A combobox and a command palette drive their own list.
-      if (behavior === listbox && element.closest('.combobox, .command')) continue
+      // A combobox, a command palette and a transfer drive their own lists.
+      if (behavior === listbox && element.closest('.combobox, .command, .transfer')) continue
       // A gradient drives the color picker of its stop in hand and the dial of its angle.
       if ((behavior === colorPicker || behavior === dial) && element.closest('.gradient')) continue
       detach.push(behavior(element))

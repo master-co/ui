@@ -1,0 +1,240 @@
+/*
+ * Transfer: two lists side by side, what is available and what is chosen, and the buttons that move options
+ * from one to the other.
+ * It is made of parts the library already has: each list is a multiselectable listbox, a filter is an input
+ * group and the buttons are square buttons. What the transfer adds is the geometry they share. A pane is one
+ * flat face that holds its header, its filter and its list, whose corner is a row's corner plus the list's 4px
+ * inset. The two faces take equal halves and one height, so their tops and their feet line up whatever each
+ * holds: beside a pane with a filter, the list of a pane without one is the taller. The column of buttons
+ * stands between the faces, on their middle.
+ * A list scrolls inside its face, and where options continue past an edge that edge fades, as a scroll area's
+ * does: two animations on the list's own scroll timeline move two lengths, and the mask in the rule reads them.
+ * The list draws no contour of its own, since a mask would cut one; the face around it does.
+ * The transfer is a container. Under 30rem of its own width the panes stack and the buttons turn to a row
+ * between them. The arrows turn with them: a button's arrow always points at the list it moves to, to the side
+ * when the lists stand side by side, the other side from right to left, and down or up when they stack.
+ */
+@property --transfer-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --transfer-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@layer components.ui {
+  .transfer {
+    --transfer-height: 14rem;
+    --transfer-gap: .75rem;
+    --transfer-fade: 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--transfer-gap);
+    min-width: 0;
+    container-type: inline-size;
+  }
+
+  /*
+   * A pane: one flat face around its header, an optional filter and its list. Both panes take equal halves, and
+   * the row stretches them to one height.
+   */
+  .transfer-pane {
+    --surface-color: var(--color-surface-raised);
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+    border-radius: calc(var(--radius-control-sm) * var(--corner-scale) + 4px);
+    corner-shape: var(--corner-shape);
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-flat);
+
+    @container (width < 30rem) {
+      flex-basis: 100%;
+    }
+
+    @media (forced-colors: active) {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+  }
+
+  /*
+   * The header: the pane's name at the start, in a label's voice, and its count at the end, over a hairline. Its
+   * words start where an option's do. It is tall enough for the small buttons of an order, so a header that
+   * holds them and one that holds none are one height.
+   */
+  .transfer-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: .5rem;
+    min-height: 2.5rem;
+    padding: .25rem .75rem;
+    border-block-end: 1px solid var(--color-line-hair);
+    color: var(--color-text-strong);
+    font-size: var(--font-size-body);
+    font-weight: var(--font-weight-control);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+
+    @media (forced-colors: active) {
+      border-block-end-color: CanvasText;
+    }
+  }
+
+  /* How many options the list shows, and how many of them are selected: the behavior writes it. */
+  .transfer-count {
+    margin-inline-start: auto;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    font-family: var(--font-family-figures, inherit);
+    white-space: nowrap;
+  }
+
+  /* After the count, the small buttons of an order end where the options' checks do. */
+  .transfer-header .transfer-move:last-child {
+    margin-inline-end: -.375rem;
+  }
+
+  /* The filter, beside input-group: a field under the header, as far from the face's edge as it is from the list. */
+  .transfer-filter {
+    flex: none;
+    margin: .5rem .5rem .25rem;
+  }
+
+  /*
+   * The list, beside listbox: what scrolls in the face. It is at least --transfer-height tall and takes the room
+   * its pane has left. It carries the face's corner, which the ring follows when the list itself shows focus.
+   */
+  .transfer-list {
+    flex: 1 1 auto;
+    block-size: var(--transfer-height);
+    min-block-size: 0;
+    border-radius: calc(var(--listbox-option-radius) * var(--corner-scale) + var(--listbox-inset));
+    corner-shape: var(--corner-shape);
+
+    /* A list that shows the ring itself wears it inside the face, which a ring outside would run over. */
+    &:focus-visible:not(:has(.listbox-option[aria-selected="true"]:not([hidden]))) {
+      outline-offset: -2px;
+    }
+
+    /*
+     * Two animations on the list's own scroll timeline. The first runs over the first stretch of scrolling and
+     * opens the fade at the top; the second runs over the last stretch and closes the fade at the foot. While
+     * nothing overflows the timeline is inactive and both lengths stay 0. The keyframes set the lengths and the
+     * mask here reads them: a var() inside a keyframe is read once and would not follow the scroll.
+     */
+    @supports (animation-timeline: scroll()) {
+      mask-image: linear-gradient(to bottom, transparent, black var(--transfer-start), black calc(100% - var(--transfer-end)), transparent);
+      /* Longhands: tools that fold the timeline into the shorthand write a value no browser reads. */
+      animation-name: transfer-start, transfer-end;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(self block), scroll(self block);
+      animation-range: 0 var(--transfer-fade), calc(100% - var(--transfer-fade)) 100%;
+      /* The option the keys bring into view stops clear of the fade, so the active one is never dimmed. */
+      scroll-padding-block: var(--transfer-fade);
+
+      /* A list that shows the ring itself, with no option to show it on, drops the fade that would dim it. */
+      &:focus-visible:not(:has(.listbox-option[aria-selected="true"]:not([hidden]))) {
+        mask-image: none;
+      }
+    }
+
+    @media (forced-colors: active) {
+      mask-image: none;
+    }
+  }
+
+  /*
+   * What a list says when its filter matches none of its options, written beside its listbox-empty. A list that
+   * holds no option at all says the empty line, one whose options are all filtered out says this one.
+   */
+  .transfer-list:has(.listbox-option) .listbox-empty:not(.transfer-unmatched) {
+    display: none;
+  }
+
+  .transfer-list:not(:has(.listbox-option)) .transfer-unmatched {
+    display: none;
+  }
+
+  /* The buttons between the panes: a column on the middle of the faces. Stacked, it is a row between them. */
+  .transfer-actions {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    justify-content: center;
+    gap: .375rem;
+
+    @container (width < 30rem) {
+      flex-basis: 100%;
+      flex-direction: row;
+    }
+  }
+
+  /*
+   * A button that moves options. Between the lists its arrow points at the list it moves to: the markup draws it
+   * for lists that run from left to right, and it is mirrored from right to left and turned a quarter when the
+   * panes stack, so one drawing says all three.
+   */
+  .transfer-move {
+    flex: none;
+  }
+
+  .transfer-actions .transfer-move .icon {
+    &:dir(rtl) {
+      scale: -1 1;
+    }
+
+    @container (width < 30rem) {
+      rotate: 90deg;
+
+      &:dir(rtl) {
+        scale: none;
+      }
+    }
+  }
+
+  /* What the status region says is for assistive technology: it takes no room. */
+  .transfer-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :is(.transfer, .transfer-pane, .transfer-header, .transfer-filter, .transfer-actions)[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+}
+
+@keyframes transfer-start {
+  from {
+    --transfer-start: 0px;
+  }
+
+  to {
+    --transfer-start: var(--transfer-fade);
+  }
+}
+
+@keyframes transfer-end {
+  from {
+    --transfer-end: var(--transfer-fade);
+  }
+
+  to {
+    --transfer-end: 0px;
+  }
+}
