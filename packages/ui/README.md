@@ -125,7 +125,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Tags | `tags` |
 | Editable | `editable`, `editable-preview`, `editable-pencil`, `editable-field`, `editable-placeholder` |
 | Swatch | `swatch`, `swatch-input`, `swatch-sm`, `swatch-lg`, `swatch-square` |
-| Rating | `rating`, `rating-input`, `rating-sm`, `rating-lg`, `rating-half`, `rating-display` |
+| Rating | `rating`, `rating-input`, `rating-sm`, `rating-lg`, `rating-half`, `rating-display`, `rating-compact` |
 | Vote | `vote`, `vote-horizontal`, `vote-up`, `vote-score`, `vote-down` |
 | Choice | `choice`, `choice-body`, `choice-title`, `choice-description`, `choice-media`, `choice-end`, `choice-footer` |
 | Poll | `poll`, `poll-title`, `poll-option`, `poll-input`, `poll-label`, `poll-value`, `poll-meta` |

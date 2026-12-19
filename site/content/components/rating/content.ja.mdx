@@ -4,6 +4,7 @@ description: "ネイティブのラジオボタンで星の数を選ぶ評価コ
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 評価は、付けた星の数で点数を表します。ネイティブのラジオボタンをグループにまとめ、各ボタンをインク色の星として描画します。矢印キーによる操作、フォームに渡される値、支援技術での扱いは、通常のラジオボタングループと同じです。
@@ -22,7 +23,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ## サイズ \{#sizes\}
 
-星の既定サイズは20pxです。リストの行には16pxの`rating-sm`を使えます。`rating-lg`は24pxです。タッチ画面では、選択できる星に一つずつ44pxの操作領域を確保します。操作領域は星自体を大きくせず、間隔を広げて確保するため、各星のサイズは変わりません。評価の表示専用の星は、間隔を保ちます。
+星の既定サイズは20pxです。リストの行には16pxの`rating-sm`を使えます。`rating-lg`は24pxです。その間のサイズは`--rating-size`で指定できます。タッチスクリーンでは、選択できる星に一つずつ44pxの操作領域を確保します。操作領域は星自体を大きくせず、間隔を広げて確保するため、各星のサイズは変わりません。評価の表示専用の星は、間隔を保ちます。
 
 <ComponentPreview name="sizes" height={216} title="サイズ" bodyClass="flex flex-col items-center justify-center gap-md p-lg" html={`<fieldset class="rating rating-sm" aria-label="Small rating">
   <input type="radio" class="rating-input" name="rating-sm" aria-label="1 star">
@@ -63,7 +64,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
   <input type="radio" class="rating-input" name="rating-half" value="5" aria-label="5 stars">
 </fieldset>`} caption="星の上でポインターを動かすと半分ずつの状態を確認でき、矢印キーでは0.5ずつ移動できます。" />
 
-タッチ画面では、半分の星はそれぞれ44pxの行の中で幅22pxになり、星1つ分で44pxの操作領域になります。
+タッチスクリーンでは、半分の星はそれぞれ44pxの行の中で幅22pxになり、星1つ分で44pxの操作領域になります。
 
 ## 評価の表示 \{#read-only\}
 
@@ -76,12 +77,37 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 塗りの範囲は、`round()`を使って、完全に塗りつぶす星の数、星の間隔の半分、最後の星を塗る割合から求めます。`round()`に対応していないブラウザーでは、行全体に対する評価の割合だけ塗るため、1px程度ずれることがあります。
 
-読者が操作するのと同じラジオボタンで星単位の評価を表示する場合は、ラジオボタンを無効にします。星の色はそのままで、ポインター操作を受け付けなくなります。どちらの場合も、星の並びだけでは評価の数値が伝わらないため、横に評価をテキストで表示します。
+レビューの受付が終わった後に利用者自身が付けた評価を示す場合など、利用者が操作するのと同じラジオボタンで星単位の評価を表示する場合は、各ラジオボタンか、それらを囲むfieldsetを無効にします。星の色はそのままで、ポインター操作を受け付けなくなります。どちらの場合も、星の並びだけでは評価の数値が伝わらないため、横に評価をテキストで表示します。
+
+<ComponentPreview name="display-radios" height={96} title="ラジオボタンで描く評価" background="plain" html={`<div class="flex items-center gap-xs text-sm fg-text-muted">
+  <fieldset class="rating rating-sm" aria-label="Your rating" disabled>
+    <input type="radio" class="rating-input" name="rating-given" value="1" aria-label="1 star">
+    <input type="radio" class="rating-input" name="rating-given" value="2" aria-label="2 stars">
+    <input type="radio" class="rating-input" name="rating-given" value="3" aria-label="3 stars">
+    <input type="radio" class="rating-input" name="rating-given" value="4" aria-label="4 stars" checked>
+    <input type="radio" class="rating-input" name="rating-given" value="5" aria-label="5 stars">
+  </fieldset>
+  You gave 4 out of 5
+</div>`} />
+
+### 星1つと数値 \{#compact\}
+
+棚に並ぶカードや検索結果の行など、星5つが収まらない場合や、星より数値のほうが多くを伝えられる場合は、`rating-display`に`rating-compact`を追加します。「★ 4.8 (212)」のように、数値で書いた評価の前に星を1つだけ表示します。星は置かれた行の文字サイズに合わせて大きさが決まり、大文字の高さの中央に揃います。そのため、flexの行に入れるのではなく文中に書き、数値の前に空白を入れます。評価が1以上であれば、星は全体が塗られます。この星も評価を名前として持つ図であることに変わりはないため、横の数値は目で読むためのものとして`aria-hidden="true"`を指定し、件数には何の件数なのかを言葉で添えます。
+
+<ComponentPreview name="compact" height={144} title="星1つと数値" background="plain" bodyClass="flex flex-col items-center justify-center gap-sm p-lg" html={`<p class="m(0) text-xs fg-text-muted"><span class="rating rating-display rating-compact" role="img" aria-label="Rated 4.3 out of 5" style="--rating-value: 4.3"></span> <span class="fg-text-strong" aria-hidden="true">4.3</span> <span aria-hidden="true">(7)</span><span class="sr-only">7 reviews</span></p>
+<p class="m(0) text-sm fg-text-muted"><span class="rating rating-display rating-compact" role="img" aria-label="Rated 4.6 out of 5" style="--rating-value: 4.6"></span> <span class="fg-text-strong" aria-hidden="true">4.6</span> <span aria-hidden="true">(1,284)</span><span class="sr-only">1,284 reviews</span></p>
+<p class="m(0) text-lg fg-text-muted"><span class="rating rating-display rating-compact" role="img" aria-label="Rated 4.8 out of 5" style="--rating-value: 4.8"></span> <span class="fg-text-strong" aria-hidden="true">4.8</span> <span aria-hidden="true">(212)</span><span class="sr-only">212 reviews</span></p>`} />
+
+## キーボード操作 \{#keyboard\}
+
+<ContractTable name="rating" show="keyboard" />
 
 ## アクセシビリティ \{#accessibility\}
 
 - `aria-label`または`<legend>`でグループに名前を付け、各ラジオボタンにはその点数を名前として付けます。半分の星にも「星3.5個」のように付けます。
 - `rating-display`には、「5段階中4.3」のように評価をテキストで表した名前を付けます。星は数値を表す図なので、`role="img"`を指定して、支援技術がその中に部品を探さないようにします。
+- `rating-compact`でも名前が評価を伝えるため、それを繰り返す数値は隠し、件数はスクリーンリーダー向けに言葉で書きます。「(212)」は目で読むためのもので、読み上げられるのは「レビュー212件」です。
+- 星は、利用者の印刷設定で背景を印刷するかどうかにかかわらず印刷されます。
 - 星はマスクで形を切り抜くため、星自体に付けたフォーカスリングも切り取られます。そのため、グループ内のラジオボタンにキーボードフォーカスがある間は、グループにリングを表示します。
 - 星には黄色ではなくインク色を使い、色相はステータスの表示に用います。
 
@@ -92,6 +118,12 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="rating" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['scale', 'radio', 'vote']} />
+
+<ComponentLinks kind="blocks" slugs={['reviews']} />
 
 ## ソース \{#source\}
 
