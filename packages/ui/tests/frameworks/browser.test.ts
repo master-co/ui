@@ -884,6 +884,8 @@ for (const framework of ['react', 'svelte', 'vue']) {
 
     await t.test('a chart shows the readout of the point under the pointer, and its legend hides a series', async () => {
       const view = example('chart')
+      // The pointer is left where the test before let it go, and a scroll can bring the chart under it.
+      await page.mouse.move(0, 0)
       await view.scrollIntoViewIfNeeded()
       const readout = view.locator('.chart-tip')
       assert.equal(await readout.isVisible(), false, 'the readout waits for a point')
@@ -1033,6 +1035,15 @@ for (const framework of ['react', 'svelte', 'vue']) {
         const at = await box(locator)
         return { x: at.x + at.width / 2, y: at.y + at.height / 2 }
       }
+      // A view transition holds the board under its pictures until it is over: its animations end, and the
+      // browser takes the pictures away in a later frame. A press before then reaches the pictures, not a handle.
+      const glided = async () => {
+        await page.waitForFunction(() => {
+          if (document.getAnimations().some(animation => (animation.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition'))) return false
+          try { return !document.querySelector(':active-view-transition') } catch { return true }
+        })
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      }
       await root.scrollIntoViewIfNeeded()
       assert.deepEqual(await board(), ['brief,copy', 'site', '', 'name'])
       assert.equal(await root.evaluate(element => element.scrollWidth > element.clientWidth), true, 'four columns are wider than the board, which scrolls across')
@@ -1055,8 +1066,8 @@ for (const framework of ['react', 'svelte', 'vue']) {
       assert.ok(carried.x < site.x + 40 && carried.x + carried.width > site.x + 40, 'and stands under the pointer')
       assert.equal(await root.locator('.kanban-column[data-value="doing"] .kanban-items-target').count(), 1, 'the end of the column under the pointer is marked')
       assert.deepEqual(await board(), ['brief,copy', 'site', '', 'name'], 'and no node has moved')
-      const dimmed = await item('brief').evaluate(element => getComputedStyle(element).opacity)
-      assert.ok(Number(dimmed) < 1, 'the carried item fades in its place')
+      // The board answers the pointer in its next frame, so what a move shows is waited for, not read at once.
+      await until(() => item('brief').evaluate(element => Number(getComputedStyle(element).opacity)), value => value < 1, 'the carried item fades in its place')
       await page.mouse.up()
       await until(board, value => value[1] === 'site,brief', 'the release moves it')
       assert.deepEqual(await board(), ['copy', 'site,brief', '', 'name'])
@@ -1068,12 +1079,12 @@ for (const framework of ['react', 'svelte', 'vue']) {
 
       // Escape during a drag leaves the board as it was. The handle lets go on the release, while the item still glides
       // to its place, and the board takes no press until it is there.
-      await page.waitForFunction(() => !document.getAnimations().some(animation => (animation.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition')))
+      await glided()
       const again = await middle(handle('brief'))
       await page.mouse.move(again.x, again.y)
       await page.mouse.down()
       await page.mouse.move(again.x - 300, again.y + 10, { steps: 6 })
-      assert.ok(await marks() > 0)
+      await until(marks, value => value > 0, 'the place under the pointer is marked')
       await page.keyboard.press('Escape')
       await page.mouse.up()
       await until(pressed, value => value === 0, 'Escape ends the drag')
@@ -1117,7 +1128,7 @@ for (const framework of ['react', 'svelte', 'vue']) {
       // Its list may have scrolled to show the item the keys moved under it.
       await handle('copy').evaluate(element => element.closest('.kanban-items')!.scrollTo(0, 0))
       // The board takes no press while the items of the last move glide to their places: the glide is quick, and over first.
-      await page.waitForFunction(() => !document.getAnimations().some(animation => (animation.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition')))
+      await glided()
       const grip = await middle(handle('copy'))
       const edge = await box(root)
       await page.mouse.move(grip.x, grip.y)
