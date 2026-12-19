@@ -5,6 +5,7 @@ description: "긴 목록의 페이지를 한 줄의 링크로 보여 주며, 현
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 페이지네이션은 긴 목록의 각 페이지를 `<nav>` 안에 링크 한 줄로 표시합니다. 각 링크는 눈에 띄지 않는 정사각형 [버튼](/components/button)입니다. 현재 페이지에는 `aria-current="page"`가 지정되며, 눌린 토글처럼 오목한 영역에 들어간 상태로 유지됩니다. 이 스타일시트는 링크 행과 건너뛴 페이지를 나타내는 간격을 제공합니다. 가이드의 장처럼 이름이 있고 순서대로 읽는 페이지에는 [이전·다음 페이지 탐색](/components/pager)을 사용합니다.
@@ -37,7 +38,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 <ComponentPreview name="simple" height={96} title="이전·다음 버튼만 사용" background="plain" html={`<nav class="flex items-center gap-xs" aria-label="Pagination">
   <a class="btn btn-sm" aria-disabled="true">Previous</a>
-  <span class="px-xs text-center fg-text-muted (min-width:12ch) (font-size:.78125rem) (font-variant-numeric:tabular-nums)">Page 1 of 24</span>
+  <span class="pagination-meta px-xs text-center (min-width:12ch)">Page 1 of 24</span>
   <a class="btn btn-sm" href="#page-2">Next</a>
 </nav>`} />
 
@@ -67,15 +68,191 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </ol>
 </nav>`} />
 
+## 페이지당 행 수와 범위 \{#rows-per-page\}
+
+긴 표 아래에서 사용자는 세 가지를 궁금해합니다. 한 페이지에 몇 행이 담기는지, 지금 보는 행이 어디부터 어디까지인지, 다른 행으로는 어떻게 가는지입니다. 이에 대한 답은 직접 구성하며, 전용 클래스는 하나만 필요합니다. `select select-sm`을 담은 레이블, 범위를 알리는 줄, 페이지네이션을 줄바꿈되는 한 행에 둡니다. `pagination-meta`는 레이블과 범위를 페이지 옆에 놓이는 차분한 텍스트로 표시하며, 페이지 번호와 같은 고정폭 숫자를 쓰므로 "1–20"이 "281–300"으로 바뀌어도 옆의 요소가 움직이지 않습니다.
+
+<ComponentPreview name="rows" height={96} mediumHeight={128} narrowHeight={128} title="페이지당 행 수와 범위" background="plain" html={`<div class="flex flex-wrap items-center justify-end gap-sm">
+  <label class="pagination-meta flex items-center gap-xs mr-auto">Rows per page
+    <select class="select select-sm" id="rows-size">
+      <option>10</option>
+      <option selected>20</option>
+      <option>50</option>
+    </select>
+  </label>
+  <p class="pagination-meta" role="status"><span class="sr-only" id="rows-said">Rows 1 to 20 of 312</span><span aria-hidden="true" id="rows-shown">1–20 of 312</span></p>
+  <nav aria-label="Pagination">
+    <ol class="pagination" id="rows-pages">
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="0" aria-label="Previous page" id="rows-previous" disabled><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="1" aria-label="Page 1" aria-current="page">1</button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="2" aria-label="Page 2">2</button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="3" aria-label="Page 3">3</button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="4" aria-label="Page 4">4</button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="5" aria-label="Page 5">5</button></li>
+      <li class="pagination-gap" aria-hidden="true">…</li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="16" aria-label="Page 16">16</button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm btn-hang-end" value="2" aria-label="Next page" id="rows-next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button></li>
+    </ol>
+  </nav>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var total = 312
+  var page = 1
+  var per = 20
+  var size = document.getElementById('rows-size')
+  var said = document.getElementById('rows-said')
+  var shown = document.getElementById('rows-shown')
+  var pages = document.getElementById('rows-pages')
+  var previous = document.getElementById('rows-previous')
+  var next = document.getElementById('rows-next')
+
+  // Seven places whatever the page, so the row keeps its width: the first page, the last, and those around the current one.
+  function places(count) {
+    var list = [1]
+    var from = count > 7 ? Math.max(2, Math.min(page - 1, count - 4)) : 2
+    var to = count > 7 ? Math.min(count - 1, Math.max(page + 1, 5)) : count - 1
+    if (from > 2) list.push(0)
+    for (var number = from; number <= to; number++) list.push(number)
+    if (to < count - 1) list.push(0)
+    if (count > 1) list.push(count)
+    return list
+  }
+
+  function render() {
+    var count = Math.ceil(total / per)
+    var first = (page - 1) * per + 1
+    var last = Math.min(page * per, total)
+    var held = pages.contains(document.activeElement) ? document.activeElement : null
+    while (previous.parentNode.nextElementSibling !== next.parentNode) pages.removeChild(previous.parentNode.nextElementSibling)
+    places(count).forEach(function (number) {
+      var item = document.createElement('li')
+      var button = document.createElement('button')
+      if (number) {
+        button.type = 'button'
+        button.className = 'btn btn-quiet btn-square btn-sm'
+        button.value = number
+        button.textContent = number
+        button.setAttribute('aria-label', 'Page ' + number)
+        if (number === page) button.setAttribute('aria-current', 'page')
+        item.appendChild(button)
+      } else {
+        item.className = 'pagination-gap'
+        item.setAttribute('aria-hidden', 'true')
+        item.textContent = '…'
+      }
+      pages.insertBefore(item, next.parentNode)
+    })
+    previous.value = page - 1
+    previous.disabled = page === 1
+    next.value = page + 1
+    next.disabled = page === count
+    // Focus stays on Previous or Next while they lead somewhere, and otherwise goes to the page the reader is on.
+    if (held && (!pages.contains(held) || held.disabled)) pages.querySelector('[aria-current]').focus()
+    said.textContent = 'Rows ' + first + ' to ' + last + ' of ' + total
+    shown.textContent = first + '–' + last + ' of ' + total
+  }
+
+  pages.addEventListener('click', function (event) {
+    var button = event.target.closest('button')
+    if (!button) return
+    page = Number(button.value)
+    render()
+  })
+
+  // More rows on a page keeps the reader's first row on it.
+  size.addEventListener('change', function () {
+    var first = (page - 1) * per
+    per = Number(size.value)
+    page = Math.floor(first / per) + 1
+    render()
+  })
+})
+</script>`} caption="페이지나 페이지당 행 수를 바꿔 보세요. 범위가 그에 맞게 바뀌고, 스크린 리더가 이를 읽어 줍니다." />
+
+- **순서.** 마크업은 질문의 순서대로 읽힙니다. 몇 행인지, 어떤 행인지, 그리고 페이지입니다. 레이블은 `mr-auto`로 시작 쪽을 차지하고, 범위는 끝 쪽에서 페이지 바로 앞에 놓이므로 범위의 자릿수가 늘어나도 다른 요소를 밀어내지 않습니다. Next에 `btn-hang-end`를 지정하면 꺾쇠가 범위의 끝과 같은 가장자리에 맞춰집니다.
+- **휴대폰에서.** 사용자에게 필요한 요소는 하나도 빠지지 않습니다. 행이 줄바꿈되어 셀렉트와 범위가 첫 줄을 함께 쓰고, 페이지는 범위 아래의 끝 쪽에 따로 한 줄을 차지합니다. 첫 페이지, 마지막 페이지, 현재 페이지 주변의 페이지까지 일곱 자리로 제한하면 페이지 목록이 두 화살표와 함께 360px에 들어갑니다. 아래의 [표 아래](#under-a-table) 예시처럼 페이지가 Previous와 Next뿐이라면 대신 행이 한 줄을 유지하며, 이를 위해 레이블에서 두 단어를 생략합니다.
+- **제자리 갱신 또는 주소 이동.** 이 예시처럼 스크립트가 제자리에서 바꾸는 페이지는 버튼이며, 양 끝에서는 Previous와 Next에 `disabled`를 지정합니다. 주소가 있는 페이지는 위 예시들처럼 링크로 만듭니다. 어느 쪽이든 현재 페이지에는 `aria-current="page"`를 지정합니다.
+- **범위를 읽어 줍니다.** 스크립트가 제자리에서 행을 바꾸는 경우 범위는 `role="status"`이므로, 포커스를 옮기지 않고도 새 범위가 읽힙니다. 포커스는 사용자가 다시 누를 수도 있는 화살표에 머물며, 그 화살표가 끝에 닿아 비활성화되면 현재 페이지로 이동합니다. 대시를 읽지 않는 스크린 리더도 있으므로 이 줄에는 두 가지 문구를 담습니다. 스크린 리더용으로는 `sr-only`에 "Rows 21 to 40 of 312"를, 눈으로 보는 용도로는 `aria-hidden="true"`에 "21–40 of 312"를 둡니다. 페이지마다 새 문서를 여는 경우에는 페이지가 스스로를 알리므로 범위에 역할이 필요하지 않습니다.
+- **페이지 크기를 바꿔도 사용자의 위치를 유지합니다.** 페이지당 20행이면 3페이지는 41행에서 시작합니다. 페이지당 50행이면 그 행은 1페이지에 있으므로, 새 기준의 3페이지가 아니라 1페이지를 보여 줘야 합니다. 페이지 크기는 페이지 번호와 함께 `?page=1&per=50`처럼 주소에 유지하세요.
+
+### 표 아래 \{#under-a-table\}
+
+[표](/components/table)에는 이를 위한 부분이 없으며, 필요하지도 않습니다. `sheet` 안에서 이 행은 가는 구분선 아래에 놓이는 표면의 마지막 자식 요소입니다. `px-md`는 표 자체의 `--table-padding-x`와 같은 여백을 주므로 레이블이 첫 열의 텍스트와 같은 위치에서 시작하며, `btn-hang-end`를 지정한 Next 버튼은 표면의 아래쪽 끝에서 떨어진 거리와 같은 8px만큼 표면의 가장자리에서 떨어져 놓입니다. `table-compact` 아래에서는 `px-sm`을 사용하세요. 범위가 이미 사용자의 위치를 알려 준다면 Previous와 Next만 두어 하단을 차분하게 유지하며, 휴대폰에서도 한 줄을 유지합니다. 표면은 크기 컨테이너이며, 너비가 24rem보다 좁으면 `sr-only@container(--max-sm)`로 "per page"라는 단어를 스크린 리더에만 남깁니다.
+
+<ComponentPreview name="under-a-table" height={368} title="표 아래" bodyClass="p-lg" html={`<div class="sheet container-inline overflow-hidden max-w(560) mx-auto">
+  <table class="table">
+    <thead>
+      <tr class="table-row">
+        <th class="table-heading" scope="col">Invoice</th>
+        <th class="table-heading hidden@container(--max-sm)" scope="col">Billed to</th>
+        <th class="table-heading table-numeric" scope="col">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="table-row">
+        <th class="table-cell table-primary" scope="row">INV-2054</th>
+        <td class="table-cell hidden@container(--max-sm)">Ada Lovelace</td>
+        <td class="table-cell table-numeric">$1,280.00</td>
+      </tr>
+      <tr class="table-row">
+        <th class="table-cell table-primary" scope="row">INV-2053</th>
+        <td class="table-cell hidden@container(--max-sm)">Grace Hopper</td>
+        <td class="table-cell table-numeric">$640.00</td>
+      </tr>
+      <tr class="table-row">
+        <th class="table-cell table-primary" scope="row">INV-2052</th>
+        <td class="table-cell hidden@container(--max-sm)">Linus Torvalds</td>
+        <td class="table-cell table-numeric">$2,115.50</td>
+      </tr>
+      <tr class="table-row">
+        <th class="table-cell table-primary" scope="row">INV-2051</th>
+        <td class="table-cell hidden@container(--max-sm)">Margaret Hamilton</td>
+        <td class="table-cell table-numeric">$96.00</td>
+      </tr>
+      <tr class="table-row">
+        <th class="table-cell table-primary" scope="row">INV-2050</th>
+        <td class="table-cell hidden@container(--max-sm)">Alan Turing</td>
+        <td class="table-cell table-numeric">$418.75</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="flex flex-wrap items-center justify-end gap-sm px-md py-xs bt(1) bt-solid b-line-hair">
+    <label class="pagination-meta flex items-center gap-xs mr-auto"><span>Rows<span class="sr-only@container(--max-sm)"> per page</span></span>
+      <select class="select select-sm">
+        <option selected>5</option>
+        <option>10</option>
+        <option>20</option>
+      </select>
+    </label>
+    <p class="pagination-meta"><span class="sr-only">Rows 1 to 5 of 312</span><span aria-hidden="true">1–5 of 312</span></p>
+    <nav aria-label="Pagination">
+      <ol class="pagination">
+        <li><a class="btn btn-quiet btn-square btn-sm" aria-disabled="true" aria-label="Previous page"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></a></li>
+        <li><a class="btn btn-quiet btn-square btn-sm btn-hang-end" href="#page-2" aria-label="Next page"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></a></li>
+      </ol>
+    </nav>
+  </div>
+</div>`} />
+
 ## 접근성 \{#accessibility\}
 
-- 목록을 `<nav aria-label="Pagination">`로 감싸고 현재 페이지를 `aria-current="page"`로 표시하세요.
+- 목록을 `<nav aria-label="Pagination">`으로 감싸고 현재 페이지를 `aria-current="page"`로 표시하세요.
 - 숫자만으로는 링크의 이름이 명확하지 않습니다. 각 페이지 링크에 "3페이지"와 같은 `aria-label`을 지정하세요.
 - 건너뛴 페이지를 나타내는 간격은 조작할 수 있는 요소가 아니므로 `aria-hidden="true"`로 숨기세요.
+- [페이지당 행 수](#rows-per-page)를 정하는 셀렉트에 레이블을 지정하고, 스크립트가 제자리에서 행을 바꾸는 경우 범위에 `role="status"`를 지정하세요.
 
 ## 클래스 \{#classes\}
 
 <ContractTable name="pagination" />
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['pager', 'table', 'breadcrumb']} />
+
+<ComponentLinks kind="blocks" slugs={['table-view']} />
+
+<ComponentLinks kind="pages" slugs={['results']} />
 
 ## 소스 \{#source\}
 

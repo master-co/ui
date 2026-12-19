@@ -1,5 +1,6 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 Pagination is the pages of a long list, as a row of links inside a `<nav>`. The links are quiet square [buttons](/components/button); the current page has `aria-current="page"` and stays sunk into a well, like a pressed toggle. This stylesheet supplies the row and the gap that stands for skipped pages. Pages that are read in an order and named, as the chapters of a guide are, take a [pager](/components/pager).
@@ -32,7 +33,7 @@ When the number of pages is unknown or does not matter, two labelled buttons are
 
 <ComponentPreview name="simple" height={96} title="Previous and next only" background="plain" html={`<nav class="flex items-center gap-xs" aria-label="Pagination">
   <a class="btn btn-sm" aria-disabled="true">Previous</a>
-  <span class="px-xs text-center fg-text-muted (min-width:12ch) (font-size:.78125rem) (font-variant-numeric:tabular-nums)">Page 1 of 24</span>
+  <span class="pagination-meta px-xs text-center (min-width:12ch)">Page 1 of 24</span>
   <a class="btn btn-sm" href="#page-2">Next</a>
 </nav>`} />
 
@@ -62,15 +63,191 @@ When the number of pages is unknown or does not matter, two labelled buttons are
   </ol>
 </nav>`} />
 
+## Rows per page and the range \{#rows-per-page\}
+
+Under a long table the reader asks three things: how many rows a page holds, which rows these are, and how to reach the others. The answer is a composition and needs one class of its own: a label that holds a `select select-sm`, a line that says the range, and the pagination, in one wrapping row. `pagination-meta` sets the label and the range as the quiet words beside the pages, on the pages' own tabular figures, so "1–20" turning into "281–300" moves nothing beside it.
+
+<ComponentPreview name="rows" height={96} mediumHeight={128} narrowHeight={128} title="Rows per page and the range" background="plain" html={`<div class="flex flex-wrap items-center justify-end gap-sm">
+  <label class="pagination-meta flex items-center gap-xs mr-auto">Rows per page
+    <select class="select select-sm" id="rows-size">
+      <option>10</option>
+      <option selected>20</option>
+      <option>50</option>
+    </select>
+  </label>
+  <p class="pagination-meta" role="status"><span class="sr-only" id="rows-said">Rows 1 to 20 of 312</span><span aria-hidden="true" id="rows-shown">1–20 of 312</span></p>
+  <nav aria-label="Pagination">
+    <ol class="pagination" id="rows-pages">
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="0" aria-label="Previous page" id="rows-previous" disabled><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="1" aria-label="Page 1" aria-current="page">1</button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="2" aria-label="Page 2">2</button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="3" aria-label="Page 3">3</button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="4" aria-label="Page 4">4</button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="5" aria-label="Page 5">5</button></li>
+      <li class="pagination-gap" aria-hidden="true">…</li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="16" aria-label="Page 16">16</button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm btn-hang-end" value="2" aria-label="Next page" id="rows-next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button></li>
+    </ol>
+  </nav>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var total = 312
+  var page = 1
+  var per = 20
+  var size = document.getElementById('rows-size')
+  var said = document.getElementById('rows-said')
+  var shown = document.getElementById('rows-shown')
+  var pages = document.getElementById('rows-pages')
+  var previous = document.getElementById('rows-previous')
+  var next = document.getElementById('rows-next')
+
+  // Seven places whatever the page, so the row keeps its width: the first page, the last, and those around the current one.
+  function places(count) {
+    var list = [1]
+    var from = count > 7 ? Math.max(2, Math.min(page - 1, count - 4)) : 2
+    var to = count > 7 ? Math.min(count - 1, Math.max(page + 1, 5)) : count - 1
+    if (from > 2) list.push(0)
+    for (var number = from; number <= to; number++) list.push(number)
+    if (to < count - 1) list.push(0)
+    if (count > 1) list.push(count)
+    return list
+  }
+
+  function render() {
+    var count = Math.ceil(total / per)
+    var first = (page - 1) * per + 1
+    var last = Math.min(page * per, total)
+    var held = pages.contains(document.activeElement) ? document.activeElement : null
+    while (previous.parentNode.nextElementSibling !== next.parentNode) pages.removeChild(previous.parentNode.nextElementSibling)
+    places(count).forEach(function (number) {
+      var item = document.createElement('li')
+      var button = document.createElement('button')
+      if (number) {
+        button.type = 'button'
+        button.className = 'btn btn-quiet btn-square btn-sm'
+        button.value = number
+        button.textContent = number
+        button.setAttribute('aria-label', 'Page ' + number)
+        if (number === page) button.setAttribute('aria-current', 'page')
+        item.appendChild(button)
+      } else {
+        item.className = 'pagination-gap'
+        item.setAttribute('aria-hidden', 'true')
+        item.textContent = '…'
+      }
+      pages.insertBefore(item, next.parentNode)
+    })
+    previous.value = page - 1
+    previous.disabled = page === 1
+    next.value = page + 1
+    next.disabled = page === count
+    // Focus stays on Previous or Next while they lead somewhere, and otherwise goes to the page the reader is on.
+    if (held && (!pages.contains(held) || held.disabled)) pages.querySelector('[aria-current]').focus()
+    said.textContent = 'Rows ' + first + ' to ' + last + ' of ' + total
+    shown.textContent = first + '–' + last + ' of ' + total
+  }
+
+  pages.addEventListener('click', function (event) {
+    var button = event.target.closest('button')
+    if (!button) return
+    page = Number(button.value)
+    render()
+  })
+
+  // More rows on a page keeps the reader's first row on it.
+  size.addEventListener('change', function () {
+    var first = (page - 1) * per
+    per = Number(size.value)
+    page = Math.floor(first / per) + 1
+    render()
+  })
+})
+</script>`} caption="Change the page or the rows on a page. The range follows, and a screen reader says it." />
+
+- **Order.** The markup reads as the questions do: how many, which, then the pages. The label takes the start with `mr-auto`, and the range stands right before the pages at the end, so a range that grows a digit pushes nothing. `btn-hang-end` on Next brings its chevron to the edge the range ends on.
+- **On a phone.** Nothing the reader needs is dropped. The row wraps: the select and the range share the first line, and the pages take a line of their own at the end, under the range. Keep to seven places, the first page, the last and those around the current one, and the pages fit 360px with their two arrows. Where Previous and Next are the only pages, as [under the table](#under-a-table) below, the row stays one line instead, and the label gives up two words to do it.
+- **In place or by address.** Pages that a script changes in place, as here, are buttons, and Previous and Next are `disabled` at the ends. Pages that have an address are the links of the examples above. Either way the current one carries `aria-current="page"`.
+- **The range is said.** Where a script changes the rows in place, the range is a `role="status"`, so the new range is said without moving focus, which stays on the arrow the reader may press again; when that arrow reaches an end and is disabled, focus goes to the current page. Not every screen reader says a dash, so the line holds two wordings: "Rows 21 to 40 of 312" for a screen reader, in `sr-only`, and "21–40 of 312" for the eye, with `aria-hidden="true"`. Where each page is a new document, the range needs no role: the page announces itself.
+- **A new page size keeps the reader's place.** With 20 rows a page, page 3 starts at row 41; at 50 a page that row is on page 1, so that is the page to show, not page 3 of the new count. Keep the size in the address beside the page, as `?page=1&per=50`.
+
+### Under a table \{#under-a-table\}
+
+A [table](/components/table) has no part for this, and needs none: in a `sheet`, the row is the sheet's last child, under a hairline. `px-md` gives it the table's own `--table-padding-x`, so the label starts where the first column's words start, and with `btn-hang-end` the Next button stands 8px from the sheet's edge, as far as it stands from the foot. Use `px-sm` under a `table-compact`. Where the range already says where the reader is, Previous and Next alone keep the foot quiet, and it stays one line on a phone: the sheet is a size container, and under 24rem the words "per page" are kept for a screen reader alone, with `sr-only@container(--max-sm)`.
+
+<ComponentPreview name="under-a-table" height={368} title="Under a table" bodyClass="p-lg" html={`<div class="sheet container-inline overflow-hidden max-w(560) mx-auto">
+  <table class="table">
+    <thead>
+      <tr class="table-row">
+        <th class="table-heading" scope="col">Invoice</th>
+        <th class="table-heading hidden@container(--max-sm)" scope="col">Billed to</th>
+        <th class="table-heading table-numeric" scope="col">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="table-row">
+        <th class="table-cell table-primary" scope="row">INV-2054</th>
+        <td class="table-cell hidden@container(--max-sm)">Ada Lovelace</td>
+        <td class="table-cell table-numeric">$1,280.00</td>
+      </tr>
+      <tr class="table-row">
+        <th class="table-cell table-primary" scope="row">INV-2053</th>
+        <td class="table-cell hidden@container(--max-sm)">Grace Hopper</td>
+        <td class="table-cell table-numeric">$640.00</td>
+      </tr>
+      <tr class="table-row">
+        <th class="table-cell table-primary" scope="row">INV-2052</th>
+        <td class="table-cell hidden@container(--max-sm)">Linus Torvalds</td>
+        <td class="table-cell table-numeric">$2,115.50</td>
+      </tr>
+      <tr class="table-row">
+        <th class="table-cell table-primary" scope="row">INV-2051</th>
+        <td class="table-cell hidden@container(--max-sm)">Margaret Hamilton</td>
+        <td class="table-cell table-numeric">$96.00</td>
+      </tr>
+      <tr class="table-row">
+        <th class="table-cell table-primary" scope="row">INV-2050</th>
+        <td class="table-cell hidden@container(--max-sm)">Alan Turing</td>
+        <td class="table-cell table-numeric">$418.75</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="flex flex-wrap items-center justify-end gap-sm px-md py-xs bt(1) bt-solid b-line-hair">
+    <label class="pagination-meta flex items-center gap-xs mr-auto"><span>Rows<span class="sr-only@container(--max-sm)"> per page</span></span>
+      <select class="select select-sm">
+        <option selected>5</option>
+        <option>10</option>
+        <option>20</option>
+      </select>
+    </label>
+    <p class="pagination-meta"><span class="sr-only">Rows 1 to 5 of 312</span><span aria-hidden="true">1–5 of 312</span></p>
+    <nav aria-label="Pagination">
+      <ol class="pagination">
+        <li><a class="btn btn-quiet btn-square btn-sm" aria-disabled="true" aria-label="Previous page"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></a></li>
+        <li><a class="btn btn-quiet btn-square btn-sm btn-hang-end" href="#page-2" aria-label="Next page"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></a></li>
+      </ol>
+    </nav>
+  </div>
+</div>`} />
+
 ## Accessibility \{#accessibility\}
 
 - Wrap the list in `<nav aria-label="Pagination">` and mark the current page with `aria-current="page"`.
 - A bare number is a poor link name. Give each page link an `aria-label` such as "Page 3".
 - Hide the gap with `aria-hidden="true"`: it is not a control.
+- Label the select that sets the [rows on a page](#rows-per-page), and give the range `role="status"` where a script changes the rows in place.
 
 ## Classes \{#classes\}
 
 <ContractTable name="pagination" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['pager', 'table', 'breadcrumb']} />
+
+<ComponentLinks kind="blocks" slugs={['table-view']} />
+
+<ComponentLinks kind="pages" slugs={['results']} />
 
 ## Source \{#source\}
 

@@ -145,7 +145,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Table of contents | `toc`, `toc-title`, `toc-list`, `toc-link` |
 | Nav | `nav`, `nav-item`, `nav-end`, `nav-label`, `nav-group`, `nav-toggle`, `nav-chevron`, `nav-sub`, `nav-hint` |
 | Breadcrumb | `breadcrumb`, `breadcrumb-item`, `breadcrumb-link` |
-| Pagination | `pagination`, `pagination-gap` |
+| Pagination | `pagination`, `pagination-gap`, `pagination-meta` |
 | Pager | `pager`, `pager-link`, `pager-label`, `pager-title` |
 | Steps | `steps`, `steps-vertical`, `steps-complete`, `steps-item`, `steps-item-danger`, `steps-body`, `steps-title`, `steps-description` |
 | Dialog | `dialog`, `dialog-sm`, `dialog-lg`, `dialog-drawer`, `dialog-drawer-start`, `dialog-sheet`, `dialog-fullscreen`, `dialog-sheet-small`, `dialog-swipe`, `dialog-detents`, `dialog-panel`, `dialog-handle`, `dialog-header`, `dialog-title`, `dialog-description`, `dialog-body`, `dialog-footer`, `dialog-close` |

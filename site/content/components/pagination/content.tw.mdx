@@ -5,6 +5,7 @@ description: "以一列連結切換長清單的各個頁面，目前所在的頁
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 分頁導覽把長清單的各個頁面排成一列連結，放在 `<nav>` 中。連結是樣式低調的方形[按鈕](/components/button)。目前頁面帶有 `aria-current="page"`，外觀會維持凹下，像按下的切換按鈕。這份樣式表負責排列整列連結，也提供表示略過頁碼的省略標記。像指南章節這樣有名稱、需要依序閱讀的頁面，請用[前後頁導覽](/components/pager)。
@@ -37,7 +38,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 <ComponentPreview name="simple" height={96} title="只顯示上一頁和下一頁" background="plain" html={`<nav class="flex items-center gap-xs" aria-label="Pagination">
   <a class="btn btn-sm" aria-disabled="true">Previous</a>
-  <span class="px-xs text-center fg-text-muted (min-width:12ch) (font-size:.78125rem) (font-variant-numeric:tabular-nums)">Page 1 of 24</span>
+  <span class="pagination-meta px-xs text-center (min-width:12ch)">Page 1 of 24</span>
   <a class="btn btn-sm" href="#page-2">Next</a>
 </nav>`} />
 
@@ -67,15 +68,191 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </ol>
 </nav>`} />
 
+## 每頁列數與範圍 \{#rows-per-page\}
+
+長表格下方，讀者會想知道三件事：一頁有幾列、目前顯示的是哪幾列，以及怎麼前往其他列。答案是一組組合，只需要一個專屬類別：一個包住 `select select-sm` 的標籤、一行說明範圍的文字，以及分頁導覽，三者排在同一列並可換行。`pagination-meta` 讓標籤和範圍成為頁碼旁低調的文字，並採用頁碼本身的等寬數字，因此「1–20」變成「281–300」時，旁邊的內容都不會移動。
+
+<ComponentPreview name="rows" height={96} mediumHeight={128} narrowHeight={128} title="每頁列數與範圍" background="plain" html={`<div class="flex flex-wrap items-center justify-end gap-sm">
+  <label class="pagination-meta flex items-center gap-xs mr-auto">Rows per page
+    <select class="select select-sm" id="rows-size">
+      <option>10</option>
+      <option selected>20</option>
+      <option>50</option>
+    </select>
+  </label>
+  <p class="pagination-meta" role="status"><span class="sr-only" id="rows-said">Rows 1 to 20 of 312</span><span aria-hidden="true" id="rows-shown">1–20 of 312</span></p>
+  <nav aria-label="Pagination">
+    <ol class="pagination" id="rows-pages">
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="0" aria-label="Previous page" id="rows-previous" disabled><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="1" aria-label="Page 1" aria-current="page">1</button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="2" aria-label="Page 2">2</button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="3" aria-label="Page 3">3</button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="4" aria-label="Page 4">4</button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="5" aria-label="Page 5">5</button></li>
+      <li class="pagination-gap" aria-hidden="true">…</li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm" value="16" aria-label="Page 16">16</button></li>
+      <li><button type="button" class="btn btn-quiet btn-square btn-sm btn-hang-end" value="2" aria-label="Next page" id="rows-next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button></li>
+    </ol>
+  </nav>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var total = 312
+  var page = 1
+  var per = 20
+  var size = document.getElementById('rows-size')
+  var said = document.getElementById('rows-said')
+  var shown = document.getElementById('rows-shown')
+  var pages = document.getElementById('rows-pages')
+  var previous = document.getElementById('rows-previous')
+  var next = document.getElementById('rows-next')
+
+  // Seven places whatever the page, so the row keeps its width: the first page, the last, and those around the current one.
+  function places(count) {
+    var list = [1]
+    var from = count > 7 ? Math.max(2, Math.min(page - 1, count - 4)) : 2
+    var to = count > 7 ? Math.min(count - 1, Math.max(page + 1, 5)) : count - 1
+    if (from > 2) list.push(0)
+    for (var number = from; number <= to; number++) list.push(number)
+    if (to < count - 1) list.push(0)
+    if (count > 1) list.push(count)
+    return list
+  }
+
+  function render() {
+    var count = Math.ceil(total / per)
+    var first = (page - 1) * per + 1
+    var last = Math.min(page * per, total)
+    var held = pages.contains(document.activeElement) ? document.activeElement : null
+    while (previous.parentNode.nextElementSibling !== next.parentNode) pages.removeChild(previous.parentNode.nextElementSibling)
+    places(count).forEach(function (number) {
+      var item = document.createElement('li')
+      var button = document.createElement('button')
+      if (number) {
+        button.type = 'button'
+        button.className = 'btn btn-quiet btn-square btn-sm'
+        button.value = number
+        button.textContent = number
+        button.setAttribute('aria-label', 'Page ' + number)
+        if (number === page) button.setAttribute('aria-current', 'page')
+        item.appendChild(button)
+      } else {
+        item.className = 'pagination-gap'
+        item.setAttribute('aria-hidden', 'true')
+        item.textContent = '…'
+      }
+      pages.insertBefore(item, next.parentNode)
+    })
+    previous.value = page - 1
+    previous.disabled = page === 1
+    next.value = page + 1
+    next.disabled = page === count
+    // Focus stays on Previous or Next while they lead somewhere, and otherwise goes to the page the reader is on.
+    if (held && (!pages.contains(held) || held.disabled)) pages.querySelector('[aria-current]').focus()
+    said.textContent = 'Rows ' + first + ' to ' + last + ' of ' + total
+    shown.textContent = first + '–' + last + ' of ' + total
+  }
+
+  pages.addEventListener('click', function (event) {
+    var button = event.target.closest('button')
+    if (!button) return
+    page = Number(button.value)
+    render()
+  })
+
+  // More rows on a page keeps the reader's first row on it.
+  size.addEventListener('change', function () {
+    var first = (page - 1) * per
+    per = Number(size.value)
+    page = Math.floor(first / per) + 1
+    render()
+  })
+})
+</script>`} caption="切換頁面或每頁列數。範圍會隨之更新，螢幕閱讀器也會讀出它。" />
+
+- **順序。** 標記的順序與讀者的問題一致：幾列、哪幾列，然後是頁碼。標籤以 `mr-auto` 占據起點，範圍則緊接在末端的頁碼之前，因此範圍多出一位數時，不會推動任何東西。「下一頁」上的 `btn-hang-end` 讓它的箭頭貼齊範圍文字結束處的邊緣。
+- **在手機上。** 讀者需要的內容一樣都不會少。整列會換行：下拉選單和範圍共用第一行，頁碼則在末端自成一行，位於範圍下方。頁碼最多保留七個位置，也就是第一頁、最後一頁和目前頁面前後的頁碼，這樣連同兩個箭頭就能放進 360px 寬。如果頁碼只有「上一頁」和「下一頁」，如下方[表格下方](#under-a-table)的範例，整列則維持一行，標籤會省略兩個詞來騰出空間。
+- **原地切換或依網址切換。** 像這個範例一樣由腳本原地切換的頁碼是按鈕，「上一頁」和「下一頁」到了兩端時會設為 `disabled`。有自己網址的頁碼則是上方範例中的連結。無論哪一種，目前頁面都帶有 `aria-current="page"`。
+- **範圍會被讀出。** 由腳本原地切換資料列時，範圍是 `role="status"`，因此新的範圍會被讀出，而不必移動焦點；焦點會留在讀者可能再按一次的箭頭上。當這個箭頭到達盡頭而被停用時，焦點會移到目前頁面。並非每種螢幕閱讀器都會讀出「–」這個連接號，因此這一行包含兩種寫法：給螢幕閱讀器的「Rows 21 to 40 of 312」放在 `sr-only` 中，給眼睛看的「21–40 of 312」則加上 `aria-hidden="true"`。如果每一頁都是新的文件，範圍就不需要角色：新頁面本身就會被讀出。
+- **改變每頁列數時保留讀者的位置。** 每頁 20 列時，第 3 頁從第 41 列開始；改為每頁 50 列後，這一列落在第 1 頁，因此應顯示第 1 頁，而不是新頁數下的第 3 頁。請把每頁列數和頁碼一起保存在網址中，例如 `?page=1&per=50`。
+
+### 表格下方 \{#under-a-table\}
+
+[表格](/components/table)沒有專為此設計的部分，也不需要：在 `sheet` 中，這一列就是面板的最後一個子元素，位於一道細線下方。`px-md` 為它套用與表格相同的 `--table-padding-x`，因此標籤會從第一欄文字起始的位置開始；加上 `btn-hang-end` 後，「下一頁」按鈕與面板邊緣相距 8px，和它與底部邊緣的距離相同。在 `table-compact` 下方請改用 `px-sm`。如果範圍已經說明讀者所在的位置，只放「上一頁」和「下一頁」就能讓底部保持簡潔，在手機上也能維持一行：面板是尺寸容器，寬度小於 24rem 時，「per page」這兩個詞會以 `sr-only@container(--max-sm)` 只留給螢幕閱讀器。
+
+<ComponentPreview name="under-a-table" height={368} title="表格下方" bodyClass="p-lg" html={`<div class="sheet container-inline overflow-hidden max-w(560) mx-auto">
+  <table class="table">
+    <thead>
+      <tr class="table-row">
+        <th class="table-heading" scope="col">Invoice</th>
+        <th class="table-heading hidden@container(--max-sm)" scope="col">Billed to</th>
+        <th class="table-heading table-numeric" scope="col">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="table-row">
+        <th class="table-cell table-primary" scope="row">INV-2054</th>
+        <td class="table-cell hidden@container(--max-sm)">Ada Lovelace</td>
+        <td class="table-cell table-numeric">$1,280.00</td>
+      </tr>
+      <tr class="table-row">
+        <th class="table-cell table-primary" scope="row">INV-2053</th>
+        <td class="table-cell hidden@container(--max-sm)">Grace Hopper</td>
+        <td class="table-cell table-numeric">$640.00</td>
+      </tr>
+      <tr class="table-row">
+        <th class="table-cell table-primary" scope="row">INV-2052</th>
+        <td class="table-cell hidden@container(--max-sm)">Linus Torvalds</td>
+        <td class="table-cell table-numeric">$2,115.50</td>
+      </tr>
+      <tr class="table-row">
+        <th class="table-cell table-primary" scope="row">INV-2051</th>
+        <td class="table-cell hidden@container(--max-sm)">Margaret Hamilton</td>
+        <td class="table-cell table-numeric">$96.00</td>
+      </tr>
+      <tr class="table-row">
+        <th class="table-cell table-primary" scope="row">INV-2050</th>
+        <td class="table-cell hidden@container(--max-sm)">Alan Turing</td>
+        <td class="table-cell table-numeric">$418.75</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="flex flex-wrap items-center justify-end gap-sm px-md py-xs bt(1) bt-solid b-line-hair">
+    <label class="pagination-meta flex items-center gap-xs mr-auto"><span>Rows<span class="sr-only@container(--max-sm)"> per page</span></span>
+      <select class="select select-sm">
+        <option selected>5</option>
+        <option>10</option>
+        <option>20</option>
+      </select>
+    </label>
+    <p class="pagination-meta"><span class="sr-only">Rows 1 to 5 of 312</span><span aria-hidden="true">1–5 of 312</span></p>
+    <nav aria-label="Pagination">
+      <ol class="pagination">
+        <li><a class="btn btn-quiet btn-square btn-sm" aria-disabled="true" aria-label="Previous page"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></a></li>
+        <li><a class="btn btn-quiet btn-square btn-sm btn-hang-end" href="#page-2" aria-label="Next page"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></a></li>
+      </ol>
+    </nav>
+  </div>
+</div>`} />
+
 ## 無障礙 \{#accessibility\}
 
 - 用 `<nav aria-label="Pagination">` 包住清單，並以 `aria-current="page"` 標記目前頁面。
 - 光是一個數字不適合當連結名稱。請為每個頁碼連結加上 `aria-label`，例如「第 3 頁」。
 - 省略標記無法操作，請用 `aria-hidden="true"` 將它從輔助技術中隱藏。
+- 為設定[每頁列數](#rows-per-page)的下拉選單加上標籤；由腳本原地切換資料列時，請為範圍加上 `role="status"`。
 
 ## 類別 \{#classes\}
 
 <ContractTable name="pagination" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['pager', 'table', 'breadcrumb']} />
+
+<ComponentLinks kind="blocks" slugs={['table-view']} />
+
+<ComponentLinks kind="pages" slugs={['results']} />
 
 ## 原始碼 \{#source\}
 
