@@ -1,0 +1,497 @@
+---
+title: "日期篩選"
+description: "報表上方的期間：一個寫出範圍的按鈕，以及由快速選項、月曆和兩個日期組成、按下「Apply」才套用的面板，再加上比較期間，以及隨之更新的數字和圖表。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+日期篩選是報表或紀錄上方的控制項：一個寫出期間的[按鈕](/components/button)，例如「Last 7 days」（過去 7 天），以及一個用來變更期間的[彈出面板](/components/popover)。面板中有快速選項、[月曆](/components/calendar)和兩個可以直接輸入的日期，還有要拿這段期間和什麼比較；在按下「Apply」（套用）之前，不會向伺服器要求任何資料。它周圍是一份小型報表的開頭，因此區塊也呈現變更之後會發生什麼：數字和[圖表](/components/chart)會先等待、再重新繪製，範圍內沒有資料時也會明白說出。它建立在月曆的[附快速選項的日期範圍](/components/calendar#range-with-presets)之上，沒有為它另外加上任何類別。
+
+<PagePreview name="default" title="日期篩選" example="date-filter" caption="開啟期間，選擇一個快速選項，或在月曆中選兩天，設定比較期間，再按「Apply」。兩週以上的範圍可以依週分組。數字是根據日期編出來的，而今天就是你閱讀這段文字的這一天。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **按鈕以文字寫出範圍。** 它是一個 `btn`，包含月曆圖示、期間和箭頭。快速選項以其名稱表示；其他範圍則以日期表示，由 `Intl.DateTimeFormat.prototype.formatRange` 依頁面的語言地區寫出，它會省略兩個日期共有的部分：寫成 `3 – 10 Sept 2026`，而不是兩個完整的日期。文字前方 `sr-only` 的「Period:」讓螢幕閱讀器知道這個按鈕設定的是什麼，`whitespace-nowrap` 則讓範圍保持在同一行。
+- **按鈕下方的那一行補充文字沒說的部分。** 選擇快速選項時，它寫出日期；輸入範圍時，寫出範圍包含幾天；開啟比較時，則寫出用來比較的範圍。它使用 `text-xs fg-text-muted`，按鈕以 `aria-describedby` 指向它。
+- **寫明時區。** 「今天」在台北和里斯本結束的時刻不同，因此今天的部署次數，取決於是以誰的一天來算。這一行寫出計算日期所用的時區，取自設定了 `timeZoneName: 'longGeneric'` 的 `Intl.DateTimeFormat`。隨請求送出時區時，請使用它的 IANA 名稱 `Intl.DateTimeFormat().resolvedOptions().timeZone`，絕不要用時差：在會調整時鐘的地方，時差有半年是錯的。以工作區時區計算的產品，則改為寫出那個時區。
+- **面板是一份草稿。** 它是一個 `<form popover class="popover">`，「Apply」是它的送出按鈕。報表的每個範圍都要重新向伺服器要求資料，所以如果在月曆中每點一下就套用，就會先為第一天單獨送出一次請求，再為整個範圍送出另一次，並讓面板下方的頁面重新繪製兩次。「Cancel」、<kbd>Esc</kbd> 或點擊外部都會關閉面板，下次開啟時則從已套用的範圍開始。
+- **快速選項在月曆旁邊。** 它們是一個寬 144 像素的[清單方塊](/components/listbox)，設有 `--listbox-inset: 0px`，讓第一個選項與面板的內距對齊。清單放在帶有 `h-full (contain:size)` 的[捲動區域](/components/scroll-area)中：它與旁邊的月曆和日期等高，絕不決定面板的高度。在觸控螢幕上，每個選項高 44px，十個選項會在淡出的邊緣下方捲動，面板開啟時，腳本會把已勾選的選項捲進畫面。選擇快速選項會填入月曆和兩個日期；選擇「Custom」（自訂）會把焦點移到第一個日期。以其他方式選出的範圍，若剛好等於某個快速選項，就以該快速選項命名。
+- **月曆到今天為止。** `max` 是今天，因此之後的日期都會停用，顯示的兩個月是上個月和這個月，絕不會顯示一個還沒到來的空白月份。
+- **兩個日期可以直接輸入。** 它們是原生的[日期輸入欄位](/components/input#date-time-and-color)，各自放在 `field` 中，設有 `required` 和相同的 `max`。手機會為它們開啟自己的日期選擇器，而知道日期的讀者，直接輸入會比在網格中尋找更快。如果輸入的先後順序顛倒，兩個日期會被重新排好。
+- **比較期間在面板中選擇。** 「Compare to」（比較對象）是日期旁的[下拉選單](/components/select)，因此新的範圍和新的比較期間只需按一次「Apply」、送出一次請求。
+- **底部說明目前的選擇。** 一行 `role="status"` 寫出範圍及其長度；在月曆中按下第一天後，寫出「Choose the last day」（選擇最後一天）；範圍被[拒絕](#limit)時，則說明原因。它以 `w(0) min-w(240)` 放在按鈕旁：這一行占用剩下的空間，絕不會撐寬面板。視窗寬度小於 37.5rem 時，它以 `basis-full@max-2xs` 獨占一行，「Cancel」和「Apply」則在下一行成為兩個等寬的按鈕，`grow(1)@max-2xs basis(0)@max-2xs`，「Apply」位於結尾。
+- **三個數字，接著是圖表。** 每個[統計數值](/components/stat)都放在一張[卡片](/components/card)中。清單是 `grid-cols(2)` 和 `grid-cols(3)@container(--xl)`，在這個寬度以下，第一個數字會橫跨兩欄，因此在手機上，三個數字會排成上一下二，絕不會是上二下一。圖表放在一張卡片中，附有標題、範圍和分組方式。期間在 14 個以內時用長條，適合比較數量；超過時用折線，呈現走勢。延續到今天的期間是 `partial`：它的長條會加上斜線紋，因為這一天還沒結束。
+- **範圍無法呈現的分組方式會停用。** 「Day」、「Week」和「Month」是圖表標頭中由單選按鈕組成的[分段控制項](/components/segmented)。依日分組最多 92 天，依週分組至少需要 14 天，依月分組則需要跨兩個月；只會畫出一根長條、或三百根長條的單選按鈕會設為 `disabled`，圖表標題下方的[提示](/components/segmented#reason)則說明原因。新的範圍讓原本選擇的分組方式無法使用時，會改選剩下最細的一種，狀態也會說明這件事。
+- **顯示的內容在遮罩下等待。** 從按下「Apply」到收到回應之間，數字和圖表保留舊的數值，外圍的元素帶有 [`busy`](/components/busy)、`aria-busy="true"` 和 `inert`。第一次載入則不同：此時還什麼都不知道，因此數字是[骨架畫面](/components/skeleton)的線條，圖表帶有 `aria-busy="true"`，以保留它的高度。
+
+## 面板 \{#panel\}
+
+面板的寬度取決於內容，最寬為 `--popover-max-width: 44rem`：快速選項、兩個月份的 2rem 日期格，以及兩者之間的間距。視窗寬度小於 44rem 時，第二個月份帶有 `hidden` 屬性，月曆只顯示一個月。寬度小於 40rem 或高度小於 30rem 時，面板會離開按鈕、移到底部邊緣，讓拇指搆得到「Apply」：它是 `popover-sheet-small`，也就是[小螢幕上的底部面板](/components/popover#sheet-small)。寬度小於 37.5rem 時，快速選項會變成月曆上方的[下拉選單](/components/select)，日期格會放大成手指點得到的大小，比較期間則在兩個日期下方獨占一列。
+
+區塊中只有這幾個依檢視區變化的變體：`flex-row@2xs`、`hidden@2xs`、`hidden@max-2xs` 和 `popover-sheet-small`，再加上腳本中的兩個 `matchMedia` 查詢。彈出面板畫在頁面之上，所以它能用的空間是視窗的，而不是區塊的。面板以外的一切，都依區塊本身的寬度變化。
+
+<PagePreview name="panel" title="面板" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={600} tabletHeight={600} phoneHeight={824} caption="選擇「手機」，可以看到只顯示一個月，快速選項也變成下拉選單。預覽會自行開啟面板，不套用任何範圍。" behaviors html={`<section class="container-inline flex flex-col gap-lg max-w(1040) mx-auto" aria-labelledby="dfp-title">
+  <header class="flex flex-col gap-md">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-lg" id="dfp-title">Deployments</h2>
+      <p class="m(0) fg-text-muted">Every deployment across the 12 projects of Atlas Labs.</p>
+    </div>
+    <div class="flex flex-col gap-xs">
+      <button type="button" class="btn self-start" popovertarget="dfp-panel" id="dfp-button" aria-describedby="dfp-about">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10.5" rx="1"/><path d="M2.5 6.5L13.5 6.5"/><path d="M5.5 2L5.5 4.5"/><path d="M10.5 2L10.5 4.5"/><circle cx="5" cy="9.3333" r="0.5" fill="currentColor" stroke="none"/><path d="M7.6667 9.3333L11 9.3333"/><path d="M5 12L8.3333 12"/><circle cx="11" cy="12" r="0.5" fill="currentColor" stroke="none"/></svg>
+        <span class="sr-only">Period:</span>
+        <span class="whitespace-nowrap">Last 7 days</span>
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg>
+      </button>
+      <p class="m(0) text-xs fg-text-muted" id="dfp-about">13 – 19 Dec 2026. Days are counted in Taiwan Standard Time.</p>
+    </div>
+  </header>
+  <form id="dfp-panel" popover class="popover popover-sheet-small" method="get" aria-label="Period" style="--popover-max-width: 44rem">
+    <div class="flex flex-col gap-md">
+      <div class="flex flex-col flex-row@2xs gap-md">
+        <div id="dfp-presets" hidden>
+          <select class="select select-sm w-full hidden@2xs" aria-label="Preset">
+          <option class="select-option" value="today">Today</option>
+          <option class="select-option" value="yesterday">Yesterday</option>
+          <option class="select-option" value="7d" selected>Last 7 days</option>
+          <option class="select-option" value="30d">Last 30 days</option>
+          <option class="select-option" value="90d">Last 90 days</option>
+          <option class="select-option" value="month">This month</option>
+          <option class="select-option" value="last-month">Last month</option>
+          <option class="select-option" value="quarter">This quarter</option>
+          <option class="select-option" value="ytd">Year to date</option>
+          <option class="select-option" value="custom">Custom</option>
+          </select>
+          <div class="scroll-area hidden@max-2xs w(144) h-full (contain:size)">
+          <div class="listbox" id="dfp-list" role="listbox" aria-label="Preset" tabindex="0" style="--listbox-inset: 0px">
+          <div class="listbox-option" role="option" data-value="today" aria-checked="false">Today</div>
+          <div class="listbox-option" role="option" data-value="yesterday" aria-checked="false">Yesterday</div>
+          <div class="listbox-option" role="option" data-value="7d" aria-checked="true">Last 7 days</div>
+          <div class="listbox-option" role="option" data-value="30d" aria-checked="false">Last 30 days</div>
+          <div class="listbox-option" role="option" data-value="90d" aria-checked="false">Last 90 days</div>
+          <div class="listbox-option" role="option" data-value="month" aria-checked="false">This month</div>
+          <div class="listbox-option" role="option" data-value="last-month" aria-checked="false">Last month</div>
+          <div class="listbox-option" role="option" data-value="quarter" aria-checked="false">This quarter</div>
+          <div class="listbox-option" role="option" data-value="ytd" aria-checked="false">Year to date</div>
+          <div class="listbox-option" role="option" data-value="custom" aria-checked="false">Custom</div>
+          </div>
+          </div>
+        </div>
+        <div class="flex flex-col gap-md grow(1) min-w(0)">
+          <div id="dfp-pick" hidden>
+            <div class="flex justify-center">
+              <div class="calendar" id="dfp-calendar">
+                <div class="calendar-month">
+                  <div class="calendar-header">
+                    <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Previous month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+                    <h3 class="calendar-title" id="dfp-first" aria-live="polite"></h3>
+                    <button type="button" class="btn btn-quiet btn-square btn-sm" id="dfp-next" aria-label="Next month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+                  </div>
+                  <div class="calendar-grid" role="grid" aria-labelledby="dfp-first"></div>
+                </div>
+                <div class="calendar-month" id="dfp-second" hidden>
+                  <div class="calendar-header">
+                    <h3 class="calendar-title" id="dfp-last" aria-live="polite"></h3>
+                    <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Next month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+                  </div>
+                  <div class="calendar-grid" role="grid" aria-labelledby="dfp-last"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-sm">
+            <label class="field grow(1) basis(0) min-w(0)">From<input class="input input-sm" type="date" name="from" value="2026-12-13" max="2026-12-19" required></label>
+            <label class="field grow(1) basis(0) min-w(0)">To<input class="input input-sm" type="date" name="to" id="dfp-to" value="2026-12-19" max="2026-12-19" required aria-describedby="dfp-limit"></label>
+            <label class="field grow(1) basis(0) basis-full@max-2xs min-w(0)">Compare to
+              <select class="select select-sm" name="compare">
+              <option class="select-option" value="" selected>Nothing</option>
+              <option class="select-option" value="previous">The period before</option>
+              <option class="select-option" value="year">The same days last year</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-end gap-sm pt-md bt(1) bt-solid b-line-hair">
+        <p class="grow(1) w(0) min-w(240) basis-full@max-2xs m(0) text-sm fg-text-muted" role="status"><span>13 – 19 Dec 2026 · 7 days</span><span class="fg-danger" id="dfp-limit" hidden></span></p>
+        <button type="button" class="btn btn-sm grow(1)@max-2xs basis(0)@max-2xs" popovertarget="dfp-panel" popovertargetaction="hide">Cancel</button>
+        <button class="btn btn-sm btn-primary grow(1)@max-2xs basis(0)@max-2xs">Apply</button>
+      </div>
+    </div>
+  </form>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var calendar = document.getElementById('dfp-calendar')
+  // Two months where the panel has the room for them beside the presets, in smaller cells; one month below
+  // that, in cells a finger takes on a phone. The calendar follows the hidden attribute by itself.
+  var wide = matchMedia('(width >= 44rem)')
+  var narrow = matchMedia('(width < 37.5rem)')
+  function fit() {
+    document.getElementById('dfp-second').hidden = !wide.matches
+    document.getElementById('dfp-next').hidden = wide.matches
+    calendar.style.setProperty('--calendar-cell', wide.matches ? '2rem' : narrow.matches ? 'min(2.75rem, (100vw - 3rem) / 7)' : '')
+  }
+  fit()
+  wide.addEventListener('change', fit)
+  narrow.addEventListener('change', fit)
+  document.getElementById('dfp-presets').hidden = document.getElementById('dfp-pick').hidden = false
+  MasterUI.calendar(calendar, { range: true, value: ['2026-12-13', '2026-12-19'], max: '2026-12-19', locale: 'en-GB' })
+  MasterUI.listbox(document.getElementById('dfp-list'))
+  // The presets scroll in the height the calendar column gives them: the checked one is brought to its middle.
+  document.getElementById('dfp-panel').addEventListener('toggle', function (event) {
+    var list = document.getElementById('dfp-list')
+    var room = list.parentElement
+    var checked = list.querySelector('[aria-checked="true"]')
+    if (event.newState === 'open' && checked) room.scrollTop = checked.offsetTop - (room.clientHeight - checked.offsetHeight) / 2
+  })
+  // The preview opens the panel so the page shows it; in a product the button does.
+  document.getElementById('dfp-panel').showPopover({ source: document.getElementById('dfp-button') })
+})
+</script>`} />
+
+在手機上，底部面板與面板內容等高，最多比視窗矮 3rem，超過時就會捲動，因此在矮小的手機上，捲動的是面板，而不是下方的頁面。底部面板仍然是彈出面板：報表剩下的部分仍留在它上方的畫面中，在那裡點一下會像「Cancel」一樣關閉面板，開啟期間也不會鎖住頁面。如果產品必須在選定範圍之前鎖住頁面，請改用[對話框](/components/dialog#sheet-small)開啟同一個表單。
+
+## 與另一段期間比較 \{#compare\}
+
+開啟比較時，按鈕下方的那一行會寫出另一個範圍，每個數字都會顯示變化量，圖表則以色盤中的灰色，把另一段期間畫在這段期間旁邊。另一段期間逐日對照：兩者的第五根長條，各自代表自身範圍的第五天，並標在這段期間的日期下方。
+
+- **變化量以文字說明方向。** `stat-delta-up` 和 `stat-delta-down` 帶有箭頭和 `sr-only` 的「Up」或「Down」，接著是數字，然後是比較的基準。成功率的變化以百分點表示，而不是百分比的百分比。
+- **好消息的下降使用中性樣式。** 建置快了五秒，是沒有箭頭、沒有顏色、以文字表達的 `stat-delta`：紅色會把它說成問題，而綠色在這裡得代表「下降」，在旁邊卻又代表「上升」。
+- **小到無法顯示的變化，寫成「No change」（沒有變化）。** 四捨五入後數字相同的，不加箭頭。
+- **兩段期間以相同的方式命名。** 搭配快速選項時，另一段是「Previous 7 days」（前 7 天）或「Same days last year」（去年同期）；搭配輸入的日期時，另一段也是日期，例如 `8 – 14 Dec` 和 `1 – 7 Dec`，只有兩者落在不同年份時才寫出年份。每個名稱在圖例和數值提示中都是單獨讀出的，所以都必須說明自己是哪一段期間。按鈕下方的那一行和卡片的描述則保留完整日期。
+- **另一段期間已經結束，所以沒有斜線紋。** 圖表的 `partial` 會同時標示所有資料序列的同一個期間。與已經結束的期間並列時，區塊會省略它，改由卡片的描述寫出「Today is not over.」（今天尚未結束。）
+
+<PagePreview name="compare" title="與另一段期間比較" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={736} tabletHeight={736} phoneHeight={984} caption="過去 7 天與再之前的 7 天並列。這個預覽省略了面板。" behaviors html={`<section class="container-inline flex flex-col gap-lg max-w(1040) mx-auto" aria-labelledby="dfc-title">
+  <header class="flex flex-col gap-md">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-lg" id="dfc-title">Deployments</h2>
+      <p class="m(0) fg-text-muted">Every deployment across the 12 projects of Atlas Labs.</p>
+    </div>
+    <div class="flex flex-col gap-xs">
+      <button type="button" class="btn self-start" id="dfc-button" aria-describedby="dfc-about">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10.5" rx="1"/><path d="M2.5 6.5L13.5 6.5"/><path d="M5.5 2L5.5 4.5"/><path d="M10.5 2L10.5 4.5"/><circle cx="5" cy="9.3333" r="0.5" fill="currentColor" stroke="none"/><path d="M7.6667 9.3333L11 9.3333"/><path d="M5 12L8.3333 12"/><circle cx="11" cy="12" r="0.5" fill="currentColor" stroke="none"/></svg>
+        <span class="sr-only">Period:</span>
+        <span class="whitespace-nowrap">Last 7 days</span>
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg>
+      </button>
+      <p class="m(0) text-xs fg-text-muted" id="dfc-about">13 – 19 Dec 2026, compared with 6 – 12 Dec 2026. Days are counted in Taiwan Standard Time.</p>
+    </div>
+  </header>
+  <div class="flex flex-col gap-md">
+    <ul class="grid grid-cols(2) grid-cols(3)@container(--xl) gap-md m(0) p(0) (list-style:none)" aria-label="Key figures">
+      <li class="card grid-col-span(2) grid-col-span(1)@container(--xl)">
+        <div class="stat">
+          <p class="stat-label">Deployments</p>
+          <div class="stat-row">
+            <p class="stat-value">309</p>
+            <p class="stat-delta stat-delta-up"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(-90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(-90 8 8)"/></svg><span class="sr-only">Up </span>13.6%<span class="sr-only"> on the period before</span></p>
+          </div>
+          <p class="stat-description">44.1 a day on average</p>
+        </div>
+      </li>
+      <li class="card">
+        <div class="stat">
+          <p class="stat-label">Success rate</p>
+          <div class="stat-row">
+            <p class="stat-value">94.8%</p>
+            <p class="stat-delta stat-delta-down"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(90 8 8)"/></svg><span class="sr-only">Down </span>3 pts<span class="sr-only"> on the period before</span></p>
+          </div>
+          <p class="stat-description">16 failed</p>
+        </div>
+      </li>
+      <li class="card">
+        <div class="stat">
+          <p class="stat-label">Average build</p>
+          <div class="stat-row">
+            <p class="stat-value">1m 39s</p>
+            <p class="stat-delta">5s faster<span class="sr-only"> than the period before</span></p>
+          </div>
+          <p class="stat-description">1m 49s on the slowest day</p>
+        </div>
+      </li>
+    </ul>
+    <section class="card" aria-labelledby="dfc-chart-title">
+      <div class="card-header">
+        <h3 class="card-title" id="dfc-chart-title">Over time</h3>
+        <p class="card-description">13 – 19 Dec 2026 beside 6 – 12 Dec 2026. Today is not over.</p>
+        <div class="segmented segmented-sm card-action" role="radiogroup" aria-label="Group by" aria-describedby="dfc-by-hint">
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="dfc-by" value="day" checked>Day</label>
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="dfc-by" value="week" disabled>Week</label>
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="dfc-by" value="month" disabled>Month</label>
+        </div>
+        <p class="field-hint grid-col-span(2)" id="dfc-by-hint">Week needs 14 days or more. Month needs days in two months.</p>
+      </div>
+      <figure class="chart" id="dfc-chart" style="--chart-height: 12rem"></figure>
+    </section>
+  </div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('dfc-chart'), {
+    type: 'bar',
+    label: 'Deployments per day, 13 – 19 Dec 2026, beside 6 – 12 Dec 2026',
+    labels: ['13 Dec', '14 Dec', '15 Dec', '16 Dec', '17 Dec', '18 Dec', '19 Dec'],
+    series: [
+      { name: 'Last 7 days', values: [9, 69, 54, 65, 69, 34, 9] },
+      // The other period is the gray of the palette: the reading is this period, and the other one is what it stands against.
+      { name: 'Previous 7 days', category: 'gray', values: [9, 54, 53, 60, 52, 37, 7] }
+    ],
+    locale: 'en-GB'
+  })
+})
+</script>`} />
+
+「去年同期」會把兩端都往前移十二個月，2 月 29 日則變成 28 日。「前一段期間」是天數相同、並在範圍開始的前一天結束的期間，因此 30 天的一個月，是和它之前的 30 天比較，而不是和上個月比較。
+
+## 範圍太長 \{#limit\}
+
+報表最多涵蓋 12 個月，面板底部會在選擇任何範圍之前就說明這一點。超過時，最後一個日期會帶有 `aria-invalid="true"`，狀態列則改以 `fg-danger` 說明原因：上限，以及這個開始日期所允許的最後一天，讓讀者知道該輸入什麼。同樣的文字會以 `setCustomValidity()` 交給欄位，因此瀏覽器會擋下「Apply」，按鈕永遠不必停用；停用的按鈕無法說明原因。
+
+<PagePreview name="limit" title="範圍太長" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={608} tabletHeight={608} phoneHeight={888} caption="2025 年 6 月 1 日到 2026 年 11 月 30 日共 18 個月。訊息會寫出仍能通過的最後一天。" behaviors html={`<section class="container-inline flex flex-col gap-lg max-w(1040) mx-auto" aria-labelledby="dfl-title">
+  <header class="flex flex-col gap-md">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-lg" id="dfl-title">Deployments</h2>
+      <p class="m(0) fg-text-muted">Every deployment across the 12 projects of Atlas Labs.</p>
+    </div>
+    <div class="flex flex-col gap-xs">
+      <button type="button" class="btn self-start" popovertarget="dfl-panel" id="dfl-button" aria-describedby="dfl-about">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10.5" rx="1"/><path d="M2.5 6.5L13.5 6.5"/><path d="M5.5 2L5.5 4.5"/><path d="M10.5 2L10.5 4.5"/><circle cx="5" cy="9.3333" r="0.5" fill="currentColor" stroke="none"/><path d="M7.6667 9.3333L11 9.3333"/><path d="M5 12L8.3333 12"/><circle cx="11" cy="12" r="0.5" fill="currentColor" stroke="none"/></svg>
+        <span class="sr-only">Period:</span>
+        <span class="whitespace-nowrap">Last 7 days</span>
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg>
+      </button>
+      <p class="m(0) text-xs fg-text-muted" id="dfl-about">13 – 19 Dec 2026. Days are counted in Taiwan Standard Time.</p>
+    </div>
+  </header>
+  <form id="dfl-panel" popover class="popover popover-sheet-small" method="get" aria-label="Period" style="--popover-max-width: 44rem">
+    <div class="flex flex-col gap-md">
+      <div class="flex flex-col flex-row@2xs gap-md">
+        <div id="dfl-presets" hidden>
+          <select class="select select-sm w-full hidden@2xs" aria-label="Preset">
+          <option class="select-option" value="today">Today</option>
+          <option class="select-option" value="yesterday">Yesterday</option>
+          <option class="select-option" value="7d">Last 7 days</option>
+          <option class="select-option" value="30d">Last 30 days</option>
+          <option class="select-option" value="90d">Last 90 days</option>
+          <option class="select-option" value="month">This month</option>
+          <option class="select-option" value="last-month">Last month</option>
+          <option class="select-option" value="quarter">This quarter</option>
+          <option class="select-option" value="ytd">Year to date</option>
+          <option class="select-option" value="custom" selected>Custom</option>
+          </select>
+          <div class="scroll-area hidden@max-2xs w(144) h-full (contain:size)">
+          <div class="listbox" id="dfl-list" role="listbox" aria-label="Preset" tabindex="0" style="--listbox-inset: 0px">
+          <div class="listbox-option" role="option" data-value="today" aria-checked="false">Today</div>
+          <div class="listbox-option" role="option" data-value="yesterday" aria-checked="false">Yesterday</div>
+          <div class="listbox-option" role="option" data-value="7d" aria-checked="false">Last 7 days</div>
+          <div class="listbox-option" role="option" data-value="30d" aria-checked="false">Last 30 days</div>
+          <div class="listbox-option" role="option" data-value="90d" aria-checked="false">Last 90 days</div>
+          <div class="listbox-option" role="option" data-value="month" aria-checked="false">This month</div>
+          <div class="listbox-option" role="option" data-value="last-month" aria-checked="false">Last month</div>
+          <div class="listbox-option" role="option" data-value="quarter" aria-checked="false">This quarter</div>
+          <div class="listbox-option" role="option" data-value="ytd" aria-checked="false">Year to date</div>
+          <div class="listbox-option" role="option" data-value="custom" aria-checked="true">Custom</div>
+          </div>
+          </div>
+        </div>
+        <div class="flex flex-col gap-md grow(1) min-w(0)">
+          <div id="dfl-pick" hidden>
+            <div class="flex justify-center">
+              <div class="calendar" id="dfl-calendar">
+                <div class="calendar-month">
+                  <div class="calendar-header">
+                    <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Previous month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+                    <h3 class="calendar-title" id="dfl-first" aria-live="polite"></h3>
+                    <button type="button" class="btn btn-quiet btn-square btn-sm" id="dfl-next" aria-label="Next month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+                  </div>
+                  <div class="calendar-grid" role="grid" aria-labelledby="dfl-first"></div>
+                </div>
+                <div class="calendar-month" id="dfl-second" hidden>
+                  <div class="calendar-header">
+                    <h3 class="calendar-title" id="dfl-last" aria-live="polite"></h3>
+                    <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Next month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+                  </div>
+                  <div class="calendar-grid" role="grid" aria-labelledby="dfl-last"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-sm">
+            <label class="field grow(1) basis(0) min-w(0)">From<input class="input input-sm" type="date" name="from" value="2025-06-01" max="2026-12-19" required></label>
+            <label class="field grow(1) basis(0) min-w(0)">To<input class="input input-sm" type="date" name="to" id="dfl-to" value="2026-11-30" max="2026-12-19" required aria-describedby="dfl-limit" aria-invalid="true"></label>
+            <label class="field grow(1) basis(0) basis-full@max-2xs min-w(0)">Compare to
+              <select class="select select-sm" name="compare">
+              <option class="select-option" value="" selected>Nothing</option>
+              <option class="select-option" value="previous">The period before</option>
+              <option class="select-option" value="year">The same days last year</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-end gap-sm pt-md bt(1) bt-solid b-line-hair">
+        <p class="grow(1) w(0) min-w(240) basis-full@max-2xs m(0) text-sm fg-text-muted" role="status"><span></span><span class="fg-danger" id="dfl-limit">A report covers up to 12 months. From 1 Jun 2025 the last day can be 31 May 2026.</span></p>
+        <button type="button" class="btn btn-sm grow(1)@max-2xs basis(0)@max-2xs" popovertarget="dfl-panel" popovertargetaction="hide">Cancel</button>
+        <button class="btn btn-sm btn-primary grow(1)@max-2xs basis(0)@max-2xs">Apply</button>
+      </div>
+    </div>
+  </form>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var calendar = document.getElementById('dfl-calendar')
+  // Two months where the panel has the room for them beside the presets, in smaller cells; one month below
+  // that, in cells a finger takes on a phone. The calendar follows the hidden attribute by itself.
+  var wide = matchMedia('(width >= 44rem)')
+  var narrow = matchMedia('(width < 37.5rem)')
+  function fit() {
+    document.getElementById('dfl-second').hidden = !wide.matches
+    document.getElementById('dfl-next').hidden = wide.matches
+    calendar.style.setProperty('--calendar-cell', wide.matches ? '2rem' : narrow.matches ? 'min(2.75rem, (100vw - 3rem) / 7)' : '')
+  }
+  fit()
+  wide.addEventListener('change', fit)
+  narrow.addEventListener('change', fit)
+  document.getElementById('dfl-presets').hidden = document.getElementById('dfl-pick').hidden = false
+  MasterUI.calendar(calendar, { range: true, value: ['2025-06-01', '2026-11-30'], max: '2026-12-19', locale: 'en-GB' })
+  MasterUI.listbox(document.getElementById('dfl-list'))
+  // The presets scroll in the height the calendar column gives them: the checked one is brought to its middle.
+  document.getElementById('dfl-panel').addEventListener('toggle', function (event) {
+    var list = document.getElementById('dfl-list')
+    var room = list.parentElement
+    var checked = list.querySelector('[aria-checked="true"]')
+    if (event.newState === 'open' && checked) room.scrollTop = checked.offsetTop - (room.clientHeight - checked.offsetHeight) / 2
+  })
+  // The same words stop Apply: the browser will not submit a form that holds a field with a message.
+  document.getElementById('dfl-to').setCustomValidity(document.getElementById('dfl-limit').textContent)
+  // The preview opens the panel so the page shows it; in a product the button does.
+  document.getElementById('dfl-panel').showPopover({ source: document.getElementById('dfl-button') })
+})
+</script>`} />
+
+訊息放在底部，而不是日期下方的 `field-error`。欄位只有面板的三分之一寬，在那裡這句話會占五行，並把比較期間往下擠。放在兩個日期下方的[群組共用訊息](/components/input#group-message)，仍然會與「Compare to」共用同一列；底部則有完整的寬度，而且本來就是會被播報的那一行。
+
+## 範圍內沒有資料 \{#empty\}
+
+在第一次部署之前的範圍，也是一個真實的答案，所以就照答案來呈現。次數是 0；什麼都沒有的比率和平均值是一道短橫線，每一項下方都說明原因，而不是 0% 或 0s，因為那些會被當成數字。圖表不接收任何資料序列，並使用為這份報表撰寫的 `empty` 選項。範圍仍留在按鈕上和網址中，因為那仍是讀者要求的內容。
+
+<PagePreview name="empty" title="範圍內沒有資料" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={656} tabletHeight={656} phoneHeight={808} caption="Atlas Labs 第一次部署是在 2025 年 3 月 3 日。" behaviors html={`<section class="container-inline flex flex-col gap-lg max-w(1040) mx-auto" aria-labelledby="dfe-title">
+  <header class="flex flex-col gap-md">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-lg" id="dfe-title">Deployments</h2>
+      <p class="m(0) fg-text-muted">Every deployment across the 12 projects of Atlas Labs.</p>
+    </div>
+    <div class="flex flex-col gap-xs">
+      <button type="button" class="btn self-start" id="dfe-button" aria-describedby="dfe-about">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10.5" rx="1"/><path d="M2.5 6.5L13.5 6.5"/><path d="M5.5 2L5.5 4.5"/><path d="M10.5 2L10.5 4.5"/><circle cx="5" cy="9.3333" r="0.5" fill="currentColor" stroke="none"/><path d="M7.6667 9.3333L11 9.3333"/><path d="M5 12L8.3333 12"/><circle cx="11" cy="12" r="0.5" fill="currentColor" stroke="none"/></svg>
+        <span class="sr-only">Period:</span>
+        <span class="whitespace-nowrap">6 Jan – 16 Feb 2025</span>
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg>
+      </button>
+      <p class="m(0) text-xs fg-text-muted" id="dfe-about">42 days. Days are counted in Taiwan Standard Time.</p>
+    </div>
+  </header>
+  <div class="flex flex-col gap-md">
+    <ul class="grid grid-cols(2) grid-cols(3)@container(--xl) gap-md m(0) p(0) (list-style:none)" aria-label="Key figures">
+      <li class="card grid-col-span(2) grid-col-span(1)@container(--xl)">
+        <div class="stat">
+          <p class="stat-label">Deployments</p>
+          <div class="stat-row">
+            <p class="stat-value">0</p>
+          </div>
+          <p class="stat-description">None in these dates</p>
+        </div>
+      </li>
+      <li class="card">
+        <div class="stat">
+          <p class="stat-label">Success rate</p>
+          <div class="stat-row">
+            <p class="stat-value">–</p>
+          </div>
+          <p class="stat-description">Nothing to count</p>
+        </div>
+      </li>
+      <li class="card">
+        <div class="stat">
+          <p class="stat-label">Average build</p>
+          <div class="stat-row">
+            <p class="stat-value">–</p>
+          </div>
+          <p class="stat-description">Nothing was built</p>
+        </div>
+      </li>
+    </ul>
+    <section class="card" aria-labelledby="dfe-chart-title">
+      <div class="card-header">
+        <h3 class="card-title" id="dfe-chart-title">Over time</h3>
+        <p class="card-description">6 Jan – 16 Feb 2025</p>
+        <div class="segmented segmented-sm card-action" role="radiogroup" aria-label="Group by">
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="dfe-by" value="day" checked>Day</label>
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="dfe-by" value="week">Week</label>
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="dfe-by" value="month">Month</label>
+        </div>
+      </div>
+      <figure class="chart" id="dfe-chart" style="--chart-height: 12rem"></figure>
+    </section>
+  </div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('dfe-chart'), {
+    type: 'line',
+    label: 'Deployments per day, 6 Jan – 16 Feb 2025',
+    labels: [],
+    series: [],
+    empty: 'No deployments in these dates'
+  })
+})
+</script>`} />
+
+## 網址中的範圍 \{#url\}
+
+套用的內容會寫入查詢字串，因此報表的連結會開啟同一份報表，瀏覽器的「上一頁」也能復原一次「Apply」。只需要三行：
+
+```js name=period.js
+const query = new URLSearchParams(preset === 'custom' ? { from, to } : { range: preset })
+history.pushState(null, '', `?${query}`)
+addEventListener('popstate', () => show(new URLSearchParams(location.search)))
+```
+
+- **快速選項維持為快速選項。** `?range=7d` 表示無論在哪一天開啟連結，都是過去 7 天，這正是儀表板書籤應有的行為。輸入的範圍是 `?from=2026-09-03&to=2026-09-10`，永遠顯示這些日期。比較期間和分組方式接在後面，分別是 `compare` 和 `by`，設為預設值時則省略。
+- **「Apply」會在瀏覽紀錄中新增一步，分組方式則不會。** 範例以 `replaceState` 寫入分組方式，因此按「上一頁」時，絕不需要先走過三種分組方式，才回到前一個範圍。
+- **頁面會先讀取網址。** 無法識別的值、不存在的日期，或超過上限的範圍，都會改用預設值，絕不會照輸入的內容顯示。
+- **日期是 `YYYY-MM-DD`，由當地時間的各個部分組成。** `toISOString()` 給出的是 UTC 的日期，對格林威治以東的讀者來說，在早餐之前那還是昨天。
+
+沒有腳本時，表單也表達同樣的內容：它設有 `method="get"`，欄位分別命名為 `from`、`to` 和 `compare`。
+
+## 哪些功能需要腳本 \{#script\}
+
+面板不需要腳本也能開啟和關閉，沒有腳本時，表單仍然會送出它的日期。範例的 `main.js` 以三個[行為](/guide/behaviors)處理其餘的事：`calendar` 繪製月份並接收兩次點按，`listbox` 在快速選項之間移動，`chart` 繪製圖表。腳本自己的工作，是透過同一個函式，讓清單方塊、下拉選單、月曆、兩個日期和狀態列這五樣東西始終寫著同一個範圍，並在面板的 `beforetoggle` 中，依已套用的範圍重設草稿。
+
+每個快速選項代表什麼，由產品決定：這裡每個「過去」都包含今天，一週從星期一開始。`data.js` 代替伺服器，對任何一天，每次都回應相同的數字。請把它換成送出兩個日期和時區的請求；分組方式只是把已載入的日期重新分組，不需要要求任何資料。
+
+單一語言的產品，在範例傳入 `en-GB` 的地方傳入 `document.documentElement.lang`。月曆、圖表和每個 `Intl` 格式器都使用同一個語言地區，因此月份名稱、一週的第一天和日期的順序會一起改變。
+
+兩個日期欄位是例外。原生日期輸入欄位無論頁面使用哪種語言，都以瀏覽器本身的語言地區寫出日期，而且沒有任何方式可以設定：使用美式英文的瀏覽器，會在寫著「13 – 19 Dec 2026」的按鈕下方，在欄位中顯示 12/13/2026。本站的範例固定使用 `en-GB`，讓日期的寫法與周圍文字一致，這個範例也一樣。文字跟隨頁面，欄位跟隨讀者，而兩者指的是同一天。
+
+## 無障礙 \{#accessibility\}
+
+- 按鈕的名稱是「Period: Last 7 days」，描述是它下方的那一行。它以 `popovertarget` 開啟面板，因此瀏覽器會設定 `aria-expanded`，讓面板在 Tab 順序中緊接在後，並在按 <kbd>Esc</kbd> 時交還焦點。按下「Apply」後，腳本會關閉面板，並把焦點移回按鈕。
+- 面板是名為「Period」的表單。快速選項是一個 Tab 停駐點：方向鍵移動，<kbd>Enter</kbd> 選擇。月曆是另一個停駐點，有[它自己的按鍵操作](/components/calendar#keyboard)，並以完整名稱讀出每一天。
+- 面板中的狀態列是 `role="status"`：範圍及其長度改變時，它會說出來；按下第一天後，則說「Choose the last day」。範圍太長時的訊息也在其中，最後一個日期以 `aria-describedby` 指向它。
+- 第二行 `role="status"` 位於等待中的區域之外，先說「Loading」和範圍，再說結果：部署次數、範圍和分組方式，以及任何必須更改的分組方式。等待期間，區域本身是 `inert`，因此其中的任何東西都不會取得焦點或接收點按。
+- 停用的分組方式會被鍵盤略過，因此停用的原因不是放在它上面的工具提示，而是圖表標題下方的 `field-hint`，群組以 `aria-describedby` 指向它：螢幕閱讀器在進入群組時會聽到它，其他人則直接閱讀。腳本會為停用的分組方式寫入原因，沒有任何分組方式停用時則留空。
+- 沒有任何狀態只靠顏色表達。變化量有箭頭和文字，被拒絕的日期有說明句子，仍在進行中的期間有斜線紋，另一段期間在圖例中有名稱。在強制色彩模式下，月曆的範圍、停用的日期和圖表的資料序列仍保有區別。
+- 圖表的名稱寫出兩個範圍，它的[數值提示](/components/chart#readout)則把每段期間的數字提供給鍵盤和螢幕閱讀器。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['calendar', 'popover', 'listbox', 'select', 'input', 'button', 'segmented', 'stat', 'card', 'chart', 'busy', 'skeleton']} />
+
+<ComponentLinks kind="blocks" slugs={['filter-bar', 'stats', 'page-header', 'table-view']} />
+
+<ComponentLinks kind="pages" slugs={['dashboard', 'results']} />
