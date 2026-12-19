@@ -253,6 +253,7 @@ export const blocks = [
   { slug: 'api-keys', name: 'API keys', category: 'Application blocks', description: 'The keys a workspace has given out, each with its scopes and when it was last used, and a new secret shown once to copy.' },
   { slug: 'share', name: 'Share', category: 'Application blocks', description: 'The dialog behind a Share button: who has access and as what, people to invite, what anyone else may do, and the link to copy.' },
   { slug: 'date-filter', name: 'Date filter', category: 'Application blocks', description: 'The period above a report: a button that says the range and a panel of presets, a calendar and two dates that applies on Apply, with a comparison and the figures and the chart that follow it.' },
+  { slug: 'order-confirmation', name: 'Order confirmation', category: 'Application blocks', description: 'What follows a payment: the order confirmed in words, its number to copy, what happens next and when, the items and the sums, with a download, a payment still pending and a guest who can keep the order in an account.' },
 ] as const
 
 /** The sections by the first segment of their URL. */

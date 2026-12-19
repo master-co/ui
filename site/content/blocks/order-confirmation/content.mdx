@@ -1,0 +1,343 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+An order confirmation is where a [checkout](/pages/checkout) lands once the payment has gone through. It says so in words at the top, gives the order a number that can be copied, and then answers what the reader would otherwise write in to ask: what happens next and when, what was bought and for how much, where it is going and what paid for it. A server writes all of it. The script copies a number, prints, and closes one panel on a phone.
+
+<PagePreview name="default" title="Order confirmation" example="order-confirmation" caption="Copy the order number, or choose Phone: the summary arrives closed there, and its line still says the total. Print opens the browser's own dialog for this preview." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width: in a wide page, a sidebar's worth of room or a dialog.
+
+## What is in it \{#anatomy\}
+
+- **The heading says what happened.** "Your order is confirmed" is a sentence in the `h2`, so nothing depends on the mark above it: an [icon frame](/components/icon-frame) in `icon-frame-success` with a check, which is decoration. One small mark in one tone is enough. The reader has just spent money and wants a fact.
+- **The receipt line names the address.** "A receipt is on its way to yiching@atlaslabs.dev" lets a reader catch a mistyped address while it can still be put right. Write "on its way" unless the server knows the mail was accepted.
+- **The order number can be copied and never breaks.** It is a `<code class="code whitespace-nowrap">`, so a narrow screen moves the whole number to the next line and does not split a group of it. The [copy](/components/copy) button points at it with `commandfor`, and the number stays text a reader can select.
+- **What happens next has dates.** It is [steps](/components/steps) in `steps-vertical`, and the one being done now has `aria-current="step"`: the steps before it are drawn as done. Each says when, or what will tell the reader: "By Monday 21 December", "Expected 23 to 26 December". A range that is kept is worth more than a day that is missed. Every date is a `<time>`.
+- **The summary stands beside, and closes on a phone.** It is a `sheet` around an [accordion](/components/accordion) of one row, whose title is "Order summary" and the total. From `--4xl` the block is `flex-row-reverse` and the sheet is 384 pixels at the end, where the [checkout](/pages/checkout) kept its order, so the sums are where the reader last saw them. Below that it comes under the number, and the script closes it once. The checkout leaves its order open on a phone because the sums are what is being agreed to there. After the payment they are a record: one line carries the total, and the rest opens.
+- **The items are a list with a picture.** Each is a [list](/components/list) row. Its picture is a [`list-thumbnail`](/components/list#thumbnails), 56 pixels square from `--list-thumbnail-size` on the list, with an empty `alt`, since the name is beside it. Under the name are the variant and the quantity, "2 at $46.00", and at the end is the amount for the line.
+- **The sums are a description list.** Each row of the `<dl>` is a term and an amount, in tabular figures so the decimals stand in a column. A discount is a negative amount with a real minus sign, `−`. The rows, their order and their words are the checkout's: "Tax, 5%" there is "Tax, 5%" here, to the cent.
+- **Amounts are written by `Intl.NumberFormat`.** The server formats each one in the order's currency, `new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })`, and never by joining a sign to a number. Each is a `<data>` whose `value` is the plain number.
+- **The payment is a brand and four digits.** "Visa ending in 4821", and never more of the card. The address is an `<address>`.
+- **One action is primary.** "Track the order" is `btn-primary`. "View receipt" and "Print" are plain, and "Continue shopping" is `btn-quiet`. They are a column of full-width buttons below `--md` and a row from there.
+
+## Something to download \{#digital\}
+
+An order with nothing to ship has the thing itself on the page: a license key and a download. There is no address, the steps become instructions, and the receipt goes where the invoices go.
+
+- **The key comes first.** It is a `code-panel` straight under the order number, before the summary, so on a phone it is the first thing below the heading. Its `pre` has `tabindex="0"` and takes its name from the panel's title.
+- **Its copy button has a word.** The key is what the reader came for, so the button reads "Copy" beside the icon. The order number's button stays an icon with an `aria-label`.
+- **The page is not the only copy.** It says where the key is kept: in the email, and in the product's settings. A page that is the only place a key can be read is one closed tab away from a support request.
+- **The download names what it downloads.** "Download for macOS" is the primary button, the system chosen from the request, with the version and the size under it and "Other systems" beside it.
+- **Instructions are a numbered list.** Nothing is waiting on anyone else, so there is no progress to draw: the three things to do are `bullets bullets-numbered` on an `<ol>`, not steps.
+
+<PagePreview name="digital" title="Something to download" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={720} tabletHeight={968} phoneHeight={1256} caption="A license for Atlas Runner. Copy the key, or choose Phone: the key stays above the summary." behaviors html={`<section class="container-inline flex flex-col gap-xl max-w(1040) mx-auto" aria-labelledby="ocd-title">
+  <header class="flex flex-col gap-md">
+    <span class="icon-frame icon-frame-success hidden@media(print)"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5 8L7.1041 9.8703A0.2 0.2 0 0 0 7.3832 9.8573L10.75 6.25"/></svg></span>
+    <div class="flex flex-col gap-xs">
+      <h2 class="heading heading-lg" id="ocd-title" tabindex="-1">Thank you. Your license is ready.</h2>
+      <p class="m(0) max-w(560) fg-text-muted">A receipt is on its way to <span class="fg-text-strong">billing@atlaslabs.dev</span>, with the key and the link to the download.</p>
+    </div>
+    <p class="flex flex-wrap items-center gap-xs m(0)">
+      <span class="fg-text-muted">Order number</span>
+      <code class="code whitespace-nowrap" id="ocd-number">ATL-2612-90314</code>
+      <button type="button" class="btn btn-quiet btn-square btn-sm copy hidden@media(print)" commandfor="ocd-number" command="--copy" aria-label="Copy the order number">
+        <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+        <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      </button>
+      <output class="copy-status"></output>
+    </p>
+  </header>
+  <div class="code-panel max-w(560)">
+    <div class="code-header">
+      <h3 class="code-title" id="ocd-key-title">License key</h3>
+      <button type="button" class="btn btn-quiet btn-sm copy" commandfor="ocd-key" command="--copy"><svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg><svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>Copy</button>
+      <output class="copy-status"></output>
+    </div>
+    <pre class="code-block" id="ocd-key" tabindex="0" aria-labelledby="ocd-key-title"><code>ATLR-7K2M-9QXD-4TPH-W6NB</code></pre>
+  </div>
+  <div class="flex flex-col flex-row-reverse@container(--4xl) items-start@container(--4xl) gap-xl gap-2xl@container(--4xl)">
+    <aside class="sheet w-full w(384)@container(--4xl) shrink(0) px-lg" aria-label="Order summary">
+      <div class="accordion">
+        <details class="accordion-item" open>
+          <summary class="accordion-trigger"><span class="flex items-baseline justify-between gap-md grow(1)"><span>Order summary</span><data class="(font-variant-numeric:tabular-nums)" value="504.00">$504.00</data></span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+          <div class="accordion-content flex flex-col gap-md pr(0)@media(print)">
+            <ul class="list" aria-label="Items" style="--list-rule-width: 0px; --list-padding-y: .375rem">
+              <li class="list-row">
+                <span class="list-body">
+                  <span class="list-title">Atlas Runner, self-hosted</span>
+                  <span class="list-description">Team license · 3 machines · 1 year</span>
+                </span>
+                <data class="list-end fg-text-strong" value="480.00">$480.00</data>
+              </li>
+            </ul>
+            <dl class="flex flex-col gap-xs m(0) pt-md bt(1) bt-solid b-line-hair (font-variant-numeric:tabular-nums)">
+              <div class="flex items-baseline justify-between gap-md">
+                <dt class="fg-text-muted">Tax, 5%</dt>
+                <dd class="m(0)"><data value="24.00">$24.00</data></dd>
+              </div>
+              <div class="flex items-baseline justify-between gap-md pt-xs">
+                <dt class="fg-text-strong font-medium">Total</dt>
+                <dd class="m(0) fg-text-strong text-lg"><data value="504.00">$504.00</data></dd>
+              </div>
+            </dl>
+          </div>
+        </details>
+      </div>
+    </aside>
+    <div class="flex flex-col gap-xl grow(1) min-w(0)">
+      <section class="flex flex-col gap-md" aria-labelledby="ocd-next-title">
+        <h3 class="heading heading-sm" id="ocd-next-title">What happens next</h3>
+        <ol class="bullets bullets-numbered">
+          <li class="bullets-item">Download the runner and install it on the machine that builds.</li>
+          <li class="bullets-item">Paste the key when it asks. The key is kept under Settings, Licenses, and it is in the email.</li>
+          <li class="bullets-item">Start a deployment: it builds on your machine from then on.</li>
+        </ol>
+      </section>
+      <div class="grid grid-cols(2)@container(--md) gap-lg">
+        <section class="flex flex-col gap-2xs (break-inside:avoid)" aria-labelledby="ocd-license-title">
+          <h3 class="heading heading-xs" id="ocd-license-title">Licensed to</h3>
+          <p class="m(0)">Atlas Labs</p>
+          <p class="m(0) fg-text-muted">Updates until <time datetime="2027-12-19">19 December 2027</time></p>
+        </section>
+        <section class="flex flex-col gap-2xs (break-inside:avoid)" aria-labelledby="ocd-payment-title">
+          <h3 class="heading heading-xs" id="ocd-payment-title">Paid with</h3>
+          <p class="m(0)">Visa ending in 4821</p>
+          <p class="m(0) fg-text-muted"><data value="504">$504.00</data> on <time datetime="2026-12-19">19 December 2026</time></p>
+        </section>
+      </div>
+      <div class="flex flex-col gap-xs hidden@media(print)">
+        <div class="flex flex-col flex-row@container(--md) flex-wrap gap-sm">
+          <a class="btn btn-primary" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 9L8.4994 1.9755A0.5 0.5 0 0 0 7.5054 1.9266L7.5 2L7.5014 9.0379A0.5007 0.5007 0 0 0 7.5892 9.285A0.7044 0.7044 0 0 0 8.4108 9.285A0.4996 0.4996 0 0 0 8.5 9Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 6L7.8586 8.8586A0.2 0.2 0 0 0 8.1414 8.8586L11 6"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg>Download for macOS</a>
+          <a class="btn" href="#">View receipt</a>
+          <a class="btn btn-quiet" href="#">Other systems</a>
+        </div>
+        <p class="m(0) text-xs fg-text-muted">Version 2.4.1 for Apple silicon, 84 MB.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.copy').forEach(function (button) { MasterUI.copy(button) })
+})
+</script>
+`} />
+
+## A payment still being confirmed \{#pending\}
+
+A bank transfer, a second check by the card's bank or a review can leave an order placed and not yet paid. The page then says exactly that. It does not say "confirmed", and it has no success tone anywhere.
+
+- **The heading says what is true.** "We are confirming your payment." The frame is a plain `icon-frame` with an hourglass: nothing has succeeded and nothing is wrong, so it takes no tone.
+- **It says how long.** The usual wait and the latest moment, both: "Usually within minutes, and by the end of Friday 11 December at the latest." A wait with no end reads as a failure.
+- **It says what to do, which is nothing.** And what not to do: pay a second time. That sentence is in the paragraph under the heading, where a worried reader looks first.
+- **It says how the reader will find out.** An email to the address named, whichever way it ends, so the page can be closed.
+- **It says what the product does meanwhile.** The workspace stays on Free until the payment is confirmed, and nothing in it changes.
+- **No row says paid.** The total's term is "To be charged" and the card reads "Not charged yet". The second of the [steps](/components/steps) is the current one.
+
+<PagePreview name="pending" title="A payment still being confirmed" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={688} tabletHeight={912} phoneHeight={1168} caption="The checkout page’s own order, before the bank has answered." behaviors html={`<section class="container-inline flex flex-col gap-xl max-w(1040) mx-auto" aria-labelledby="ocp-title">
+  <header class="flex flex-col gap-md">
+    <span class="icon-frame hidden@media(print)"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.3333 2L12.6667 2"/><path d="M3.3333 14L12.6667 14"/><path d="M4.6667 2L4.6667 4.256A0.2 0.2 0 0 0 4.7187 4.3905L11.2813 11.6095A0.2 0.2 0 0 1 11.3333 11.744L11.3333 14"/><path d="M11.3333 2L11.3333 4.256A0.2 0.2 0 0 1 11.2813 4.3905L4.7187 11.6095A0.2 0.2 0 0 0 4.6667 11.744L4.6667 14"/></svg></span>
+    <div class="flex flex-col gap-xs">
+      <h2 class="heading heading-lg" id="ocp-title" tabindex="-1">We are confirming your payment.</h2>
+      <p class="m(0) max-w(560) fg-text-muted">Your order is in and the bank has not answered yet. That usually takes a few minutes. Nothing more is needed from you, and please do not pay a second time.</p>
+    </div>
+    <p class="flex flex-wrap items-center gap-xs m(0)">
+      <span class="fg-text-muted">Order number</span>
+      <code class="code whitespace-nowrap" id="ocp-number">ATL-2612-90288</code>
+      <button type="button" class="btn btn-quiet btn-square btn-sm copy hidden@media(print)" commandfor="ocp-number" command="--copy" aria-label="Copy the order number">
+        <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+        <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      </button>
+      <output class="copy-status"></output>
+    </p>
+  </header>
+  <div class="flex flex-col flex-row-reverse@container(--4xl) items-start@container(--4xl) gap-xl gap-2xl@container(--4xl)">
+    <aside class="sheet w-full w(384)@container(--4xl) shrink(0) px-lg" aria-label="Order summary">
+      <div class="accordion">
+        <details class="accordion-item" open>
+          <summary class="accordion-trigger"><span class="flex items-baseline justify-between gap-md grow(1)"><span>Order summary</span><data class="(font-variant-numeric:tabular-nums)" value="1008.00">$1,008.00</data></span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+          <div class="accordion-content flex flex-col gap-md pr(0)@media(print)">
+            <ul class="list" aria-label="Items" style="--list-rule-width: 0px; --list-padding-y: .375rem">
+              <li class="list-row">
+                <span class="list-body">
+                  <span class="list-title">Pro, billed yearly</span>
+                  <span class="list-description">5 seats at $16 a month each</span>
+                </span>
+                <data class="list-end fg-text-strong" value="960.00">$960.00</data>
+              </li>
+            </ul>
+            <dl class="flex flex-col gap-xs m(0) pt-md bt(1) bt-solid b-line-hair (font-variant-numeric:tabular-nums)">
+              <div class="flex items-baseline justify-between gap-md">
+                <dt class="fg-text-muted">Tax, 5%</dt>
+                <dd class="m(0)"><data value="48.00">$48.00</data></dd>
+              </div>
+              <div class="flex items-baseline justify-between gap-md pt-xs">
+                <dt class="fg-text-strong font-medium">To be charged</dt>
+                <dd class="m(0) fg-text-strong text-lg"><data value="1008.00">$1,008.00</data></dd>
+              </div>
+            </dl>
+          </div>
+        </details>
+      </div>
+    </aside>
+    <div class="flex flex-col gap-xl grow(1) min-w(0)">
+      <section class="flex flex-col gap-md" aria-labelledby="ocp-next-title">
+        <h3 class="heading heading-sm" id="ocp-next-title">What happens next</h3>
+        <ol class="steps steps-vertical">
+          <li class="steps-item">
+            <span class="steps-body">
+              <span class="steps-title">Order received</span>
+              <span class="steps-description"><time datetime="2026-12-10T14:32+08:00">10 December, 14:32</time>. Pro for Atlas Labs, billed yearly.</span>
+            </span>
+          </li>
+          <li class="steps-item" aria-current="step">
+            <span class="steps-body">
+              <span class="steps-title">Payment confirmed</span>
+              <span class="steps-description">Usually within minutes, and by the end of <time datetime="2026-12-11">Friday 11 December</time> at the latest.</span>
+            </span>
+          </li>
+          <li class="steps-item">
+            <span class="steps-body">
+              <span class="steps-title">Pro turned on</span>
+              <span class="steps-description">The moment the payment is confirmed. Until then the workspace stays on Free, and nothing in it changes.</span>
+            </span>
+          </li>
+        </ol>
+      </section>
+      <div class="grid grid-cols(2)@container(--md) gap-lg">
+        <section class="flex flex-col gap-2xs (break-inside:avoid)" aria-labelledby="ocp-email-title">
+          <h3 class="heading heading-xs" id="ocp-email-title">We write to</h3>
+          <p class="m(0)">billing@atlaslabs.dev</p>
+          <p class="m(0) fg-text-muted">Whether the payment goes through or not, with what to do if it does not.</p>
+        </section>
+        <section class="flex flex-col gap-2xs (break-inside:avoid)" aria-labelledby="ocp-payment-title">
+          <h3 class="heading heading-xs" id="ocp-payment-title">Paying with</h3>
+          <p class="m(0)">Visa ending in 4821</p>
+          <p class="m(0) fg-text-muted">Not charged yet</p>
+        </section>
+      </div>
+      <div class="flex flex-col flex-row@container(--md) flex-wrap gap-sm hidden@media(print)">
+        <a class="btn btn-primary" href="#">Go to the workspace</a>
+        <a class="btn" href="#">Use another card</a>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.copy').forEach(function (button) { MasterUI.copy(button) })
+})
+</script>
+`} />
+
+A page that asks the server again while it is open can replace itself with the confirmation when the answer comes. Announce that change in a `role="status"` element and leave the focus where it is. This preview asks nothing.
+
+## A guest \{#guest\}
+
+A guest has no account, so the email is their only way back to the order. The confirmation is the moment to offer one: the address is known, the reason is in front of them, and it costs a single field.
+
+- **What it gives, then the field.** The [card](/components/card) is a `<form>`. Its `bullets bullets-check` name three things an account does for this order and the next, beside the field from `--xl` and above it below that.
+- **The field is a new password.** `autocomplete="new-password"` lets a password manager suggest and keep one, `minlength` holds the server's rule, and the hint says it. The label names the address the account is for. A read-only email field with `autocomplete="username"`, out of sight and out of the tab order, lets the manager save the pair, as on the [input page](/components/input#new-password).
+- **It is not the page's primary action.** "Create account" is a plain `btn`. The order is done, and "Track the order" stays the one `btn-primary`.
+- **Declining is doing nothing.** The card's description says the order is confirmed either way, so there is no "No, thanks" to press and nothing to dismiss.
+
+<PagePreview name="guest" title="A guest" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={592} tabletHeight={608} phoneHeight={856} caption="Nothing is sent: the form has nowhere to go." behaviors html={`<section class="container-inline flex flex-col gap-xl max-w(1040) mx-auto" aria-labelledby="ocg-title">
+  <header class="flex flex-col gap-md">
+    <span class="icon-frame icon-frame-success hidden@media(print)"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5 8L7.1041 9.8703A0.2 0.2 0 0 0 7.3832 9.8573L10.75 6.25"/></svg></span>
+    <div class="flex flex-col gap-xs">
+      <h2 class="heading heading-lg" id="ocg-title" tabindex="-1">Thank you, Yi-ching. Your order is confirmed.</h2>
+      <p class="m(0) max-w(560) fg-text-muted">A receipt is on its way to <span class="fg-text-strong">yiching@atlaslabs.dev</span>. You checked out as a guest, so the link in that email is the way back to this order.</p>
+    </div>
+    <p class="flex flex-wrap items-center gap-xs m(0)">
+      <span class="fg-text-muted">Order number</span>
+      <code class="code whitespace-nowrap" id="ocg-number">CRN-2612-48217</code>
+      <button type="button" class="btn btn-quiet btn-square btn-sm copy hidden@media(print)" commandfor="ocg-number" command="--copy" aria-label="Copy the order number">
+        <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+        <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      </button>
+      <output class="copy-status"></output>
+    </p>
+  </header>
+  <form class="card" method="post" action="#" aria-labelledby="ocg-account-title">
+    <header class="card-header">
+      <h3 class="card-title" id="ocg-account-title">Keep this order in an account</h3>
+      <p class="card-description">One password makes it. The order is confirmed either way.</p>
+    </header>
+    <div class="card-body grid grid-cols(2)@container(--xl) gap-lg">
+      <ul class="bullets bullets-check self-start">
+        <li class="bullets-item">Follow this parcel, or send something back, without finding the email</li>
+        <li class="bullets-item">Your address is filled in next time</li>
+        <li class="bullets-item">Every receipt in one place</li>
+      </ul>
+      <div class="flex flex-col gap-md">
+        <input class="sr-only" type="email" name="email" autocomplete="username" value="yiching@atlaslabs.dev" readonly tabindex="-1" aria-hidden="true">
+        <div class="field">
+          <label for="ocg-password">Password for yiching@atlaslabs.dev</label>
+          <input class="input" id="ocg-password" type="password" name="password" autocomplete="new-password" minlength="12" required aria-describedby="ocg-password-hint">
+          <span class="field-hint" id="ocg-password-hint">At least 12 characters. A password manager can choose one.</span>
+        </div>
+        <button type="submit" class="btn self-start@container(--xs)">Create account</button>
+      </div>
+    </div>
+  </form>
+  <div class="flex flex-col flex-row@container(--md) flex-wrap gap-sm hidden@media(print)">
+    <a class="btn btn-primary" href="#">Track the order</a>
+    <a class="btn btn-quiet" href="#">Continue shopping</a>
+  </div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.copy').forEach(function (button) { MasterUI.copy(button) })
+})
+</script>
+`} />
+
+The preview leaves the steps and the summary out. In a product the card goes between what happens next and the actions.
+
+## On paper \{#print\}
+
+A confirmation is printed more than most pages, and the block has no print stylesheet of its own. Three utilities and one component do it:
+
+- **`hidden@media(print)`** takes away what paper cannot use: the buttons, the copy button and the mark above the heading.
+- **The accordion prints open.** Every panel of an [accordion](/components/accordion) prints whether it was open or not and the chevron is left out, so a summary closed on a phone is still on the page with its items.
+- **`pr(0)@media(print)`** on the panel gives back the room it keeps for the chevron, and the amounts reach the edge the total is on.
+- **`(break-inside:avoid)`** on the address and on the payment keeps each from being cut by the end of a page.
+
+On A4 the block is narrower than `--4xl`, so it prints as one column: the number, the summary, the steps, then the address and the payment.
+
+## What needs a script \{#script\}
+
+Nothing that is read. Without a script the summary is open, the number can be selected and the browser's own menu prints. The script adds three things:
+
+```js name=confirmation.js
+import { copy } from '@master/ui/behaviors/copy.js'
+
+copy(root.querySelector('.copy'), { refused: 'Not copied. The number is selected: copy it with the keyboard.' })
+if (root.clientWidth < 56 * 16) summary.open = false
+print.hidden = false
+print.addEventListener('click', () => window.print())
+```
+
+- **The copy.** [`copy`](/components/copy) puts the number on the clipboard and says "Copied" in the status after the button. Where the clipboard refuses, it selects the number and says the words given as `refused`.
+- **The summary, once.** The block is measured when the page arrives, and below 56rem the summary is closed. It is not measured again: from then on the panel is the reader's to open and close, and turning a phone does not undo their choice.
+- **Print.** The button has the `hidden` attribute in the markup and the script removes it, so it is never a button that does nothing.
+
+## Accessibility \{#accessibility\}
+
+- **The heading takes the focus when the page arrives.** After a redirect a screen reader starts at the top of a new document, and after a route change in a single-page checkout it says nothing at all. The heading has `tabindex="-1"`. On a page the server writes, add `autofocus` to it and the browser moves the focus there on load; after a route change, call `focus()` on it. The previews on this page do neither, since a page of examples must not take the focus.
+- **That is the announcement, and there is only one.** Moving the focus reads the heading. Do not give it `role="status"` or `role="alert"` as well: the sentence would be read twice.
+- **The document's title says it too.** "Order confirmed · Cairn" is the first thing read on a full load, and what the tab and the history show.
+- **Success is a sentence.** The check is `aria-hidden`. A payment still being confirmed is told by its heading too, never by the absence of green.
+- **Done steps are told by order and by words.** A step's check is drawn only. The list is an `<ol>`, the current step has `aria-current="step"`, and each description says what happened or when it will.
+- **The lists are lists.** The items are a `<ul>` with a name, the sums a `<dl>`, the steps an `<ol>`, the address an `<address>` and every date a `<time>`.
+- **The summary is a `<details>`.** Its state is announced, and its name holds the total: "Order summary $185.88".
+- **The copy button is named for what it copies.** `aria-label="Copy the order number"`, and the `<output>` after it says "Copied".
+- **The page is safe to reload.** It answers a GET at an address that holds the order, so a reload, the Back button or the link in the email show it again and nothing is paid twice. A guest reaches it by the signed link in the email, never by the number alone.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['icon-frame', 'copy', 'steps', 'accordion', 'list', 'code', 'bullets', 'card', 'input', 'button', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['invoice', 'billing-summary', 'product-list', 'password-reset']} />
+
+<ComponentLinks kind="pages" slugs={['checkout', 'multi-step']} />
