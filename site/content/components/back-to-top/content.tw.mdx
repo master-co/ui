@@ -1,0 +1,112 @@
+---
+title: "回到頂端"
+description: "為長頁面加上回到開頭的連結：讀者往下捲動一個畫面後，只靠 CSS 就會出現在角落，底下還有一個永遠有效的一般連結。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+回到頂端連結會把長頁面帶回開頭。它是一個小按鈕，位於捲動內容底部的結束側角落，在讀者往下捲動一個畫面之前都看不到。它只是一條捷徑：永遠有效的回去方式，是頁面頁尾中的一般連結，而這個按鈕從不取代那個連結。
+
+<ComponentPreview name="default" height={360} title="回到頂端" bodyClass="block p(0)" caption="捲動預覽：捲過一個畫面後，按鈕會出現在角落，並停在頁尾上方；頁尾本身的連結也有同樣的作用。" html={`<header class="navbar">
+  <a class="navbar-brand" href="#home">Atlas</a>
+  <nav class="navbar-nav" aria-label="Main">
+    <a class="navbar-link" href="#projects">Projects</a>
+    <a class="navbar-link" href="#changelog" aria-current="page">Changelog</a>
+  </nav>
+</header>
+<main class="p-lg pb(72) scroll-mt(56)" id="changelog-top" tabindex="-1">
+  <h1 class="heading">Changelog</h1>
+  <p class="lead lead-sm">What changed in Atlas, newest first.</p>
+  <h2 class="heading heading-sm mt-xl">2.4</h2>
+  <p class="mt-xs fg-text-body">Deployments can be promoted between regions without a rebuild. A promotion keeps the build's logs and its environment, and the previous deployment stays one click away.</p>
+  <h2 class="heading heading-sm mt-xl">2.3</h2>
+  <p class="mt-xs fg-text-body">Build logs stream as they are written and follow the newest line until you scroll away. Search covers the whole log, not only the lines on screen.</p>
+  <h2 class="heading heading-sm mt-xl">2.2</h2>
+  <p class="mt-xs fg-text-body">Projects have members with three roles: owner, maintainer and viewer. Invitations expire after seven days and can be sent again from the Members page.</p>
+  <h2 class="heading heading-sm mt-xl">2.1</h2>
+  <p class="mt-xs fg-text-body">Every project gets a preview address for each branch. A preview is removed a week after its branch is merged or deleted.</p>
+  <h2 class="heading heading-sm mt-xl">2.0</h2>
+  <p class="mt-xs fg-text-body">Atlas runs in Tokyo, Frankfurt and Singapore. A project chooses its regions, and requests are answered from the nearest one.</p>
+  <h2 class="heading heading-sm mt-xl">1.9</h2>
+  <p class="mt-xs fg-text-body">Environment variables can be scoped to production, to previews, or to one branch. A change takes effect on the next deployment, and the settings page says which deployments still run the old value.</p>
+  <h2 class="heading heading-sm mt-xl">1.8</h2>
+  <p class="mt-xs fg-text-body">Custom domains verify themselves once the DNS record is found, and their certificates renew thirty days before they expire.</p>
+  <h2 class="heading heading-sm mt-xl">1.7</h2>
+  <p class="mt-xs fg-text-body">Usage is billed by the request, and the Usage page shows each project's share of the month so far.</p>
+  <a class="btn btn-square back-to-top" href="#changelog-top" aria-label="Back to top"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(-90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(-90 8 8)"/></svg></a>
+</main>
+<footer class="flex items-center justify-between gap-md p-lg bt(1) bt-solid b-line-hair text-sm fg-text-muted">
+  <span>Atlas Labs</span>
+  <a class="link link-quiet" href="#changelog-top">Back to top</a>
+</footer>`} />
+
+## 標記 \{#markup\}
+
+需要四件事才能運作：
+
+1. 連結是寫在 `<a>` 上的[按鈕](/components/button)：`btn btn-square back-to-top`，以箭頭作為圖示，名稱寫在 `aria-label` 中。
+2. 它是所服務區域的最後一個子元素，通常是 `<main>`。它以該區域為基準定位，因此會隨該區域一起離開。
+3. 它的 `href` 是主要區域的 id，而主要區域帶有 `tabindex="-1"`：這正是[略過連結](/components/skip)已經指向的目標。片段連結會捲動到目標，並把焦點移到那裡，因此下一次按 <kbd class="kbd">Tab</kbd> 會從內容頂端開始。有兩種目標，實際做到的比看起來少。沒有對應 id 元素的單純 `#top` 會捲動，但在 Chromium 和 WebKit 中，焦點會留在連結上，也就是讀者剛離開的頁面底部。黏附的頁首本來就在可見範圍內，因此連往它的連結會移動焦點，卻不會捲動到任何地方。
+4. 頁尾有一個連往同一 id 的一般連結。不支援捲動時間軸的瀏覽器永遠不會顯示這個按鈕，不使用指標捲動的讀者可能永遠不會遇到它，而列印出來的頁面也沒有角落：頁尾的連結就是為了這些情況而存在。
+
+## 顯示方式 \{#how-it-shows\}
+
+連結黏附在捲動容器的底部。它疊在內容之上，位於所在區域內容的結束邊，並以等於自身高度的負外距，避免在頁面上多出一行。區域結束時，連結也隨之結束：它會停在最後一行下方、區域尾端的內距中，並在頁尾出現時捲離畫面。請讓這段內距與連結加上間距一樣深，也就是 4.5rem，預覽中為 `pb(72)`。內距不足時，到了頁面尾端，連結會懸在區域底部之外，蓋住接在後面的內容頂端。
+
+由捲動時間軸讓它出現，因此不需要腳本。在捲動容器移動 `--back-to-top-after`（預設為一個畫面）之前，它都保持隱藏，並在接下來 4rem 的捲動中浮現。隱藏期間，它無法被按下，也無法用按鍵移到。一旦鍵盤焦點停在它上面，無論頁面位於何處，它都會保持顯示，因此按下它時，它不會從自己的焦點外框下消失。
+
+在不支援捲動時間軸的瀏覽器中，連結會一直保持隱藏，因為一旦顯示，就沒有任何東西能再把它收起來。
+
+在黏附的[導覽列](/components/navbar)下方，主要區域的頂端會落在導覽列後面，任何片段連結的目標都是如此。請為該區域設定與導覽列等高的 `scroll-margin-block-start`（預覽中為 `scroll-mt(56)`），或為捲動容器設定 `scroll-padding-block-start`。
+
+## 避開底部的其他內容 \{#inset\}
+
+`--back-to-top-gap` 是連結與捲動容器底部的距離，為 1rem；在手機上，若主畫面指示器的區域更深，它則改為位於主畫面指示器上方。若檢視區底部還有其他內容，例如[底部導覽列](/components/tabbar)、Cookie 通知或[黏附底欄](/components/sticky-foot)，請把 `--back-to-top-inset` 設為它的高度，連結就會位於它上方：`style="--back-to-top-inset: 3.5rem"`。
+
+在側邊，它沿用區域本身的內距。延伸到視窗邊緣的區域不會提供任何內距，因此請在那裡為連結加上外距。
+
+## 動態效果 \{#motion\}
+
+和所有片段連結一樣，連結會直接跳轉。若頁面希望回到頂端的過程是平滑捲動，請自行為沒有要求減少動態效果的讀者加上設定：
+
+```css
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+```
+
+啟用減少動態效果時，連結會直接在原位出現，不會浮升到角落。
+
+## 鍵盤操作 \{#keyboard\}
+
+<ContractTable name="back-to-top" show="keyboard" />
+
+## 無障礙 \{#accessibility\}
+
+- 請保留頁尾的連結。它是基本做法：對每個人都存在於文件中，在任何捲動位置都位於 Tab 順序中，也不依賴瀏覽器的任何功能。
+- 請以 `aria-label="Back to top"` 為按鈕命名；單靠箭頭，螢幕閱讀器無法得知任何資訊。
+- 讓兩個連結都指向可以取得焦點的元素，讓焦點隨畫面移動。否則，鍵盤使用者看到的是頁面頂端，下一次按 <kbd class="kbd">Tab</kbd> 卻仍落在頁尾。
+- 按鈕為 38px，觸控時的操作目標為 44px，與所有按鈕相同。若希望鍵盤移到按鈕下方的欄位時，欄位能捲動到不被遮住的位置，請像[黏附底欄](/components/sticky-foot#accessibility)一樣，為捲動容器加上 `scroll-padding-block-end`。
+
+## 類別 \{#classes\}
+
+<ContractTable name="back-to-top" />
+
+## 自訂屬性 \{#custom-properties\}
+
+<ContractTable name="back-to-top" show="properties" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['skip', 'sticky-foot', 'scroll-area', 'toc', 'table']} />
+
+<ComponentLinks kind="pages" slugs={['page']} />
+
+## 原始碼 \{#source\}
+
+<ComponentSource name="back-to-top" />

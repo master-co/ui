@@ -83,6 +83,7 @@ export const components = [
   { slug: 'pager', name: 'Pager', category: 'Navigation', description: 'The page before and the page after, at the foot of an article.' },
   { slug: 'steps', name: 'Steps', category: 'Navigation', description: 'Where a reader is in a short sequence.' },
   { slug: 'skip', name: 'Skip link', category: 'Navigation', description: 'The first link of a page, shown while it has focus, that jumps past the navigation.' },
+  { slug: 'back-to-top', name: 'Back to top', category: 'Navigation', description: 'A link in the end corner of a long page, shown once the reader is a screen down, that returns to the top.' },
   { slug: 'dialog', name: 'Dialog', category: 'Overlays', description: 'A native modal on an overlay sheet, opened and closed without script.' },
   { slug: 'lightbox', name: 'Lightbox', category: 'Overlays', description: 'A picture opened large over the page, in a native dialog.' },
   { slug: 'popover', name: 'Popover', category: 'Overlays', description: 'A floating sheet anchored to the button that opens it.' },

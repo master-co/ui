@@ -1,0 +1,107 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+A back-to-top link takes a long page back to its start. It is a small button in the end corner at the foot of what scrolls, out of sight until the reader is a screen down, and it is a shortcut: the way back that always works is a plain link in the page's footer, which this one never replaces.
+
+<ComponentPreview name="default" height={360} title="Back to top" bodyClass="block p(0)" caption="Scroll the preview: the button comes up in the corner after one screen, and stops above the footer, whose own link does the same." html={`<header class="navbar">
+  <a class="navbar-brand" href="#home">Atlas</a>
+  <nav class="navbar-nav" aria-label="Main">
+    <a class="navbar-link" href="#projects">Projects</a>
+    <a class="navbar-link" href="#changelog" aria-current="page">Changelog</a>
+  </nav>
+</header>
+<main class="p-lg pb(72) scroll-mt(56)" id="changelog-top" tabindex="-1">
+  <h1 class="heading">Changelog</h1>
+  <p class="lead lead-sm">What changed in Atlas, newest first.</p>
+  <h2 class="heading heading-sm mt-xl">2.4</h2>
+  <p class="mt-xs fg-text-body">Deployments can be promoted between regions without a rebuild. A promotion keeps the build's logs and its environment, and the previous deployment stays one click away.</p>
+  <h2 class="heading heading-sm mt-xl">2.3</h2>
+  <p class="mt-xs fg-text-body">Build logs stream as they are written and follow the newest line until you scroll away. Search covers the whole log, not only the lines on screen.</p>
+  <h2 class="heading heading-sm mt-xl">2.2</h2>
+  <p class="mt-xs fg-text-body">Projects have members with three roles: owner, maintainer and viewer. Invitations expire after seven days and can be sent again from the Members page.</p>
+  <h2 class="heading heading-sm mt-xl">2.1</h2>
+  <p class="mt-xs fg-text-body">Every project gets a preview address for each branch. A preview is removed a week after its branch is merged or deleted.</p>
+  <h2 class="heading heading-sm mt-xl">2.0</h2>
+  <p class="mt-xs fg-text-body">Atlas runs in Tokyo, Frankfurt and Singapore. A project chooses its regions, and requests are answered from the nearest one.</p>
+  <h2 class="heading heading-sm mt-xl">1.9</h2>
+  <p class="mt-xs fg-text-body">Environment variables can be scoped to production, to previews, or to one branch. A change takes effect on the next deployment, and the settings page says which deployments still run the old value.</p>
+  <h2 class="heading heading-sm mt-xl">1.8</h2>
+  <p class="mt-xs fg-text-body">Custom domains verify themselves once the DNS record is found, and their certificates renew thirty days before they expire.</p>
+  <h2 class="heading heading-sm mt-xl">1.7</h2>
+  <p class="mt-xs fg-text-body">Usage is billed by the request, and the Usage page shows each project's share of the month so far.</p>
+  <a class="btn btn-square back-to-top" href="#changelog-top" aria-label="Back to top"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(-90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(-90 8 8)"/></svg></a>
+</main>
+<footer class="flex items-center justify-between gap-md p-lg bt(1) bt-solid b-line-hair text-sm fg-text-muted">
+  <span>Atlas Labs</span>
+  <a class="link link-quiet" href="#changelog-top">Back to top</a>
+</footer>`} />
+
+## Markup \{#markup\}
+
+Four things make it work:
+
+1. The link is a [button](/components/button) on an `<a>`: `btn btn-square back-to-top`, with the arrow as its icon and its name in `aria-label`.
+2. It is the last child of the region it serves, usually `<main>`. It is placed against that region, so it leaves with it.
+3. Its `href` is the id of the main region, which has `tabindex="-1"`: the target a [skip link](/components/skip) already points at. A fragment link scrolls to its target and moves focus there, so the next <kbd class="kbd">Tab</kbd> starts from the top of the content. Two targets do less than they seem to. A bare `#top` with no element of that id scrolls, but in Chromium and in WebKit it leaves focus on the link, at the foot of a page the reader has just left. A sticky header is in view already, so a link to it moves focus and scrolls nowhere.
+4. The footer has a plain link to the same id. A browser without scroll timelines never shows the button, a reader who does not scroll with a pointer may never meet it, and a printed page has no corner: the footer's link is there for all of them.
+
+## How it shows \{#how-it-shows\}
+
+The link is sticky at the foot of the scroller. It stands over the content, on the end edge of its region's content, and a negative margin of its own height keeps it from adding a line to the page. When the region ends, the link ends with it: it comes to rest under the last line, in the region's padding at the end, and scrolls away as the footer comes in. Make that padding as deep as the link and its gap, 4.5rem, `pb(72)` in the preview. With less, the link hangs past the region's foot at the end of the page, over the top of whatever follows.
+
+A scroll timeline shows it, so no script does. It is hidden until the scroller has moved `--back-to-top-after`, one screen by default, and comes up over the next 4rem of scrolling. While it is hidden it cannot be pressed or reached with the keys. Once the keys hold it, it stays shown wherever the page is, so pressing it does not take it from under its own focus ring.
+
+Where a browser has no scroll timeline the link stays hidden for good, since nothing could take it away again once it showed.
+
+Under a sticky [navbar](/components/navbar) the top of the main region would land behind the bar, as the target of any fragment link does. Give the region a `scroll-margin-block-start` as tall as the bar, `scroll-mt(56)` in the preview, or the scroller a `scroll-padding-block-start`.
+
+## Clear of what holds the foot \{#inset\}
+
+`--back-to-top-gap` is how far the link stands above the foot of the scroller, 1rem; on a phone it stands above the home indicator instead where that is deeper. Where something else holds the foot of the viewport, a [tab bar](/components/tabbar), a cookie notice or a [sticky foot](/components/sticky-foot), set `--back-to-top-inset` to its height and the link stands above it: `style="--back-to-top-inset: 3.5rem"`.
+
+At the side it takes the region's own padding. A region that runs to the edges of the window gives it none, so give the link a margin there.
+
+## Motion \{#motion\}
+
+The link jumps, as every fragment link does. A page that wants the way back to glide says so itself, for readers who have not asked for less motion:
+
+```css
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+```
+
+With reduced motion the link appears in place, without rising into its corner.
+
+## Keyboard \{#keyboard\}
+
+<ContractTable name="back-to-top" show="keyboard" />
+
+## Accessibility \{#accessibility\}
+
+- Keep the footer's link. It is the baseline: in the document for everyone, in the tab order at every scroll position, and independent of any feature of the browser.
+- Name the button with `aria-label="Back to top"`; the arrow alone says nothing to a screen reader.
+- Point both links at an element that can take focus, so focus moves with the view. Without it a keyboard reader is shown the top of the page while their next <kbd class="kbd">Tab</kbd> still lands in the footer.
+- The button is 38px with a 44px target on touch, as every button is. Give it `scroll-padding-block-end` on the scroller if a field under it should scroll clear when the keys reach it, as a [sticky foot](/components/sticky-foot#accessibility) does.
+
+## Classes \{#classes\}
+
+<ContractTable name="back-to-top" />
+
+## Custom properties \{#custom-properties\}
+
+<ContractTable name="back-to-top" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['skip', 'sticky-foot', 'scroll-area', 'toc', 'table']} />
+
+<ComponentLinks kind="pages" slugs={['page']} />
+
+## Source \{#source\}
+
+<ComponentSource name="back-to-top" />
