@@ -4,11 +4,14 @@
  * aria-current="date" and carries a dot, a chosen day is aria-selected and fills with ink the way a checkbox
  * does, and a range is a chip-toned band between two ink days. Weeks are rows on a subgrid, so the seven
  * columns are declared once. It has no surface of its own: put it in a popover for a date picker, or a card.
+ * A range with one end chosen is drawn as it would be: the band runs to the day under the pointer or the keys,
+ * which carries an end's class without being chosen and is the band's rounded end under an ink hairline.
  *
  * The title may hold a button that jumps to the months of the year and the years of a decade: they are cells of
  * the same grid, three to a row, in the day's material, and the grid keeps the height of a six-week month so the
  * calendar does not jump with it. Several months side by side are a calendar-month each, wrapping to a column
  * where the row has no room; there the days outside a month are left blank, since the month beside it shows them.
+ * A month with the hidden attribute is left out, and a header counts its ends without a hidden button.
  */
 @layer components.ui {
   .calendar {
@@ -85,12 +88,15 @@
     font-feature-settings: inherit;
     text-align: center;
 
-    /* In a month of several the title may have a month button on one side only; it stays over the middle. */
-    &:first-child {
+    /*
+     * In a month of several the title may have a month button on one side only; it stays over the middle. A
+     * button with hidden, the one a page keeps for when the month stands alone, takes no room and is not an end.
+     */
+    &:is(:first-child, :nth-child(1 of :not([hidden]))) {
       margin-inline-start: calc(var(--calendar-turn) + .5rem);
     }
 
-    &:last-child {
+    &:is(:last-child, :nth-last-child(1 of :not([hidden]))) {
       margin-inline-end: calc(var(--calendar-turn) + .5rem);
     }
   }
@@ -301,6 +307,21 @@
     }
 
     /*
+     * A range half made: the day it would end on, under the pointer or the keys, carries an end's class and is
+     * not chosen. It is the band's own rounded end under an ink hairline, the mark of what is current, and takes
+     * the ink once it is chosen. The band's tone may be translucent, so it is laid over the surface the calendar
+     * stands on: the half of the band under it does not show through as a second layer.
+     */
+    &:is(.calendar-day-range-start, .calendar-day-range-end):not([aria-selected="true"], [aria-pressed="true"]) {
+      color: var(--color-text-strong);
+
+      &::before {
+        background: linear-gradient(var(--color-surface-chip), var(--color-surface-chip)) var(--surface-color, var(--color-surface-base));
+        box-shadow: 0 0 0 var(--contour-width) var(--color-text-strong), 0 0 0 calc(var(--contour-width) * 2) color-mix(in oklab, var(--color-text-strong) 22%, transparent);
+      }
+    }
+
+    /*
      * A range of one day has no band, and a range that ends a week does not run past it. Only the band's image goes:
      * in forced colors the day's fill is Highlight, which a background reset outweighed, leaving its number unseen.
      */
@@ -341,6 +362,19 @@
       &.calendar-day-range {
         outline: 1px solid Highlight;
         outline-offset: -1px;
+      }
+
+      /*
+       * The day a range half made would end on is not chosen: it is given back to the system's colors and outlined
+       * as the days between are, a pixel heavier. As heavy as the rule above that fills an end.
+       */
+      &:is(.calendar-day-range-start, .calendar-day-range-end):not([aria-selected="true"], [aria-pressed="true"]) {
+        background-color: Canvas;
+        background-image: none;
+        color: CanvasText;
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+        forced-color-adjust: auto;
       }
 
       /*

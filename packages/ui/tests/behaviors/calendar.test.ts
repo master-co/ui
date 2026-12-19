@@ -929,3 +929,186 @@ test('calendar: detach gives the month buttons the disabled their author gave th
   assert.equal(previous.disabled, false)
   assert.equal(next.disabled, true, 'the button the author disabled stays so')
 })
+
+/** The days that carry a range class, as `start`, the days between and `end`, by their number. */
+const drawn = (page: { all: (selector: string) => any[] }) => ['calendar-day-range-start', 'calendar-day-range', 'calendar-day-range-end']
+  .map((name) => page.all(`.${name}:not(.calendar-day-outside)`).map((cell) => cell.textContent))
+
+test('calendar: a range with one end is drawn up to the day under the pointer, and only the chosen end is aria-selected', () => {
+  const page = setup({ range: true })
+  const { day, click, pointer, root, heard, selected, detach } = page
+  pointer(day(20), 'pointerover')
+  assert.deepEqual(drawn(page), [[], [], []], 'no range is begun, so the pointer draws nothing')
+  click(day(18))
+  pointer(day(20), 'pointerover')
+  assert.deepEqual(drawn(page), [['18'], ['19'], ['20']])
+  assert.deepEqual(selected(), ['Wednesday, November 18, 2026'], 'what is drawn is not chosen')
+  assert.deepEqual(detach.value, ['2026-11-18', null])
+  pointer(day(16), 'pointerover')
+  assert.deepEqual(drawn(page), [['16'], ['17'], ['18']], 'a day before the chosen end would be the start')
+  assert.equal(day(16).getAttribute('aria-selected'), null)
+  assert.equal(day(18).getAttribute('aria-selected'), 'true')
+  pointer(page.one('.calendar-weekday'), 'pointerover')
+  assert.deepEqual(drawn(page), [['16'], ['17'], ['18']], 'between two days the range stays where it was')
+  pointer(root, 'pointerleave', { bubbles: false })
+  assert.deepEqual(drawn(page), [['18'], [], ['18']], 'the pointer gone, it is its one end again')
+  pointer(day(20), 'pointerover')
+  click(day(20))
+  assert.deepEqual(heard, [['2026-11-18', '2026-11-20']])
+  assert.equal(selected().length, 3)
+  pointer(day(25), 'pointerover')
+  assert.deepEqual(drawn(page), [['18'], ['19'], ['20']], 'a whole range does not follow the pointer')
+})
+
+test('calendar: a range with one end follows the keys, and Enter on a day before it makes that day the start', () => {
+  const page = setup({ range: true })
+  const { day, click, key, heard, selected, detach, focus } = page
+  click(day(18))
+  day(18).focus()
+  key(day(18), 'ArrowRight')
+  key(day(19), 'ArrowDown')
+  assert.equal(focus(), 'Thursday, November 26, 2026')
+  assert.deepEqual(drawn(page), [['18'], ['19', '20', '21', '22', '23', '24', '25'], ['26']])
+  assert.deepEqual(selected(), ['Wednesday, November 18, 2026'])
+  key(day(26), 'PageUp')
+  assert.deepEqual(page.title(), 'October 2026')
+  assert.deepEqual(drawn(page).map((days) => days.length), [1, 5, 0], 'from October 26 to the end of the month shown')
+  key(day(26), 'PageDown')
+  key(day(26), 'ArrowUp')
+  key(day(19), 'ArrowUp')
+  key(day(12), 'ArrowLeft')
+  assert.deepEqual(drawn(page), [['11'], ['12', '13', '14', '15', '16', '17'], ['18']])
+  click(day(11))
+  assert.deepEqual(heard, [['2026-11-11', '2026-11-18']])
+  assert.deepEqual(detach.value, ['2026-11-11', '2026-11-18'])
+  key(day(11), 'ArrowRight')
+  assert.deepEqual(drawn(page), [['11'], ['12', '13', '14', '15', '16', '17'], ['18']], 'a whole range does not follow the keys')
+})
+
+test('calendar: a day that takes focus is where a range with one end reaches, and focus out of the grid takes it back', () => {
+  const page = setup({ range: true }, '', (attributes = '') => `${markup(attributes)}<button type="button" id="after">After</button>`)
+  const { day, click, pointer, root } = page
+  click(day(18))
+  day(21).focus()
+  assert.deepEqual(drawn(page), [['18'], ['19', '20'], ['21']])
+  pointer(day(24), 'pointerover')
+  assert.deepEqual(drawn(page).map((days) => days.length), [1, 5, 1])
+  pointer(root, 'pointerleave', { bubbles: false })
+  assert.deepEqual(drawn(page), [['18'], ['19', '20'], ['21']], 'the pointer gone, the range is back at the day the keys are on')
+  page.one('#after').focus()
+  assert.deepEqual(drawn(page), [['18'], [], ['18']])
+})
+
+test('calendar: Escape on a range with one end gives back what was chosen before, and says input alone', () => {
+  const page = setup({ range: true, value: ['2026-11-03', '2026-11-05'] })
+  const { day, click, key, pointer, root, heard, detach } = page
+  const moved: unknown[] = []
+  root.addEventListener('input', (event: any) => moved.push(event.detail.value))
+  assert.equal(key(day(3), 'Escape'), false, 'a whole range leaves Escape to what holds the calendar')
+  click(day(18))
+  pointer(day(24), 'pointerover')
+  assert.deepEqual(moved, [['2026-11-18', null]])
+  assert.equal(key(day(18), 'Escape'), true, 'the key is the calendar\'s own')
+  assert.deepEqual(detach.value, ['2026-11-03', '2026-11-05'])
+  assert.deepEqual(drawn(page), [['3'], ['4'], ['5']])
+  assert.deepEqual(moved, [['2026-11-18', null], ['2026-11-03', '2026-11-05']], 'the value moved back')
+  assert.deepEqual(heard, [], 'no range was chosen, so there is no change')
+  assert.equal(key(day(18), 'Escape'), false, 'a second Escape is left alone')
+  pointer(day(24), 'pointerover')
+  assert.deepEqual(drawn(page), [['3'], ['4'], ['5']])
+})
+
+test('calendar: Escape on the first range ever begun leaves nothing chosen, and Shift with it is left alone', () => {
+  const page = setup({ range: true })
+  const { day, click, key, detach, selected } = page
+  click(day(18))
+  assert.equal(key(day(18), 'Escape', { shiftKey: true }), false)
+  assert.deepEqual(detach.value, ['2026-11-18', null])
+  assert.equal(key(day(18), 'Escape'), true)
+  assert.equal(detach.value, null)
+  assert.deepEqual(selected(), [])
+  assert.deepEqual(drawn(page), [[], [], []])
+})
+
+test('calendar: a range set from outside is whole and says nothing; a day pressed after it begins another, which Escape takes back to it', () => {
+  const page = setup({ range: true })
+  const { day, click, key, pointer, root, heard, detach } = page
+  const moved: unknown[] = []
+  root.addEventListener('input', (event: any) => moved.push(event.detail.value))
+  click(day(18))
+  pointer(day(24), 'pointerover')
+  detach.value = ['2026-11-02', '2026-11-08']
+  assert.deepEqual(drawn(page), [['2'], ['3', '4', '5', '6', '7'], ['8']], 'a preset leaves nothing of a range half made')
+  assert.deepEqual([moved, heard], [[['2026-11-18', null]], []], 'setting the value dispatches nothing')
+  assert.equal(key(day(2), 'Escape'), false)
+  click(day(10))
+  assert.deepEqual(moved[1], ['2026-11-10', null], 'the page hears the reader leave the preset')
+  key(day(10), 'Escape')
+  assert.deepEqual(detach.value, ['2026-11-02', '2026-11-08'], 'and come back to it')
+  assert.deepEqual(moved[2], ['2026-11-02', '2026-11-08'])
+})
+
+test('calendar: a range with one end does not reach to a day that cannot be chosen, and the keys stop at min and max', () => {
+  const page = setup({ range: true, min: '2026-11-09', max: '2026-11-20', disabled: (date: Date) => date.getDate() === 17 })
+  const { day, click, key, pointer, detach, focus } = page
+  click(day(12))
+  pointer(day(24), 'pointerover')
+  assert.deepEqual(drawn(page), [['12'], [], ['12']], 'a day after max is not an end')
+  pointer(day(17), 'pointerover')
+  assert.deepEqual(drawn(page), [['12'], [], ['12']], 'nor is a disabled day')
+  pointer(day(19), 'pointerover')
+  assert.deepEqual(drawn(page), [['12'], ['13', '14', '15', '16', '17', '18'], ['19']], 'a range runs over a disabled day between its ends')
+  day(12).focus()
+  key(day(12), 'ArrowUp')
+  assert.equal(focus(), 'Monday, November 9, 2026', 'a move past min stops at it')
+  assert.deepEqual(drawn(page), [['9'], ['10', '11'], ['12']])
+  key(day(9), 'ArrowDown')
+  key(day(16), 'ArrowDown')
+  assert.equal(focus(), 'Friday, November 20, 2026', 'and a move past max at max')
+  assert.deepEqual(drawn(page), [['12'], ['13', '14', '15', '16', '17', '18', '19'], ['20']])
+  click(day(24))
+  assert.deepEqual(detach.value, ['2026-11-12', null], 'a press out of reach chooses nothing')
+})
+
+test('calendar: of two months that end at max, the last shown is the month of max', () => {
+  const page = setup({ range: true, value: ['2026-11-05', '2026-11-11'], max: '2026-11-11' }, '', twoMonths)
+  assert.deepEqual(page.titles(), ['October 2026', 'November 2026'], 'not November and a month with no day to choose')
+  assert.deepEqual([page.previous.disabled, page.next.disabled], [false, true])
+  page.detach.value = ['2026-11-11', '2026-11-11']
+  assert.deepEqual(page.titles(), ['October 2026', 'November 2026'])
+  const held = setup({ value: '2026-11-05', min: '2026-11-01', max: '2026-11-11' }, '', twoMonths)
+  assert.deepEqual(held.titles(), ['November 2026', 'December 2026'], 'min holds the first month')
+})
+
+test('calendar: a month with hidden is left out, with the button it holds, and comes back when hidden goes', async () => {
+  const page = setup({ range: true, value: ['2026-11-28', '2026-12-03'] }, '', (attributes = '') => twoMonths(attributes)
+    .replace('<h3 class="calendar-title" id="first-title" aria-live="polite"></h3>', '$&<button type="button" id="alone" aria-label="Next month"></button>')
+    .replace('<div class="calendar-month">\n    <div class="calendar-header">\n      <h3 class="calendar-title" id="second-title"', '<div class="calendar-month" hidden>\n    <div class="calendar-header">\n      <h3 class="calendar-title" id="second-title"'))
+  const { one, all, click, key, cell, stops } = page
+  const [first, second] = all('.calendar-month')
+  const alone = one('#alone')
+  const last = second.querySelector('button')
+  assert.equal(second.hidden, true)
+  assert.equal(first.querySelector('.calendar-title').textContent, 'November 2026')
+  assert.equal(second.querySelector('.calendar-grid').children.length, 0, 'nothing is written into a month left out')
+  assert.equal(first.querySelectorAll('.calendar-day-outside').length > 0, true)
+  assert.deepEqual(stops(), ['2026-11-28'])
+  key(cell('2026-11-28'), 'PageDown')
+  assert.equal(first.querySelector('.calendar-title').textContent, 'December 2026', 'one month is shown, so the keys turn it')
+  click(alone)
+  assert.equal(first.querySelector('.calendar-title').textContent, 'January 2027', 'the button of the month shown turns it')
+  click(last)
+  assert.equal(first.querySelector('.calendar-title').textContent, 'January 2027', 'a button in a month left out does nothing')
+  second.hidden = false
+  alone.hidden = true
+  await new Promise((resolve) => setTimeout(resolve))
+  assert.deepEqual(page.titles(), ['January 2027', 'February 2027'], 'the script follows the attribute')
+  click(alone)
+  assert.deepEqual(page.titles(), ['January 2027', 'February 2027'], 'a hidden button is not a month button')
+  click(last)
+  assert.deepEqual(page.titles(), ['February 2027', 'March 2027'])
+  page.detach()
+  second.hidden = true
+  await new Promise((resolve) => setTimeout(resolve))
+  assert.deepEqual(page.titles(), ['February 2027', 'March 2027'], 'detached, it follows nothing')
+})

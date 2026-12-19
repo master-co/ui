@@ -1,5 +1,6 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -155,6 +156,8 @@ The band is drawn so it reads as one shape:
 
 With the `range` option the behavior chooses a range: the first click is its start, the second its end, and a third starts again. When the second day is the earlier one, the two are put in order.
 
+Between the two clicks the range is drawn as it would be, up to the day under the pointer or the one the keys are on. Those days carry the range classes, and only the chosen end is `aria-selected="true"`: the day the range would end on is the band's rounded end under an ink hairline, not an ink day. <kbd>Escape</kbd> then gives back the range chosen before.
+
 <ComponentPreview name="range-live" height={392} title="Choosing a range" bodyClass="flex items-center justify-center p-lg" behaviors html={`<div class="sheet p-md">
   <div class="calendar" id="stay">
     <div class="calendar-header">
@@ -169,7 +172,7 @@ With the `range` option the behavior chooses a range: the first click is its sta
 addEventListener('DOMContentLoaded', function () {
   MasterUI.calendar(document.getElementById('stay'), { range: true, value: ['2026-11-13', '2026-11-18'] })
 })
-</script>`} caption="Click a day to start a range, and another to end it." />
+</script>`} caption="Click a day to start a range, move over the days, and click another to end it." />
 
 `attach()` passes no options, so this preview calls `calendar` itself, after `attach()` has run: a second call on one root replaces the first. `MasterUI` is the bundle a preview loads; in a project, import `calendar` as [the behavior](#behavior) section shows.
 
@@ -229,6 +232,8 @@ addEventListener('DOMContentLoaded', function () {
 
 The months share one tab stop and one flow of keys: an arrow key from the last day of the first month lands on the first day of the second, and a move past the last month turns both. A day outside a month is left blank, since the month beside it shows that day; the blank keeps the weekday columns. Where the row has no room the months wrap into a column.
 
+A `calendar-month` with the `hidden` attribute is left out, and the months shown are the rest: [a range with presets](#range-with-presets) shows two months where it has the room and one where it has not. With `max`, the last month shown is never one after it while an earlier month has days to choose, so a calendar that ends today shows last month and this one.
+
 ## Date picker \{#date-picker\}
 
 A date picker is a field, a button and a calendar in a [popover](/components/popover). The popover opens and closes without script and places itself against its button. The behavior draws the calendar and says which day is chosen; the page's own script writes that day into the field and hides the popover.
@@ -267,6 +272,397 @@ The calendar's `change` event bubbles, so the listener is on the popover. Its `d
 
 On a phone, or when a plain date is all the form needs, a native [`<input type="date">`](/components/input#date-time-and-color) gives the reader the picker their device already has.
 
+## A range with presets \{#range-with-presets\}
+
+The period of a report is a button that says the range in words and a [popover](/components/popover) that holds the presets, the calendar and the two dates. None of it is a class of its own. The presets are a [listbox](/components/listbox), or a [select](/components/select) where the panel is narrow; the dates are two native date inputs; the page's script keeps the three saying the same thing.
+
+<ComponentPreview name="presets" height={488} mediumHeight={624} narrowHeight={624} title="A range with presets" background="plain" bodyClass="content-start p-lg min-h(488)" behaviors html={`<button type="button" class="btn" popovertarget="period-panel" id="period-button">
+  <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10.5" rx="1"/><path d="M2.5 6.5L13.5 6.5"/><path d="M5.5 2L5.5 4.5"/><path d="M10.5 2L10.5 4.5"/><circle cx="5" cy="9.3333" r="0.5" fill="currentColor" stroke="none"/><path d="M7.6667 9.3333L11 9.3333"/><path d="M5 12L8.3333 12"/><circle cx="11" cy="12" r="0.5" fill="currentColor" stroke="none"/></svg>
+  <span class="sr-only">Period:</span>
+  <span id="period-text">Last 7 days</span>
+  <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg>
+</button>
+
+<form id="period-panel" popover class="popover" method="get" action="/reports" aria-label="Period" style="--popover-max-width: 44rem">
+  <div class="flex flex-col gap-md">
+    <div class="flex flex-col flex-row@2xs gap-md">
+      <div id="period-choices" hidden>
+        <select class="select select-sm w-full hidden@2xs" id="period-select" aria-label="Preset">
+          <option value="today">Today</option>
+          <option value="yesterday">Yesterday</option>
+          <option value="last-7">Last 7 days</option>
+          <option value="last-30">Last 30 days</option>
+          <option value="this-month">This month</option>
+          <option value="last-month">Last month</option>
+          <option value="custom">Custom</option>
+        </select>
+        <div class="scroll-area hidden@max-2xs w(144) h-full (contain:size)">
+          <div class="listbox" id="period-presets" role="listbox" aria-label="Preset" tabindex="0" style="--listbox-inset: 0px">
+            <div class="listbox-option" role="option" data-value="today" aria-checked="false">Today</div>
+            <div class="listbox-option" role="option" data-value="yesterday" aria-checked="false">Yesterday</div>
+            <div class="listbox-option" role="option" data-value="last-7" aria-checked="true">Last 7 days</div>
+            <div class="listbox-option" role="option" data-value="last-30" aria-checked="false">Last 30 days</div>
+            <div class="listbox-option" role="option" data-value="this-month" aria-checked="false">This month</div>
+            <div class="listbox-option" role="option" data-value="last-month" aria-checked="false">Last month</div>
+            <div class="listbox-option" role="option" data-value="custom" aria-checked="false">Custom</div>
+          </div>
+        </div>
+      </div>
+      <div class="flex flex-col gap-md grow(1) min-w(0)">
+        <div id="period-pick" hidden>
+          <div class="flex justify-center">
+            <div class="calendar" id="period-calendar">
+              <div class="calendar-month">
+                <div class="calendar-header">
+                  <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Previous month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+                  <h3 class="calendar-title" id="period-first" aria-live="polite"></h3>
+                  <button type="button" class="btn btn-quiet btn-square btn-sm" id="period-next" aria-label="Next month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+                </div>
+                <div class="calendar-grid" role="grid" aria-labelledby="period-first"></div>
+              </div>
+              <div class="calendar-month" id="period-second" hidden>
+                <div class="calendar-header">
+                  <h3 class="calendar-title" id="period-last" aria-live="polite"></h3>
+                  <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Next month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+                </div>
+                <div class="calendar-grid" role="grid" aria-labelledby="period-last"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="flex gap-sm">
+          <label class="field grow(1) basis(0) min-w(0)">From<input class="input input-sm" type="date" name="from" id="period-from" value="2026-12-11" required></label>
+          <label class="field grow(1) basis(0) min-w(0)">To<input class="input input-sm" type="date" name="to" id="period-to" value="2026-12-17" required></label>
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-sm">
+      <p class="grow(1) m(0) text-sm fg-text-muted" id="period-status" role="status"></p>
+      <button type="button" class="btn btn-sm" popovertarget="period-panel" popovertargetaction="hide">Cancel</button>
+      <button class="btn btn-sm btn-primary">Apply</button>
+    </div>
+  </div>
+</form>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var panel = document.getElementById('period-panel')
+  var calendar = document.getElementById('period-calendar')
+  var second = document.getElementById('period-second')
+  var next = document.getElementById('period-next')
+  var select = document.getElementById('period-select')
+  var from = document.getElementById('period-from')
+  var to = document.getElementById('period-to')
+  var status = document.getElementById('period-status')
+  var words = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+
+  // A day is a date on the reader's own calendar, so it is written from the local parts, never toISOString().
+  function iso(date) {
+    return date.getFullYear() + '-' + ('0' + (date.getMonth() + 1)).slice(-2) + '-' + ('0' + date.getDate()).slice(-2)
+  }
+  function local(day) {
+    var parts = day.split('-')
+    return new Date(parts[0], parts[1] - 1, parts[2], 12)
+  }
+  function ago(days) {
+    var date = new Date()
+    date.setDate(date.getDate() - days)
+    return iso(date)
+  }
+  var now = new Date()
+  var today = iso(now)
+  // What a preset means is the product's to say: here "Last 7 days" counts today.
+  var presets = {
+    'today': [today, today],
+    'yesterday': [ago(1), ago(1)],
+    'last-7': [ago(6), today],
+    'last-30': [ago(29), today],
+    'this-month': [iso(new Date(now.getFullYear(), now.getMonth(), 1)), today],
+    'last-month': [iso(new Date(now.getFullYear(), now.getMonth() - 1, 1)), iso(new Date(now.getFullYear(), now.getMonth(), 0))]
+  }
+  function named(range) {
+    for (var name in presets) if (presets[name][0] === range[0] && presets[name][1] === range[1]) return name
+    return 'custom'
+  }
+  function spoken(range) {
+    return words.formatRange(local(range[0]), local(range[1]))
+  }
+
+  // Two months where the panel has the room for them beside the presets, in smaller cells; one month below
+  // that, in cells a finger takes on a phone. The calendar follows the hidden attribute by itself.
+  var wide = matchMedia('(width >= 44rem)')
+  var narrow = matchMedia('(width < 37.5rem)')
+  function fit() {
+    second.hidden = !wide.matches
+    next.hidden = wide.matches
+    calendar.style.setProperty('--calendar-cell', wide.matches ? '2rem' : narrow.matches ? 'min(2.75rem, (100vw - 3rem) / 7)' : '')
+  }
+  fit()
+  wide.addEventListener('change', fit)
+  narrow.addEventListener('change', fit)
+
+  var applied = presets['last-7']
+  from.max = to.max = today
+  document.getElementById('period-choices').hidden = document.getElementById('period-pick').hidden = false
+  var picker = MasterUI.calendar(calendar, { range: true, value: applied, max: today })
+  var list = MasterUI.listbox(document.getElementById('period-presets'))
+  // The presets scroll in the height the calendar and the dates give them: once the panel is drawn, the checked one
+  // is brought to the middle of that room, clear of its faded edges.
+  panel.addEventListener('toggle', function (event) {
+    var room = document.getElementById('period-presets').parentElement
+    var checked = room.querySelector('[aria-checked="true"]')
+    if (event.newState === 'open' && checked) room.scrollTop = checked.offsetTop - (room.clientHeight - checked.offsetHeight) / 2
+  })
+
+  // One place writes what the panel says: the two fields, the preset and the line that is announced.
+  function show(range) {
+    var whole = Boolean(range[1])
+    var name = whole ? named(range) : 'custom'
+    from.value = range[0]
+    to.value = whole ? range[1] : ''
+    select.value = list.value = name
+    var days = whole ? Math.round((local(range[1]) - local(range[0])) / 864e5) + 1 : 0
+    status.textContent = whole ? spoken(range) + ' · ' + days + (days === 1 ? ' day' : ' days') : 'Choose the last day'
+  }
+  function preset(name) {
+    if (!presets[name]) return
+    picker.value = presets[name]
+    show(presets[name])
+  }
+  calendar.addEventListener('input', function (event) { show(event.detail.value) })
+  select.addEventListener('change', function () { preset(select.value) })
+  document.getElementById('period-presets').addEventListener('change', function () { preset(list.value) })
+  function typed() {
+    if (!from.value || !to.value) return
+    var range = [from.value, to.value].sort()
+    picker.value = range
+    show(range)
+  }
+  from.addEventListener('change', typed)
+  to.addEventListener('change', typed)
+
+  // Opening starts from what is applied, so Cancel, Escape and a click outside all leave it as it was.
+  panel.addEventListener('beforetoggle', function (event) {
+    if (event.newState !== 'open') return
+    picker.value = applied
+    show(applied)
+  })
+  panel.addEventListener('submit', function (event) {
+    event.preventDefault()
+    applied = [from.value, to.value]
+    var name = named(applied)
+    document.getElementById('period-text').textContent = name === 'custom' ? spoken(applied) : select.options[select.selectedIndex].text
+    panel.hidePopover()
+    document.getElementById('period-button').focus()
+  })
+  show(applied)
+})
+</script>`} caption="Choose a preset, or press two days. With one day pressed, move over the days, then press Escape." />
+
+- **The form.** The popover is a `<form>`, and the two `type="date"` inputs are what it sends: `from` and `to`, each as `YYYY-MM-DD`. They are also the whole control before the script runs, since the presets and the calendar start under `hidden` and the script shows them. A reader can type either date at any time, and the calendar follows.
+- **Presets.** What "Last 7 days" means is the product's to say, such as whether it counts today, so the presets are the page's data and not an option of the behavior. Choosing one sets `picker.value`, which dispatches nothing. Every `input` from the calendar is compared with the presets: the one whose two days match is checked, and any other range is "Custom".
+- **Choosing.** The first day pressed is one end. Until the second, the range is drawn to the day under the pointer or the keys, the line under the dates asks for the last day, and <kbd>Escape</kbd> gives back the range there was; a second <kbd>Escape</kbd> closes the popover. That line is `role="status"`, so the range and its number of days are announced when both ends are chosen.
+- **Apply and Cancel.** Opening the popover starts from the range that is applied, so Cancel, <kbd>Escape</kbd> and a click outside all leave it as it was. Apply is the form's submit button: with one end missing, the browser names the field to fill. The script then writes the words on the button, hides the popover and gives the button focus again.
+- **Room.** A popover is as wide as what it holds, so its thresholds are the viewport's. From 44rem two months stand beside the presets, in cells of 2rem set with `--calendar-cell`. Below that the second month has `hidden`, and the first month's header shows a Next button of its own: the behavior leaves out a month or a month button with `hidden`, and follows the attribute as it changes. Under 37.5rem the presets are a select above one month, whose cells grow to 2.75rem where the width allows, the size a finger takes. Beside the months the presets are in a [scroll area](/components/scroll-area) with `h-full (contain:size)`, so the list is as tall as the calendar and the dates and never more: on a touch screen, where each preset is 44px tall, a longer list scrolls under a faded edge, and the script brings the checked one to the middle of it as the panel opens.
+
+## A date with a time \{#date-with-a-time\}
+
+A moment is a date and a time of day, and the right controls depend on how the time is chosen.
+
+| Controls | Use them when |
+| --- | --- |
+| [`<input type="date">` beside `<input type="time">`](/components/input#date-time-and-color) | Any time of day can be chosen. Each opens the picker of the device, which is the best one on a phone, and the form works without script. `step`, such as `step="1800"`, holds the time to half hours |
+| `<input type="datetime-local">` | The form has room for one field. It sends `YYYY-MM-DDTHH:MM`; its picker differs more from browser to browser than the two fields do |
+| The calendar with a [select](/components/select) of times | The times are few and fixed, such as each half hour of a working day, or the days carry what a native picker cannot show: days that cannot be chosen, a range, a price |
+| The calendar with a [combobox](/components/combobox) | The list of times is long, and typing "14" should find the afternoon |
+
+The third is a date picker with a foot: a row under a hairline, made of utilities, that holds the time and the button that closes the popover.
+
+<ComponentPreview name="date-time" height={464} title="A date with a time" background="plain" bodyClass="content-start p-lg min-h(464)" behaviors html={`<form class="flex flex-col gap-sm max-w(320) mx-auto" method="post" action="/posts/schedule" id="send-form">
+  <div class="field">
+    <span id="send-label">Publish on</span>
+    <button type="button" class="btn justify-between" popovertarget="send-panel" id="send-button" aria-labelledby="send-label send-text">
+      <span class="flex items-center gap-xs"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3L5.9994 1.9755A0.5 0.5 0 0 0 5.0054 1.9266L5 2V3H3.5A1.4999 1.4999 0 0 0 2 4.5V13A1.4999 1.4999 0 0 0 3.5 14.5H8.4985A4.2954 4.2954 0 0 1 7.6761 13.5H3.5A0.5002 0.5002 0 0 1 3 13V7H13V7.4237Q13.5448 7.6554 14 8.0233V4.5A1.4999 1.4999 0 0 0 12.5 3H11L10.9994 1.9755A0.5 0.5 0 0 0 10.0054 1.9266L10 2V3H6ZM10 4.5V4H6L5.9994 4.5245A0.5 0.5 0 0 1 5.0054 4.5734L5 4.5V4H3.5A0.5002 0.5002 0 0 0 3 4.5V6H13V4.5A0.5002 0.5002 0 0 0 12.5 4H11L10.9994 4.5245A0.5 0.5 0 0 1 10.0054 4.5734L10 4.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><circle cx="11.3333" cy="11.3333" r="3"/><path d="M11.3333 10L11.3333 11.2263A0.2 0.2 0 0 0 11.4224 11.3927L12.3333 12"/></svg><span id="send-text">Dec 21, 2026, 09:30</span></span>
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg>
+    </button>
+    <span class="field-hint" id="send-zone-text">Taipei Standard Time</span>
+  </div>
+  <input type="hidden" name="at" id="send-at" value="2026-12-21T09:30">
+  <input type="hidden" name="zone" id="send-zone" value="Asia/Taipei">
+  <button class="btn btn-primary">Schedule</button>
+
+  <div id="send-panel" popover class="popover">
+    <div class="calendar" id="send-calendar">
+      <div class="calendar-header">
+        <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Previous month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+        <h3 class="calendar-title" id="send-title" aria-live="polite"></h3>
+        <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Next month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+      </div>
+      <div class="calendar-grid" role="grid" aria-labelledby="send-title"></div>
+    </div>
+    <div class="flex items-center gap-sm mt-md pt-md bt(1) bt-solid b-line-hair">
+      <label class="text-sm fg-text-muted" for="send-time">Time</label>
+      <select class="select select-sm w(96)" id="send-time" aria-describedby="send-short">
+        <option>08:00</option>
+        <option>08:30</option>
+        <option>09:00</option>
+        <option selected>09:30</option>
+        <option>10:00</option>
+        <option>10:30</option>
+        <option>11:00</option>
+        <option>11:30</option>
+        <option>12:00</option>
+        <option>12:30</option>
+        <option>13:00</option>
+        <option>13:30</option>
+        <option>14:00</option>
+        <option>14:30</option>
+        <option>15:00</option>
+        <option>15:30</option>
+        <option>16:00</option>
+        <option>16:30</option>
+        <option>17:00</option>
+        <option>17:30</option>
+        <option>18:00</option>
+      </select>
+      <span class="grow(1) text-sm fg-text-muted" id="send-short">GMT+8</span>
+      <button type="button" class="btn btn-sm btn-primary" popovertarget="send-panel" popovertargetaction="hide">Done</button>
+    </div>
+  </div>
+</form>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var at = document.getElementById('send-at')
+  var time = document.getElementById('send-time')
+  var words = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' })
+  var zone = new Intl.DateTimeFormat(undefined, { timeZoneName: 'long' })
+  var short = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' })
+  function zoned(format, moment) {
+    return format.formatToParts(moment).filter(function (part) { return part.type === 'timeZoneName' })[0].value
+  }
+  var picker = MasterUI.calendar(document.getElementById('send-calendar'), { value: at.value.slice(0, 10), min: at.min })
+
+  // The value is a date and a time as a clock on the reader's wall shows them, and the zone goes beside it by
+  // name. The server turns the two into an instant, so a change of the clocks between now and then is its to get right.
+  function show() {
+    var day = picker.value.split('-')
+    var hour = time.value.split(':')
+    var moment = new Date(day[0], day[1] - 1, day[2], hour[0], hour[1])
+    at.value = picker.value + 'T' + time.value
+    document.getElementById('send-zone').value = zone.resolvedOptions().timeZone
+    document.getElementById('send-text').textContent = words.format(moment)
+    document.getElementById('send-zone-text').textContent = zoned(zone, moment)
+    document.getElementById('send-short').textContent = zoned(short, moment)
+  }
+  document.getElementById('send-calendar').addEventListener('change', show)
+  time.addEventListener('change', show)
+  show()
+})
+</script>`} />
+
+The value is the date and the time as a clock on the wall shows them, `2026-12-21T09:30`, with no zone in it; the zone goes beside it by its IANA name, such as `Asia/Taipei`, which `Intl.DateTimeFormat().resolvedOptions().timeZone` gives. The server turns the two into an instant, so the change of the clocks between now and that day is its to get right. A `Date` written with `toISOString()` does that in the browser, and moves the day for readers east or west of Greenwich.
+
+Say the zone in words beside the time. Here its name stands under the button and its offset beside the select, both from `Intl` for the chosen day, so they change when daylight saving time does.
+
+## Time slots \{#time-slots\}
+
+Booking a visit is a day, then one of the times free on it. The times are radios drawn as [chips](/components/chip#one-of-several): one `name`, so one of them is chosen, in a grid of three columns under the part of the day each belongs to. A slot is a chip's material and a radio's state, so it has no class of its own.
+
+<ComponentPreview name="slots" height={492} mediumHeight={752} narrowHeight={772} title="Time slots" bodyClass="p-lg" behaviors html={`<form class="sheet p-md mx-auto max-w(640) flex flex-col flex-row@2xs gap-lg" method="post" action="/visits" id="visit-form">
+  <div class="calendar self-center self-start@2xs shrink(0)" id="visit-calendar">
+    <div class="calendar-header">
+      <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Previous month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+      <h3 class="calendar-title" id="visit-title" aria-live="polite"></h3>
+      <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Next month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    </div>
+    <div class="calendar-grid" role="grid" aria-labelledby="visit-title"></div>
+  </div>
+  <div class="flex flex-col gap-md grow(1) min-w(0)" role="group" aria-labelledby="visit-day">
+    <div>
+      <h3 class="m(0) text-md font-medium fg-text-strong" id="visit-day">Choose a day</h3>
+      <p class="m(0) text-sm fg-text-muted" id="visit-free" aria-live="polite"></p>
+    </div>
+    <fieldset class="m(0) p(0) b(0) min-w(0)">
+      <legend class="mb-xs p(0) text-sm fg-text-muted">Morning</legend>
+      <div class="grid grid-cols(3) gap-xs (grid-auto-rows:2.25rem) (font-variant-numeric:tabular-nums)">
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="09:00" required>09:00</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="09:30" required>09:30</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="10:00" required>10:00</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="10:30" required>10:30</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="11:00" required>11:00</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="11:30" required>11:30</label>
+      </div>
+    </fieldset>
+    <fieldset class="m(0) p(0) b(0) min-w(0)">
+      <legend class="mb-xs p(0) text-sm fg-text-muted">Afternoon</legend>
+      <div class="grid grid-cols(3) gap-xs (grid-auto-rows:2.25rem) (font-variant-numeric:tabular-nums)">
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="13:30" required>13:30</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="14:00" required>14:00</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="14:30" required>14:30</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="15:00" required>15:00</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="15:30" required>15:30</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="16:00" required>16:00</label>
+      </div>
+    </fieldset>
+    <p class="m(0) text-sm fg-text-muted">Times are in Taipei time (GMT+8). A greyed time is booked.</p>
+    <input type="hidden" name="date" id="visit-date">
+    <button class="btn btn-primary mt-auto" id="visit-confirm">Confirm</button>
+  </div>
+</form>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var form = document.getElementById('visit-form')
+  var times = form.querySelectorAll('.chip-input')
+  var long = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+  var short = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
+  // What is booked comes from the server with each day. Here it is made up from the day of the week.
+  var booked = [[], ['09:00', '10:30', '14:00'], ['09:30', '10:00', '11:30', '15:00', '15:30'], ['13:30'], ['09:00', '09:30', '10:00', '10:30', '11:00', '14:30'], ['11:00', '16:00'], []]
+  function local(day) {
+    var parts = day.split('-')
+    return new Date(parts[0], parts[1] - 1, parts[2], 12)
+  }
+  function closed(date) { return date.getDay() === 0 || date.getDay() === 6 }
+  var first = new Date()
+  do first.setDate(first.getDate() + 1)
+  while (closed(first))
+  function iso(date) {
+    return date.getFullYear() + '-' + ('0' + (date.getMonth() + 1)).slice(-2) + '-' + ('0' + date.getDate()).slice(-2)
+  }
+  var picker = MasterUI.calendar(document.getElementById('visit-calendar'), { value: iso(first), min: iso(first), disabled: closed })
+
+  function named() {
+    var chosen = form.querySelector('.chip-input:checked')
+    document.getElementById('visit-confirm').textContent = chosen ? 'Confirm ' + short.format(local(picker.value)) + ', ' + chosen.value : 'Confirm'
+  }
+  // A time belongs to its day: another day starts with none chosen, and says how many it has.
+  function day() {
+    var taken = booked[local(picker.value).getDay()]
+    var free = 0
+    for (var index = 0; index < times.length; index++) {
+      var gone = taken.indexOf(times[index].value) !== -1
+      times[index].checked = false
+      times[index].disabled = gone
+      if (gone) times[index].setAttribute('aria-label', times[index].value + ', booked')
+      else times[index].removeAttribute('aria-label')
+      if (!gone) free++
+    }
+    document.getElementById('visit-date').value = picker.value
+    document.getElementById('visit-day').textContent = long.format(local(picker.value))
+    document.getElementById('visit-free').textContent = free + ' of ' + times.length + ' times free'
+    named()
+  }
+  document.getElementById('visit-calendar').addEventListener('change', day)
+  form.addEventListener('change', named)
+  day()
+})
+</script>`} caption="Choose a day, then a time. The button names what will be confirmed." />
+
+- **One group.** The radios share a `name` across the two `fieldset`s, so <kbd>Tab</kbd> enters the times once and the arrow keys go from the morning into the afternoon. Each `legend` names its part of the day, and the day's heading names the whole group.
+- **A time that is taken.** It is a `disabled` radio, which the chip draws greyed, and its name says why: `aria-label="10:30, booked"`. The same reason stands in words under the times, for readers who see the grey and not the name.
+- **Another day.** A time belongs to its day, so a new day starts with none chosen. The line under the heading is `aria-live="polite"` and says how many times the day has, which is what a reader who cannot see the grid needs first.
+- **The zone.** Say whose clock the times are on: the place's for a visit in person, the reader's for a call.
+- **Touch.** The rows of the grid are 2.25rem, and a chip's own target reaches 4px past it on a touch screen, so each time is a 44px target with the gap between them left free.
+- **The form.** The day goes in a hidden `date` field and the time is the radio's `value`. The radios are `required`, so a form sent without a time is stopped by the browser, and the button says "Confirm" until it can name the day and the time. Without script, render the times of one day on the server and let a `type="date"` field ask for another.
+
 ## The behavior \{#behavior\}
 
 `calendar` takes the root and an object of options, and returns the function that detaches it.
@@ -294,8 +690,8 @@ root.addEventListener('change', (event) => console.log(event.detail.value))
 | `disabled` | A function that takes a `Date` and says whether that day cannot be chosen |
 | `draw` | A function that writes the grids instead of the script. It is called with the month to show, as `YYYY-MM`, and the view: `days`, `months` or `years`. In the days it writes that month and, in the next grids, the months after it; `calendarMonth(month, { offset })` gives each. In the months or the years it writes the cells `calendarPeriods(month, { view })` gives. See [a grid of your own](/guide/behaviors#a-grid-of-your-own) |
 
-- **What it writes.** The weekday names and the weeks of each month shown, and each month's name; in the jump, the months or the years and the title for them. On the days: the date as the button's `value`, `aria-current="date"` on today, `aria-selected="true"` and the range classes on what is chosen, `disabled` on a day that cannot be chosen, a full date as `aria-label`, and `tabindex` so one day is in the tab order. With `draw`, a template or a framework writes the days and the script only marks them.
-- **The events.** Choosing a day dispatches a bubbling `input`, then `change`, from the root, each with `detail.value`: the day as `YYYY-MM-DD`, `[start, end]` once both ends of a range are chosen, or the sorted list of days with `multiple`. The first end of a range dispatches `input` alone, with `[start, null]`: the value has moved, but it is not complete until the second end. A jump to the months or the years dispatches nothing.
+- **What it writes.** The weekday names and the weeks of each month shown, and each month's name; in the jump, the months or the years and the title for them. On the days: the date as the button's `value`, `aria-current="date"` on today, `aria-selected="true"` and the range classes on what is chosen, the range classes alone on a range with one end up to the day it would end on, `disabled` on a day that cannot be chosen, a full date as `aria-label`, and `tabindex` so one day is in the tab order. With `draw`, a template or a framework writes the days and the script only marks them.
+- **The events.** Choosing a day dispatches a bubbling `input`, then `change`, from the root, each with `detail.value`: the day as `YYYY-MM-DD`, `[start, end]` once both ends of a range are chosen, or the sorted list of days with `multiple`. The first end of a range dispatches `input` alone, with `[start, null]`: the value has moved, but it is not complete until the second end. <kbd>Escape</kbd> on a range with one end dispatches `input` alone as well, with the range it gave back, or `null`. A jump to the months or the years dispatches nothing.
 - **The value.** It lives in the script, not in the markup. Read it from the returned function's `value`: `picker.value`. In a range the end is `null` until it is chosen; with `multiple` nothing chosen is `[]`. Set it to choose from outside: `picker.value = '2026-11-20'` shows the month of the new day and dispatches nothing.
 - **Days.** They are local and Gregorian.
 
@@ -341,7 +737,7 @@ The number in a day's cell stays the locale's. `calendarMonth()` and `calendarPe
 
 ## Keyboard \{#keyboard\}
 
-The behavior gives the grid the keys of a date grid. A move past the edge of the month shows the neighboring month and keeps focus on the new day. A move never lands on a day that cannot be chosen, and stops at `min` and `max`. In the months and the years the arrow keys move by one and by a row of three, and <kbd>Enter</kbd> chooses and goes back down.
+The behavior gives the grid the keys of a date grid. A move past the edge of the month shows the neighboring month and keeps focus on the new day. A move never lands on a day that cannot be chosen, and stops at `min` and `max`. In the months and the years the arrow keys move by one and by a row of three, and <kbd>Enter</kbd> chooses and goes back down. In a range the keys do what the pointer does: <kbd>Enter</kbd> on a day is one end, the arrow keys draw the range to the day they reach, <kbd>Enter</kbd> there is the other end, and <kbd>Escape</kbd> in between gives back the range there was.
 
 <ContractTable name="calendar" show="keyboard" />
 
@@ -352,12 +748,15 @@ The behavior gives the grid the keys of a date grid. A move past the edge of the
 - A grid in which a range or several days can be chosen has `aria-multiselectable="true"`.
 - The title button is named by the title it shows, which is also the grid's label. Say what it does with `aria-description`, such as "Choose a month or a year", rather than `aria-label`, which would rename the grid with it.
 - Give the title `aria-live="polite"`, so a change of month is announced.
-- A day keeps its 36px on a touch screen: the grid stays the shape of a month, and a day is still more than a finger needs.
+- A day keeps its 36px on a touch screen: the grid stays the shape of a month, and a day is still more than a finger needs. Where one month has the width to itself, as on a phone, `--calendar-cell: 2.75rem` gives each day 44px.
+- A range with one end is drawn to the day that has focus, and that day is not `aria-selected`: a screen reader says the day's full name as focus moves and "selected" only for the end that is chosen. The behavior writes no words of its own, so say the rest from its `input` event in a `role="status"` line near the calendar: that the last day is still to choose, then the range and its length, as [a range with presets](#range-with-presets) does.
+- <kbd>Escape</kbd> on a range with one end is the calendar's, so a popover or a dialog around it stays open; the next <kbd>Escape</kbd> closes it.
+- Beside a time, say the time zone in words. Times to choose from are a group with a name, and a line with `aria-live="polite"` says how many a day has when the day changes, as [time slots](#time-slots) do.
 - Say near the calendar what its days mean: why days are unavailable, such as "Closed on weekends", and in a range what each end is, such as check-in and check-out. A disabled day or an ink end says neither.
 
 ## React, Svelte and Vue \{#frameworks\}
 
-The `calendar` component draws the month from the same data as the behavior, so it is in the first HTML, and passes the chosen day in and out. With `range` the value comes out twice: as `[start, null]` when the first end is chosen, and as `[start, end]` when the second is. It takes `range` and `multiple`, `months` for several months side by side, and has the title button when it shows one month; `jumpLabel` is the button's description and `labels` the names of the month buttons in the months and the years. `format` writes [words of your own](#format), in the first HTML too. Copy it into the project with `npx master-ui add calendar`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
+The `calendar` component draws the month from the same data as the behavior, so it is in the first HTML, and passes the chosen day in and out. With `range` the value comes out twice: as `[start, null]` when the first end is chosen, and as `[start, end]` when the second is; <kbd>Escape</kbd> after the first end sends out the range there was before it. It takes `range` and `multiple`, `months` for several months side by side, and has the title button when it shows one month; `jumpLabel` is the button's description and `labels` the names of the month buttons in the months and the years. `format` writes [words of your own](#format), in the first HTML too. Copy it into the project with `npx master-ui add calendar`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
 
 <FrameworkSource name="calendar" />
 
@@ -368,6 +767,12 @@ The `calendar` component draws the month from the same data as the behavior, so 
 ## Custom properties \{#custom-properties\}
 
 <ContractTable name="calendar" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['input', 'popover', 'wheel', 'schedule']} />
+
+<ComponentLinks kind="blocks" slugs={['date-filter']} />
 
 ## Source \{#source\}
 

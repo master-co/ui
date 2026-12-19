@@ -4,6 +4,7 @@ description: "1 か月分の日付から、1 日、複数の日、または期�
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -62,7 +63,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 ボタンを含まないタイトルは通常のタイトルのままで、カレンダーは日付の表示から切り替わりません。この移動機能は、1 か月表示のカレンダー向けです。
 
-ヘッダーにネイティブの月と年のセレクトを置く方法もありましたが、採用していません。2 つのセレクトと 2 つの月切り替えボタンは、どの言語でも 36px の列 7 つ分の幅に収まるとは限りません。また、100 年分のリストはセレクトでは長いスクロールになり、スタイルを適用したセレクトのリストはまだすべてのブラウザーで使えるわけではありません。月と年のグリッドはカレンダー自体の質感で描画され、読み手がすでに使っているキー操作で扱えます。
+ヘッダーにネイティブの月と年のセレクトを置く方法もありましたが、採用していません。2 つのセレクトと 2 つの月切り替えボタンは、どの言語でも 36px の列 7 つ分の幅に収まるとは限りません。また、100 年分のリストはセレクトでは長いスクロールになり、スタイルを適用したセレクトのリストはまだすべてのブラウザーで使えるわけではありません。月と年のグリッドはカレンダー自体の質感で描画され、利用者がすでに使っているキー操作で扱えます。
 
 ## 状態 \{#states\}
 
@@ -159,6 +160,8 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 `range` オプションを指定すると、ビヘイビアで期間を選択できます。1 回目のクリックで開始日、2 回目で終了日を選び、3 回目は新しい期間の選択を開始します。2 回目に選んだ日付のほうが早い場合は、日付順に並べ替えます。
 
+2 回のクリックの間は、ポインターの下の日付、またはキー操作で移動した日付までを、そこで選んだ場合の期間として描画します。これらの日付には期間用のクラスが付きますが、`aria-selected="true"` になるのは選択した端だけです。期間が終わる予定の日付は、インク色で塗りつぶした日付ではなく、インク色の細い線を重ねた帯の丸い端として表示されます。この間に <kbd>Escape</kbd> を押すと、前に選んでいた期間に戻ります。
+
 <ComponentPreview name="range-live" height={392} title="期間を選択する" bodyClass="flex items-center justify-center p-lg" behaviors html={`<div class="sheet p-md">
   <div class="calendar" id="stay">
     <div class="calendar-header">
@@ -173,7 +176,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 addEventListener('DOMContentLoaded', function () {
   MasterUI.calendar(document.getElementById('stay'), { range: true, value: ['2026-11-13', '2026-11-18'] })
 })
-</script>`} caption="開始日をクリックし、次に終了日をクリックします。" />
+</script>`} caption="開始日をクリックし、日付の上でポインターを動かしてから、終了日をクリックします。" />
 
 `attach()` はオプションを渡さないため、このプレビューでは `attach()` の実行後に `calendar` を明示的に呼び出します。同じルートに対して 2 回呼び出すと、2 回目に適用したビヘイビアが 1 回目のものを置き換えます。`MasterUI` はプレビューが読み込むバンドルです。プロジェクトでは、[ビヘイビア](#behavior) セクションの例に従って `calendar` をインポートします。
 
@@ -233,6 +236,8 @@ addEventListener('DOMContentLoaded', function () {
 
 複数の月は 1 つのタブストップとひと続きのキー操作を共有します。最初の月の最終日から矢印キーを押すと次の月の 1 日に移り、最後の月を越えて移動すると両方の月が切り替わります。月の範囲外の日付は空欄になります。隣の月にその日付が表示されるためです。空欄によって曜日の列は保たれます。行に十分な幅がない場合、月は縦に並びます。
 
+`hidden` 属性を持つ `calendar-month` は除外され、残りの月が表示されます。[プリセット付きの期間](#range-with-presets)では、幅があれば 2 か月、なければ 1 か月を表示します。`max` を指定すると、前の月に選べる日付がある限り、表示する最後の月が、その日付を含む月より後になることはありません。そのため、今日で終わるカレンダーには先月と今月が表示されます。
+
 ## 日付ピッカー \{#date-picker\}
 
 日付ピッカーは、入力フィールド、ボタン、[ポップオーバー](/components/popover) 内のカレンダーで構成します。ポップオーバーはスクリプトなしで開閉し、ボタンを基準に自動で配置されます。ビヘイビアはカレンダーを描画し、選択された日付を通知します。ページ側のスクリプトはその日付をフィールドに書き込み、ポップオーバーを閉じます。
@@ -271,6 +276,397 @@ addEventListener('DOMContentLoaded', function () {
 
 スマートフォンで使う場合や、フォームで日付を入力できれば十分な場合は、ネイティブの [`<input type="date">`](/components/input#date-time-and-color) を使うと、端末標準の日付ピッカーを利用できます。
 
+## プリセット付きの期間 \{#range-with-presets\}
+
+レポートの期間は、期間を言葉で示すボタンと、プリセット、カレンダー、2 つの日付を収めた[ポップオーバー](/components/popover)で構成します。どれも専用のクラスではありません。プリセットは[リストボックス](/components/listbox)で、パネルが狭い場合は[セレクト](/components/select)にします。日付は 2 つのネイティブの日付入力欄です。3 つが同じ内容を示すように、ページのスクリプトが同期します。
+
+<ComponentPreview name="presets" height={488} mediumHeight={624} narrowHeight={624} title="プリセット付きの期間" background="plain" bodyClass="content-start p-lg min-h(488)" behaviors html={`<button type="button" class="btn" popovertarget="period-panel" id="period-button">
+  <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10.5" rx="1"/><path d="M2.5 6.5L13.5 6.5"/><path d="M5.5 2L5.5 4.5"/><path d="M10.5 2L10.5 4.5"/><circle cx="5" cy="9.3333" r="0.5" fill="currentColor" stroke="none"/><path d="M7.6667 9.3333L11 9.3333"/><path d="M5 12L8.3333 12"/><circle cx="11" cy="12" r="0.5" fill="currentColor" stroke="none"/></svg>
+  <span class="sr-only">Period:</span>
+  <span id="period-text">Last 7 days</span>
+  <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg>
+</button>
+
+<form id="period-panel" popover class="popover" method="get" action="/reports" aria-label="Period" style="--popover-max-width: 44rem">
+  <div class="flex flex-col gap-md">
+    <div class="flex flex-col flex-row@2xs gap-md">
+      <div id="period-choices" hidden>
+        <select class="select select-sm w-full hidden@2xs" id="period-select" aria-label="Preset">
+          <option value="today">Today</option>
+          <option value="yesterday">Yesterday</option>
+          <option value="last-7">Last 7 days</option>
+          <option value="last-30">Last 30 days</option>
+          <option value="this-month">This month</option>
+          <option value="last-month">Last month</option>
+          <option value="custom">Custom</option>
+        </select>
+        <div class="scroll-area hidden@max-2xs w(144) h-full (contain:size)">
+          <div class="listbox" id="period-presets" role="listbox" aria-label="Preset" tabindex="0" style="--listbox-inset: 0px">
+            <div class="listbox-option" role="option" data-value="today" aria-checked="false">Today</div>
+            <div class="listbox-option" role="option" data-value="yesterday" aria-checked="false">Yesterday</div>
+            <div class="listbox-option" role="option" data-value="last-7" aria-checked="true">Last 7 days</div>
+            <div class="listbox-option" role="option" data-value="last-30" aria-checked="false">Last 30 days</div>
+            <div class="listbox-option" role="option" data-value="this-month" aria-checked="false">This month</div>
+            <div class="listbox-option" role="option" data-value="last-month" aria-checked="false">Last month</div>
+            <div class="listbox-option" role="option" data-value="custom" aria-checked="false">Custom</div>
+          </div>
+        </div>
+      </div>
+      <div class="flex flex-col gap-md grow(1) min-w(0)">
+        <div id="period-pick" hidden>
+          <div class="flex justify-center">
+            <div class="calendar" id="period-calendar">
+              <div class="calendar-month">
+                <div class="calendar-header">
+                  <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Previous month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+                  <h3 class="calendar-title" id="period-first" aria-live="polite"></h3>
+                  <button type="button" class="btn btn-quiet btn-square btn-sm" id="period-next" aria-label="Next month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+                </div>
+                <div class="calendar-grid" role="grid" aria-labelledby="period-first"></div>
+              </div>
+              <div class="calendar-month" id="period-second" hidden>
+                <div class="calendar-header">
+                  <h3 class="calendar-title" id="period-last" aria-live="polite"></h3>
+                  <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Next month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+                </div>
+                <div class="calendar-grid" role="grid" aria-labelledby="period-last"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="flex gap-sm">
+          <label class="field grow(1) basis(0) min-w(0)">From<input class="input input-sm" type="date" name="from" id="period-from" value="2026-12-11" required></label>
+          <label class="field grow(1) basis(0) min-w(0)">To<input class="input input-sm" type="date" name="to" id="period-to" value="2026-12-17" required></label>
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-sm">
+      <p class="grow(1) m(0) text-sm fg-text-muted" id="period-status" role="status"></p>
+      <button type="button" class="btn btn-sm" popovertarget="period-panel" popovertargetaction="hide">Cancel</button>
+      <button class="btn btn-sm btn-primary">Apply</button>
+    </div>
+  </div>
+</form>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var panel = document.getElementById('period-panel')
+  var calendar = document.getElementById('period-calendar')
+  var second = document.getElementById('period-second')
+  var next = document.getElementById('period-next')
+  var select = document.getElementById('period-select')
+  var from = document.getElementById('period-from')
+  var to = document.getElementById('period-to')
+  var status = document.getElementById('period-status')
+  var words = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+
+  // A day is a date on the reader's own calendar, so it is written from the local parts, never toISOString().
+  function iso(date) {
+    return date.getFullYear() + '-' + ('0' + (date.getMonth() + 1)).slice(-2) + '-' + ('0' + date.getDate()).slice(-2)
+  }
+  function local(day) {
+    var parts = day.split('-')
+    return new Date(parts[0], parts[1] - 1, parts[2], 12)
+  }
+  function ago(days) {
+    var date = new Date()
+    date.setDate(date.getDate() - days)
+    return iso(date)
+  }
+  var now = new Date()
+  var today = iso(now)
+  // What a preset means is the product's to say: here "Last 7 days" counts today.
+  var presets = {
+    'today': [today, today],
+    'yesterday': [ago(1), ago(1)],
+    'last-7': [ago(6), today],
+    'last-30': [ago(29), today],
+    'this-month': [iso(new Date(now.getFullYear(), now.getMonth(), 1)), today],
+    'last-month': [iso(new Date(now.getFullYear(), now.getMonth() - 1, 1)), iso(new Date(now.getFullYear(), now.getMonth(), 0))]
+  }
+  function named(range) {
+    for (var name in presets) if (presets[name][0] === range[0] && presets[name][1] === range[1]) return name
+    return 'custom'
+  }
+  function spoken(range) {
+    return words.formatRange(local(range[0]), local(range[1]))
+  }
+
+  // Two months where the panel has the room for them beside the presets, in smaller cells; one month below
+  // that, in cells a finger takes on a phone. The calendar follows the hidden attribute by itself.
+  var wide = matchMedia('(width >= 44rem)')
+  var narrow = matchMedia('(width < 37.5rem)')
+  function fit() {
+    second.hidden = !wide.matches
+    next.hidden = wide.matches
+    calendar.style.setProperty('--calendar-cell', wide.matches ? '2rem' : narrow.matches ? 'min(2.75rem, (100vw - 3rem) / 7)' : '')
+  }
+  fit()
+  wide.addEventListener('change', fit)
+  narrow.addEventListener('change', fit)
+
+  var applied = presets['last-7']
+  from.max = to.max = today
+  document.getElementById('period-choices').hidden = document.getElementById('period-pick').hidden = false
+  var picker = MasterUI.calendar(calendar, { range: true, value: applied, max: today })
+  var list = MasterUI.listbox(document.getElementById('period-presets'))
+  // The presets scroll in the height the calendar and the dates give them: once the panel is drawn, the checked one
+  // is brought to the middle of that room, clear of its faded edges.
+  panel.addEventListener('toggle', function (event) {
+    var room = document.getElementById('period-presets').parentElement
+    var checked = room.querySelector('[aria-checked="true"]')
+    if (event.newState === 'open' && checked) room.scrollTop = checked.offsetTop - (room.clientHeight - checked.offsetHeight) / 2
+  })
+
+  // One place writes what the panel says: the two fields, the preset and the line that is announced.
+  function show(range) {
+    var whole = Boolean(range[1])
+    var name = whole ? named(range) : 'custom'
+    from.value = range[0]
+    to.value = whole ? range[1] : ''
+    select.value = list.value = name
+    var days = whole ? Math.round((local(range[1]) - local(range[0])) / 864e5) + 1 : 0
+    status.textContent = whole ? spoken(range) + ' · ' + days + (days === 1 ? ' day' : ' days') : 'Choose the last day'
+  }
+  function preset(name) {
+    if (!presets[name]) return
+    picker.value = presets[name]
+    show(presets[name])
+  }
+  calendar.addEventListener('input', function (event) { show(event.detail.value) })
+  select.addEventListener('change', function () { preset(select.value) })
+  document.getElementById('period-presets').addEventListener('change', function () { preset(list.value) })
+  function typed() {
+    if (!from.value || !to.value) return
+    var range = [from.value, to.value].sort()
+    picker.value = range
+    show(range)
+  }
+  from.addEventListener('change', typed)
+  to.addEventListener('change', typed)
+
+  // Opening starts from what is applied, so Cancel, Escape and a click outside all leave it as it was.
+  panel.addEventListener('beforetoggle', function (event) {
+    if (event.newState !== 'open') return
+    picker.value = applied
+    show(applied)
+  })
+  panel.addEventListener('submit', function (event) {
+    event.preventDefault()
+    applied = [from.value, to.value]
+    var name = named(applied)
+    document.getElementById('period-text').textContent = name === 'custom' ? spoken(applied) : select.options[select.selectedIndex].text
+    panel.hidePopover()
+    document.getElementById('period-button').focus()
+  })
+  show(applied)
+})
+</script>`} caption="プリセットを選ぶか、日付を 2 つ押してください。1 つ目の日付を押した後に日付の上を移動し、Escape を押してみてください。" />
+
+- **フォーム。** ポップオーバーは `<form>` で、送信されるのは 2 つの `type="date"` の入力欄、つまり `YYYY-MM-DD` 形式の `from` と `to` です。プリセットとカレンダーは最初は `hidden` で、スクリプトが表示するため、スクリプトの実行前はこの 2 つの入力欄だけで操作します。利用者はいつでもどちらの日付も入力でき、カレンダーはそれに追従します。
+- **プリセット。** 今日を含めるかどうかなど、「Last 7 days」が何を意味するかはプロダクトが決めることなので、プリセットはビヘイビアのオプションではなく、ページのデータです。プリセットを選ぶと `picker.value` が設定され、イベントは発行されません。カレンダーからの `input` はそのたびにプリセットと比較され、両端の日付が一致するプリセットがチェックされます。それ以外の期間は「Custom」になります。
+- **選択。** 最初に押した日付が一方の端になります。2 つ目を押すまでは、ポインターの下の日付またはキー操作で移動した日付まで期間が描画され、日付の下の行が最終日の選択を促します。<kbd>Escape</kbd> を押すと元の期間に戻り、もう一度 <kbd>Escape</kbd> を押すとポップオーバーが閉じます。この行は `role="status"` なので、両端を選び終えると、期間とその日数が読み上げられます。
+- **適用とキャンセル。** ポップオーバーを開くと、適用中の期間から始まります。そのため、キャンセル、<kbd>Escape</kbd>、外側のクリックのどれでも、期間は元のままです。適用はフォームの送信ボタンで、一方の端が欠けている場合は、ブラウザーが入力すべき欄を示します。送信されると、スクリプトがボタンに期間の文言を書き込み、ポップオーバーを非表示にして、ボタンにフォーカスを戻します。
+- **幅。** ポップオーバーの幅は中身に合わせて決まるため、しきい値はビューポートの幅を基準にします。44rem 以上では、`--calendar-cell` で 2rem に設定したセルで、2 か月がプリセットの横に並びます。それより狭いときは 2 つ目の月に `hidden` が付き、1 つ目の月のヘッダーに専用の「次へ」ボタンが表示されます。ビヘイビアは `hidden` を持つ月や月切り替えボタンを除外し、属性が変わるとそれに追従します。37.5rem 未満では、プリセットは 1 か月の上に置くセレクトになり、幅に余裕があればセルは指で押せる大きさの 2.75rem まで広がります。月の横に置くプリセットは、`h-full (contain:size)` を指定した[スクロール領域](/components/scroll-area)に入れます。そのため、リストの高さはカレンダーと日付を合わせた高さと同じになり、それを超えることはありません。各プリセットの高さが 44px になるタッチスクリーンでは、それより長いリストはフェードした端の下でスクロールし、パネルを開くと、スクリプトがチェックされたプリセットをリストの中央に移動します。
+
+## 日付と時刻 \{#date-with-a-time\}
+
+ある時点は日付と時刻で表します。適したコントロールは、時刻の選び方によって変わります。
+
+| コントロール | 使う場面 |
+| --- | --- |
+| [`<input type="date">` と `<input type="time">` を並べる](/components/input#date-time-and-color) | どの時刻でも選べる場合。それぞれがデバイスのピッカーを開き、スマートフォンではそれが最適です。スクリプトなしでもフォームは機能します。`step="1800"` のように `step` を指定すると、時刻を 30 分単位に制限できます |
+| `<input type="datetime-local">` | フォームに入力欄 1 つ分の場所しかない場合。`YYYY-MM-DDTHH:MM` 形式で送信します。そのピッカーは、2 つの入力欄よりもブラウザーごとの違いが大きくなります |
+| カレンダーと時刻の[セレクト](/components/select) | 勤務時間内の 30 分ごとのように時刻が少なく固定されている場合や、選べない日、期間、価格のように、ネイティブのピッカーでは表示できない情報が日付にある場合 |
+| カレンダーと[コンボボックス](/components/combobox) | 時刻のリストが長く、「14」と入力して午後の時刻を見つけられるようにしたい場合 |
+
+3 つ目は、下部に行を加えた日付ピッカーです。この行は細い線の下にユーティリティで組み、時刻とポップオーバーを閉じるボタンを収めます。
+
+<ComponentPreview name="date-time" height={464} title="日付と時刻" background="plain" bodyClass="content-start p-lg min-h(464)" behaviors html={`<form class="flex flex-col gap-sm max-w(320) mx-auto" method="post" action="/posts/schedule" id="send-form">
+  <div class="field">
+    <span id="send-label">Publish on</span>
+    <button type="button" class="btn justify-between" popovertarget="send-panel" id="send-button" aria-labelledby="send-label send-text">
+      <span class="flex items-center gap-xs"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3L5.9994 1.9755A0.5 0.5 0 0 0 5.0054 1.9266L5 2V3H3.5A1.4999 1.4999 0 0 0 2 4.5V13A1.4999 1.4999 0 0 0 3.5 14.5H8.4985A4.2954 4.2954 0 0 1 7.6761 13.5H3.5A0.5002 0.5002 0 0 1 3 13V7H13V7.4237Q13.5448 7.6554 14 8.0233V4.5A1.4999 1.4999 0 0 0 12.5 3H11L10.9994 1.9755A0.5 0.5 0 0 0 10.0054 1.9266L10 2V3H6ZM10 4.5V4H6L5.9994 4.5245A0.5 0.5 0 0 1 5.0054 4.5734L5 4.5V4H3.5A0.5002 0.5002 0 0 0 3 4.5V6H13V4.5A0.5002 0.5002 0 0 0 12.5 4H11L10.9994 4.5245A0.5 0.5 0 0 1 10.0054 4.5734L10 4.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><circle cx="11.3333" cy="11.3333" r="3"/><path d="M11.3333 10L11.3333 11.2263A0.2 0.2 0 0 0 11.4224 11.3927L12.3333 12"/></svg><span id="send-text">Dec 21, 2026, 09:30</span></span>
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg>
+    </button>
+    <span class="field-hint" id="send-zone-text">Taipei Standard Time</span>
+  </div>
+  <input type="hidden" name="at" id="send-at" value="2026-12-21T09:30">
+  <input type="hidden" name="zone" id="send-zone" value="Asia/Taipei">
+  <button class="btn btn-primary">Schedule</button>
+
+  <div id="send-panel" popover class="popover">
+    <div class="calendar" id="send-calendar">
+      <div class="calendar-header">
+        <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Previous month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+        <h3 class="calendar-title" id="send-title" aria-live="polite"></h3>
+        <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Next month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+      </div>
+      <div class="calendar-grid" role="grid" aria-labelledby="send-title"></div>
+    </div>
+    <div class="flex items-center gap-sm mt-md pt-md bt(1) bt-solid b-line-hair">
+      <label class="text-sm fg-text-muted" for="send-time">Time</label>
+      <select class="select select-sm w(96)" id="send-time" aria-describedby="send-short">
+        <option>08:00</option>
+        <option>08:30</option>
+        <option>09:00</option>
+        <option selected>09:30</option>
+        <option>10:00</option>
+        <option>10:30</option>
+        <option>11:00</option>
+        <option>11:30</option>
+        <option>12:00</option>
+        <option>12:30</option>
+        <option>13:00</option>
+        <option>13:30</option>
+        <option>14:00</option>
+        <option>14:30</option>
+        <option>15:00</option>
+        <option>15:30</option>
+        <option>16:00</option>
+        <option>16:30</option>
+        <option>17:00</option>
+        <option>17:30</option>
+        <option>18:00</option>
+      </select>
+      <span class="grow(1) text-sm fg-text-muted" id="send-short">GMT+8</span>
+      <button type="button" class="btn btn-sm btn-primary" popovertarget="send-panel" popovertargetaction="hide">Done</button>
+    </div>
+  </div>
+</form>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var at = document.getElementById('send-at')
+  var time = document.getElementById('send-time')
+  var words = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' })
+  var zone = new Intl.DateTimeFormat(undefined, { timeZoneName: 'long' })
+  var short = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' })
+  function zoned(format, moment) {
+    return format.formatToParts(moment).filter(function (part) { return part.type === 'timeZoneName' })[0].value
+  }
+  var picker = MasterUI.calendar(document.getElementById('send-calendar'), { value: at.value.slice(0, 10), min: at.min })
+
+  // The value is a date and a time as a clock on the reader's wall shows them, and the zone goes beside it by
+  // name. The server turns the two into an instant, so a change of the clocks between now and then is its to get right.
+  function show() {
+    var day = picker.value.split('-')
+    var hour = time.value.split(':')
+    var moment = new Date(day[0], day[1] - 1, day[2], hour[0], hour[1])
+    at.value = picker.value + 'T' + time.value
+    document.getElementById('send-zone').value = zone.resolvedOptions().timeZone
+    document.getElementById('send-text').textContent = words.format(moment)
+    document.getElementById('send-zone-text').textContent = zoned(zone, moment)
+    document.getElementById('send-short').textContent = zoned(short, moment)
+  }
+  document.getElementById('send-calendar').addEventListener('change', show)
+  time.addEventListener('change', show)
+  show()
+})
+</script>`} />
+
+値は、壁の時計が示すとおりの日付と時刻で、`2026-12-21T09:30` のようにタイムゾーンを含みません。タイムゾーンは `Asia/Taipei` のような IANA 名で値と並べて送ります。この名前は `Intl.DateTimeFormat().resolvedOptions().timeZone` で取得できます。この 2 つを特定の時点に変換するのはサーバーなので、今からその日までの間にある時計の切り替えを正しく扱うのもサーバーの役割です。`toISOString()` で書き出した `Date` はこの変換をブラウザーで行うため、グリニッジより東や西にいる利用者では日付がずれます。
+
+時刻の横には、タイムゾーンを言葉で示します。この例では、名前をボタンの下に、時差をセレクトの横に表示しています。どちらも選んだ日付について `Intl` から取得するため、夏時間の切り替えに合わせて変わります。
+
+## 時間枠 \{#time-slots\}
+
+来店の予約では、まず日付を選び、次にその日の空いている時刻から 1 つを選びます。時刻は[チップ](/components/chip#one-of-several)として描画したラジオボタンです。`name` を 1 つにするため、選ばれるのは 1 つだけです。時刻は、それぞれが属する時間帯の下に 3 列のグリッドで並べます。時間枠の質感はチップのもの、状態はラジオボタンのものなので、専用のクラスはありません。
+
+<ComponentPreview name="slots" height={492} mediumHeight={752} narrowHeight={772} title="時間枠" bodyClass="p-lg" behaviors html={`<form class="sheet p-md mx-auto max-w(640) flex flex-col flex-row@2xs gap-lg" method="post" action="/visits" id="visit-form">
+  <div class="calendar self-center self-start@2xs shrink(0)" id="visit-calendar">
+    <div class="calendar-header">
+      <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Previous month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+      <h3 class="calendar-title" id="visit-title" aria-live="polite"></h3>
+      <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Next month"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    </div>
+    <div class="calendar-grid" role="grid" aria-labelledby="visit-title"></div>
+  </div>
+  <div class="flex flex-col gap-md grow(1) min-w(0)" role="group" aria-labelledby="visit-day">
+    <div>
+      <h3 class="m(0) text-md font-medium fg-text-strong" id="visit-day">Choose a day</h3>
+      <p class="m(0) text-sm fg-text-muted" id="visit-free" aria-live="polite"></p>
+    </div>
+    <fieldset class="m(0) p(0) b(0) min-w(0)">
+      <legend class="mb-xs p(0) text-sm fg-text-muted">Morning</legend>
+      <div class="grid grid-cols(3) gap-xs (grid-auto-rows:2.25rem) (font-variant-numeric:tabular-nums)">
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="09:00" required>09:00</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="09:30" required>09:30</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="10:00" required>10:00</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="10:30" required>10:30</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="11:00" required>11:00</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="11:30" required>11:30</label>
+      </div>
+    </fieldset>
+    <fieldset class="m(0) p(0) b(0) min-w(0)">
+      <legend class="mb-xs p(0) text-sm fg-text-muted">Afternoon</legend>
+      <div class="grid grid-cols(3) gap-xs (grid-auto-rows:2.25rem) (font-variant-numeric:tabular-nums)">
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="13:30" required>13:30</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="14:00" required>14:00</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="14:30" required>14:30</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="15:00" required>15:00</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="15:30" required>15:30</label>
+        <label class="chip chip-lg justify-center"><input type="radio" class="chip-input" name="time" value="16:00" required>16:00</label>
+      </div>
+    </fieldset>
+    <p class="m(0) text-sm fg-text-muted">Times are in Taipei time (GMT+8). A greyed time is booked.</p>
+    <input type="hidden" name="date" id="visit-date">
+    <button class="btn btn-primary mt-auto" id="visit-confirm">Confirm</button>
+  </div>
+</form>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var form = document.getElementById('visit-form')
+  var times = form.querySelectorAll('.chip-input')
+  var long = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+  var short = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
+  // What is booked comes from the server with each day. Here it is made up from the day of the week.
+  var booked = [[], ['09:00', '10:30', '14:00'], ['09:30', '10:00', '11:30', '15:00', '15:30'], ['13:30'], ['09:00', '09:30', '10:00', '10:30', '11:00', '14:30'], ['11:00', '16:00'], []]
+  function local(day) {
+    var parts = day.split('-')
+    return new Date(parts[0], parts[1] - 1, parts[2], 12)
+  }
+  function closed(date) { return date.getDay() === 0 || date.getDay() === 6 }
+  var first = new Date()
+  do first.setDate(first.getDate() + 1)
+  while (closed(first))
+  function iso(date) {
+    return date.getFullYear() + '-' + ('0' + (date.getMonth() + 1)).slice(-2) + '-' + ('0' + date.getDate()).slice(-2)
+  }
+  var picker = MasterUI.calendar(document.getElementById('visit-calendar'), { value: iso(first), min: iso(first), disabled: closed })
+
+  function named() {
+    var chosen = form.querySelector('.chip-input:checked')
+    document.getElementById('visit-confirm').textContent = chosen ? 'Confirm ' + short.format(local(picker.value)) + ', ' + chosen.value : 'Confirm'
+  }
+  // A time belongs to its day: another day starts with none chosen, and says how many it has.
+  function day() {
+    var taken = booked[local(picker.value).getDay()]
+    var free = 0
+    for (var index = 0; index < times.length; index++) {
+      var gone = taken.indexOf(times[index].value) !== -1
+      times[index].checked = false
+      times[index].disabled = gone
+      if (gone) times[index].setAttribute('aria-label', times[index].value + ', booked')
+      else times[index].removeAttribute('aria-label')
+      if (!gone) free++
+    }
+    document.getElementById('visit-date').value = picker.value
+    document.getElementById('visit-day').textContent = long.format(local(picker.value))
+    document.getElementById('visit-free').textContent = free + ' of ' + times.length + ' times free'
+    named()
+  }
+  document.getElementById('visit-calendar').addEventListener('change', day)
+  form.addEventListener('change', named)
+  day()
+})
+</script>`} caption="日付を選び、次に時刻を選んでください。ボタンには確定する内容が表示されます。" />
+
+- **1 つのグループ。** ラジオボタンは 2 つの `fieldset` にまたがって同じ `name` を共有するため、<kbd>Tab</kbd> で時刻に入るのは 1 回だけで、矢印キーで午前から午後へ移動できます。各 `legend` が時間帯の名前になり、日付の見出しがグループ全体の名前になります。
+- **埋まっている時刻。** `disabled` のラジオボタンで、チップはグレーで描画します。名前でその理由を示します（`aria-label="10:30, booked"`）。グレーは見えても名前は伝わらない利用者のために、同じ理由を時刻の下に言葉で示します。
+- **別の日付。** 時刻はその日付に属するため、新しい日付ではどの時刻も選ばれていない状態から始まります。見出しの下の行は `aria-live="polite"` で、その日にいくつの時刻があるかを伝えます。グリッドが見えない利用者が最初に必要とするのはこの情報です。
+- **タイムゾーン。** 時刻がどこの時計に基づくかを示します。対面での来店なら場所のタイムゾーン、通話なら利用者のタイムゾーンです。
+- **タッチ。** グリッドの行の高さは 2.25rem で、タッチスクリーンではチップ自身の操作領域がその外側に 4px 広がります。そのため、各時刻は 44px の操作領域になり、時刻の間の隙間はどの操作領域にも含まれません。
+- **フォーム。** 日付は非表示の `date` フィールドに入れ、時刻はラジオボタンの `value` です。ラジオボタンは `required` なので、時刻を選ばずに送信しようとするとブラウザーが止めます。ボタンは、日付と時刻を示せるようになるまで「Confirm」と表示します。スクリプトがない場合は、1 日分の時刻をサーバーで描画し、別の日付は `type="date"` の入力欄で尋ねます。
+
 ## ビヘイビア \{#behavior\}
 
 `calendar` はルート要素とオプションオブジェクトを受け取り、ビヘイビアの適用を解除する関数を返します。
@@ -298,8 +694,8 @@ root.addEventListener('change', (event) => console.log(event.detail.value))
 | `disabled` | `Date` を受け取り、その日付が選択不可かどうかを返す関数 |
 | `draw` | スクリプトに代わってグリッドを生成する関数。表示する月が `YYYY-MM` 形式で、表示の種類が `days`、`months`、`years` のいずれかで渡されます。日付の表示では、その月と、続くグリッドにはその後の月を書き込みます。各月は `calendarMonth(month, { offset })` で取得できます。月や年の表示では、`calendarPeriods(month, { view })` が返すセルを書き込みます。[独自のグリッド](/guide/behaviors#a-grid-of-your-own) を参照してください。 |
 
-- **生成する内容。** 曜日名、表示する各月の週ごとの日付、各月の名前を書き込みます。月や年へ移動した表示では、月や年とそのタイトルを書き込みます。日付ボタンでは、`value` に日付を設定し、今日には `aria-current="date"`、選択された日付には `aria-selected="true"` と期間用のクラス、選択できない日付には `disabled` を設定します。さらに、`aria-label` に完全な日付を指定し、`tabindex` でタブ順に含まれる日付を 1 つに絞ります。`draw` を指定した場合は、テンプレートやフレームワークが日付ボタンを生成し、スクリプトは状態などの属性やクラスだけを設定します。
-- **イベント。** 日付を選択すると、ルートからバブリングする `input` と `change` がこの順に発行されます。どちらのイベントでも、`detail.value` には、単一選択なら `YYYY-MM-DD` 形式の日付、期間選択なら両端を選び終えた時点で `[start, end]`、`multiple` なら日付順に並べたリストが入ります。期間の 1 つ目の端を選んだときは `input` だけが発行され、値は `[start, null]` になります。値は変わっていますが、2 つ目の端を選ぶまで期間は完成しません。月や年の表示への移動ではイベントは発行されません。
+- **生成する内容。** 曜日名、表示する各月の週ごとの日付、各月の名前を書き込みます。月や年へ移動した表示では、月や年とそのタイトルを書き込みます。日付ボタンでは、`value` に日付を設定し、今日には `aria-current="date"`、選択された日付には `aria-selected="true"` と期間用のクラス、片方の端だけを選んだ期間では終わる予定の日付までの日付に期間用のクラスだけ、選択できない日付には `disabled` を設定します。さらに、`aria-label` に完全な日付を指定し、`tabindex` でタブ順に含まれる日付を 1 つに絞ります。`draw` を指定した場合は、テンプレートやフレームワークが日付ボタンを生成し、スクリプトは状態などの属性やクラスだけを設定します。
+- **イベント。** 日付を選択すると、ルートからバブリングする `input` と `change` がこの順に発行されます。どちらのイベントでも、`detail.value` には、単一選択なら `YYYY-MM-DD` 形式の日付、期間選択なら両端を選び終えた時点で `[start, end]`、`multiple` なら日付順に並べたリストが入ります。期間の 1 つ目の端を選んだときは `input` だけが発行され、値は `[start, null]` になります。値は変わっていますが、2 つ目の端を選ぶまで期間は完成しません。片方の端だけを選んだ期間で <kbd>Escape</kbd> を押したときも `input` だけが発行され、値は元に戻した期間、または `null` になります。月や年の表示への移動ではイベントは発行されません。
 - **値。** 値の保持先はスクリプト内です。返された関数の `value` から、`picker.value` のように読み取ります。期間の終了日は、選択されるまで `null` です。`multiple` で何も選択されていない場合は `[]` です。外部から選択を変更するには値を設定します。`picker.value = '2026-11-20'` は新しく選んだ日付が属する月を表示し、イベントは発行しません。
 - **日付。** ローカルのタイムゾーンとグレゴリオ暦に従います。
 
@@ -345,7 +741,7 @@ calendar(document.querySelector('.calendar'), {
 
 ## キーボード操作 \{#keyboard\}
 
-ビヘイビアは、日付グリッドのキーボード操作を提供します。月の境界を越えて移動すると、隣の月が表示され、移動先の日付にフォーカスが移ります。選択できない日付は飛ばし、`min` と `max` の境界で移動が止まります。月と年の一覧では、矢印キーで 1 つずつ、または 3 つ並んだ 1 行分ずつ移動し、<kbd>Enter</kbd> で選択して 1 つ下の階層に戻ります。
+ビヘイビアは、日付グリッドのキーボード操作を提供します。月の境界を越えて移動すると、隣の月が表示され、移動先の日付にフォーカスが移ります。選択できない日付は飛ばし、`min` と `max` の境界で移動が止まります。月と年の一覧では、矢印キーで 1 つずつ、または 3 つ並んだ 1 行分ずつ移動し、<kbd>Enter</kbd> で選択して 1 つ下の階層に戻ります。期間では、キー操作はポインターと同じ働きをします。日付で <kbd>Enter</kbd> を押すと一方の端になり、矢印キーで移動した日付まで期間が描画され、そこで <kbd>Enter</kbd> を押すともう一方の端になります。その間に <kbd>Escape</kbd> を押すと、元の期間に戻ります。
 
 <ContractTable name="calendar" show="keyboard" />
 
@@ -356,12 +752,15 @@ calendar(document.querySelector('.calendar'), {
 - 期間や複数の日付を選択できるグリッドには、`aria-multiselectable="true"` を指定します。
 - タイトルボタンの名前は、ボタンに表示されるタイトルです。これはグリッドのラベルにもなります。ボタンで何ができるかは、「月または年を選択」のように `aria-description` で伝えてください。`aria-label` を使うと、グリッドの名前も変わってしまいます。
 - 月の切り替えが読み上げられるよう、タイトルに `aria-live="polite"` を指定します。
-- タッチスクリーンでも、日付ボタンは 36px のままです。グリッドは月表示の形を保ち、日付ボタンにも指で操作するのに十分な大きさがあります。
-- カレンダーの近くで日付の意味を伝えます。「週末は休業」のように選べない日の理由や、範囲ならチェックイン日とチェックアウト日のように両端が何を表すかです。無効な日やインクで塗られた端だけでは、どちらも伝わりません。
+- タッチスクリーンでも、日付ボタンは 36px のままです。グリッドは月表示の形を保ち、日付ボタンにも指で操作するのに十分な大きさがあります。スマートフォンのように 1 か月だけで幅を使える場合は、`--calendar-cell: 2.75rem` で各日付を 44px にします。
+- 片方の端だけを選んだ期間は、フォーカスのある日付まで描画されますが、その日付は `aria-selected` になりません。スクリーンリーダーは、フォーカスの移動に合わせて日付の完全な名前を読み上げ、「選択済み」と伝えるのは選択した端だけです。ビヘイビアは独自の文言を書き込まないため、残りの情報は `input` イベントを受けて、カレンダーの近くの `role="status"` の行で伝えます。[プリセット付きの期間](#range-with-presets)のように、まず最終日をまだ選ぶ必要があることを、次に期間とその長さを伝えます。
+- 片方の端だけを選んだ期間での <kbd>Escape</kbd> はカレンダーが受け取るため、カレンダーを囲むポップオーバーやダイアログは開いたままです。次の <kbd>Escape</kbd> でそれらが閉じます。
+- 時刻の横には、タイムゾーンを言葉で示します。[時間枠](#time-slots)のように、選べる時刻は名前を付けたグループにし、日付が変わったときに `aria-live="polite"` の行でその日の時刻の数を伝えます。
+- カレンダーの近くで日付の意味を伝えます。「週末は休業」のように選べない日の理由や、期間ならチェックイン日とチェックアウト日のように両端が何を表すかです。無効な日やインクで塗られた端だけでは、どちらも伝わりません。
 
 ## React、Svelte、Vue \{#frameworks\}
 
-`calendar` コンポーネントは、ビヘイビアと同じデータから月の表示を生成するため、最初の HTML にカレンダーが含まれます。選択日は外部から受け取り、選択の変更を外部に通知します。`range` では値が 2 回通知されます。1 つ目の端を選んだときは `[start, null]`、2 つ目の端を選んだときは `[start, end]` です。`range` と `multiple` を受け取り、`months` で複数の月を横に並べます。1 か月を表示するときはタイトルボタンを持ちます。`jumpLabel` はボタンの説明、`labels` は月と年の一覧で使う月切り替えボタンの名前です。`format` は[独自の文言](#format)を書き出し、最初の HTML にも反映されます。`npx master-ui add calendar` でプロジェクトにコピーできます。構成と使い方は [React、Svelte、Vue](/guide/frameworks) を参照してください。
+`calendar` コンポーネントは、ビヘイビアと同じデータから月の表示を生成するため、最初の HTML にカレンダーが含まれます。選択日は外部から受け取り、選択の変更を外部に通知します。`range` では値が 2 回通知されます。1 つ目の端を選んだときは `[start, null]`、2 つ目の端を選んだときは `[start, end]` です。1 つ目の端を選んだ後に <kbd>Escape</kbd> を押すと、その前の期間が通知されます。`range` と `multiple` を受け取り、`months` で複数の月を横に並べます。1 か月を表示するときはタイトルボタンを持ちます。`jumpLabel` はボタンの説明、`labels` は月と年の一覧で使う月切り替えボタンの名前です。`format` は[独自の文言](#format)を書き出し、最初の HTML にも反映されます。`npx master-ui add calendar` でプロジェクトにコピーできます。構成と使い方は [React、Svelte、Vue](/guide/frameworks) を参照してください。
 
 <FrameworkSource name="calendar" />
 
@@ -372,6 +771,12 @@ calendar(document.querySelector('.calendar'), {
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="calendar" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['input', 'popover', 'wheel', 'schedule']} />
+
+<ComponentLinks kind="blocks" slugs={['date-filter']} />
 
 ## ソース \{#source\}
 

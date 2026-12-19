@@ -481,6 +481,18 @@ export const scenarios: Record<string, Scenario> = {
     assert.deepEqual(across.heard, [['2026-11-24', null], ['2026-11-24', '2026-12-15']], 'a range across a turned month')
     await driver.act(() => across.mounted.unmount())
 
+    // A range with one end is drawn up to the day that has focus, on the rows the framework wrote, and Escape
+    // gives the owner back the range it had.
+    const half = await owned(driver, 'calendar', { value: ['2026-11-03', '2026-11-05'], range: true, month: '2026-11', locale: 'en-GB', weekStart: 1 })
+    await driver.act(() => page.click(inside('2026-11-18')))
+    await driver.act(() => inside('2026-11-20').focus())
+    assert.deepEqual(page.all<HTMLButtonElement>('.calendar-day-range-end:not(.calendar-day-outside)').map((day) => day.value), ['2026-11-20'])
+    assert.deepEqual(selected(), ['2026-11-18'], 'the day the range would end on is not chosen')
+    await driver.act(() => page.key(inside('2026-11-20'), 'Escape'))
+    assert.deepEqual(half.heard, [['2026-11-18', null], ['2026-11-03', '2026-11-05']], 'the range comes back out')
+    assert.deepEqual(selected(), ['2026-11-03', '2026-11-04', '2026-11-05'])
+    await driver.act(() => half.mounted.unmount())
+
     // Attached again for an option that changed, a calendar without a value from its owner keeps the day it was
     // left at.
     const own = await driver.mount('calendar', { month: '2026-11', locale: 'en-GB', weekStart: 1 })
