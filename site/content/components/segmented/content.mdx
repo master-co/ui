@@ -1,5 +1,6 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 A segmented control is a well holding a few mutually exclusive options; the current one rises as a sheet. The track's radius is the option's radius plus its 4px inset, so the corners stay concentric, and each size is exactly as tall as the matching button.
@@ -14,7 +15,7 @@ Each option is a `segmented-item`. When the choice is a value, make it a label a
 
 ## The gliding thumb \{#the-gliding-thumb\}
 
-Where the browser supports CSS anchor positioning, the raised sheet is one thumb that travels to the current option instead of blinking from one to the next. The current option names itself as an anchor, the track scopes that name to itself with `anchor-scope`, and a single pseudo-element is drawn on the anchor's edges; when the choice changes, those edges transition. No script measures anything, and several segmented controls on a page do not interfere. Elsewhere, and with reduced motion, the current option carries the sheet itself and changes at once.
+Where the browser supports CSS anchor positioning, the raised sheet is one thumb that travels to the current option instead of blinking from one to the next. The current option names itself as an anchor, the track scopes that name to itself with `anchor-scope`, and a single pseudo-element is drawn on the anchor's edges; when the choice changes, those edges transition. No script measures anything, and several segmented controls on a page do not interfere. With reduced motion the thumb does not travel: it is under the new option at once. Elsewhere the current option carries the sheet itself, and the sheet changes at once.
 
 ## As toggle buttons \{#as-toggle-buttons\}
 
@@ -57,6 +58,7 @@ When each option triggers an action, use buttons with `aria-pressed` and update 
   </label>
 </div>`} />
 
+With a third item for the system's own, this is the control that chooses a color scheme. The [theme guide](/guide/theme#scheme-control) has it working, with the script that keeps the choice and applies it before the first paint.
 
 ## In a narrow room \{#narrow\}
 
@@ -82,11 +84,67 @@ An option that cannot be chosen now takes disabled ink and keeps its place, so t
   <label class="segmented-item"><input type="radio" class="segmented-input" name="billing" value="lifetime" disabled>Lifetime</label>
 </div>`} />
 
+### Saying why \{#reason\}
+
+A dimmed option raises a question the control does not answer by itself. Where the answer goes follows what the option is.
+
+**A button** takes `aria-disabled="true"` in place of `disabled`. A disabled button leaves the tab order and hears no pointer, so nothing can open from it; `aria-disabled` only says so, and the option keeps focus and the pointer. Give it a [tooltip](/components/tooltip) that holds the reason, written in the track after the option: `interestfor` shows it on hover, on focus and on a long press, `popovertarget` on a click or a tap as well, and `aria-describedby` makes it the option's description in a browser that does neither. The script that moves `aria-pressed` leaves an option that says `aria-disabled="true"` alone.
+
+<ComponentPreview name="reason" height={144} title="A reason at the option" html={`<div class="segmented" role="group" aria-label="Group by" id="reason-group">
+  <button type="button" class="segmented-item" aria-pressed="true">Day</button>
+  <button type="button" class="segmented-item" aria-pressed="false">Week</button>
+  <button type="button" class="segmented-item" aria-pressed="false" aria-disabled="true" aria-describedby="reason-month" interestfor="reason-month" popovertarget="reason-month">Month</button>
+  <div id="reason-month" popover="hint" class="tooltip">Needs 60 days of data</div>
+</div>
+
+<script>
+  document.getElementById('reason-group').addEventListener('click', function (event) {
+    var option = event.target.closest('.segmented-item')
+    if (!option || option.getAttribute('aria-disabled') === 'true') return
+    this.querySelectorAll('.segmented-item').forEach(function (each) {
+      each.setAttribute('aria-pressed', String(each === option))
+    })
+  })
+</script>`} caption="Hover Month, reach it with Tab, or tap it." />
+
+**A radio** keeps `disabled`. `aria-disabled` would not keep the arrow keys from choosing it, and a tooltip cannot open from a label or an input. The keys pass over the option, so its reason stands in the page: a `field-hint` under the control, which the group names with `aria-describedby`. A screen reader hears it on entering the group, and everyone else reads it without asking.
+
+<ComponentPreview name="reason-hint" height={128} title="A reason under the control" background="plain" html={`<div class="flex flex-col items-center gap-xs">
+  <div class="segmented" role="radiogroup" aria-label="Group by" aria-describedby="reason-hint">
+    <label class="segmented-item"><input type="radio" class="segmented-input" name="group-by" value="day" checked>Day</label>
+    <label class="segmented-item"><input type="radio" class="segmented-input" name="group-by" value="week">Week</label>
+    <label class="segmented-item"><input type="radio" class="segmented-input" name="group-by" value="month" disabled>Month</label>
+  </div>
+  <p class="field-hint text-center" id="reason-hint">Month needs 60 days of data. This project has 41.</p>
+</div>`} />
+
+A hint has room for what a tooltip has not: the number that is missing, or a link to the page where the reader can change it. When every option needs a reason of its own and the control has no room under it, make the options buttons.
+
+## Keyboard \{#keyboard\}
+
+<ContractTable name="segmented" show="keyboard" />
+
+## Accessibility \{#accessibility\}
+
+- **What the options are says the role.** A value is a `role="radiogroup"` of labels around radios, read as radio buttons with one checked. Actions are a `role="group"` of buttons with `aria-pressed`, read as toggle buttons. Sibling pages are links, the current one with `aria-current="page"`. An option whose own role takes `aria-selected`, such as a tab, is drawn as current with `aria-selected="true"`.
+- **Name the track** with `aria-label`, or `aria-labelledby` pointing at a heading, so a reader hears what the choice is about. Each option is named by its words; an option that is only an icon takes an `aria-label` on its radio or its button.
+- **The radio covers its option** invisibly, so the label is the target, and the radio keeps the state, the keys and the form value.
+- **A disabled option** and where its reason goes are under [Saying why](#reason): a button keeps focus with `aria-disabled="true"`, a radio is passed over by the keys.
+- **Touch.** On a touch screen an option's target reaches the edges of the track above and below it, across the inset a finger would otherwise miss. It does not grow past the track, which clips what reaches past it since it scrolls.
+- **Motion.** With reduced motion the sheet does not [glide](#the-gliding-thumb): it is under the new option at once.
+- **Forced colors.** The track is an outline in the text color, and the sheet and the fades are gone. The current option is a 2px outline in the system's highlight inside its edge, and the option with focus has the same outline outside its edge. A disabled option is in the system's gray.
+
 ## Classes \{#classes\}
 
 <ContractTable name="segmented" />
 
 The current option has `aria-pressed="true"`, `aria-selected="true"` or `aria-current="page"`, or holds a checked `segmented-input`.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['radio', 'tabs', 'select', 'chip']} />
+
+<ComponentLinks kind="blocks" slugs={['notification-inbox']} />
 
 ## Source \{#source\}
 

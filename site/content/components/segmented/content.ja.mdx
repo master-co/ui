@@ -4,6 +4,7 @@ description: "くぼんだトラックに少数の選択肢を並べ、選択さ
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 セグメントコントロールは、どれか1つを選ぶ少数の選択肢を、くぼんだトラックにまとめたものです。選択中の項目は、浮き上がった面で示されます。トラックの角丸の半径は、項目の角丸の半径に内側の余白4pxを足した値で、両者の角丸は同心になります。どのサイズも、対応するボタンと同じ高さです。
@@ -18,7 +19,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ## ハイライトの移動 \{#the-gliding-thumb\}
 
-ブラウザーがCSSアンカー配置に対応している場合、1つのハイライトが選択された項目まで滑らかに移動します。選択中の項目が自身にアンカー名を付け、トラックが`anchor-scope`でその名前のスコープを自身に限定します。1つの擬似要素をアンカーの各辺に合わせて描画し、選択が変わると各辺の位置をトランジションで移動させます。スクリプトで位置や寸法を計測する必要はなく、同じページに複数のセグメントコントロールを置いても互いに干渉しません。アンカー配置に未対応の場合や、動きを抑える設定が有効な場合は、選択中の項目自体にハイライトが付き、選択と同時に表示が切り替わります。
+ブラウザーがCSSアンカー配置に対応している場合、1つのハイライトが選択された項目まで滑らかに移動します。選択中の項目が自身にアンカー名を付け、トラックが`anchor-scope`でその名前のスコープを自身に限定します。1つの擬似要素をアンカーの各辺に合わせて描画し、選択が変わると各辺の位置をトランジションで移動させます。スクリプトで位置や寸法を計測する必要はなく、同じページに複数のセグメントコントロールを置いても互いに干渉しません。動きを抑える設定が有効な場合、ハイライトは移動せず、すぐに新しい項目の下に表示されます。アンカー配置に未対応のブラウザーでは、選択中の項目自体にハイライトが付き、選択と同時にハイライトが切り替わります。
 
 ## トグルボタンとして使う \{#as-toggle-buttons\}
 
@@ -61,6 +62,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </label>
 </div>`} />
 
+システムの設定に従う3つ目の項目を加えると、これはカラースキームを選ぶコントロールになります。[既定テーマ](/guide/theme#scheme-control)のガイドでは、選択を保持して最初の描画より前に適用するスクリプトとともに、実際に動作する例を紹介しています。
 
 ## 狭い幅での表示 \{#narrow\}
 
@@ -86,11 +88,67 @@ import ContractTable from '~/site/components/ContractTable.astro'
   <label class="segmented-item"><input type="radio" class="segmented-input" name="billing" value="lifetime" disabled>Lifetime</label>
 </div>`} />
 
+### 理由を伝える \{#reason\}
+
+選択肢が薄く表示されていると、利用者はその理由を知りたくなりますが、コントロール自体はそれに答えません。答えをどこに置くかは、選択肢が何であるかによって決まります。
+
+**ボタン**の場合は、`disabled`の代わりに`aria-disabled="true"`を指定します。無効なボタンはタブ移動の順序から外れ、ポインター操作も受け付けないため、そこから何も開けません。`aria-disabled`は無効であることを伝えるだけで、選択肢はフォーカスもポインター操作も受け取れます。理由を記した[ツールチップ](/components/tooltip)を、トラックの中でその選択肢の後に記述します。`interestfor`によってホバー、フォーカス、長押しのときに表示され、`popovertarget`によってクリックやタップのときにも表示されます。どちらにも対応していないブラウザーでは、`aria-describedby`によってツールチップが選択肢の説明になります。`aria-pressed`を切り替えるスクリプトは、`aria-disabled="true"`を指定した選択肢をそのままにします。
+
+<ComponentPreview name="reason" height={144} title="選択肢に添える理由" html={`<div class="segmented" role="group" aria-label="Group by" id="reason-group">
+  <button type="button" class="segmented-item" aria-pressed="true">Day</button>
+  <button type="button" class="segmented-item" aria-pressed="false">Week</button>
+  <button type="button" class="segmented-item" aria-pressed="false" aria-disabled="true" aria-describedby="reason-month" interestfor="reason-month" popovertarget="reason-month">Month</button>
+  <div id="reason-month" popover="hint" class="tooltip">Needs 60 days of data</div>
+</div>
+
+<script>
+  document.getElementById('reason-group').addEventListener('click', function (event) {
+    var option = event.target.closest('.segmented-item')
+    if (!option || option.getAttribute('aria-disabled') === 'true') return
+    this.querySelectorAll('.segmented-item').forEach(function (each) {
+      each.setAttribute('aria-pressed', String(each === option))
+    })
+  })
+</script>`} caption="「Month」にポインターを合わせるか、Tabキーで移動するか、タップしてみてください。" />
+
+**ラジオボタン**の場合は、`disabled`のままにします。`aria-disabled`では矢印キーによる選択を防げず、ラベルや入力要素からツールチップを開くこともできません。キー操作ではこの選択肢が飛ばされるため、理由はページ上に示します。コントロールの下に`field-hint`を置き、グループの`aria-describedby`で参照します。スクリーンリーダーではグループに入ったときに読み上げられ、ほかの利用者も操作せずに読めます。
+
+<ComponentPreview name="reason-hint" height={128} title="コントロールの下に示す理由" background="plain" html={`<div class="flex flex-col items-center gap-xs">
+  <div class="segmented" role="radiogroup" aria-label="Group by" aria-describedby="reason-hint">
+    <label class="segmented-item"><input type="radio" class="segmented-input" name="group-by" value="day" checked>Day</label>
+    <label class="segmented-item"><input type="radio" class="segmented-input" name="group-by" value="week">Week</label>
+    <label class="segmented-item"><input type="radio" class="segmented-input" name="group-by" value="month" disabled>Month</label>
+  </div>
+  <p class="field-hint text-center" id="reason-hint">Month needs 60 days of data. This project has 41.</p>
+</div>`} />
+
+ヒントには、ツールチップには収まらない内容も書けます。足りない数値や、利用者が状況を変えられるページへのリンクなどです。選択肢ごとに個別の理由が必要で、コントロールの下に余地がない場合は、選択肢をボタンにします。
+
+## キーボード操作 \{#keyboard\}
+
+<ContractTable name="segmented" show="keyboard" />
+
+## アクセシビリティ \{#accessibility\}
+
+- **ロールは選択肢の種類で決まります**　値を選ぶ場合は、ラジオボタンを囲むラベルを並べた`role="radiogroup"`で、1つがチェックされたラジオボタンとして読み上げられます。操作の場合は、`aria-pressed`を持つボタンを並べた`role="group"`で、トグルボタンとして読み上げられます。同じ階層のページはリンクで、現在のページには`aria-current="page"`を指定します。タブのように、ロール自体が`aria-selected`を使う選択肢は、`aria-selected="true"`で選択中として描画されます。
+- **トラックに名前を付けます**　`aria-label`、または見出しを参照する`aria-labelledby`を使い、何を選ぶのかが利用者に伝わるようにします。各選択肢はその文言が名前になります。アイコンだけの選択肢では、ラジオボタンまたはボタンに`aria-label`を指定します。
+- **ラジオボタンは選択肢全体を見えない状態で覆います**　そのためラベル全体が操作対象になり、状態、キー操作、フォームの値はラジオボタンが保持します。
+- **無効な選択肢**とその理由を置く場所については、[理由を伝える](#reason)を参照してください。ボタンは`aria-disabled="true"`でフォーカスを保ち、ラジオボタンはキー操作で飛ばされます。
+- **タッチ操作**　タッチスクリーンでは、選択肢の操作領域が上下のトラックの端まで広がり、指では外れてしまう内側の余白も覆います。トラックはスクロールするため、はみ出したものを切り取ります。そのため、操作領域はトラックの外までは広がりません。
+- **動き**　動きを抑える設定が有効な場合、ハイライトは[滑らかに移動](#the-gliding-thumb)せず、すぐに新しい選択肢の下に表示されます。
+- **強制カラーモード**　トラックは文字色の輪郭線になり、ハイライトとフェードは表示されません。選択中の選択肢には、システムのハイライト色による2pxの輪郭線が縁の内側に表示され、フォーカスのある選択肢には同じ輪郭線が縁の外側に表示されます。無効な選択肢はシステムのグレーで表示されます。
+
 ## クラス \{#classes\}
 
 <ContractTable name="segmented" />
 
 選択中の項目には`aria-pressed="true"`、`aria-selected="true"`、`aria-current="page"`のいずれかを指定するか、チェック済みの`segmented-input`を含めます。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['radio', 'tabs', 'select', 'chip']} />
+
+<ComponentLinks kind="blocks" slugs={['notification-inbox']} />
 
 ## ソース \{#source\}
 
