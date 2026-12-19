@@ -39,7 +39,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 ## 样式表绘制的内容 \{#what-the-stylesheet-draws\}
 
-- **手柄。** 内含握把图标的按钮，指针或键盘到达前保持低调，光标为握拳的手形。手柄大小为 24 × 28px，在触屏上，手柄的触控区域扩展到 44px，握把位置不变。手柄设置了 `touch-action: none`，因此从手柄开始的拖动不会滚动页面，而从项目其余部分开始的手势仍可滚动页面。
+- **手柄。** 内含握把图标的按钮，指针或键盘到达前保持低调，光标为握拳的手形。手柄大小为 24 × 28px，在触摸屏上，手柄的触控区域扩展到 44px，握把位置不变。手柄设置了 `touch-action: none`，因此从手柄开始的拖动不会滚动页面，而从项目其余部分开始的手势仍可滚动页面。
 - **被拖动的项目**保持静止时的样子，尺寸不变，文字也留在原处，只是浮起：它位于一块带浮动阴影的凸起面板上，并通过行为脚本写入的 `--sortable-offset` 跟随指针，指针和项目之间没有缓动。面板在项目左右两侧超出 `--sortable-inset`（8px），上下超出一半，因此文字贴着边缘的行（例如列表的行）在面板上也有留白。行在自身下方绘制的线条（例如列表的分隔细线）不会随之移动。
 - **让出空间。** 位于被拖动项目原位置和其落点之间的项目会平滑移开，`sortable-item-back` 移向开头，`sortable-item-forward` 移向末尾，移动距离为 `--sortable-size`，即拿起项目时测得的项目尺寸加上其后的间距。腾出的空隙就是落点。项目原来的位置保持空白，读者可以看出它来自哪里。
 - **放下。** 让出空间的项目已经位于各自的落点，因此移动操作只需一次变更：撤销让出的空间，并将节点放入空隙。在视图过渡中，每个项目通过 `view-transition-name: match-element` 各自成为一幅画面，只有被拖动的项目会从松开的位置移到它的新位置。这期间根元素带有 `aria-busy="true"`，其他内容都不会滑动。
@@ -135,6 +135,44 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - **状态区域**不能放在只能容纳行的 `<tbody>` 中，也不能放在表格的各个组成部分之间。请把它紧跟在 `<table>` 之后，行为脚本会在那里查找它。
 - **在可滚动的容器中。** 比所在栏更宽的表格会放在可横向滚动的容器中。被拖动行的面板就是行本身，因此会留在容器内，容器只会在边缘裁掉阴影。`<tbody>` 自身不会滚动：指针靠近表格所在容器或页面的任一端时，行为脚本会滚动该容器或页面。
 
+## 禁用 \{#disabled\}
+
+读者不能移动的项目，要在其手柄上设置 `disabled`，例如固定在顶部的行、由策略规定位置的步骤，或队友已打开的章节。该项目会被锁定，保持原有位置。行为脚本不会从它那里拿起任何东西，也不会把任何项目拖过它，因此位于它之前的项目始终在它之前，位于它之后的项目始终在它之后。
+
+<ComponentPreview name="disabled" height={376} title="禁用" background="plain" bodyClass="content-start p-lg" behaviors html={`<div class="max-w(420) mx-auto">
+  <ol class="list sortable" aria-label="Steps of the release pipeline">
+    <li class="list-row sortable-item" data-value="build">
+      <button type="button" class="sortable-handle" aria-pressed="false" aria-label="Move Build"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></button>
+      <span class="list-body"><span class="list-title">Build</span><span class="list-description">Compile and bundle the app</span></span>
+    </li>
+    <li class="list-row sortable-item" data-value="tests">
+      <button type="button" class="sortable-handle" aria-pressed="false" aria-label="Move Run tests"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></button>
+      <span class="list-body"><span class="list-title">Run tests</span><span class="list-description">Unit, then end to end</span></span>
+    </li>
+    <li class="list-row sortable-item" data-value="approval">
+      <button type="button" class="sortable-handle" aria-pressed="false" aria-label="Move Approval" disabled><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1"/><path d="M5.5 7V4.5A2.5 2.5 0 0 1 10.5 4.5V7"/><path d="M8 9.5L8 11"/></svg></button>
+      <span class="list-body"><span class="list-title">Approval</span><span class="list-description">Locked by the organization's release policy</span></span>
+    </li>
+    <li class="list-row sortable-item" data-value="deploy">
+      <button type="button" class="sortable-handle" aria-pressed="false" aria-label="Move Deploy"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></button>
+      <span class="list-body"><span class="list-title">Deploy</span><span class="list-description">Roll out region by region</span></span>
+    </li>
+    <li class="list-row sortable-item" data-value="notify">
+      <button type="button" class="sortable-handle" aria-pressed="false" aria-label="Move Notify"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></button>
+      <span class="list-body"><span class="list-title">Notify</span><span class="list-description">Post the release in the team channel</span></span>
+    </li>
+  </ol>
+  <p class="sortable-status" role="status"></p>
+</div>`} caption="Approval 已锁定。Build 和 Run tests 可以在它之前互换位置，Deploy 和 Notify 可以在它之后互换位置，任何项目都无法越过它。" />
+
+- **键盘。** 会越过锁定项目的方向键不会移动任何项目。<kbd class="kbd">Home</kbd> 和 <kbd class="kbd">End</kbd> 只会移到锁定项目为止，即被拖动项目所能到达的第一个或最后一个位置。
+- **指针。** 拖动到锁定项目处就会停住。无论指针继续移动多远，被拖动的项目最远只能到达锁定项目前的最后一个位置，锁定项目另一侧的项目也不会让出空间。在锁定项目另一侧的手柄上按下，会把被拖动的项目放在锁定项目旁边。
+- **播报。** 每当锁定项目阻止了一次移动，状态区域都会在位置之后说出它的名称，例如“Deploy, position 4 of 5. Approval is locked: nothing moves past it.”。这句话是 `messages` 中的 `locked`，它接收锁定项目的名称和位置。
+- **为什么会停住。** 被拖动的项目不会跳过锁定项目。要落到锁定项目的另一侧，就必须越过它，而锁定所保持的是它在相邻项目之间的位置，而不是顺序中的某个序号。
+- **标识。** 手柄改用禁用状态的墨色，指针悬停时也没有反应。对于本来就很低调的拖动手柄，这点区别并不明显，在触摸屏上更是看不出来，因此标识要写在标记中：用锁形图标代替手柄中的拖动图标，并在项目自身的文字中写明原因。禁用的按钮不会获得焦点，也不会显示工具提示，因此原因只能写在这些文字里。
+
+设置 `value` 表示由页面自己指定顺序，不受任何锁定的限制。
+
 ## 行为脚本 \{#behavior\}
 
 `sortable` 接收根元素，即带有 `sortable` 类的元素，并返回一个用于解除绑定的函数。
@@ -150,7 +188,7 @@ priorities.value // ['onboarding', 'billing', 'search', 'exports']
 - **指针。** 在手柄上按下并移动超过 4px 时，会拿起项目；移动不足 4px 则视为一次按下。项目被拖动期间，手柄带有 `aria-pressed="true"`，项目跟随指针，经过的项目会让出空间。落点根据各项目在布局中的实际位置判断，而不是根据它们让出空间后的位置，因此落点不会追着自己跑。松开指针即完成移动，按 <kbd class="kbd">Esc</kbd> 则会放回项目，其他项目也会滑回原位。指针靠近负责滚动列表的元素（列表本身、列表所在的容器或页面）任一端时，会滚动该元素，越靠近末端滚动越快；页面在指针下方移动时（包括滚轮滚动），项目仍停留在指针下。只有开始拖动的那个指针能移动项目。
 - **不拖动。** 在手柄上按下但不移动，即单击或轻点，会像按 <kbd class="kbd">Enter</kbd> 一样拿起项目，并让它的手柄获得焦点。随后按另一个项目的手柄，会把项目移到那个位置并放下；再按它自己的手柄，则在原处放下。无法拖动的指针以及屏幕阅读器的双击，都可以用这种方式为列表排序。
 - **键盘。** 在手柄上按 <kbd class="kbd">Enter</kbd> 或 <kbd class="kbd">空格键</kbd> 会拿起项目。沿列表方向的方向键每次将项目移动一个位置；拿起项目之前，这些方向键不起作用，因此屏幕阅读器自身的方向键操作仍然可用。按 <kbd class="kbd">Enter</kbd> 或 <kbd class="kbd">空格键</kbd> 放下项目，按 <kbd class="kbd">Esc</kbd> 将其放回拿起时的位置，焦点离开手柄也会放下项目。
-- **播报。** 每次拿起、移动、放下和取消都会在 `sortable-status` 区域中播报，内容包括项目名称和位置，例如“Billing, position 3 of 4.”。该区域是位于根元素内部或紧随其后的 `role="status"`；根元素是表格的 `<tbody>` 时，则紧随表格之后。传入 `messages` 可使用页面的语言播报。
+- **播报。** 每次拿起、移动、放下和取消都会在 `sortable-status` 区域中播报，内容包括项目名称和位置，例如“Billing, position 3 of 4.”。该区域是位于根元素内部或紧随其后的 `role="status"`；根元素是表格的 `<tbody>` 时，则紧随表格之后。被[锁定项目](#disabled)阻止的移动还会说出该项目的名称。传入 `messages` 可使用页面的语言播报。
 - **移动**的是项目节点本身；浏览器支持 `moveBefore()` 时使用该方法，因此项目内的内容会保留状态，例如输入框中的文字、正在播放的视频和焦点。不支持时，节点会被重新插入，手柄也会重新获得焦点。
 - **事件。** 放下项目后，如果顺序发生了变化，根元素会派发 `input` 和 `change`。返回的函数带有 `value`，即项目的顺序，每项取其 `data-value`，未设置时取其文本。为它赋值可将项目按该顺序排列，但不会派发任何事件。
 
@@ -166,6 +204,7 @@ priorities.value // ['onboarding', 'billing', 'search', 'exports']
 
 - 用手柄所移动的内容为其命名，例如“Move Billing”。手柄是项目上唯一用于调整顺序的控件，而拖动从来都不是唯一的方式：按一下会拿起项目，再按另一个手柄就会把它放到那里；指针能完成的每一次移动，键盘也都能完成。
 - 让状态区域从一开始就以空内容存在于页面中：在需要播报时才添加的区域往往不会被读出。
+- 锁定项目的手柄是禁用的按钮，键盘会跳过它。请在项目自身的文字中说明它已锁定，以及原因或锁定者，这样屏幕阅读器朗读列表时就能读到。
 - 如果顺序会影响页面的功能，例如优先级或工作流程的步骤，请在列表附近说明，并像页面保存其他内容一样保存新的顺序。
 
 ## React、Svelte 和 Vue \{#frameworks\}
