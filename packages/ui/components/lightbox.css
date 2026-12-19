@@ -8,6 +8,16 @@
  * proportions set in --lightbox-ratio, 3 by 2 unless told otherwise. Its size comes from that and never from
  * the file, so an image, a video and a frame are all sized the same way and nothing moves when one loads.
  * A caption is a floating bar under the picture, as wide as it is. A close button rests 8px inside its corner.
+ * On a phone the gutter never falls under a notch or the home indicator: each side keeps the larger of the
+ * gutter and the safe-area inset there, so the picture and its controls fit upright and on its side.
+ *
+ * A set of pictures is a carousel-view inside the dialog, one slide for each picture: the track becomes the
+ * stage, the picture's size, corner and shadow, and the pictures travel inside it, so swiping, the keys and the
+ * view's previous and next step through the set as they step through any carousel, with no script of the
+ * lightbox's own. A picture in a set is shown whole on the stage's surface instead of cropped, since a set
+ * seldom shares one shape; its caption stands under it inside the stage and travels with it. The view's
+ * carousel-status is the counter, in the corner across from the close button. The carousel behavior opens the
+ * set at the picture whose button was pressed; without it the set opens where it was left.
  */
 @layer components.ui {
   .lightbox {
@@ -17,6 +27,11 @@
     --lightbox-gutter: 1.5rem;
     /* The room a caption takes under the picture. */
     --lightbox-room: 0rem;
+    /*
+     * The picture's width: its limit, or what the viewport's width or its height allows. Each side keeps the
+     * gutter, or the safe-area inset there where that is larger.
+     */
+    --lightbox-inline: min(var(--lightbox-width), 100vw - 2 * max(var(--lightbox-gutter), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)), (100dvh - 2 * max(var(--lightbox-gutter), env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px)) - var(--lightbox-room)) * var(--lightbox-ratio));
     width: fit-content;
     max-width: none;
     height: fit-content;
@@ -107,7 +122,7 @@
   /* The picture, a video or a frame: as wide as its limit, the viewport's width or the viewport's height allows. */
   .lightbox-media {
     display: block;
-    width: min(var(--lightbox-width), 100vw - var(--lightbox-gutter) * 2, (100dvh - var(--lightbox-gutter) * 2 - var(--lightbox-room)) * var(--lightbox-ratio));
+    width: var(--lightbox-inline);
     height: auto;
     aspect-ratio: var(--lightbox-ratio);
     margin: 0;
@@ -148,6 +163,70 @@
       outline: 1px solid CanvasText;
       outline-offset: -1px;
     }
+  }
+
+  /*
+   * A set: the view is as wide as one picture, and its track is the stage. The stage takes the picture's
+   * corner, hairline and shadow and a floating face, and clips the pictures that travel through it.
+   */
+  .lightbox .carousel-view {
+    width: var(--lightbox-inline);
+  }
+
+  .lightbox .carousel {
+    --surface-color: var(--color-surface-floating);
+    border-radius: calc(var(--lightbox-radius) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    background: var(--color-surface-floating);
+    box-shadow: var(--shadow-overlay);
+    outline: 1px solid var(--color-line-image);
+    outline-offset: -1px;
+
+    &:focus-visible {
+      @apply --focus-ring;
+    }
+
+    @media (forced-colors: active) {
+      outline-color: CanvasText;
+    }
+  }
+
+  /* A slide of the set: the picture over its caption. A <figure>'s own margins go, as a figure's do. */
+  .lightbox .carousel-slide {
+    display: grid;
+    align-content: start;
+    margin: 0;
+  }
+
+  /* In the stage the picture fills the slide and is shown whole; the stage draws the corner and the edge. */
+  .lightbox .carousel-slide .lightbox-media {
+    width: 100%;
+    border-radius: 0;
+    box-shadow: none;
+    outline: 0;
+    object-fit: contain;
+  }
+
+  /* Its caption is a line on the stage's own face, not a bar of its own. */
+  .lightbox .carousel-slide .lightbox-caption {
+    width: auto;
+    min-width: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+
+    @media (forced-colors: active) {
+      outline: 0;
+    }
+  }
+
+  /*
+   * Previous and next stand at the middle of the picture, not of the picture and its caption: half the
+   * picture's height down, less half a small button.
+   */
+  .lightbox .carousel-previous, .lightbox .carousel-next {
+    align-self: start;
+    margin-block-start: calc(var(--lightbox-inline) / (var(--lightbox-ratio)) / 2 - 1rem);
   }
 
   /* On the close button: it rests 8px inside the picture's top corner. */
