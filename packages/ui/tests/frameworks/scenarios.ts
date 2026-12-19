@@ -2343,8 +2343,19 @@ export const scenarios: Record<string, Scenario> = {
       ...Array.from({ length: 4 }, (_, index) => ({ id: `talk${index}`, title: `Talk ${index}`, start: `2026-11-18T1${index}:00`, end: `2026-11-18T1${index}:30` })),
     ]
     const clicked: unknown[] = []
-    const { mounted, heard } = await owned(driver, 'schedule', { events, today: '2026-11-13', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'month' }, onEventClick: (event: { id: string }) => clicked.push(event.id) })
+    const asked: unknown[] = []
+    const moves: { id: string, start: string, end: string }[] = []
+    const { mounted, heard } = await owned(driver, 'schedule', {
+      events, today: '2026-11-13', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'month' }, editable: true, work: [9, 17], timeZone: 'Asia/Taipei',
+      onEventClick: (event: { id: string }) => clicked.push(event.id),
+      onCreate: (stretch: unknown) => asked.push(stretch),
+      onEventMove: (change: { id: string, start: string, end: string }) => moves.push({ id: change.id, start: change.start, end: change.end }),
+    })
     conforms(page)
+    assert.equal(page.one('.schedule-weeks').getAttribute('role'), 'grid', 'a month is a grid of days')
+    assert.deepEqual(page.all<HTMLButtonElement>('.schedule-date-number[tabindex="0"]').map(number => number.value), ['2026-11-13'], 'with one number in the tab order')
+    assert.equal(page.one('.schedule-date[aria-selected="true"] .schedule-date-number').textContent, '13')
+    assert.ok(page.one('.schedule-date[aria-selected="true"]').getAttribute('aria-owns')?.split(' ').every(name => page.one(`[id="${name}"]`)), 'and a day owns the events beside it')
     const title = () => page.one('.schedule-view-title').textContent
     assert.equal(title(), 'November 2026', 'the period is drawn from the first render')
     assert.equal(page.all('.schedule-week').length, 6)
@@ -2365,6 +2376,25 @@ export const scenarios: Record<string, Scenario> = {
     assert.equal(page.all('.schedule-day').length, 7, 'a value set by the owner is written')
     assert.equal(page.all('.schedule-allday .schedule-event').length, 1, 'what lasts whole days stands in the band')
     assert.equal(heard.length, 1, 'and says nothing')
+    await driver.act(() => mounted.set({ value: { date: '2026-11-10', view: 'week' } }))
+    assert.deepEqual(page.all('.schedule-allday .schedule-event').map(each => [each.textContent, each.classList.contains('schedule-event-day')]), [['Offsite', false], ['Offsite · day 4 of 4', true]], 'with the selected day\'s own piece of it, for a week that shows one day')
+    await driver.act(() => mounted.set({ value: { date: '2026-11-13', view: 'week' } }))
+    conforms(page)
+
+    assert.equal(page.one('.schedule-zone').textContent, 'GMT+8', 'the zone is named over the hours')
+    assert.equal(page.one('.schedule').style.getPropertyValue('--schedule-work-from'), '9')
+    assert.equal(page.one('.schedule-date-number[aria-pressed="true"]').textContent, '13', 'the selected day is pressed in a week')
+    const slot = page.one('.schedule-day[data-value="2026-11-13"] .schedule-slot')
+    assert.equal(slot.getAttribute('tabindex'), '0', 'the selected day\'s slot is the one in the tab order')
+    await driver.act(() => { slot.focus(); page.key(slot, 'ArrowDown'); page.key(slot, 'Enter') })
+    assert.deepEqual(asked, [{ start: '2026-11-13T09:30', end: '2026-11-13T10:30', allDay: false }], 'Enter on a slot asks for a new event there')
+
+    const standup = () => page.one<HTMLButtonElement>('.schedule-events .schedule-event[value="standup"]')
+    await driver.act(() => { standup().focus(); page.key(standup(), 'ArrowDown', { altKey: true }) })
+    assert.deepEqual(moves, [{ id: 'standup', start: '2026-11-13T09:30', end: '2026-11-13T09:45' }], 'a move is the owner\'s to take')
+    assert.equal(standup().style.getPropertyValue('--start'), '9', 'until it does, the event stays')
+    await driver.act(() => mounted.set({ events: events.map(event => event.id === 'standup' ? { ...event, start: '2026-11-13T09:30', end: '2026-11-13T09:45' } : event) }))
+    assert.equal(standup().style.getPropertyValue('--start'), '9.5', 'and the events it gives back are drawn')
     conforms(page)
     await driver.act(() => mounted.unmount())
     assert.equal(page.all('.schedule-view').length, 0)

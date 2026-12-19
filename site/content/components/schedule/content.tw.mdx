@@ -5,12 +5,13 @@ description: "將事件依時間排列：單日或一週以垂直時間軸呈現
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 日程表沿著垂直時間軸排列一天的時段，每個事件的高度對應其持續時間。可用於行事曆的單日檢視、研討會各會議室的議程，或診所的預約。事件以有序清單呈現，每項都用文字標示標題和時間。樣式表依小時刻度配置事件，每個整點都有一條細線和一個標籤。時間重疊的事件會並排顯示。整個版面配置不使用腳本，也不量測任何尺寸。
 
-持續一整天或連續多個整天的事件會放在時段上方的橫帶中。月檢視將每天的事件排成多列，議程則依日期列出事件。[日程檢視](#schedule-view)是讀者實際操作的日程表，可依日、週、月或議程切換，由 `schedule` 行為驅動。
+持續一整天或連續多個整天的事件會放在時段上方的橫帶中。月檢視將每天的事件排成多列，議程則依日期列出事件。[日程檢視](#schedule-view)是讀者實際操作的日程表，可依日、週、月或議程切換，由 `schedule` 行為驅動：它會在各期間之間移動、將一段空白時間用來建立新事件、把事件移到其他時間，並將每一項操作告知頁面，由頁面保存事件。
 
 <ComponentPreview name="default" height={400} title="日程表" bodyClass="p-lg" html={`<div class="card max-w(480) mx-auto">
   <div class="schedule schedule-now" style="--schedule-from: 9; --schedule-to: 15; --now: 12.45">
@@ -85,7 +86,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
   </div>
 </div>`} />
 
-卡片適合顯示三到五天，顯示一整週則以整頁寬度較易閱讀。可用空間較窄時，各天仍保有原本的寬度比例，放不下的標題會以省略號截斷。
+卡片適合顯示三到五天，顯示一整週則以整頁寬度較易閱讀。可用空間較窄時，各天仍保有原本的寬度比例，放不下的標題會以刪節號截斷。
 
 ## 可開啟詳細資料的事件 \{#events-that-open-something\}
 
@@ -151,9 +152,11 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 ## 日程檢視 \{#schedule-view\}
 
-`schedule-view` 在 [`schedule` 行為](/guide/behaviors)所寫出的內容上方放一列控制項標頭：今天、上一個與下一個、期間名稱，以及切換日、週、月和議程的切換器。上一個與下一個依檢視的期間移動，點按日期數字會開啟該日，期間名稱改變時會被朗讀出來。空間較窄時，名稱會獨占一行。
+`schedule-view` 在 [`schedule` 行為](/guide/behaviors)所寫出的內容上方放一列控制項標頭：今天、上一個與下一個、期間名稱，以及切換日、週、月和議程的切換器。上一個與下一個依檢視的期間移動，點按日期數字會開啟該日，期間名稱改變時會被朗讀出來。
 
-<ComponentPreview name="view" height={640} narrowHeight={600} title="日程檢視" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="team" aria-labelledby="team-title">
+標頭依自身的寬度配置，從不因顯示的期間而改變。名稱占有 `--schedule-view-title-width` 的空間，也就是 16rem，與最長的英文週名稱和日名稱一樣寬，即「Dec 28, 2026 – Jan 3, 2027」和「Wednesday, September 16, 2026」，因此切換到下一週時，控制項絕不會移動。翻頁按鈕、這塊空間和切換器無法排在同一行時，切換器以及頁面在名稱後方加入的內容會移到下一行；寬度小於 34rem 時，名稱獨占第一行，小於 26rem 時，切換器也獨占一整行。若頁面所用語言的名稱較長，請在 `schedule-view` 上設定較寬的空間；名稱比空間長時，會平均斷成兩行，而不會超出標頭。
+
+<ComponentPreview name="view" height={988} mediumHeight={758} narrowHeight={798} title="日程檢視" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="team" aria-labelledby="team-title">
   <div class="schedule-view-header">
     <button type="button" class="btn btn-sm schedule-view-today">Today</button>
     <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
@@ -192,7 +195,281 @@ addEventListener('DOMContentLoaded', function () {
 
 每個事件都有一個固定不變的 `id`，以及 `title`、`start` 和 `end`。全天事件設定 `allDay: true`，起訖以日期表示（`YYYY-MM-DD`）；其他事件則使用當地時間（`YYYY-MM-DDTHH:mm`）。`end` 不包含在內：只在 13 日的全天事件結束於 14 日，在午夜結束的事件則算在前一天。`category` 指定一組色盤，例如 `blue` 對應 `category-blue`；`href` 會讓事件成為連結，若沒有 `href`，事件會是一個 `value` 為其 id 的按鈕，由頁面監聽。
 
-時間應已換算成日程表顯示時所在的時區，重複事件則應以各次發生的事件傳入：時區和重複規則由應用程式負責處理。日期依曆法計算並固定在正午，因此日光節約時間的切換不會讓全天事件移到前一天。檢視不會編輯、移動或儲存事件；它只負責顯示事件，並告知哪一個事件被按下。
+時間應已換算成日程表顯示時所在的時區，重複事件則應以各次發生的事件傳入：時區和重複規則由應用程式負責處理。日期依曆法計算並固定在正午，因此日光節約時間的切換不會讓全天事件移到前一天。檢視不儲存任何資料。它顯示事件，並向頁面回報讀者對事件做了什麼：按下了哪一個事件、要求了哪一段空白時間，以及把事件移到了哪裡。
+
+### 月檢視的各天 \{#month-of-days\}
+
+行為寫出的月檢視是由日期組成的格線（`role="grid"`），以月份命名。只有一個日期數字位於 Tab 鍵的巡覽順序中，方向鍵會從那裡移動選取的日期：左右各移一天，上下各移一週，Home 和 End 移到該週的兩端，PageUp 和 PageDown 移動一個月，加上 Shift 則移動一年。從月份的任一邊緣再往外移，就會翻到那一側的月份。除非 `weekStart` 另有指定，星期會從語言區域的第一天開始排列，`en-US` 為星期日，`en-GB` 為星期一；前後月份的日期則以低調的顏色顯示。
+
+持續幾小時的事件是一列，包含圓點、時間和標題；持續整天的事件則是橫跨那幾天的長條，每跨過一週就切成一段，延續過去的那一端呈直角。每天顯示 `lanes` 個事件，未另行指定時為三個，「更多」按鈕（例如「+2 more」）會在[彈出面板](/components/popover)中開啟當天其餘的事件。每天的儲存格擁有在當天開始的事件，因此螢幕閱讀器會連同日期一起讀出它們，按 Tab 也會從日期數字接著移到當天的事件。
+
+### 一週的時段 \{#hours\}
+
+每小時 48px 時，一整天比大多數空間都高。請為檢視設定高度，並為其內容區加上 `schedule-view-scroll` 類別：時段會在其中捲動，標題和全天橫帶固定在頂端，時間軸固定在起始側。一開始，時段會捲動到工作時間開始前一小時的位置：支援 `scroll-initial-target` 的瀏覽器在任何腳本執行前就會如此，而在所有瀏覽器中，行為也會這麼做；切換檢視時，行為還會讓月檢視或議程回到頂端，並在其他事件使時段提早或延後開始時，讓頂端顯示的那個小時維持不動。放在你自己的捲動容器中的 `schedule`，加上 `schedule-sticky` 即可得到相同效果。
+
+`work` 指定工作時間；工作時間以外的時段，以及語言區域中作為週末的日子，都會加上底色。顯示 `today` 時，目前時間線會橫越當天，並隨著時間經過保持正確。`timeZone` 會在時間軸上方標出時間所採用的時區，例如「GMT+8」，並為螢幕閱讀器以文字寫出時區名稱。時間軸放不下的時差，例如「GMT+5:30」，或某些語言中比 GMT 更長的寫法，會只寫出正負號和數字，例如「+5:30」。
+
+<ComponentPreview name="hours" height={568} title="一週的時段" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view h(520)" id="week" aria-labelledby="week-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="week-title" aria-live="polite">Nov 9 – 15, 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="week" checked>Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body schedule-view-scroll"></div>
+  <p class="schedule-status" role="status"></p>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('week'), {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'week' },
+    from: 0, to: 24, work: [9, 18], timeZone: 'Asia/Taipei',
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'sync', title: 'Sync with sales', start: '2026-11-09T13:00', end: '2026-11-09T13:30' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'deploy', title: 'Deploy window', start: '2026-11-12T22:00', end: '2026-11-13T02:00', category: 'red' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' },
+      { id: 'retro', title: 'Retro', start: '2026-11-13T17:00', end: '2026-11-13T17:45' }
+    ]
+  })
+})
+</script>`} caption="Scroll the hours: the days and the rail stay. The tint is the time outside work." />
+
+時間重疊的事件會平分當天的寬度：行為會計算有幾個事件並排，並為每個事件寫入 `--lane` 和 `--lanes`。比 `shortest`（未另行指定時為半小時）還短的事件會以這個長度繪製，因此十五分鐘的站立會議仍保有一行顯示標題；它的時間仍會說明實際的結束時間。高度不到兩行的事件，在放得下時會將時間放在標題旁，放不下時只顯示標題，絕不會出現數字被裁掉半截的一行。並排時，事件會變窄：寬度小於 5rem 的事件會省略時間，並將標題當作一般文字，排進其高度容納得下的行數中：文字會換行，比一行還長的單字會保留開頭並以刪節號結尾，因此下一個單字仍會從新的一行開始。時間仍保留在事件的名稱中。
+
+### 編輯 \{#editing\}
+
+設定 `editable` 後，可在空白時間建立新事件，時段上的事件也能移動。用滑鼠或觸控筆在空白時間上拖曳，或直接按下，行為就會帶著該時間範圍觸發 `create`；拖曳事件本體可移動它（也能跨日），拖曳其下緣則可改變結束時間，行為會觸發 `move` 或 `resize`。移動的手指會捲動時段，輕點則會建立事件。讀者在對話框中為新事件命名時，所要求的時間範圍會一直繪製在畫面上，直到你設定 `events` 或焦點回到日程表為止，讓讀者看到自己正在命名的時間。使用按鍵時，每天都有一個時段格，也就是代表一段空白時間的滑桿；事件則以 Alt 加方向鍵移動，詳見[鍵盤操作](#keyboard)表格。
+
+<ComponentPreview name="editable" height={614} mediumHeight={628} narrowHeight={668} title="讀者可編輯的日程表" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="desk" aria-labelledby="desk-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="desk-title" aria-live="polite">Nov 9 – 15, 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="week" checked>Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+  <p class="m(0) mt-sm text-sm fg-text-muted"><output id="desk-heard">Drag on empty time, or carry an event.</output></p>
+  <p class="schedule-status" role="status"></p>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var root = document.getElementById('desk')
+  var heard = document.getElementById('desk-heard')
+  var made = 0
+  var desk = MasterUI.schedule(root, {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'week' },
+    from: 9, to: 17, work: [9, 17], editable: true, step: 15,
+    events: [
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'review', title: 'Design review', start: '2026-11-12T10:00', end: '2026-11-12T11:30', category: 'violet' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' }
+    ]
+  })
+  var clock = function (text) { return text.slice(11) || 'all day' }
+  // The page keeps the events: a new one is added to them and given back.
+  root.addEventListener('create', function (event) {
+    var detail = event.detail
+    desk.events = desk.events.concat({ id: 'new' + (++made), title: 'New event', start: detail.start, end: detail.end, allDay: detail.allDay, category: 'teal' })
+    heard.textContent = 'create: ' + detail.start.slice(0, 10) + ', ' + clock(detail.start) + ' to ' + clock(detail.end)
+  })
+  // A move the page will not take is cancelled: nothing may start before nine here.
+  root.addEventListener('move', function (event) {
+    var detail = event.detail
+    if (detail.start.slice(11) < '09:00') { event.preventDefault(); heard.textContent = 'move refused: ' + detail.event.title + ' cannot start before 09:00'; return }
+    heard.textContent = 'move: ' + detail.event.title + ' to ' + detail.start.slice(0, 10) + ', ' + clock(detail.start)
+  })
+  root.addEventListener('resize', function (event) {
+    heard.textContent = 'resize: ' + event.detail.event.title + ' now ends at ' + clock(event.detail.end)
+  })
+  root.addEventListener('select', function (event) {
+    heard.textContent = 'select: ' + event.detail.event.title
+  })
+})
+</script>`} caption="Drag on empty time to add an event, carry one to another day, or pull its lower edge. A move to before nine is refused." />
+
+| 事件 | 可取消 | `detail` |
+| --- | --- | --- |
+| `select` | 否 | `id`、`event` 和 `element`：按下了沒有 `href` 的事件 |
+| `create` | 否 | `start`、`end` 和 `allDay`：在時段上，或按下月檢視中的某一天，要求了一段空白時間 |
+| `move` | 是 | `id`、`event`、事件將採用的時間（`start` 和 `end`），以及事件目前的時間（`previous`） |
+| `resize` | 是 | 同上，用於新的結束時間 |
+
+`move` 和 `resize` 的運作方式與[樹狀檢視](/components/tree)的 `move` 相同：除非監聽器呼叫 `preventDefault()`，否則行為會將新的時間寫入它自己保存的事件副本，並重新繪製。自行保存事件的頁面會取消這個事件，再設定傳回函式的 `events`；拒絕這項變更的頁面則取消事件而不設定任何內容，事件就會留在原處。事件以新的時間傳回時，會重新取得焦點，檢視中的 `schedule-status` 區域（一個 `role="status"`）會說明它現在的位置。按 Escape 可讓指標正在拖曳的內容回到原位。
+
+### 在狹窄的空間中 \{#narrow\}
+
+檢視依它所得到的空間調整，而不是依螢幕大小。寬度小於 36rem 的月檢視中，每天為每個事件顯示一個圓點，最多三個；按下某一天會選取它，當天的事件則列在各週下方。寬度小於 36rem 的週檢視一次只顯示一天：標題變成一列七個數字，按下其中一個即可顯示當天的時段。全天橫帶也只顯示那一天：其中每個事件都橫跨整條橫帶（`schedule-event-day`），持續多天的事件會以 `messages.dayOf` 的文字說明這是第幾天，例如「Offsite in Lisbon · day 4 of 4」。當天沒有全天事件時，就不顯示橫帶。
+
+<ComponentPreview name="narrow-month" height={634} mediumHeight={706} narrowHeight={706} title="狹窄的月檢視" background="plain" bodyClass="content-start p-lg" behaviors html={`<div class="max-w(360) mx-auto">
+<section class="schedule-view" id="pocket" aria-labelledby="pocket-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="pocket-title" aria-live="polite">November 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="week">Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="month" checked>Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('pocket'), {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'month' },
+    from: 9, to: 15,
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' }
+    ]
+  })
+})
+</script>`} caption="Press a day: its events are listed under the weeks." />
+
+<ComponentPreview name="narrow-week" height={590} mediumHeight={612} narrowHeight={612} title="狹窄的週檢視" background="plain" bodyClass="content-start p-lg" behaviors html={`<div class="max-w(360) mx-auto">
+<section class="schedule-view" id="hand" aria-labelledby="hand-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="hand-title" aria-live="polite">Nov 9 – 15, 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="week" checked>Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('hand'), {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'week' },
+    from: 9, to: 15,
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' }
+    ]
+  })
+})
+</script>`} caption="Press a number to see that day." />
+
+在手機上，議程是最適合的起始形式：依序列出每個有事件的日子，每個事件都附有時間和標題。跨越午夜的事件，在開始的那天會寫「From 10:00 PM」，在結束的那天則寫「Until 1:00 AM」。
+
+<ComponentPreview name="agenda" height={682} mediumHeight={1115} narrowHeight={1155} title="議程" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="list" aria-labelledby="list-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="list-title" aria-live="polite">November 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="week">Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="agenda" checked>Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('list'), {
+    today: '2026-11-13', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'agenda' },
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'sync', title: 'Sync with sales', start: '2026-11-09T13:00', end: '2026-11-09T13:30' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'deploy', title: 'Deploy window', start: '2026-11-12T22:00', end: '2026-11-13T02:00', category: 'red' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' },
+      { id: 'retro', title: 'Retro', start: '2026-11-13T17:00', end: '2026-11-13T17:45' }
+    ]
+  })
+})
+</script>`} caption="A month as a list of its days." />
+
+### 載入中與沒有事件 \{#loading-and-empty\}
+
+期間內的事件還在載入時，請在內容區標上 `aria-busy="true"`，並以[骨架畫面](/components/skeleton)的列占住空間，同時對輔助技術隱藏這些列；期間名稱已經寫在標題中。沒有任何事件的期間，請以[空狀態](/components/empty)說明：將這句話設為 `messages.empty`。
+
+<ComponentPreview name="loading" height={342} mediumHeight={446} narrowHeight={446} title="載入中" background="plain" bodyClass="content-start p-lg" html={`<section class="schedule-view" aria-labelledby="slow-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="slow-title" aria-live="polite">December 2026</h2>
+  </div>
+  <div class="schedule-view-body" aria-busy="true" aria-label="Loading December 2026" role="group">
+    <ol class="schedule-agenda" aria-hidden="true">
+      <li class="schedule-agenda-day"><span class="skeleton skeleton-text max-w(96)" aria-hidden="true"></span><div class="grid gap(10) py(4)"><span class="skeleton skeleton-text max-w(220)" aria-hidden="true"></span><span class="skeleton skeleton-text max-w(164)" aria-hidden="true"></span></div></li>
+      <li class="schedule-agenda-day"><span class="skeleton skeleton-text max-w(88)" aria-hidden="true"></span><div class="grid gap(10) py(4)"><span class="skeleton skeleton-text max-w(188)" aria-hidden="true"></span></div></li>
+      <li class="schedule-agenda-day"><span class="skeleton skeleton-text max-w(104)" aria-hidden="true"></span><div class="grid gap(10) py(4)"><span class="skeleton skeleton-text max-w(240)" aria-hidden="true"></span><span class="skeleton skeleton-text max-w(148)" aria-hidden="true"></span><span class="skeleton skeleton-text max-w(196)" aria-hidden="true"></span></div></li>
+    </ol>
+  </div>
+</section>`} caption="The rows to come, while the events load." />
+
+<ComponentPreview name="empty" height={237} mediumHeight={229} narrowHeight={269} title="沒有排定的事件" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="quiet" aria-labelledby="quiet-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="quiet-title" aria-live="polite">December 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="week">Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="agenda" checked>Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('quiet'), {
+    today: '2026-11-13', locale: 'en-US', value: { date: '2026-12-13', view: 'agenda' },
+    events: [], messages: { empty: 'Nothing scheduled' }
+  })
+})
+</script>`} caption="An agenda of a month with no events." />
 
 ### 行為 \{#behavior\}
 
@@ -207,21 +484,62 @@ team.value // { date: '2026-11-13', view: 'month' }
 | --- | --- | --- |
 | `events` | `[]` | 事件，格式如上 |
 | `value` | 今天所在的月份 | 一開始要顯示的日期與檢視：`{ date, view }`，檢視為 `day`、`week`、`month` 或 `agenda` 之一 |
-| `today` | 瀏覽器的日期 | 今天，格式為 `YYYY-MM-DD`；由伺服器渲染日程表時請提供，讓兩端的日期一致 |
+| `today` | 瀏覽器的日期 | 今天，格式為 `YYYY-MM-DD`；若要顯示目前時間線，可附上時間，格式為 `YYYY-MM-DDTHH:mm`。由伺服器渲染日程表時請提供，讓兩端的日期一致 |
 | `locale` | 頁面的 `lang` | 用於星期與月份名稱的 BCP 47 標籤 |
-| `weekStart` | 依語言區域 | 一週的第一天，0 為星期日，6 為星期六 |
+| `weekStart` | 依語言區域 | 一週的第一天，0 為星期日，6 為星期六。依語言區域的值取自 `Intl.Locale` 的週資訊；瀏覽器沒有這項資訊時為星期一 |
 | `lanes` | `3` | 月檢視中每天顯示的事件數，其餘收進「更多」按鈕 |
 | `from`、`to` | `8`、`18` | 單日或一週至少顯示的時段；若有更早或更晚的事件，範圍會隨之延伸 |
-| `messages` | 英文 | 橫帶的名稱、「更多」按鈕的文字與名稱，以及議程沒有事件時的句子 |
+| `work` | 無 | 工作時間，格式為 `[from, to]`：工作時間以外的時段，以及語言區域中作為週末的日子，都會加上底色 |
+| `timeZone` | 無 | 時間所採用的 IANA 時區，例如 `Asia/Taipei`：它會標示在時間軸上方，今天與目前時間也依這個時區判讀。不會換算任何時間 |
+| `shortest` | `30` | 事件在時段上繪製的最短長度，以分鐘計。較短的事件會以這個長度繪製，顯示標題但不顯示時間，其名稱仍保留實際時間。每小時 48px 時，一行文字需要 24 分鐘的高度，因此依實際長度繪製的十五分鐘事件只有 9px 高，放不下任何文字：`shortest: 15` 就會這樣繪製 |
+| `editable` | `false` | 可在空白時間建立新事件，時段上的事件也能移動 |
+| `step` | `30` | 時段格、移動和新結束時間對齊的間隔，以分鐘計 |
+| `messages` | 英文 | 橫帶的名稱、「更多」按鈕的文字與名稱、沒有事件時的句子、時段格的名稱、狀態區域對移動的說明、`from` 和 `until`（為跨越午夜的事件寫出清單時間的函式），以及 `dayOf`（依標題、日期和天數，在狹窄週檢視的橫帶中寫出多日事件的函式） |
 | `draw` | 無 | 接手寫出標題和內容，供自行輸出這些內容的渲染程式使用 |
 
-讀者的操作會從根元素觸發 `input` 和 `change`；行為傳回的函式帶有可讀寫的 `value`，以程式設定它則不會觸發任何事件。`scheduleLayout(value, options)` 會以資料形式傳回檢視要顯示的內容：各週及每個事件所在的列、各時段及每個事件的位置、橫帶，以及議程的各天。因此伺服器、框架與行為能以相同方式排列相同的事件。
+讀者的操作會從根元素觸發 `input` 和 `change`；行為傳回的函式帶有可讀寫的 `value`，以及可讀寫的 `events`，也就是目前顯示的事件。以程式設定兩者都不會觸發任何事件。`scheduleLayout(value, options)` 會以資料形式傳回檢視要顯示的內容：各週及每個事件所在的列、各時段及每個事件的位置、橫帶，以及議程的各天。因此伺服器、框架與行為能以相同方式排列相同的事件。
+
+### 時區與日光節約時間 \{#time-zones\}
+
+這些時間是牆上時鐘的時間，不帶時區：無論在哪裡查看日程表，`2026-11-13T09:00` 都是早上九點。請在事件傳入前，將它換算成日程表顯示時所採用的時區，以 `timeZone` 說明是哪個時區，並在儲存 `create`、`move` 和 `resize` 回報的內容時換算回去。行為只使用 `Date` 和 `Intl`，從不靠加減小時數來推算日期。
+
+時段上的每一天都有二十四個小時，時鐘調整的那天也一樣。時鐘撥快的那天，不存在的那個小時仍會畫出來；時鐘撥慢的那天，出現兩次的那個小時只畫一次：落在這兩種時段中的事件，都依時鐘上的時間放置，至於指的是兩者中的哪一個，則由應用程式決定。移動事件時，事件在時鐘上的長度維持不變。
 
 ### 鍵盤操作 \{#keyboard\}
 
-檢視不另外定義按鍵：它的控制項都是按鈕、單選按鈕和連結，保留原本就有的按鍵操作，Tab 鍵的順序則依照日期排列。
+標頭的控制項是按鈕和單選按鈕，保留原本就有的按鍵操作。月檢視是可用方向鍵移動的格線；可編輯的日程表會在每天的時段中加入一個時段格，並讓事件可用 Alt 加方向鍵操作。Tab 鍵仍會依日期順序走過所有內容。
 
 <ContractTable name="schedule" show="keyboard" />
+
+## 沒有腳本時 \{#without-a-script\}
+
+沒有行為時仍能成立的是一份清單：依序列出各天，每天附上當天的事件，每個事件都是帶有標題和 `<time>` 的連結。將它作為第一份 HTML 送出，無論是 `schedule-agenda` 或 `schedule` 的時段，讀者在任何腳本執行前就能看到完整的日程表。月檢視、時間重疊事件的分欄、在期間之間移動，以及所有以指標拖曳的操作，都需要行為；少了行為，失去的只有圖面和編輯功能。
+
+<ComponentPreview name="without-script" height={282} mediumHeight={363} narrowHeight={363} title="沒有腳本的日程表" background="plain" bodyClass="p-lg" html={`<div class="max-w(560) mx-auto">
+  <ol class="schedule-agenda" aria-label="This week">
+    <li class="schedule-agenda-day">
+      <h3 class="schedule-agenda-date"><time datetime="2026-11-11">Wed, Nov 11</time></h3>
+      <ol class="schedule-list">
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-blue" href="#planning"><span class="schedule-title">Planning</span><span class="schedule-time"><time datetime="2026-11-11T09:30">9:30 AM</time></span></a></li>
+      </ol>
+    </li>
+    <li class="schedule-agenda-day">
+      <h3 class="schedule-agenda-date"><time datetime="2026-11-12">Thu, Nov 12</time></h3>
+      <ol class="schedule-list">
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-violet" href="#review"><span class="schedule-title">Design review</span><span class="schedule-time"><time datetime="2026-11-12T10:00">10:00 AM</time></span></a></li>
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-red" href="#deploy"><span class="schedule-title">Deploy window</span><span class="schedule-time"><time datetime="2026-11-12T22:00">10:00 PM</time></span></a></li>
+      </ol>
+    </li>
+    <li class="schedule-agenda-day" aria-current="date">
+      <h3 class="schedule-agenda-date"><time datetime="2026-11-13">Fri, Nov 13</time></h3>
+      <ol class="schedule-list">
+        <li><a class="schedule-event schedule-event-lane schedule-event-category category-orange" href="#launch"><span class="schedule-title">Launch day</span></a></li>
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain" href="#standup"><span class="schedule-title">Standup</span><span class="schedule-time"><time datetime="2026-11-13T09:00">9:00 AM</time></span></a></li>
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-green" href="#lunch"><span class="schedule-title">Team lunch</span><span class="schedule-time"><time datetime="2026-11-13T12:00">12:00 PM</time></span></a></li>
+      </ol>
+    </li>
+  </ol>
+</div>`} caption="Days, events and times, as markup alone." />
 
 ## 日程表、甘特圖或月曆 \{#schedule-gantt-or-calendar\}
 
@@ -233,13 +551,17 @@ team.value // { date: '2026-11-13', view: 'month' }
 - 每個事件都用文字寫出標題和時間，並用 `<time datetime>` 標記時間。即使沒有視覺版面，也能讀出「設計審查，10:00 至 11:30」。時間軸只是同一套刻度的視覺呈現，請用 `aria-hidden="true"` 將它從輔助技術中隱藏。
 - 目前事件與今天都以 `aria-current` 標記，螢幕閱讀器會讀出這些狀態。目前時間線由樣式表繪製，請在需要提供目前時間的地方用文字標示。
 - 在強制色彩模式下，每個事件都有外框，目前事件會填入醒目提示色，整點細線與目前時間線則沿用系統色彩。
-- 月檢視不是日期格線：其中的日期是可開啟該日的數字，事件則是連結或按鈕，各自以標題和時間命名。「更多」按鈕會說明它列出幾個事件，以及是哪一天的事件。分類色從來不是區分事件的唯一方式。
+- 行為寫出的月檢視是格線：只有一個日期數字位於 Tab 鍵的巡覽順序中，選取的日期帶有 `aria-selected="true"`，每天的名稱是完整日期加上事件數。事件是當天儲存格旁的連結或按鈕，由該儲存格擁有，各自以標題和時間命名。「更多」按鈕會說明它列出幾個事件，以及是哪一天的事件。分類色從來不是區分事件的唯一方式：每個事件都會說出自己的標題。
+- 時段格是 `role="slider"`，以「New event」加上所屬日期命名，它的值讀作它所代表的時間範圍，例如「2:00 PM – 3:00 PM」。只有在它取得焦點或指標正在標示它時才會繪製，也不占用任何空間。
+- 指標能做的事，按鍵也都能做：在時段格上按 Enter 會要求建立新事件，Alt 加方向鍵則可移動事件或其結束時間。事件本身重新取得焦點之後，狀態區域會說明它現在的位置。
+- 在觸控螢幕上，狹窄月檢視或週檢視中的日期數字保有 44px 高的操作目標；議程的每一列、狹窄月檢視中所選日期的每一列，以及當天「更多」清單的每一列也是如此。事件下緣的拖曳把手是給滑鼠用的；使用手指時，請開啟事件，在表單中修改時間。
 - 操作檢視的控制項時，焦點會留在使用中的控制項上；日期數字會隨月份一起被換掉，因此會將焦點交給它所開啟那一天的名稱。
-- 只要讀者可能身在其他時區，就在標題附近註明時間所採用的時區，例如「時間為台北時間（GMT+8）」：時間軸和事件只會顯示時鐘上的時間。
+- 為 `schedule-view-title` 加上 `aria-live="polite"`：讀者移動時，行為會將期間名稱寫入其中，因此新的期間會被讀出。
+- 只要讀者可能身在其他時區，就註明時段所採用的時區：`timeZone` 會將它寫在時間軸上方，而時間軸和事件只會顯示時鐘上的時間。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
-`schedule` 元件以 `scheduleLayout()` 寫出期間內容，因此伺服器送出的第一份 HTML 就已包含它；元件也會掛上行為，由行為回應標頭和日期數字的操作。它的值是 `{ date, view }`；按下沒有 `href` 的事件時，會觸發 `onEventClick`（在 Vue 中為 `eventClick`）。在伺服器上渲染時，請提供 `today` 和 `locale`。使用 `npx master-ui add schedule` 將它複製到專案中；[React、Svelte 和 Vue](/guide/frameworks) 說明了這些元件的建構與使用方式。
+`schedule` 元件以 `scheduleLayout()` 寫出期間內容，因此伺服器送出的第一份 HTML 就已包含它；元件也會掛上行為，由行為回應標頭和日期數字的操作。它的值是 `{ date, view }`；按下沒有 `href` 的事件時，會觸發 `onEventClick`（在 Vue 中為 `eventClick`）。設定 `editable` 時，`onCreate` 會收到要求建立的空白時間範圍，`onEventMove` 和 `onEventResize` 會收到事件時間的變更（在 Vue 中為 `create`、`eventMove` 和 `eventResize`）：事件就是元件的 `events`，因此以新的時間將事件傳回，就是接受變更；不傳回，就是不接受。`work`、`timeZone`、`shortest` 和 `step` 是行為的選項，`scroll` 則讓內容區在固定不動的標題下方捲動。在伺服器上渲染時，請提供 `today` 和 `locale`。使用 `npx master-ui add schedule` 將它複製到專案中；[React、Svelte 和 Vue](/guide/frameworks) 說明了這些元件的建構與使用方式。
 
 <FrameworkSource name="schedule" />
 
@@ -251,6 +573,14 @@ team.value // { date: '2026-11-13', view: 'month' }
 
 <ContractTable name="schedule" show="properties" />
 
-## 原始程式碼 \{#source\}
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['gantt', 'calendar', 'timeline']} />
+
+<ComponentLinks kind="blocks" slugs={['schedule-view']} />
+
+<ComponentLinks kind="pages" slugs={['calendar']} />
+
+## 原始碼 \{#source\}
 
 <ComponentSource name="schedule" />

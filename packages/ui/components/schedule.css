@@ -26,6 +26,18 @@
  *
  * schedule-view is the schedule a reader works: a header with previous, today and next, the period's name and a
  * switch between day, week, month and agenda, over a body the schedule behavior writes from the events.
+ *
+ * The hours outside --schedule-work-from and --schedule-work-to are tinted, and a day may set both to 0 to be a
+ * day off. schedule-zone names the time zone over the rail. Where the schedule scrolls, schedule-sticky, or a
+ * body marked schedule-view-scroll, keeps the headings and the all-day band at the top and the rail at the start,
+ * and where the browser can, the hours start scrolled to the working day. A body narrower than 36rem shows a week
+ * one day at a time: the headings become a row of seven numbers, and the day whose number is pressed is the one
+ * whose hours show. A narrow month marks the selected day and lists its events under the weeks (schedule-selected).
+ *
+ * In a schedule the reader edits (schedule-editable) each day's list begins with a schedule-slot, a stretch of
+ * empty time placed by --start and --end like an event. It is drawn only while it holds the keyboard's focus or
+ * a pointer is marking it (aria-busy), and it takes no room and no press. An event that is carried says aria-busy
+ * and fades; its lower edge shows a grip where a mouse can change when it ends.
  */
 @layer components.ui {
   .schedule {
@@ -37,10 +49,16 @@
     /* The surface the schedule stands on, which a card or a sheet publishes; the event's tint is mixed with it. */
     --schedule-surface: var(--surface-color, var(--color-surface-base));
     --schedule-span: calc(var(--schedule-to) - var(--schedule-from));
+    /* The working hours: the whole scale unless the page says otherwise, so nothing is tinted. */
+    --schedule-work-from: var(--schedule-from);
+    --schedule-work-to: var(--schedule-to);
+    --schedule-off: color-mix(in oklab, var(--color-surface-tray) 60%, transparent);
+    /* The least a day's column is wide; with one, a narrow room scrolls across instead of squeezing the days. */
+    --schedule-day-min: 0px;
     display: grid;
     grid-template-rows: auto calc(var(--schedule-span) * var(--schedule-hour));
     grid-template-columns: var(--schedule-rail);
-    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-columns: minmax(var(--schedule-day-min), 1fr);
     grid-auto-flow: column;
     min-width: 0;
     margin: 0;
@@ -133,6 +151,8 @@
     @media (forced-colors: active) {
       --schedule-color: CanvasText;
       --schedule-surface: Canvas;
+      /* The hours outside work are a tint, which says nothing in the system's colors. */
+      --schedule-off: transparent;
     }
   }
 
@@ -181,6 +201,11 @@
     .schedule-day[aria-current="date"] & {
       color: var(--color-text-strong);
     }
+
+    /* With the day's number in it, a round button, nothing is cut: the button's focus ring reaches past the line. */
+    &:has(.schedule-date-number) {
+      overflow: visible;
+    }
   }
 
   /*
@@ -199,16 +224,22 @@
     padding: 0;
     /* Events, the line of now and a focused event stack inside the day, never over a sticky heading above it. */
     isolation: isolate;
+    /* Under the hairlines, the hours outside work: a tint down to where work begins and from where it ends. */
     background:
       linear-gradient(var(--schedule-line), var(--schedule-line)) left / 1px 100% no-repeat,
-      repeating-linear-gradient(180deg, var(--schedule-line) 0 1px, transparent 1px var(--schedule-hour)) right / calc(100% - 1px) 100% no-repeat;
+      repeating-linear-gradient(180deg, var(--schedule-line) 0 1px, transparent 1px var(--schedule-hour)) right / calc(100% - 1px) 100% no-repeat,
+      linear-gradient(
+        180deg,
+        var(--schedule-off) calc((var(--schedule-work-from) - var(--schedule-from)) * var(--schedule-hour)),
+        transparent 0 calc((var(--schedule-work-to) - var(--schedule-from)) * var(--schedule-hour)),
+        var(--schedule-off) 0
+      );
     box-shadow: 0 1px 0 var(--schedule-line);
     list-style: none;
 
+    /* Only the two lines change sides; the tint runs down the day either way. */
     &:dir(rtl) {
-      background:
-        linear-gradient(var(--schedule-line), var(--schedule-line)) right / 1px 100% no-repeat,
-        repeating-linear-gradient(180deg, var(--schedule-line) 0 1px, transparent 1px var(--schedule-hour)) left / calc(100% - 1px) 100% no-repeat;
+      background-position: right, left, 0 0;
     }
 
     /* The hairlines stay, in the system's gray; the events inside keep the system's colors. */
@@ -493,7 +524,11 @@
     }
   }
 
-  /* A short event: the time beside the title when both fit, and under it, out of sight, when they do not. */
+  /*
+   * A short event, under two lines high: the time beside the title when both fit, and not at all when they do
+   * not. On the hours the title's line is made as tall as the event, so a time that wraps starts under the
+   * event's foot, whole and out of sight, and is never a line cut through its figures.
+   */
   @container schedule-event (height < 2rem) {
     .schedule-title, .schedule-time {
       flex: 0 1 auto;
@@ -501,6 +536,64 @@
 
     .schedule-time {
       flex-shrink: 0;
+    }
+
+    .schedule-event:not(.schedule-event-lane) .schedule-title {
+      margin-block-end: 100cqh;
+    }
+  }
+
+  /*
+   * An event too narrow for its time, as one of several side by side is: the time goes first, out of sight, and the
+   * title wraps by its words over the whole lines the event's height holds. A word longer than the line keeps its
+   * start and ends in an ellipsis on its own line, so the next word still begins a line and both are recognized;
+   * breaking it wherever the line ends left a letter or two alone on the second line. Under 5rem not even a range
+   * on a 24-hour clock fits; from there up the start is whole and an ellipsis ends the line. Both are in the
+   * event's name. The lines are counted by the event's height, a rem to a line, up to eight.
+   */
+  @container schedule-event (width < 5rem) {
+    .schedule-time {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+    }
+  }
+
+  @container schedule-event (width < 5rem) and (height >= 2rem) {
+    .schedule-title {
+      max-height: 2rem;
+      white-space: normal;
+    }
+  }
+
+  @container schedule-event (width < 5rem) and (height >= 3rem) {
+    .schedule-title {
+      max-height: 3rem;
+    }
+  }
+
+  @container schedule-event (width < 5rem) and (height >= 4rem) {
+    .schedule-title {
+      max-height: 4rem;
+    }
+  }
+
+  @container schedule-event (width < 5rem) and (height >= 5rem) {
+    .schedule-title {
+      max-height: 5rem;
+    }
+  }
+
+  @container schedule-event (width < 5rem) and (height >= 6rem) {
+    .schedule-title {
+      max-height: 6rem;
+    }
+  }
+
+  @container schedule-event (width < 5rem) and (height >= 8rem) {
+    .schedule-title {
+      max-height: 8rem;
     }
   }
 
@@ -515,7 +608,7 @@
     .schedule, .schedule-rail, .schedule-day, .schedule-event, .schedule-allday,
     .schedule-month, .schedule-weekdays, .schedule-weeks, .schedule-week, .schedule-date,
     .schedule-date-number, .schedule-list, .schedule-agenda, .schedule-agenda-day,
-    .schedule-view, .schedule-view-header
+    .schedule-view, .schedule-view-header, .schedule-slot, .schedule-selected, .schedule-zone
   )[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
@@ -546,6 +639,15 @@
       padding-block-end: calc(.375rem - 1px);
       border-block-end: 1px solid GrayText;
     }
+  }
+
+  /*
+   * The selected day's own piece of the band: its event across all the days, with which of its days this is in
+   * its words. A week that shows one day shows these in place of the week's strip, which a day's width cannot
+   * hold; a week of columns never draws them.
+   */
+  .schedule-allday .schedule-event-day {
+    display: none;
   }
 
   /* The name of the band, in the rail: "All day". */
@@ -694,14 +796,14 @@
       @apply --focus-ring;
     }
 
-    .schedule-date[aria-current="date"] & {
+    :is(.schedule-date, .schedule-day)[aria-current="date"] & {
       background: var(--color-surface-inverse);
       color: var(--color-text-inverse);
       box-shadow: var(--shadow-ink-top);
     }
 
     @media (forced-colors: active) {
-      .schedule-date[aria-current="date"] & {
+      :is(.schedule-date, .schedule-day)[aria-current="date"] & {
         forced-color-adjust: none;
         background: Highlight;
         color: HighlightText;
@@ -847,8 +949,30 @@
     font-family: var(--font-family-figures, inherit);
     list-style: none;
 
-    .schedule-event {
+    /*
+     * A button is as wide as its words, and an event, a size container, has none to be as wide as: in a list it
+     * takes the row.
+     */
+    .schedule-event.schedule-event-lane {
       --schedule-lane-height: 1.625rem;
+      width: 100%;
+      margin-inline: 0;
+
+      /* A row of a list that a finger taps: the row grows to 44px, as a menu's does, and its words keep their size. */
+      @media (pointer: coarse) {
+        --schedule-lane-height: 2.75rem;
+      }
+    }
+
+    /* A day's piece of a timed event that crosses midnight keeps its dot: a list has no edge for it to run to. */
+    .schedule-event.schedule-event-plain {
+      padding-inline-start: calc(.3125rem + 6px + .3125rem);
+
+      &::before {
+        content: '';
+        inset-block: calc(50% - 3px);
+        border-radius: 999px;
+      }
     }
   }
 
@@ -915,8 +1039,15 @@
   /*
    * A schedule a reader works: a header of controls over the body the schedule behavior writes. The header keeps
    * the period's name between the turns and the switch, and puts the name on a line of its own when the room is narrow.
+   *
+   * The name is given the same room whatever the period, as long as the longest an English week or day takes
+   * ("Dec 28, 2026 – Jan 3, 2027", "Wednesday, September 16, 2026"), so the header is laid out by its width and
+   * never by the words on show: going on a week never moves a control. Where the turns, that room and the controls
+   * after it do not fit in one line, the controls after it (the switch, and whatever the page adds there) move to a
+   * line under it; narrower, the name takes the first line; narrower still, the switch takes a whole line.
    */
   .schedule-view {
+    --schedule-view-title-width: 16rem;
     container: schedule-view / inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -932,9 +1063,13 @@
     min-width: 0;
   }
 
-  /* The period on show: "November 2026". Announced when it changes. */
+  /*
+   * The period on show: "November 2026". Announced when it changes. Its room is a length, not its words, so it
+   * wraps the line where the room does not fit and not where a longer name comes; a name longer than the room, in
+   * another language, still breaks over two lines evenly rather than leave the header.
+   */
   .schedule-view-title {
-    flex: 1 1 auto;
+    flex: 1 1 min(100%, var(--schedule-view-title-width));
     min-width: 0;
     margin: 0;
     color: var(--color-text-strong);
@@ -989,5 +1124,448 @@
         outline-color: Highlight;
       }
     }
+  }
+}
+
+@layer components.ui {
+  /*
+   * The zone the hours are in, over the rail: "GMT+8". It is as quiet as the labels under it; its name in words
+   * is the element's accessible name.
+   */
+  .schedule-zone {
+    grid-area: 1 / 1;
+    align-self: start;
+    min-width: 0;
+    padding-inline-end: .5rem;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-micro);
+    line-height: 1.5rem;
+    text-align: end;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /*
+   * Sticky: for a schedule taller or wider than what holds it. The headings and the all-day band stay at the top
+   * and the rail at the start, each on the surface the schedule stands on, and a corner over the rail covers the
+   * labels that pass under the headings. The hours begin half a rem under the headings, the room the first label
+   * stands in, so it is whole at rest and goes under them with the rest. A hairline closes the headings only
+   * while they are stuck, where the browser can tell (a scroll-state query); elsewhere the surface alone cuts
+   * what passes under. Where the browser has scroll-initial-target the hours start scrolled to the working day
+   * before any script; the behavior puts a body that scrolls there in every browser, and each time the view changes.
+   */
+  .schedule.schedule-sticky, .schedule-view-scroll .schedule {
+    --schedule-head: 2.25rem;
+    --schedule-lead: .5rem;
+    grid-template-rows: auto calc(var(--schedule-span) * var(--schedule-hour) + var(--schedule-lead));
+    position: relative;
+    padding-block-start: 0;
+    isolation: isolate;
+
+    &:has(.schedule-allday) {
+      grid-template-rows: auto auto calc(var(--schedule-span) * var(--schedule-hour) + var(--schedule-lead));
+    }
+
+    /*
+     * Where the hours start scrolled to: an hour before work begins, measured from the schedule's own top, so
+     * the headings and the band, which stay over that much of the hours, leave that hour in sight under them.
+     */
+    &::after {
+      content: '';
+      position: absolute;
+      inset-block-start: calc((var(--schedule-work-from) - var(--schedule-from) - 1) * var(--schedule-hour));
+      width: 1px;
+      height: 1px;
+      scroll-initial-target: nearest;
+      pointer-events: none;
+    }
+
+    &::before {
+      content: '';
+      position: sticky;
+      z-index: 6;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      grid-area: 1 / 1;
+      background: var(--schedule-surface);
+    }
+
+    .schedule-zone {
+      position: sticky;
+      z-index: 7;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      box-sizing: border-box;
+      height: var(--schedule-head);
+      padding-block: .375rem;
+      background: var(--schedule-surface);
+    }
+
+    .schedule-rail {
+      position: sticky;
+      z-index: 3;
+      inset-inline-start: 0;
+      margin-block-start: 0;
+      background: var(--schedule-surface);
+    }
+
+    .schedule-events {
+      margin-block-start: var(--schedule-lead);
+    }
+
+    .schedule-heading {
+      position: sticky;
+      z-index: 5;
+      inset-block-start: 0;
+      box-sizing: border-box;
+      height: var(--schedule-head);
+      padding-block: .375rem;
+      background: var(--schedule-surface);
+      line-height: 1.5rem;
+      container-type: scroll-state;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset-inline: 0;
+        inset-block-end: 0;
+        height: 1px;
+        background: var(--color-line-hair);
+        opacity: 0;
+        pointer-events: none;
+
+        @container scroll-state(stuck: top) {
+          opacity: 1;
+        }
+
+        @media (forced-colors: active) {
+          background: GrayText;
+        }
+      }
+    }
+
+    .schedule-allday {
+      position: sticky;
+      z-index: 5;
+      inset-block-start: var(--schedule-head);
+      margin-block-end: 0;
+      background: var(--schedule-surface);
+    }
+
+    /* The band closes the headings itself. */
+    &:has(.schedule-allday) .schedule-heading::after {
+      content: none;
+    }
+  }
+
+  /*
+   * A stretch of empty time, from --start to --end like an event: where a new event would go, or where a carried
+   * one would land. It is a mark of a place: out of the flow, under no pointer, and drawn only while the keys are
+   * on it or a pointer is marking it. Its words follow its height as an event's do.
+   */
+  .schedule-slot {
+    position: absolute;
+    z-index: 2;
+    top: calc((var(--start, 0) - var(--schedule-from)) * var(--schedule-hour) + 2px);
+    inset-inline: var(--schedule-inset) var(--schedule-inset-end);
+    container: schedule-event / size;
+    display: flex;
+    flex-flow: row wrap;
+    align-content: flex-start;
+    column-gap: .375rem;
+    box-sizing: border-box;
+    height: max(calc((var(--end, 1) - var(--start, 0)) * var(--schedule-hour) - 3px), 2px);
+    padding: clamp(0px, ((var(--end, 1) - var(--start, 0)) * var(--schedule-hour) - 3px - 1rem) / 2, .25rem) .5rem;
+    border-radius: calc(var(--radius-chip) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    overflow: hidden;
+    background: color-mix(in oklab, var(--schedule-color) 9%, var(--schedule-surface));
+    color: var(--color-text-strong);
+    box-shadow: inset 0 0 0 1px var(--color-line-mark), var(--shadow-raised);
+    opacity: 0;
+    pointer-events: none;
+
+    &:focus-visible, &[aria-busy="true"] {
+      opacity: 1;
+    }
+
+    &:focus-visible {
+      @apply --focus-ring;
+    }
+
+    @media (forced-colors: active) {
+      forced-color-adjust: auto;
+      outline: 2px dashed Highlight;
+      outline-offset: -2px;
+
+      &:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+      }
+    }
+  }
+
+  /*
+   * A schedule the reader edits. Its hours take a drag, so nothing on them is selected as text. An event that is
+   * carried fades where it was while the slot shows where it would land, and the cursor stays what the press made
+   * it wherever the pointer goes. For a mouse, the lower edge of an event tall enough to have one is a grip.
+   */
+  .schedule-editable {
+    .schedule-events {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .schedule-events .schedule-event:enabled::after {
+        content: '';
+        position: absolute;
+        inset-inline: 0;
+        inset-block-end: 0;
+        height: 8px;
+        background: linear-gradient(currentColor, currentColor) center 3px / 1rem 2px no-repeat;
+        opacity: 0;
+        cursor: ns-resize;
+      }
+
+      .schedule-events .schedule-event:enabled:is(:hover, :focus-visible)::after {
+        opacity: .4;
+      }
+
+      /* A piece that goes on past midnight ends on another day, and an event of one line has no edge to spare. */
+      .schedule-events .schedule-event-continues:enabled::after {
+        content: none;
+      }
+
+      @container schedule-event (height < 1.75rem) {
+        .schedule-events .schedule-event:enabled::after {
+          content: none;
+        }
+      }
+    }
+
+    &:has(.schedule-event[aria-busy="true"]) {
+      cursor: grabbing;
+
+      .schedule-event {
+        cursor: grabbing;
+      }
+    }
+
+    &:has(.schedule-event-resizing) {
+      cursor: ns-resize;
+
+      .schedule-event, .schedule-events .schedule-event:enabled::after {
+        cursor: ns-resize;
+      }
+    }
+  }
+
+  .schedule-event[aria-busy="true"] {
+    opacity: .45;
+  }
+
+  /* The end of an event the pointer holds. It draws nothing of its own: the cursor above reads it. */
+  .schedule-event-resizing {
+    touch-action: none;
+  }
+
+  /*
+   * The selected day's events, under the weeks of a narrow month, where the days themselves show only dots. A
+   * wide month has its events in the days and shows none of this.
+   */
+  .schedule-selected {
+    display: none;
+    margin: 0;
+    padding-block-start: 1rem;
+
+    .schedule-agenda-date {
+      padding-block: 0 .5rem;
+      padding-inline-start: .375rem;
+      color: var(--color-text-strong);
+    }
+  }
+
+  @container schedule-month (width < 36rem) {
+    .schedule-selected {
+      display: block;
+    }
+
+    /* Its events have the whole width: the time a narrow day put out of sight is back beside the title. */
+    .schedule-selected .schedule-event-plain .schedule-time {
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+    }
+
+    /* The selected day: an ink ring round its number. Today, selected, keeps its ink and takes the ring outside. */
+    .schedule-date[aria-selected="true"] .schedule-date-number {
+      box-shadow: inset 0 0 0 1.5px var(--color-text-strong);
+      color: var(--color-text-strong);
+    }
+
+    .schedule-date[aria-selected="true"][aria-current="date"] .schedule-date-number {
+      box-shadow: var(--shadow-ink-top), 0 0 0 2px var(--schedule-surface), 0 0 0 3.5px var(--color-text-strong);
+      color: var(--color-text-inverse);
+    }
+
+    @media (forced-colors: active) {
+      .schedule-date[aria-selected="true"] .schedule-date-number {
+        outline: 2px solid CanvasText;
+        outline-offset: -2px;
+      }
+
+      .schedule-date[aria-selected="true"][aria-current="date"] .schedule-date-number {
+        outline-offset: 2px;
+      }
+
+      .schedule-date[aria-selected="true"] .schedule-date-number:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+      }
+    }
+  }
+
+  /* The body is a size container, so a week answers the room it is given. */
+  .schedule-view-body {
+    container: schedule-body / inline-size;
+  }
+
+  /*
+   * A body that scrolls by itself: the view takes the height it is given, the header keeps its own, and the body
+   * scrolls what does not fit, with the headings of the hours and of a month's weekdays stuck at its top.
+   */
+  .schedule-view:has(.schedule-view-scroll) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .schedule-view-scroll {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+
+    .schedule-weekdays {
+      position: sticky;
+      z-index: 2;
+      inset-block-start: 0;
+      background: var(--schedule-surface);
+    }
+  }
+
+  /*
+   * A narrow week shows one day. The headings become a row of seven, the weekday over its number, and the day
+   * whose number is pressed is the one whose hours show, across all seven columns. The all-day band shows that
+   * day's events too, each across the band (schedule-event-day), in rows a finger can press.
+   */
+  @container schedule-body (width < 36rem) {
+    .schedule:has(.schedule-date-number[aria-pressed="true"]) {
+      --schedule-head: 3.75rem;
+
+      .schedule-day {
+        display: contents;
+      }
+
+      .schedule-heading {
+        display: grid;
+        grid-column: calc(var(--column, 1) + 1);
+        justify-items: center;
+        align-content: start;
+        gap: .125rem;
+        padding-block: 0 .5rem;
+        font-size: var(--font-size-micro);
+        line-height: 1rem;
+      }
+
+      .schedule-events {
+        grid-column: 2 / span var(--schedule-days, 1);
+      }
+
+      .schedule-allday {
+        grid-auto-rows: auto;
+
+        .schedule-event:not(.schedule-event-day) {
+          display: none;
+        }
+
+        .schedule-event-day {
+          display: flex;
+
+          /* A row as wide as the screen that a finger taps: it grows to 44px, as a list's does. */
+          @media (pointer: coarse) {
+            --schedule-lane-height: 2.75rem;
+          }
+        }
+      }
+
+      /* A day with nothing that lasts a whole day: the band keeps no room and no name, only its line under the headings. */
+      .schedule-allday:not(:has(.schedule-event-day)) {
+        min-height: 0;
+        padding-block: 0;
+
+        .schedule-allday-label {
+          display: none;
+        }
+      }
+
+      .schedule-day:not(:has(.schedule-date-number[aria-pressed="true"])) .schedule-events {
+        display: none;
+      }
+
+      .schedule-date-number {
+        min-width: 2rem;
+        height: 2rem;
+        font-size: var(--font-size-secondary);
+
+        /* Seven numbers across a phone leave columns narrower than 44px: the target grows up and down only. */
+        @media (pointer: coarse) {
+          position: relative;
+
+          &::after {
+            @apply --touch-target-block;
+          }
+        }
+      }
+
+      .schedule-date-number[aria-pressed="true"] {
+        box-shadow: inset 0 0 0 1.5px var(--color-text-strong);
+        color: var(--color-text-strong);
+      }
+
+      .schedule-day[aria-current="date"] .schedule-date-number[aria-pressed="true"] {
+        box-shadow: var(--shadow-ink-top), 0 0 0 2px var(--schedule-surface), 0 0 0 3.5px var(--color-text-strong);
+        color: var(--color-text-inverse);
+      }
+
+      @media (forced-colors: active) {
+        .schedule-date-number[aria-pressed="true"] {
+          outline: 2px solid CanvasText;
+          outline-offset: -2px;
+        }
+
+        .schedule-day[aria-current="date"] .schedule-date-number[aria-pressed="true"] {
+          outline-offset: 2px;
+        }
+
+        .schedule-date-number[aria-pressed="true"]:focus-visible {
+          outline: 2px solid Highlight;
+          outline-offset: 2px;
+        }
+      }
+    }
+  }
+
+  /* What the status region says is for assistive technology: it takes no room. */
+  .schedule-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
