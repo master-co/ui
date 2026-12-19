@@ -225,6 +225,7 @@ export const blocks = [
   { slug: 'reviews', name: 'Reviews', category: 'Marketing blocks', description: 'What buyers say about a product: the average, the spread of ratings, and reviews to sort, filter and add to.' },
   { slug: 'cookie-consent', name: 'Cookie consent', category: 'Marketing blocks', description: 'A notice at the foot of the page that asks before anything optional is stored, with refusing as easy as accepting, and the preferences behind it.' },
   { slug: 'product-list', name: 'Product list', category: 'Marketing blocks', description: 'A shop\'s shelf of product cards, as a grid or a list, with its states, and one product\'s pictures beside its buy box.' },
+  { slug: 'video-hero', name: 'Video hero', category: 'Marketing blocks', description: 'A page\'s opening with the product on film: the words, two actions and a player with captions and a transcript.' },
   { slug: 'page-header', name: 'Page header', category: 'Application blocks', description: 'The top of an app page: where you are, what it is and what you can do.' },
   { slug: 'sidebar', name: 'Sidebar', category: 'Application blocks', description: 'An app sidebar: the workspace, the navigation and the account.' },
   { slug: 'sign-in', name: 'Sign in', category: 'Application blocks', description: 'Sign in and sign up cards with providers, fields and a way back.' },
