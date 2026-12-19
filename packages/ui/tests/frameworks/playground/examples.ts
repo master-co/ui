@@ -83,7 +83,7 @@ export const outputs: Record<string, string[]> = {
   'compare': ['onValueChange'], 'tree': ['onValueChange'], 'wheel': ['onValueChange'], 'tabs': ['onValueChange'],
   'dialog': ['onOpenChange'], 'popover': ['onOpenChange'],
   'tags': ['onValueChange'], 'editable': ['onValueChange'], 'sortable': ['onValueChange'], 'kanban': ['onValueChange'],
-  'dial': ['onValueChange', 'onValueCommit'], 'color-picker': ['onValueChange'], 'signature': ['onValueChange'],
+  'dial': ['onValueChange', 'onValueCommit'], 'color-picker': ['onValueChange'], 'color-picker-popover': ['onValueChange'], 'signature': ['onValueChange'],
   'cropper': ['onValueChange', 'onValueCommit'], 'gantt': ['onValueChange', 'onValueCommit'], 'panel': ['onValueChange', 'onValueCommit'],
   'tour': ['onValueChange'],
   'carousel': ['onValueChange'], 'schedule': ['onValueChange'], 'gradient': ['onValueChange'], 'chart': ['onValueChange'],
