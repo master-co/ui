@@ -24,10 +24,13 @@ import PagePreview from '~/site/components/PagePreview.astro'
 
 ## 新密碼 \{#new-password\}
 
-連結會開啟第二張卡片。由於欄位會隱藏輸入的內容，它要求輸入新密碼兩次，並說明這是誰的帳戶。規則是至少 12 個字元，與[註冊卡片](/blocks/sign-in#sign-up)給的相同，寫在 `field-hint` 中，讓讀者在出錯前就能看見。
+連結會開啟第二張卡片。它說明這是誰的帳戶，並要求輸入新密碼，欄位下方列出伺服器對密碼的規則：每條規則一旦符合就會打勾，讓讀者在送出前就看出還缺什麼。一個[量表](/components/meter#segmented)搭配說明文字，顯示密碼的強度；欄位結尾的按鈕則會顯示輸入的內容。這些組成部分就是[輸入欄位頁面](/components/input#new-password)所列出的那些。
 
-<PagePreview name="new-password" title="新密碼" example="password-reset-new" caption="試試太短的密碼，或兩個不一致的密碼，再輸入兩個一致的密碼。不會變更任何帳戶，結果出現時密碼也會被清除。" />
+<PagePreview name="new-password" title="新密碼" example="password-reset-new" caption="試試太短的密碼、含有 yiching 的密碼，或兩個不一致的密碼，再輸入兩個一致的密碼。不會變更任何帳戶，結果出現時密碼也會被清除。" />
 
+- **規則是一份清單，而不是一句話。** 一份帶有 `bullets-check` 的[條列清單](/components/bullets#markers)：尚未符合的規則是 `bullets-off`，顯示為一道短線，每個項目都以「Met」（已符合）或「Not met」（未符合）開頭，供螢幕閱讀器讀出。這份清單位於欄位的 `aria-describedby` 中，另有一行帶有 `role="status"` 的文字，會在停止輸入一秒後說出符合的數量和強度。規則是這個伺服器的兩條：長度，以及不得包含讀者自己的姓名；第一條與[註冊卡片](/blocks/sign-in#sign-up)給的相同。
+- **強度是一個詞加上一條長條。** 「Weak」（弱）、「Fair」（普通）、「Good」（良好）或「Strong」（強）顯示在 `meter meter-segmented` 旁，量表的色調依其 `low` 和 `high` 而定。模組中的評分只看長度，在 12、16 和 20 個字元時各升一級，只是為了讓長條動起來：實際的評分請採用伺服器的政策，或經過審查的估算工具。
+- **密碼可以顯示出來**：使用其[輸入群組](/components/input#password)的 `input-group-reveal` 按鈕；Caps Lock 開啟時，會有一行 `field-caps` 提示。這裡仍要求再輸入一次確認；密碼看得見時，確認欄位能抓到的錯誤比以前少，產品也可以省略它。
 - **兩個欄位都是 `autocomplete="new-password"`**，密碼管理工具才能據此建議密碼並儲存。另有一個唯讀的地址欄位，設有 `autocomplete="username"`，既看不見也不在 Tab 順序中，用來告訴密碼管理工具這組密碼屬於哪個帳戶。
 - **兩次輸入一致，是和其他規則一樣的限制條件。** 第二個欄位與第一個不同時，會帶有自訂的有效性訊息，因此瀏覽器回報不一致的方式與回報缺少值完全相同，顯示的也是同一個 `field-error`。
 - **結果說明還有什麼跟著改變**：其他裝置已登出。接著是一個按鈕，通往登入。
@@ -38,7 +41,7 @@ import PagePreview from '~/site/components/PagePreview.astro'
 
 每張卡片各有自己的模組，做的都是同樣幾件事。它啟用按鈕：按鈕在標記中是 `disabled`，因此背後沒有伺服器的表單不會被送到它所在的頁面。錯誤訊息顯示時，它把該欄位的錯誤訊息加入 `aria-describedby`，之後再移除。表單有效並送出時，它顯示結果，並將焦點移到結果的標題。
 
-第二個模組還會在任一欄位每次觸發 `input` 時，以 `setCustomValidity` 比對兩組密碼，因此修正第一個欄位會立刻清除第二個欄位的錯誤。結果出現時它會重設表單：兩組密碼都從頁面上消失，而且從不會寫入 URL、主控台或儲存空間。
+第二個模組還會在每次 `input` 時為規則打勾並更新量表，套用瀏覽器沒有對應屬性的那條規則，並在任一欄位每次觸發 `input` 時比對兩組密碼，這些全都透過 `setCustomValidity`，因此修正第一個欄位會立刻清除第二個欄位的錯誤。它會把 `password` [行為](/guide/behaviors)掛載到顯示密碼的按鈕上。結果出現時它會重設表單：兩組密碼都從頁面上消失，而且從不會寫入 URL、主控台或儲存空間。
 
 兩個模組都不會送出任何內容。在應用程式中，`submit` 處理常式會提交表單，並在伺服器回應時顯示結果；第二張卡片還必須處理已過期的連結，顯示 `alert alert-danger` 並提供重新索取的方式。沒有腳本時，欄位、標籤和提示都還在，按鈕維持停用，並由一行 `<noscript>` 提供可寫信的地址。
 
@@ -47,13 +50,14 @@ import PagePreview from '~/site/components/PagePreview.astro'
 - 卡片標題是頁面的 `<h1>`。結果有自己的 `<h1>`，帶有 `tabindex="-1"`，焦點會移到它上面，因此畫面的切換會被讀出，鍵盤操作也從答覆處接續。
 - 每個欄位都有可見的標籤。提示從一開始就在欄位的 `aria-describedby` 中；錯誤訊息只在顯示期間加入。
 - 送出失敗時保留瀏覽器本身的行為：焦點移到第一個有誤的欄位，瀏覽器也會說明原因。
-- 每則錯誤訊息都說明該怎麼做：「Use at least 12 characters.」（請使用至少 12 個字元。）、「Enter the same password again.」（請再輸入一次相同的密碼。）
+- 每則錯誤訊息都說明該怎麼做：「Use at least 12 characters.」（請使用至少 12 個字元。）、「Leave your name and your email address out of it.」（請勿包含你的姓名和電子郵件地址。）、「Enter the same password again.」（請再輸入一次相同的密碼。）
+- 規則的狀態以文字表示，也就是「Met」或「Not met」，強度也是一個詞；兩者都不只靠色彩。
 - 按鈕只在腳本就緒之前停用，絕不因為表單尚未填完而停用。
 - 不要加上大寫字母或符號的規則。讓密碼難以猜中的是長度，而讀者看不見的規則只能靠反覆嘗試來滿足。
 
 ## 相關內容 \{#related\}
 
-<ComponentLinks slugs={['surface', 'form', 'input', 'button', 'alert', 'icon-frame', 'heading', 'link']} />
+<ComponentLinks slugs={['surface', 'form', 'input', 'meter', 'bullets', 'button', 'alert', 'icon-frame', 'heading', 'link']} />
 
 <ComponentLinks kind="blocks" slugs={['sign-in']} />
 
