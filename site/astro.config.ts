@@ -22,6 +22,11 @@ export default defineConfig({
   server: { port: 3300 },
   devToolbar: { enabled: false },
   integrations: [
+    // Deliver the previews' shared stylesheet and large scripts as files, once, instead of inside every preview.
+    // It comes before the shell, whose own pass over the built site holds every page in memory at once: with the
+    // behaviors bundle still inside each preview's `srcdoc` and `props`, the pages came to 2 GB and the build ran
+    // out of heap. The two passes touch different parts of a page, so their order changes no byte of the output.
+    { name: 'ui-preview-assets', hooks: { 'astro:build:done': ({ dir }) => sharePreviewAssetsIn(fileURLToPath(dir)) } },
     masterSite(site),
     {
       name: 'ui-preview-output',
@@ -36,8 +41,6 @@ export default defineConfig({
         }
       }
     },
-    // Deliver the previews' shared stylesheet and large scripts as files, once, instead of inside every preview.
-    { name: 'ui-preview-assets', hooks: { 'astro:build:done': ({ dir }) => sharePreviewAssetsIn(fileURLToPath(dir)) } },
     { name: 'ui-speculation-rules', hooks: { 'astro:build:done': ({ dir }) => addSpeculationRulesIn(fileURLToPath(dir)) } },
     // Draw each page's social card into `/og/` in place of the shell's `/api/og-image` link, which a static site cannot
     // answer; then complete the Open Graph tags and write the sitemap and the robots.txt that names it.
