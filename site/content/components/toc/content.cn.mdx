@@ -5,6 +5,7 @@ description: "将各节标题列为链接，CSS 标出当前可见的一节。"
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 目录沿一条细线将页面中的各级标题列为一列低调的链接。当前可见章节的链接以墨色显示，细线上的标记会随章节切换滑向对应的链接。浏览器支持 `scroll-target-group` 时，页面会自动标记当前章节：列表跟随滚动，目标位于视口内的链接匹配 `:target-current`。整个过程由 CSS 完成，无需观察器或脚本。
@@ -56,13 +57,47 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ## 手动标记当前章节 \{#marking\}
 
-在链接上设置 `aria-current="true"` 会呈现与 `:target-current` 相同的状态。静态列表可由服务器设置，浏览器不支持 scroll-target-group 时可通过 `IntersectionObserver` 设置。两者同时存在时会标记同一个链接，因为它们都跟随当前可见的章节。
+在链接上设置 `aria-current="true"` 会呈现与 `:target-current` 相同的状态。静态列表可由服务器设置，浏览器不支持 scroll-target-group 时可通过脚本设置。两者同时存在时会标记同一个链接，因为它们都跟随当前可见的章节。
+
+| 浏览器 | 列表的表现 |
+| --- | --- |
+| Chrome 和 Edge 140 及以上版本 | 页面滚动时，当前可见章节的链接会被标记，无需脚本。 |
+| Firefox 和 Safari | 一组链接，都不会被标记。点击其中一个会跳到对应的标题，[跳转高亮](/components/flash)会短暂地为它加上一圈轮廓。 |
+
+第二行已经是完整的目录，在这些浏览器中，仅靠 CSS 也做不到更多：`:target` 标记的是链接跳转到的标题，而不是链接本身；滚动时间线则需要在页面中为每个章节写入一个名称。如果希望所有浏览器都显示标记，只需几行仅在不支持 scroll-target-group 时运行的代码，这就是全部的回退方案。它们观察各个标题越过窗口上方三分之一处的时机，并把 `aria-current` 移到最后一个越过的标题所对应的链接上。页面可能在最后几个标题到达这条线之前就已结束：滚动到底部后，窗口中的最后一个标题即为当前标题。
+
+```js name=toc.js
+// Only where the browser does not mark the section in view by itself.
+if (!CSS.supports('scroll-target-group', 'auto')) {
+  for (const toc of document.querySelectorAll('.toc')) {
+    const links = [...toc.querySelectorAll('.toc-link')]
+    const headings = links.map(link => document.getElementById(decodeURIComponent(link.hash.slice(1))))
+    // The section in view is the last one whose heading has passed the top third of the window; at the end of
+    // the page, which the last headings may never reach, the last one in the window.
+    const mark = () => {
+      const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 1
+      const line = end ? innerHeight : innerHeight / 3
+      const current = headings.findLast(heading => heading?.getBoundingClientRect().top <= line) ?? headings[0]
+      links.forEach((link, index) => link.setAttribute('aria-current', headings[index] === current ? 'true' : 'false'))
+    }
+    const observer = new IntersectionObserver(mark, { rootMargin: '0px 0px -67% 0px' })
+    for (const heading of headings) if (heading) observer.observe(heading)
+    // Reaching the end moves no heading across the line, so the end of a scroll asks again.
+    addEventListener('scrollend', mark)
+    mark()
+  }
+}
+```
+
+以上适用于由窗口滚动的页面。如果列表旁边是自带滚动的容器，请把该元素作为观察器的 `root`，并从它的顶部开始测量各个标题的位置。
 
 ## 无障碍 \{#accessibility\}
 
 - 列表使用带标签的 `<nav>`，例如“本页目录”，以便在页面的地标区域中找到它，并与主导航区分开。
 - 链接通过 `id` 跳转到标题。如果滚动区域上方有吸顶的[导航栏](/components/navbar)，为滚动容器设置 `scroll-padding-top`，避免跳转后标题被导航栏遮住。
 - 当前链接的文字颜色会变化，旁边的细线上还有一道宽 1.5px 的墨色标记。这两种提示都不依赖色相。启用减少动态效果时，标记直接移到新位置，省去滑动动画。
+- `:target-current` 只是绘制出来的，不会被播报：屏幕阅读器只能通过 `aria-current` 得知哪个链接是当前链接，而它由服务器或脚本设置。
+- 在触摸屏上，每个链接都是高 44px 的一行。在强制颜色模式下，当前链接及其标记以 `Highlight` 绘制，细线则是系统文字颜色的一条线。
 
 ## 类名 \{#classes\}
 
@@ -71,6 +106,12 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 自定义属性 \{#custom-properties\}
 
 <ContractTable name="toc" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['nav', 'flash', 'back-to-top']} />
+
+<ComponentLinks kind="pages" slugs={['docs', 'article']} />
 
 ## 源码 \{#source\}
 
