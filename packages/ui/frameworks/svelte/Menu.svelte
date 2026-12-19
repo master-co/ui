@@ -3,7 +3,8 @@
   import type { HTMLAttributes } from 'svelte/elements'
 
   export type MenuItem =
-    | { label: string, shortcut?: string, href?: string, onSelect?: () => void, danger?: boolean, disabled?: boolean }
+    /** `current`, on an item with `href`: the link to the page the reader is on, marked `aria-current="page"`. */
+    | { label: string, shortcut?: string, href?: string, current?: boolean, onSelect?: () => void, danger?: boolean, disabled?: boolean }
     | { separator: true }
 
   export interface MenuProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
@@ -53,7 +54,7 @@
       <hr class="menu-separator" />
     {:else if item.href}
       <!-- A link that is disabled goes nowhere: it keeps its place and its words, without the address. -->
-      <a class={item.danger ? 'menu-item menu-item-danger' : 'menu-item'} role="menuitem" href={item.disabled ? undefined : item.href} aria-disabled={item.disabled || undefined}>{item.label}{#if item.shortcut !== undefined}<span class="menu-shortcut">{item.shortcut}</span>{/if}</a>
+      <a class={item.danger ? 'menu-item menu-item-danger' : 'menu-item'} role="menuitem" href={item.disabled ? undefined : item.href} aria-current={item.current ? 'page' : undefined} aria-disabled={item.disabled || undefined}>{item.label}{#if item.shortcut !== undefined}<span class="menu-shortcut">{item.shortcut}</span>{/if}</a>
     {:else}
       <button type="button" class={item.danger ? 'menu-item menu-item-danger' : 'menu-item'} role="menuitem" popovertarget={name} popovertargetaction="hide" onclick={item.onSelect} disabled={item.disabled}>{item.label}{#if item.shortcut !== undefined}<span class="menu-shortcut">{item.shortcut}</span>{/if}</button>
     {/if}

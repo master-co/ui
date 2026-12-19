@@ -859,9 +859,10 @@ export const scenarios: Record<string, Scenario> = {
     ]
     const mounted = await driver.mount('menu', { items, 'aria-label': 'Project' })
     conforms(page)
-    const away = await driver.mount('menu', { items: [{ label: 'Billing', href: '#billing', disabled: true }], 'aria-label': 'Account' })
+    const away = await driver.mount('menu', { items: [{ label: 'Usage', href: '#usage', current: true }, { label: 'Billing', href: '#billing', disabled: true }], 'aria-label': 'Account' })
     const billing = page.all<HTMLAnchorElement>('.menu-item[aria-disabled="true"]').at(-1)!
     assert.equal(billing.hasAttribute('href'), false, 'a disabled link goes nowhere')
+    assert.deepEqual(page.all('.menu-item[aria-current]').map(item => [item.textContent, item.getAttribute('aria-current')]), [['Usage', 'page']], 'the link to the current page says so, and no other item does')
     await driver.act(() => away.unmount())
     const menu = page.one<HTMLElement>('.menu')
     const trigger = page.one<HTMLButtonElement>('button.btn')

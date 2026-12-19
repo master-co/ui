@@ -13,6 +13,10 @@
  * `role="menuitem"` are the author's to write, together with this behavior. A link closes the menu by leaving
  * the page; a link to a place on the same page leaves nothing, so the behavior closes the whole menu for it.
  *
+ * An item may open a dialog, with `commandfor` and `command="show-modal"` or from the page's script. The dialog
+ * closes the menu under it, and when the dialog closes the browser has only the hidden item to give focus back
+ * to, so focus falls to the page: the behavior gives it to what the menu was opened from, its button.
+ *
  * `contextMenu(target, menu)` opens a `menu-context` for a target: at the pointer on a right click or a
  * long press, and at the target from the keyboard.
  */
@@ -22,6 +26,27 @@ import { enabled, inPage, isOpen, pressed, typeahead } from './internal.js'
 const attached = new WeakMap()
 /** @type {WeakMap<Element, AbortController>} */
 const targets = new WeakMap()
+/**
+ * What each menu was opened from: the button the browser names, or what had focus as it opened.
+ * @type {WeakMap<Element, HTMLElement>}
+ */
+const openers = new WeakMap()
+
+/**
+ * Where focus goes back to for a menu: what its outermost level was opened from, a submenu's own opener being
+ * an item that is hidden with the menu, or else the first control of the page that opens that level.
+ * @param {HTMLElement} root
+ * @returns {HTMLElement | null}
+ */
+function openerOf(root) {
+  let outer = root
+  for (let up = root.parentElement?.closest('.menu'); up; up = up.parentElement?.closest('.menu')) outer = /** @type {HTMLElement} */ (up)
+  const opener = openers.get(outer)
+  if (opener?.isConnected) return opener
+  if (!outer.id) return null
+  const points = (/** @type {Element} */ each) => (each.getAttribute('popovertarget') === outer.id && each.getAttribute('popovertargetaction') !== 'hide') || each.getAttribute('commandfor') === outer.id
+  return /** @type {HTMLElement | undefined} */ ([...outer.ownerDocument.querySelectorAll('[popovertarget], [commandfor]')].find((each) => points(each) && !outer.contains(each))) ?? null
+}
 
 /**
  * @param {HTMLElement} root The element with the `menu` class and the popover attribute.
@@ -60,14 +85,45 @@ export function menu(root) {
   }
 
   root.addEventListener('toggle', (event) => {
-    if (event.target !== root || !isOpen(root)) return
+    if (event.target !== root) return
+    const document = root.ownerDocument
+    const active = /** @type {HTMLElement | null} */ (document.activeElement)
+    if (!isOpen(root)) return
+    // What the menu was opened from is kept for the way back. The browser names the button; a menu that script
+    // opened, a context menu, has what had focus.
+    const source = /** @type {ToggleEvent & { source?: Element | null }} */ (event).source ?? (active && active !== document.body && !root.contains(active) ? active : null)
+    if (source) openers.set(root, /** @type {HTMLElement} */ (source))
+    else openers.delete(root)
     // An item with autofocus has taken focus as the browser opened the menu: it keeps it, as an action with
     // autofocus does in a coachmark and as focus already inside a panel does.
-    if (root.contains(root.ownerDocument.activeElement)) return
+    if (root.contains(active)) return
     const first = items()[0]
     // Opened by a press, the first item takes focus for the keys that may follow without a ring: Safari would
     // otherwise draw the keyboard's ring on it after a tap. Opened by a key, the ring shows where focus went.
-    if (first) control(first).focus(/** @type {FocusOptions} */ ({ focusVisible: !pressed(root.ownerDocument) }))
+    if (first) control(first).focus(/** @type {FocusOptions} */ ({ focusVisible: !pressed(document) }))
+  }, { signal })
+
+  // A dialog that an item opens closes the menu under it. When that dialog closes, the browser gives focus back
+  // to what had it: the item, which is hidden with its menu, so focus falls to the page; in Safari a press on
+  // the item has dropped focus before that. It goes to what the menu was opened from instead, unless the page
+  // has moved it somewhere of its own by then. The dialog opens once the click has been heard everywhere, by the
+  // item's command or by the page's script, and takes focus as it does: that is how it is known. A dialog that
+  // the menu or its opener stands in is not one an item opened.
+  root.addEventListener('click', (event) => {
+    const item = /** @type {Element} */ (event.target).closest?.('.menu-item')
+    if (item?.closest('.menu') !== root) return
+    setTimeout(() => {
+      const document = root.ownerDocument
+      const dialog = document.activeElement?.closest('dialog')
+      const back = dialog && !signal.aborted ? openerOf(root) : null
+      if (!dialog || !back || dialog.contains(root) || dialog.contains(back)) return
+      dialog.addEventListener('close', () => {
+        const now = document.activeElement
+        if (now && now !== document.body && !dialog.contains(now) && !root.contains(now)) return
+        // As the browser gives it back: without scrolling the page, and after a press without the keyboard's ring.
+        back.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(document) ? { focusVisible: false } : {}) }))
+      }, { once: true, signal })
+    })
   }, { signal })
 
   root.addEventListener('keydown', (event) => {

@@ -4,6 +4,7 @@ description: "ボタンに沿って開く、アクション一覧のポップオ
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -80,6 +81,34 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 スクリプトで制御する項目には、代わりに`aria-checked="true"`を付け、`role="menuitemcheckbox"`または`role="menuitemradio"`を指定できます。
 
+## 現在のページ \{#current-page\}
+
+リンクで構成するメニューはナビゲーションです。スマートフォンで[ナビゲーションバー](/components/navbar)の切り替えボタンが開くメニューには、バーが広いときに表示するリンクが入ります。バー自体のリンクと同じように、利用者が今いるページへのリンクには`aria-current="page"`を付けます。その行はポインターを重ねたときと同じ色調になり、先頭にインク色の短い印が付くため、同じ色調になるポインター下の行と区別できます。[ナビゲーション](/components/nav)の現在の行のように、シートとして浮き上がることはありません。メニューはすでに浮き上がった面なので、その上にシートを重ねても見分けられないためです。
+
+<ComponentPreview name="current-page" height={272} title="現在のページ" html={`<div class="max-w(380) mx-auto">
+  <header class="navbar">
+    <a class="navbar-brand" href="#">Atlas</a>
+    <nav class="navbar-nav" aria-label="Main">
+      <a class="navbar-link" href="#">Product</a>
+      <a class="navbar-link" href="#">Pricing</a>
+      <a class="navbar-link" href="#">Docs</a>
+      <a class="navbar-link" href="#" aria-current="page">Changelog</a>
+    </nav>
+    <div class="navbar-end">
+      <a class="btn btn-sm" href="#">Sign in</a>
+      <button type="button" class="btn btn-quiet btn-square btn-sm navbar-toggle" popovertarget="current-menu" aria-label="Open the menu"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5L13 5.5"/><path d="M3 10.5L13 10.5"/></svg></button>
+      <div class="menu menu-end" id="current-menu" popover>
+        <a class="menu-item" href="#">Product</a>
+        <a class="menu-item" href="#">Pricing</a>
+        <a class="menu-item" href="#">Docs</a>
+        <a class="menu-item" href="#" aria-current="page">Changelog</a>
+      </div>
+    </div>
+  </header>
+</div>`} bodyClass="content-start p-md" caption="メニューを開いてください。Changelogが、このバーのある現在のページです。" />
+
+`aria-current`の値が`false`以外なら、印が描画されます。ページには`page`、ページ内の場所には`location`、どちらにも当てはまらない場合は`true`を使います。この印が示すのは利用者の現在地です。表示形式や並び順など、利用者が選んだものは、末尾にチェックマークが付く[選択状態を持つ項目](#checkable-items)にします。強制カラーモードでは、現在の行は行の内側のアウトラインで示され、ポインターやキー操作の対象になっている行は塗りつぶされます。
+
 ## 配置 \{#placement\}
 
 メニューはボタンの下に開き、開始端がそろいます。行やツールバーの末尾にあるボタンでは、`menu-end`で終了端をそろえられます。`menu-top`を指定すると上に開きます。スペースが足りない場合は、自動で反対側に開きます。上下どちらのスペースよりも高いメニューは、[ポップオーバー](/components/popover)と同じように、使えるスペースに収まってスクロールします。
@@ -155,6 +184,7 @@ for (const element of document.querySelectorAll('.menu')) menu(element)
 - **開く。** メニューが開くと、最初の項目にフォーカスが移ります。
 - **移動する。** 矢印キー、<kbd>Home</kbd>、<kbd>End</kbd>、文字キーで項目間のフォーカスを移動します。非表示の項目と無効な項目は飛ばします。<kbd>Tab</kbd>を押すとメニューが閉じます。
 - **サブメニュー。** `aria-haspopup="menu"`を持ち、直後に`menu-sub`がある項目では、サブメニューの方向を指す矢印キーで開きます。反対の矢印キーで閉じると、フォーカスは元の項目に戻ります。右から左に表示するメニューでは、左右のキーが入れ替わります。サブメニューで <kbd>Esc</kbd> を押した場合も、そのサブメニューだけを閉じて元の項目にフォーカスを戻します。ブラウザーに任せると、サブメニューは閉じてもフォーカスがページに落ちてしまいます。
+- **項目から開くダイアログ。** 項目は、`commandfor`と`command="show-modal"`、または`click`リスナーで[ダイアログ](/components/dialog)を開けます。モーダルダイアログは、その下にあるメニューを閉じます。ダイアログが閉じると、ブラウザーはダイアログを開いた項目にフォーカスを戻しますが、その項目はメニューとともに非表示になっているため、フォーカスはページに落ちてしまいます。ビヘイビアは代わりにメニューのボタンにフォーカスを移します。ただし、それまでにページが独自の場所へフォーカスを移していた場合は除きます。ビヘイビアを使わない場合は、ダイアログの`close`イベントでボタンにフォーカスを移します。
 - **項目のネイティブ動作。** ボタン、リンク、ラベル付き項目内のチェックボックスやラジオボタンは、従来どおり<kbd>Enter</kbd>と<kbd>Space</kbd>で操作できます。ビヘイビアは状態の設定もイベントの発行も行いません。項目の`click`イベントと`menu-input`の`change`イベントを監視してください。
 - **ロール。** ビヘイビアはロールを追加しません。プレビューと同様に、ビヘイビアを適用するときは、メニューに`role="menu"`、各項目に`role="menuitem"`を指定します。
 
@@ -229,10 +259,11 @@ iOSは長押しで`contextmenu`を発行しないため、ビヘイビアが自�
 - スクリプトを使わないメニューは、ボタンやリンクを含むポップオーバーです。<kbd>Tab</kbd>で項目間を移動でき、<kbd>Esc</kbd>で閉じるとフォーカスがボタンに戻ります。この構成だけで適切に操作できるため、`role="menu"`は追加しないでください。
 - `role="menu"`と`role="menuitem"`は、矢印キーで移動できることを示します。`menu`ビヘイビア、または同等のキー操作を提供する独自のスクリプトと併用する場合に限り追加してください。
 - アイコンだけのボタンには、`aria-label`でアクセシブルな名前を付けます。
+- リンクで構成するメニューでは、利用者が今いるページを`aria-current="page"`で示します。スクリーンリーダーはリンクとともにそれを読み上げ、[印](#current-page)も同じ属性をもとに描画されます。
 
 ## React、Svelte、Vue \{#frameworks\}
 
-`menu`コンポーネントは、データから項目を描画し、メニューを起動要素に関連付けて、ビヘイビアを適用します。起動要素の代わりに対象を渡すと、コンテキストメニューになります。さらに`on`に対象内の行などの項目を表すセレクターを渡すと、`contextMenu`自体の[`on`](#context-menu)と同じく、それらの項目でだけメニューが開きます。`npx master-ui add menu`でプロジェクトにコピーできます。コンポーネントの構成と使い方は[React、Svelte、Vue](/guide/frameworks)を参照してください。
+`menu`コンポーネントは、データから項目を描画し、メニューを起動要素に関連付けて、ビヘイビアを適用します。起動要素の代わりに対象を渡すと、コンテキストメニューになります。さらに`on`に対象内の行などの項目を表すセレクターを渡すと、`contextMenu`自体の[`on`](#context-menu)と同じく、それらの項目でだけメニューが開きます。`href`を持つ項目はリンクになり、その項目に`current`を指定すると[利用者が今いるページ](#current-page)を示します。`npx master-ui add menu`でプロジェクトにコピーできます。コンポーネントの構成と使い方は[React、Svelte、Vue](/guide/frameworks)を参照してください。
 
 <FrameworkSource name="menu" />
 
@@ -243,6 +274,12 @@ iOSは長押しで`contextmenu`を発行しないため、ビヘイビアが自�
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="menu" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['popover', 'select', 'command', 'dialog']} />
+
+<ComponentLinks kind="blocks" slugs={['page-header']} />
 
 ## ソース \{#source\}
 

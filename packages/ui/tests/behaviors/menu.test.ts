@@ -637,3 +637,103 @@ test('menu: opened by a press, the first item takes focus without the keyboard\'
   assert.deepEqual(told, [false, true])
   assert.deepEqual(thrown, [])
 })
+
+/** A menu with an item that opens a dialog, one in a submenu that does, and a field elsewhere in the page. */
+const withDialog = () => markup()
+  .replace('id="rename" popovertarget="project-menu" popovertargetaction="hide"', 'id="rename" commandfor="rename-dialog" command="show-modal"')
+  + '\n<dialog id="rename-dialog"><input id="name"><button type="button" id="cancel">Cancel</button></dialog>\n<input id="search">'
+
+test('menu: when a dialog that an item opened closes, focus goes back to what the menu was opened from', async () => {
+  const { root, sub, one, click, document, focused } = setup(withDialog())
+  menu(root)
+  menu(sub)
+  const dialog = one<HTMLDialogElement>('#rename-dialog')
+  const tick = () => new Promise(resolve => setTimeout(resolve))
+  /**
+   * A press on an item that opens the dialog. happy-dom runs no command, closes no popover under a dialog and
+   * moves no focus into one: the test does what a browser does, in a browser's order.
+   */
+  const run = async (item: string) => {
+    click(one(item))
+    dialog.showModal()
+    sub.hidePopover()
+    root.hidePopover()
+    one<HTMLElement>('#name').focus()
+    await tick()
+  }
+  const opened = () => { one<HTMLElement>('#project').focus(); root.showPopover() }
+
+  opened()
+  await run('#rename')
+  // Chromium sends close while focus is still on a control of the closed dialog.
+  dialog.close()
+  assert.equal(focused(), 'project', 'from inside the closed dialog')
+
+  opened()
+  await run('#rename')
+  // And where the browser has already let go of it, focus is on the page.
+  one<HTMLElement>('#name').blur()
+  assert.equal(document.activeElement, document.body)
+  dialog.close()
+  assert.equal(focused(), 'project', 'from the page')
+
+  opened()
+  sub.showPopover()
+  await run('#atlas')
+  dialog.close()
+  assert.equal(focused(), 'project', 'an item of a submenu goes back to what opened the outermost menu')
+
+  opened()
+  await run('#rename')
+  // A page that sends focus somewhere of its own as the dialog closes keeps it.
+  dialog.addEventListener('close', () => one<HTMLElement>('#search').focus(), { once: true, capture: true })
+  dialog.close()
+  assert.equal(focused(), 'search', 'focus the page has moved is left alone')
+
+  // An item that opens no dialog leaves nothing behind: a dialog opened later from elsewhere is not the menu's.
+  opened()
+  click(one('#duplicate'))
+  root.hidePopover()
+  one<HTMLElement>('#project').focus()
+  await tick()
+  dialog.showModal()
+  one<HTMLElement>('#name').focus()
+  one<HTMLElement>('#name').blur()
+  dialog.close()
+  assert.equal(document.activeElement, document.body, 'a dialog no item opened')
+})
+
+test('menu: a dialog the menu stands in is not one its item opened, and a detached menu sends focus nowhere', async () => {
+  const inside = dom(`<dialog id="settings"><button type="button" id="more" popovertarget="more-menu">More</button>
+<div id="more-menu" popover class="menu"><button type="button" class="menu-item" id="reset" popovertarget="more-menu" popovertargetaction="hide">Reset</button></div></dialog>`)
+  inside.window.addEventListener('error', (event: any) => thrown.push(event.error ?? event.message))
+  const tick = () => new Promise(resolve => setTimeout(resolve))
+  const settings = inside.one<HTMLDialogElement>('#settings')
+  const more = inside.one('#more-menu')
+  menu(more)
+  settings.showModal()
+  inside.one<HTMLElement>('#more').focus()
+  more.showPopover()
+  inside.click(inside.one('#reset'))
+  more.hidePopover()
+  inside.one<HTMLElement>('#more').focus()
+  await tick()
+  inside.one<HTMLElement>('#more').blur()
+  settings.close()
+  assert.equal(inside.document.activeElement, inside.document.body, 'the menu\'s own dialog closed')
+
+  const { root, one, click, document } = setup(withDialog())
+  const detach = menu(root)
+  const dialog = one<HTMLDialogElement>('#rename-dialog')
+  one<HTMLElement>('#project').focus()
+  root.showPopover()
+  click(one('#rename'))
+  dialog.showModal()
+  root.hidePopover()
+  one<HTMLElement>('#name').focus()
+  await tick()
+  detach()
+  one<HTMLElement>('#name').blur()
+  dialog.close()
+  assert.equal(document.activeElement, document.body, 'detached before the dialog closed')
+})

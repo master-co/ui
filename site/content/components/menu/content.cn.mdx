@@ -5,6 +5,7 @@ description: "在触发按钮旁打开弹出层，展示一组操作。"
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -81,6 +82,34 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 由脚本控制的菜单项也可以改用 `aria-checked="true"`，并配合 `role="menuitemcheckbox"` 或 `role="menuitemradio"`。
 
+## 当前页面 \{#current-page\}
+
+由链接组成的菜单就是导航：[导航栏](/components/navbar)的切换按钮在手机上打开的菜单，包含的正是导航栏在宽屏下显示的那些链接。用 `aria-current="page"` 标记指向读者所在页面的链接，与导航栏自身链接的标记方式相同。这一行保持指针悬停时的色调，起始端另有一小段墨色标记，因此能与色调相同的悬停行区分开。它不会像[纵向导航](/components/nav)的当前行那样凸起为面板：菜单本身已是凸起的表面，再在上面叠一层面板，读者也看不出来。
+
+<ComponentPreview name="current-page" height={272} title="当前页面" html={`<div class="max-w(380) mx-auto">
+  <header class="navbar">
+    <a class="navbar-brand" href="#">Atlas</a>
+    <nav class="navbar-nav" aria-label="Main">
+      <a class="navbar-link" href="#">Product</a>
+      <a class="navbar-link" href="#">Pricing</a>
+      <a class="navbar-link" href="#">Docs</a>
+      <a class="navbar-link" href="#" aria-current="page">Changelog</a>
+    </nav>
+    <div class="navbar-end">
+      <a class="btn btn-sm" href="#">Sign in</a>
+      <button type="button" class="btn btn-quiet btn-square btn-sm navbar-toggle" popovertarget="current-menu" aria-label="Open the menu"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5L13 5.5"/><path d="M3 10.5L13 10.5"/></svg></button>
+      <div class="menu menu-end" id="current-menu" popover>
+        <a class="menu-item" href="#">Product</a>
+        <a class="menu-item" href="#">Pricing</a>
+        <a class="menu-item" href="#">Docs</a>
+        <a class="menu-item" href="#" aria-current="page">Changelog</a>
+      </div>
+    </div>
+  </header>
+</div>`} bodyClass="content-start p-md" caption="打开菜单：Changelog 就是导航栏当前所在的页面。" />
+
+`aria-current` 取 `false` 以外的任何值都会绘制这个标记：页面用 `page`，页面中的位置用 `location`，两者都不适用时用 `true`。它表示读者所在的位置。读者选定的内容，例如某种视图或排序方式，则是行末带勾选标记的[可勾选菜单项](#checkable-items)。在强制颜色模式下，当前行显示为行内的一道轮廓，指针悬停或键盘所在的行则被填充。
+
 ## 定位 \{#placement\}
 
 菜单在按钮下方打开，并与按钮的起始边缘对齐。`menu-end` 改为与末端边缘对齐，适用于行末或工具栏末端的按钮。`menu-top` 让菜单在按钮上方打开。空间不足时，菜单会自动翻转方向；如果菜单比两侧的可用空间都高，它会占用现有的空间并在内部滚动，与[弹出层](/components/popover)相同。
@@ -156,6 +185,7 @@ for (const element of document.querySelectorAll('.menu')) menu(element)
 - **打开菜单。** 菜单打开时，焦点移到第一项。
 - **移动焦点。** 方向键、<kbd>Home</kbd>、<kbd>End</kbd> 和字母键在菜单项之间移动焦点，跳过隐藏和禁用项。<kbd>Tab</kbd> 关闭菜单。
 - **子菜单。** 当焦点位于带 `aria-haspopup="menu"` 且后面紧跟 `menu-sub` 的菜单项上时，按朝向子菜单的方向键可打开子菜单，按相反的方向键可关闭子菜单并将焦点移回该项。在从右向左的菜单中，两个方向键的作用互换。在子菜单中按 <kbd>Esc</kbd> 也只关闭该子菜单，并将焦点移回该项；若交给浏览器处理，子菜单虽会关闭，焦点却会落到页面上。
+- **从菜单项打开对话框。** 菜单项可以通过 `commandfor` 和 `command="show-modal"`，或在 `click` 监听器中打开[对话框](/components/dialog)。模态对话框会关闭它下方的菜单。对话框关闭时，浏览器会把焦点交还给打开它的菜单项，但该项已随菜单一起隐藏，焦点便落到页面上。行为脚本会改为把焦点交给菜单的按钮，除非页面此时已经把焦点移到了别处。不使用行为脚本时，请在对话框的 `close` 事件中聚焦该按钮。
 - **原生菜单项。** 按钮、链接以及标签式菜单项中的复选框或单选按钮都按原生方式响应 <kbd>Enter</kbd> 和 <kbd>Space</kbd>。行为脚本既不设置状态，也不派发事件。请在菜单项上监听 `click`，在 `menu-input` 上监听 `change`。
 - **角色。** 行为脚本不会添加角色。使用它时，请参照预览，在菜单上写明 `role="menu"`，在菜单项上写明 `role="menuitem"`。
 
@@ -230,10 +260,11 @@ iOS 在长按时不会触发 `contextmenu`，因此行为脚本自行计时：�
 - 无需脚本，菜单就是一个包含按钮和链接的弹出层。按 <kbd>Tab</kbd> 在各项间移动焦点，按 <kbd>Esc</kbd> 关闭弹出层，焦点回到按钮。这已经是完整且正确的交互，请勿添加 `role="menu"`。
 - `role="menu"` 和 `role="menuitem"` 表示菜单支持方向键导航。只有使用 `menu` 行为脚本或自行提供相同键盘操作的脚本时，才添加它们。
 - 使用 `aria-label` 为仅含图标的按钮提供无障碍名称。
+- 在由链接组成的菜单中，用 `aria-current="page"` 标出读者所在页面的链接：屏幕阅读器会随链接一起读出这一点，[当前页面的标记](#current-page)也由同一个属性绘制。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
-`menu` 组件根据数据渲染菜单项，将菜单与触发器关联，并绑定行为脚本。传入目标即可呈现上下文菜单，常规菜单则接收触发器。再传入 `on`，即匹配目标内各项（例如各行）的选择器，菜单就只为这些项打开，与 `contextMenu` 自身的 [`on`](#context-menu) 相同。使用 `npx master-ui add menu` 将组件复制到项目中。[React、Svelte 和 Vue](/guide/frameworks) 介绍了这些组件的实现和用法。
+`menu` 组件根据数据渲染菜单项，将菜单与触发器关联，并绑定行为脚本。传入目标而不是触发器时，它就是上下文菜单。再传入 `on`，即匹配目标内各项（例如各行）的选择器，菜单就只为这些项打开，与 `contextMenu` 自身的 [`on`](#context-menu) 相同。带 `href` 的菜单项是链接，在其上设置 `current` 即可标记[读者所在的页面](#current-page)。使用 `npx master-ui add menu` 将组件复制到项目中。[React、Svelte 和 Vue](/guide/frameworks) 介绍了这些组件的实现和用法。
 
 <FrameworkSource name="menu" />
 
@@ -244,6 +275,12 @@ iOS 在长按时不会触发 `contextmenu`，因此行为脚本自行计时：�
 ## 自定义属性 \{#custom-properties\}
 
 <ContractTable name="menu" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['popover', 'select', 'command', 'dialog']} />
+
+<ComponentLinks kind="blocks" slugs={['page-header']} />
 
 ## 源码 \{#source\}
 
