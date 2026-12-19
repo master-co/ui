@@ -24,6 +24,18 @@ test('every component renders a contract and has a scenario', () => {
   assert.deepEqual(Object.keys(scenarios).sort(), Object.keys(manifest.components).sort(), 'a scenario without a component')
 })
 
+test('the frameworks guide lists every component and counts them', () => {
+  const guide = readFileSync(new URL('../../../../site/content/guide/frameworks/content.mdx', import.meta.url), 'utf8')
+  const rows = [...guide.matchAll(/^\| `([a-z-]+)` \| \[[^\]]+\]\(\/components\/[^)]+\) \|/gm)].map(match => match[1])
+  assert.deepEqual(rows, Object.keys(manifest.components).sort(), 'the table of components, in order, against the manifest')
+  const ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
+  const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
+  const count = rows.length
+  assert.ok(count >= 20 && count < 100, `${count} components: the count below is written for 20 to 99`)
+  const words = tens[Math.floor(count / 10)] + (count % 10 ? `-${ones[count % 10]}` : '')
+  assert.match(guide, new RegExp(`${words[0].toUpperCase()}${words.slice(1)} patterns pass it\\.`), `the guide says how many patterns pass the test: "${words}"`)
+})
+
 test('every contract that names a behavior has a component, which is the reason it needs one', () => {
   const rendered = new Set(Object.values(manifest.components).map(entry => entry.contract))
   for (const contract of all) if (contract.behavior) assert.ok(rendered.has(contract.name), `${contract.name} names a behavior and has no framework component`)
