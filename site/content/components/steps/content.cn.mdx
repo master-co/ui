@@ -5,6 +5,7 @@ description: "用编号列表标出短流程中的当前步骤，例如结账或
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 步骤条显示用户在结账、设置等简短流程中所处的位置。它采用有序列表，由 CSS 计数器为列表标记编号。只需用 `aria-current="step"` 标记当前步骤，其余状态由样式表推断。
@@ -132,11 +133,65 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </ol>
 </nav>`} />
 
+## 失败的步骤 \{#failed\}
+
+某个步骤失败，或必须先修正才能继续后续流程时，为它添加 `steps-item-danger`。之所以用类名，是因为列表项没有表示这种情况的状态。标记改用危险色调，并以感叹号代替编号或对勾；感叹号的形状与两者都不同，因此不靠色相也能辨认出这个步骤。其中的 `steps-description` 使用危险墨色：请在这里说明出了什么问题。
+
+<ComponentPreview name="failed" height={104} title="失败的步骤" background="plain" bodyClass="p-lg" html={`<nav aria-label="Checkout">
+  <ol class="steps">
+    <li class="steps-item"><a class="steps-title link link-quiet" href="#cart">Cart</a></li>
+    <li class="steps-item"><a class="steps-title link link-quiet" href="#shipping">Shipping</a></li>
+    <li class="steps-item steps-item-danger" aria-current="step">
+      <span class="steps-body">
+        <span class="steps-title">Payment</span>
+        <span class="steps-description">Card declined</span>
+      </span>
+    </li>
+    <li class="steps-item"><span class="steps-title">Review</span></li>
+  </ol>
+</nav>`} />
+
+这个类与三种状态并存，而不是取代它们。读者被卡在该步骤时，`aria-current="step"` 仍留在这里，因此它之前的步骤保持已完成，之后的步骤保持待完成。位于当前步骤之前的失败步骤，例如读者继续往下走时被退回修正的某个部分，会保留感叹号而不显示对勾；在标记为 `steps-complete` 的列表中也是如此。
+
+纵向列表有足够的空间写出完整的原因，以及解决办法。
+
+<ComponentPreview name="failed-vertical" height={256} narrowHeight={272} title="构建失败" background="plain" bodyClass="p-lg" html={`<ol class="steps steps-vertical max-w(360) mx-auto" aria-label="Deployment of atlas">
+  <li class="steps-item">
+    <span class="steps-body">
+      <span class="steps-title">Install dependencies</span>
+      <span class="steps-description">412 packages in 9 seconds.</span>
+    </span>
+  </li>
+  <li class="steps-item steps-item-danger" aria-current="step">
+    <span class="steps-body">
+      <span class="steps-title">Build</span>
+      <span class="steps-description">Failed after 48 seconds: a type error in routes/billing.ts.</span>
+      <span class="flex flex-wrap gap-xs mt-xs">
+        <button class="btn btn-sm" type="button">Retry build</button>
+        <a class="btn btn-sm btn-quiet" href="#build-log">View log</a>
+      </span>
+    </span>
+  </li>
+  <li class="steps-item">
+    <span class="steps-body">
+      <span class="steps-title">Deploy</span>
+      <span class="steps-description">Waits for a build that passes.</span>
+    </span>
+  </li>
+</ol>`} />
+
+- **用文字说明。** 感叹号和色调都只是绘制出来的，都不会被朗读。如果步骤中没有空间放描述，就在标题末尾加上一段视觉上隐藏的文字：`<span class="sr-only">, failed</span>`。
+- **在较窄的横排中**，不是当前步骤的失败步骤与其他步骤一样只显示标记，其文字仍会被朗读。
+- **没有警告状态。** 一个步骤要么阻止流程继续，要么让流程继续。已通过但有需要留意之处的步骤属于已完成：请把提示写在它的描述中。
+
 ## 无障碍 \{#accessibility\}
 
 - 使用 `<ol>`：顺序本身就是含义，列表还会播报共有多少个步骤。
 - `aria-current="step"` 告知辅助技术哪个步骤是当前步骤。对勾和墨色只提供视觉提示，屏幕阅读器用户通过列表顺序判断哪些步骤已完成。
+- 失败的步骤要用文字说明：写在描述中，或作为视觉上隐藏的文字放在标题末尾。危险色调和感叹号与对勾一样，都只是绘制出来的。
+- 如果步骤在读者继续往下走之后才失败，例如重试最终出错，还要另行播报：用带 `role="alert"` 的[轻提示](/components/toast)或[行内提示](/components/alert)播报一次，步骤本身则保留这条记录。
 - 横向排列适合四五个标题简短的步骤。步骤更多时，使用 `steps-vertical`。
+- 打印时，无论读者是否要求浏览器打印背景图形，标记和连线都会按屏幕上的样子打印出来，已完成的步骤也会保留对勾。
 
 ## 类名 \{#classes\}
 
@@ -145,6 +200,12 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 自定义属性 \{#custom-properties\}
 
 <ContractTable name="steps" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['checklist', 'timeline', 'progress', 'breadcrumb']} />
+
+<ComponentLinks kind="pages" slugs={['multi-step']} />
 
 ## 源码 \{#source\}
 

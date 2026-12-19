@@ -4,6 +4,7 @@ description: "購入手続きや初期設定のような短い手順の中での
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 ステップは、購入手続きや初期設定など、短い手順の中での現在位置を示します。順序付きリストを使い、CSS カウンターで各マーカーに番号を振ります。現在のステップにだけ `aria-current="step"` を付けると、スタイルシートがほかのステップの状態を判定します。
@@ -131,11 +132,65 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </ol>
 </nav>`} />
 
+## 失敗したステップ \{#failed\}
+
+ステップが失敗した場合や、先に進む前に修正が必要な場合は、そのステップに `steps-item-danger` を追加します。リスト項目にはそれを表す状態がないため、クラスで指定します。マーカーは危険色になり、番号やチェックマークの代わりに感嘆符を表示します。感嘆符は番号ともチェックマークとも異なる形なので、色に頼らずにステップを見分けられます。ステップ内の `steps-description` は危険色の文字になります。そこに何が問題だったかを書きます。
+
+<ComponentPreview name="failed" height={104} title="失敗したステップ" background="plain" bodyClass="p-lg" html={`<nav aria-label="Checkout">
+  <ol class="steps">
+    <li class="steps-item"><a class="steps-title link link-quiet" href="#cart">Cart</a></li>
+    <li class="steps-item"><a class="steps-title link link-quiet" href="#shipping">Shipping</a></li>
+    <li class="steps-item steps-item-danger" aria-current="step">
+      <span class="steps-body">
+        <span class="steps-title">Payment</span>
+        <span class="steps-description">Card declined</span>
+      </span>
+    </li>
+    <li class="steps-item"><span class="steps-title">Review</span></li>
+  </ol>
+</nav>`} />
+
+このクラスは 3 つの状態に加わるもので、それらを置き換えるものではありません。利用者がそのステップで止まっている場合は、そこに `aria-current="step"` を残します。そのため、前のステップは完了のまま、後ろのステップは未着手のままです。利用者が先に進んだ後で修正のために差し戻されたセクションのように、現在のステップより前にある失敗したステップは、チェックマークの代わりに感嘆符を表示し続けます。`steps-complete` を指定したリスト内のステップも同様です。
+
+縦並びのリストには、理由をすべて書き、解決するための操作も置く余地があります。
+
+<ComponentPreview name="failed-vertical" height={256} narrowHeight={272} title="失敗したビルド" background="plain" bodyClass="p-lg" html={`<ol class="steps steps-vertical max-w(360) mx-auto" aria-label="Deployment of atlas">
+  <li class="steps-item">
+    <span class="steps-body">
+      <span class="steps-title">Install dependencies</span>
+      <span class="steps-description">412 packages in 9 seconds.</span>
+    </span>
+  </li>
+  <li class="steps-item steps-item-danger" aria-current="step">
+    <span class="steps-body">
+      <span class="steps-title">Build</span>
+      <span class="steps-description">Failed after 48 seconds: a type error in routes/billing.ts.</span>
+      <span class="flex flex-wrap gap-xs mt-xs">
+        <button class="btn btn-sm" type="button">Retry build</button>
+        <a class="btn btn-sm btn-quiet" href="#build-log">View log</a>
+      </span>
+    </span>
+  </li>
+  <li class="steps-item">
+    <span class="steps-body">
+      <span class="steps-title">Deploy</span>
+      <span class="steps-description">Waits for a build that passes.</span>
+    </span>
+  </li>
+</ol>`} />
+
+- **言葉で伝える**　感嘆符と色は描画されるだけで、どちらも読み上げられません。説明を書く余地がないステップでは、タイトルの末尾に画面には表示しないフレーズ `<span class="sr-only">, failed</span>` を加えます。
+- **幅の狭い横並び**では、現在のステップではない失敗したステップも、ほかのステップと同じくマーカーだけになりますが、その文言は引き続き読み上げられます。
+- **警告の状態はありません**　ステップは、手順を止めるか先に進めるかのどちらかです。確認すべき点があっても通過したステップは完了です。その指摘は説明に書きます。
+
 ## アクセシビリティ \{#accessibility\}
 
 - 手順の順序を伝えるために `<ol>` を使います。リストとしてマークアップすると、ステップの総数も読み上げられます。
 - `aria-current="step"` は、どのステップが現在のステップかを支援技術に伝えます。チェックマークとインク色は視覚的な手がかりなので、スクリーンリーダーではリスト内の順序が、どこまで完了したかを判断する手がかりになります。
+- 失敗したステップは言葉で伝えます。説明か、タイトルの末尾に置いた画面には表示しないフレーズです。危険色と感嘆符は、チェックマークと同じく描画されるだけです。
+- 再試行がエラーで終わった場合など、利用者が先に進んだ後でステップが失敗したときは、そのことも通知します。`role="alert"` を指定した[トースト](/components/toast)または[アラート](/components/alert)で一度伝え、ステップには記録として残します。
 - 横並びにする場合は、短いタイトルのステップを 4〜5 個までに収めます。それを超える場合は `steps-vertical` を使います。
+- 印刷時は、利用者がブラウザーで背景グラフィックの印刷を指定したかどうかにかかわらず、マーカーと線が画面と同じように印刷され、完了したステップのチェックマークも残ります。
 
 ## クラス \{#classes\}
 
@@ -144,6 +199,12 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="steps" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['checklist', 'timeline', 'progress', 'breadcrumb']} />
+
+<ComponentLinks kind="pages" slugs={['multi-step']} />
 
 ## ソース \{#source\}
 
