@@ -412,17 +412,118 @@ test('panel: a second pointer that lands while one holds the panel takes nothing
   assert.equal(style('width'), '')
 })
 
-test('panel: a disabled handle moves the panel by neither the pointer nor the keys', () => {
+test('panel: a handle turned off moves the panel by neither the pointer nor the keys, and leaves its arrows alone', () => {
+  for (const mark of ['aria-disabled', 'disabled']) {
+    const page = setup()
+    const { root, handle, pointer, key, heard, style } = page
+    panel(root)
+    open(page)
+    if (mark === 'disabled') (handle as HTMLButtonElement).disabled = true
+    else handle.setAttribute('aria-disabled', 'true')
+    pointer(handle, 'pointerdown', { pointerId: 1, button: 0, clientX: 700, clientY: 20 })
+    pointer(handle, 'pointermove', { pointerId: 1, clientX: 600, clientY: 120 })
+    assert.equal(key(handle, 'ArrowLeft'), false, mark)
+    assert.equal(key(handle, 'ArrowDown', { shiftKey: true }), false, mark)
+    assert.equal(style('x'), '', mark)
+    assert.equal(style('y'), '', mark)
+    assert.deepEqual(heard, [], mark)
+  }
+})
+
+test('panel: a corner turned off resizes the panel by neither a drag nor Alt with the arrow keys, which stay the panel\'s', () => {
   const page = setup()
-  const { root, handle, pointer, key, heard, style } = page
+  const { root, handle, pointer, key, one, captured, heard, style } = page
+  panel(root)
+  open(page)
+  const corner = one<HTMLElement>('.panel-resize')
+  corner.setAttribute('aria-disabled', 'true')
+  pointer(corner, 'pointerdown', { pointerId: 5, button: 0, clientX: 990, clientY: 206 })
+  pointer(corner, 'pointermove', { pointerId: 5, clientX: 940, clientY: 306 })
+  assert.deepEqual(captured, [], 'the corner takes no pointer')
+  for (const name of ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp']) {
+    assert.equal(key(handle, name, { altKey: true }), true, `Alt+${name} is not handed to the browser, where Alt+ArrowLeft goes back a page`)
+    assert.equal(key(handle, name, { altKey: true, shiftKey: true }), true)
+  }
+  assert.equal(style('width'), '')
+  assert.equal(style('height'), '')
+  assert.deepEqual(heard, [], 'a key that resizes nothing says nothing')
+  key(handle, 'ArrowLeft')
+  assert.equal(style('x'), '656px', 'the handle still moves the panel')
+  corner.removeAttribute('aria-disabled')
+  key(handle, 'ArrowRight', { altKey: true })
+  assert.equal(style('width'), '336px', 'turned on again, the keys resize')
+})
+
+test('panel: a panel with no corner is not resized by the keys either', () => {
+  const page = setup()
+  const { root, handle, key, one, heard, style } = page
+  one('.panel-resize').remove()
+  panel(root)
+  open(page)
+  assert.equal(key(handle, 'ArrowRight', { altKey: true }), true)
+  assert.equal(key(handle, 'ArrowDown', { altKey: true }), true)
+  assert.equal(style('width'), '')
+  assert.equal(style('height'), '')
+  assert.deepEqual(heard, [])
+  key(handle, 'ArrowLeft')
+  assert.equal(style('x'), '656px', 'it still moves')
+})
+
+test('panel: the handle holds the place and the corner the size: a handle turned off that kept its focus still resizes by the keys', () => {
+  const page = setup()
+  const { root, handle, key, one, heard, style } = page
   panel(root)
   open(page)
   handle.setAttribute('aria-disabled', 'true')
-  pointer(handle, 'pointerdown', { pointerId: 1, button: 0, clientX: 700, clientY: 20 })
-  pointer(handle, 'pointermove', { pointerId: 1, clientX: 600, clientY: 120 })
-  assert.equal(key(handle, 'ArrowLeft'), false)
-  assert.equal(key(handle, 'ArrowRight', { altKey: true }), false)
-  assert.equal(style('x'), '')
-  assert.equal(style('width'), '')
-  assert.deepEqual(heard, [])
+  assert.equal(key(handle, 'ArrowRight', { altKey: true }), true, 'every drag has a key: the corner still takes a drag')
+  assert.equal(style('width'), '336px')
+  assert.equal(style('x'), '', 'and the place is not touched')
+  assert.deepEqual(heard, ['input', 'change'])
+  one('.panel-resize').setAttribute('aria-disabled', 'true')
+  key(handle, 'ArrowRight', { altKey: true })
+  assert.equal(style('width'), '336px', 'with both off, nothing moves and nothing resizes')
+})
+
+test('panel: opened from a control with its handle turned off, a panel still takes focus, and Escape closes it and gives focus back', () => {
+  // aria-disabled keeps the handle a tab stop: focus lands on it, as on a handle that moves.
+  const kept = setup()
+  kept.handle.setAttribute('aria-disabled', 'true')
+  panel(kept.root)
+  open(kept)
+  assert.equal(kept.document.activeElement, kept.handle)
+  assert.equal(kept.root.hasAttribute('tabindex'), false, 'the panel needs no tabindex of its own')
+  assert.equal(kept.key(kept.handle, 'Escape'), true)
+  assert.equal(kept.isOpen(kept.root), false)
+  assert.equal(kept.document.activeElement, kept.one('.opener'))
+
+  // disabled takes the handle out of the tab order: the panel itself takes focus, out of the tab order too.
+  const page = setup()
+  const { root, handle, key, one, document, isOpen } = page
+  ;(handle as HTMLButtonElement).disabled = true
+  const detach = panel(root)
+  assert.equal(root.hasAttribute('tabindex'), false, 'nothing is written until focus has to land')
+  open(page)
+  assert.equal(document.activeElement, root, 'focus goes to the panel')
+  assert.equal(root.getAttribute('tabindex'), '-1')
+  assert.equal(key(root, 'Escape'), true)
+  assert.equal(isOpen(root), false)
+  assert.equal(document.activeElement, one('.opener'), 'focus goes back to the control that opened it')
+  detach()
+  assert.equal(root.hasAttribute('tabindex'), false, 'detached, the panel gives back the tabindex it was given')
+})
+
+test('panel: a panel with no handle takes focus itself, keeps a tabindex the page wrote, and is quiet after a press', () => {
+  const page = setup(`<button type="button" class="opener" commandfor="layers" command="toggle-popover">Layers</button>${markup('layers', 'tabindex="0"')}`)
+  const { root, handle, pointer, one, document } = page
+  handle.remove()
+  const told: unknown[] = []
+  const focus = root.focus.bind(root)
+  root.focus = (options?: FocusOptions) => { told.push(options); focus(options) }
+  const detach = panel(root)
+  pointer(one('.opener'), 'pointerdown', { pointerType: 'touch' })
+  open(page)
+  assert.equal(document.activeElement, root)
+  assert.deepEqual(told, [{ focusVisible: false }], 'after a press, without the keyboard\'s ring')
+  detach()
+  assert.equal(root.getAttribute('tabindex'), '0', 'the page\'s own tabindex stays')
 })

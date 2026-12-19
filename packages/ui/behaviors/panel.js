@@ -10,11 +10,15 @@
  *   Shift moves four steps at a time.
  * - **Resizing.** A drag of `panel-resize`, the corner at the bottom end, and Alt with the arrow keys on the
  *   handle, write its size to `--panel-width` and `--panel-height`.
+ * - **Held in place.** Each part answers for its own job, by the pointer and the keys alike. A handle that is
+ *   `disabled` or `aria-disabled="true"` moves nothing; a corner with `aria-disabled="true"`, or a panel with
+ *   no corner, resizes nothing, by a drag or by Alt with the arrow keys.
  * - **Folding.** A click on `panel-minimize` turns its `aria-pressed`; pressed, the stylesheet folds the panel
  *   to its header.
  * - **Closing.** Escape with focus in the panel closes it, unless something inside handled the key first.
  * - **Focus.** A panel opened from a control takes focus on its handle, and gives it back to that control when
- *   it closes with focus inside.
+ *   it closes with focus inside. A `disabled` handle can take none, and a panel may have no handle: the panel
+ *   itself then takes focus, with `tabindex="-1"`, so Escape still closes it and Tab goes on into it.
  * - **Stacking.** Panels stand in the top layer in the order they were shown. A press or focus inside a panel
  *   behind another shows it again, which brings it to the front.
  *
@@ -75,7 +79,7 @@ export function panel(root, { step = 16 } = {}) {
   const open = () => root.matches(':popover-open')
   const rtl = () => getComputedStyle(root).direction === 'rtl'
   const minimized = () => part('panel-minimize')?.getAttribute('aria-pressed') === 'true'
-  /** A part the page turned off: a disabled handle moves nothing, as a disabled minimize button folds nothing. */
+  /** A part the page turned off: a handle moves nothing, a corner resizes nothing, as a disabled minimize button folds nothing. */
   const off = (/** @type {Element | undefined} */ element) => Boolean(element && (/** @type {HTMLButtonElement} */ (element).disabled || element.getAttribute('aria-disabled') === 'true'))
 
   /** @param {keyof Omit<PanelValue, 'minimized'>} name */
@@ -154,6 +158,25 @@ export function panel(root, { step = 16 } = {}) {
     const points = (/** @type {Element} */ each) => each.getAttribute('commandfor') === root.id || each.getAttribute('popovertarget') === root.id
     return /** @type {HTMLElement | undefined} */ ([...document.querySelectorAll('[commandfor], [popovertarget]')].find((each) => points(each) && !root.contains(each))) ?? null
   }
+  /** True once this script gave the panel a `tabindex` to take focus by, which it takes away again on detach. */
+  let given = false
+  /**
+   * Where focus lands in a panel opened from a control: on its handle, the button the keys move it by. A
+   * handle with `disabled` takes no focus, though one with `aria-disabled="true"` does, and a panel may have no
+   * handle. The panel itself, a dialog with a name, takes it then, out of the tab order, as a tour's step does.
+   */
+  const landing = () => {
+    const handle = /** @type {HTMLButtonElement | undefined} */ (part('panel-handle'))
+    if (handle && !handle.disabled) return handle
+    if (!root.hasAttribute('tabindex')) {
+      root.setAttribute('tabindex', '-1')
+      given = true
+    }
+    return root
+  }
+  signal.addEventListener('abort', () => {
+    if (given && root.getAttribute('tabindex') === '-1') root.removeAttribute('tabindex')
+  })
   root.addEventListener('beforetoggle', (event) => {
     if (raising) return
     const toggle = /** @type {ToggleEvent & { source?: Element | null }} */ (event)
@@ -177,7 +200,7 @@ export function panel(root, { step = 16 } = {}) {
     if (stack.includes(root)) return
     stack.push(root)
     // Opened from a control: focus goes to the panel. Opened by a page as it loads, focus stays where it is.
-    if (opener && !root.contains(document.activeElement)) part('panel-handle')?.focus(/** @type {FocusOptions} */ (pressed(document) ? { focusVisible: false } : {}))
+    if (opener && !root.contains(document.activeElement)) landing().focus(/** @type {FocusOptions} */ (pressed(document) ? { focusVisible: false } : {}))
   }, { signal })
 
   // The pointer: the handle carries the panel, the corner resizes it.
@@ -244,8 +267,14 @@ export function panel(root, { step = 16 } = {}) {
       return
     }
     const arrow = arrows[event.key]
-    if (!arrow || event.target !== part('panel-handle') || off(part('panel-handle')) || event.ctrlKey || event.metaKey) return
+    if (!arrow || event.target !== part('panel-handle') || event.ctrlKey || event.metaKey) return
+    // Each part answers for its own job: a handle turned off moves nothing, and its arrows are left alone.
+    if (!event.altKey && off(part('panel-handle'))) return
     event.preventDefault()
+    // A corner turned off, or left out, resizes nothing, by the keys as by a drag. The key is still taken: Alt
+    // with an arrow resizes the panel beside this one, and here it must not become the browser's own, back a page.
+    const corner = part('panel-resize')
+    if (event.altKey && (!corner || off(corner))) return
     const by = step * (event.shiftKey ? 4 : 1)
     const before = JSON.stringify(current())
     const box = root.getBoundingClientRect()
