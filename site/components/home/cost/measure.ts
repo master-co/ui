@@ -37,6 +37,8 @@ for (const block of strip(read('theme.css')).matchAll(/@theme\s*\{([\s\S]*?)\n\}
 }
 const scheme = '@layer base{:root{color-scheme:light dark}[data-theme="light"],:host([data-theme="light"]){color-scheme:light}[data-theme="dark"],:host([data-theme="dark"]){color-scheme:dark}}'
 const head = `@layer theme, base, defaults, components, utilities;\n${scheme}\n`
+/** Where the compiler writes the generated tokens: from Master CSS 2.2.1, a layer inside the theme layer. */
+const tokenLayer = '@layer theme.tokens{'
 
 /** `standalone()` of packages/ui/scripts/build.ts for the theme and the given stylesheets, split at its seams. */
 function compile(files: string[]) {
@@ -89,10 +91,9 @@ function declarations(body: string) {
  */
 function themeParts(theme: string, base?: string[]) {
     const [layer, ...rest] = blocks(theme)
-    const prelude = '@layer theme{'
     const text = theme.slice(layer.start, layer.end)
-    if (!text.startsWith(prelude)) throw new Error('The theme layer has an unexpected shape')
-    const inner = text.slice(prelude.length, -1)
+    if (!text.startsWith(tokenLayer)) throw new Error('The theme layer has an unexpected shape')
+    const inner = text.slice(tokenLayer.length, -1)
     const rules = blocks(inner).map(block => inner.slice(block.start, block.end))
     const extra = base ? rules.filter(rule => !base.includes(rule)) : []
     if (extra.length > 1) throw new Error('More than one rule of preset variables in the theme layer')
@@ -219,7 +220,7 @@ function measureNow() {
         const rules = [...baseRules]
         const chosen = fullTheme.variables.filter((_, index) => variables.has(index))
         if (chosen.length) rules.splice(fullTheme.at, 0, `${fullTheme.variablesPrelude}${chosen.join(';')}}`)
-        return `@layer theme{${rules.join('')}}${fullTheme.keyframes.filter((_, index) => keyframes.has(index)).join('')}`
+        return `${tokenLayer}${rules.join('')}}${fullTheme.keyframes.filter((_, index) => keyframes.has(index)).join('')}`
     }
     const assemble = (names: Set<string>) => {
         const chosen = singles.filter(single => names.has(single.contract.name))
@@ -272,7 +273,7 @@ function measureNow() {
     }
 
     /* The theme as fragments of the published file. */
-    const layerAt = fullCss.indexOf('@layer theme{', head.length)
+    const layerAt = fullCss.indexOf(tokenLayer, head.length)
     const fullRules = fullTheme.rules
     const before = fullRules.slice(0, fullTheme.at < 0 ? fullRules.length : fullTheme.at).join('')
     const after = fullTheme.at < 0 ? '' : fullRules.slice(fullTheme.at + 1).join('')
@@ -315,7 +316,7 @@ function measureNow() {
     const theme: ThemeFragments = {
         head: locate(head),
         /** The layer up to where the preset variables go, and from there to its end. */
-        before: locate(`@layer theme{${before}`, head.length),
+        before: locate(`${tokenLayer}${before}`, head.length),
         after: locate(`${after}}`, variablesAt),
         variablesPrelude: { range: [offset + variablesAt, offset + variablesAt + fullTheme.variablesPrelude.length] as [number, number], bytes: bytes(fullTheme.variablesPrelude) },
         variables: variableFragments,
