@@ -329,6 +329,20 @@ test('a region that retunes what the theme\'s shadows are made of is told to be 
   assert.equal(restyled('.shared { --color-line-contour: red; --shadow-flat: none }', 'site.css', { scope: reads, scopeMakes: makes, beside: shared })[0]?.code, 'unscoped-token', 'a part of the recipe leaves the rest at the root\'s value')
 })
 
+test('a value for more contrast set below the root, where nothing reads it, is reported', () => {
+  const [found, ...rest] = restyled('@media (prefers-contrast: more) {\n  .site {\n    --color-line-contour-more-contrast: black;\n    --color-text-muted-more-contrast: black;\n  }\n}')
+  assert.equal(rest.length, 0, 'once for the rule')
+  assert.equal(found.code, 'unread-contrast')
+  assert.equal(found.severity, 'warning')
+  assert.equal(found.line, 3)
+  assert.match(found.message, /--color-line-contour-more-contrast, --color-text-muted-more-contrast below the root/)
+  assert.match(found.message, /--color-line-contour, --color-text-muted read their value/)
+  assert.equal(restyled('.alert { --color-line-mark-more-contrast: black }')[0]?.code, 'unread-contrast', 'a component reads the root\'s token as well')
+  for (const root of [':root, :host', ':root', 'html', ':host', ':root[data-theme="dusk"]', '[data-theme="dusk"]'])
+    assert.deepEqual(restyled(`@media (prefers-contrast: more) { ${root} { --color-line-contour-more-contrast: black } }`), [], root)
+  assert.deepEqual(restyled('.site { --color-line-contour: var(--color-line-contour-more-contrast, red); --color-line-contour-more-contrast: black }'), [], 'the rule declares the token, reading the property, and the region reads its own')
+})
+
 test('the first tone of a face the theme draws from two is reported when it is set alone', () => {
   const [found] = restyled('.site { --color-surface-raised: white }')
   assert.equal(found.code, 'half-pair')
