@@ -194,3 +194,126 @@ test('tabs: a tablist attached inside a fragment finds its panels once it is in 
   assert.equal(document.getElementById('panel-billing')!.hidden, false)
   assert.equal(document.getElementById('panel-profile')!.hidden, true)
 })
+
+/** The tablist of the page's closable example: a tab that stays, and three a reader may close. */
+const closable = `<div class="tabs" role="tablist" aria-label="Queries">
+  <button type="button" class="tabs-item" role="tab" id="tab-saved" aria-selected="false" aria-controls="panel-saved">Saved</button>
+  <button type="button" class="tabs-item" role="tab" id="tab-orders" aria-selected="true" aria-controls="panel-orders" data-value="orders">orders.sql</button>
+  <button type="button" class="tabs-close" tabindex="-1" aria-hidden="true"></button>
+  <button type="button" class="tabs-item" role="tab" id="tab-revenue" aria-selected="false" aria-controls="panel-revenue" data-value="revenue">revenue.sql</button>
+  <button type="button" class="tabs-close" tabindex="-1" aria-hidden="true"></button>
+  <button type="button" class="tabs-item" role="tab" id="tab-churn" aria-selected="false" aria-controls="panel-churn" data-value="churn">churn.sql</button>
+  <button type="button" class="tabs-close" tabindex="-1" aria-hidden="true"></button>
+</div>
+<div role="tabpanel" id="panel-saved" aria-labelledby="tab-saved">Saved queries</div>
+<div role="tabpanel" id="panel-orders" aria-labelledby="tab-orders">Orders</div>
+<div role="tabpanel" id="panel-revenue" aria-labelledby="tab-revenue">Revenue</div>
+<div role="tabpanel" id="panel-churn" aria-labelledby="tab-churn">Churn</div>`
+
+/** What the tablist said: every `close` it asked for, with what it stood for. */
+function closing(root: any) {
+  const asked: unknown[] = []
+  root.addEventListener('close', (event: any) => asked.push([event.detail.value, event.detail.tab.id, event.cancelable, event.bubbles]))
+  return asked
+}
+
+test('tabs: Delete closes the focused tab that has a close button: it leaves with its button and its panel, and the next tab takes the selection and the focus', async () => {
+  const { root, one, all, key, document, selected, stops, shown, heard } = setup(closable)
+  tabs(root)
+  const asked = closing(root)
+  one<HTMLElement>('#tab-orders').focus()
+  assert.equal(key(one('#tab-orders'), 'Delete'), true, 'a key the behavior handles is prevented')
+  assert.deepEqual(asked, [['orders', 'tab-orders', true, false]], 'one close, cancelable, that does not bubble')
+  assert.deepEqual(all('[role="tab"]').map(tab => tab.id), ['tab-saved', 'tab-revenue', 'tab-churn'])
+  assert.equal(all('.tabs-close').length, 2, 'its button left with it')
+  assert.equal(document.getElementById('panel-orders'), null, 'and its panel')
+  await Promise.resolve()
+  assert.deepEqual(selected(), ['tab-revenue'], 'the tab after it takes over')
+  assert.deepEqual(stops(), ['tab-revenue'])
+  assert.deepEqual(shown(), ['panel-revenue'])
+  assert.equal(document.activeElement, one('#tab-revenue'), 'focus was on the tab that left, so it follows')
+  assert.deepEqual(heard, ['revenue'], 'the selection that moved is said once')
+})
+
+test('tabs: Backspace closes as Delete does, the last tab hands over to the one before it, and a tab without a button keeps both keys', async () => {
+  const { root, one, all, key, document, selected } = setup(closable)
+  tabs(root)
+  const asked = closing(root)
+  key(one('#tab-orders'), 'End')
+  assert.equal(key(one('#tab-churn'), 'Backspace'), true)
+  await Promise.resolve()
+  assert.deepEqual(asked.map(([value]: any) => value), ['churn'])
+  assert.deepEqual(selected(), ['tab-revenue'], 'past the end, the tab before it')
+  assert.equal(document.activeElement, one('#tab-revenue'))
+  key(one('#tab-revenue'), 'Home')
+  assert.equal(key(one('#tab-saved'), 'Delete'), false, 'Saved has no close button: the key is left alone')
+  assert.equal(key(one('#tab-saved'), 'Backspace'), false)
+  assert.equal(key(one('#tab-revenue'), 'Delete', { shiftKey: true }), false, 'a key with a modifier is another key')
+  assert.equal(all('[role="tab"]').length, 3)
+  assert.equal(asked.length, 1)
+})
+
+test('tabs: a press on a close button closes its tab; one that is not selected leaves the selection and says no change', async () => {
+  const { root, one, all, click, document, selected, shown, heard, window } = setup(closable)
+  tabs(root)
+  const asked = closing(root)
+  const button = one('#tab-churn').nextElementSibling
+  const press = new window.MouseEvent('mousedown', { bubbles: true, cancelable: true })
+  button.dispatchEvent(press)
+  assert.equal(press.defaultPrevented, true, 'the press does not move focus to a button assistive technology cannot see')
+  click(button)
+  await Promise.resolve()
+  assert.deepEqual(asked.map(([value, id]: any) => [value, id]), [['churn', 'tab-churn']])
+  assert.deepEqual(all('[role="tab"]').map(tab => tab.id), ['tab-saved', 'tab-orders', 'tab-revenue'])
+  assert.equal(document.getElementById('panel-churn'), null)
+  assert.deepEqual(selected(), ['tab-orders'])
+  assert.deepEqual(shown(), ['panel-orders'])
+  assert.deepEqual(heard, [], 'the selected tab is the one it was')
+})
+
+test('tabs: a close a listener prevents removes nothing, and a close button that is disabled or hidden closes nothing', async () => {
+  const { root, one, all, key, click, selected } = setup(closable)
+  tabs(root)
+  const asked = closing(root)
+  root.addEventListener('close', (event: any) => event.preventDefault(), { once: true })
+  assert.equal(key(one('#tab-orders'), 'Delete'), true, 'the key was the behavior\'s, whatever the listener decided')
+  await Promise.resolve()
+  assert.equal(all('[role="tab"]').length, 4, 'the owner kept the tab')
+  assert.equal(all('[role="tabpanel"]').length, 4)
+  assert.deepEqual(selected(), ['tab-orders'])
+  const button = one('#tab-orders').nextElementSibling
+  button.disabled = true
+  assert.equal(key(one('#tab-orders'), 'Delete'), false, 'a tab that cannot be closed now keeps the key')
+  click(button)
+  button.disabled = false
+  button.hidden = true
+  assert.equal(key(one('#tab-orders'), 'Delete'), false)
+  assert.equal(asked.length, 1)
+})
+
+test('tabs: a panel two tabs name stays while one of them is left, and closing the only tab leaves no selection', async () => {
+  const { root, one, all, key, document, selected, heard } = setup(closable.replace('aria-controls="panel-revenue"', 'aria-controls="panel-orders"'))
+  const handle = tabs(root)
+  key(one('#tab-orders'), 'Delete')
+  await Promise.resolve()
+  assert.ok(document.getElementById('panel-orders'), 'revenue.sql still names it')
+  assert.deepEqual(selected(), ['tab-revenue'])
+  one('#tab-saved').remove()
+  await Promise.resolve()
+  key(one('#tab-revenue'), 'Delete')
+  await Promise.resolve()
+  key(one('#tab-churn'), 'Delete')
+  await Promise.resolve()
+  assert.equal(all('[role="tab"]').length, 0)
+  assert.equal(handle.value, null)
+  assert.equal(heard.at(-1), null, 'the last change says nothing is selected')
+})
+
+test('tabs: after detach a close button and Delete are the page\'s again', () => {
+  const { root, one, all, key, click } = setup(closable)
+  const detach = tabs(root)
+  detach()
+  assert.equal(key(one('#tab-orders'), 'Delete'), false)
+  click(one('#tab-orders').nextElementSibling)
+  assert.equal(all('[role="tab"]').length, 4)
+})

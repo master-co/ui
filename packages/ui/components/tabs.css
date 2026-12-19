@@ -142,6 +142,110 @@
     }
   }
 
+  /*
+   * Closes the tab written before it: a document, a query, a terminal the reader opened. A 20px quiet square
+   * with a cross, standing against its tab's reach, so the two read as one and the cross is nearer its own words
+   * than the next tab's: 10px from them, and 6px more than the row's gap from what follows. It is there from the
+   * start and takes its room in the row, so nothing shifts under the pointer, and the underline keeps to the words.
+   * In a tablist the keys close a tab with Delete, and the button is out of the tab order and hidden from
+   * assistive technology, since a tablist owns only tabs; in a nav of links it is an ordinary named button.
+   */
+  .tabs-close {
+    --tabs-close-size: 1.25rem;
+    --icon-size: .75rem;
+    --icon-offset: 0;
+    /* At 12px the drawing's own stroke falls to three quarters of a pixel: it keeps the weight of the words. */
+    --icon-stroke: 1.25;
+    position: relative;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    align-self: center;
+    width: var(--tabs-close-size);
+    height: var(--tabs-close-size);
+    margin: 0;
+    margin-inline: calc(-1 * max(0px, var(--tabs-gap) - .75rem)) .375rem;
+    padding: 0;
+    border: 0;
+    border-radius: calc((var(--radius-chip) - 1px) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    background: transparent;
+    color: var(--color-text-muted);
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+    touch-action: manipulation;
+
+    /* It takes no pointer of its own, so a press is the button's. */
+    .icon {
+      pointer-events: none;
+    }
+
+    /*
+     * The target is 24px: 2px past the face above and below, and 4px into the room after it, never over its own
+     * tab. On touch it is as tall as the row, which is as far as a row that scrolls lets it reach, and runs to the
+     * end of its own margin: 26px by 44px, clear of the tab on either side.
+     */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -.125rem;
+      inset-inline: 0 -.25rem;
+
+      @media (pointer: coarse) {
+        inset-block: calc((var(--tabs-close-size) - var(--tabs-item-height)) / 2);
+        inset-inline-end: -.375rem;
+      }
+    }
+
+    /* It answers the pointer at once, with a tone and the strong ink, as a chip's remove button does. */
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        background: var(--color-line-contour);
+        color: var(--color-text-strong);
+      }
+    }
+
+    /* Pressed: a firmer tone than the pointer's, so a tap is answered where there is no pointer. */
+    &:active:not(:disabled) {
+      background: var(--color-line-strong);
+      color: var(--color-text-strong);
+    }
+
+    &:focus-visible {
+      @apply --focus-ring;
+      outline-offset: 0;
+    }
+
+    /* A tab that cannot be closed now: the cross in disabled ink, answering neither pointer nor press. */
+    &:disabled {
+      color: var(--color-text-disabled);
+      cursor: not-allowed;
+    }
+
+    @media (forced-colors: active) {
+      color: ButtonText;
+
+      &:is(:hover, :active):not(:disabled) {
+        background: none;
+        color: ButtonText;
+      }
+
+      &:focus-visible {
+        outline-color: Highlight;
+      }
+
+      &:disabled {
+        color: GrayText;
+      }
+    }
+  }
+
+  /* A tab that is hidden takes its close button with it. */
+  .tabs-item[hidden]:not([hidden="until-found" i]) + .tabs-close {
+    display: none;
+  }
+
   /* A vertical tablist reads down one edge, including when the page reads from the right. */
   .tabs[aria-orientation="vertical"] {
     --tabs-edge: 1px;
@@ -164,6 +268,31 @@
     .tabs-item[aria-selected="true"] {
       background: none;
       box-shadow: inset calc(2 * var(--tabs-edge)) 0 0 var(--color-text-strong);
+    }
+
+    /*
+     * With tabs that close, a row of the column is two: a tab, and its close button at the row's end. A tab
+     * without one keeps the whole row.
+     */
+    &:has(.tabs-close) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      /* A column taller than its rows keeps them their own height, as the flex column does. */
+      align-content: start;
+
+      .tabs-item {
+        grid-column: 1 / -1;
+      }
+
+      .tabs-item:has(+ .tabs-close) {
+        grid-column: 1;
+        padding-inline-end: .375rem;
+      }
+
+      .tabs-close {
+        grid-column: 2;
+        margin-inline: 0 .375rem;
+      }
     }
 
     @media (forced-colors: active) {
@@ -239,7 +368,7 @@
     }
   }
 
-  :is(.tabs, .tabs-item)[hidden]:not([hidden="until-found" i]) {
+  :is(.tabs, .tabs-item, .tabs-close)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }

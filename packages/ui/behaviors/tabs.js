@@ -15,6 +15,15 @@
  * with `detail.value`, what the tab stands for, its `data-value` or its text, and the tab in `detail.tab`. The
  * function the behavior returns has that `value` too; set it to select a tab from outside, which dispatches
  * nothing.
+ *
+ * A tab the reader may close has a `tabs-close` button written right after it. A press on that button, and
+ * Delete or Backspace on the tab while it has focus, dispatch one cancelable `close` CustomEvent from the
+ * tablist with the same `detail`. It does not bubble, as a dialog's own `close` does not, so a dialog around the
+ * tabs never takes it for its own. Unless a listener calls `preventDefault()`, the tab, its button and its panel
+ * are then removed from the document; call it to keep the tab (to ask about unsaved work first), or where
+ * something else writes the tabs and removes this one from its own list. Whoever removes it, the next tab takes
+ * a removed selection over, or the previous one at the end, and focus follows when it was on the tab that left.
+ * The button never takes focus from a press, so focus stays where the reader was working.
  */
 
 /** @type {WeakMap<Element, AbortController>} */
@@ -55,6 +64,15 @@ export function tabs(root, { searchable = false } = {}) {
   const panel = (tab) => {
     const id = tab.getAttribute('aria-controls')
     return id ? scope().getElementById(id) : null
+  }
+
+  /**
+   * The button that closes a tab: the `tabs-close` written right after it, while it can be pressed.
+   * @param {Element} tab
+   */
+  const closer = (tab) => {
+    const button = /** @type {HTMLButtonElement | null} */ (tab.nextElementSibling)
+    return button?.classList.contains('tabs-close') && !button.hasAttribute('hidden') && !button.disabled ? button : null
   }
 
   /** @type {Map<HTMLElement, string | null>} Each tab's `tabindex` before the script wrote one. */
@@ -118,6 +136,20 @@ export function tabs(root, { searchable = false } = {}) {
     announce(tab)
   }
 
+  /**
+   * Ask to close a tab, and remove it with its button and its panel unless a listener keeps it. The observer
+   * below then hands a removed selection, and the focus that was on it, to a neighbour.
+   * @param {HTMLElement} tab
+   */
+  function close(tab) {
+    const event = new CustomEvent('close', { cancelable: true, detail: { value: valueOf(tab), tab } })
+    if (!root.dispatchEvent(event)) return
+    const shown = panel(tab)
+    if (shown && !all().some((other) => other !== tab && panel(other) === shown)) shown.remove()
+    closer(tab)?.remove()
+    tab.remove()
+  }
+
   const detach = /** @type {(() => void) & { value: string | null }} */ (Object.defineProperty(() => controller.abort(), 'value', {
     enumerable: true,
     get: () => {
@@ -135,6 +167,14 @@ export function tabs(root, { searchable = false } = {}) {
     const every = all()
     const list = every.filter(enabled)
     if (!every.includes(current) || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+    // Delete, and Backspace, the key a keyboard without Delete has in its place, close the focused tab when it
+    // has a close button; on any other tab the keys are left alone.
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      if (!closer(current)) return
+      event.preventDefault()
+      close(current)
+      return
+    }
     const vertical = root.getAttribute('aria-orientation') === 'vertical'
     const rtl = getComputedStyle(root).direction === 'rtl'
     const before = vertical ? 'ArrowUp' : rtl ? 'ArrowRight' : 'ArrowLeft'
@@ -156,8 +196,19 @@ export function tabs(root, { searchable = false } = {}) {
   }, { signal })
 
   root.addEventListener('click', (event) => {
-    const tab = /** @type {HTMLElement | null} */ (/** @type {Element} */ (event.target).closest('[role="tab"]'))
+    const target = /** @type {Element} */ (event.target)
+    const button = target.closest('.tabs-close')
+    const closed = /** @type {HTMLElement | null} */ (button?.previousElementSibling ?? null)
+    if (closed && all().includes(closed) && closer(closed) === button) return close(closed)
+    const tab = /** @type {HTMLElement | null} */ (target.closest('[role="tab"]'))
     if (tab && all().includes(tab) && enabled(tab)) select(tab)
+  }, { signal })
+
+  // A press on a close button leaves focus where it is: on the tab, so it can follow to a neighbour, or in the
+  // panel the reader was working in. The button is not in the accessibility tree and must never hold focus.
+  root.addEventListener('mousedown', (event) => {
+    const button = /** @type {Element} */ (event.target).closest('.tabs-close')
+    if (button && button.closest('[role="tablist"]') === root) event.preventDefault()
   }, { signal })
 
   /** @type {HTMLElement | undefined} The focused tab before removal, which can return focus to the body. */
@@ -180,7 +231,8 @@ export function tabs(root, { searchable = false } = {}) {
       if (list.length === order.length && list.every((tab, index) => tab === order[index])) return
       const removed = current && !list.includes(current)
       const previousValue = current ? valueOf(current) : null
-      const restore = removed && focused === current && (!scope().activeElement || scope().activeElement === document.body)
+      // Focus follows a tab that left with it: the selected one, or a disabled one that held focus and was closed.
+      const restore = focused && !list.includes(focused) && (!scope().activeElement || scope().activeElement === document.body)
       const index = current ? order.indexOf(current) : -1
       const neighbours = [...order.slice(index + 1), ...order.slice(0, index).reverse()]
       // What the markup says is selected comes first: an application may have moved aria-selected itself

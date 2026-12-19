@@ -1008,6 +1008,49 @@ export const scenarios: Record<string, Scenario> = {
     assert.deepEqual(shown(), ['Billing settings'])
     assert.deepEqual(heard, ['billing', 'profile', 'billing', 'billing'])
     await driver.act(() => mounted.unmount())
+
+    // Tabs the reader may close. The behavior asks; the owner takes the tab out of its list, and the behavior
+    // hands a selection that left, and the focus that was on it, to the tab after.
+    let open = [
+      { value: 'saved', label: 'Saved', content: 'Saved queries' },
+      { value: 'orders', label: 'orders.sql', content: 'Orders', closable: true },
+      { value: 'revenue', label: 'revenue.sql', content: 'Revenue', closable: true },
+    ]
+    const asked: unknown[] = []
+    let queries: Mounted | undefined
+    const said: unknown[] = []
+    queries = await driver.mount('tabs', {
+      tabs: open,
+      value: 'orders',
+      'aria-label': 'Queries',
+      onValueChange: (next: unknown) => { said.push(next); queries?.set({ value: next }) },
+      onClose: (value: unknown) => { asked.push(value); open = open.filter(tab => tab.value !== value); queries?.set({ tabs: open }) },
+    })
+    conforms(page)
+    const tab = (value: string) => page.one<HTMLButtonElement>(`[role="tab"][data-value="${value}"]`)
+    const buttons = () => page.all<HTMLButtonElement>('.tabs-close')
+    assert.deepEqual(buttons().map(button => (button.previousElementSibling as HTMLElement).getAttribute('data-value')), ['orders', 'revenue'], 'a close button follows each tab that may be closed')
+    for (const button of buttons()) {
+      assert.equal(button.getAttribute('aria-hidden'), 'true', 'a tablist owns only tabs')
+      assert.equal(button.getAttribute('tabindex'), '-1')
+    }
+    assert.equal(page.document.getElementById(tab('orders').getAttribute('aria-describedby')!)?.textContent, 'Press Delete to close this tab', 'the tab says which key closes it')
+    assert.equal(tab('saved').hasAttribute('aria-describedby'), false)
+
+    await driver.act(() => { tab('orders').focus(); page.key(tab('orders'), 'Delete') })
+    assert.deepEqual(asked, ['orders'])
+    assert.deepEqual(page.all('[role="tab"]').map(each => each.getAttribute('data-value')), ['saved', 'revenue'], 'the owner took it out of its list')
+    assert.deepEqual(shown(), ['Revenue'])
+    assert.deepEqual(said, ['revenue'], 'the tab after it took the selection, and the owner heard')
+    assert.equal(page.document.activeElement, tab('revenue'), 'focus was on the tab that left, so it follows')
+
+    await driver.act(() => page.click(buttons()[0]))
+    assert.deepEqual(asked, ['orders', 'revenue'], 'a press on the button asks the same')
+    assert.deepEqual(shown(), ['Saved queries'])
+    assert.deepEqual(said, ['revenue', 'saved'])
+    assert.equal(buttons().length, 0)
+    assert.equal(page.all('[hidden]').filter(each => each.textContent === 'Press Delete to close this tab').length, 0, 'no tab is left to describe')
+    await driver.act(() => queries!.unmount())
   },
 
   async dialog(driver, page) {
