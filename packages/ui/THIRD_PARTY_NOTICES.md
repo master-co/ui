@@ -30,7 +30,7 @@ SOFTWARE.
 
 ## Drawings made after other works
 
-Of the 121 icons in use, Master Icons records these 20 as studies or redraws of another library's icon. Their notices are kept here.
+Of the 122 icons in use, Master Icons records these 21 as studies or redraws of another library's icon. Their notices are kept here.
 
 | Icon | Copyright | License | Reference |
 | --- | --- | --- | --- |
@@ -42,6 +42,7 @@ Of the 121 icons in use, Master Icons records these 20 as studies or redraws of 
 | `file-text` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/file-02.svg) |
 | `flip-horizontal` | Copyright (c) 2020-2026 Paweł Kuna | MIT | [source](https://github.com/tabler/tabler-icons/blob/4581ad20d8d13e24f6c3be75caaea1c4ad6c4b35/icons/outline/flip-horizontal.svg) |
 | `folder` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/folder-01.svg) |
+| `heart` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/favourite.svg) |
 | `home` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/home-01.svg) |
 | `hourglass` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/hourglass.svg) |
 | `layers` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/layers.svg) |

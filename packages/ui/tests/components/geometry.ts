@@ -125,6 +125,22 @@ export async function verifyComponentGeometry(browser: Browser, { theme, scheme,
           metaStart: rtl ? body!.right - meta!.right : meta!.left - body!.left,
           bodyStart: rtl ? row.right - body!.right : body!.left - row.left,
         })),
+        // A card's media with a picture that carries width and height, as the picture itself and as a frame around it.
+        cardMedia: [...document.querySelectorAll('[data-card-media] .card-media')].map(media => {
+          const box = media.getBoundingClientRect(), image = media.querySelector('.card-image')?.getBoundingClientRect(), control = media.querySelector('.card-overlay')?.getBoundingClientRect()
+          const rtl = getComputedStyle(media).direction === 'rtl'
+          return {
+            ratio: box.width / box.height,
+            fills: image ? [image.width - box.width, image.height - box.height] : null,
+            inset: control ? [control.top - box.top, rtl ? control.left - box.left : box.right - control.right] : null,
+          }
+        }),
+        // A card that takes a drop, beside one that does not and one that is selected as well.
+        cardInto: [...document.querySelectorAll('[data-card-into] .card')].map(card => {
+          const box = card.getBoundingClientRect(), ring = getComputedStyle(card, '::after'), own = getComputedStyle(card)
+          return { width: box.width, height: box.height, position: ring.position, inset: [ring.top, ring.right, ring.bottom, ring.left], events: ring.pointerEvents, ring: ring.boxShadow, outline: [ring.outlineStyle, parseFloat(ring.outlineWidth), parseFloat(ring.outlineOffset)], shadow: matchMedia('(forced-colors: active)').matches ? own.outlineWidth : own.boxShadow }
+        }),
+        overlayScheme: getComputedStyle(document.querySelector('[data-card-media] .card-overlay')!).colorScheme,
         hang: (() => {
           const button = document.querySelector('[data-hang]')!.getBoundingClientRect()
           return { width: button.width, height: button.height }
@@ -185,6 +201,24 @@ export async function verifyComponentGeometry(browser: Browser, { theme, scheme,
         assert.ok(Math.abs(row.end! - row.body!) < .6, `and so does its end: ${row.end} vs ${row.body}`)
       } else assert.ok(Math.abs(row.bodyStart) < .1, `a row with no media keeps its words on the row's edge: ${row.bodyStart}`)
       assert.ok(row.under > 0 && Math.abs(row.metaStart) < .1, `list-meta stands under the words, on their edge: ${row.under}, ${row.metaStart}`)
+    }
+    assert.equal(values.cardMedia.length, 2)
+    for (const media of values.cardMedia) {
+      assert.ok(Math.abs(media.ratio - 16 / 9) < .01, `a card's media keeps the card's ratio whatever width and height its picture carries: ${media.ratio}`)
+      if (media.fills) assert.ok(media.fills.every(difference => Math.abs(difference) < .1), `a picture in a frame fills it: ${media.fills}`)
+      if (media.inset) assert.ok(media.inset.every(inset => Math.abs(inset - 8) < .1), `a control over the picture rests 8px inside the frame's top end corner: ${media.inset}`)
+    }
+    {
+      const [plain, into, both] = values.cardInto
+      // The grid's thirds differ by a sixteenth of a pixel; the card's own box is what must not change.
+      assert.ok(Math.abs(into.width - plain.width) < .1 && into.height === plain.height, `the ring of a card that takes a drop takes no room: ${into.width}x${into.height}, ${plain.width}x${plain.height}`)
+      assert.equal(into.position, 'absolute', 'it is a layer over the card')
+      assert.deepEqual(into.inset, ['0px', '0px', '0px', '0px'], 'as large as the card')
+      assert.equal(into.events, 'none', 'and it takes no press')
+      assert.notEqual(both.shadow, into.shadow, 'a selected card keeps its own mark with the ring')
+      if (forcedColors) assert.deepEqual(into.outline, ['solid', 2, -5], 'forced colors draw the ring as an outline set in from the edge, where a selected card has its own')
+      else assert.ok(into.ring.includes('inset'), `the ring stands inside the edge: ${into.ring}`)
+      if (!forcedColors) assert.equal(values.overlayScheme, 'light', 'a control over a picture is drawn for the picture, the same in both schemes')
     }
     assert.equal(values.hang.width, values.hang.height, 'a hanging square button alone in a holder that fits it keeps its width')
     assert.equal(values.markedList.scroll, values.markedList.client, 'the line at the end of a kanban list does not lengthen the list')

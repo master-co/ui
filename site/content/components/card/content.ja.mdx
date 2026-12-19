@@ -4,6 +4,7 @@ description: "背景面から浮き上がり、割り当てられたスペース
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 カードは、メディア、ヘッダー、本文、操作を配置するフッターで構成される、浮き上がった[シート](/components/surface#sheet)です。`<article>`、`<section>`、またはリスト項目に`.card`を指定します。カードはサイズコンテナーなので、各パーツはビューポートではなくカードに割り当てられた幅に応じて配置されます。同じマークアップをサイドバー、グリッド、全幅のカラムで使えます。
@@ -25,7 +26,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 どのパーツも省略でき、配置したパーツ同士の間隔は1remです。
 
-- `card-media`は上部に配置する画像または動画です。カードの端から4px内側に配置し、角の半径をカードより4px小さくして、丸みの中心をそろえます。内側に薄い輪郭を描くため、淡い画像でも境界が見えます。縦横比は16:9で、`--card-media-ratio`に`4 / 3`や`4 / 5`などを指定すると変更できます。画像の角をカードの角に合わせたくない場合は、`--card-media-radius`で独自の角の丸みを指定します。
+- `card-media`は上部に配置する画像または動画です。カードの端から4px内側に配置し、角の半径をカードより4px小さくして、丸みの中心をそろえます。内側に薄い輪郭を描くため、淡い画像でも境界が見えます。縦横比は16:9で、`--card-media-ratio`に`4 / 3`や`4 / 5`などを指定すると変更できます。画像の角をカードの角に合わせたくない場合は、`--card-media-radius`で独自の角の丸みを指定します。画像には`width`属性と`height`属性を書き、読み込み前から領域を確保します。メディアはカードの縦横比を保ち、画像をその比率にトリミングします。[画像の上](#over-the-picture)に重ねるバッジやコントロールは、フレームの中に置きます。
 - `card-header`には`card-title`と`card-description`を配置し、末尾にはステータス、メニューボタン、スイッチなどを収める`card-action`を配置します。
 - `card-body`には任意のコンテンツを配置できます。
 - `card-footer`は操作を末尾側にそろえ、主要な操作を最後に配置します。
@@ -52,8 +53,8 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 カードは`container: card / inline-size`を宣言し、各パーツはそのカードをコンテナークエリーの対象にします。クエリーが計測するのは、パディングより内側のコンテンツボックスです。
 
-- 24rem未満では、`card-action`内のラベル付きのボタンがタイトルと説明の下に移動し、タイトルと説明がヘッダーの全幅を使います。ボタンを横に置いたままでは、スマートフォンのカードで説明が1行に2〜3語しか収まらなくなるためです。メニューボタンや閉じるボタンのような正方形のボタンはスイッチと同じくらい幅が狭く、読者が探す場所であるタイトルの横に残ります。
-- 15rem未満では、どの`card-action`もタイトルと説明の下に移動します。フッターのボタンは全幅で縦に並び、主要なボタンが先頭に来ます。[`card-close`](#close)は、どの幅でも角に残ります。
+- 24rem未満では、`card-action`内のラベル付きのボタンがタイトルと説明の下に移動し、タイトルと説明がヘッダーの全幅を使います。ボタンを横に置いたままでは、スマートフォンのカードで説明が1行に2〜3語しか収まらなくなるためです。メニューボタンや閉じるボタンのような正方形のボタンはスイッチと同じくらい幅が狭く、利用者が探す場所であるタイトルの横に残ります。
+- 15rem未満では、`card-action`内のバッジやスイッチもタイトルと説明の下に移動し、フッターのラベル付きのボタンは全幅で縦に並び、主要なボタンが先頭に来ます。正方形のボタンと[カードを選択するチェックボックス](#selected)は、[`card-close`](#close)と同じく、どの幅でも角に残ります。正方形のボタンだけのフッターも横並びのままです。[小さなタイル](#selected)は意図的に15remより狭く、そのコントロールはアイコンだからです。そのようなタイルで短いラベル付きのボタン2つを横に並べたままにするには、フッターに`flex-row items-center`を追加します。
 - `card-split`は、28rem以上ではメディアを他のコンテンツの横に配置し、カードの縁から3辺とも4px内側に収めます。28rem未満では、メディアを他のコンテンツの上に配置します。
 
 ハンドルをドラッグしてプレビューを狭めると、ウィンドウではなくカードの幅に合わせてレイアウトが変わります。
@@ -73,6 +74,102 @@ import ContractTable from '~/site/components/ContractTable.astro'
 </article>`} />
 
 カードはサイズコンテナーなので、グリッドトラック、ベースサイズを指定したフレックスアイテム、ブロックなど、配置先のレイアウトで幅を確保する必要があります。`inline-flex`のように幅が内容に合わせて縮む場合は、カードに幅を指定します。
+
+## 画像の上 \{#over-the-picture\}
+
+画像について何かを伝えるバッジや、画像に対して操作するコントロールは、画像そのものの上に置きます。そのためには、`card-media`を`<div>`か`<figure>`に指定します。これは同じ縦横比、内側への配置、角の丸みを持つフレームで、画像を`card-image`として収め、その上に各`card-overlay`を重ねます。オーバーレイは、フレームの上端の始端側の角から8px内側に配置されます。この位置では、バッジや小さなボタンの角が、メディアの角とほぼ同心円になります。`card-overlay-end`を付けると終端側に移ります。保存などのコントロールを探すのはこちら側です。`card-overlay-bottom`では下端に、`card-overlay-center`では中央に移ります。クラスは、バッジやボタン自体か、2つを収めるラッパーに指定します。
+
+どの写真の上でも読めるインク色はないため、そこに置くものには独自の面を持たせます。バッジは[浮き上がったバッジかインク色のバッジ](/components/badge)にし、ボタンは面のあるボタンにします。控えめなボタンは使いません。そこに置くコントロールは、[写真に合わせた描画](#on-a-photograph)にもなります。フレームの中では何も位置指定されず、切り取られることもないため、コントロールはフォーカスリングと、タッチスクリーンでは44pxの操作領域を保ちます。[メインのリンク](#main-link)を持つカードでは、画像の上のコントロールは独自の操作対象のままですが、バッジを押したときは、画像を押したときと同じくリンクをたどります。
+
+<ComponentPreview name="over-the-picture" height={352} narrowHeight={672} title="画像の上" bodyClass="p-lg" html={`<div class="flex flex-wrap justify-center gap-md">
+  <article class="card basis(208) grow(1) max-w(300)" style="--card-media-ratio: 4 / 3">
+    <div class="card-media">
+      <img class="card-image" src="/demo/scenes/still-stoneware-bottle-4x3.webp" alt="A speckled white carafe and two cups" width="2000" height="1500">
+      <span class="badge badge-raised card-overlay">Save 20%</span>
+      <button type="button" class="btn btn-sm btn-square card-overlay card-overlay-end" aria-label="Save the stoneware carafe set">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.13 13.62Q8 13.75 7.87 13.62C6 12.25 2 9 2 6.5C2 2.25 6 2.25 8 4.25C10 2.25 14 2.25 14 6.5C14 9 10 12.25 8.13 13.62Z"/></svg>
+      </button>
+    </div>
+    <header class="card-header">
+      <h3 class="card-title"><a class="card-link" href="#over-the-picture">Stoneware carafe set</a></h3>
+      <p class="card-description">A carafe and two cups · $68</p>
+    </header>
+  </article>
+  <article class="card basis(208) grow(1) max-w(300)" style="--card-media-ratio: 4 / 3">
+    <figure class="card-media">
+      <img class="card-image" src="/demo/moonrise.jpg" alt="The moon rising over a ridge and its light on the water" width="640" height="360">
+      <button type="button" class="btn btn-lg btn-square card-overlay card-overlay-center" aria-label="Play Atlas in 25 seconds">
+        <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.633 4.7883L14.865 8.9606A1.2 1.2 0 0 1 14.865 11.0394L7.633 15.2117A1.2 1.2 0 0 1 5.8333 14.1723L5.8333 5.8277A1.2 1.2 0 0 1 7.633 4.7883Z"/></svg>
+      </button>
+      <span class="badge badge-ink card-overlay card-overlay-bottom card-overlay-end"><span class="sr-only">Length </span>0:25</span>
+    </figure>
+    <header class="card-header">
+      <h3 class="card-title">Atlas in 25 seconds</h3>
+      <p class="card-description">A push goes live in Tokyo</p>
+    </header>
+  </article>
+</div>`} />
+
+### 写真の上のコントロール \{#on-a-photograph\}
+
+配色のインク色には、どの写真の上でも読めるものはありません。淡い画像の上の暗いくぼみはチェック済みに見え、淡いくぼみはほとんど見えません。そのため、`card-image`の上の`card-overlay`内のコントロールは、どちらの配色でも同じ、写真専用の描画になります。縁の周りの暗い影で淡い写真の上でも見つけられ、白で暗い写真の上でも見つけられます。[カードを選択するチェックボックス](#selected)は、チェックされるまでは影のベールの上の空の白い四角で、チェックされると白い縁のインク色になります。ボタンは周りに影を付けて面を保ち、フォーカスリングは白になります。変わるのは塗りだけなので、何も動かず、タッチの操作領域は44pxのままです。ファイルの種類のアイコンを面の上に置いたもののように、画像のないフレームの上では、コントロールは面の上での描画を保ち、強制カラーモードではシステムの描画を保ちます。
+
+<ComponentPreview name="on-a-photograph" height={224} narrowHeight={432} title="写真の上のコントロール" bodyClass="p-lg" html={`<div class="container-inline max-w(560) mx-auto">
+<ul class="grid grid-cols(2) grid-cols(4)@container(--sm) gap-sm m(0) p(0) (list-style:none)" aria-label="Pictures in Brand">
+  <li>
+    <article class="card card-flat" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+      <div class="card-media">
+        <img class="card-image" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt="" width="2000" height="1500">
+        <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select armchair.webp">
+        <button type="button" class="btn btn-sm btn-square card-overlay card-overlay-end" aria-label="Actions for armchair.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button>
+      </div>
+      <header class="card-header">
+        <h3 class="card-title truncate"><a class="card-link" href="#on-a-photograph">armchair.webp</a></h3>
+        <p class="card-description">1.8 MB</p>
+      </header>
+    </article>
+  </li>
+  <li>
+    <article class="card card-flat" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+      <div class="card-media">
+        <img class="card-image" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt="" width="2000" height="1500">
+        <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select linen.webp" checked>
+        <button type="button" class="btn btn-sm btn-square card-overlay card-overlay-end" aria-label="Actions for linen.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button>
+      </div>
+      <header class="card-header">
+        <h3 class="card-title truncate"><a class="card-link" href="#on-a-photograph">linen.webp</a></h3>
+        <p class="card-description">2.2 MB</p>
+      </header>
+    </article>
+  </li>
+  <li>
+    <article class="card card-flat" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+      <div class="card-media">
+        <img class="card-image" src="/demo/scenes/wallpaper-night-tide-4x3.webp" alt="" width="2000" height="1500">
+        <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select night-tide.webp">
+        <button type="button" class="btn btn-sm btn-square card-overlay card-overlay-end" aria-label="Actions for night-tide.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button>
+      </div>
+      <header class="card-header">
+        <h3 class="card-title truncate"><a class="card-link" href="#on-a-photograph">night-tide.webp</a></h3>
+        <p class="card-description">3.4 MB</p>
+      </header>
+    </article>
+  </li>
+  <li>
+    <article class="card card-flat" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+      <div class="card-media">
+        <img class="card-image" src="/demo/scenes/wallpaper-dusk-folds-4x3.webp" alt="" width="2000" height="1500">
+        <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select dusk-folds.webp" checked>
+        <button type="button" class="btn btn-sm btn-square card-overlay card-overlay-end" aria-label="Actions for dusk-folds.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button>
+      </div>
+      <header class="card-header">
+        <h3 class="card-title truncate"><a class="card-link" href="#on-a-photograph">dusk-folds.webp</a></h3>
+        <p class="card-description">2.9 MB</p>
+      </header>
+    </article>
+  </li>
+</ul>
+</div>`} caption="淡い写真2枚と暗い写真2枚で、それぞれ1枚ずつチェックしています。Tabキーでチェックボックスかボタンに移動すると、フォーカスリングが白になります。" />
 
 ## フラット \{#flat\}
 
@@ -148,7 +245,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ### 選択済みのカードと現在のカード \{#chosen\}
 
-ギャラリーの画像のように、読者がいくつかの中から選ぶボタンのカードは、`aria-pressed="true"`で選ばれていることを示します。選択済みの[選択肢](/components/choice)と同じように、インク色の印が付き、その外側に淡い線が重なります。カードの奥行きはそのままです。この印はカードの輪郭より 1px 太いため、どのカードにもすでに輪郭がある列の中でも見分けられます。ボードのタスクのように、ほかのカードの横でレコードが開いているカードには`aria-current="true"`を指定します。こちらはインク色の印だけになり、それ以上進む先がないため、ポインターを重ねても浮き上がりません。
+ギャラリーの画像のように、利用者がいくつかの中から選ぶボタンのカードは、`aria-pressed="true"`で選ばれていることを示します。選択済みの[選択肢](/components/choice)と同じように、インク色の印が付き、その外側に淡い線が重なります。カードの奥行きはそのままです。この印はカードの輪郭より 1px 太いため、どのカードにもすでに輪郭がある列の中でも見分けられます。ボードのタスクのように、ほかのカードの横でレコードが開いているカードには`aria-current="true"`を指定します。こちらはインク色の印だけになり、それ以上進む先がないため、ポインターを重ねても浮き上がりません。
 
 <ComponentPreview name="chosen" height={136} mediumHeight={160} narrowHeight={216} title="選択済みのカードと現在のカード" bodyClass="grid grid-cols(3) gap-md p-lg" html={`<button class="card card-interactive" type="button" aria-pressed="true">
   <span class="card-header">
@@ -168,6 +265,164 @@ import ContractTable from '~/site/components/ContractTable.astro'
     <span class="card-description">Open beside.</span>
   </span>
 </a>`} />
+
+### チェックボックスで選択 \{#selected\}
+
+フォルダー内のファイルやライブラリーの画像のように、利用者がチェックして選ぶもののグリッドでは、各カードが`card-select`を付けた独自のチェックボックスを持ちます。チェックされている間、カードには選択済みのカードの印が付くため、グリッド全体の中で選択したものを見つけられます。チェックボックス自体もその状態を示すため、印が唯一の手がかりになることはありません。スクリプトは不要で、カードは`:has()`でチェックボックスを読み取ります。チェックボックスは`card-overlay`として[画像の上](#over-the-picture)に置くか、`card-action`としてヘッダーに置き、何を選択するかを示す`aria-label`を付けます。タッチスクリーンでは、操作領域がチェックボックスの周りの44pxまで広がります。
+
+タイトルはカードの[メインのリンク](#main-link)のままなので、1つのタイルは、押すとそのファイルを開き、チェックボックスで選択されます。`card-action`内のメニューとチェックボックスは、タイルがどれだけ狭くても角に残ります。
+
+<ComponentPreview name="selected" height={256} narrowHeight={480} title="チェックボックスで選択" bodyClass="p-lg" html={`<div class="container-inline max-w(560) mx-auto">
+<ul class="grid grid-cols(2) grid-cols(3)@container(--sm) gap-sm m(0) p(0) (list-style:none)" aria-label="Pictures in Brand">
+  <li>
+    <article class="card card-flat" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+      <div class="card-media">
+        <img class="card-image" src="/demo/scenes/interior-desk-window-4x3.webp" alt="" width="2000" height="1500">
+        <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select desk.webp" checked>
+      </div>
+      <header class="card-header">
+        <h3 class="card-title truncate"><a class="card-link" href="#selected">desk.webp</a></h3>
+        <p class="card-description">2.4 MB</p>
+        <button type="button" class="btn btn-quiet btn-sm btn-square card-action" aria-label="Actions for desk.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button>
+      </header>
+    </article>
+  </li>
+  <li>
+    <article class="card card-flat" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+      <div class="card-media">
+        <img class="card-image" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt="" width="2000" height="1500">
+        <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select armchair.webp">
+      </div>
+      <header class="card-header">
+        <h3 class="card-title truncate"><a class="card-link" href="#selected">armchair.webp</a></h3>
+        <p class="card-description">1.8 MB</p>
+        <button type="button" class="btn btn-quiet btn-sm btn-square card-action" aria-label="Actions for armchair.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button>
+      </header>
+    </article>
+  </li>
+  <li>
+    <article class="card card-flat" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+      <div class="card-media">
+        <img class="card-image" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt="" width="2000" height="1500">
+        <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select rings.webp" checked>
+      </div>
+      <header class="card-header">
+        <h3 class="card-title truncate"><a class="card-link" href="#selected">rings.webp</a></h3>
+        <p class="card-description">3.1 MB</p>
+        <button type="button" class="btn btn-quiet btn-sm btn-square card-action" aria-label="Actions for rings.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button>
+      </header>
+    </article>
+  </li>
+</ul>
+</div>`} caption="チェックボックスをチェックすると、そのタイルに印が付きます。画像か名前を押すと、タイルのリンクをたどります。" />
+
+### ドロップ先 \{#into\}
+
+ファイルのグリッドの中のフォルダーは、タイルであると同時に移動先でもあり、ほかのタイルをその上にドラッグします。そのようなタイルの上で何かを運んでいる間は、そのカードに`card-into`を指定します。[テーブルの行](/components/table#into)や[ツリーの枝](/components/tree#moving)を囲むのと同じように、印のインク色（`--card-marker`）のリングが、同じインク色の淡い塗りの上で、カードの縁の内側に表示されます。ドラッグの着地先を表す語はARIAにないため、これはクラスです。運ぶスクリプトがこのクラスを設定し、ポインターが離れたとき、ドロップしたとき、ドラッグが終わったときに取り除きます。
+
+<ComponentPreview name="into" height={256} narrowHeight={464} title="ドロップ先" bodyClass="p-lg" html={`<div class="container-inline flex flex-col gap-sm max-w(560) mx-auto">
+<ul class="grid grid-cols(2) grid-cols(4)@container(--sm) gap-sm m(0) p(0) (list-style:none)" id="into-tiles" aria-label="Files in Launch 2.0">
+  <li>
+    <article class="card card-flat" data-folder style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+      <div class="card-media">
+        <div class="grid (grid-area:1/1) (place-items:center) (border-radius:inherit) (corner-shape:inherit) bg-surface-inset fg-text-muted" style="--icon-size: 2rem" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18.5L3 6A1.5 1.5 0 0 1 4.5 4.5L9.3787 4.5A1.5 1.5 0 0 1 10.4393 4.9393L12.0607 6.5607A1.5 1.5 0 0 0 13.1213 7L19.5 7A1.5 1.5 0 0 1 21 8.5L21 18.5A1.5 1.5 0 0 1 19.5 20L4.5 20A1.5 1.5 0 0 1 3 18.5Z"/></svg></div>
+        <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select Brand">
+      </div>
+      <header class="card-header">
+        <h3 class="card-title truncate"><a class="card-link" href="#into">Brand</a></h3>
+        <p class="card-description" data-count="3">3 items</p>
+      </header>
+    </article>
+  </li>
+  <li>
+    <article class="card card-flat" data-folder style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+      <div class="card-media">
+        <div class="grid (grid-area:1/1) (place-items:center) (border-radius:inherit) (corner-shape:inherit) bg-surface-inset fg-text-muted" style="--icon-size: 2rem" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18.5L3 6A1.5 1.5 0 0 1 4.5 4.5L9.3787 4.5A1.5 1.5 0 0 1 10.4393 4.9393L12.0607 6.5607A1.5 1.5 0 0 0 13.1213 7L19.5 7A1.5 1.5 0 0 1 21 8.5L21 18.5A1.5 1.5 0 0 1 19.5 20L4.5 20A1.5 1.5 0 0 1 3 18.5Z"/></svg></div>
+        <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select Clients" checked>
+      </div>
+      <header class="card-header">
+        <h3 class="card-title truncate"><a class="card-link" href="#into">Clients</a></h3>
+        <p class="card-description" data-count="12">12 items</p>
+      </header>
+    </article>
+  </li>
+  <li>
+    <article class="card card-flat" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+      <div class="card-media">
+        <img class="card-image" src="/demo/scenes/interior-desk-window-4x3.webp" alt="" width="2000" height="1500">
+        <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select desk.webp">
+      </div>
+      <header class="card-header">
+        <h3 class="card-title truncate"><a class="card-link" href="#into">desk.webp</a></h3>
+        <p class="card-description">2.4 MB</p>
+      </header>
+    </article>
+  </li>
+  <li>
+    <article class="card card-flat" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+      <div class="card-media">
+        <img class="card-image" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt="" width="2000" height="1500">
+        <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select armchair.webp">
+      </div>
+      <header class="card-header">
+        <h3 class="card-title truncate"><a class="card-link" href="#into">armchair.webp</a></h3>
+        <p class="card-description">1.8 MB</p>
+      </header>
+    </article>
+  </li>
+</ul>
+<p class="m(0) text-sm fg-text-muted" role="status" id="into-said">Drag a picture onto a folder.</p>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var grid = document.getElementById('into-tiles')
+  var carried = null
+  var name = function (card) { return card.querySelector('.card-link').textContent }
+  // The script makes the files draggable, so a page without it offers no drag it could not finish. The title's
+  // link stays a link: the tile is what is carried, not its address.
+  Array.prototype.forEach.call(grid.querySelectorAll('.card:not([data-folder])'), function (card) {
+    card.draggable = true
+    card.querySelector('.card-link').draggable = false
+  })
+  var folderAt = function (event) { return carried && event.target.closest('[data-folder]') }
+  var unmark = function () {
+    var marked = grid.querySelector('.card-into')
+    if (marked) marked.classList.remove('card-into')
+  }
+  grid.addEventListener('dragstart', function (event) {
+    carried = event.target.closest('.card')
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', name(carried))
+  })
+  grid.addEventListener('dragover', function (event) {
+    var folder = folderAt(event)
+    if (!folder) return unmark()
+    // Only a folder takes the drop, and only the folder under the pointer is ringed.
+    event.preventDefault()
+    if (folder.classList.contains('card-into')) return
+    unmark()
+    folder.classList.add('card-into')
+  })
+  grid.addEventListener('dragleave', function (event) { if (!grid.contains(event.relatedTarget)) unmark() })
+  grid.addEventListener('dragend', function () { carried = null; unmark() })
+  grid.addEventListener('drop', function (event) {
+    var folder = folderAt(event)
+    if (!folder) return
+    event.preventDefault()
+    var count = folder.querySelector('[data-count]')
+    count.setAttribute('data-count', Number(count.getAttribute('data-count')) + 1)
+    count.textContent = count.getAttribute('data-count') + ' items'
+    document.getElementById('into-said').textContent = 'Moved ' + name(carried) + ' to ' + name(folder) + '.'
+    carried.closest('li').remove()
+    unmark()
+  })
+})
+</script>`} caption="画像をBrandか、選択されているClientsの上にドラッグしてください。リングは印の内側に表示されます。画像はドロップを受け付けないため、リングで囲まれることはありません。" />
+
+- **場所を取りません。** リングと塗りは、カードの縁の内側でカードの上に重なる層です。ポインターの下で何も動かず、カードは奥行きを保ったまま浮き上がらず、[メインのリンク](#main-link)や`card-interactive`を持つカードもその位置から動きません。
+- **選択の印と共存します。** 選択したカードの印は縁の外側に、リングは縁の内側に描かれるため、選択されていてドロップ先でもあるフォルダーには両方が表示されます。強制カラーモードでは、縁に選択したカード自体の輪郭が描かれるため、リングは縁から内側に下げた`Highlight`の輪郭になります。
+- **ドロップを受け付けるカードだけに付けます。** リングで囲むのは、実際にドロップが着地するカードだけです。運んでいるカード、ファイル、自分自身の中に入ることになるフォルダーは囲みません。
+- **ドラッグだけを唯一の手段にしません。** スクリプトがない場合や、キーや指で操作する場合は、タイルの[メニュー](/components/menu)にある「Move to」項目で同じ移動を行います。この項目は、移動先の[ツリー](/components/tree)を収めたダイアログを開きます。例のように、何が移動したかを`role="status"`の領域で伝え、元に戻す手段を示します。
 
 ## メインのリンク \{#main-link\}
 
@@ -189,7 +444,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ## 閉じるボタン \{#close\}
 
-ヒント、試用期間のおすすめ、準備ができたことを知らせる通知のように、読者が閉じられるカードには、ヘッダーの末尾に`card-close`を指定した控えめな正方形のボタンを置きます。閉じるボタンは、どの幅でもアクションの後ろ、タイトルの1行目の横という、読者が閉じるボタンを探す場所に置かれます。タイトルと説明は閉じるボタンに重なりません。アイコンはパディングにはみ出して配置されるため、下にある文字の末尾とそろいます。何を閉じるのかがわかるアクセシブルな名前を付けてください。カードの削除や非表示と、その選択の保存はページ側で行います。
+ヒント、試用期間のおすすめ、準備ができたことを知らせる通知のように、利用者が閉じられるカードには、ヘッダーの末尾に`card-close`を指定した控えめな正方形のボタンを置きます。閉じるボタンは、どの幅でもアクションの後ろ、タイトルの1行目の横という、利用者が閉じるボタンを探す場所に置かれます。タイトルと説明は閉じるボタンに重なりません。アイコンはパディングにはみ出して配置されるため、下にある文字の末尾とそろいます。何を閉じるのかがわかるアクセシブルな名前を付けてください。カードの削除や非表示と、その選択の保存はページ側で行います。
 
 <ComponentPreview name="close" height={216} mediumHeight={240} narrowHeight={300} title="閉じるボタン" responsive bodyClass="p-lg" html={`<section class="card max-w(480) mx-auto">
   <header class="card-header">
@@ -203,6 +458,15 @@ import ContractTable from '~/site/components/ContractTable.astro'
   <div class="card-body">Send a quote, record a payment and share a project with a client.</div>
 </section>`} />
 
+## アクセシビリティ \{#accessibility\}
+
+- カードはロールを追加しません。内容に合った要素（`<article>`、`<section>`、リスト項目）を使い、`card-title`には見出しを使います。これで、利用者はカードのグリッドをタイトルで移動できます。
+- [1つのリンクまたはボタン](#interactive)であるカードは、その中のすべての言葉が名前になるため、言葉を少なくし、ほかのコントロールを含めません。[メインのリンク](#main-link)の名前はタイトルだけです。そのフォーカスはカード全体を囲み、カード内のほかのコントロールはそれぞれ独自の停止位置のままです。
+- [選択済みと現在](#chosen)は`aria-pressed="true"`と`aria-current="true"`で示し、[チェックボックスによる選択](#selected)はカード自身のチェックボックスのチェック状態で示します。チェックボックスの`aria-label`は何を選択するかを表します。インク色の印はこれらが示す内容を繰り返すもので、唯一の手がかりにはなりません。
+- [閉じるボタン](#close)には、「Dismiss the trial tips」のように、何を閉じるかを表す名前を付けます。[ドロップ先](#into)は描画されるだけなので、何が移動したかを`role="status"`の領域で伝え、同じ移動をタイルの[メニュー](/components/menu)の「Move to」項目でも行えるようにします。
+- 画像の上のものは切り取られないため、そこに置いたコントロールはフォーカスリングとタッチの操作領域を保ちます。タッチスクリーンでは、`card-select`の操作領域はチェックボックスの周りの44pxまで広がります。
+- 動きを抑える設定では、ポインターを重ねてもカードは浮き上がりません。強制カラーモードでは、ベアカードを除き、カードの輪郭はシステムのテキスト色で描かれ、選択済み、現在、チェックボックスで選択したカードの輪郭は`Highlight`で描かれます。ドロップ先には、縁の内側に下げた`Highlight`のリングが付きます。
+
 ## クラス \{#classes\}
 
 <ContractTable name="card" />
@@ -210,6 +474,10 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="card" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['surface', 'choice', 'pile', 'ticket', 'price']} />
 
 ## ソース \{#source\}
 
