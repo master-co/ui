@@ -189,6 +189,8 @@ export const pages = [
   { slug: 'holy-grail', name: 'Holy grail', category: 'Site pages', description: 'A header, three columns and a footer, with the middle one first in the source.' },
   { slug: 'centered', name: 'Centered', category: 'Site pages', description: 'One task in the middle of the viewport, such as signing in or an error page, alone or beside a panel.' },
   { slug: 'results', name: 'Results', category: 'Site pages', description: 'A search, the conditions beside it and the results in cards or a list, with pages.' },
+  { slug: 'error', name: 'Error pages', category: 'Site pages', description: 'Not found, something went wrong and maintenance: what happened, whose fault it is and the ways out.' },
+  { slug: 'status', name: 'Status', category: 'Site pages', description: 'Whether a product is up: one line for the whole, each system with ninety days of uptime, incidents and their updates.' },
   { slug: 'app-shell', name: 'App shell', category: 'Application pages', description: 'A sidebar that stays while the main region scrolls, and a drawer when it is narrow.' },
   { slug: 'master-detail', name: 'Master-detail', category: 'Application pages', description: 'A list beside what is chosen in it, each scrolling by itself.' },
   { slug: 'dashboard', name: 'Dashboard', category: 'Application pages', description: 'Figures across the top and panels in a grid that reflows without queries.' },

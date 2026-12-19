@@ -1,0 +1,89 @@
+---
+title: "服務狀態"
+description: "產品是否正常運作：一行說明整體狀態，每個系統附上九十天的可用率，以及事故和其最新進展。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+服務狀態頁面是產品在自己的頁面可能無法運作的時候，說明自己是否正常運作的地方。頂端的一行代表整體狀態。下方每個系統都有目前的狀態和九十天的[服務可用性](/components/uptime)，接著是預定的維護、近期發生的事，以及取得通知的方式。它建立在[頁面](/pages/page)框架上，只有一欄，並且與它所回報的產品分開提供。
+
+<PagePreview name="default" title="服務狀態" example="status" caption="捲動頁面，並展開 Edge network 查看各區域。選擇「手機」：每一排只繪製最近 45 天。輸入地址訂閱；先試試沒有 @ 的地址。" />
+
+每個狀態、每一排的每一天，以及每個時間都寫在標記中，就像伺服器送出的那樣。範例的模組為讀者做兩件小事；[哪些功能需要腳本](#script)說明是哪兩件。
+
+## 建構方式 \{#how-it-is-built\}
+
+- **框架上是 `page`，裡面只有一種寬度。** 主要區域是尺寸容器 `container-inline`，其中的內容是 `max-w(880) mx-auto`。[導覽列](/components/navbar)以 `--navbar-padding-x: max(1.5rem, calc(50% - 27.5rem))` 對齊同一條邊緣，頁尾則以同樣的寬度和它的內距對齊。這個寬度是依短線排而定：九十道短線在最寬的 8px 時，加上彼此間 2px 的間隙，共 898px，因此在 880 的欄位中，短線會填滿整排；在更寬的欄位中，它們則會在排的結尾之前就結束。
+- **頂端的那一行是頁面的 `<h1>`。** 它是頁面上最大的元素，`heading-xl`，並以文字說明狀態：「All systems operational」（所有系統運作正常）。旁邊的[圖示框](/components/icon-frame) `icon-frame-lg` 帶有色調和形狀：這裡是成功色的底色和勾號，有系統中斷時則是危險色的底色和三角形。下方一行說明狀態最後一次檢查的時間，以及頁面使用的時區。
+- **一個系統有三行。** 名稱和狀態在同一行，`flex items-center justify-between`；接著是它的短線排；然後是以文字寫出的數字「99.98% uptime over 90 days · 1 incident」（90 天可用率 99.98%・1 起事故）。名稱是一個可能以刪節號結尾的 `<h3>`，`min-w(0) truncate`；[徽章](/components/badge)則以 `shrink(0)` 保持大小，因此兩者在任何寬度下都維持在同一行。
+- **狀態是帶圓點的徽章，歷史則保持低調。** `badge-success badge-dot` 以文字說出「Operational」（運作正常）。在短線排中，正常的日子是淡淡的文字色，因此目光會落在不正常的日子上。
+- **圖例來自元件本身。** 一個由四個 `uptime-key` 項目組成的 `uptime-legend`：「Operational」、「Degraded」、「Outage」、「No data」，每一項前面都畫有一道該狀態色調的短線。短線由樣式表繪製，不會被播報；輔助技術會讀出每一天本身的文字，而不是顏色。
+- **群組在需要時才展開。** 邊緣網路的四個區域是[折疊面板](/components/accordion)的一列，標題說明它們的狀況：「4 regions, all operational」（4 個區域，全部運作正常）。在這個描述屬實期間，它保持收合。面板上的 `pxe(0)` 拿掉答案文字在結尾保留的空間，因此各區域的短線排與其他排在同一處結束。
+- **預定的維護是一則[提示訊息](/components/alert)。** `alert-info`，目前還不改變任何事的背景資訊：要做什麼、從何時到何時，以及會影響和不會影響哪些部分。
+- **過去是一條以日為單位的[時間軸](/components/timeline)。** 最近七天的每一天都是一個事件，標題是包住 `<time>` 的 `<h3>`。平靜的日子會在那一行說明「No incidents reported」（沒有回報任何事故），因此空白是一項陳述，而不是缺了一列。有事故的日子會為標記加上色調，並以一句話描述事故，附上連往事故專屬頁面的連結。
+- **訂閱在底部，從頂端就能前往。** 導覽列中的按鈕是連往表單區段的連結。表單是一個[欄位](/components/input)：按鈕放在內部的輸入群組，附有提示和錯誤訊息。旁邊另外提供 RSS 訂閱，給不想收電子郵件的讀者。
+
+## 事故進行中 \{#incident\}
+
+同一個頁面，在某個區域開始故障後不久。它的設計沒有任何不同：伺服器送出不同的文字、不同的色調，以及多一個區段。
+
+<PagePreview name="incident" title="事故進行中" example="status-incident" caption="捲動到 Systems：受影響的兩個系統會說明這一點，邊緣網路也展開顯示各區域。" />
+
+- **那一行寫出最嚴重的情況，以及發生在哪裡。** 「Partial outage in Frankfurt」（法蘭克福部分中斷）讓東京的讀者在讀任何其他內容之前，就知道這和他們無關。
+- **事故是那一行下方的一塊[面板](/components/surface#sheet)。** 它的標題說明讀者看到的情況「Requests through Frankfurt are failing」（經由法蘭克福的請求失敗），而不是團隊的推測。帶有 `badge-live` 的徽章顯示目前所在的階段；下方的句子說明受影響的範圍和起始時間。
+- **最新進展是一條時間軸，最新的排在最前面。** 一個 `<ol reversed>`，第一項是最新的，並帶有 `aria-current="true"`。每則進展以階段作為標題，加上幾句話和一個 `<time>`。階段決定標記的色調：調查中為 `timeline-marker-danger`，找出原因後為 `-warning`，觀察修正成效期間為 `-info`，解決時為 `-success`。
+- **每個系統說明自己的狀態。** Builds 是「Degraded」（效能降低），Frankfurt 是「Partial outage」（部分中斷），兩者今天的短線都使用相同的色調，文字中也寫著「ongoing」（持續中）。折疊面板的那一列寫有 `open`，標題則計算受影響的區域數。
+- **未解決的事故會單獨列出，直到解決為止。** 事故未解決期間，它位於頂端；解決後，那一行會回到「All systems operational」，事故則成為 Past incidents 之下今天的項目。
+
+最新進展是寫給受影響的讀者看的：他們看到什麼、哪些受到影響、哪些沒有，以及接下來會發生什麼。如果沒有新消息，就說明下一則進展何時發布。
+
+| 狀態 | 徽章 | 今天的短線 |
+| --- | --- | --- |
+| Operational | `badge-success` | 淡淡的文字色 |
+| Degraded | `badge-warning` | `uptime-degraded` |
+| Partial outage、Outage | `badge-danger` | `uptime-down` |
+| Maintenance | `badge-info` | 依當天的實際情況 |
+
+## 在手機上 \{#phone\}
+
+一排的短線共用這一排的寬度，每道介於 1px 到 8px 之間。在 390px 時，這一排寬 310px，九十道短線加上間隙，每道只有 1.5px：細如髮絲，在其中找不到哪一天出了問題。
+
+- **減少天數，而不是讓每天變細。** 系統區段是一個 [`uptime-group`](/components/uptime#period)，其中每一排都以它的寬度來計算。區段寬度小於 28rem 時，每一排只繪製最近四十五天，在 390px 時每道 4.9px；從 28rem 起則繪製全部九十天，每道 2.6px 以上。沒有任何一天需要為此加上類別，折疊面板中的區域也會和其他排一起裁減。
+- **文字也跟著改變。** 系統上方的句子同時包含兩個數字，90 加上 `uptime-all`，45 加上 `uptime-recent`，並顯示正在繪製的那一個；每一排都以這句話命名。排下方的數字仍然是九十天的數字：它是一項量測結果，而不是對圖形的描述。
+- **不使用捲動。** 可以橫向捲動的短線排會從最舊的一天開始，把今天藏起來，而今天正是每個人前來查看的那一天。
+- **名稱和狀態維持在同一行。** 名稱先讓步，以刪節號結尾；狀態絕不會被截斷。在同樣的門檻以下，面板本身的內距從 `px-lg` 降為 `px-md`，讓短線排多出 16px。
+
+## 未涵蓋的部分 \{#leaves-out\}
+
+- **沒有回應時間的圖表。** 讀者帶著一個問題前來：問題出在自己還是產品，而以文字寫出的狀態就能回答它。圖表需要讀者閱讀和判斷。如果讀者是會想看數字的工程師，請在系統下方加上[折線圖](/charts/line)，並且不要放在頁面頂端。
+- **頂端沒有數字。** 把九十天的可用率寫成一個大數字，並不能告訴讀者今天可以做什麼；每個系統的數字都放在它自己的短線排下方。
+- **這裡沒有橫幅。** 事故未解決期間，[橫幅](/components/banner)應該放在產品自己的頁面上：一句話和一個連結，連往這個頁面。
+
+## 哪些功能需要腳本 \{#script\}
+
+讀者必須看到的內容，都不需要腳本。這個頁面必須在產品的伺服器、腳本或網路都無法運作時仍能載入，因此它會完整送出，並從其他地方提供。範例的模組只增加兩件只有瀏覽器能做的事，並傳回用來復原它們的函式。
+
+- **以讀者的時區顯示時間。** 標記中的每個時刻都以 UTC 寫出，例如 `<time datetime="2026-12-17T02:05Z">17 Dec, 02:05 UTC</time>`。模組會以 `Intl.DateTimeFormat` 依讀者的時區重新寫出每個時刻，並把標題下方的句子「Every time on this page is in UTC」（本頁的所有時間皆為 UTC）換成它使用的時區。只有日期、沒有時間的 `<time>`，例如過去事故的標題，則保持不變：天數和短線排都以 UTC 計算。
+- **表單的回應。** 瀏覽器以 `required` 和 `type="email"` 檢查地址。錯誤顯示期間，模組以錯誤作為欄位的描述，其他時候則以提示作為描述；地址有效時，它會把表單換成帶有 `role="status"` 的提示訊息，寫出這個地址，並說明確認信已在路上。寄送確認信則是伺服器的工作。
+
+頁面不會自行重新載入。如果產品要就地更新狀態，請替換標題的文字，並讓它的 `role="status"` 播報這項變更。
+
+## 無障礙 \{#accessibility\}
+
+- 狀態絕不只靠顏色傳達。頂端那一行是文字，旁邊的圖示對輔助技術隱藏；每個徽章都是一個詞；每道短線都是一個項目，其文字說明是哪一天以及發生了什麼，例如「9 November: down for 26 minutes」。
+- 頂端那一行位於帶有 `role="status"` 的元素中，元素裡只有標題。檢查時間放在它外面，因此檢查後沒有新狀況時，不會播報任何內容。
+- 每一排都是一個 `<ol>`，最舊的一天排在最前面，以系統的標題和清單上方的句子命名，例如「API, a tick to a day over the last 90 days, today last」，並以它的數字「99.98% uptime over 90 days · 1 incident」作為描述。在手機上，沒有繪製的日子也不會被讀出，名稱也會改說 45。
+- 最新進展是一個名為「Updates, newest first」的 `<ol reversed>`。最新的一則帶有 `aria-current="true"`；標記上的色調重複了標題所說的階段。
+- 每個時刻都是在 `datetime` 中寫出瞬間的 `<time>`，過去的每一天則是寫出日期的 `<time>`。
+- 地標包括頁首、帶有各個區段（各自以標題命名）的主要區域，以及帶有導覽的頁尾。第一個連結是連往主要區域的[略過連結](/components/skip)。過去的每一天都是標題，因此讀者可以從一天移到下一天。
+- 各區域是原生的 `<details>`：鍵盤以 <kbd>Enter</kbd> 或 <kbd>Space</kbd> 展開它，它的標題會在展開之前說明有多少區域受到影響。
+- 電子郵件欄位有可見的標籤；確認訊息會以狀態播報，焦點則移到其中的「Change」按鈕。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['uptime', 'timeline', 'badge', 'accordion', 'alert', 'icon-frame', 'heading', 'surface', 'navbar', 'input', 'button', 'link', 'skip', 'banner']} />
+
+<ComponentLinks kind="blocks" slugs={['changelog', 'activity-feed', 'footer']} />
+
+<ComponentLinks kind="pages" slugs={['page', 'error', 'dashboard']} />
