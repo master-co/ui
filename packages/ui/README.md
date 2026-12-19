@@ -335,12 +335,13 @@ The component is copied, not imported: it renders the contract's markup in the f
 | --- | --- |
 | `@master/ui/standalone.css` | The theme and every component; the tokens are custom properties |
 | `@master/ui/dist/themes/paper.css` | The same with the Paper theme |
+| `@master/ui/dist/themes/porcelain.css` | The same with the Porcelain theme |
 | `@master/ui/base.css` | The reset the components assume, from the Master CSS preset |
 | `@master/ui/contracts.json`, `@master/ui/theme.json` | The contracts and the tokens as data |
 
 ## Themes
 
-A component never writes a color: it names a token of `theme.css`. `themes/paper.css` is a second theme written with tokens alone, flat and ruled where Moonstone is lit; import it after the library, or copy it to start your own.
+A component never writes a color: it names a token of `theme.css`. `themes/paper.css` is a second theme written with tokens alone, flat and ruled where Moonstone is lit; import it after the library, or copy it to start your own. `themes/porcelain.css` is a third, lit like Moonstone and made again in every other choice: cool blue-grey neutrals and ink, softer shadows, rounder corners and heavier titles.
 
 ```css
 @import '@master/css';
