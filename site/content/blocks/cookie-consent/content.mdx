@@ -1,0 +1,85 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A cookie consent block asks before a site stores anything it could work without. It is two things on one page: a notice that floats at the foot of the page until it is answered, and a preferences [dialog](/components/dialog) with a [switch](/components/switch) for each kind of storage, which the notice opens and a link in the footer opens again later. A site that stores nothing optional needs neither, and that is the better page: add the block when analytics or advertising really do set something.
+
+<PagePreview name="default" title="Cookie consent" example="cookie-consent" caption="Answer the notice, or press Choose and set each kind. Cookie preferences in the footer opens the dialog again. The answer is kept for this preview only." />
+
+Blocks are markup to copy. They take the page's own text color and size; the preview sets `fg-text-body text-sm` on the body. The notice is a size container, so it puts its buttons beside its sentence or under it by its own width, and the dialog is one already.
+
+## What is in it \{#anatomy\}
+
+- **The notice is a floating [sheet](/components/surface#sheet) in a [sticky foot](/components/sticky-foot)**, at most 736px wide and centered: a surface over the page, not a wall across it. It is sticky, not fixed, so it holds room of its own at the end of the page. Scrolled to the end, the page's footer stands clear above the notice with every link in reach, and the sticky foot keeps the notice above a phone's home indicator.
+- **One sentence says what is stored and why**, starting with what is kept either way. The policy is a link at the end of it, for the reader who wants the list.
+- **Reject all and Accept all are the same button.** Same class, same size, side by side in a grid of two equal columns, and neither is the primary one. A notice that makes refusing harder than accepting, by a fainter button, a second step or a link in place of a button, is a dark pattern, and in the European Union the consent it collects is not valid: the regulators' guidance asks that refusing take as little effort as agreeing. So no `btn-primary` here, though a block has one almost everywhere else.
+- **Choose is the quiet third**, before the pair. It opens the preferences with `commandfor` and `command="show-modal"`, with no script.
+- **The preferences are rows of a [list](/components/list)** with `list-wrap`, so each kind has its name, one sentence on what it does, and its control at the end of the row.
+- **Necessary is words, not a control.** Its row ends in "Always on" in muted ink. A switch that is on and disabled looks broken, invites a press that does nothing, and is announced as a control nobody can use.
+- **Analytics and Marketing are switches, and both start off.** Consent is something a reader gives; a switch that arrives on has taken it. The label is the row's title, a `<label for>`, and the sentence is the switch's description.
+- **Save choices is the one primary button**, the last in the dialog's footer, with Cancel before it and the policy at the start of the row. Nothing is stored while a switch moves: the choice is made when it is saved, and Cancel, <kbd class="kbd">Esc</kbd> or a press beside the dialog puts the switches back.
+- **A [toast](/components/toast) confirms the answer** in words that say what was chosen, and where to change it. It leaves by itself: by then the notice is gone, which is the confirmation that matters.
+- **Cookie preferences in the footer** is a button drawn as a `link link-quiet`, beside the policy, on every page. Withdrawing consent has to be as easy as giving it, so the way back is never further than the foot of the page.
+
+## Once it is answered \{#answered\}
+
+The notice is gone, the toast says what was kept, and the footer link is the way back. The toast is one the reader may miss, so it only repeats what the page already shows.
+
+<PagePreview name="answered" title="Once it is answered" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={336} tabletHeight={336} phoneHeight={400} html={`<div>
+  <main class="container-inline px-lg py-xl">
+    <div class="flex flex-col items-start gap-xs max-w(1040) mx-auto">
+      <p class="eyebrow">Trade accounts</p>
+      <h1 class="heading heading-lg">Tea, coffee and spices, by the case</h1>
+    </div>
+  </main>
+  <footer class="container-inline px-lg bt(1) bt-solid b-line-hair fg-text-muted">
+    <div class="flex flex-wrap items-center justify-between gap-md max-w(1040) mx-auto py-md">
+      <p class="m(0)">© 2026 Northwind Trading Co.</p>
+      <nav class="flex items-center gap-md" aria-label="Legal">
+        <a class="link link-quiet" href="#">Privacy</a>
+        <a class="link link-quiet" href="#">Cookie policy</a>
+        <button type="button" class="link link-quiet">Cookie preferences</button>
+      </nav>
+    </div>
+  </footer>
+  <div class="toast-region toast-region-center" role="region" aria-label="Notifications" aria-live="polite">
+    <dialog class="toast toast-success" open aria-labelledby="consent-answered-title">
+      <svg class="icon toast-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      <div class="toast-body">
+        <p class="toast-title" id="consent-answered-title">Choices saved</p>
+        <p class="toast-description">Analytics cookies are on, marketing cookies are off. Change this under Cookie preferences, at the foot of every page.</p>
+      </div>
+      <form method="dialog" class="toast-close">
+        <button type="submit" class="btn btn-quiet btn-square btn-xs" aria-label="Dismiss"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+      </form>
+    </dialog>
+  </div>
+</div>`} />
+
+## What needs a script \{#script\}
+
+Opening and closing the dialog need none. `main.js` does the rest, in about a hundred lines, and it is the page's own.
+
+- **It keeps one answer**, which kinds are on. Accept all and Reject all set it at once; Save choices reads it from the switches when the dialog closes with that button, and any other way of closing puts the switches back to the answer.
+- **It hides the notice** with the `hidden` attribute, shows the toast by setting its `open`, and sends a `consent` event from the block with the answer in its `detail`. That event is where the page loads its analytics or its advertising tags: nothing optional loads before it, and a tag that is already in the markup has already been loaded.
+- **It stores the answer** when it is given a cookie's name: `mount(root, { cookie: 'consent', days: 180 })`. The preview passes none, so its answer lasts as long as the page. Store only the kinds and their states: an identifier for the visitor is what the visitor was asked about.
+
+A server that renders the page should not send the notice at all once it reads that cookie. That is what avoids the flash: a notice that is in the response and hidden by a script a moment later is seen first, on every page. On a static site, give the notice `hidden` in the markup and take it off in a short inline script placed right after it, which runs before the first paint. Either way the notice costs the page nothing in layout shift, since the room it takes is at the very end of the page.
+
+Ask again when the kinds change, and when the answer is older than the time the policy states: the dialog says six months, so the cookie lasts that long.
+
+## Accessibility \{#accessibility\}
+
+- The notice is a `<section>` named by its heading, "Cookies on northwind.io", so it is a region a screen reader lists and can jump to. It is not a dialog and holds no focus: the page behind it is read and used while it waits, which is what makes refusing by ignoring it possible.
+- In the markup the notice comes first, right after the [skip link](/components/skip), and `order(1)` on its sticky foot draws it last in the page's column. A keyboard reaches its three buttons before the page's navigation, and it is seen where it does not cover what the reader came for.
+- A notice at the foot of the page can stand over the element that has focus. Give the page `scroll-padding-bottom` of the notice's height while it shows, or accept that the reader scrolls: the sticky foot does not cover the end of the page, only what is passing under it.
+- When the notice is answered from inside it, the script moves focus to `<main>`, without scrolling. Hiding the element that has focus drops the reader at the top of the document; the main content is where the skip link would have sent them.
+- The dialog opens on its first switch and returns focus to the button that opened it, the footer link included. Opened from the notice and saved, that button is gone with the notice, and focus goes to `<main>` the same way.
+- Each switch is a native check box with `role="switch"`: it is named by its row's title and described by its sentence, and <kbd class="kbd">Space</kbd> turns it. "Always on" is plain text in the row, read in order with the rest.
+- The toast is in a region with `aria-live="polite"`, so "Choices saved" and what was chosen are announced once, without taking focus.
+- The buttons say what they do in full, "Reject all" and "Accept all", and keep those words at every width. They wrap under the sentence in a narrow room; they do not shorten to "No" and "OK".
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['sticky-foot', 'surface', 'dialog', 'switch', 'list', 'toast', 'skip', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['footer', 'header', 'hero']} />
