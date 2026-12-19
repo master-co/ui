@@ -1918,6 +1918,46 @@ export const scenarios: Record<string, Scenario> = {
     assert.deepEqual(dots(), [false, false, true], 'a value set by the owner is shown')
     assert.equal(page.one<HTMLButtonElement>('.carousel-next').disabled, true)
     assert.deepEqual(heard, ['borealis'], 'and says nothing')
+    assert.equal(page.all('.carousel-thumbnails, .carousel-status').length, 0, 'neither thumbnails nor a counter unless asked for')
+
+    // A gallery: a strip of thumbnails in place of the dots, beside the slides where there is room, and a counter.
+    await driver.act(() => mounted.set({ thumbnails: true, split: true, status: true }))
+    conforms(page)
+    const thumbnails = () => page.all<HTMLAnchorElement>('.carousel-thumbnails .carousel-thumbnail')
+    const marked = () => thumbnails().map(thumbnail => `${thumbnail.getAttribute('aria-current') ?? '-'}/${thumbnail.getAttribute('tabindex')}`)
+    const counter = () => page.one('.carousel-status').textContent
+    assert.equal(page.one('.carousel-view').classList.contains('carousel-view-split'), true)
+    assert.equal(page.all('.carousel-dots').length, 0, 'the thumbnails stand in place of the dots')
+    assert.equal(page.one('.carousel-thumbnails').tagName, 'NAV')
+    assert.equal(page.one('.carousel-thumbnails').getAttribute('aria-label'), 'Choose a slide')
+    assert.deepEqual(thumbnails().map(thumbnail => thumbnail.getAttribute('href')), page.all('.carousel-slide').map(slide => `#${slide.id}`), 'each thumbnail is a link to its slide')
+    assert.deepEqual(thumbnails().map(thumbnail => thumbnail.getAttribute('aria-label')), ['Show slide 1 of 3: the map', 'Show slide 2 of 3: the edge', 'Show slide 3 of 3: the storage'])
+    assert.deepEqual(thumbnails().map(thumbnail => thumbnail.querySelector('.carousel-thumbnail-image')?.getAttribute('alt')), ['', '', ''], 'the picture adds nothing to the name')
+    assert.deepEqual(thumbnails().map(thumbnail => thumbnail.querySelector('.carousel-thumbnail-image')?.getAttribute('src')?.split('/').pop()), ['interior-desk-window-3x2.webp', 'interior-sunlit-wall-3x2.webp', 'still-ceramic-linen-3x2.webp'])
+    assert.deepEqual(marked(), ['-/-1', '-/-1', 'true/0'], 'the slide the carousel holds is the one marked, and the one in the tab order')
+    assert.equal(page.one('.carousel-status').tagName, 'OUTPUT')
+    assert.equal(counter(), '3 of 3', 'the counter is written for the slide the carousel holds')
+
+    await driver.act(() => { thumbnails()[2]!.focus(); page.key(thumbnails()[2]!, 'ArrowLeft') })
+    assert.deepEqual(heard, ['borealis', 'borealis'], 'an arrow key in the strip shows the picture it reaches')
+    assert.deepEqual(marked(), ['-/-1', 'true/0', '-/-1'])
+    assert.equal(counter(), '2 of 3')
+    await driver.act(() => page.click(thumbnails()[0]!))
+    assert.deepEqual(heard, ['borealis', 'borealis', 'atlas'])
+    assert.deepEqual(marked(), ['true/0', '-/-1', '-/-1'])
+    assert.equal(counter(), '1 of 3')
+
+    // Words given later are for the slide in view, and the behavior says the next count in them.
+    await driver.act(() => mounted.set({ status: (place: number, count: number) => `${place} / ${count}` }))
+    assert.equal(counter(), '1 / 3')
+    await driver.act(() => page.click(page.one('.carousel-next')))
+    assert.equal(counter(), '2 / 3')
+    assert.deepEqual(marked(), ['-/-1', 'true/0', '-/-1'])
+    conforms(page)
+
+    await driver.act(() => mounted.set({ thumbnails: false, status: false }))
+    assert.equal(page.all('.carousel-thumbnails, .carousel-status').length, 0)
+    assert.deepEqual(dots(), [false, true, false], 'the dots come back with the slide in view marked')
     await driver.act(() => mounted.unmount())
     assert.equal(page.all('.carousel-view').length, 0)
   },

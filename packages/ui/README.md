@@ -198,7 +198,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Trace | `trace`, `trace-step`, `trace-failed`, `trace-summary`, `trace-chevron`, `trace-marker`, `trace-meta`, `trace-detail` |
 | Calendar | `calendar`, `calendar-month`, `calendar-header`, `calendar-title`, `calendar-title-button`, `calendar-grid`, `calendar-week`, `calendar-weekday`, `calendar-day`, `calendar-day-outside`, `calendar-day-range-start`, `calendar-day-range`, `calendar-day-range-end`, `calendar-period`, `calendar-period-outside` |
 | Tree | `tree`, `tree-item`, `tree-label`, `tree-check`, `tree-toggle`, `tree-chevron`, `tree-group`, `tree-sub` |
-| Carousel | `carousel`, `carousel-slide`, `carousel-2`, `carousel-3`, `carousel-center`, `carousel-vertical`, `carousel-view`, `carousel-previous`, `carousel-next`, `carousel-dots`, `carousel-dot` |
+| Carousel | `carousel`, `carousel-slide`, `carousel-2`, `carousel-3`, `carousel-center`, `carousel-vertical`, `carousel-view`, `carousel-view-split`, `carousel-previous`, `carousel-next`, `carousel-dots`, `carousel-dot`, `carousel-thumbnails`, `carousel-thumbnail`, `carousel-thumbnail-image`, `carousel-status` |
 | Marquee | `marquee`, `marquee-reverse`, `marquee-track` |
 | Waveform | `waveform`, `waveform-sm`, `waveform-lg`, `waveform-bar`, `waveform-seek`, `waveform-time` |
 | Player | `player`, `player-video`, `player-media`, `player-controls`, `player-button`, `player-play`, `player-mute`, `player-speed`, `player-captions`, `player-pip`, `player-fullscreen`, `player-off`, `player-on`, `player-elapsed`, `player-duration`, `player-seek`, `player-volume` |

@@ -190,6 +190,7 @@ test('svelte: the first HTML, rendered on a server, holds the state, and hydrate
     'stepper': [() => [page.one('.stepper-display').textContent, page.one('.stepper-field').getAttribute('aria-valuetext'), ...values('.stepper-field')], ['$1,250', '$1,250', '1250']],
     'color-picker': [() => [page.one<HTMLElement>('.color-picker').style.getPropertyValue('--color-picker-hue'), page.one<HTMLSelectElement>('.color-picker-format').value, ...values('.color-picker-text')], ['260', 'oklch', 'oklch(62% 0.19 260)']],
     'signature': [() => [page.all('.signature-stroke').length, page.one('.signature-undo').getAttribute('aria-disabled'), values('.signature-value')[0]?.startsWith('<svg ')], [1, null, true]],
+    'carousel': [() => [page.one('.carousel-status').textContent, ...page.all('.carousel-thumbnail').map(thumbnail => `${thumbnail.getAttribute('aria-current') ?? '-'}/${thumbnail.getAttribute('tabindex')}`)], ['2 of 3', '-/-1', 'true/0', '-/-1']],
   }
   for (const [name, props, expected] of first) {
     const [state, after] = held[name]

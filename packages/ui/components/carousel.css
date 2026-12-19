@@ -11,11 +11,53 @@
  * which the carousel behavior drives, so a page or a framework can read and set the slide in view. Inside a
  * view the generated controls step aside, so there is never a second set of buttons.
  *
+ * A view may also hold a strip of thumbnails, one small picture for each slide, which is how a gallery is
+ * made: the track is the stage and the strip chooses what stands on it. A thumbnail is written in the markup,
+ * a link to its slide with the picture inside, so it is followed in every browser with no script. The strip
+ * stands under the track and scrolls along it, its edges fading where it goes on; carousel-view-split stands
+ * it in a column beside the track's start where the view is at least 32rem wide. The thumbnail of the slide in
+ * view carries the selected mark, an ink hairline and one step of depth: from aria-current, which the carousel
+ * behavior sets, or, where no script runs, from :target-current, which a browser with scroll-target-group
+ * gives the link whose slide is in view. Without either the strip still chooses and nothing is marked.
+ * A carousel-status stands over the track's top start corner and says which slide of how many is in view.
+ *
  * Where no script runs, the view's previous and next are links instead: each slide holds a link to the slide
  * before it and one to the slide after, drawn over that slide's own edges where the buttons stand over the
  * track's. A link to a place on the page is the browser's to follow, in every browser: it brings the slide into
  * view and the track snaps to it.
  */
+@property --carousel-thumbnails-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --carousel-thumbnails-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes carousel-thumbnails-start {
+  from {
+    --carousel-thumbnails-start: 0px;
+  }
+
+  to {
+    --carousel-thumbnails-start: var(--carousel-thumbnails-fade);
+  }
+}
+
+@keyframes carousel-thumbnails-end {
+  from {
+    --carousel-thumbnails-end: var(--carousel-thumbnails-fade);
+  }
+
+  to {
+    --carousel-thumbnails-end: 0px;
+  }
+}
+
 @layer components.ui {
   .carousel {
     --carousel-gap: 1rem;
@@ -309,11 +351,15 @@
    * disables the one that has nowhere to go, and it fades out of the way.
    */
   .carousel-view {
+    --carousel-thumbnail-size: 4rem;
+    --carousel-thumbnail-ratio: 1;
+    /* Between two thumbnails, and between the strip and the track. */
+    --carousel-thumbnails-gap: .5rem;
     position: relative;
     /* Its buttons stand over the track inside the view, not over a sticky header that scrolls past it. */
     isolation: isolate;
     display: grid;
-    grid-template: 'track' minmax(0, auto) 'dots' auto / minmax(0, 1fr);
+    grid-template: 'track' minmax(0, auto) 'dots' auto 'thumbnails' auto / minmax(0, 1fr);
     min-width: 0;
 
     .carousel {
@@ -512,6 +558,265 @@
     }
   }
 
+  /*
+   * The status: on a badge over the track's top start corner, as far in as the buttons stand from its edges.
+   * It says which slide of how many is in view, and an <output> says it politely when the behavior rewrites
+   * it. Over a picture a chip's tint would let the picture through, so it takes a floating face.
+   */
+  .carousel-status {
+    --badge-surface: var(--color-surface-floating);
+    z-index: 1;
+    grid-area: track;
+    align-self: start;
+    justify-self: start;
+    margin: .5rem;
+    box-shadow: var(--shadow-raised);
+    /* Its words set their own direction: in a page that runs from the right, "3 of 8" still reads in its order. */
+    unicode-bidi: plaintext;
+    pointer-events: none;
+    /*
+     * The figures are tabular, as a badge's are, so one count is as wide as the next. The words of the last
+     * slide, which the behavior writes in --carousel-status-widest, hold the width where the count gains a
+     * figure: they lie under the words shown, with no height and unseen, and "9 of 10" is centered in the room
+     * of "10 of 10". The badge is named so these win over its own row, which is declared after this file.
+     */
+    &.badge {
+      flex-direction: column;
+      align-items: center;
+      justify-content: start;
+      gap: 0;
+
+      &::after {
+        content: var(--carousel-status-widest, none);
+        block-size: 0;
+        visibility: hidden;
+      }
+    }
+
+    @media (forced-colors: active) {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+  }
+
+  /*
+   * The thumbnails: a row under the track that starts and ends on the track's own edges and scrolls when the
+   * set is longer than the row, with no scrollbar of its own. Where it goes on past an edge that edge fades,
+   * read from the strip's own scroll position as a scroll area's is; without scroll-driven animations the edges
+   * stay clean. The strip keeps a few pixels of room around its thumbnails for what they draw past themselves,
+   * the ring of the current one and a focus ring, and takes that room back with its margins.
+   * The links of a strip are a scroll-target group: where the browser has it, the link whose slide is in view
+   * is the current one with no script.
+   */
+  .carousel-thumbnails {
+    --carousel-thumbnails-fade: 1.5rem;
+    --carousel-thumbnails-bleed: .25rem;
+    grid-area: thumbnails;
+    display: flex;
+    gap: var(--carousel-thumbnails-gap);
+    box-sizing: border-box;
+    min-width: 0;
+    margin: calc(var(--carousel-thumbnails-gap) - var(--carousel-thumbnails-bleed)) calc(-1 * var(--carousel-thumbnails-bleed)) calc(-1 * var(--carousel-thumbnails-bleed));
+    padding: var(--carousel-thumbnails-bleed);
+    overflow: auto hidden;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    scroll-behavior: smooth;
+    scroll-target-group: auto;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      scroll-behavior: auto;
+    }
+
+    @supports (animation-timeline: scroll()) {
+      /* The way the mask runs, from the start edge to the end edge of the scrolling axis. */
+      --carousel-thumbnails-run: to right;
+      mask-image: linear-gradient(var(--carousel-thumbnails-run), transparent, black var(--carousel-thumbnails-start), black calc(100% - var(--carousel-thumbnails-end)), transparent);
+      /* Longhands: tools that fold the timeline into the shorthand write a value no browser reads. */
+      animation-name: carousel-thumbnails-start, carousel-thumbnails-end;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(self inline), scroll(self inline);
+      animation-range: 0 var(--carousel-thumbnails-fade), calc(100% - var(--carousel-thumbnails-fade)) 100%;
+      /* The thumbnail the keys or the behavior bring into view stops clear of the fade. */
+      scroll-padding-inline: var(--carousel-thumbnails-fade);
+
+      /* Right to left, the start edge is on the right, so the mask runs the other way. */
+      &:dir(rtl) {
+        --carousel-thumbnails-run: to left;
+      }
+    }
+
+    @media (forced-colors: active) {
+      mask-image: none;
+    }
+  }
+
+  /*
+   * A thumbnail: a link or a button --carousel-thumbnail-size wide at --carousel-thumbnail-ratio, with the
+   * picture covering it. At rest the picture's own hairline is its edge. Under the pointer it lifts a step.
+   * The one whose slide is in view carries the selected mark: a ring of ink a pixel wider than a contour, since
+   * a hairline that only changed its color would not be found among pictures, with a faint echo and one step
+   * of depth.
+   */
+  .carousel-thumbnail {
+    --carousel-thumbnail-radius: var(--radius-control-sm);
+    --carousel-thumbnail-mark: calc(var(--contour-width) + 1px);
+    position: relative;
+    display: block;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: var(--carousel-thumbnail-size);
+    aspect-ratio: var(--carousel-thumbnail-ratio);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: calc(var(--carousel-thumbnail-radius) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    background: var(--color-surface-inset);
+    box-shadow: var(--carousel-thumbnail-ring, 0 0 0 0 transparent);
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+    appearance: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: box-shadow var(--duration-quick) var(--easing-glide);
+
+    @media (hover: hover) {
+      &:hover {
+        --carousel-thumbnail-ring: 0 0 0 var(--contour-width) var(--color-line-strong), 0 1px 2px -1px var(--color-shade-1), 0 3px 6px -3px var(--color-shade-2);
+      }
+    }
+
+    /* Pressed, it comes back down: the contour stays and the lift goes. */
+    &:active {
+      --carousel-thumbnail-ring: 0 0 0 var(--contour-width) var(--color-line-strong);
+    }
+
+    &[aria-current="true"] {
+      --carousel-thumbnail-ring:
+        0 0 0 var(--carousel-thumbnail-mark) var(--color-text-strong), 0 0 0 calc(var(--carousel-thumbnail-mark) + 2.5px) color-mix(in oklab, var(--color-text-strong) 12%, transparent),
+        0 1px 2px -1px var(--color-shade-1), 0 2px 4px -2px var(--color-shade-2), 0 4px 8px -4px var(--color-shade-3);
+      cursor: default;
+    }
+
+    &:focus-visible {
+      @apply --focus-ring;
+    }
+
+    /*
+     * A finger's target reaches 44px across the strip only: along it the thumbnails stand closer than the reach,
+     * and a target laid over a neighbor would answer for its edge.
+     */
+    @media (pointer: coarse) {
+      &::before {
+        @apply --touch-target-block;
+      }
+    }
+
+    /* Shadows vanish in forced colors: the mark of the current thumbnail is an outline in the highlight. */
+    @media (forced-colors: active) {
+      &[aria-current="true"] {
+        outline: 2px solid Highlight;
+        outline-offset: 1px;
+      }
+
+      &:focus-visible {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
+      }
+    }
+  }
+
+  /*
+   * With no script the browser marks the link whose slide is in view. Once the behavior marks one itself the
+   * two could name different thumbnails while the track glides, so this rule steps aside for it. A browser
+   * without :target-current drops the rule whole, which leaves nothing marked.
+   */
+  .carousel-thumbnails:not(:has(.carousel-thumbnail[aria-current="true"])) .carousel-thumbnail:target-current {
+    --carousel-thumbnail-ring:
+      0 0 0 var(--carousel-thumbnail-mark) var(--color-text-strong), 0 0 0 calc(var(--carousel-thumbnail-mark) + 2.5px) color-mix(in oklab, var(--color-text-strong) 12%, transparent),
+      0 1px 2px -1px var(--color-shade-1), 0 2px 4px -2px var(--color-shade-2), 0 4px 8px -4px var(--color-shade-3);
+
+    @media (forced-colors: active) {
+      outline: 2px solid Highlight;
+      outline-offset: 1px;
+    }
+  }
+
+  /* The picture of a thumbnail covers it, cropped to its shape, inside a hairline of its own. */
+  .carousel-thumbnail-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    corner-shape: inherit;
+    object-fit: cover;
+    outline: var(--contour-width) solid var(--color-line-image-strong);
+    outline-offset: calc(-1 * var(--contour-width));
+  }
+
+  /*
+   * Split: where the view is at least 32rem wide the strip is a column beside the track's start, as tall as
+   * the track, and scrolls down it; under that width it stays the row under the track. The view is the query
+   * container, so its width comes from where it stands. A container cannot be laid out by its own query: the
+   * strip is placed against the view's start edge and the track, the dots and the previous button make room.
+   */
+  .carousel-view-split {
+    container: carousel-view / inline-size;
+
+    @container carousel-view (inline-size >= 32rem) {
+      .carousel-thumbnails {
+        position: absolute;
+        /* Placed against the view itself: a grid area would be the box its insets are read from. */
+        grid-area: auto;
+        inset-block: calc(-1 * var(--carousel-thumbnails-bleed));
+        inset-inline-start: calc(-1 * var(--carousel-thumbnails-bleed));
+        flex-direction: column;
+        width: calc(var(--carousel-thumbnail-size) + var(--carousel-thumbnails-bleed) * 2);
+        margin: 0;
+        overflow: hidden auto;
+        overscroll-behavior: auto;
+
+        @supports (animation-timeline: scroll()) {
+          --carousel-thumbnails-run: to bottom;
+          animation-timeline: scroll(self block), scroll(self block);
+          scroll-padding: var(--carousel-thumbnails-fade) 0;
+
+          &:dir(rtl) {
+            --carousel-thumbnails-run: to bottom;
+          }
+        }
+      }
+
+      /* Down a column the thumbnails stand closer than the reach, so a finger's target grows across it. */
+      @media (pointer: coarse) {
+        .carousel-thumbnail::before {
+          inset: 0 min(0px, calc((100% - 2.75rem) / 2));
+        }
+      }
+
+      .carousel, .carousel-dots {
+        margin-inline-start: calc(var(--carousel-thumbnail-size) + var(--carousel-thumbnails-gap));
+      }
+
+      .carousel-previous, .carousel-status {
+        margin-inline-start: calc(var(--carousel-thumbnail-size) + var(--carousel-thumbnails-gap) + .5rem);
+      }
+
+      /* A previous written as a link stands in its own slide, which has already made room. */
+      .carousel-slide .carousel-previous {
+        margin-inline-start: .5rem;
+      }
+    }
+  }
+
   /* A slide: it snaps to the start of the track and takes --carousel-slide of its width. */
   .carousel-slide {
     flex: 0 0 var(--carousel-slide);
@@ -603,7 +908,7 @@
     --carousel-slide: calc((100% - var(--carousel-gap) * 2) / 3);
   }
 
-  :is(.carousel, .carousel-view, .carousel-dots, .carousel-dot)[hidden]:not([hidden="until-found" i]) {
+  :is(.carousel, .carousel-view, .carousel-dots, .carousel-dot, .carousel-status, .carousel-thumbnails, .carousel-thumbnail, .carousel-thumbnail-image)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }

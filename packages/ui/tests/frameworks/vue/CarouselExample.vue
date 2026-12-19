@@ -4,9 +4,9 @@ import Carousel from '../../../frameworks/vue/Carousel.vue'
 defineOptions({ inheritAttrs: false })
 
 const items = [
-  { value: 'atlas', name: 'Atlas', line: 'A map of every deployment, live.' },
-  { value: 'borealis', name: 'Borealis', line: 'Edge functions close to the reader.' },
-  { value: 'cirrus', name: 'Cirrus', line: 'Storage that follows the project.' },
+  { value: 'atlas', name: 'Atlas', line: 'A map of every deployment, live.', thumbnail: '/demo/scenes/interior-desk-window-3x2.webp', label: 'the map' },
+  { value: 'borealis', name: 'Borealis', line: 'Edge functions close to the reader.', thumbnail: '/demo/scenes/interior-sunlit-wall-3x2.webp', label: 'the edge' },
+  { value: 'cirrus', name: 'Cirrus', line: 'Storage that follows the project.', thumbnail: '/demo/scenes/still-ceramic-linen-3x2.webp', label: 'the storage' },
 ]
 </script>
 

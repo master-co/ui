@@ -160,6 +160,7 @@ test('react: the first HTML, rendered on a server, holds the state, and hydrates
     ['tree', { nodes: [{ label: 'themes', value: 'themes', children: [{ label: 'paper.css', value: 'paper' }, { label: 'dark.css', value: 'dark' }] }], checkable: true, value: ['paper'], 'aria-label': 'Files' }, /data-value="themes"[^>]*aria-checked="mixed"[\s\S]*data-value="paper"[^>]*aria-checked="true"/],
     ['kanban', { value: [{ value: 'todo', items: ['copy'] }, { value: 'doing', items: [] }, { value: 'review', items: ['site', 'brief'] }, { value: 'done', items: ['name'] }] }, /data-value="todo"[\s\S]*data-value="copy"[\s\S]*data-value="doing"[\s\S]*data-value="review"[\s\S]*data-value="site"[\s\S]*data-value="brief"[\s\S]*data-value="done"[\s\S]*data-value="name"/],
     ['cropper', { value: { x: 64, y: 48, width: 320, height: 240 }, label: 'Crop the photo' }, /--cropper-x:0\.1;--cropper-y:0\.1;--cropper-width:0\.5;--cropper-height:0\.5[\s\S]*role="application"/],
+    ['carousel', { value: 'borealis', thumbnails: true, split: true, status: true }, /class="carousel-view carousel-view-split"[\s\S]*<output class="badge carousel-status">(<!--.*?-->)*2 of 3[\s\S]*<nav class="carousel-thumbnails" aria-label="Choose a slide"[\s\S]*aria-label="Show slide 2 of 3: the edge" aria-current="true"/],
   ]
   for (const [name, props, expected] of examples) {
     const html = renderToString(createElement(fixtures[name], props))
