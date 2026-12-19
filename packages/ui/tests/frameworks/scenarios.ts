@@ -623,6 +623,32 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => page.key(page.document.body, 'k', { metaKey: true }))
     assert.equal(dialog.open, true, 'the shortcut opens it')
     await driver.act(() => mounted.unmount())
+
+    // Results that come from a server: the owner filters, and says when it is waiting. The list is busy, a
+    // spinner stands where the search icon was, and Enter waits for the answer.
+    const remote = await owned(driver, 'command', { items: [], open: true, filter: false, busy: true, loading: 'Searching…', empty: 'No commands match.', closeLabel: 'Close', searchLabel: 'Search commands', listLabel: 'Commands', 'aria-label': 'Command palette' }, 'open', 'onOpenChange')
+    conforms(page)
+    const palette = page.one<HTMLDialogElement>('dialog.command')
+    const search = page.one<HTMLInputElement>('.command-input')
+    const list = page.one('.command-list')
+    assert.equal(list.getAttribute('aria-busy'), 'true')
+    assert.equal(page.one('.listbox-busy').textContent, 'Searching…')
+    assert.equal(page.all('.command-search > .icon, .command-search > .spinner').length, 2, 'the search row holds the icon and the spinner that replaces it')
+    assert.equal(page.one('.command-status').getAttribute('role'), 'status')
+    await driver.act(() => page.key(search, 'Enter'))
+    assert.equal(palette.open, true, 'Enter waits while the list is busy')
+    await driver.act(() => remote.mounted.set({ busy: false, items: [{ label: 'Deploy to production', onSelect: () => ran.push('remote') }, { label: 'Search the documentation', action: true, onSelect: () => ran.push('docs') }] }))
+    assert.equal(list.hasAttribute('aria-busy'), false)
+    assert.equal(search.getAttribute('aria-activedescendant'), page.all('[role="option"]')[0].id, 'the results that arrive are given an active option')
+    assert.deepEqual(page.all('[role="option"]').map(option => option.classList.contains('listbox-action')), [false, true], 'an item that is an action says so')
+
+    // A touch screen has no Esc: a named button closes the palette.
+    const close = page.one<HTMLButtonElement>('.dialog-close')
+    assert.equal(close.getAttribute('aria-label'), 'Close')
+    await driver.act(() => page.click(close))
+    assert.equal(palette.open, false, 'the close button closes the palette')
+    assert.deepEqual(remote.heard, [false], 'which its owner hears')
+    await driver.act(() => remote.mounted.unmount())
   },
 
   async otp(driver, page) {

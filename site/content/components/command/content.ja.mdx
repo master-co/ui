@@ -4,6 +4,7 @@ description: "コマンド一覧の上に検索欄を一つ配置したダイア
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -20,6 +21,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
     <input class="command-input" id="palette-input" type="search" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant="cmd-new" aria-autocomplete="list" aria-label="Search commands" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Type a command or search" autofocus>
     <kbd class="kbd">Esc</kbd>
   </label>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="palette" command="close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
   <div class="listbox command-list" id="palette-list" role="listbox" aria-label="Commands">
     <div class="listbox-group" role="group" aria-labelledby="group-suggestions">
     <div class="listbox-label" id="group-suggestions">Suggestions</div>
@@ -64,8 +66,53 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - `command-input` はダイアログの背景をそのまま使い、細い罫線で検索結果と区切ります。
 - `command-list` はリストボックスに指定します。ダイアログの残りの高さを使い、その内側でスクロールします。
 - `command-footer` には `command-hint` のグループを配置します。各グループでは、キーを [`kbd`](/components/kbd) で示し、その後に操作内容を記載します。
+- 検索行の後に置く `dialog-close` は、<kbd>Esc</kbd> キーのない[タッチスクリーン](#phone)でパレットを閉じる手段です。それ以外の環境では描画されません。
+- `command-status` はリストの後に置く空の `role="status"` で、結果を[サーバーから取得する](#loading)パレットで使います。
 
 パレットはビューポートの上部付近に開き、下方向に伸びます。リストの長さが変わっても、検索欄の位置は変わりません。
+
+## スマートフォン \{#phone\}
+
+スマートフォンでは、ビューポートが狭く、その下部をキーボードが覆い、操作は指で行い、<kbd>Esc</kbd> キーもありません。スタイルシートはデバイスが示す情報からそれぞれに対応するため、マークアップは上のものと変わりません。
+
+<ComponentPreview name="phone" height={560} title="スマートフォン" responsive bodyClass="flex items-start justify-center p-lg min-h(560)" behaviors html={`<button type="button" class="btn" commandfor="phone-palette" command="show-modal">Search commands</button>
+
+<dialog id="phone-palette" class="dialog command" closedby="any" aria-label="Command palette">
+  <label class="command-search">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg>
+    <input class="command-input" type="search" role="combobox" aria-expanded="true" aria-controls="phone-list" aria-autocomplete="list" aria-label="Search commands" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Type a command or search" autofocus>
+    <kbd class="kbd">Esc</kbd>
+  </label>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="phone-palette" command="close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+  <div class="listbox command-list" id="phone-list" role="listbox" aria-label="Commands">
+    <div class="listbox-option" role="option" id="phone-new">New project</div>
+    <div class="listbox-option" role="option" id="phone-deploy">Deploy to production</div>
+    <div class="listbox-option" role="option" id="phone-invite">Invite a member</div>
+    <div class="listbox-option" role="option" id="phone-domains">Add a domain</div>
+    <div class="listbox-option" role="option" id="phone-logs">Open the logs</div>
+    <div class="listbox-option" role="option" id="phone-settings">Settings</div>
+    <div class="listbox-option" role="option" id="phone-billing">Billing</div>
+    <div class="listbox-option" role="option" id="phone-usage">Usage</div>
+    <div class="listbox-option" role="option" id="phone-team">Team</div>
+    <div class="listbox-option" role="option" id="phone-sign-out">Sign out</div>
+    <div class="listbox-empty">No commands match.</div>
+  </div>
+  <footer class="command-footer">
+    <span class="command-hint"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span>
+    <span class="command-hint"><kbd class="kbd">↵</kbd> to run</span>
+    <span class="command-hint"><kbd class="kbd">Esc</kbd> to close</span>
+  </footer>
+</dialog>`} caption="ビューポートを 640px 未満に狭めてパレットを開くと、上端に沿ったシートになります。タッチスクリーンでは、キーのヒントの代わりに閉じるボタンが表示されます。" />
+
+- **上端に沿ったシート**　幅 40rem 未満または高さ 30rem 未満のビューポートでは、パレットはビューポートと同じ幅になって上端から始まり、上側の角は直角になります。上端から下へスライドして現れ、動きを抑える設定ではフェードするだけです。キーボードが下部を占めるため、入力欄は上部に置く必要があります。
+- **ハードウェアを避ける**　シートは上端に `safe-area-inset-top` の分の余白を取り、横向きでは左右のインセットの内側に収まります。ページのビューポートの meta に `viewport-fit=cover` がない限り、インセットは 0 です。
+- **キーボードの上に収める**　パレットの高さは、下にページが見えるよう下端で 1rem を引いたビューポートの高さを超えず、リストはその中でスクロールします。iOS にはキーボードに追従する CSS 単位がないため、パレットが開いている間は[ビヘイビア](#behavior)がビジュアルビューポートを測り、`--command-viewport-height` に書き込みます。ビヘイビアを使わない場合は、ビューポートの meta に `interactive-widget=resizes-content` を追加します。すると Android の Chrome と Firefox では、このプロパティの既定値である `100dvh` がキーボードの分だけ縮みます。
+- **指で押せる行**　精度の低いポインターでは、ほかの[リストボックス](/components/listbox)と同じく、選択肢の高さが 44px になります。
+- **閉じる手段**　タッチキーボードには <kbd>Esc</kbd> キーがなく、ビューポートと同じ幅のシートでは、タップできる背景がほとんど残りません。精度の低いポインターでは、検索行の末尾に `dialog-close` が描画され、キーボードでしか使えないもの、つまり検索行の `kbd` と `command-footer` は描画されません。キーボードを接続したタブレットも精度の低いポインターを持ちますが、このボタンがあっても失うものはありません。
+
+```html name=index.html
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+```
 
 ## ビヘイビア \{#behavior\}
 
@@ -85,6 +132,9 @@ document.getElementById('cmd-new').addEventListener('click', () => {
 - **絞り込み**　`command-input` に入力すると、一致しない選択肢に `hidden` を設定し、最初に一致した選択肢をアクティブにします。[リストボックス](/components/listbox#filtering)は、一致するコマンドがなければ自動で空状態用の表示に切り替え、一致するコマンドが一つもないグループを非表示にします。
 - **アクティブな選択肢**　アクティブな選択肢には `aria-selected="true"` が付き、検索欄の `aria-activedescendant` がその選択肢を参照します。矢印キーで切り替えられます。パレットを開いた時点で選択肢が一つアクティブになるため、すぐに <kbd>Enter</kbd> で実行できます。
 - **コマンドの実行**　<kbd>Enter</kbd> を押すと、アクティブな選択肢がクリックされます。ポインターでクリックしたときと同様に、リンクなら遷移し、選択肢に `click` リスナーがあれば実行されます。ポインターまたは <kbd>Enter</kbd> で選択肢をクリックすると、パレットが閉じます。ビヘイビアは独自のイベントを発行せず、`click` が実行時のイベントになります。
+- **アクション**　[`listbox-action`](/components/listbox#actions) を持つ選択肢は絞り込みで隠れないため、「Search the documentation」は、一致したものの下にも、一致なしを伝える行の下にも残ります。ほかのコマンドと同じように実行され、パレットを閉じます。
+- **待機**　リストに `aria-busy="true"` がある間、ビヘイビアはアクティブな選択肢を選ばず、<kbd>Enter</kbd> は待機します。[サーバーから取得する結果](#loading)にはこの動作が必要です。
+- **スマートフォンのキーボード**　パレットが開いている間、ビヘイビアはビジュアルビューポートの高さが変わるたびに、それをダイアログの `--command-viewport-height` に書き込み、パレットが閉じると削除します。
 
 | オプション | 設定内容 |
 | --- | --- |
@@ -134,7 +184,7 @@ document.getElementById('cmd-new').addEventListener('click', () => {
       <span class="listbox-body">
         <span>Theming</span>
         <span class="listbox-path"><span class="listbox-crumb">Guide</span><span class="listbox-crumb">Customizing</span></span>
-        <span class="listbox-excerpt">Override <mark class="mark">token</mark>s, define material recipes and build a theme of your own, with Paper as a working example.</span>
+        <span class="listbox-excerpt">Override <mark class="mark">token</mark>s, define material recipes and build a theme of your own, with Paper and Porcelain as working examples.</span>
       </span>
     </div>
     <div class="listbox-option" role="option" id="hit-customization">
@@ -160,6 +210,106 @@ document.getElementById('cmd-new').addEventListener('click', () => {
 - **`listbox-excerpt` は一致した箇所の抜粋**で、最大2行です。抜粋があると、アイコンは行の中央ではなくタイトルの横に並びます。
 - **一致箇所には [`mark`](/components/mark) を使います。** 選択肢の中ではタイトルの文字色になるため、淡い色の行の中でも見つけられます。入力された語句だけをマークし、行内のほかの部分はマークしません。
 
+## サーバーからの結果 \{#loading\}
+
+プロジェクト、人、ドキュメントを検索するパレットは、利用者の入力中にサーバーへ問い合わせます。ビヘイビアを `filter: false` で適用し、応答に含まれる選択肢を書き込み、リクエストの送信中は `command-list` に `aria-busy="true"` を指定します。リストは[リストボックス](/components/listbox#loading)の処理中のリストそのもので、パレットは待機をどこに表示し、誰に伝えるかを加えます。
+
+<ComponentPreview name="remote" height={560} title="サーバーからの結果" responsive bodyClass="flex items-start justify-center p-lg min-h(560)" behaviors html={`<button type="button" class="btn" commandfor="jump" command="show-modal">
+  Search projects
+  <kbd class="kbd">⌘K</kbd>
+</button>
+
+<dialog id="jump" class="dialog command" closedby="any" aria-label="Search projects">
+  <label class="command-search">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg>
+    <span class="spinner" aria-hidden="true"></span>
+    <input class="command-input" id="jump-input" type="search" role="combobox" aria-expanded="true" aria-controls="jump-list" aria-autocomplete="list" aria-label="Search projects" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Search projects" autofocus>
+    <kbd class="kbd">Esc</kbd>
+  </label>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="jump" command="close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+  <div class="listbox command-list" id="jump-list" role="listbox" aria-label="Projects">
+    <div class="listbox-busy">Searching projects…</div>
+    <div class="listbox-empty" id="jump-empty">No projects match.</div>
+    <hr class="listbox-separator">
+    <div class="listbox-option listbox-action" role="option" id="jump-create" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg><span id="jump-create-name">Create project</span></div>
+  </div>
+  <p class="command-status" role="status"></p>
+  <footer class="command-footer">
+    <span class="command-hint"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span>
+    <span class="command-hint"><kbd class="kbd">↵</kbd> to open</span>
+    <span class="command-hint"><kbd class="kbd">Esc</kbd> to close</span>
+  </footer>
+</dialog>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var palette = document.getElementById('jump')
+  var field = document.getElementById('jump-input')
+  var list = document.getElementById('jump-list')
+  var empty = document.getElementById('jump-empty')
+  var create = document.getElementById('jump-create')
+  var name = document.getElementById('jump-create-name')
+  var projects = ['atlas-api', 'atlas-docs', 'atlas-mobile', 'atlas-web', 'billing-worker', 'design-tokens', 'edge-cache', 'status-page']
+  var asked = 0
+  MasterUI.command(palette, { filter: false })
+
+  // Stands for a request to a server: the projects whose name holds the query, most of a second later.
+  // A search for 404 fails, as a request sometimes does.
+  function search(query) {
+    return new Promise(function (resolve, reject) {
+      setTimeout(function () {
+        if (query === '404') reject(new Error('Not found'))
+        else resolve(projects.filter(function (project) { return project.indexOf(query) > -1 }).slice(0, 5))
+      }, 700)
+    })
+  }
+
+  function write(matches) {
+    list.querySelectorAll('.listbox-option:not(.listbox-action)').forEach(function (option) { option.remove() })
+    matches.forEach(function (project) {
+      var option = document.createElement('div')
+      option.className = 'listbox-option'
+      option.setAttribute('role', 'option')
+      option.id = 'jump-' + project
+      option.textContent = project
+      list.insertBefore(option, list.querySelector('.listbox-busy'))
+    })
+  }
+
+  function load() {
+    var ticket = ++asked
+    var query = field.value.trim().toLowerCase()
+    list.setAttribute('aria-busy', 'true')
+    search(query).then(function (matches) {
+      // An answer to an older query that arrives late is dropped.
+      if (ticket !== asked) return
+      empty.textContent = 'No projects match.'
+      // The action offers what the search did not find.
+      create.hidden = !query || matches.indexOf(query) > -1
+      name.textContent = 'Create project “' + query + '”'
+      write(matches)
+      list.removeAttribute('aria-busy')
+    }, function () {
+      if (ticket !== asked) return
+      empty.textContent = 'Could not load projects. Type on to search again.'
+      create.hidden = true
+      write([])
+      list.removeAttribute('aria-busy')
+    })
+  }
+
+  field.addEventListener('input', load)
+  load()
+})
+</script>`} caption="名前を入力してください。応答には 1 秒近くかかり、Enter はそれを待ちます。どのプロジェクトにもない名前なら作成でき、404 を検索すると失敗します。" />
+
+- **スピナーは検索行に置きます**　アイコンの後に、支援技術から隠した [`spinner`](/components/spinner) を書きます。リストが処理中の間は、利用者が見ているアイコンの位置に表示され、入力欄のテキストは動きません。それ以外のときは描画されません。
+- **待機中のリストは空と表示しません**　表示する結果がない場合は、`listbox-empty` の前に書いた `listbox-busy`（「Searching projects…」）を表示します。前の応答の結果は控えめになって残るため、パレットの高さは保たれます。
+- **<kbd>Enter</kbd> は待機します**　処理中のリストではビヘイビアがアクティブな選択肢を選ばないため、<kbd>Enter</kbd> で前の応答の結果を実行してしまうことはありません。処理中でなくなると、最初の結果がアクティブになります。利用者が矢印キーで移動した結果は、そのまま実行できます。
+- **スクリーンリーダーに伝えます**　フォーカスは入力欄にとどまるため、リスト内の行は読み上げられません。ビヘイビアは、リストが最後に変化してから 400ms 後に、`listbox-busy` の文言を、応答が空だった場合は `listbox-empty` の文言を `command-status` に書き込みます。そのため、すぐに届いた応答や、入力を続けている利用者のキー操作のたびに読み上げられることはありません。
+- **検索で見つからなかったもの**は[アクション](/components/listbox#actions)にします。`listbox-separator` の後に「Create project “edge”」を置き、ページが `hidden` で表示と非表示を切り替えます。ほかのコマンドと同じく、実行するとパレットが閉じます。そのため、ここでは失敗時の Retry の行は置きません。何が起きたかを `listbox-empty` で伝え、利用者が入力を続けたときに再度問い合わせます。
+
+[選択肢を読み込むコンボボックス](/components/combobox#loading)と同じく、リクエストに番号を付け、最新のリクエスト以外への応答はすべて破棄します。
+
 ## キーボード操作 \{#keyboard\}
 
 <ContractTable name="command" show="keyboard" />
@@ -169,16 +319,28 @@ document.getElementById('cmd-new').addEventListener('click', () => {
 - `aria-label` でダイアログの名前を指定します。開いた直後に入力できるように、入力欄に `autofocus` を付けます。
 - 入力欄は、[コンボボックス](/components/combobox#accessibility)と同じようにリストボックスを制御するコンボボックスです。パレット内では、リストは常に展開されています。
 - パレットはショートカットなので、すべてのコマンドを別の操作経路からも実行できるようにしてください。
+- パレットには、アクセシブルな名前を持つ `dialog-close` を置きます。タッチスクリーンには <kbd>Esc</kbd> キーがなく、スマートフォンでスクリーンリーダーを使う利用者には、パレットを閉じるためのボタンが必要です。
+- 結果をサーバーから取得する場合は、[読み込み中](#loading)のリストに `aria-busy="true"` を指定し、ダイアログに `command-status` を置きます。これで、待機中であることと応答が空であることが読み上げられます。
 
 ## React、Svelte、Vue \{#frameworks\}
 
-`command` コンポーネントは、コマンドのリストからパレットを生成し、ビヘイビアを適用して、開閉をアプリケーションに通知します。`npx master-ui add command` でプロジェクトにコピーできます。コンポーネントの構成と使い方は [React、Svelte、Vue](/guide/frameworks) を参照してください。
+`command` コンポーネントは、コマンドのリストからパレットを生成し、ビヘイビアを適用して、開閉をアプリケーションに通知します。`closeLabel` は、タッチスクリーンで表示する閉じるボタンの名前です。サーバーから結果を取得する場合は、`filter` を false にし、一致したものを `items` に、リクエストの送信中は `busy` を、読み込み中の行の文言を `loading` に渡します。属性、行、スピナー、ステータス領域はコンポーネントが書き出します。`action` を持つ項目は `listbox-action` 付きで書き出されます。`npx master-ui add command` でプロジェクトにコピーできます。コンポーネントの構成と使い方は [React、Svelte、Vue](/guide/frameworks) を参照してください。
 
 <FrameworkSource name="command" />
 
 ## クラス \{#classes\}
 
 <ContractTable name="command" />
+
+## カスタムプロパティ \{#custom-properties\}
+
+<ContractTable name="command" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['dialog', 'listbox', 'combobox', 'menu']} />
+
+<ComponentLinks kind="blocks" slugs={['search']} />
 
 ## ソース \{#source\}
 

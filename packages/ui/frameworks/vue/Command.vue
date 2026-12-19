@@ -9,6 +9,11 @@ export interface CommandItem {
   href?: string
   onSelect?: () => void
   disabled?: boolean
+  /**
+   * An action of the list and not one of its matches, such as "Search the documentation": typing never
+   * filters it out, so it stays under whatever matches and under the line that says nothing does.
+   */
+  action?: boolean
 }
 </script>
 
@@ -30,7 +35,17 @@ const { items, shortcut = 'k', filter = true } = defineProps<{
   placeholder?: string
   /** The name of the list of commands. */
   listLabel: string
+  /** What the list says when no command matches. */
   empty?: string
+  /**
+   * True while the results are on their way from a server: the list says `aria-busy`, shows `loading` where
+   * it would say nothing matches, and Enter waits for the answer instead of running a result of an older one.
+   */
+  busy?: boolean
+  /** What the list says while it is busy and has no result to show, such as "Searching…". */
+  loading?: string
+  /** The name of the button that closes the palette on a touch screen, where there is no Esc. Without it, none is written. */
+  closeLabel?: string
 }>()
 /** Whether the palette is open: `v-model:open`. */
 const open = defineModel<boolean>('open')
@@ -68,8 +83,8 @@ const Row: FunctionalComponent<{ item: CommandItem }> = ({ item }) => {
   const content = [item.label, item.hint !== undefined ? h('span', { class: 'listbox-end' }, item.hint) : undefined]
   // A command that is disabled goes nowhere and runs nothing, whatever presses it.
   return item.href
-    ? h('a', { 'class': 'listbox-option', 'role': 'option', 'href': item.disabled ? undefined : item.href, 'aria-disabled': item.disabled || undefined }, content)
-    : h('div', { 'class': 'listbox-option', 'role': 'option', 'onClick': () => { if (!item.disabled) item.onSelect?.() }, 'aria-disabled': item.disabled || undefined }, content)
+    ? h('a', { 'class': item.action ? 'listbox-option listbox-action' : 'listbox-option', 'role': 'option', 'href': item.disabled ? undefined : item.href, 'aria-disabled': item.disabled || undefined }, content)
+    : h('div', { 'class': item.action ? 'listbox-option listbox-action' : 'listbox-option', 'role': 'option', 'onClick': () => { if (!item.disabled) item.onSelect?.() }, 'aria-disabled': item.disabled || undefined }, content)
 }
 Row.props = ['item']
 </script>
@@ -77,9 +92,12 @@ Row.props = ['item']
 <template>
   <dialog class="dialog command" closedby="any" ref="root" v-bind="$attrs" @toggle="report" @close="report">
     <label class="command-search">
+      <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75" /><path d="M12.8159 12.8159L17.5 17.5" /></svg>
+      <span v-if="loading !== undefined" class="spinner" aria-hidden="true" />
       <input class="command-input" type="search" role="combobox" aria-expanded="true" :aria-controls="`${id}-list`" aria-autocomplete="list" :aria-label="searchLabel" autocomplete="off" :placeholder="placeholder" autofocus @input="emit('search', ($event.target as HTMLInputElement).value)">
     </label>
-    <div class="listbox command-list" :id="`${id}-list`" role="listbox" :aria-label="listLabel">
+    <button v-if="closeLabel !== undefined" type="button" class="btn btn-quiet btn-sm btn-square dialog-close" :aria-label="closeLabel" @click="root?.close()"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12" /><path d="M4 12L12 4" /></svg></button>
+    <div class="listbox command-list" :id="`${id}-list`" role="listbox" :aria-label="listLabel" :aria-busy="busy || undefined">
       <template v-for="(group, index) in groups" :key="group ?? ''">
         <template v-if="group === undefined">
           <template v-for="(item, at) in items" :key="at"><Row v-if="item.group === undefined" :item="item" /></template>
@@ -89,7 +107,10 @@ Row.props = ['item']
           <template v-for="(item, at) in items" :key="at"><Row v-if="item.group === group" :item="item" /></template>
         </div>
       </template>
+      <div v-if="loading !== undefined" class="listbox-busy">{{ loading }}</div>
       <div v-if="empty !== undefined" class="listbox-empty">{{ empty }}</div>
     </div>
+    <!-- The behavior writes what the list shows in place of commands. -->
+    <p v-if="loading !== undefined || empty !== undefined" class="command-status" role="status" />
   </dialog>
 </template>

@@ -3,16 +3,71 @@
  * It is the dialog component with a different interior: no padding, a large quiet field on a hairline, a
  * list that takes the remaining height, and a footer of key hints. It opens near the top of the viewport,
  * so the field stays where it is while the list under it grows and shrinks.
+ *
+ * In a small viewport (under 40rem wide or 30rem tall, a phone either way up) it is a sheet on the top edge:
+ * as wide as the viewport, its upper corners square, its field under the status bar, where a keyboard that
+ * rises from the foot of the screen never covers it. Its height is what is left of the viewport: 100dvh, which
+ * follows the keyboard where the page's viewport says interactive-widget=resizes-content, and elsewhere the
+ * --command-viewport-height the behavior writes from the visual viewport, so the list scrolls above the keys.
+ *
+ * On a touch screen the keys are not what a hand reaches for: a keycap in the search row and the footer of key
+ * hints are not drawn, and a dialog-close the palette holds is, at the end of the search row.
+ *
+ * Results on their way: while the list says aria-busy="true", a spinner the search row holds takes its icon's
+ * place, and the list draws the rest of the wait itself (listbox.css).
  */
 @layer components.ui {
   .dialog.command {
     --dialog-width: 36rem;
     --dialog-radius: var(--radius-surface);
+    /* What the device lays over the top of the sheet; nothing while the palette floats. */
+    --command-inset-top: 0px;
     gap: 0;
     /* Under its place near the top it keeps 1rem clear of the foot of the viewport there is now. */
-    max-height: min(28rem, calc(100dvh - min(18dvh, 9rem) - 1rem));
+    max-height: min(28rem, calc(var(--command-viewport-height, 100dvh) - min(18dvh, 9rem) - 1rem));
     margin-top: min(18dvh, 9rem);
     padding: 0;
+
+    /*
+     * The sheet: it hangs from the top edge, clear of a notch at either side in landscape, and comes down
+     * from that edge. Its field keeps its place while the keyboard rises and the list changes length.
+     */
+    @media (width < 40rem), (height < 30rem) {
+      --command-inset-top: env(safe-area-inset-top, 0px);
+      width: min(var(--dialog-width), calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+      max-height: min(28rem + var(--command-inset-top), calc(var(--command-viewport-height, 100dvh) - 1rem));
+      margin-top: 0;
+      padding-top: var(--command-inset-top);
+      border-start-start-radius: 0;
+      border-start-end-radius: 0;
+
+      @media (prefers-reduced-motion: no-preference) {
+        scale: none;
+        translate: 0 -100%;
+
+        &[open] {
+          translate: none;
+
+          @starting-style {
+            scale: none;
+            translate: 0 -100%;
+          }
+        }
+      }
+    }
+  }
+
+  /*
+   * The close button of a palette is for a hand: it is drawn on a touch screen only, centered on the search
+   * row, as far from the sheet's end as from its top. With a mouse and keys, Esc and a press outside close it.
+   */
+  .dialog.command .dialog-close {
+    inset-block-start: calc(var(--command-inset-top) + (3.25rem - var(--btn-height, var(--height-control-sm))) / 2);
+    inset-inline-end: calc((3.25rem - var(--btn-height, var(--height-control-sm))) / 2);
+
+    @media not (pointer: coarse) {
+      display: none;
+    }
   }
 
   /* The field row: an icon, the input and an optional hint, as one label so the whole row focuses the input. */
@@ -30,9 +85,38 @@
     box-shadow: inset 0 -1px 0 var(--color-line-hair);
     cursor: text;
 
+    /* A spinner it holds after its icon is as large, and is drawn only while the list is busy. */
+    .spinner {
+      --spinner-size: 1.125rem;
+      display: none;
+      margin-inline: var(--icon-offset, 0);
+    }
+
     /* A painted hairline is dropped with every other shadow: a real one parts the field from the list. */
     @media (forced-colors: active) {
       border-block-end: 1px solid CanvasText;
+    }
+
+    /* On a touch screen a keycap says nothing a hand can use, and the close button takes the row's end. */
+    @media (pointer: coarse) {
+      .kbd {
+        display: none;
+      }
+
+      .command:has(.dialog-close:not([hidden])) & {
+        padding-inline-end: 3.25rem;
+      }
+    }
+  }
+
+  /* While the list is busy the spinner takes the icon's place, so the field's text keeps its room. */
+  .command:has(.command-list[aria-busy="true"]) .command-search:has(.spinner) {
+    .icon {
+      display: none;
+    }
+
+    .spinner {
+      display: block;
     }
   }
 
@@ -92,6 +176,11 @@
     @media (forced-colors: active) {
       border-block-start: 1px solid CanvasText;
     }
+
+    /* Key hints are for keys: on a touch screen the list takes their room. */
+    @media (pointer: coarse) {
+      display: none;
+    }
   }
 
   /* One hint: keys, then what they do. */
@@ -99,6 +188,21 @@
     display: inline-flex;
     align-items: center;
     gap: .375rem;
+  }
+
+  /*
+   * The region that tells a screen reader what the list shows in place of commands: its wait, and an answer
+   * that holds none. It takes no room; the behavior writes it.
+   */
+  .command-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   :is(.command-search, .command-footer, .command-hint)[hidden]:not([hidden="until-found" i]) {

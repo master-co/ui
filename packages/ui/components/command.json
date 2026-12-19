@@ -11,7 +11,7 @@
     { "when": "It is a short list of actions that belongs to one button", "use": "menu" },
     { "when": "The modal holds a question or a form, not a search over commands", "use": "dialog" }
   ],
-  "composes": ["dialog", "listbox", "button"],
+  "composes": ["dialog", "listbox", "button", "spinner", "kbd"],
   "script": "required",
   "behavior": "command",
   "keyboard": [
@@ -19,20 +19,28 @@
     { "keys": "Typing", "action": "With the behavior: hide the options that do not match and make the first match the active one" },
     { "keys": "ArrowDown, ArrowUp", "action": "With the behavior: move the active option, skipping disabled ones and wrapping at the ends" },
     { "keys": "Home, End", "action": "With the behavior: move to the first or the last option" },
-    { "keys": "Enter", "action": "With the behavior: run the active command and close the palette" },
+    { "keys": "Enter", "action": "With the behavior: run the active command and close the palette. In a busy list with no active option, wait for the answer" },
     { "keys": "Escape", "action": "Close the palette and return focus to where it was, as the native dialog does. Where the search field clears on Escape, as in Chromium, the first press clears a typed query" }
   ],
   "platform": [
     { "feature": "commandfor with command=\"show-modal\" (invoker commands)", "fallback": "A button opens the palette without script where they are supported; elsewhere call dialog.showModal() from a click handler" },
-    { "feature": "closedby=\"any\" (light dismiss)", "fallback": "A click on the scrim does nothing; Escape still closes the palette" }
+    { "feature": "closedby=\"any\" (light dismiss)", "fallback": "A click on the scrim does nothing; Escape still closes the palette" },
+    { "feature": "interactive-widget=resizes-content in the page's viewport (100dvh follows the keyboard)", "fallback": "The behavior writes the height of the visual viewport to --command-viewport-height while the palette is open; without either, the foot of a long list lies under the keyboard of a phone" }
   ],
   "classes": [
-    { "name": "command", "kind": "root", "elements": ["dialog"], "label": true, "description": "Beside dialog, on the same dialog element: the palette's interior without padding, 36rem wide, placed near the top of the viewport so the field stays where it is while the list changes length" },
-    { "name": "command-search", "kind": "part", "of": "command", "elements": ["label"], "description": "The field row, on a label so the whole row focuses the input. It holds an icon, the command-input and an optional hint" },
+    { "name": "command", "kind": "root", "elements": ["dialog"], "label": true, "description": "Beside dialog, on the same dialog element: the palette's interior without padding, 36rem wide, placed near the top of the viewport so the field stays where it is while the list changes length. In a viewport under 40rem wide or 30rem tall it is a sheet on the top edge, as wide as the viewport and clear of the status bar. On a touch screen a dialog-close it holds is drawn at the end of the search row; with a mouse it is not" },
+    { "name": "command-search", "kind": "part", "of": "command", "elements": ["label"], "description": "The field row, on a label so the whole row focuses the input. It holds an icon, the command-input and an optional hint. A spinner written after the icon, hidden from assistive technology, takes the icon's place while the list is busy and is not drawn otherwise; a keycap in the row is not drawn on a touch screen" },
     { "name": "command-input", "kind": "part", "of": "command", "elements": ["input"], "label": true, "description": "The bare search input, with role=\"combobox\" and aria-controls pointing at the list. It has no material of its own: the dialog is its surface" },
     { "name": "command-list", "kind": "part", "of": "command", "description": "On the listbox of results: it takes the remaining height and scrolls inside the dialog" },
-    { "name": "command-footer", "kind": "part", "of": "command", "description": "A row of key hints under the list" },
-    { "name": "command-hint", "kind": "part", "of": "command", "description": "One hint in the footer: keys, then what they do" }
+    { "name": "command-footer", "kind": "part", "of": "command", "description": "A row of key hints under the list. It is not drawn on a touch screen" },
+    { "name": "command-hint", "kind": "part", "of": "command", "description": "One hint in the footer: keys, then what they do" },
+    { "name": "command-status", "kind": "part", "of": "command", "attributes": {"role": "status"}, "description": "A region in the dialog, after the list, that tells a screen reader what the list shows in place of commands: the words of its listbox-busy while it waits, those of its listbox-empty when nothing matches. Leave it empty: the behavior writes it, after a pause. It takes no room" }
+  ],
+  "states": [
+    { "on": "command", "name": "busy", "mark": "aria-busy=\"true\"", "description": "On the command-list, set by the page while results are on their way from a server and removed when they are written or could not be loaded: the spinner takes the search icon's place, the list's empty line gives way to its listbox-busy, the results of an older answer step back, and the behavior keeps no active option of its own choosing, so Enter waits for the answer" }
+  ],
+  "properties": [
+    { "name": "--command-viewport-height", "description": "The height of the viewport the palette may fill, 100dvh by default. The behavior writes the visual viewport's height here while the palette is open, so the list ends above a phone's keyboard" }
   ],
   "example": "<button type=\"button\" class=\"btn\" commandfor=\"palette\" command=\"show-modal\">Search commands</button>\n\n<dialog id=\"palette\" class=\"dialog command\" closedby=\"any\" aria-label=\"Command palette\">\n  <label class=\"command-search\">\n    <input class=\"command-input\" type=\"search\" role=\"combobox\" aria-expanded=\"true\" aria-controls=\"palette-list\" aria-activedescendant=\"cmd-new\" aria-autocomplete=\"list\" aria-label=\"Search commands\" autocomplete=\"off\" spellcheck=\"false\" enterkeyhint=\"go\" placeholder=\"Type a command or search\" autofocus>\n  </label>\n  <div class=\"listbox command-list\" id=\"palette-list\" role=\"listbox\" aria-label=\"Commands\">\n    <div class=\"listbox-option\" role=\"option\" id=\"cmd-new\" aria-selected=\"true\">New project</div>\n    <div class=\"listbox-option\" role=\"option\" id=\"cmd-deploy\">Deploy to production</div>\n    <div class=\"listbox-option\" role=\"option\" id=\"cmd-invite\">Invite a member</div>\n    <div class=\"listbox-empty\">No commands match.</div>\n  </div>\n</dialog>"
 }

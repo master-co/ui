@@ -315,3 +315,205 @@ test('command: on a layout of another script the shortcut is the key where the l
   assert.equal(key(document.body, 'л', { ctrlKey: true, code: 'KeyL' }), false)
   assert.equal(root.open, true)
 })
+
+/**
+ * Results that come from a server: the page writes them and says `aria-busy` on the list while they are on
+ * their way. The list holds a line for that time, and the dialog a status region.
+ */
+const remote = `<dialog id="search" class="dialog command" closedby="any" aria-label="Search">
+  <label class="command-search">
+    <input class="command-input" type="search" role="combobox" aria-expanded="true" aria-controls="search-list" aria-autocomplete="list" aria-label="Search the documentation" autocomplete="off" autofocus>
+  </label>
+  <div class="listbox command-list" id="search-list" role="listbox" aria-label="Results">
+    <div class="listbox-busy">Searching…</div>
+    <div class="listbox-empty">No pages match.</div>
+  </div>
+  <p class="command-status" role="status"></p>
+</dialog>`
+
+/** Stands for the page: it writes the results an answer holds, before the lines that end the list. */
+function answer(list: any, names: string[]) {
+  for (const option of list.querySelectorAll('[role="option"]:not(.listbox-action)')) option.remove()
+  for (const name of names) {
+    const option = list.ownerDocument.createElement('div')
+    option.className = 'listbox-option'
+    option.setAttribute('role', 'option')
+    option.id = `page-${name.toLowerCase().replace(' ', '-')}`
+    option.textContent = name
+    list.querySelector('.listbox-busy').before(option)
+  }
+}
+
+/** Long enough for the observer to have heard, and with `pause` for the status region to have spoken. */
+const settled = (pause = 0) => new Promise(resolve => setTimeout(resolve, pause))
+
+test('command: a busy list has no active option, Enter waits, and the answer brings one', async () => {
+  const { root, field, one, type, key, active } = setup(remote)
+  const list = one('.command-list')
+  command(root, { filter: false })
+  root.showModal()
+  answer(list, ['Anchor positioning', 'Anchor scope'])
+  await settled()
+  assert.equal(active(), 'page-anchor-positioning', 'results that arrive get an active option')
+  const ran: string[] = []
+  list.addEventListener('click', (event: any) => ran.push(event.target.id))
+
+  // The reader types on, and the page asks again: what the list shows answered an older query.
+  type(field, 'anchor s')
+  list.setAttribute('aria-busy', 'true')
+  await settled()
+  assert.equal(active(), null, 'the option the script made active is let go')
+  assert.equal(key(field, 'Enter'), true, 'Enter waits')
+  assert.deepEqual(ran, [], 'no older result ran')
+  assert.equal(root.open, true, 'and the palette stays open')
+
+  // Typing while it is still busy asks for no active option either.
+  type(field, 'anchor sc')
+  assert.equal(active(), null)
+
+  answer(list, ['Anchor scope'])
+  list.removeAttribute('aria-busy')
+  await settled()
+  assert.equal(active(), 'page-anchor-scope', 'the first result of the answer is active')
+  key(field, 'Enter')
+  assert.deepEqual(ran, ['page-anchor-scope'])
+  assert.equal(root.open, false)
+})
+
+test('command: a result the reader moved to in a busy list stays theirs to run', async () => {
+  const { root, field, one, type, key, active } = setup(remote)
+  const list = one('.command-list')
+  command(root, { filter: false })
+  root.showModal()
+  answer(list, ['Anchor positioning', 'Anchor scope'])
+  await settled()
+  type(field, 'anchor')
+  list.setAttribute('aria-busy', 'true')
+  await settled()
+  assert.equal(active(), null)
+  key(field, 'ArrowDown')
+  key(field, 'ArrowDown')
+  // The list changes under the reader while it is still busy.
+  list.querySelector('.listbox-busy').textContent = 'Still searching…'
+  await settled()
+  assert.equal(active(), 'page-anchor-scope', 'the result the reader is on is not let go')
+  const ran: string[] = []
+  list.addEventListener('click', (event: any) => ran.push(event.target.id))
+  key(field, 'Enter')
+  assert.deepEqual(ran, ['page-anchor-scope'])
+})
+
+test('command: a palette that opens busy has no active option until its results arrive', async () => {
+  const { root, field, one, active, key } = setup(remote.replace('role="listbox"', 'role="listbox" aria-busy="true"').replace('<div class="listbox-busy">', '<div class="listbox-option" role="option" id="page-old">An older result</div><div class="listbox-busy">'))
+  command(root, { filter: false })
+  root.showModal()
+  assert.equal(active(), null)
+  assert.equal(key(field, 'Enter'), true)
+  assert.equal(root.open, true)
+  one('.command-list').removeAttribute('aria-busy')
+  await settled()
+  assert.equal(active(), 'page-old')
+})
+
+test('command: the status region says what the list shows in place of results, after a pause', async () => {
+  const { root, field, one, type } = setup(remote)
+  const list = one('.command-list')
+  const status = one('.command-status')
+  command(root, { filter: false })
+  await settled(450)
+  assert.equal(status.textContent, '', 'a closed palette says nothing')
+
+  root.showModal()
+  type(field, 'anc')
+  list.setAttribute('aria-busy', 'true')
+  await settled()
+  assert.equal(status.textContent, '', 'nothing is said at once')
+  answer(list, ['Anchor positioning'])
+  list.removeAttribute('aria-busy')
+  await settled(450)
+  assert.equal(status.textContent, '', 'an answer that came within the pause was never announced as a wait')
+
+  type(field, 'ancx')
+  list.setAttribute('aria-busy', 'true')
+  answer(list, [])
+  await settled(450)
+  assert.equal(status.textContent, 'Searching…', 'a wait with nothing to show is said')
+  list.removeAttribute('aria-busy')
+  await settled(450)
+  assert.equal(status.textContent, 'No pages match.', 'and so is an answer that holds nothing')
+
+  answer(list, ['Anchor positioning'])
+  await settled()
+  assert.equal(status.textContent, '', 'results take the words away: the active option is what is read')
+
+  answer(list, [])
+  await settled(450)
+  assert.equal(status.textContent, 'No pages match.')
+  root.close()
+  root.dispatchEvent(new (root.ownerDocument.defaultView as any).Event('close'))
+  await settled(450)
+  assert.equal(status.textContent, '', 'a closed palette says nothing')
+})
+
+test('command: detaching leaves no words on their way to the status region', async () => {
+  const { root, field, one, type } = setup(remote)
+  const detach = command(root, { filter: false })
+  root.showModal()
+  type(field, 'anc')
+  one('.command-list').setAttribute('aria-busy', 'true')
+  await settled()
+  detach()
+  await settled(450)
+  assert.equal(one('.command-status').textContent, '')
+})
+
+test('command: an action is never filtered out, and runs under the line that says nothing matches', () => {
+  const { root, field, one, type, key, active, shown } = setup(markup.replace('<div class="listbox-empty">No commands match.</div>', `<div class="listbox-empty">No commands match.</div>
+    <div class="listbox-option listbox-action" role="option" id="cmd-docs">Search the documentation</div>`))
+  command(root)
+  root.showModal()
+  let ran = 0
+  one('#cmd-docs').addEventListener('click', () => ran++)
+  type(field, 'bill')
+  assert.deepEqual(shown(), ['cmd-billing', 'cmd-docs'])
+  assert.equal(active(), 'cmd-billing')
+  type(field, 'zz')
+  assert.deepEqual(shown(), ['cmd-docs'], 'the action stays when no command matches')
+  assert.equal(active(), 'cmd-docs')
+  assert.equal(key(field, 'Enter'), true)
+  assert.equal(ran, 1)
+  assert.equal(root.open, false, 'a command that ran closes the palette')
+})
+
+test('command: an open palette is told the height of the visual viewport, and a closed one is not', () => {
+  const { root, window } = setup()
+  /** Stands for the visual viewport of a phone: 812px tall, 420px once the keyboard is up. */
+  const view = Object.assign(new (window as any).EventTarget(), { height: 812, scale: 1 })
+  Object.defineProperty(window, 'visualViewport', { value: view, configurable: true })
+  const told = () => root.style.getPropertyValue('--command-viewport-height')
+  const detach = command(root)
+  assert.equal(told(), '', 'a closed palette has no height to keep')
+
+  root.showModal()
+  root.dispatchEvent(new (window as any).Event('toggle'))
+  assert.equal(told(), '812px')
+  view.height = 420.6
+  view.dispatchEvent(new (window as any).Event('resize'))
+  assert.equal(told(), '420px', 'the keyboard rose')
+  view.height = 210.3
+  view.scale = 2
+  view.dispatchEvent(new (window as any).Event('resize'))
+  assert.equal(told(), '420px', 'pinched closer, the palette keeps the height it has at rest')
+
+  root.close()
+  root.dispatchEvent(new (window as any).Event('close'))
+  assert.equal(told(), '', 'closed, the property is taken away')
+
+  root.showModal()
+  root.dispatchEvent(new (window as any).Event('toggle'))
+  assert.notEqual(told(), '')
+  detach()
+  assert.equal(told(), '', 'detaching takes it away too')
+  view.dispatchEvent(new (window as any).Event('resize'))
+  assert.equal(told(), '', 'and hears the viewport no longer')
+})
