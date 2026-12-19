@@ -194,7 +194,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Sparkline | `sparkline`, `sparkline-success`, `sparkline-warning`, `sparkline-danger`, `sparkline-plot`, `sparkline-line`, `sparkline-area`, `sparkline-baseline`, `sparkline-dot` |
 | Breakdown | `breakdown`, `breakdown-rows`, `breakdown-ascending`, `breakdown-item`, `breakdown-rest`, `breakdown-none`, `breakdown-label`, `breakdown-value` |
 | Heatmap | `heatmap`, `heatmap-lg`, `heatmap-cell` |
-| Timeline | `timeline`, `timeline-item`, `timeline-marker`, `timeline-body`, `timeline-title`, `timeline-description`, `timeline-time` |
+| Timeline | `timeline`, `timeline-horizontal`, `timeline-item`, `timeline-marker`, `timeline-marker-info`, `timeline-marker-success`, `timeline-marker-warning`, `timeline-marker-danger`, `timeline-body`, `timeline-title`, `timeline-description`, `timeline-time` |
 | Trace | `trace`, `trace-step`, `trace-failed`, `trace-summary`, `trace-chevron`, `trace-marker`, `trace-meta`, `trace-detail` |
 | Calendar | `calendar`, `calendar-month`, `calendar-header`, `calendar-title`, `calendar-title-button`, `calendar-grid`, `calendar-week`, `calendar-weekday`, `calendar-day`, `calendar-day-outside`, `calendar-day-range-start`, `calendar-day-range`, `calendar-day-range-end`, `calendar-period`, `calendar-period-outside` |
 | Tree | `tree`, `tree-item`, `tree-label`, `tree-check`, `tree-toggle`, `tree-chevron`, `tree-group`, `tree-sub` |

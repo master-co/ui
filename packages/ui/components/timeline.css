@@ -2,6 +2,9 @@
  * Timeline: events in the order they happened, as a list on one line.
  * Each event has a marker on a column and its words beside it; a hairline joins the markers. A bare marker
  * is a small dot, and a marker that holds an icon becomes a small well around it.
+ * An event with an outcome gives its marker a status tone, and says the outcome in its words.
+ * timeline-horizontal sets a short run of milestones on one row, each a column under its marker, and goes
+ * back to the list where its own width is under 30rem.
  */
 @layer components.ui {
   .timeline {
@@ -15,6 +18,20 @@
     font-size: var(--font-size-body);
     line-height: 1.5;
     list-style: none;
+
+    /*
+     * Horizontal: one column for each event, sharing the row equally, so the row never runs past its holder by
+     * itself. A grid that flows by column, so that the narrow list below needs only to send every event to the
+     * first column. --timeline-column gives the columns a least width: more of them than the row holds then run
+     * past its end, for a scroll-area around the list to scroll.
+     */
+    &.timeline-horizontal {
+      --timeline-column: 0px;
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(var(--timeline-column), 1fr);
+      container: timeline / inline-size;
+    }
   }
 
   .timeline-item {
@@ -76,13 +93,13 @@
     border-radius: 999px;
     print-color-adjust: exact;
 
-    /* Bare: a dot. */
+    /* Bare: a dot, in the tone of its status when it has one. */
     &:empty::before {
       content: '';
       width: .4375rem;
       height: .4375rem;
       border-radius: 999px;
-      background: var(--color-line-mark);
+      background: var(--timeline-tone, var(--color-line-mark));
     }
 
     /* With an icon: a small well around it. */
@@ -91,22 +108,39 @@
       box-shadow: var(--shadow-pressed);
     }
 
+    /*
+     * A status: the dot takes the hue, and a well a wash of it with the icon in the hue itself, as an icon frame
+     * does. The hue is never the only sign: the title says the outcome, and an icon gives it a shape.
+     */
+    &.timeline-marker-info { --timeline-tone: var(--color-info); }
+    &.timeline-marker-success { --timeline-tone: var(--color-success); }
+    &.timeline-marker-warning { --timeline-tone: var(--color-warning); }
+    &.timeline-marker-danger { --timeline-tone: var(--color-danger); }
+
+    &:is(.timeline-marker-info, .timeline-marker-success, .timeline-marker-warning, .timeline-marker-danger):has(.icon) {
+      --icon-color: color-mix(in oklab, var(--timeline-tone) 86%, var(--color-text-strong));
+      background: color-mix(in oklab, var(--timeline-tone) 9%, var(--color-surface-raised));
+      box-shadow: inset 0 0 0 var(--contour-width) color-mix(in oklab, var(--timeline-tone) 30%, transparent);
+    }
+
     @media (forced-colors: active) {
       &:empty::before {
         background: CanvasText;
       }
 
-      &:has(.icon) {
+      /* The icon takes the text color: a hue mixed for the theme's surface has no place on the system's canvas. */
+      &:has(.icon), &:is(.timeline-marker-info, .timeline-marker-success, .timeline-marker-warning, .timeline-marker-danger):has(.icon) {
+        --icon-color: CanvasText;
         outline: 1px solid CanvasText;
         outline-offset: -1px;
       }
     }
   }
 
-  /* The newest or current event: its dot takes ink. */
+  /* The newest or current event: its dot takes ink, or keeps the tone of its status, inside a halo of the same. */
   .timeline-item[aria-current]:not([aria-current="false"]) .timeline-marker:empty::before {
-    background: var(--color-text-strong);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-text-strong) 12%, transparent);
+    background: var(--timeline-tone, var(--color-text-strong));
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--timeline-tone, var(--color-text-strong)) 12%, transparent);
 
     /* A color that is not a system color would turn to Canvas here and the dot would vanish. */
     @media (forced-colors: active) {
@@ -154,6 +188,62 @@
     font-size: var(--font-size-caption);
     font-variant-numeric: tabular-nums;
     font-family: var(--font-family-figures, inherit);
+  }
+
+  /*
+   * A row of milestones. The marker stands at the start of its column with the words under it, and the line
+   * runs along the middle of the markers from one to the next, as clear of each as it is in the list: 2px
+   * from a well, 4px from a dot, which is drawn at the column's start so that it lines up with the words.
+   */
+  @container timeline (inline-size >= 30rem) {
+    .timeline-horizontal .timeline-item {
+      flex-direction: column;
+      gap: .375rem;
+      padding-block-end: 0;
+      padding-inline-end: 1.5rem;
+
+      &:last-child {
+        padding-inline-end: 0;
+      }
+
+      &:not(:last-child)::before {
+        inset-block: calc(var(--timeline-marker) / 2 - .5px) auto;
+        inset-inline: calc(var(--timeline-marker) + .125rem) .125rem;
+        width: auto;
+        height: 1px;
+      }
+
+      /* As heavy as the list's own rules for a line that leaves a dot or reaches one, which these take back. */
+      &:not(:last-child):has(.timeline-marker:empty)::before {
+        inset-block-start: calc(var(--timeline-marker) / 2 - .5px);
+        inset-inline-start: calc(.4375rem + .25rem);
+      }
+
+      &:not(:last-child):has(+ .timeline-item .timeline-marker:empty)::before {
+        inset-block-end: auto;
+        inset-inline-end: .25rem;
+      }
+
+      .timeline-marker {
+        margin-block: 0;
+
+        &:empty {
+          width: .4375rem;
+        }
+      }
+
+      .timeline-body {
+        flex: none;
+        max-width: 100%;
+      }
+    }
+  }
+
+  /* Narrow: every event goes to the first column, one under another, and is drawn as the list draws it. */
+  @container timeline (inline-size < 30rem) {
+    .timeline-horizontal .timeline-item {
+      grid-column: 1;
+    }
   }
 
   :is(.timeline, .timeline-item, .timeline-marker, .timeline-body)[hidden]:not([hidden="until-found" i]) {
