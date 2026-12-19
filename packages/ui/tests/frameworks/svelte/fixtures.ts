@@ -13,6 +13,7 @@ import Gradient from '../../../frameworks/svelte/Gradient.svelte'
 import Otp from '../../../frameworks/svelte/Otp.svelte'
 import Schedule from '../../../frameworks/svelte/Schedule.svelte'
 import Signature from '../../../frameworks/svelte/Signature.svelte'
+import Password from '../../../frameworks/svelte/Password.svelte'
 import Player from '../../../frameworks/svelte/Player.svelte'
 import Stepper from '../../../frameworks/svelte/Stepper.svelte'
 import Tabs from '../../../frameworks/svelte/Tabs.svelte'
@@ -71,6 +72,7 @@ export const fixtures = {
   'otp': Otp,
   'schedule': Schedule,
   'panel': PanelExample,
+  'password': Password,
   'player': Player,
   'popover': PopoverExample,
   'signature': Signature,

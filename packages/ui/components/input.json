@@ -5,16 +5,23 @@
   "tier": "component",
   "category": "Forms",
   "description": "Text fields cut into the surface, with labels, hints, errors and groups.",
-  "use": "A value the reader types: a name, an email, a message, a date. Put it in a field so it has a label, and in an input group when an icon, a unit or a button belongs to it.",
+  "use": "A value the reader types: a name, an email, a message, a date, a password, a phone number. Put it in a field so it has a label, and in an input group when an icon, a unit, a button or a select belongs to it: a password with the button that shows it, a phone number with the select of its calling code.",
   "instead": [
     { "when": "The value is one of a short list of plain options", "use": "select" },
     { "when": "The value is found by typing into a long list", "use": "combobox" },
     { "when": "It is a number the reader steps up and down often", "use": "stepper" },
     { "when": "It is a short code typed one character to a slot", "use": "otp" }
   ],
-  "composes": ["button", "chip", "icon", "kbd", "tooltip"],
-  "script": "none",
+  "composes": ["button", "chip", "icon", "kbd", "select", "tooltip"],
+  "script": "optional",
+  "behavior": "password",
+  "keyboard": [
+    { "keys": "Enter, Space", "action": "On an input-group-reveal: show the password, or hide it again. Focus stays on the button, and the field keeps its value, its caret and its selection" }
+  ],
   "platform": [
+    { "feature": "@media (scripting: none)", "fallback": "An input-group-reveal is drawn even when scripting is off, and does nothing" },
+    { "feature": "The customizable select (appearance: base-select) and its <selectedcontent>", "fallback": "A select in a group shows its chosen option whole, a select-detail included, is as wide as its longest option up to half of the group, and opens the platform's own list" },
+    { "feature": ":nth-child(1 of …), which counts only what a group draws", "fallback": "A select or a button followed by a hidden part keeps the group's inset on that side instead of running to the well's edge" },
     { "feature": "field-sizing: content", "fallback": "An input-auto textarea keeps its minimum height and the resize handle" },
     { "feature": "::-webkit-calendar-picker-indicator, ::-webkit-inner-spin-button and ::-webkit-search-cancel-button", "fallback": "Firefox keeps its own marks in date, time, number and search fields" },
     { "feature": "Scroll-driven animations (animation-timeline: scroll())", "fallback": "A read-only textarea that scrolls inside itself keeps no contour, as one that shows all of its lines" }
@@ -24,17 +31,21 @@
     { "name": "input-sm", "kind": "modifier", "of": "input", "exclusive": "size", "description": "32px tall; the default is 38px, a button's height" },
     { "name": "input-lg", "kind": "modifier", "of": "input", "exclusive": "size", "description": "44px tall; the default is 38px, a button's height" },
     { "name": "input-auto", "kind": "modifier", "of": "input", "elements": ["textarea"], "description": "A textarea that grows with its content, from --input-rows to --input-max-rows lines, then scrolls" },
-    { "name": "input-group", "kind": "root", "description": "One well around a bare field and its icon, addon or button; it draws the hover, focus, invalid and disabled states of the field inside it" },
+    { "name": "input-group", "kind": "root", "description": "One well around a bare field and its icon, addon or button; it draws the hover, focus, invalid and disabled states of the field inside it. A select at an end of it, with the select class, is joined to the field by a hairline: it lays down its own well, runs to the well's edge and takes its corner, keeps a focus ring of its own inside the well, and reports an error through the group. With a select-detail in its options it is closed on the short form, such as a calling code" },
     { "name": "input-group-sm", "kind": "modifier", "of": "input-group", "exclusive": "size", "description": "A group 32px tall; the default is 38px" },
     { "name": "input-group-lg", "kind": "modifier", "of": "input-group", "exclusive": "size", "description": "A group 44px tall; the default is 38px" },
     { "name": "input-group-wrap", "kind": "modifier", "of": "input-group", "description": "A group that collects several values as chips and grows by lines; adding and removing a value is the page's own script or a round trip to the server" },
     { "name": "input-group-field", "kind": "part", "of": "input-group", "elements": ["input", "textarea", "select"], "label": true, "description": "The bare native field inside a group; it keeps the semantics and the caret" },
     { "name": "input-group-host", "kind": "part", "of": "input-group", "elements": ["div"], "description": "In place of input-group-field, the element a field that is not the page's own mounts in, such as the frame of a payment provider's card number: the group takes its focused face while focus is anywhere inside it" },
     { "name": "input-group-clear", "kind": "part", "of": "input-group", "description": "Beside btn, a button that clears the field, which the page's script empties: the group hides the browser's own clear button while it holds one, and while a field with a placeholder is empty the button is unseen and gives its room to the field, so the placeholder has the whole well. A group sized by what it holds keeps one width, empty and typed in; a group with input-group-wrap keeps the button's room" },
+    { "name": "input-group-reveal", "kind": "part", "of": "input-group", "elements": ["button"], "attributes": { "aria-pressed": true }, "label": true, "description": "Beside btn, the button at the end of a password field's group that shows what was typed: a toggle with aria-pressed and aria-controls naming the field, whose name stays the same in both states, such as \"Show password\". The password behavior changes the field's type; without scripting the button is not drawn" },
+    { "name": "input-group-reveal-off", "kind": "part", "of": "input-group", "description": "The face of an input-group-reveal while the password is hidden: the eye, with icon" },
+    { "name": "input-group-reveal-on", "kind": "part", "of": "input-group", "description": "The face of an input-group-reveal while the password shows: the crossed eye, with icon, after the other face" },
     { "name": "input-group-addon", "kind": "part", "of": "input-group", "description": "Fixed text beside the value, such as a protocol, a unit or a domain" },
-    { "name": "field", "kind": "root", "description": "A label stacked over its control, with optional guidance below. A label element when it holds its words and its control and nothing else; with a hint or an error, a div that holds a label with for, so the guidance describes the control and is not part of its name" },
-    { "name": "field-hint", "kind": "part", "of": "field", "anywhere": true, "description": "Muted guidance under the control; inside a field it steps aside while the error shows" },
-    { "name": "field-error", "kind": "part", "of": "field", "description": "The danger message; it shows only while a control in the field is invalid" },
+    { "name": "field", "kind": "root", "description": "A label stacked over its control, with optional guidance below. A label element when it holds its words and its control and nothing else; with a hint or an error, a div that holds a label with for, so the guidance describes the control and is not part of its name. Around a fieldset of fields, a div that holds the one hint and the one error of the group, as wide as the group" },
+    { "name": "field-hint", "kind": "part", "of": "field", "anywhere": true, "description": "Muted guidance under the control; inside a field it steps aside while the error that stands with it shows" },
+    { "name": "field-caps", "kind": "part", "of": "field", "description": "The line that says Caps Lock is on while a password is typed, set as a hint is: hidden in the markup, shown by the password behavior while a key pressed in the field reports the lock, and described with the field only then. Its words take the body ink and the icon before them the warning tone. It is not a field-hint, so a field-error does not replace it" },
+    { "name": "field-error", "kind": "part", "of": "field", "description": "The danger message; it shows only while a control in the field is invalid. In a field around a fieldset it is the group's one message: name it in the aria-describedby of each control it is about" },
     { "name": "field-help", "kind": "part", "of": "field", "elements": ["button"], "label": true, "description": "A question mark after the label, in muted ink over a dotted line, that shows a tooltip: a button with interestfor and popovertarget naming the tooltip. It stands beside the label in a row, never inside it" },
     { "name": "fieldset", "kind": "root", "elements": ["fieldset"], "description": "A fieldset that groups related controls under one caption, without the browser's groove" },
     { "name": "fieldset-legend", "kind": "part", "of": "fieldset", "elements": ["legend"], "description": "The legend: the group's caption, in the voice of a field label" }
@@ -49,6 +60,7 @@
     { "on": "input-group-field", "name": "disabled", "mark": "disabled", "description": "The group and everything in it take disabled ink" },
     { "on": "input-group-field", "name": "read-only", "mark": "readonly", "description": "The group rests flat and keeps its contour around the field and what acts on it, where a lone read-only input keeps none; the field shows no caret" },
     { "on": "input-group-field", "name": "autofilled", "mark": ":autofill", "description": "The whole group takes the tint" },
+    { "on": "input-group-reveal", "name": "pressed", "mark": "aria-pressed=\"true\"", "description": "The password shows: the button's face is the crossed eye, and it keeps no well, since the face says the state" },
     { "on": "fieldset", "name": "disabled", "mark": "disabled", "description": "The legend takes disabled ink with the controls the fieldset disables" }
   ],
   "properties": [

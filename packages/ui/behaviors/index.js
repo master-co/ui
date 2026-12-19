@@ -58,6 +58,7 @@ import { schedule, scheduleLayout } from './schedule.js'
 import { otp } from './otp.js'
 import { signature, signaturePath, signatureSvg } from './signature.js'
 import { panel } from './panel.js'
+import { password } from './password.js'
 import { player } from './player.js'
 import { sortable } from './sortable.js'
 import { range } from './range.js'
@@ -73,7 +74,7 @@ import { tree } from './tree.js'
 import { vote } from './vote.js'
 import { wheel } from './wheel.js'
 
-export { avatar, calendar, calendarMonth, calendarPeriods, carousel, chart, chartCore, chartForms, chartLayout, chartMarkup, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, drawer, editable, follow, gradient, gradientCss, gantt, kanban, listbox, menu, navbar, otp, panel, player, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, tabs, tags, toast, toolbar, tour, transcript, tree, vote, wheel }
+export { avatar, calendar, calendarMonth, calendarPeriods, carousel, chart, chartCore, chartForms, chartLayout, chartMarkup, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, drawer, editable, follow, gradient, gradientCss, gantt, kanban, listbox, menu, navbar, otp, panel, password, player, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, tabs, tags, toast, toolbar, tour, transcript, tree, vote, wheel }
 
 /**
  * Each pattern's root class and the behavior that drives it.
@@ -117,6 +118,7 @@ const patterns = [
   ['.range', range],
   ['.vote', vote],
   ['.copy', copy],
+  ['.input-group-reveal', password],
 ]
 
 /**

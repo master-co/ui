@@ -1,14 +1,20 @@
 /*
  * Input and field: a text field is a well cut into its surface, edged by a half-pixel contour.
  * On focus the well rises to the sheet and takes one ink contour with a soft halo.
- * A field is as tall as the button beside it: 32, 38 and 44px.
+ * A field is as tall as the button beside it: the theme's control heights, 32, 38 and 44px.
  * A textarea can grow with its content, and an input group holds an icon, an addon or a button in the same well.
+ * A group can also hold a select at an end, joined to the field by a hairline: a calling code before a phone
+ * number, a unit after an amount. A password field's group ends in a reveal button, which the password behavior
+ * drives and which is not drawn without scripting.
  */
 @layer components.ui {
   .input {
     --input-height: var(--height-control);
     --input-padding-x: .75rem;
-    /* A line of 14px text is 20.3px; 8px over and under keeps it inside the 38px the field shares with a button. */
+    /*
+     * A line of 14px text is 20.3px; 8px over and under keeps it inside the 38px the field shares with a button.
+     * A field the theme makes shorter than its line and this room takes less room, so it keeps the button's height.
+     */
     --input-padding-y: .5rem;
     --input-font-size: var(--font-size-body);
     --input-radius: var(--radius-control);
@@ -16,7 +22,7 @@
     min-width: 0;
     min-height: var(--input-height);
     margin: 0;
-    padding: var(--input-padding-y) var(--input-padding-x);
+    padding: min(var(--input-padding-y), (var(--input-height) - 1lh) / 2) var(--input-padding-x);
     border: 0;
     border-radius: calc(var(--input-radius) * var(--corner-scale));
     corner-shape: var(--corner-shape);
@@ -244,10 +250,10 @@
     &.input-auto {
       --input-rows: 3;
       --input-max-rows: 12;
-      min-height: max(var(--input-height), calc(var(--input-rows) * 1lh + var(--input-padding-y) * 2));
+      min-height: max(var(--input-height), calc(var(--input-rows) * 1lh + min(var(--input-padding-y), (var(--input-height) - 1lh) / 2) * 2));
 
       @supports (field-sizing: content) {
-        max-height: calc(var(--input-max-rows) * 1lh + var(--input-padding-y) * 2);
+        max-height: calc(var(--input-max-rows) * 1lh + min(var(--input-padding-y), (var(--input-height) - 1lh) / 2) * 2);
         field-sizing: content;
         resize: none;
       }
@@ -424,7 +430,7 @@
       box-shadow: inset 0 0 0 var(--contour-width) var(--color-line-mark), 0 0 0 var(--contour-width) var(--color-line-mark), 0 0 0 3.5px var(--color-focus-halo);
     }
 
-    &:has(.input-group-field:is([aria-invalid="true"], :user-invalid)) {
+    &:has(:is(.input-group-field, .select):is([aria-invalid="true"], :user-invalid)) {
       box-shadow: var(--shadow-pressed), inset 0 0 0 var(--contour-width) var(--color-danger), 0 0 0 var(--contour-width) color-mix(in oklab, var(--color-danger) 45%, transparent);
 
       &:has(.input-group-field:focus, .input-group-host:focus-within) {
@@ -593,6 +599,110 @@
       }
     }
 
+    /*
+     * A select in the well: the part of a value that is one of a list, joined to the part that is typed. It stays
+     * the select component, with its list, its keys and its chevron, and lays down its own well: the group's is
+     * the one that is seen. It fills the well's height from the end it stands at, takes the well's corner there,
+     * and a hairline parts it from the field. The two are still two controls. The field's focus is the group's,
+     * as always; the select's own is a ring inside its part of the well, and it answers the pointer with a tint
+     * of ink, the tone a row takes in a well. An error on either is the group's edge.
+     * It is as wide as its value: where the list is customizable that is what its <selectedcontent> shows, the
+     * short form when its options keep a select-detail for the list, and elsewhere the platform sizes a select by
+     * its longest option, so it stops at half of the group.
+     */
+    .select {
+      --select-padding-x: var(--input-padding-x);
+      --select-font-size: var(--input-font-size);
+      flex: none;
+      align-self: stretch;
+      gap: .25rem;
+      min-height: 0;
+      max-inline-size: min(50%, 12rem);
+      border-inline: 1px solid var(--color-line-divider);
+      border-radius: 0;
+      background-color: transparent;
+      box-shadow: none;
+      font-variant-numeric: tabular-nums;
+
+      /* At an end it runs to the well's edge, under the group's inset, and takes the well's corners there. */
+      &:first-child {
+        margin-inline: calc(-1 * var(--input-padding-x)) 0;
+        border-inline-start-width: 0;
+        border-start-start-radius: calc(var(--input-radius) * var(--corner-scale));
+        border-end-start-radius: calc(var(--input-radius) * var(--corner-scale));
+        corner-shape: var(--corner-shape);
+      }
+
+      &:last-child {
+        margin-inline: 0 calc(-1 * var(--input-padding-x));
+        border-inline-end-width: 0;
+        border-start-end-radius: calc(var(--input-radius) * var(--corner-scale));
+        border-end-end-radius: calc(var(--input-radius) * var(--corner-scale));
+        corner-shape: var(--corner-shape);
+      }
+
+      /* An end is what the group draws: the hidden field that carries the whole number does not count. */
+      &:nth-child(1 of :not([popover], [hidden], [type="hidden"])) {
+        margin-inline: calc(-1 * var(--input-padding-x)) 0;
+        border-inline-start-width: 0;
+        border-start-start-radius: calc(var(--input-radius) * var(--corner-scale));
+        border-end-start-radius: calc(var(--input-radius) * var(--corner-scale));
+        corner-shape: var(--corner-shape);
+      }
+
+      &:nth-last-child(1 of :not([popover], [hidden], [type="hidden"])) {
+        margin-inline: 0 calc(-1 * var(--input-padding-x));
+        border-inline-end-width: 0;
+        border-start-end-radius: calc(var(--input-radius) * var(--corner-scale));
+        border-end-end-radius: calc(var(--input-radius) * var(--corner-scale));
+        corner-shape: var(--corner-shape);
+      }
+
+      /* As heavy as the select's own rules for the pointer, focus and an error, which draw a lone select's well. */
+      @media (hover: hover) {
+        &:hover:not(:focus-visible, :disabled) {
+          background-color: color-mix(in oklab, var(--color-text-strong) 5%, transparent);
+        }
+      }
+
+      &:is(:focus-visible, :open):not(:disabled) {
+        background-color: color-mix(in oklab, var(--color-text-strong) 9%, transparent);
+        box-shadow: none;
+      }
+
+      &:focus-visible:not(:disabled) {
+        outline: 2px solid var(--color-focus);
+        outline-offset: -2px;
+      }
+
+      &:is([aria-invalid="true"], :user-invalid) {
+        box-shadow: none;
+      }
+
+      &:is([aria-invalid="true"], :user-invalid):is(:focus-visible, :open):not(:disabled) {
+        box-shadow: none;
+      }
+
+      /* The group's outline is the control's edge; the select keeps only its seam, and its focus. */
+      @media (forced-colors: active) {
+        outline: none;
+        border-inline-color: FieldText;
+
+        &:is(:focus-visible, :open):not(:disabled) {
+          outline: 2px solid Highlight;
+          outline-offset: -2px;
+        }
+
+        &:is([aria-invalid="true"], :user-invalid):not(:disabled) {
+          outline-style: solid;
+        }
+
+        &:disabled {
+          border-inline-color: GrayText;
+        }
+      }
+    }
+
     @media (forced-colors: active) {
       outline: 1px solid FieldText;
       outline-offset: -1px;
@@ -603,7 +713,7 @@
       }
 
       /* Invalid: a dashed edge, as a field's. */
-      &:has(.input-group-field:is([aria-invalid="true"], :user-invalid)) {
+      &:has(:is(.input-group-field, .select):is([aria-invalid="true"], :user-invalid)) {
         outline-style: dashed;
         outline-width: 2px;
         outline-offset: -2px;
@@ -797,6 +907,51 @@
     }
   }
 
+  /*
+   * Reveal: the button at the end of a password field's group that shows what was typed. It is a toggle,
+   * aria-pressed, with two faces, as a player's toggles have: the eye while the password is hidden and the crossed
+   * eye while it shows. The face says the state, so the button keeps no well while it is on, and its name says
+   * one thing in both states. The password behavior changes the field's type; without scripting the button would
+   * do nothing, so it is not drawn, and the field is a password field as the browser draws one.
+   */
+  .input-group-reveal {
+    @media (scripting: none) {
+      display: none;
+    }
+  }
+
+  .input-group-reveal-on {
+    display: none;
+  }
+
+  .input-group-reveal[aria-pressed="true"] {
+    .input-group-reveal-on {
+      display: inline-block;
+    }
+
+    .input-group-reveal-off {
+      display: none;
+    }
+  }
+
+  /*
+   * On, it rests as it does off, and answers the pointer the same way: as heavy as the quiet button's well of a
+   * toggle that is on, which a toggle with one face keeps.
+   */
+  .input-group .input-group-reveal[aria-pressed="true"]:not(:active, :disabled) {
+    background: transparent;
+    color: var(--color-text-muted);
+    box-shadow: none;
+
+    @media (hover: hover) {
+      &:hover {
+        @apply --surface-sheet;
+        color: var(--color-text-strong);
+        box-shadow: var(--shadow-raised);
+      }
+    }
+  }
+
   /* Fixed text beside the value, such as a protocol, a unit or a domain. */
   .input-group-addon {
     flex: none;
@@ -843,6 +998,12 @@
   /* A label stacked over its control, with optional guidance below, all on one edge. */
   .field {
     display: grid;
+    /*
+     * Its rows keep their own heights. In a row of fields the one with a hint or an error under it is the tallest,
+     * and a field stretched to that height would otherwise share the extra among its rows and pull its control
+     * taller. A field that has to fill a height gives one row the rest: grid-template-rows: auto 1fr.
+     */
+    align-content: start;
     gap: .5rem;
     min-width: 0;
     color: var(--color-text-strong);
@@ -871,7 +1032,7 @@
    * Guidance sits closer to its control than the label does: 6px below against 8px above. An error often quotes
    * what was typed, an address or a link, so it breaks anywhere rather than widen the form.
    */
-  .field-hint, .field-error {
+  .field-hint, .field-error, .field-caps {
     margin: -.125rem 0 0;
     font-size: var(--font-size-caption);
     font-weight: 400;
@@ -882,6 +1043,18 @@
 
   .field-hint {
     color: var(--color-text-muted);
+  }
+
+  /*
+   * Caps Lock: the line that says the lock is on while a password is typed, which a field that hides its
+   * characters cannot show any other way. It is set as a hint is, but it is not one: it is hidden in the markup,
+   * the password behavior shows it while a key pressed in the field reports the lock, and an error does not
+   * replace it. Its words take the body ink, a step firmer than a hint's, and the icon before them the warning
+   * tone: the hue is the icon's, never the words'.
+   */
+  .field-caps {
+    --icon-color: var(--color-warning);
+    color: var(--color-text-body);
   }
 
   /*
@@ -951,8 +1124,13 @@
     display: none;
   }
 
-  /* While an error shows, it replaces the hint instead of stacking under it. */
-  .field:has([aria-invalid="true"], :user-invalid):has(.field-error) .field-hint {
+  /*
+   * While an error shows, it replaces the hint instead of stacking under it. A field around a group of fields,
+   * which holds the one message of the group, replaces the hint that stands with that message and no other: the
+   * fields inside keep their hints, and each replaces its own when it has an error of its own.
+   */
+  .field:has([aria-invalid="true"], :user-invalid):has(.field-error:not(.field .field .field-error)) .field-hint:not(.field .field .field-hint),
+  .field .field:has([aria-invalid="true"], :user-invalid):has(.field-error) .field-hint {
     display: none;
   }
 

@@ -4,6 +4,7 @@ description: "背景面より一段くぼんだテキスト入力フィールド
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -16,7 +17,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 ## ヒントとエラー \{#hint-and-error\}
 
-`aria-describedby`でヒントやエラーをフィールドに関連付け、値が無効な場合は`aria-invalid="true"`を指定します。`field-error`はフィールドが無効な間だけヒントに代わって表示されるため、ヒントとエラーの両方を最初からマークアップに含められます。
+`aria-describedby`でヒントやエラーをフィールドに関連付け、値が不正な場合は`aria-invalid="true"`を指定します。`field-error`はフィールドの値が不正な間だけヒントに代わって表示されるため、ヒントとエラーの両方を最初からマークアップに含められます。
 
 <ComponentPreview name="hint" height={264} title="ヒントとエラー" background="plain" bodyClass="grid gap-lg p-lg" html={`<div class="field">
   <label for="project-name">Project name</label>
@@ -57,6 +58,64 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
   <button type="submit" class="btn btn-primary self-start">Continue</button>
 </form>`} />
 
+## グループ全体のメッセージ \{#group-message\}
+
+特定の1つのフィールドに属さないエラーもあります。開始より前に終わる期間、一致しない2つのパスワード、プランで許される長さを超える期間などです。`field-error`はフィールドと同じ幅なので、1行に並んだ狭い2つのフィールドの一方の下に置くと、このような文は縦に細長く折り返され、同じだけ関係しているもう一方のフィールドの横に並んでしまいます。
+
+代わりに、グループに1つのメッセージを付けます。フィールドを[`fieldset`](#fieldset)に入れてグループに名前を付け、そのフィールドセットを`field`で囲みます。すると、フィールドセットの後に書いた`field-error`はグループのものになります。幅はグループと同じになり、グループ内のいずれかのコントロールの値が不正な間表示され、隣にある`field-hint`に代わって表示されます。中のフィールドは、それぞれのラベルとヒントを保ちます。
+
+<ComponentPreview name="group-message" height={208} title="グループ全体のメッセージ" background="plain" bodyClass="p-lg" html={`<form class="max-w(420) mx-auto" novalidate>
+  <div class="field">
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">Report period</legend>
+      <div class="grid grid-cols(2) gap-sm">
+        <div class="field">
+          <label for="period-from">From</label>
+          <input class="input" type="date" id="period-from" name="from" value="2025-06-01" required aria-invalid="true" aria-describedby="period-hint period-error">
+        </div>
+        <div class="field">
+          <label for="period-to">To</label>
+          <input class="input" type="date" id="period-to" name="to" value="2026-11-30" required aria-invalid="true" aria-describedby="period-hint period-error">
+        </div>
+      </div>
+    </fieldset>
+    <p class="field-hint" id="period-hint">A report covers up to 12 months.</p>
+    <p class="field-error" id="period-error">A report covers 12 months at most. Bring the two dates within a year of each other.</p>
+  </div>
+</form>
+<script>
+(function () {
+  var from = document.getElementById('period-from')
+  var to = document.getElementById('period-to')
+  var error = document.getElementById('period-error')
+  function check() {
+    var start = from.valueAsDate
+    var end = to.valueAsDate
+    var words = ''
+    if (!start || !end) words = 'Enter both dates.'
+    else if (end < start) words = 'The period ends before it starts. Move one of the two dates.'
+    else {
+      var limit = new Date(start)
+      limit.setUTCFullYear(limit.getUTCFullYear() + 1)
+      if (end > limit) words = 'A report covers 12 months at most. Bring the two dates within a year of each other.'
+    }
+    // One sentence for the pair, and both dates marked: either one can mend the period.
+    error.textContent = words
+    from.setAttribute('aria-invalid', String(words !== ''))
+    to.setAttribute('aria-invalid', String(words !== ''))
+  }
+  from.addEventListener('input', check)
+  to.addEventListener('input', check)
+})()
+</script>`} caption="2つの日付を1年以内に収めると、メッセージが消えてヒントが戻ります。" />
+
+- **変更が必要なコントロールすべてに印を付けます。** `aria-invalid="true"`を指定します。この例では、どちらの日付を直しても期間を正せるため、両方に付けます。一方だけに問題がある場合は、その一方に付けます。
+- **各コントロールの`aria-describedby`でメッセージを参照します。** 利用者がどちらの日付に移動しても、メッセージが読み上げられます。フィールドセットの見出しがグループに名前を付け、各フィールドはそれぞれのラベルを保ちます。
+- **グループのメッセージは1つにします。** この行はグループ内のいずれかの値が不正な間表示されるため、空のままの日付も同じ場所で「Enter both dates.」と伝えます。そのフィールドの下に2つ目のメッセージは置きません。
+- **グループが有効な間は、行を空にしておきます。** `aria-describedby`で参照したメッセージは、表示されていない間も読み上げられます。スクリプトは状態と一緒に文を書き込み、両方を一緒に取り除きます。
+
+ここに独自のクラスはありません。フィールドはラベル、コントロール、その説明を収めるもので、1つの質問に答えるコントロールのグループは、それ自体が1つのコントロールにあたります。[ラジオボタン](/components/radio#required)のグループにも、同じ方法でメッセージを付けます。
+
 ## サイズ \{#sizes\}
 
 フィールドの高さは32px、38px、44pxの3種類です。[ボタン](/components/button)、[セレクト](/components/select)、[セグメントコントロール](/components/segmented)と高さが揃っているため、マウスでも指でも、同じ行に段差なく並べられます。タッチスクリーンでもフィールドの高さと文字サイズは変わりません。フォーカス時のiOSの拡大は、ページの[ビューポート](/guide/installation#set-the-viewport)で防ぎます。
@@ -80,7 +139,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 ## 入力グループ \{#input-group\}
 
-`input-group`は、枠のないフィールドと、アイコン、単位、ショートカット、ボタンなどの関連要素を、くぼんだ1つの枠にまとめます。グループは`:has()`を通じて、内部フィールドのホバー、フォーカス、無効な値、操作不可の各状態を表示します。フィールド自体は`input-group-field`で、セマンティクスとキャレットを保ちます。枠全体からフィールドにフォーカスできるように、グループには`<label>`を使います。
+`input-group`は、枠のないフィールドと、アイコン、単位、ショートカット、ボタンなどの関連要素を、くぼんだ1つの枠にまとめます。グループは`:has()`を通じて、内部フィールドのホバー、フォーカス、エラー、無効の各状態を表示します。フィールド自体は`input-group-field`で、セマンティクスとキャレットを保ちます。枠全体からフィールドにフォーカスできるように、グループには`<label>`を使います。
 
 <ComponentPreview name="group" height={216} title="入力グループ" background="plain" bodyClass="grid gap-md p-lg" html={`<label class="input-group">
   <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.182 10.182L14 14"/></svg>
@@ -166,6 +225,198 @@ document.getElementById('search-clear').addEventListener('click', () => {
 })
 </script>`} caption="フィールドをクリアすると、ボタンが隠れてその場所をプレースホルダーが使い、入力すると再び現れます。" />
 
+## パスワード \{#password\}
+
+パスワードフィールドは、入力した内容を表示するボタンで終わる[入力グループ](#input-group)です。フィールドは文字を伏せて表示するため、入力ミスはフォームが拒否されたときに初めて見つかります。1回押せば利用者が内容を確認でき、もう1回押せば再び伏せられます。
+
+`input-group-reveal`がそのボタンです。`aria-pressed`と、フィールドを指す`aria-controls`を持つ控えめな正方形の[ボタン](/components/button)で、`input-group-reveal-off`と`input-group-reveal-on`の2つのアイコンを含み、スタイルシートは状態に応じた方を表示します。名前はどちらの状態でも同じ「Show password」にします。オンかどうかは属性が伝えます。名前を「Hide password」に変えると、「押されている」と一緒に読み上げられて、逆の意味になってしまいます。
+
+<ComponentPreview name="password" height={152} title="パスワード" background="plain" bodyClass="p-lg" behaviors html={`<div class="field max-w(360) mx-auto">
+  <label for="password-current">Password</label>
+  <div class="input-group">
+    <input class="input-group-field" id="password-current" type="password" name="password" autocomplete="current-password" spellcheck="false" autocapitalize="none" value="quiet harbor 1987" required>
+    <button type="button" class="btn btn-quiet btn-square input-group-reveal" aria-label="Show password" aria-pressed="false" aria-controls="password-current">
+      <svg class="icon input-group-reveal-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.6667 8C3.3333 5 5.3333 3.6667 8 3.6667C10.6667 3.6667 12.6667 5 14.3333 8C12.6667 11 10.6667 12.3333 8 12.3333C5.3333 12.3333 3.3333 11 1.6667 8Z"/><circle cx="8" cy="8" r="2"/></svg>
+      <svg class="icon input-group-reveal-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.7343 10.9665Q13.8402 9.9172 14.7704 8.2428A0.5001 0.5001 0 0 0 14.7704 7.7572Q13.4687 5.4141 11.8228 4.2949Q10.1637 3.1667 8 3.1667Q6.5981 3.1667 5.408 3.6403L6.1925 4.4248Q7.0353 4.1667 8 4.1667Q9.8559 4.1667 11.2605 5.1218Q12.6262 6.0505 13.7583 8Q12.9519 9.3886 12.0271 10.2593L12.7343 10.9665ZM9.8075 11.5752L10.592 12.3597Q9.4019 12.8333 8 12.8333Q5.8363 12.8333 4.1772 11.7051Q2.5313 10.5859 1.2296 8.2428A0.5001 0.5001 0 0 1 1.2296 7.7572Q2.1598 6.0828 3.2657 5.0335L3.9729 5.7407Q3.0481 6.6114 2.2417 8Q3.3738 9.9495 4.7395 10.8782Q6.1441 11.8333 8 11.8333Q8.9647 11.8333 9.8075 11.5752ZM10.415 8.6473A2.5004 2.5004 0 0 0 7.3527 5.585L8.2973 6.5295A1.5012 1.5012 0 0 1 9.4705 7.7027L10.415 8.6473ZM7.7027 9.4705L8.6473 10.415A2.5004 2.5004 0 0 1 5.585 7.3527L6.5295 8.2973A1.5012 1.5012 0 0 0 7.7027 9.4705Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.3333 2.3333L13.6667 13.6667"/></svg>
+    </button>
+  </div>
+  <p class="field-caps" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.1414 2.6414L13.4025 7.9025A0.35 0.35 0 0 1 13.155 8.5L10.85 8.5A0.35 0.35 0 0 0 10.5 8.85L10.5 13A0.5 0.5 0 0 1 10 13.5L6 13.5A0.5 0.5 0 0 1 5.5 13L5.5 8.85A0.35 0.35 0 0 0 5.15 8.5L2.845 8.5A0.35 0.35 0 0 1 2.5975 7.9025L7.8586 2.6414A0.2 0.2 0 0 1 8.1414 2.6414Z"/></svg> Caps Lock is on.</p>
+</div>`} caption="目のアイコンを押してから、Caps Lockをオンにして入力します。" />
+
+`password`[ビヘイビア](/guide/behaviors)は、フィールドの`type`を`password`と`text`の間で切り替えます。変えるのはそれだけです。
+
+- **キャレット、選択範囲、フォーカスは保たれます。** ポインターで押してもフィールドからフォーカスが移らないため、利用者はそのまま入力を続けられます。キー操作では<kbd class="kbd">Tab</kbd>でボタンに移動し、フォーカスはボタンに残ります。
+- **表示中のパスワードは再び伏せられます。** フォームの送信時とリセット時、ページを離れるときに伏せるため、ブラウザーがテキストフィールドの文字として保存することも、戻るボタンで画面に再表示することもありません。
+- **ブラウザーの機能は何も妨げません。** 貼り付けができ、`autocomplete="current-password"`または`new-password`はマークアップに残るため、パスワードマネージャーがフィールドに入力し、保存を提案できます。`spellcheck="false"`と`autocapitalize="none"`は、表示中のパスワードが校正されるのを防ぎます。これらがないフィールドには、ビヘイビアが追加します。
+- **Caps Lockを知らせます。** マークアップで`hidden`にした`field-caps`の行は、フィールドで押したキーがロックを報告している間だけ表示され、その間だけフィールドの説明に含まれます。ヒントと同じ体裁で表示され、エラーが表示されても横に残ります。
+
+スクリプトがなければボタンは何もしないため、描画されません。フィールドはブラウザーが描くとおりのパスワードフィールドになり、ブラウザーによっては独自の表示方法を提供します。
+
+### 新しいパスワードの設定 \{#new-password\}
+
+パスワードを決める画面では、サーバーが拒否する前に、何が拒否されるかを示します。条件は、フィールドの下に置く[箇条書き](/components/bullets#markers)のリストです。満たしていない条件は`bullets-off`で、ダッシュと控えめな文字で表示し、満たした条件にはチェックが付きます。各項目はスクリーンリーダーにだけ聞こえる「Met」または「Not met」で始まり、リストはフィールドの`aria-describedby`に含まれるため、フィールドにフォーカスが移ると条件が読み上げられます。リストはユーティリティでヒントと同じ文字サイズとインク色にします。`field-hint`にはしません。条件がまさに必要なときに、`field-error`に置き換えられてしまうためです。画面に表示されない`role="status"`の行が、入力が止まってから1秒後に、満たした条件の数と強度を伝えます。キーを押すたびには伝えません。
+
+色だけでは多くの利用者に何も伝わらないため、強度は横に言葉を添えた[メーター](/components/meter#segmented)で示します。バーの色調はメーター自身の`low`と`high`に従い、言葉はその`aria-valuetext`です。
+
+<ComponentPreview name="new-password" height={248} title="新しいパスワード" background="plain" bodyClass="p-lg" behaviors html={`<form class="max-w(360) mx-auto" id="password-new-form">
+  <div class="field">
+    <label for="password-new">New password</label>
+    <div class="input-group">
+      <input class="input-group-field" id="password-new" type="password" name="password" autocomplete="new-password" spellcheck="false" autocapitalize="none" minlength="12" required aria-describedby="password-new-rules">
+      <button type="button" class="btn btn-quiet btn-square input-group-reveal" aria-label="Show password" aria-pressed="false" aria-controls="password-new">
+      <svg class="icon input-group-reveal-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.6667 8C3.3333 5 5.3333 3.6667 8 3.6667C10.6667 3.6667 12.6667 5 14.3333 8C12.6667 11 10.6667 12.3333 8 12.3333C5.3333 12.3333 3.3333 11 1.6667 8Z"/><circle cx="8" cy="8" r="2"/></svg>
+      <svg class="icon input-group-reveal-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.7343 10.9665Q13.8402 9.9172 14.7704 8.2428A0.5001 0.5001 0 0 0 14.7704 7.7572Q13.4687 5.4141 11.8228 4.2949Q10.1637 3.1667 8 3.1667Q6.5981 3.1667 5.408 3.6403L6.1925 4.4248Q7.0353 4.1667 8 4.1667Q9.8559 4.1667 11.2605 5.1218Q12.6262 6.0505 13.7583 8Q12.9519 9.3886 12.0271 10.2593L12.7343 10.9665ZM9.8075 11.5752L10.592 12.3597Q9.4019 12.8333 8 12.8333Q5.8363 12.8333 4.1772 11.7051Q2.5313 10.5859 1.2296 8.2428A0.5001 0.5001 0 0 1 1.2296 7.7572Q2.1598 6.0828 3.2657 5.0335L3.9729 5.7407Q3.0481 6.6114 2.2417 8Q3.3738 9.9495 4.7395 10.8782Q6.1441 11.8333 8 11.8333Q8.9647 11.8333 9.8075 11.5752ZM10.415 8.6473A2.5004 2.5004 0 0 0 7.3527 5.585L8.2973 6.5295A1.5012 1.5012 0 0 1 9.4705 7.7027L10.415 8.6473ZM7.7027 9.4705L8.6473 10.415A2.5004 2.5004 0 0 1 5.585 7.3527L6.5295 8.2973A1.5012 1.5012 0 0 0 7.7027 9.4705Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.3333 2.3333L13.6667 13.6667"/></svg>
+    </button>
+    </div>
+    <p class="field-caps" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.1414 2.6414L13.4025 7.9025A0.35 0.35 0 0 1 13.155 8.5L10.85 8.5A0.35 0.35 0 0 0 10.5 8.85L10.5 13A0.5 0.5 0 0 1 10 13.5L6 13.5A0.5 0.5 0 0 1 5.5 13L5.5 8.85A0.35 0.35 0 0 0 5.15 8.5L2.845 8.5A0.35 0.35 0 0 1 2.5975 7.9025L7.8586 2.6414A0.2 0.2 0 0 1 8.1414 2.6414Z"/></svg> Caps Lock is on.</p>
+    <div class="flex flex-col gap(6) text-xs font-regular">
+      <div class="flex items-baseline justify-between gap-sm">
+        <span class="fg-text-muted" id="password-new-strength">Strength</span>
+        <span class="fg-text-strong" id="password-new-word"></span>
+      </div>
+      <meter class="meter meter-segmented" id="password-new-meter" min="0" max="4" low="2" high="3" optimum="4" value="0" aria-labelledby="password-new-strength" aria-valuetext="Nothing typed">0 of 4</meter>
+    </div>
+    <div class="text-xs font-regular fg-text-muted" id="password-new-rules">
+      <ul class="bullets bullets-check" style="--bullets-gap: .25rem; --bullets-off-ink: currentColor; --bullets-mark-fill: var(--color-success)">
+        <li class="bullets-item bullets-off" id="password-new-length"><span class="sr-only">Not met: </span>At least 12 characters</li>
+        <li class="bullets-item bullets-off" id="password-new-own"><span class="sr-only">Not met: </span>Without your name or your email address</li>
+      </ul>
+    </div>
+    <p class="sr-only" role="status" id="password-new-status"></p>
+  </div>
+</form>
+<script>
+(function () {
+  var field = document.getElementById('password-new')
+  var meter = document.getElementById('password-new-meter')
+  var word = document.getElementById('password-new-word')
+  var status = document.getElementById('password-new-status')
+  var words = ['', 'Weak', 'Fair', 'Good', 'Strong']
+  var rules = [
+    { item: document.getElementById('password-new-length'), met: function (value) { return Array.from(value).length >= 12 } },
+    { item: document.getElementById('password-new-own'), met: function (value) { return value !== '' && !/yiching|atlaslabs/i.test(value) } }
+  ]
+  var timer = 0
+
+  // Length alone: a password a rule refuses is weak, and 12, 16 and 20 characters are a step each.
+  function strength(value, allowed) {
+    var length = Array.from(value).length
+    if (!length) return 0
+    if (!allowed) return 1
+    return 2 + (length >= 16 ? 1 : 0) + (length >= 20 ? 1 : 0)
+  }
+
+  function read() {
+    var value = field.value
+    var met = rules.filter(function (rule) {
+      var ok = rule.met(value)
+      rule.item.classList.toggle('bullets-off', !ok)
+      rule.item.firstElementChild.textContent = ok ? 'Met: ' : 'Not met: '
+      return ok
+    }).length
+    var level = strength(value, met === rules.length)
+    meter.value = level
+    meter.setAttribute('aria-valuetext', words[level] || 'Nothing typed')
+    word.textContent = words[level]
+    field.setCustomValidity(met === rules.length || !value ? '' : 'Meet both rules under the field.')
+    clearTimeout(timer)
+    timer = setTimeout(function () {
+      status.textContent = value ? met + ' of ' + rules.length + ' rules met. Strength: ' + words[level].toLowerCase() + '.' : ''
+    }, 1000)
+  }
+
+  field.addEventListener('input', read)
+  document.getElementById('password-new-form').addEventListener('submit', function (event) { event.preventDefault() })
+  read()
+})()
+</script>`} caption="短いパスワード、長いパスワード、yichingを含むパスワードの順に入力します。" />
+
+ここでの採点は数行の簡易なもので、そのことを隠していません。長さだけを見て、12文字で「Fair」、16文字で「Good」、20文字で「Strong」とし、条件が拒否するものはすべて「Weak」とします。パスワードを推測されにくくするのは長さなので、大文字や記号は求めません。各部分の動きを示すには十分ですが、パスワードを評価できるものではありません。実際の製品では、サーバーが適用する条件を1か所に書いてサーバーとページの両方に送って表示し、強度はサーバー自身のポリシーか、zxcvbnのような検証済みの推定ツールから得ます。漏えいしたパスワードのように、サーバーでしか確認できない条件は、フィールドの[エラー](#hint-and-error)として返します。
+
+パスワードを2回入力させないでください。2つ目のフィールドは、誰にも読めないフィールドでの入力ミスを見つけるためのものでした。表示ボタンがあれば利用者は内容を読めますし、パスワードマネージャーは両方のフィールドに同じ値を入力します。もう一度入力するフィールドは、途中であきらめる原因を1つ増やすだけです。
+
+## 電話番号 \{#phone-number\}
+
+複数の国に対応する電話番号は、1行に2つの答えを持ちます。リストから選ぶ国の国番号と、入力する国内番号です。[入力グループ](#input-group)で両方をまとめます。グループの先頭に[セレクト](/components/select)を置くと、グループはそれをフィールドとつなぎます。セレクトは自身のくぼみをなくし、くぼみの角の形のままくぼみの端まで広がり、細い線で番号と区切られます。2つは別々のコントロールのままです。番号のフォーカスは、ほかのフィールドと同じくグループのフォーカスになります。セレクトはくぼみの中の自分の部分に専用のリングを持ち、どちらのエラーもグループの縁に表示されます。
+
+<ComponentPreview name="phone" height={408} title="電話番号" background="plain" bodyClass="content-start p-lg" html={`<form class="flex flex-col gap-md max-w(360) mx-auto" id="phone-form">
+  <div class="field">
+    <label for="phone-national" id="phone-label">Phone number</label>
+    <div class="input-group" role="group" aria-labelledby="phone-label" dir="ltr">
+      <select class="select" id="phone-country" name="phone-country" autocomplete="tel-country-code" aria-label="Country calling code">
+        <button type="button"><selectedcontent></selectedcontent></button>
+        <option class="select-option" value="+49" data-example="01512 3456789" data-trunk="0" data-min="7" data-max="11"><span class="select-detail">Germany</span> +49</option>
+        <option class="select-option" value="+81" data-example="090 1234 5678" data-trunk="0" data-min="9" data-max="10"><span class="select-detail">Japan</span> +81</option>
+        <option class="select-option" value="+65" data-example="8123 4567" data-min="8" data-max="8"><span class="select-detail">Singapore</span> +65</option>
+        <option class="select-option" value="+886" data-example="0912 345 678" data-trunk="0" data-min="8" data-max="9" selected><span class="select-detail">Taiwan</span> +886</option>
+        <option class="select-option" value="+44" data-example="07400 123456" data-trunk="0" data-min="9" data-max="10"><span class="select-detail">United Kingdom</span> +44</option>
+        <option class="select-option" value="+1" data-example="(415) 555 0132" data-min="10" data-max="10"><span class="select-detail">United States</span> +1</option>
+      </select>
+      <input class="input-group-field" id="phone-national" name="phone-national" type="tel" inputmode="tel" autocomplete="tel-national" required aria-describedby="phone-hint phone-error">
+      <input type="hidden" name="phone" id="phone-whole">
+    </div>
+    <span class="field-hint" id="phone-hint">For example 0912 345 678.</span>
+    <span class="field-error" id="phone-error">Enter a phone number.</span>
+  </div>
+  <button class="btn btn-primary self-start">Send a code</button>
+  <output class="text-xs fg-text-muted" id="phone-sent" for="phone-country phone-national"></output>
+</form>
+<script>
+(function () {
+  var form = document.getElementById('phone-form')
+  var country = document.getElementById('phone-country')
+  var field = document.getElementById('phone-national')
+  var whole = document.getElementById('phone-whole')
+  var hint = document.getElementById('phone-hint')
+  var error = document.getElementById('phone-error')
+  var sent = document.getElementById('phone-sent')
+
+  function check() {
+    var option = country.options[country.selectedIndex]
+    var name = option.textContent.replace(option.value, '').trim()
+    var example = option.getAttribute('data-example')
+    var typed = field.value.trim()
+    // Spaces, dashes, dots and brackets are how people write a number. They are dropped, not refused.
+    var digits = typed.replace(/[ ().-]/g, '')
+    var message = ''
+    // A number pasted whole, with this country's code, loses the code; with another's it is not guessed at.
+    if (digits.indexOf(option.value) === 0) digits = digits.slice(option.value.length)
+    if (!typed) message = 'Enter a phone number.'
+    else if (digits.charAt(0) === '+') message = 'That number has another calling code. Choose its country, or leave the code out.'
+    else if (/[^0-9]/.test(digits)) message = 'Use digits only. Spaces and dashes are fine.'
+    else {
+      // The zero a country dials before a national number is not part of the number abroad.
+      if (option.getAttribute('data-trunk') === '0') digits = digits.replace(/^0/, '')
+      if (digits.length < Number(option.getAttribute('data-min'))) message = 'That is too short for ' + name + '. A number there looks like ' + example + '.'
+      else if (digits.length > Number(option.getAttribute('data-max'))) message = 'That is too long for ' + name + '. A number there looks like ' + example + '.'
+    }
+    hint.textContent = 'For example ' + example + '.'
+    error.textContent = message
+    field.setCustomValidity(message)
+    whole.value = message ? '' : option.value + digits
+    sent.textContent = ''
+  }
+
+  field.addEventListener('input', check)
+  country.addEventListener('change', check)
+  form.addEventListener('submit', function (event) {
+    event.preventDefault()
+    sent.textContent = 'The server receives ' + whole.value + '.'
+  })
+  check()
+})()
+</script>`} caption="国を選び、その国での書き方で番号を入力して送信します。" />
+
+- **閉じたセレクトは短い表示にします。** 選択肢は「Taiwan +886」と表示します。名前を先にすると、文字を入力して国を探せます。国旗は付けません。国旗は国そのものではなく、Windowsでは描画されないためです。名前はセレクトの[`select-detail`](/components/select#short-form)で、カスタマイズ可能なセレクトの`<selectedcontent>`はこれを含めません。そのため、閉じたセレクトには`+886`が表示され、幅もそれに合います。リストでは、名前は選択肢のインク色、国番号は控えめなインク色になります。ブラウザーがプラットフォームのリストを使う場合、閉じたセレクトには選択肢全体が表示され、幅は最も長い選択肢に合わせて、グループの半分までになります。
+- **各コントロールに独自の名前があります。** ラベルが名前を付けるグループの中で、`aria-labelledby`を持つ`role="group"`、セレクトの「Country calling code」、番号を指すラベルの`for`がそれぞれに名前を付けます。`autocomplete="tel-country-code"`と`tel-national`で、ブラウザーが各部分を自動入力できます。
+- **番号は`inputmode="tel"`付きの`type="tel"`です。** スマートフォンのダイヤルパッドが表示され、どの入力も拒否しません。検証はページが行います。スペース、ダッシュ、かっこ、国内番号の前にダイヤルするゼロを受け付け、何が問題かを`field-error`のエラーで伝えます。国に合わせて変わるヒントの例が、最初の数字で消えてしまうプレースホルダーの代わりになります。
+- **サーバーが受け取る値は1つです。** スクリプトが番号全体の`+886912345678`を隠しフィールドに書き込みます。スクリプトがない場合、2つの部分はそれぞれの名前で送信されます。
+- **グループは`dir="ltr"`です。** 電話番号は、どの文字体系でも国番号を先にして左から右に書きます。指定しないと、右から左に書くページでは国番号が番号の後ろに来て、`+886`が`886+`と描画されます。
+
+入力中の整形は行いません。キャレットの移動に合わせて数字を区切るのは、libphonenumberのように各国の番号計画を知っているライブラリーの仕事で、桁数を数える以上の検証も同様です。セレクトの値を国としてライブラリーに渡し、返された結果を同じフィールドに表示して、E.164形式の結果を同じ隠しフィールドに書き込みます。
+
+対象が1つの市場だけなら、セレクトは省きます。ヒントに書式を示した1つの`<input type="tel" autocomplete="tel">`のほうが読む量が少なく、ブラウザーから1回で自動入力できます。
+
 ## ファイル \{#file\}
 
 `<input type="file">`では、ブラウザーのボタンが、セグメントコントロールの選択肢のように、入力枠の底から少し浮き上がった小さなボタンになります。
@@ -177,7 +428,7 @@ document.getElementById('search-clear').addEventListener('click', () => {
 
 ## 日付・時刻・数値・色 \{#date-time-and-color\}
 
-`.input`は、ブラウザー標準の日付、時刻、数値、色のフィールドを共通の入力枠で表示します。ピッカーには、ユーザーが端末で使い慣れたプラットフォーム標準のものを使います。色フィールドは正方形になり、色見本は枠の端から4px内側に収まり、枠と同心になるように角が丸まります。
+`.input`は、ブラウザー標準の日付、時刻、数値、色のフィールドを共通の入力枠で表示します。ピッカーには、利用者が端末で使い慣れたプラットフォーム標準のものを使います。色フィールドは正方形になり、色見本は枠の端から4px内側に収まり、枠と同心になるように角が丸まります。
 
 ブラウザーがフィールド内に表示する小さなマークは、アイコンと同じ線の太さと色で描画します。カレンダーや時計はピッカーを開き、上下の山形アイコンは上で数値を増やし、下で減らします。ChromiumとSafariではこれらの部品をスタイル指定できます。Firefoxでは標準の表示が使われます。頻繁に増減する数値には、[ステッパー](/components/stepper)を使います。
 
@@ -200,7 +451,7 @@ document.getElementById('search-clear').addEventListener('click', () => {
 
 ## フィールドセット \{#fieldset\}
 
-`<fieldset>`に`fieldset`を指定すると、ブラウザー既定の溝状の枠線を省き、関連するコントロールを共通の見出しでまとめられます。`fieldset-legend`を使うと、`<legend>`がフィールドラベルと同じ見た目になります。[チェックボックス](/components/checkbox)、[ラジオボタン](/components/radio)、[選択肢](/components/choice)を囲み、グループに名前を付けるために使います。
+`<fieldset>`に`fieldset`を指定すると、ブラウザー既定の溝状の枠線を省き、関連するコントロールを共通の見出しでまとめられます。`fieldset-legend`を使うと、`<legend>`がフィールドラベルと同じ見た目になります。[チェックボックス](/components/checkbox)、[ラジオボタン](/components/radio)、[選択肢](/components/choice)を囲み、グループに名前を付けるために使います。1つの質問にまとめて答えるフィールドも囲み、その場合は[グループ全体のメッセージ](#group-message)を付けます。
 
 <ComponentPreview name="fieldset" height={168} title="フィールドセット" background="plain" bodyClass="p-lg" html={`<fieldset class="fieldset">
   <legend class="fieldset-legend">Notify me about</legend>
@@ -268,9 +519,24 @@ Done in 48 seconds</textarea>
   <span class="field-hint" id="custom-domain-reason">Custom domains come with the Team plan.</span>
 </div>`} />
 
+## キーボード操作 \{#keyboard\}
+
+フィールドのキー操作は、ブラウザーが提供するものです。表には、このページでフィールドに追加する唯一のコントロールである、[パスワードを表示する](#password)ボタンのキー操作を示します。
+
+<ContractTable name="input" show="keyboard" />
+
+## アクセシビリティ \{#accessibility\}
+
+- **すべてのフィールドに名前があります。** フィールドを囲むか`for`で指す`field`のラベル、またはグループにラベルを置く余地がない場合は`aria-label`です。`npx master-ui check`は、名前のない`input`や`input-group-field`を報告します。プレースホルダーは名前ではありません。最初の1文字で消えてしまいます。
+- **説明は名前ではなく、説明として読まれます。** ヒントとエラーは`aria-describedby`でフィールドに関連付けるため、名前の後に読み上げられます。説明を持つ`field`を`<label for>`を囲む`div`にするのはそのためです。ヒントを含むラベルは、ヒントを名前の一部として読み上げてしまいます。
+- **エラーは非表示の間も読み上げられます。** `aria-describedby`で参照した`field-error`は、表示される前からフィールドと一緒に読み上げられます。エラーの前でも後でも正しい指示として書くか、[グループ全体のメッセージ](#group-message)のように、状態と一緒にだけ書き込みます。危険を示す輪郭はまったく読み上げられません。値が拒否されたことは、エラーの文言と`aria-invalid="true"`が伝えます。
+- **無効なフィールドは<kbd>Tab</kbd>で飛ばされます。** ラベルも一緒に控えめになり、`field-hint`は自身のインク色を保つため、利用できない理由は[無効](#disabled)の例のように、読める場所に残ります。固定されていても移動やコピーができるべき値は、[読み取り専用](#read-only)にします。
+- **タッチ操作。** [サイズ](#sizes)で説明したとおり、フィールドはタッチスクリーンでも高さを保ちます。`field-help`の操作領域は44pxまで広がりますが、下にあるコントロールの方向だけは隙間の半分で止まるため、フィールドの上端をタップするとフィールドにフォーカスが移ります。
+- **強制カラーモード。** くぼみとその影がなくなるため、フィールドやグループは`FieldText`のアウトラインになります。フォーカスは、システムのハイライト色の2pxのアウトラインです。危険を意味するシステムカラーはないため、エラー状態は2pxの破線のアウトラインで示し、フォーカスのあるエラー状態のフィールドは破線をハイライト色で保ちます。無効状態では、アウトラインとラベルがシステムのグレーになります。
+
 ## React、Svelte、Vue \{#frameworks\}
 
-`field`コンポーネントは、ラベル、コントロール、ヒント、エラーをそれぞれのIDで関連付けます。コントロールにはページ側のマークアップを使います。このページのほかの実装も、すべてマークアップだけで行えます。`npx master-ui add field`でコンポーネントをプロジェクトにコピーできます。構成と使い方は[React、Svelte、Vue](/guide/frameworks)を参照してください。
+`field`コンポーネントは、ラベル、コントロール、ヒント、エラーをそれぞれのIDで関連付けます。コントロールにはページ側のマークアップを使います。`password`コンポーネントは[パスワードフィールド](#password)を描画します。グループ、フィールド、表示ボタンをIDで関連付け、マウントされている間はビヘイビアを適用します。`revealLabel`を渡してください。それ以外のpropsはすべてフィールドに渡されます。このページのそれ以外の部分は、すべてマークアップです。`npx master-ui add field`と`npx master-ui add password`でプロジェクトにコピーできます。構成と使い方は[React、Svelte、Vue](/guide/frameworks)を参照してください。
 
 <FrameworkSource name="input" />
 
@@ -281,6 +547,10 @@ Done in 48 seconds</textarea>
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="input" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['form', 'select', 'combobox', 'tags', 'stepper']} />
 
 ## ソース \{#source\}
 

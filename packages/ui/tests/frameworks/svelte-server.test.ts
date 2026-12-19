@@ -32,6 +32,7 @@ const others: Record<string, Record<string, unknown>> = {
   'listbox': { options: [{ value: 'hnd', label: 'Tokyo' }], value: 'hnd', 'aria-label': 'Region' },
   'log': { rows: ['Cloning master-co/ui'], latestLabel: 'Jump to latest', 'aria-label': 'Build log' },
   'menu': { items: [{ label: 'Rename' }, { separator: true }, { label: 'Settings', href: '#settings' }], 'aria-label': 'Project' },
+  'password': { revealLabel: 'Show password', 'aria-label': 'Password' },
   'player': { src: '/demo/recording.m4a', label: 'A short recording', time: 65 },
   'popover': {},
   'schedule': { events: [{ id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' }], today: '2026-11-13', locale: 'en-US', weekStart: 1 },

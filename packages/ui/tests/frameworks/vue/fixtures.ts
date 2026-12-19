@@ -13,6 +13,7 @@ import Gradient from '../../../frameworks/vue/Gradient.vue'
 import Otp from '../../../frameworks/vue/Otp.vue'
 import Schedule from '../../../frameworks/vue/Schedule.vue'
 import Signature from '../../../frameworks/vue/Signature.vue'
+import Password from '../../../frameworks/vue/Password.vue'
 import Player from '../../../frameworks/vue/Player.vue'
 import Stepper from '../../../frameworks/vue/Stepper.vue'
 import Tabs from '../../../frameworks/vue/Tabs.vue'
@@ -71,6 +72,7 @@ export const fixtures: Record<string, Component> = {
   'otp': Otp,
   'schedule': Schedule,
   'panel': PanelExample,
+  'password': Password,
   'player': Player,
   'popover': PopoverExample,
   'signature': Signature,

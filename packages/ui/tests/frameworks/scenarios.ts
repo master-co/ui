@@ -1166,6 +1166,56 @@ export const scenarios: Record<string, Scenario> = {
     assert.equal(page.all('.panel').length, 0)
   },
 
+  async password(driver, page) {
+    const small = driver.framework === 'react' ? { className: 'input-group-sm' } : { class: 'input-group-sm' }
+    const mounted = await driver.mount('password', { revealLabel: 'Show password', name: 'password', required: true, 'aria-label': 'Password', ...small })
+    conforms(page)
+    const group = page.one<HTMLElement>('.input-group')
+    const field = page.one<HTMLInputElement>('.input-group-field')
+    const button = page.one<HTMLButtonElement>('.input-group-reveal')
+    assert.equal(group.getAttribute('class'), 'input-group input-group-sm', 'the class goes to the group')
+    assert.equal(field.type, 'password')
+    assert.equal(field.name, 'password', 'the attributes go to the field')
+    assert.equal(field.getAttribute('aria-label'), 'Password')
+    assert.equal(field.getAttribute('spellcheck'), 'false')
+    assert.ok(field.id, 'the framework gave the field an id')
+    assert.equal(button.getAttribute('aria-controls'), field.id, 'and the button names it')
+    assert.equal(button.getAttribute('aria-label'), 'Show password')
+    assert.equal(button.getAttribute('aria-pressed'), 'false')
+    assert.equal(page.all('.input-group-reveal .input-group-reveal-off, .input-group-reveal .input-group-reveal-on').length, 2, 'the button holds both faces')
+
+    await driver.act(() => {
+      field.value = 'quiet harbor 1987'
+      field.dispatchEvent(new page.window.Event('input', { bubbles: true }))
+    })
+    await driver.act(() => page.click(button))
+    assert.equal(field.type, 'text', 'a press shows the password')
+    assert.equal(button.getAttribute('aria-pressed'), 'true')
+    assert.equal(field.value, 'quiet harbor 1987', 'and what was typed is still there')
+
+    // A prop given after mounting: the framework writes it and leaves the type and the state the behavior set.
+    await driver.act(() => mounted.set({ disabled: true }))
+    assert.equal(field.disabled, true)
+    assert.equal(button.disabled, true, 'disabled reaches the button too')
+    assert.equal(field.type, 'text', 'a render does not hide what the reader chose to see')
+    assert.equal(button.getAttribute('aria-pressed'), 'true')
+    await driver.act(() => mounted.set({ disabled: false }))
+    await driver.act(() => page.click(button))
+    assert.equal(field.type, 'password', 'the button still answers after a render')
+    assert.equal(button.getAttribute('aria-pressed'), 'false')
+    assert.equal(field.value, 'quiet harbor 1987')
+    conforms(page)
+    await driver.act(() => mounted.unmount())
+    assert.equal(page.all('.input-group').length, 0)
+
+    const named = await driver.mount('password', { revealLabel: 'Show password', id: 'current-password', 'aria-label': 'Password' })
+    assert.equal(page.one('.input-group-field').id, 'current-password', 'an id of the page\'s own is kept, for its label')
+    assert.equal(page.one('.input-group-reveal').getAttribute('aria-controls'), 'current-password')
+    assert.equal(page.one('.input-group').getAttribute('class'), 'input-group')
+    conforms(page)
+    await driver.act(() => named.unmount())
+  },
+
   async player(driver, page) {
     // An owner that keeps the time and whether it plays, as an application does.
     const times: number[] = []

@@ -22,6 +22,7 @@ import { Gradient } from '../../../frameworks/react/gradient.tsx'
 import { Otp } from '../../../frameworks/react/otp.tsx'
 import { Schedule } from '../../../frameworks/react/schedule.tsx'
 import { Panel, type PanelProps } from '../../../frameworks/react/panel.tsx'
+import { Password } from '../../../frameworks/react/password.tsx'
 import { Player } from '../../../frameworks/react/player.tsx'
 import { Popover, type PopoverProps } from '../../../frameworks/react/popover.tsx'
 import { Signature } from '../../../frameworks/react/signature.tsx'
@@ -288,6 +289,7 @@ export const fixtures = {
   'otp': Otp,
   'schedule': Schedule,
   'panel': PanelExample,
+  'password': Password,
   'player': Player,
   'popover': PopoverExample,
   'signature': Signature,
