@@ -234,7 +234,9 @@ export async function verifyComponentGeometry(browser: Browser, { theme, scheme,
       // Firefox reads the two rows' heights a float's noise apart, 45.29999 and 45.30000.
       assert.ok(Math.abs(into.height - plain.height) < .01, `${name}: the ring around a row that takes a drop takes no room: ${into.height}, ${plain.height}`)
       assert.equal(into.style, 'solid', `${name}: and it is an outline, inside the row`)
-      assert.ok(into.width >= 1 && into.offset === -into.width, `${name}: ${JSON.stringify(into)}`)
+      // Firefox draws an outline in whole device pixels and keeps its offset: one pixel to the pixel, the 1.5px ring
+      // is 1px, half a pixel in from the edge. It stands inside the row, within a device pixel of its edge.
+      assert.ok(into.width >= 1 && into.offset <= -into.width && into.offset > -into.width - 1, `${name}: ${JSON.stringify(into)}`)
       assert.deepEqual([chosen.style, chosen.width, chosen.color], [into.style, into.width, into.color], `${name}: a selected row is ringed the same`)
       assert.ok(marker, `${name}: the ring's ink is the table's to set`)
       if (forcedColors) assert.equal(into.width, 2, `${name}: forced colors draw it two pixels wide`)
