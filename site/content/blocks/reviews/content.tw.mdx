@@ -1,0 +1,113 @@
+---
+title: "商品評價"
+description: "買家對商品的評價：平均分數、評分分布，以及可以排序、篩選和新增的評價。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+商品評價區塊呈現買家對某項商品的評價：平均分數、評分的分布，以及評價本身，並提供排序、篩選和撰寫評價的方式。讀者會用它快速找出負面評價，因此兩星評價和賣家的回覆，要和讚美一樣容易找到。
+
+<PagePreview name="default" title="商品評價" example="reviews" caption="按下某個評分，只看該評分的評價；變更排序、開啟第二頁，然後撰寫一則評價。不會送出任何東西：你寫的評價會顯示給你看，清單則維持原樣。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **平均分數首先是一個數字。** [統計數值](/components/stat)以文字寫出「4.3 out of 5」（4.3 分，滿分 5 分），評價數旁的星星則是以同一個數字繪製的[星等評分](/components/rating#read-only)。七則評價的平均是 4.29，所以兩者都寫 4.3。
+- **分布是逐列顯示的[占比分布](/components/breakdown#rows)**：一條長條依各評分所占的比例切分，下方是五個評分及其數量的清單。同一個總數的五個部分，正是占比分布的用途。[量表](/components/meter)是一個範圍中的一個數量，堆疊五個量表，每一個都得說明同一個總數；[圖表](/components/chart)回答的是哪一條長條最長，而且需要腳本才能說出來。
+- **有評價的評分是一個按鈕**，帶有 `aria-pressed`，這是占比分布本身[選擇一個部分](/components/breakdown#choose)的方式。沒有評價的評分是 `breakdown-none`：它保留自己的列和零，不繪製區段，也沒有可以按的東西。
+- **套用的篩選會以文字說明兩次**：清單上方的那一行計算顯示了多少則（「4 of 7 reviews」），一個[膠囊標籤](/components/chip)則寫出該評分，並可以把篩選移除。
+- **清單是一個[討論串](/components/thread)**，因為評價是一個人寫的東西，附有頭像、名稱和日期，賣家的回覆則沿著討論串的線條接在後面。每則評價都是以其標題命名的 `<article>`。
+- **先星星，再標題。** 評價本身的評分位於標題之前，讓目光可以沿著星星往下掃，找到想看的評價。區塊寬度達 36rem 時兩者並排，以下則星星在上、標題在下。
+- **「Verified purchase」（已驗證購買）是附有文字的[徽章](/components/badge)。** 只有標記的話，就是一個沒人看得懂的聲明。沒有這個徽章的評價，不帶任何徽章，也不需要任何解釋。
+- **很長的評價是三行的[展開文字](/components/expand)**。它的完整文字都在頁面中，因此頁內搜尋會將它展開。
+- **「Helpful」（有幫助）是一個[投票](/components/vote)**：兩個單選按鈕，以及兩者之間的數字，也就是贊成票減去反對票。它在沒有腳本的表單中也能運作。
+- **每頁四則評價**，並在[分頁導覽](/components/pagination)旁以文字寫出範圍（「1–4 of 7」）。
+- **撰寫評價是一個[對話框](/components/dialog)**，有三個欄位：以[單選按鈕](/components/rating)呈現的評分、標題和內容。它說明評價會以誰的名義發表，送出之後，也說明何時會顯示。
+- **區塊寬度達 56rem 時分成兩欄。** `grid-cols(3)@container(--4xl)` 讓摘要占三分之一，清單占三分之二；在這個寬度以下，摘要排在前面。
+
+## 哪些功能需要腳本 \{#script\}
+
+沒有腳本時，區塊就已經完整：數字、分布、每一則評價、投票和對話框，對話框由 `commandfor` 開啟和關閉。樣式表依 `:user-invalid` 把欄位畫成無效狀態，因此在讀者嘗試送出之前，什麼都不會變紅。
+
+`main.js` 負責原本由伺服器做的事。它從 `data-rating`、`data-date` 和 `data-helpful` 讀取每則評價的評分、日期和投票數，依[下拉選單](/components/select)指定的順序排列清單，隱藏被按下的評分所排除的評價，並一次顯示四則。它切換 `aria-pressed`、填入膠囊標籤，並重寫那兩行計數。換頁之後，焦點會移到清單。它也掛上[投票](/components/vote#taking-back)行為，讓第二次按下能撤回投票。
+
+在對話框中，欄位的錯誤顯示期間，它會把錯誤加入 `aria-describedby`。送出有效的表單時，它會在表單的位置顯示寫好的內容，並把焦點移到表示感謝的標題。它不會送出任何東西，也不會把評價加進清單或平均分數：評價在發表前要先經過審閱，如果區塊立刻把它算進去，就會顯示一個商店從未有過的數字。
+
+背後有伺服器時，請在伺服器上篩選。把占比分布放在 `<form method="get">` 中，讓每個標籤都成為帶有 `name="rating"` 和對應值的送出按鈕：頁面回來時，那個按鈕會是 `aria-pressed="true"`，膠囊標籤是連往不含篩選條件之頁面的連結，每個頁碼也都是連結。
+
+## 只有摘要 \{#summary\}
+
+清單很長時，分布以比例呈現會更清楚。有 1,284 則評價時，「1%」比「13」更有意義，平均分數則放在旁邊。這是評價頁面頂端所用的形式，該頁的清單在別處篩選：標籤是純文字。
+
+<PagePreview name="summary" title="只有摘要" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={488} phoneHeight={616} html={`<section class="container-inline px-lg py-4xl" aria-labelledby="reviews-summary-title">
+  <div class="flex flex-col gap-xl max-w(760) mx-auto">
+    <header class="flex flex-wrap items-end justify-between gap-md">
+      <div class="flex flex-col gap-xs">
+        <p class="eyebrow">Oak dining table</p>
+        <h2 class="heading heading-2xl" id="reviews-summary-title">Reviews</h2>
+      </div>
+      <a class="btn" href="#reviews-summary-title">Write a review</a>
+    </header>
+    <div class="grid gap-xl items-start grid-cols(2)@container(--2xl)">
+      <div class="stat" style="--stat-size: 3rem">
+        <span class="stat-label">Average rating</span>
+        <span class="stat-row"><span class="stat-value">4.6<span class="stat-unit">out of 5</span></span></span>
+        <span class="stat-description flex items-center gap-xs">
+          <span class="rating rating-sm rating-display" role="img" aria-label="Rated 4.6 out of 5" style="--rating-value: 4.6"></span>
+          from 1,284 reviews
+        </span>
+      </div>
+      <ul class="breakdown breakdown-rows" aria-label="Share of reviews by rating">
+        <li class="breakdown-item" style="--value: 924"><span class="breakdown-label">5 stars <span class="breakdown-value">72%</span></span></li>
+        <li class="breakdown-item" style="--value: 257"><span class="breakdown-label">4 stars <span class="breakdown-value">20%</span></span></li>
+        <li class="breakdown-item" style="--value: 64"><span class="breakdown-label">3 stars <span class="breakdown-value">5%</span></span></li>
+        <li class="breakdown-item" style="--value: 13"><span class="breakdown-label">2 stars <span class="breakdown-value">1%</span></span></li>
+        <li class="breakdown-item" style="--value: 26"><span class="breakdown-label">1 star <span class="breakdown-value">2%</span></span></li>
+      </ul>
+    </div>
+  </div>
+</section>`} />
+
+請把比例四捨五入到總和為 100，平均分數則依星星的繪製方式四捨五入：4.59 在兩處都是「4.6」。[占比分布](/components/breakdown)會為小到看不見的比例保留 2px 的刻度，因此占 1% 的兩星評價仍會出現在長條上。
+
+## 還沒有評價 \{#empty\}
+
+沒有評價的商品，不顯示平均分數，也不顯示星星。五顆空星讀起來就是零分。請說明商品自開賣以來還沒有任何評價，並提供唯一要做的那件事。它是放在[凹槽](/components/surface#well)中的[空狀態](/components/empty)，位於評價將來所在的同一個標題之下。
+
+<PagePreview name="empty" title="還沒有評價" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={632} phoneHeight={648} html={`<section class="container-inline px-lg py-4xl" aria-labelledby="reviews-empty-title">
+  <div class="flex flex-col gap-xl max-w(760) mx-auto">
+    <header class="flex flex-col gap-xs">
+      <p class="eyebrow">Ceramic napkin rings</p>
+      <h2 class="heading heading-2xl" id="reviews-empty-title">Reviews</h2>
+    </header>
+    <div class="well p-xl">
+      <div class="empty">
+        <div class="icon-frame icon-frame-raised empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.25 3.5L15.75 3.5A1.25 1.25 0 0 1 17 4.75L17 12.25A1.25 1.25 0 0 1 15.75 13.5L9.3379 13.5A1.25 1.25 0 0 0 8.7081 13.6703L4.8798 15.9034A1.25 1.25 0 0 1 3 14.8237L3 4.75A1.25 1.25 0 0 1 4.25 3.5Z"/><path d="M7.7083 8.3333L12.2917 8.3333"/><path d="M10 6.0417L10 10.625"/></svg></div>
+        <h3 class="empty-title">No reviews yet</h3>
+        <p class="empty-description">These went on sale on <time datetime="2026-12-09">9 Dec 2026</time>. If you have a set at home, yours would be the first review.</p>
+        <div class="empty-actions">
+          <a class="btn btn-sm btn-primary" href="#reviews-empty-title">Write a review</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>`} />
+
+## 無障礙 \{#accessibility\}
+
+- 分數絕不只靠星星表達。平均分數是文字「4.3 out of 5」；每則評價的星星是一張名為「Rated 4 out of 5」的圖片，而不是五張圖片；表單中的星星，則是名為「1 star」到「5 stars」的五個單選按鈕，放在名為「Your rating」的群組中。
+- 分布是一個清單。每個項目讀作它的評分和數量，例如「5 stars 4 reviews」，可以篩選的評分也會說明它是否被按下。長條由樣式表繪製，不會增加清單沒說的內容。
+- 計算評價數的那一行帶有 `role="status"`，因此按下評分時，會以「4 of 7 reviews」回應。膠囊標籤的按鈕命名為「Remove the filter: 5 stars」，它消失時，焦點會回到原本被按下的評分。
+- 在第一頁和最後一頁，箭頭是 `aria-disabled`，而不是 `disabled`：它留在焦點所在的位置，並表明它不通往任何地方。
+- 清單是以區塊標題命名的 `<ol>`，每則評價都是以自己的標題命名的 `<article>`，因此螢幕閱讀器可以一則一則移動。賣家的回覆是放在所回覆評價內的清單。
+- 每個投票都是名為「Helpful?」的群組，其中的單選按鈕分別命名為「Yes, helpful」和「No, not helpful」；兩者之間的數字是 `<output>`。
+- 對話框以其標題命名。送出失敗時，保留瀏覽器的預設行為：焦點移到第一個有錯的欄位，每則錯誤訊息都說明該怎麼做。感謝標題取代表單時，會取得焦點。
+- 日期是 `<time>` 元素，以日、月、年的順序寫出。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['rating', 'breakdown', 'stat', 'thread', 'badge', 'expand', 'vote', 'chip', 'select', 'pagination', 'dialog', 'input', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['testimonials', 'product-list', 'faq']} />

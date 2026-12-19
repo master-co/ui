@@ -1,0 +1,108 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A reviews block is what buyers say about one product: the average, how the ratings are spread, and the reviews themselves with a way to sort them, narrow them and add one. A reader uses it to find the bad news fast, so the two-star review and what the seller answered are as easy to reach as the praise.
+
+<PagePreview name="default" title="Reviews" example="reviews" caption="Press a rating to see only its reviews, change the order, open a second page, then write a review. Nothing is sent: the review you write is shown back to you and the list stays as it is." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **The average is a figure first.** A [stat](/components/stat) says "4.3 out of 5" in text, and the stars beside the count are a [rating](/components/rating#read-only) drawn from the same number. Seven reviews average 4.29, so both say 4.3.
+- **The spread is a [breakdown](/components/breakdown#rows)** in rows: one bar cut into the share each rating holds, and under it a list of the five ratings with their counts. Five parts of one total is what a breakdown is for. A [meter](/components/meter) is one amount in a range, and five of them stacked would each need the same total explained; a [chart](/components/chart) answers which bar is longest, and needs a script to say so.
+- **A rating that has reviews is a button** with `aria-pressed`, the breakdown's own way to [choose a part](/components/breakdown#choose). A rating with none is `breakdown-none`: it keeps its row and its zero, draws no segment and offers nothing to press.
+- **What is applied is said twice**, in words: the line above the list counts what is shown ("4 of 7 reviews"), and a [chip](/components/chip) names the rating and takes it off again.
+- **The list is a [thread](/components/thread)**, since a review is something a person wrote, with a portrait, a name and a date, and the seller's answer joins it by the thread's line. Each review is an `<article>` named by its title.
+- **Stars, then the title.** A review's own rating stands before its title, so the eye runs down the stars to the review it wants. Beside each other from 36rem of block, the stars above the title below it.
+- **"Verified purchase" is a [badge](/components/badge) with its words.** The mark alone would be a claim nobody can read. A review without it carries no badge and no apology.
+- **A long review is an [expand](/components/expand)** of three lines. Its whole text is in the page, so find-in-page opens it.
+- **Helpful is a [vote](/components/vote)**: two radios and the figure between them, which is the yes votes less the no votes. It works in a form with no script.
+- **Four reviews to a page**, with the range in words ("1–4 of 7") beside the [pagination](/components/pagination).
+- **Writing one is a [dialog](/components/dialog)** with three fields: the rating as [radios](/components/rating), a title and the text. It says who the review is posted as, and after it is sent, when it will show.
+- **Two columns from 56rem of block.** `grid-cols(3)@container(--4xl)` gives the summary a third and the list two; below that the summary comes first.
+
+## What needs a script \{#script\}
+
+Without a script the block is already whole: the figures, the spread, every review, the votes and the dialog, which opens and closes by `commandfor`. The stylesheet draws a field as invalid from `:user-invalid`, so nothing is red until the reader has tried.
+
+`main.js` does what a server would otherwise do. It reads each review's rating, date and votes from `data-rating`, `data-date` and `data-helpful`, puts the list in the order the [select](/components/select) names, hides what the pressed rating leaves out, and shows four at a time. It moves `aria-pressed`, fills the chip and rewrites the two lines that count. After a new page, focus goes to the list. It attaches the [vote](/components/vote#taking-back) behavior, so a second press takes a vote back.
+
+In the dialog it adds a field's error to `aria-describedby` while the error shows. On a valid submit it shows what was written in place of the form and moves focus to the title that says thank you. It sends nothing, and it does not add the review to the list or to the average: a review is read before it is published, and a block that counted it at once would show a figure the store never had.
+
+With a server behind it, do the filtering there. Put the breakdown in a `<form method="get">` and make each label a submit button with `name="rating"` and its value: the page comes back with that button `aria-pressed="true"`, the chip a link to the page without the filter, and each page number a link.
+
+## The summary alone \{#summary\}
+
+On a long list the spread is clearer as shares. With 1,284 reviews, "1%" says more than "13", and the average stands beside it. This is the form for the top of a reviews page whose list is filtered elsewhere: the labels are plain text.
+
+<PagePreview name="summary" title="The summary alone" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={488} phoneHeight={616} html={`<section class="container-inline px-lg py-4xl" aria-labelledby="reviews-summary-title">
+  <div class="flex flex-col gap-xl max-w(760) mx-auto">
+    <header class="flex flex-wrap items-end justify-between gap-md">
+      <div class="flex flex-col gap-xs">
+        <p class="eyebrow">Oak dining table</p>
+        <h2 class="heading heading-2xl" id="reviews-summary-title">Reviews</h2>
+      </div>
+      <a class="btn" href="#reviews-summary-title">Write a review</a>
+    </header>
+    <div class="grid gap-xl items-start grid-cols(2)@container(--2xl)">
+      <div class="stat" style="--stat-size: 3rem">
+        <span class="stat-label">Average rating</span>
+        <span class="stat-row"><span class="stat-value">4.6<span class="stat-unit">out of 5</span></span></span>
+        <span class="stat-description flex items-center gap-xs">
+          <span class="rating rating-sm rating-display" role="img" aria-label="Rated 4.6 out of 5" style="--rating-value: 4.6"></span>
+          from 1,284 reviews
+        </span>
+      </div>
+      <ul class="breakdown breakdown-rows" aria-label="Share of reviews by rating">
+        <li class="breakdown-item" style="--value: 924"><span class="breakdown-label">5 stars <span class="breakdown-value">72%</span></span></li>
+        <li class="breakdown-item" style="--value: 257"><span class="breakdown-label">4 stars <span class="breakdown-value">20%</span></span></li>
+        <li class="breakdown-item" style="--value: 64"><span class="breakdown-label">3 stars <span class="breakdown-value">5%</span></span></li>
+        <li class="breakdown-item" style="--value: 13"><span class="breakdown-label">2 stars <span class="breakdown-value">1%</span></span></li>
+        <li class="breakdown-item" style="--value: 26"><span class="breakdown-label">1 star <span class="breakdown-value">2%</span></span></li>
+      </ul>
+    </div>
+  </div>
+</section>`} />
+
+Round the shares so they add up to 100, and round the average the way the stars are drawn: 4.59 is "4.6" in both. A [breakdown](/components/breakdown) keeps a 2px tick for a share too small to see, so the one percent of two-star reviews is still on the bar.
+
+## No reviews yet \{#empty\}
+
+A product with no reviews shows no average and no stars. Five empty stars read as a score of zero. Say that there are none, since when the product has been on sale, and offer the one thing to do. It is an [empty](/components/empty) in a [well](/components/surface#well), under the same heading the reviews will stand under.
+
+<PagePreview name="empty" title="No reviews yet" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={632} phoneHeight={648} html={`<section class="container-inline px-lg py-4xl" aria-labelledby="reviews-empty-title">
+  <div class="flex flex-col gap-xl max-w(760) mx-auto">
+    <header class="flex flex-col gap-xs">
+      <p class="eyebrow">Ceramic napkin rings</p>
+      <h2 class="heading heading-2xl" id="reviews-empty-title">Reviews</h2>
+    </header>
+    <div class="well p-xl">
+      <div class="empty">
+        <div class="icon-frame icon-frame-raised empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.25 3.5L15.75 3.5A1.25 1.25 0 0 1 17 4.75L17 12.25A1.25 1.25 0 0 1 15.75 13.5L9.3379 13.5A1.25 1.25 0 0 0 8.7081 13.6703L4.8798 15.9034A1.25 1.25 0 0 1 3 14.8237L3 4.75A1.25 1.25 0 0 1 4.25 3.5Z"/><path d="M7.7083 8.3333L12.2917 8.3333"/><path d="M10 6.0417L10 10.625"/></svg></div>
+        <h3 class="empty-title">No reviews yet</h3>
+        <p class="empty-description">These went on sale on <time datetime="2026-12-09">9 Dec 2026</time>. If you have a set at home, yours would be the first review.</p>
+        <div class="empty-actions">
+          <a class="btn btn-sm btn-primary" href="#reviews-empty-title">Write a review</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>`} />
+
+## Accessibility \{#accessibility\}
+
+- A score is never stars alone. The average is the text "4.3 out of 5"; each review's stars are one image named "Rated 4 out of 5", not five pictures; the form's stars are five radios named "1 star" to "5 stars" in a group named "Your rating".
+- The spread is a list. Each item reads as its rating and its count, "5 stars 4 reviews", and a rating that filters says whether it is pressed. The bar is drawn by the stylesheet and adds nothing the list does not say.
+- The line that counts the reviews has `role="status"`, so pressing a rating is answered with "4 of 7 reviews". The chip's button is named "Remove the filter: 5 stars", and when it goes, focus returns to the rating that was pressed.
+- At the first and the last page the arrow is `aria-disabled` rather than `disabled`: it stays where focus is and says it leads nowhere.
+- The list is an `<ol>` named by the block's heading and each review an `<article>` named by its own title, so a screen reader can move from review to review. The seller's answer is a list inside the review it answers.
+- Each vote is a group named "Helpful?" with radios named "Yes, helpful" and "No, not helpful"; the figure between them is an `<output>`.
+- The dialog is named by its title. A failed submit keeps the browser's behavior: focus goes to the first field that is wrong, and each error says what to do. The thank-you title takes focus when it replaces the form.
+- Dates are `<time>` elements, written day first.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['rating', 'breakdown', 'stat', 'thread', 'badge', 'expand', 'vote', 'chip', 'select', 'pagination', 'dialog', 'input', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['testimonials', 'product-list', 'faq']} />
