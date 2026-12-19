@@ -5,6 +5,7 @@ description: "浮在頁面上方、可自動消失的簡短訊息。"
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -30,12 +31,12 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - 帶有 `open` 屬性的通知會在頁面載入時顯示，適合在表單以 POST 送出後，由伺服器直接算繪訊息。
 - 在腳本中，在區域內附加新的 `<dialog open class="toast">`，或為區域內現有的通知設定 `open`。兩種做法都會透過 `@starting-style` 設定通知進場時的起始樣式。請勿呼叫 `show()`：它會把焦點移入通知，讓使用者離開正在進行的操作。
 - 將按鈕放在 `<form method="dialog">` 裡，或在按鈕上設定 `commandfor` 和 `command="close"`，都能關閉通知。`display` 透過 `allow-discrete` 進行轉場，讓退場動畫播完後，通知才停止占用空間。
-- 離開後的通知仍留在文件中。若頁面為每則訊息附加一個新通知，`toast` [行為](/guide/behaviors)會在通知到期，或被關閉並退場後將它移除：`toast(region)`。`attach()` 不會掛載它，因為重複開啟同一個通知的頁面需要把它留著。
-- 同一個行為還會把通知誤收到的關閉請求轉交出去。通知本身是開啟中的 dialog 元素，而瀏覽器會把 <kbd class="kbd">Esc</kbd> 送給最後開啟的那一個：在模態[對話框](/components/dialog)開啟時顯示的通知會疊在它上方，卻不對這個按鍵做任何回應，於是它再也無法關閉對話框。掛載 `toast(region)` 後，按鍵會交給對話框中開啟的彈出面板，或交給對話框本身；攔下按鍵的那則通知可能會隨之離開。自行移除通知的擁有者可傳入 `toast(region, { remove: false })`，只保留這項處理。沒有這個行為時，附加在已開啟的模態對話框上方的通知會攔下下一次 <kbd class="kbd">Esc</kbd>。
+- 離開後的通知仍留在文件中。若頁面為每則訊息附加一個新通知，`toast` [行為](/guide/behaviors)會在通知到期，或被關閉並退場後將它移除：`toast(region)`。`attach()` 不會掛載這個行為，因為重複開啟同一個通知的頁面需要把通知留著。同一個行為也讓使用者能用手指[滑動關閉通知](#swipe)。
+- 同一個行為還會把通知誤收到的關閉請求轉交出去。通知本身是開啟中的 dialog 元素，而瀏覽器會把 <kbd class="kbd">Esc</kbd> 送給最後開啟的那一個：在模態[對話框](/components/dialog)開啟時顯示的通知會疊在它上方，卻不對這個按鍵做任何回應，於是這個按鍵再也無法關閉對話框。掛載 `toast(region)` 後，按鍵會交給對話框中開啟的彈出面板，或交給對話框本身；攔下按鍵的那則通知可能會隨之離開。自行移除通知的擁有者可傳入 `toast(region, { remove: false })`，保留這項處理和滑動關閉。沒有這個行為時，附加在已開啟的模態對話框上方的通知會攔下下一次 <kbd class="kbd">Esc</kbd>。
 
 ## 限時 \{#timed\}
 
-`toast-timed` 會讓通知在六秒後自動消失。計時由 CSS 動畫控制，動畫結束時套用 `display: none`。指標停在通知上或鍵盤焦點位於通知內時，計時會暫停，讓使用者有足夠時間閱讀。通知底部的細線會隨剩餘時間縮短，並與計時同步暫停。用 `--toast-duration` 調整顯示時間。忙碌中的通知不會計時；工作結束後才開始計時。
+`toast-timed` 會讓通知在六秒後自動消失。計時由 CSS 動畫控制，動畫結束時套用 `display: none`。指標停在通知上、鍵盤焦點位於通知內，或在掛載行為的情況下有手指按在通知上時，計時都會暫停，讓使用者有足夠時間閱讀。通知底部的細線會隨剩餘時間縮短，並與計時同步暫停。用 `--toast-duration` 調整顯示時間。忙碌中的通知不會計時；工作結束後才開始計時。
 
 <ComponentPreview name="timed" height={200} title="限時" bodyClass="content-start p-lg min-h(200)" html={`<div class="toast-region" role="region" aria-label="Notifications" aria-live="polite">
   <dialog open class="toast toast-timed" aria-label="Link copied">
@@ -45,11 +46,22 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
   </dialog>
 </div>`} caption="這則通知會在六秒後消失。重新載入頁面即可再看一次。" />
 
+## 滑動關閉 \{#swipe\}
+
+在觸控螢幕上，讀者可以把訊息撥走。掛載 `toast(region)` 後，以手指或觸控筆橫向拖曳通知，就能帶著它移動：通知會跟著移動並逐漸淡出。拖過 80 像素後放開，或快速撥動時提早放開，它就會朝拖曳的方向離開；未達這個距離就放開，它會滑回原位。滑走的通知與按下關閉按鈕的效果完全相同，派送相同的 `close` 事件，因此監聽這個事件的頁面不需要另寫一條處理路徑。往左或往右都可以，兩種書寫方向皆然。
+
+- 行為只轉交指標所知道的資訊：通知被拖了多遠（寫在通知上的 `--toast-swipe`），以及手指按住期間區域上的 `aria-busy="true"`。跟隨、淡出和離開都由樣式表處理。手指停在通知上時，會暫停整疊通知的所有計時，就像懸停的指標一樣。
+- 按在操作按鈕、關閉按鈕或文字中的連結上時，這次按壓屬於該控制項；移動幾個像素仍算是輕點。上下拖曳會捲動頁面：通知設有 `touch-action: pan-y pinch-zoom`，因此只有橫向拖曳由它自己處理。
+- 滑鼠不會滑動。在通知上拖曳會選取其中的文字，和在其他地方一樣；懸停會暫停計時，關閉按鈕也只需點一下。使用鍵盤時，<kbd>Tab</kbd> 可移到操作按鈕和關閉按鈕，按 <kbd>Enter</kbd> 或 <kbd>Space</kbd> 即可按下。
+- 啟用減少動態效果時，通知不會移動：它會在原地淡出，一樣會被關閉。
+
+滑動和操作按鈕一樣，只是捷徑。每個不限時的通知都要保留關閉按鈕：沒有行為、使用滑鼠或螢幕閱讀器時，它就是關閉的方式。下方的[進行中](#pending)範例掛載了行為，因此在觸控螢幕上可以把它的通知撥走。
+
 ## 附操作按鈕 \{#with-an-action\}
 
 通知可以在關閉按鈕旁提供一個操作，例如「復原」或「檢視」。`toast-action` 放在文字之後：用 `<form method="dialog">` 包住一個 `btn btn-xs`，讓操作執行後關閉通知。請為按鈕設定 `value`：對話框的 `returnValue` 就會指出是哪個按鈕關閉了它，只需一個 `close` 監聽器即可執行操作。操作是真正的按鈕，可用 <kbd>Tab</kbd> 移到它；當操作取得焦點或指標停在通知上時，限時通知會暫停計時。
 
-通知會自動消失，使用者可能根本沒看到，因此通知中的操作只是捷徑，絕不能是唯一的途徑。重要的操作（例如還原已刪除的項目、重試儲存失敗的內容）也要放在會持續存在的地方：項目本身的選單、垃圾桶，或失敗表單旁的[提示訊息](/components/alert)。狀態修飾類別只改變圖示的顏色，文字維持原本的前景色。
+通知會自動消失，使用者可能根本沒看到，因此通知中的操作只是捷徑，絕不能是唯一的途徑。重要的操作（例如還原已刪除的項目、重試儲存失敗的內容）也要放在會持續存在的地方：項目本身的選單、垃圾桶，或失敗表單旁的[提示訊息](/components/alert)。狀態修飾類別只改變圖示的顏色，文字維持原本的墨色。
 
 <ComponentPreview name="action" height={304} title="附操作按鈕" bodyClass="content-start p-lg min-h(300)" html={`<div class="toast-region" role="region" aria-label="Notifications" aria-live="polite">
   <dialog open class="toast" aria-labelledby="toast-archived">
@@ -234,6 +246,10 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 對話框開啟時，區域中已在顯示的通知，在瀏覽器的已開啟對話框清單中會排在該對話框下方，點擊它會關閉設有 `closedby="any"` 的對話框。掛載 `toast(region)` 後，這類通知會在同一個工作中重新開啟，排到對話框上方，因此既不會再次進場，也不會重新開始計時。有通知位於對話框上方時，點擊遮罩不會關閉對話框：瀏覽器會詢問最後開啟的對話框，而通知不接受點擊外部關閉。
 
+## 鍵盤操作 \{#keyboard\}
+
+<ContractTable name="toast" show="keyboard" />
+
 ## 無障礙 \{#accessibility\}
 
 - 用 `aria-live="polite"` 將通知區域設為即時區域，讓通知出現時能由輔助技術朗讀，並以 `aria-label` 為區域命名。
@@ -241,13 +257,14 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - 為原地更新文字的通知設定 `aria-atomic="true"`，讓每次變更都以整則通知的形式播報一次，而不是逐一播報片段。通知忙碌期間，螢幕閱讀器可能會等到工作結束才播報。
 - 浮動通知用來確認結果。使用者即使錯過通知，也應能取得所需資訊或完成操作，因此請在通知之外保留操作入口。
 - 通知出現時不會取得焦點。它的操作按鈕和關閉按鈕都在 Tab 順序中，其中任一個取得焦點時，限時通知會暫停計時。
-- 啟用減少動態效果時，通知會在原地淡入淡出，新的圖示也會以原尺寸淡入。
+- [滑動](#swipe)絕不是關閉通知的唯一方式：關閉按鈕只要輕點一下、按一下滑鼠或按一個鍵，就能達到相同效果。
+- 啟用減少動態效果時，通知會在原地淡入淡出（手指拖曳時也一樣），新的圖示也會以原尺寸淡入。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
 `toast` 元件以佇列管理通知。你可以從任何地方呼叫 `toast()` 函式，只需算繪一次通知區域，即可顯示佇列中的通知。使用 `npx master-ui add toast` 將元件複製到專案中，並參閱 [React、Svelte 和 Vue](/guide/frameworks) 瞭解元件的建構方式和用法。
 
-- 通知區域會以 `remove: false` 掛載 `toast` 行為：元件會自行把通知從清單中移除，行為則把 <kbd class="kbd">Esc</kbd> 轉交給通知疊在其上的模態對話框。
+- 通知區域會以 `remove: false` 掛載 `toast` 行為：元件會自行把通知從清單中移除，行為則把 <kbd class="kbd">Esc</kbd> 轉交給通知疊在其上的模態對話框，並讓使用者能用手指[滑走](#swipe)通知，元件會將此視為通知關閉。
 - `toast(message)` 會顯示一則通知並傳回一個控制代碼。`update(message)` 會在同一則通知中顯示其他內容，不會再次進場，並重新開始計時；`dismiss()` 會讓通知像按下它自己的關閉按鈕一樣離開。訊息包含 `title`、`description`、`status`、以毫秒為單位的 `duration`（設為 `false` 會讓通知保留）以及 `action`；傳入字串時視為 description。
 - `status: 'pending'` 會顯示旋轉指示器並設定 `aria-busy`，通知會保留到被更新為止。
 - `action: { label, onClick }` 定義通知可在關閉按鈕之外提供的單一操作按鈕。它會執行 `onClick`，接著關閉通知，除非處理函式呼叫了 `event.preventDefault()`。
@@ -272,6 +289,12 @@ await toast.promise(deploy(project), {
 ## 自訂屬性 \{#custom-properties\}
 
 <ContractTable name="toast" show="properties" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['alert', 'banner', 'dialog', 'progress']} />
+
+<ComponentLinks kind="blocks" slugs={['setup-guide']} />
 
 ## 原始碼 \{#source\}
 

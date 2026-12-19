@@ -1994,6 +1994,19 @@ export const scenarios: Record<string, Scenario> = {
     await leave()
     assert.equal(toasts().length, 1)
 
+    // A finger flicks a toast away: the behavior closes it as its button does, and the list takes it out.
+    await driver.act(() => { driver.toast({ description: 'Link copied.', duration: false }) })
+    const flicked = toasts()[1]
+    const finger = (type: string, x: number) => flicked.dispatchEvent(new page.window.PointerEvent(type, { bubbles: true, pointerType: 'touch', pointerId: 1, isPrimary: true, clientX: x }) as never)
+    await driver.act(() => { finger('pointerdown', 0); finger('pointermove', 20); finger('pointermove', 140) })
+    assert.equal(page.one('.toast-region').getAttribute('aria-busy'), 'true', 'the clocks wait while the finger is down')
+    assert.equal(flicked.style.getPropertyValue('--toast-swipe'), '120', 'the behavior carries it, whatever the framework renders')
+    await driver.act(() => finger('pointerup', 140))
+    assert.equal(flicked.open, false)
+    assert.equal(page.one('.toast-region').hasAttribute('aria-busy'), false)
+    await leave()
+    assert.equal(toasts().length, 1)
+
     // A promise: pending while it runs, with a spinner and no clock, then the same toast says how it ended.
     let finish!: (value: { name: string }) => void
     const work = new Promise<{ name: string }>(resolve => { finish = resolve })

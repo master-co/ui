@@ -102,7 +102,8 @@ defineSlots<{
 /* The stack that shows the toasts. Render it once, anywhere in the page. */
 // A server renders no toast, and neither does the first render over its HTML.
 const mounted = shallowRef(false)
-// The list here takes a toast out once it has left; the behavior hands on the Escape a toast was given over a modal dialog.
+// The list here takes a toast out once it has left; the behavior hands on the Escape a toast was given over a modal dialog,
+// and closes one a finger flicks away, which the list hears as any dismissal.
 const region = shallowRef<HTMLElement | null>(null)
 let detach: (() => void) | undefined
 onMounted(() => {
