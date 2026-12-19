@@ -30,13 +30,14 @@ SOFTWARE.
 
 ## Drawings made after other works
 
-Of the 132 icons in use, Master Icons records these 22 as studies or redraws of another library's icon. Their notices are kept here.
+Of the 133 icons in use, Master Icons records these 23 as studies or redraws of another library's icon. Their notices are kept here.
 
 | Icon | Copyright | License | Reference |
 | --- | --- | --- | --- |
 | `arrow-right` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/arrow-right-02.svg) |
 | `battery-full` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/battery-full.svg) |
 | `bell` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/notification-03.svg) |
+| `bell-snooze` | Copyright (c) 2020-2026 Paweł Kuna | MIT | [source](https://github.com/tabler/tabler-icons/blob/4581ad20d8d13e24f6c3be75caaea1c4ad6c4b35/icons/outline/bell-z.svg) |
 | `calendar` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/calendar-03.svg) |
 | `check` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/tick-02.svg) |
 | `file-pdf` | Copyright (c) 2020-2026 Paweł Kuna | MIT | [source](https://github.com/tabler/tabler-icons/blob/4581ad20d8d13e24f6c3be75caaea1c4ad6c4b35/icons/outline/file-type-pdf.svg) |

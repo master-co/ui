@@ -6,6 +6,7 @@ import Chart from '../../../frameworks/vue/Chart.vue'
 import ColorPicker from '../../../frameworks/vue/ColorPicker.vue'
 import Combobox from '../../../frameworks/vue/Combobox.vue'
 import Command from '../../../frameworks/vue/Command.vue'
+import Composer from '../../../frameworks/vue/Composer.vue'
 import Editable from '../../../frameworks/vue/Editable.vue'
 import Dial from '../../../frameworks/vue/Dial.vue'
 import Gantt from '../../../frameworks/vue/Gantt.vue'
@@ -61,6 +62,7 @@ export const fixtures: Record<string, Component> = {
   'combobox': Combobox,
   'combobox-action': ComboboxActionExample,
   'command': Command,
+  'composer': Composer,
   'compare': CompareExample,
   'copy': Copy,
   'cropper': CropperExample,

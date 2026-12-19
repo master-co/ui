@@ -1,6 +1,8 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 A composer is where a message or a prompt is written. A raised sheet holds a bare field that grows with its text, and under it a row of quiet tools with the send button at the end. The sheet draws the field's focus, one ink contour and a soft halo, the way an [input](/components/input) does.
 
@@ -39,6 +41,24 @@ Buttons sit 8px in from the sheet's edge and take the concentric corner, so the 
   </div>
 </form>`} />
 
+## Invalid \{#invalid\}
+
+When a message cannot be sent as it is written, such as one over its limit, mark the field `aria-invalid="true"`: the sheet takes the danger contour and keeps it while the field is focused, with the halo in the danger tone. A `required` field left empty draws the same through `:user-invalid`, once the reader has tried to send. Say what is wrong in words next to the composer, and point the field at them with `aria-describedby`.
+
+<ComponentPreview name="invalid" height={216} mediumHeight={232} narrowHeight={296} title="Invalid" background="plain" bodyClass="p-lg" html={`<div class="field max-w(480) mx-auto">
+  <label for="composer-update">Status banner</label>
+  <form class="composer">
+    <textarea class="composer-field" id="composer-update" name="update" aria-invalid="true" aria-describedby="composer-update-error">Slow payments in Frankfurt since 14:10: cards and transfers confirm after two minutes. Next update at 15:00.</textarea>
+    <div class="composer-toolbar">
+      <div class="composer-end">
+        <span class="composer-hint">108 / 100</span>
+        <button class="btn btn-primary btn-sm">Post</button>
+      </div>
+    </div>
+  </form>
+  <span class="field-error" id="composer-update-error">A banner holds 100 characters. Shorten this one by 8.</span>
+</div>`} />
+
 ## Disabled \{#disabled\}
 
 When the field is disabled the sheet settles into a well and stops lifting. Disable the send button with it, and say why in the placeholder or beside the composer.
@@ -58,14 +78,78 @@ A textarea takes Enter as a new line. To send on Enter and keep Shift+Enter for 
 
 ```js
 field.addEventListener('keydown', event => {
-  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+  if (event.key === 'Enter' && !event.shiftKey && !event.defaultPrevented && !event.isComposing && event.keyCode !== 229) {
     event.preventDefault()
     field.form.requestSubmit()
   }
 })
 ```
 
-Say so beside the tools with a `composer-hint`, since the convention differs between products.
+Say so beside the tools with a `composer-hint`, since the convention differs between products. The listener leaves a key whose default was already prevented: while a list of [suggestions](#suggestions) is open, Enter accepts one and must not send the message too.
+
+## Mentions and commands \{#suggestions\}
+
+Typing `@` in a chat opens the people who can be mentioned, and what follows narrows them down. It is the [combobox](/components/combobox) pattern attached to a caret: a floating [listbox](/components/listbox) that the field opens for the word being typed. The `suggest` [behavior](/guide/behaviors) reads that word, hides the options that do not match, moves the active option with the arrow keys and writes the accepted one in place of what was typed.
+
+<ComponentPreview name="mentions" height={416} title="Mentions" bodyClass="content-end p-lg" behaviors html={`<form class="composer max-w(480) mx-auto" style="--composer-max-rows: 3">
+  <div id="mention-people" popover="manual" class="listbox" role="listbox" aria-label="People" data-trigger="@">
+    <div class="listbox-option" role="option" data-value="@misaki"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/misaki-sato.webp" alt=""></span>Misaki Sato<span class="listbox-end">@misaki</span></div>
+    <div class="listbox-option" role="option" data-value="@kenta"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt=""></span>Kenta Nakamura<span class="listbox-end">@kenta</span></div>
+    <div class="listbox-option" role="option" data-value="@meiling"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/meiling-wang.webp" alt=""></span>Mei-Ling Wang<span class="listbox-end">@meiling</span></div>
+    <div class="listbox-option" role="option" data-value="@pohan"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt=""></span>Po-Han Chen<span class="listbox-end">@pohan</span></div>
+    <div class="listbox-option" role="option" data-value="@seoyeon"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/seoyeon-kim.webp" alt=""></span>Seo-yeon Kim<span class="listbox-end">@seoyeon</span></div>
+    <div class="listbox-empty">Nobody on the team matches.</div>
+  </div>
+  <textarea class="composer-field" name="message" aria-label="Reply" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="mention-people" placeholder="Reply, and type @ to mention someone"></textarea>
+  <div class="composer-status" role="status"></div>
+  <div class="composer-toolbar">
+    <div class="composer-end">
+      <span class="composer-hint">@ to mention</span>
+      <button class="btn btn-primary btn-square btn-sm" aria-label="Send"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(-90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(-90 8 8)"/></svg></button>
+    </div>
+  </div>
+</form>`} caption="Type @ and a few letters of a name, then press Enter or Tab." />
+
+Each list is a `popover="manual"` listbox inside the composer that says which sign opens it in `data-trigger`. The field names its lists in `aria-controls` and says `aria-autocomplete="list"` and `aria-haspopup="listbox"`. An option stands for its `data-value`, written in full with its sign, `@misaki`: that is the text that replaces the sign and the query, followed by a space. What is accepted is plain text in the field's value, so the form sends it and a screen reader reads it like the rest of the message; when the message is shown, draw each name as a [mention](/components/mention).
+
+- **A sign opens its list where a word starts.** An address such as `misaki@atlas.dev` opens nothing. A space ends the word and closes the list.
+- **Enter or Tab accepts, Escape dismisses.** The arrow keys move the active option, and a press on an option accepts it while the caret stays in the field. Escape closes the list and leaves the text as typed; the same word does not open it again.
+- **The text is written as typing writes it.** Undo steps back to what was typed, and the field dispatches `input`, so a framework hears the change as it hears a key.
+- **The list stands over the composer, as wide as the sheet.** A textarea does not say where its caret is, and finding it means drawing a hidden copy of the field and measuring it, which goes wrong with every font, zoom and scroll position it did not foresee. A list that keeps one place needs no measuring, lines up with the sheet it belongs to, and on a phone it is where a thumb expects it, above the keyboard. With no room above, it stands under the composer.
+
+A list with `data-trigger-at="line"` opens only for a sign that starts a line, which is where a command is typed.
+
+<ComponentPreview name="commands" height={384} title="Commands" bodyClass="content-end p-lg" behaviors html={`<form class="composer max-w(480) mx-auto" style="--composer-max-rows: 3">
+  <div id="slash-commands" popover="manual" class="listbox" role="listbox" aria-label="Commands" data-trigger="/" data-trigger-at="line">
+    <div class="listbox-option" role="option" data-value="/deploy"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.3333C4 4.6667 3.6667 8.6667 5.6667 12.3333H10.3333C12.3333 8.6667 12 4.6667 8 1.3333Z"/><circle cx="8" cy="6.6667" r="0.85" fill="currentColor" stroke="none"/><path d="M10.016 12.3333Q10.1079 12.4463 10.2446 12.5147L12.5342 13.6594A0.6999 0.6999 0 0 0 13.5377 13.1484L14.1443 9.5091Q14.1989 9.1824 13.9807 8.9328L11.9808 6.6473A0.7011 0.7011 0 0 0 11.3582 6.4146C11.5022 7.0678 11.5536 7.7269 11.5195 8.3865L11.635 7.7707L13.1346 9.4845L12.6181 12.5833L10.8942 11.7215L11.1203 10.5157C10.924 11.1275 10.6597 11.7349 10.3333 12.3333H10.016ZM4.6418 6.4146A0.6958 0.6958 0 0 0 4.0192 6.6473L2.0193 8.9328Q1.8012 9.1824 1.8557 9.5091L2.4623 13.1484A0.6999 0.6999 0 0 0 3.4658 13.6594L5.7554 12.5147Q5.8921 12.4463 5.984 12.3333H5.6667C5.3403 11.7349 5.076 11.1275 4.8797 10.5157L5.1058 11.7215L3.3819 12.5833L2.8654 9.4845L4.365 7.7707L4.4805 8.3865C4.4464 7.7269 4.4978 7.0678 4.6418 6.4146Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6.6667 15L9.3333 15"/></svg><span class="listbox-body"><span>Deploy</span><span class="listbox-description">Ship this branch to production</span></span><span class="listbox-end">/deploy</span></div>
+    <div class="listbox-option" role="option" data-value="/rollback"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3L3.1414 5.8586A0.2 0.2 0 0 0 3.1414 6.1414L6 9"/><path d="M2.715 6.4108A0.4996 0.4996 0 0 0 3 6.5H9.5A2.9999 2.9999 0 0 1 10.6043 12.2894Q10.0722 12.5 9.5 12.5L5.9755 12.5006A0.5 0.5 0 0 0 5.9266 13.4946L6 13.5H9.5A3.9999 3.9999 0 0 0 10.9724 5.7808Q10.263 5.5 9.5 5.5L2.9621 5.5014A0.5007 0.5007 0 0 0 2.715 5.5892A0.7044 0.7044 0 0 0 2.715 6.4108Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg><span class="listbox-body"><span>Roll back</span><span class="listbox-description">Return to the last deployment</span></span><span class="listbox-end">/rollback</span></div>
+    <div class="listbox-option" role="option" data-value="/snooze"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.25 6C4.25 4.25 6 2.5 8 2.5C10 2.5 11.75 4.25 11.75 6V8.25C11.75 9.75 12.75 10.75 13.25 11.25Q13.5 11.75 12.75 11.75H3.25Q2.5 11.75 2.75 11.25C3.25 10.75 4.25 9.75 4.25 8.25Z"/><path d="M6.85 14Q8 15 9.15 14"/><path d="M6.5 5.75L9.1739 5.75A0.15 0.15 0 0 1 9.2878 5.9976L6.7122 9.0024A0.15 0.15 0 0 0 6.8261 9.25L9.5 9.25"/></svg><span class="listbox-body"><span>Snooze alerts</span><span class="listbox-description">Quiet this channel for an hour</span></span><span class="listbox-end">/snooze</span></div>
+    <div class="listbox-option" role="option" data-value="/assign"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.25" cy="4.5" r="2"/><path d="M2.25 13.75V12.5C2.25 10.7 3.85 9.5 5.35 9.5H7.15C8.65 9.5 10.25 10.7 10.25 12.5V13.75"/><path d="M11 6.3333L14.3333 6.3333"/><path d="M12.6667 4.6667L12.6667 8"/></svg><span class="listbox-body"><span>Assign</span><span class="listbox-description">Hand the incident to someone</span></span><span class="listbox-end">/assign</span></div>
+    <div class="listbox-empty">No command by that name.</div>
+  </div>
+  <textarea class="composer-field" name="message" aria-label="Message to #deploys" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="slash-commands" placeholder="Message #deploys, or type / for a command"></textarea>
+  <div class="composer-status" role="status"></div>
+  <div class="composer-toolbar">
+    <div class="composer-end">
+      <span class="composer-hint">/ for commands</span>
+      <button class="btn btn-primary btn-square btn-sm" aria-label="Send"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(-90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(-90 8 8)"/></svg></button>
+    </div>
+  </div>
+</form>`} caption="Type / and choose a command. In the middle of a line the slash is only a slash." />
+
+Attach the behavior to the composer, or call `attach()` once for every pattern on the page:
+
+```js
+import { suggest } from '@master/ui/behaviors/suggest.js'
+
+const detach = suggest(document.querySelector('.composer'))
+```
+
+The behavior ships no data. It filters the options the list already holds, by their text. When the people come from a server, attach it with `{ filter: false }` and answer the `suggest` event the field dispatches, whose `detail` holds the `trigger` and the `query`: say `aria-busy="true"` on the list while the answer is on its way, write the options, and take `aria-busy` away. The list draws the wait as any [listbox](/components/listbox#loading) does: no line for no match yet, and the options of an older answer step back. A busy list keeps no active option of the behavior's choosing, so Enter waits for the answer instead of accepting an older one, and a list with nothing to show is not opened at all. Before it writes, the field dispatches a cancelable `accept` event with the `value`, the `option` and the range the sign and the query hold; call `preventDefault()` to do something else with a command than write its name.
+
+Without the script the field is a plain textarea: the signs are typed as text and no list opens.
+
+An [emoji picker](/components/emoji#composer) among the tools writes the chosen emoji where the caret was, and a list whose sign is `:` suggests emoji by name as they are typed.
 
 ## Accessibility \{#accessibility\}
 
@@ -73,8 +157,21 @@ Say so beside the tools with a `composer-hint`, since the convention differs bet
 - The composer is a `<form>`, so the send button submits it and a password manager or an extension can find it.
 - Icon buttons carry `aria-label`. The tools are in the tab order after the field, in reading order.
 - Clicking the sheet's padding does not focus the field by itself; if you want the whole sheet to be the target, wrap the field in a `<label>`.
+- A field with suggestions keeps the role of a text box: a textarea takes no other role, and a text box has no `aria-expanded`. The active option is named by `aria-activedescendant` on the field, and a `composer-status`, a `role="status"` region that takes no room, is told how many suggestions the open list holds once the reader pauses. Pass `announce` to say it in the page's language.
+- While an input method composes, the behavior reads nothing and takes no key: Enter and the arrows belong to the composition.
+- On a touch screen a row of the list is 44px tall, and a tap on it does not take focus from the field, so the keyboard stays up.
 - On touch screens the field keeps its type; the page's [viewport](/guide/installation#set-the-viewport) keeps iOS from zooming onto it on focus.
 - While a reply is being written, as an assistant's is, keep the field enabled so the reader can draft the next message, and put a Stop button, named in words, where Send was: disabling the whole composer would take Stop and the draft away with it. When a reply is stopped, say that it is partial, not complete.
+
+## Keyboard \{#keyboard\}
+
+<ContractTable name="composer" show="keyboard" />
+
+## React, Svelte and Vue \{#frameworks\}
+
+The `composer` component renders the form, the field and a list for each entry of `suggestions`, attaches the behavior, and gives what is typed after a sign to `onSuggest` and what is accepted to `onAccept`. The tools are its children, and the attachments are given beside them. Copy it into the project with `npx master-ui add composer`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
+
+<FrameworkSource name="composer" />
 
 ## Classes \{#classes\}
 
@@ -83,6 +180,10 @@ Say so beside the tools with a `composer-hint`, since the convention differs bet
 ## Custom properties \{#custom-properties\}
 
 <ContractTable name="composer" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['message', 'combobox', 'mention', 'emoji', 'editor']} />
 
 ## Source \{#source\}
 

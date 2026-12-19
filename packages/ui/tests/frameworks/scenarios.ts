@@ -882,6 +882,60 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => remote.mounted.unmount())
   },
 
+  async composer(driver, page) {
+    const asked: string[][] = []
+    const accepted: unknown[] = []
+    const people = { trigger: '@', label: 'People', empty: 'Nobody matches.', options: [
+      { value: '@misaki', label: 'Misaki Sato', hint: '@misaki', image: '/demo/people/misaki-sato.webp' },
+      { value: '@kenta', label: 'Kenta Nakamura', hint: '@kenta' },
+    ] }
+    const commands = { trigger: '/', at: 'line', label: 'Commands', options: [{ value: '/deploy', label: 'Deploy', description: 'Ship this branch to production' }] }
+    const mounted = await driver.mount('composer', { suggestions: [people, commands], 'aria-label': 'Reply', name: 'message', onSuggest: (trigger: string, query: string) => asked.push([trigger, query]), onAccept: (detail: unknown) => accepted.push(detail) })
+    conforms(page)
+    const field = page.one<HTMLTextAreaElement>('.composer-field')
+    const [first, second] = page.all<HTMLElement>('.composer [role="listbox"]')
+    assert.equal(field.getAttribute('aria-label'), 'Reply', 'the attributes go to the field')
+    assert.equal(field.getAttribute('aria-autocomplete'), 'list')
+    assert.equal(field.getAttribute('aria-controls'), `${first.id} ${second.id}`, 'the field names its lists')
+    assert.equal(field.hasAttribute('role'), false, 'and keeps the role of a text box')
+    assert.equal(first.getAttribute('data-trigger'), '@')
+    assert.equal(second.getAttribute('data-trigger-at'), 'line')
+    assert.equal(page.one('.listbox-option .avatar-image').getAttribute('src'), '/demo/people/misaki-sato.webp')
+
+    /** Type the whole text, with the caret at its end. */
+    const type = (text: string) => { field.focus(); page.type(field, text); field.setSelectionRange(text.length, text.length); field.dispatchEvent(new page.window.Event('input', { bubbles: true })) }
+    await driver.act(() => type('Thanks @ke'))
+    assert.equal(page.isOpen(first), true, 'the sign opens its list')
+    assert.deepEqual(asked.at(-1), ['@', 'ke'], 'the owner hears the sign and the query')
+    assert.deepEqual(page.all<HTMLElement>('[role="option"]', ).filter(option => first.contains(option)).map(option => option.hidden), [true, false], 'typing filters')
+    await driver.act(() => page.key(field, 'Enter'))
+    assert.equal(field.value, 'Thanks @kenta ', 'Enter writes the active option into the field')
+    assert.deepEqual(accepted, [{ trigger: '@', query: 'ke', value: '@kenta', start: 7, end: 10 }])
+    assert.equal(page.isOpen(first), false)
+
+    // The owner searches itself: the options are the matches, and arrive after the typing.
+    await driver.act(() => mounted.set({ filter: false, suggestions: [{ ...people, busy: true }, commands] }))
+    const list = page.all<HTMLElement>('.composer [role="listbox"]')[0]
+    await driver.act(() => type('@zo'))
+    assert.equal(list.getAttribute('aria-busy'), 'true')
+    assert.equal(page.key(field, 'Enter'), true, 'in a busy list Enter waits')
+    assert.equal(field.value, '@zo')
+    await driver.act(() => mounted.set({ suggestions: [{ ...people, options: [{ value: '@zoe', label: 'Zoe Carter' }] }, commands] }))
+    const [zoe] = page.all<HTMLElement>('[role="option"]').filter(option => list.contains(option))
+    assert.equal(field.getAttribute('aria-activedescendant'), zoe.id, 'options that arrive get an active option')
+    await driver.act(() => page.key(field, 'Enter'))
+    assert.equal(field.value, '@zoe ')
+    conforms(page)
+    await driver.act(() => mounted.unmount())
+
+    // Without suggestions it is a plain composer: the field says nothing of a list.
+    const plain = await driver.mount('composer', { 'aria-label': 'Message' })
+    assert.equal(page.one('.composer-field').hasAttribute('aria-autocomplete'), false)
+    assert.equal(page.all('.composer [role="listbox"]').length, 0)
+    conforms(page)
+    await driver.act(() => plain.unmount())
+  },
+
   async otp(driver, page) {
     const complete: string[] = []
     const known: unknown[] = []

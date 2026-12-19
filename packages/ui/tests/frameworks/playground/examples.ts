@@ -24,6 +24,7 @@ export const examples: Record<string, Record<string, unknown>> = {
   'listbox-action': { options: [{ value: 'astro', label: 'Astro' }, { value: 'next', label: 'Next.js' }, { value: 'nuxt', label: 'Nuxt' }], value: 'astro', empty: 'No frameworks match.', 'aria-label': 'Framework' },
   'calendar': { value: '2026-11-13', locale: 'en-GB', weekStart: 1 },
   'command': { items: [{ label: 'New project', group: 'Suggestions' }, { label: 'Deploy to production', group: 'Suggestions' }, { label: 'Settings', group: 'Go to', href: '#settings' }], searchLabel: 'Search commands', placeholder: 'Type a command or search', listLabel: 'Commands', empty: 'No commands match.', 'aria-label': 'Command palette' },
+  'composer': { suggestions: [{ trigger: '@', label: 'People', empty: 'Nobody on the team matches.', options: [{ value: '@misaki', label: 'Misaki Sato', hint: '@misaki' }, { value: '@kenta', label: 'Kenta Nakamura', hint: '@kenta' }] }, { trigger: '/', at: 'line', label: 'Commands', options: [{ value: '/deploy', label: 'Deploy', description: 'Ship this branch to production' }] }], 'aria-label': 'Reply', placeholder: 'Reply, and type @ to mention someone' },
   'otp': { length: 6, value: '48', 'aria-label': 'Verification code' },
   'splitter': { value: 36, min: 20, max: 80, label: 'Resize the file list', style: 'height: 8rem' },
   'stepper': { value: 4, min: 1, max: 12, decrementLabel: 'Fewer seats', incrementLabel: 'More seats', 'aria-label': 'Seats' },

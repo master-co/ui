@@ -4,7 +4,9 @@ description: "自動で高さが変わるテキストエリア、ツールバー
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 メッセージ入力欄は、メッセージやプロンプトを書くためのコンポーネントです。浮き上がったパネルに、テキスト量に合わせて伸びる枠のない入力欄を置きます。その下には控えめなツールを一列に並べ、列の最後に送信ボタンを配置します。入力欄にフォーカスが当たると、[入力欄コンポーネント](/components/input)と同じように、パネルに濃色の輪郭線が 1 本表示され、その外側がほのかに光ります。
 
@@ -43,6 +45,24 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </div>
 </form>`} />
 
+## エラー状態 \{#invalid\}
+
+文字数の上限を超えたメッセージのように、書かれたままでは送信できない場合は、入力欄に `aria-invalid="true"` を指定します。パネルに危険色の輪郭が付き、入力欄にフォーカスがある間もその輪郭が保たれ、外側の光も危険色になります。空のままの `required` の入力欄も、利用者が送信しようとした後は `:user-invalid` によって同じ表示になります。何が問題なのかはメッセージ入力欄の横に言葉で示し、`aria-describedby` で入力欄からその文を参照します。
+
+<ComponentPreview name="invalid" height={216} mediumHeight={232} narrowHeight={296} title="エラー状態" background="plain" bodyClass="p-lg" html={`<div class="field max-w(480) mx-auto">
+  <label for="composer-update">Status banner</label>
+  <form class="composer">
+    <textarea class="composer-field" id="composer-update" name="update" aria-invalid="true" aria-describedby="composer-update-error">Slow payments in Frankfurt since 14:10: cards and transfers confirm after two minutes. Next update at 15:00.</textarea>
+    <div class="composer-toolbar">
+      <div class="composer-end">
+        <span class="composer-hint">108 / 100</span>
+        <button class="btn btn-primary btn-sm">Post</button>
+      </div>
+    </div>
+  </form>
+  <span class="field-error" id="composer-update-error">A banner holds 100 characters. Shorten this one by 8.</span>
+</div>`} />
+
 ## 無効状態 \{#disabled\}
 
 入力欄を無効にすると、パネルの浮き上がりがなくなり、くぼんだ表示になります。送信ボタンも無効にし、その理由をプレースホルダーかメッセージ入力欄の横に示してください。
@@ -62,14 +82,78 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ```js
 field.addEventListener('keydown', event => {
-  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+  if (event.key === 'Enter' && !event.shiftKey && !event.defaultPrevented && !event.isComposing && event.keyCode !== 229) {
     event.preventDefault()
     field.form.requestSubmit()
   }
 })
 ```
 
-キー操作は製品によって異なるため、ツールの横に `composer-hint` で操作方法を示してください。
+キー操作は製品によって異なるため、ツールの横に `composer-hint` で操作方法を示してください。このリスナーは、既定の動作がすでに取り消されたキーには何もしません。[候補](#suggestions)のリストが開いている間、Enter は候補を確定するためのもので、同時にメッセージを送信してはならないためです。
+
+## メンションとコマンド \{#suggestions\}
+
+チャットで `@` を入力すると、メンションできる人の一覧が開き、続けて入力した文字で絞り込まれます。これはキャレットに結び付けた[コンボボックス](/components/combobox)のパターンで、入力中の単語に対して入力欄が開くフローティングの[リストボックス](/components/listbox)です。`suggest` [ビヘイビア](/guide/behaviors)がその単語を読み取り、一致しない選択肢を隠し、矢印キーでアクティブな選択肢を移動し、確定した選択肢を入力された文字の代わりに書き込みます。
+
+<ComponentPreview name="mentions" height={416} title="メンション" bodyClass="content-end p-lg" behaviors html={`<form class="composer max-w(480) mx-auto" style="--composer-max-rows: 3">
+  <div id="mention-people" popover="manual" class="listbox" role="listbox" aria-label="People" data-trigger="@">
+    <div class="listbox-option" role="option" data-value="@misaki"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/misaki-sato.webp" alt=""></span>Misaki Sato<span class="listbox-end">@misaki</span></div>
+    <div class="listbox-option" role="option" data-value="@kenta"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt=""></span>Kenta Nakamura<span class="listbox-end">@kenta</span></div>
+    <div class="listbox-option" role="option" data-value="@meiling"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/meiling-wang.webp" alt=""></span>Mei-Ling Wang<span class="listbox-end">@meiling</span></div>
+    <div class="listbox-option" role="option" data-value="@pohan"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt=""></span>Po-Han Chen<span class="listbox-end">@pohan</span></div>
+    <div class="listbox-option" role="option" data-value="@seoyeon"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/seoyeon-kim.webp" alt=""></span>Seo-yeon Kim<span class="listbox-end">@seoyeon</span></div>
+    <div class="listbox-empty">Nobody on the team matches.</div>
+  </div>
+  <textarea class="composer-field" name="message" aria-label="Reply" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="mention-people" placeholder="Reply, and type @ to mention someone"></textarea>
+  <div class="composer-status" role="status"></div>
+  <div class="composer-toolbar">
+    <div class="composer-end">
+      <span class="composer-hint">@ to mention</span>
+      <button class="btn btn-primary btn-square btn-sm" aria-label="Send"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(-90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(-90 8 8)"/></svg></button>
+    </div>
+  </div>
+</form>`} caption="@ と名前の最初の数文字を入力し、Enter または Tab を押してください。" />
+
+各リストはメッセージ入力欄の中に置く `popover="manual"` のリストボックスで、どの記号で開くかを `data-trigger` で示します。入力欄は `aria-controls` で自分のリストを参照し、`aria-autocomplete="list"` と `aria-haspopup="listbox"` を指定します。選択肢が表すのは、記号を含めて完全な形で書いた `data-value`（`@misaki` など）です。記号と検索語はこのテキストに置き換えられ、その後にスペースが入ります。確定したものは入力欄の値の中のプレーンテキストなので、フォームはそれをそのまま送信し、スクリーンリーダーもメッセージのほかの部分と同じように読み上げます。メッセージを表示するときに、各名前を[メンション](/components/mention)として描画します。
+
+- **記号は、単語の先頭にあるときだけリストを開きます。** `misaki@atlas.dev` のようなアドレスでは何も開きません。スペースを入力すると単語が終わり、リストが閉じます。
+- **Enter または Tab で確定し、Escape で閉じます。** 矢印キーでアクティブな選択肢を移動し、選択肢を押すと、キャレットを入力欄に残したまま確定します。Escape はリストを閉じ、入力したテキストはそのまま残します。同じ単語でリストが再び開くことはありません。
+- **テキストはタイピングと同じ方法で書き込まれます。** 元に戻す操作で入力したときの状態に戻れ、入力欄は `input` を発行するため、フレームワークはキー入力と同じようにその変更を受け取れます。
+- **リストはメッセージ入力欄の上に、パネルと同じ幅で表示されます。** テキストエリアはキャレットの位置を教えてくれません。位置を知るには入力欄の見えない複製を描画して測る必要がありますが、この方法は想定していないフォント、拡大率、スクロール位置のたびに狂います。位置が決まっているリストなら測る必要がなく、属するパネルにそろい、スマートフォンでは親指が予想する場所、つまりキーボードの上に表示されます。上に余地がない場合は、メッセージ入力欄の下に表示されます。
+
+`data-trigger-at="line"` を指定したリストは、行頭の記号に対してだけ開きます。コマンドは行頭に入力するものだからです。
+
+<ComponentPreview name="commands" height={384} title="コマンド" bodyClass="content-end p-lg" behaviors html={`<form class="composer max-w(480) mx-auto" style="--composer-max-rows: 3">
+  <div id="slash-commands" popover="manual" class="listbox" role="listbox" aria-label="Commands" data-trigger="/" data-trigger-at="line">
+    <div class="listbox-option" role="option" data-value="/deploy"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.3333C4 4.6667 3.6667 8.6667 5.6667 12.3333H10.3333C12.3333 8.6667 12 4.6667 8 1.3333Z"/><circle cx="8" cy="6.6667" r="0.85" fill="currentColor" stroke="none"/><path d="M10.016 12.3333Q10.1079 12.4463 10.2446 12.5147L12.5342 13.6594A0.6999 0.6999 0 0 0 13.5377 13.1484L14.1443 9.5091Q14.1989 9.1824 13.9807 8.9328L11.9808 6.6473A0.7011 0.7011 0 0 0 11.3582 6.4146C11.5022 7.0678 11.5536 7.7269 11.5195 8.3865L11.635 7.7707L13.1346 9.4845L12.6181 12.5833L10.8942 11.7215L11.1203 10.5157C10.924 11.1275 10.6597 11.7349 10.3333 12.3333H10.016ZM4.6418 6.4146A0.6958 0.6958 0 0 0 4.0192 6.6473L2.0193 8.9328Q1.8012 9.1824 1.8557 9.5091L2.4623 13.1484A0.6999 0.6999 0 0 0 3.4658 13.6594L5.7554 12.5147Q5.8921 12.4463 5.984 12.3333H5.6667C5.3403 11.7349 5.076 11.1275 4.8797 10.5157L5.1058 11.7215L3.3819 12.5833L2.8654 9.4845L4.365 7.7707L4.4805 8.3865C4.4464 7.7269 4.4978 7.0678 4.6418 6.4146Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6.6667 15L9.3333 15"/></svg><span class="listbox-body"><span>Deploy</span><span class="listbox-description">Ship this branch to production</span></span><span class="listbox-end">/deploy</span></div>
+    <div class="listbox-option" role="option" data-value="/rollback"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3L3.1414 5.8586A0.2 0.2 0 0 0 3.1414 6.1414L6 9"/><path d="M2.715 6.4108A0.4996 0.4996 0 0 0 3 6.5H9.5A2.9999 2.9999 0 0 1 10.6043 12.2894Q10.0722 12.5 9.5 12.5L5.9755 12.5006A0.5 0.5 0 0 0 5.9266 13.4946L6 13.5H9.5A3.9999 3.9999 0 0 0 10.9724 5.7808Q10.263 5.5 9.5 5.5L2.9621 5.5014A0.5007 0.5007 0 0 0 2.715 5.5892A0.7044 0.7044 0 0 0 2.715 6.4108Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg><span class="listbox-body"><span>Roll back</span><span class="listbox-description">Return to the last deployment</span></span><span class="listbox-end">/rollback</span></div>
+    <div class="listbox-option" role="option" data-value="/snooze"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.25 6C4.25 4.25 6 2.5 8 2.5C10 2.5 11.75 4.25 11.75 6V8.25C11.75 9.75 12.75 10.75 13.25 11.25Q13.5 11.75 12.75 11.75H3.25Q2.5 11.75 2.75 11.25C3.25 10.75 4.25 9.75 4.25 8.25Z"/><path d="M6.85 14Q8 15 9.15 14"/><path d="M6.5 5.75L9.1739 5.75A0.15 0.15 0 0 1 9.2878 5.9976L6.7122 9.0024A0.15 0.15 0 0 0 6.8261 9.25L9.5 9.25"/></svg><span class="listbox-body"><span>Snooze alerts</span><span class="listbox-description">Quiet this channel for an hour</span></span><span class="listbox-end">/snooze</span></div>
+    <div class="listbox-option" role="option" data-value="/assign"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.25" cy="4.5" r="2"/><path d="M2.25 13.75V12.5C2.25 10.7 3.85 9.5 5.35 9.5H7.15C8.65 9.5 10.25 10.7 10.25 12.5V13.75"/><path d="M11 6.3333L14.3333 6.3333"/><path d="M12.6667 4.6667L12.6667 8"/></svg><span class="listbox-body"><span>Assign</span><span class="listbox-description">Hand the incident to someone</span></span><span class="listbox-end">/assign</span></div>
+    <div class="listbox-empty">No command by that name.</div>
+  </div>
+  <textarea class="composer-field" name="message" aria-label="Message to #deploys" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="slash-commands" placeholder="Message #deploys, or type / for a command"></textarea>
+  <div class="composer-status" role="status"></div>
+  <div class="composer-toolbar">
+    <div class="composer-end">
+      <span class="composer-hint">/ for commands</span>
+      <button class="btn btn-primary btn-square btn-sm" aria-label="Send"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(-90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(-90 8 8)"/></svg></button>
+    </div>
+  </div>
+</form>`} caption="/ を入力してコマンドを選んでください。行の途中のスラッシュは、ただのスラッシュです。" />
+
+ビヘイビアをメッセージ入力欄に適用するか、`attach()` を一度呼び出して、ページ上のすべてのパターンに適用します。
+
+```js
+import { suggest } from '@master/ui/behaviors/suggest.js'
+
+const detach = suggest(document.querySelector('.composer'))
+```
+
+ビヘイビアはデータを持ちません。リストにすでにある選択肢を、そのテキストで絞り込みます。人の一覧をサーバーから取得する場合は、`{ filter: false }` を指定して適用し、入力欄が発行する `suggest` イベントに応答します。このイベントの `detail` には `trigger` と `query` が入っています。応答を待つ間はリストに `aria-busy="true"` を指定し、選択肢を書き込んでから `aria-busy` を取り除きます。待機中の表示はほかの[リストボックス](/components/listbox#loading)と同じで、まだ一致なしの行は表示されず、前の応答の選択肢は控えめになります。処理中のリストでは、ビヘイビアがアクティブな選択肢を選ばないため、Enter は前の応答を確定せずに応答を待ちます。表示するものがないリストは開きません。入力欄は書き込む前に、`value`、`option`、記号と検索語が占める範囲を含む、取り消し可能な `accept` イベントを発行します。コマンドの名前を書き込む代わりに別の処理をするには、`preventDefault()` を呼び出します。
+
+スクリプトがない場合、入力欄は通常のテキストエリアです。記号はテキストとして入力され、リストは開きません。
+
+ツールの中に置いた[絵文字ピッカー](/components/emoji#composer)は、選んだ絵文字をキャレットがあった位置に書き込みます。記号が `:` のリストは、入力に合わせて名前から絵文字を候補として示します。
 
 ## アクセシビリティ \{#accessibility\}
 
@@ -77,8 +161,21 @@ field.addEventListener('keydown', event => {
 - メッセージ入力欄は `<form>` なので、送信ボタンから送信でき、パスワードマネージャーや拡張機能からも認識できます。
 - アイコンボタンには `aria-label` を指定します。Tab キーで移動すると、入力欄の後に読み順どおりに各ツールへフォーカスが移ります。
 - パネルの余白をクリックしても、既定では入力欄にフォーカスは移りません。パネル全体をクリック対象にするには、入力欄を `<label>` で囲みます。
-- タッチ画面でも入力欄の文字サイズは変わりません。フォーカス時の iOS の拡大は、ページの[ビューポート](/guide/installation#set-the-viewport)で防ぎます。
-- アシスタントの返信のように返信を生成している間も、読者が次のメッセージを書けるよう入力欄は有効なままにし、送信ボタンの位置に、文言で名前を付けた「停止」ボタンを置きます。メッセージ入力欄全体を無効にすると、「停止」と下書きも一緒に使えなくなります。停止した返信は、完全なものではなく途中までであることを伝えます。
+- 候補を持つ入力欄は、テキストボックスのロールを保ちます。テキストエリアにはほかのロールを指定できず、テキストボックスには `aria-expanded` がありません。アクティブな選択肢は入力欄の `aria-activedescendant` で参照します。場所を取らない `role="status"` 領域である `composer-status` には、利用者が入力を止めたときに、開いているリストの候補の数が書き込まれます。ページの言語で伝えるには、`announce` を渡します。
+- 入力メソッドで変換している間、ビヘイビアは何も読み取らず、キーも受け取りません。Enter と矢印キーは変換操作に使われます。
+- タッチスクリーンでは、リストの各行の高さは 44px です。行をタップしても入力欄からフォーカスが移らないため、キーボードは表示されたままです。
+- タッチスクリーンでも入力欄の文字サイズは変わりません。フォーカス時の iOS の拡大は、ページの[ビューポート](/guide/installation#set-the-viewport)で防ぎます。
+- アシスタントの返信のように返信を生成している間も、利用者が次のメッセージを書けるよう入力欄は有効なままにし、送信ボタンの位置に、文言で名前を付けた「停止」ボタンを置きます。メッセージ入力欄全体を無効にすると、「停止」と下書きも一緒に使えなくなります。停止した返信は、完全なものではなく途中までであることを伝えます。
+
+## キーボード操作 \{#keyboard\}
+
+<ContractTable name="composer" show="keyboard" />
+
+## React、Svelte、Vue \{#frameworks\}
+
+`composer` コンポーネントは、フォーム、入力欄、そして `suggestions` の各項目に対応するリストを描画し、ビヘイビアを適用します。記号の後に入力された内容は `onSuggest` に、確定したものは `onAccept` に渡します。ツールは子要素として渡し、添付ファイルはそれと並べて渡します。`npx master-ui add composer` でプロジェクトにコピーできます。構成と使い方は [React、Svelte、Vue](/guide/frameworks) を参照してください。
+
+<FrameworkSource name="composer" />
 
 ## クラス \{#classes\}
 
@@ -87,6 +184,10 @@ field.addEventListener('keydown', event => {
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="composer" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['message', 'combobox', 'mention', 'emoji', 'editor']} />
 
 ## ソース \{#source\}
 

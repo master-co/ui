@@ -138,7 +138,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | OTP | `otp`, `otp-slot`, `otp-separator` |
 | Stepper | `stepper`, `stepper-field`, `stepper-value`, `stepper-display`, `stepper-scrub` |
 | Wheel | `wheel`, `wheel-sm`, `wheel-column`, `wheel-option`, `wheel-separator` |
-| Composer | `composer`, `composer-field`, `composer-attachments`, `composer-toolbar`, `composer-end`, `composer-hint` |
+| Composer | `composer`, `composer-field`, `composer-attachments`, `composer-toolbar`, `composer-end`, `composer-hint`, `composer-status` |
 | Tabs | `tabs`, `tabs-item`, `tabs-close`, `tabs-sm` |
 | Navbar | `navbar`, `navbar-floating`, `navbar-pane`, `navbar-medium`, `navbar-wide`, `navbar-brand`, `navbar-nav`, `navbar-link`, `navbar-end`, `navbar-toggle`, `navbar-progress` |
 | Tab bar | `tabbar`, `tabbar-floating`, `tabbar-item`, `tabbar-label` |
