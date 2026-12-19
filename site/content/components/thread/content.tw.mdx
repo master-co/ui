@@ -5,6 +5,7 @@ description: "由留言與回覆組成，以細線將每則回覆連到它所回
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 討論串由留言與回覆組成，常見於文件、審查或議題下方。每則留言都將[頭像](/components/avatar)放在頭像欄，文字放在旁邊。回覆列在留言文字下方，一道細線從留言的頭像往下延伸，再轉向各則回覆，讓讀者順著線就能看出每則回覆對應哪一則留言，無須靠縮排判斷。
@@ -49,7 +50,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 `thread` 是一份清單。每個 `thread-item` 代表一則留言，依序包含下列三個子元素。
 
 1. `thread-avatar` 包住頭像，細線沿著這一欄往下延伸。
-2. `thread-body` 放留言內容。先放 `thread-header`，其中包含 `thread-author` 及名稱旁的 `thread-meta`，再用一個 `thread-text` 放每段文字。無論頁面如何設定段落，標頭與文字段落本身都沒有外距。後面可以接其他內容，例如[引文](/components/quote)或一排低調的按鈕。
+2. `thread-body` 放留言內容。先放 `thread-header`，其中包含 `thread-author` 及名稱旁的 `thread-meta`，再用一個 `thread-text` 放每段文字。無論頁面如何設定段落，標頭與文字段落本身都沒有外距。後面可以接其他內容，例如[引文](/components/quote)，最後則是 `thread-actions`，也就是讀者可對這則留言進行的操作列：[表情回應](/components/reaction)、「回覆」和選單。
 3. `thread-replies` 在有回覆時加入，內含回應這則留言的 `thread-item` 清單。
 
 留言後面有回覆時，連線就會自動顯示。每則回覆都以折線接到主線，並在碰到頭像前收尾。線條採用半透明色，因此各段會避開重疊，以免疊在一起的地方變深。
@@ -58,7 +59,9 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 回覆底下也能再接回覆。把 `thread-replies` 放進該則回覆，連線就會向內延伸一層。留言的[頭像](/components/avatar)採預設的 32px，所有層級的回覆頭像都使用 24px 的 `avatar-sm`。
 
-兩到三層就夠了。每多一層就會占去 36px 的寬度，在手機上層層縮排會讓文字失去可用空間。超過這個深度時，請在回覆開頭寫出回覆對象的名稱，並將回覆留在同一層。
+兩到三層就夠了。每多一層，文字就會少掉 36px 的寬度，在手機上層層縮排會讓文字失去可用空間。超過這個深度時，請在回覆開頭寫出回覆對象的名稱，並將回覆留在同一層。
+
+討論串是尺寸容器，寬度小於 24rem 時會還回部分寬度，回覆的起點更靠近它所連接的線：第一層回覆的起點距離所回覆留言的文字 24px，更深的每一層則距離上一層的文字 28px，而原本每一層都是 36px。頭像維持原本的尺寸，文字與頭像的距離也不變；只有轉折處的連線變短。若討論串需要不同的設定，可用 `--thread-avatar` 和 `--thread-gap` 設定頭像欄和間距。
 
 <ComponentPreview name="nesting" height={284} narrowHeight={352} title="巢狀回覆" bodyClass="p-lg" html={`<div class="card max-w(480) mx-auto">
   <ol class="thread">
@@ -97,7 +100,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 - **只有團隊看得到的備註**是帶有 `thread-note` 的 `thread-item`。它的文字位於[凹槽](/components/surface)中，以內凹的表面代表不對外公開的內容；凹槽延伸到與頭像之間的間隙，讓文字的起點仍與每則留言的文字起點相同。也請以文字說明：姓名旁的 `thread-meta` 在鎖頭之後寫著「內部備註」。備註中的回覆也是備註，同樣使用凹槽。
 - **留言之間發生的事**是 `thread-event`：例如誰指派了這段對話、狀態變成什麼。它的 `thread-event-marker` 是包住圖示的小凹槽，沒有內容時則是一個小圓點，位於頭像欄的中央；`thread-event-text` 使用淡色文字，字級比留言小一級，以 `thread-author` 標示執行者，以 `thread-meta` 標示時間。連續的事件彼此相隔 8px，看起來是同一段。
 
-<ComponentPreview name="notes-and-events" height={464} narrowHeight={820} title="備註與事件" bodyClass="p-lg" html={`<div class="card max-w(520) mx-auto">
+<ComponentPreview name="notes-and-events" height={464} mediumHeight={488} narrowHeight={820} title="備註與事件" bodyClass="p-lg" html={`<div class="card max-w(520) mx-auto">
   <ol class="thread">
     <li class="thread-item">
       <span class="thread-avatar"><span class="avatar">SK</span></span>
@@ -137,6 +140,47 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 只為改變了討論對象的事寫下事件，例如指派、狀態或期限，並省略每一次檢視和每一次編輯：每則留言之間都夾著事件的討論串，會把對話淹沒。備註是否會寄給客戶，由你的應用程式決定，絕不是由類別決定：`thread-note` 只改變它的外觀。
 
+## 傳送中與未送出 \{#sending\}
+
+留言在送出的那一刻就會出現在討論串中，早於伺服器收到它。傳送期間，請為它的 `thread-item` 加上 `aria-busy="true"`：文字會以低調的文字色等待，名稱旁的 `thread-meta` 寫著「傳送中」，前面加上 [`spinner-inline`](/components/spinner)。儲存完成後，移除這個屬性，並在原本那個詞的位置填入時間。
+
+未能儲存時，請用文字說兩次。`thread-meta` 寫著「未送出」，文字下方的 `thread-error` 說明原因；只要這一行還在，名稱旁的這段說明就會改用危險色。它下方的 `thread-actions` 提供解決方式：「重試」和「捨棄」。文字仍維持原本寫下的樣子，使用內文的文字色，因此不必重新輸入。
+
+<ComponentPreview name="sending" height={352} narrowHeight={464} title="傳送中與未送出" bodyClass="p-lg" html={`<div class="card max-w(480) mx-auto">
+  <ol class="thread">
+    <li class="thread-item">
+      <span class="thread-avatar"><span class="avatar">GH</span></span>
+      <div class="thread-body">
+        <p class="thread-header"><span class="thread-author">Grace Hopper</span> <time class="thread-meta" datetime="2026-11-12T08:02Z">3h</time></p>
+        <p class="thread-text">Can we ship the contracts before the framework components?</p>
+      </div>
+      <ol class="thread-replies">
+        <li class="thread-item" aria-busy="true">
+          <span class="thread-avatar"><span class="avatar avatar-sm">AL</span></span>
+          <div class="thread-body">
+            <p class="thread-header"><span class="thread-author">Ada Lovelace</span> <span class="thread-meta"><span class="spinner spinner-inline" aria-hidden="true"></span> Sending…</span></p>
+            <p class="thread-text">Yes, they do not depend on each other.</p>
+          </div>
+        </li>
+        <li class="thread-item">
+          <span class="thread-avatar"><span class="avatar avatar-sm">AL</span></span>
+          <div class="thread-body">
+            <p class="thread-header"><span class="thread-author">Ada Lovelace</span> <span class="thread-meta">Not sent</span></p>
+            <p class="thread-text">I can have them reviewed by Tuesday.</p>
+            <p class="thread-error">The connection was lost before this comment was saved.</p>
+            <div class="thread-actions">
+              <button type="button" class="btn btn-sm">Try again</button>
+              <button type="button" class="btn btn-quiet btn-sm">Discard</button>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </li>
+  </ol>
+</div>`} />
+
+樣式表只繪製這兩種狀態，不會送出任何東西：送出、重試和捨棄都由應用程式負責。[留言](/blocks/comments)區塊會以本機資料示範這三項操作。
+
 ## 討論串或訊息 \{#thread-or-message\}
 
 討論串圍繞同一主題展開，每則留言地位相同，也都可以回覆。[訊息](/components/message)是雙方對話中的一次發言，以指向發言者的氣泡呈現。沒有回覆的事件則用[時間軸](/components/timeline)呈現。
@@ -149,6 +193,8 @@ import ContractTable from '~/site/components/ContractTable.astro'
 - 作者名稱旁顯示姓名縮寫或照片的頭像屬於裝飾，旁邊的文字已提供作者名稱。
 - 備註會在 `thread-meta` 中以文字寫出「內部備註」：凹槽本身不會被朗讀。文字旁的鎖頭設為 `aria-hidden`。
 - 事件是同一份清單中的項目，因此會被計入，並在留言之間的對應位置讀出。它的標記只是裝飾，由文字說明發生了什麼事。
+- 未送出的留言要用文字說明，也就是「未送出」和原因：危險色不會被讀出，在強制色彩模式下也只是文字色。失敗發生時也要即時通知，放在帶有 `role="status"` 的即時區域中，因為這一行出現的位置不在焦點附近。「重試」和「捨棄」是真正的按鈕。
+- `aria-busy="true"` 告訴輔助技術這則留言仍在變動。無論傳送成功或失敗，結束時都要移除它，否則這則留言可能永遠不會被讀出。
 
 ## 類別 \{#classes\}
 
@@ -157,6 +203,12 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 自訂屬性 \{#custom-properties\}
 
 <ContractTable name="thread" show="properties" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['message', 'reaction', 'avatar', 'timeline']} />
+
+<ComponentLinks kind="blocks" slugs={['comments']} />
 
 ## 原始碼 \{#source\}
 

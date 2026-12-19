@@ -8,6 +8,11 @@
  * words, 20px between comments and 14px between replies. The name stands level with the middle of its avatar.
  * A note, thread-note, is a comment only the team sees: its words stand in a well. An event, thread-event, is a
  * line between comments that says what happened, with a marker in the avatar's column.
+ * The thread is a size container. Under 24rem replies start nearer the line they hang from, so the first level
+ * of replies starts 24px in from its comment's words and each deeper level 28px in from its own, where every
+ * level took 36px, and a phone keeps room for the words of a third level.
+ * A comment on its way is marked aria-busy="true" and its words wait in muted ink; one that was not sent holds
+ * a thread-error, the line that says why, over the thread-actions that try again.
  */
 @layer components.ui {
   .thread {
@@ -16,6 +21,7 @@
     --thread-space: 1.25rem;
     /* What stands over a reply inside the thread, such as a row of reactions, stays under a sticky header outside it. */
     isolation: isolate;
+    container: thread / inline-size;
     display: grid;
     gap: var(--thread-space);
     min-width: 0;
@@ -95,6 +101,60 @@
     & + & {
       margin-block-start: .375rem;
     }
+  }
+
+  /*
+   * On its way: the comment stands in the thread at once, and until it is saved its words wait in muted ink. The
+   * word that says so, Sending, is a thread-meta beside the name, with a spinner where one is wanted. A comment
+   * that is not saved yet has no replies, so the rule reaches no other comment's words.
+   */
+  .thread-item[aria-busy="true"] .thread-text {
+    color: var(--color-text-muted);
+  }
+
+  /*
+   * Not sent: the line that says why, under the words, in the danger ink at a caption's size. The comment's
+   * thread-meta, which says Not sent where the time would be, takes the same ink. The words stay as written.
+   */
+  .thread-error {
+    min-width: 0;
+    margin: .25rem 0 0;
+    color: var(--color-danger);
+    font-size: var(--font-size-caption);
+    line-height: 1.4;
+  }
+
+  .thread-body:has(.thread-error:not([hidden])) .thread-header .thread-meta {
+    color: var(--color-danger);
+  }
+
+  /*
+   * What a reader does with a comment, in a row under its words that wraps: its reactions, Reply, a menu, or Try
+   * again under a comment that was not sent. It stands 8px under the words, as a row of reactions alone does,
+   * and its items 6px apart, as the reactions in it are, which is also as far as a small square button's target
+   * reaches on touch. It stands over the reply under it, as a row of reactions does, so the target a finger has
+   * under a button is the button's; rows that wrap stand far enough apart on touch that two targets do not meet.
+   * A row of reactions inside it has no margin of its own: it has one only where it follows the words by itself.
+   * As heavy as it needs to be to outrank the reactions' own rule, which loads later.
+   */
+  .thread-actions {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem;
+    min-width: 0;
+    margin: .375rem 0 0;
+    padding: 0;
+
+    @media (pointer: coarse) {
+      row-gap: .75rem;
+    }
+  }
+
+  .thread-body .thread-actions .reaction-group {
+    margin-block-start: 0;
   }
 
   /* Who wrote it. */
@@ -205,14 +265,26 @@
   /* The replies, under the words. Their avatars are a size smaller. */
   .thread-replies {
     --thread-parent: var(--thread-rail);
+    /* How far the replies start before the words' column: nothing, until the thread is narrow. */
+    --thread-pull: 0px;
     --thread-avatar: 1.5rem;
     --thread-space: .875rem;
     display: grid;
     grid-area: 2 / 2;
     min-width: 0;
     margin: 0;
+    margin-inline-start: calc(-1 * var(--thread-pull));
     padding: 0;
     list-style: none;
+
+    /*
+     * In a narrow thread the replies start 4px before the middle of the comment's avatar would reach them: the
+     * elbow is then as long as the gap, 12px, which its 10px corner still fits. Avatars keep their sizes and
+     * the words keep their distance from them; only the step between levels is shorter.
+     */
+    @container thread (inline-size < 24rem) {
+      --thread-pull: calc(var(--thread-parent) - .25rem);
+    }
 
     .thread-item {
       padding-block-start: var(--thread-space);
@@ -222,8 +294,8 @@
         content: '';
         position: absolute;
         inset-block-start: 0;
-        inset-inline-start: calc(-1 * (var(--thread-gap) + var(--thread-parent)) - .5px);
-        width: calc(var(--thread-gap) + var(--thread-parent) - .25rem);
+        inset-inline-start: calc(var(--thread-pull) - (var(--thread-gap) + var(--thread-parent)) - .5px);
+        width: calc(var(--thread-gap) + var(--thread-parent) - var(--thread-pull) - .25rem);
         height: calc(var(--thread-space) + var(--thread-avatar) / 2);
         border-block-end: 1px solid var(--color-line-divider);
         border-inline-start: 1px solid var(--color-line-divider);
@@ -236,7 +308,7 @@
         content: '';
         position: absolute;
         inset-block: calc(var(--thread-space) + var(--thread-avatar) / 2 - .625rem) 0;
-        inset-inline-start: calc(-1 * (var(--thread-gap) + var(--thread-parent)) - .5px);
+        inset-inline-start: calc(var(--thread-pull) - (var(--thread-gap) + var(--thread-parent)) - .5px);
         width: 1px;
         background: var(--color-line-divider);
         pointer-events: none;
@@ -254,7 +326,7 @@
     }
   }
 
-  :is(.thread, .thread-item, .thread-avatar, .thread-body, .thread-header, .thread-replies, .thread-event, .thread-event-marker)[hidden]:not([hidden="until-found" i]) {
+  :is(.thread, .thread-item, .thread-avatar, .thread-body, .thread-header, .thread-actions, .thread-replies, .thread-event, .thread-event-marker)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }
