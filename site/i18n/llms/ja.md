@@ -13,6 +13,6 @@ Master UI のマークアップを書くときのルール
 - `npx master-ui check` を実行すると、コントラクトに反するマークアップが報告されます。
 - 見た目を変更する場合は、目的を満たす最も小さな変更から選びます。要素のユーティリティ、テーマトークン、公開カスタムプロパティ、テーマファイルの順に検討し、必要な場合に `npx master-ui own <name>` でソースをプロジェクトに取り込みます。詳細はカスタマイズガイドを参照してください。
 
-ライブラリと再利用可能なコード例には、[MIT ライセンス]({origin}/license.txt)が適用されます。
+ライブラリーと再利用可能なコード例には、[MIT ライセンス]({origin}/license.txt)が適用されます。
 
-データと配布ファイルの一覧には、[全コントラクト]({origin}/contracts.json)、[コントラクトのスキーマ]({origin}/contract.schema.json)、[テーマトークン]({origin}/theme.json)、[レジストリ]({origin}/r/registry.json)、[ライブラリのプレーン CSS]({origin}/standalone.css)、[全ビヘイビアを 1 つにまとめたスクリプト]({origin}/behaviors.js)があります。
+データと配布ファイルの一覧には、[全コントラクト]({origin}/contracts.json)、[コントラクトのスキーマ]({origin}/contract.schema.json)、[テーマトークン]({origin}/theme.json)、[レジストリー]({origin}/r/registry.json)、[ライブラリーのプレーン CSS]({origin}/standalone.css)、[全ビヘイビアを 1 つにまとめたスクリプト]({origin}/behaviors.js)があります。
