@@ -117,7 +117,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Checkbox | `check`, `checkbox` |
 | Radio | `radio` |
 | Switch | `switch`, `switch-sm`, `switch-lg` |
-| Slider | `slider`, `slider-vertical` |
+| Slider | `slider`, `slider-vertical`, `slider-scale`, `slider-mark` |
 | Range | `range`, `range-start`, `range-end` |
 | Dial | `dial`, `dial-full`, `dial-sm`, `dial-lg`, `dial-thumb`, `dial-value`, `dial-ticks`, `dial-mark` |
 | Segmented control | `segmented`, `segmented-item`, `segmented-input`, `segmented-sm`, `segmented-lg` |
