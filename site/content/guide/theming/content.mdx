@@ -34,6 +34,59 @@ export const specimen = `<div class="tray max-w(440) mx-auto">
   </div>
 </div>`
 
+export const domains = `<section class="card container-inline max-w(520) mx-auto" aria-labelledby="porcelain-domains">
+  <header class="card-header">
+    <h3 class="card-title" id="porcelain-domains">Domains</h3>
+    <p class="card-description">Point a domain at the production deployment of atlas-web.</p>
+  </header>
+  <div class="card-body flex flex-col gap-md">
+    <div class="field">
+      <label for="porcelain-domain">Add a domain</label>
+      <div class="input-group">
+        <input class="input-group-field" id="porcelain-domain" placeholder="status.atlas.dev">
+        <button type="button" class="btn">Add</button>
+      </div>
+    </div>
+    <div class="mx(-16)">
+      <table class="table table-baseline">
+        <thead>
+          <tr class="table-row">
+            <th class="table-heading" scope="col">Domain</th>
+            <th class="table-heading" scope="col">Status</th>
+            <th class="table-heading table-actions" scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="table-row">
+            <th class="table-cell table-primary" scope="row">atlas.dev</th>
+            <td class="table-cell"><span class="badge badge-dot badge-success">Verified</span></td>
+            <td class="table-cell table-actions"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for atlas.dev"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+          </tr>
+          <tr class="table-row">
+            <th class="table-cell table-primary" scope="row">docs.atlas.dev</th>
+            <td class="table-cell"><span class="badge badge-dot badge-warning">Pending</span></td>
+            <td class="table-cell table-actions">
+              <button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" id="porcelain-actions" popovertarget="porcelain-menu" aria-label="Actions for docs.atlas.dev"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button>
+              <div id="porcelain-menu" popover class="menu menu-end">
+                <button type="button" class="menu-item" popovertarget="porcelain-menu" popovertargetaction="hide">Check DNS again</button>
+                <button type="button" class="menu-item" popovertarget="porcelain-menu" popovertargetaction="hide">Copy the records</button>
+                <hr class="menu-separator">
+                <button type="button" class="menu-item menu-item-danger" popovertarget="porcelain-menu" popovertargetaction="hide">Remove docs.atlas.dev</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  // The preview opens the menu so the page shows it; in a product the button does.
+  document.getElementById('porcelain-menu').showPopover({ source: document.getElementById('porcelain-actions') })
+})
+</script>`
+
 A theme gives values to the tokens and defines the material recipes that components read. You can change one shared value, limit it to part of a page, or replace the material across the interface while keeping the component markup and behavior.
 
 For the material choices behind Moonstone and Obsidian, see [Design](/guide/design). [Default theme](/guide/theme) documents their token roles and values. To decide whether a change belongs in a theme or in a component, start with [Customization](/guide/customization).
@@ -54,6 +107,24 @@ Override a token after the import. Every component that reads it follows.
 ```
 
 This changes brand surfaces and the default control radius. Small and large controls use their own radius tokens. Check `--color-brand-ink` against the new face; brand-colored text uses the separate `--color-brand-text` token and does not automatically take the new hue.
+
+A line or one of the two quiet inks, `--color-text-muted` and `--color-text-disabled`, is a step firmer for a reader who asks for [more contrast](/guide/theme#more-contrast). The value you set holds for that reader too: the theme's firmer value comes through a property its own value reads, `--color-line-contour-more-contrast` for `--color-line-contour`, and yours does not read it. To give that reader a firmer value of your own, read the property the same way and set it under the query:
+
+```css name=app.css
+@theme {
+  --color-line-contour: var(--color-line-contour-more-contrast, light-dark(oklch(22% .02 250 / .14), oklch(100% 0 none / .16)));
+}
+
+@layer theme {
+  @media (prefers-contrast: more) {
+    :root, :host {
+      --color-line-contour-more-contrast: light-dark(oklch(22% .02 250 / .32), oklch(100% 0 none / .36));
+    }
+  }
+}
+```
+
+Leave the block out and that reader gets the theme's firmer contour in place of yours. Set the property at the root, as here: the token reads it where the token is declared, so a value set for a region below changes nothing, and [`master-ui check`](/guide/contracts#diagnostics) reports it as `unread-contrast`. After a [compiled stylesheet](#without-master-css), write the same in plain CSS: the token in `@layer theme { :root { … } }`, and the block beside it.
 
 ### A face is two tones \{#faces\}
 
@@ -151,7 +222,7 @@ An app is read at a desk, in small type and half-pixel lines. A marketing page, 
 <main class="site scope">…</main>
 ```
 
-The type sizes and the title's weight reach every component in the region as they are; the line and its width need the `scope` class, since the shadows are made of them. The heights of controls are not tokens: a region that wants taller buttons and fields writes `btn-lg` and `input-lg` in its markup.
+The type sizes and the title's weight reach every component in the region as they are; the line and its width need the `scope` class, since the shadows are made of them. The heights of controls are tokens too: a region whose buttons and fields should stand taller sets `--height-control` and its sizes beside the type, as a [denser theme](#denser) sets them lower.
 
 A brand's region often goes further: titles in a face of their own, a lead and a list of posts set larger, and brand buttons with a depth of their own. The face and the depth are tokens, set on the region like the sizes. A lead's size and a list title's size belong to their components, so they are properties:
 
@@ -173,6 +244,21 @@ A brand's region often goes further: titles in a face of their own, a lead and a
 `--font-family-title` reaches every title in the region that takes `--font-weight-title`, from a heading to a card's and a dialog's. `--list-title-size` is read where it is set, so the region sets it once. `--lead-size` is declared by each size of lead, so the rule sets it on the lead itself. `--shadow-tone` takes the place of the depth the theme mixes from a button's hue, and a state with no value of its own keeps it. Write it with tokens, since it is resolved on the region, where no button's hue is known yet.
 
 Buttons with round ends are `btn-pill` on each button, not a radius token. `--radius-control` is the corner of a field too. A button's corner apart from a field's is `--radius-button`, with `--radius-button-sm` and `--radius-button-lg` for the other sizes: unset, a button takes the control's corner, and set on the theme or a region, every button that stands on its own takes it. A button in a holder such as an alert, a toast or an input group keeps the corner the holder works out for it, pill or not.
+
+### A denser theme \{#denser\}
+
+A tool used all day, such as an editor or a console, fits more on a screen with shorter controls. The heights of the [control row](/guide/theme#control-heights) are four tokens; set them in the theme, and every button, field, select, segmented control and snippet follows at each size, with what stands inside it:
+
+```css name=themes/dense.css
+@theme {
+  --height-control-xs: 1.5rem;
+  --height-control-sm: 1.75rem;
+  --height-control: 2rem;
+  --height-control-lg: 2.5rem;
+}
+```
+
+The rest is still the theme's to choose. A field keeps its type size and, at a lower height, takes the room from over and under its line, so it stays as tall as the button beside it; if the words look crowded, lower the `--font-size-*` steps too. Icons keep their 14, 16 and 18px, labels their sizes and buttons their inline padding. The corners are their own tokens, and a 10px corner on a 32px button reads rounder than on a 38px one: lower `--radius-control` and its sizes with the heights when the corners should look the same. Rows of a list, bars and the parts with a scale of their own keep their heights. On a touch screen a control keeps the height the theme gives it, and its target still grows to 44px around it: that is the size a finger is owed, not a height a theme decides.
 
 ### Keep circular corners \{#circular-corners\}
 
@@ -203,6 +289,7 @@ Use this checklist when building a theme. [Default theme](/guide/theme) explains
 | Hue | `--color-brand`, `-brand-ink`, `-brand-text`, `--color-info`, `-success`, `-warning`, `-danger`, `--color-tone-highlight`, `-tone-highlight-soft`, and the depth of a hued control, `--shadow-tone`, `-tone-hover`, `-tone-pressed` |
 | Pictures and supplied colors | `--color-line-image`, `-image-strong`, `--color-line-on-color`, `--color-highlight-on-color`, `--color-on-image`, `-on-image-shade`, `--color-mark`, `-mark-underline`, `--color-sheen` |
 | Shape | `--radius-chip`, `-control-sm`, `-control`, `-control-lg`, `-surface`, a button's own `--radius-button-sm`, `-button`, `-button-lg`, `--corner-shape`, `--corner-scale` |
+| How tall a control stands | `--height-control-xs`, `-control-sm`, `-control`, `-control-lg` |
 | Travel and time | `--lift`, `--duration-press`, `-quick`, `-base`, `--easing-glide` |
 | Type | `--font-weight-control`, `--font-weight-title`, `--font-family-title`, `--font-family-figures`, the `--font-size-*` steps, and the preset's `--font-sans` and `--font-mono` |
 
@@ -224,13 +311,47 @@ The same markup, in each theme:
 
 <ComponentPreview name="paper" height={536} narrowHeight={688} title="Paper" theme stylesheet="paper" bodyClass="p-lg" html={specimen} />
 
-Read its source as a template. It is a list of tokens, a corner setting, and two recipes.
+Read its source as a template. It is a list of tokens, a corner setting, a block for more contrast, the scope that works its shadows out again, and two recipes.
 
 <ComponentSource name="paper" directory="themes" />
 
-### Start a theme file \{#create-a-theme\}
+## Porcelain, a third theme \{#porcelain\}
 
-Copy Paper from the installed package when you want a flat starting point, or copy `theme.css` to retain the default material as your starting point:
+Porcelain is published in `@master/ui/themes/porcelain.css`. Where Paper takes the light away, Porcelain keeps the default material and changes the choices Paper leaves alone: the hue of the neutrals and of the ink, how far a shadow falls, how round a corner is, how far a control travels and the face of a title. It changes no component stylesheet.
+
+```css name=app.css
+@import '@master/css';
+@import '@master/ui';
+@import '@master/ui/themes/porcelain.css';
+```
+
+| Decision | Moonstone and Obsidian | Paper | Porcelain |
+| --- | --- | --- | --- |
+| Faces | Lit: a fall of light, and a shadow under a raised face | Flat, with firmer lines | Lit, with a brighter edge and a wider, softer shadow |
+| Neutrals | Zinc | Warm | Cool blue-grey, and a deep blue-black at night |
+| Ink | Near black, near white at night | The inverse surface, flat | A blue-black glaze, a cool white at night |
+| Corners | Squircles where the browser draws them | Tighter, and circular | Rounder, and squircles where the browser draws them |
+| Travel | `--lift: .5px` | `0px` | `1px` |
+| Titles | The control weight, in the text face | The control weight, in the text face | `600`, in `ui-rounded` where the platform has it |
+| Brand | Indigo | Green | Cobalt |
+
+The specimen above, in Porcelain:
+
+<ComponentPreview name="porcelain" height={536} narrowHeight={688} title="Porcelain" theme stylesheet="porcelain" bodyClass="p-lg" html={specimen} />
+
+The same theme on a part of a product: a card with a field, and a table whose row has its menu open. Toggle Theme to see it in the dark scheme:
+
+<ComponentPreview name="porcelain-domains" height={492} narrowHeight={512} title="Domains in Porcelain" theme stylesheet="porcelain" bodyClass="content-start p-lg" html={domains} />
+
+`ui-rounded` is the rounded system face Safari offers on Apple platforms. Other browsers skip it and set titles in the text face, still at the heavier weight.
+
+Read its source beside Paper's. It is a list of tokens, a block for more contrast and the scope that works its shadows out again.
+
+<ComponentSource name="porcelain" directory="themes" />
+
+## Start a theme file \{#create-a-theme\}
+
+Copy a published theme from the installed package to start from it: Paper for a flat material, Porcelain for a lit one. Copy `theme.css` to start from the default material itself:
 
 ```bash
 mkdir -p themes
@@ -247,28 +368,53 @@ Import your file after the library, then edit its tokens and recipes:
 
 Rebuild with your existing Master CSS integration. The component markup stays the same; compare a button, a field, an ink surface and an overlay in both color schemes before applying the theme throughout the app.
 
+A file that sets its own lines or quiet inks gives them values for [more contrast](/guide/theme#more-contrast) too. Each published theme does already; keep the shape. Each of those tokens reads its `-more-contrast` property first, with its ordinary value as the fallback, and the block under the query sets only the properties:
+
+```css name=themes/app.css
+@theme {
+  --color-line-contour: var(--color-line-contour-more-contrast, light-dark(oklch(24% .006 80 / .22), oklch(100% 0 none / .22)));
+  --color-text-muted: var(--color-text-muted-more-contrast, light-dark(oklch(48% .008 80), oklch(69% .007 90)));
+  /* …and every other line and quiet ink the file sets */
+}
+
+@layer theme {
+  @media (prefers-contrast: more) {
+    :root, :host {
+      --color-line-contour-more-contrast: light-dark(oklch(24% .006 80 / .4), oklch(100% 0 none / .42));
+      --color-text-muted-more-contrast: light-dark(oklch(38% .008 80), oklch(80% .007 90));
+      /* …the same properties, firmer */
+    }
+  }
+}
+```
+
+The block sets no token on purpose. Master CSS writes the tokens of `@theme` as a `:root` rule of their own. From Master CSS 2.2.1 that rule is in `theme.tokens`, a layer inside the theme layer, one that the theme layer's own rules outrank, so a token set again under the query would replace, for every reader who asks for more contrast, the value a project gives that token in `@theme`. Before 2.2.1 the rule came after the file's own rules in the theme layer, where the same token would lose to its ordinary value. A property that is not a token stays where the file writes it, and your block comes after the library's, so its values win over the default theme's. A token that reads the property without a block of its own gives that reader the default theme's firmer value; one that does not read it keeps its ordinary value for them. A project that sets one of these tokens after your file keeps its value in both modes, as it does after the library.
+
 ## Recipes \{#recipes\}
 
 A few materials are more than one value: a face with its fall of light, a control with a face for each state. The theme writes these as mixins, and a component applies them by name. A theme file may define a mixin again; the last definition is the one every component gets.
 
-| Mixin | What it draws | Paper |
-| --- | --- | --- |
-| `--surface-sheet` | A raised face | Flat, through `--color-surface-raised-low` |
-| `--surface-ink` | A sheet of ink: an inverse sheet, a sent message | Flat, through the `-inverse-high` and `-low` tokens |
-| `--surface-brand` | A band of the brand's color: a brand banner | Redefined: one flat hue |
-| `--control-ink`, `-hover`, `-pressed` | The primary button's face and shadow in each state | Flat, through the ink tokens |
-| `--control-tone`, `-hover`, `-pressed` | A hued control, mixed from the control's own `--tone` | Redefined: one flat hue |
-| `--surface-thumb` | The thumb of a switch and a slider | Flat, through the thumb tokens |
-| `--focus-ring` | Keyboard focus | Unchanged |
-| `--on-ink` | What an ink surface tells the inline chips, badges and marks it holds | Unchanged |
-| `--anchored`, `--pop` | Where a popover stands, and how it enters and leaves | Unchanged |
-| `--scope` | The tokens a [scope](/components/scope) works out again inside a region: the shadows and the aliases made of other tokens | Redefined: its own shadows, and the faces it makes of one tone |
+| Mixin | What it draws | Paper | Porcelain |
+| --- | --- | --- | --- |
+| `--surface-sheet` | A raised face | Flat, through `--color-surface-raised-low` | Unchanged |
+| `--surface-ink` | A sheet of ink: an inverse sheet, a sent message | Flat, through the `-inverse-high` and `-low` tokens | Unchanged |
+| `--surface-brand` | A band of the brand's color: a brand banner | Redefined: one flat hue | Unchanged |
+| `--control-ink`, `-hover`, `-pressed` | The primary button's face and shadow in each state | Flat, through the ink tokens | Unchanged |
+| `--control-tone`, `-hover`, `-pressed` | A hued control, mixed from the control's own `--tone` | Redefined: one flat hue | Unchanged |
+| `--surface-thumb` | The thumb of a switch and a slider | Flat, through the thumb tokens | Unchanged |
+| `--focus-ring` | Keyboard focus | Unchanged | Unchanged |
+| `--on-ink` | What an ink surface tells the inline chips, badges and marks it holds | Unchanged | Unchanged |
+| `--anchored`, `--anchored-beside`, `--pop` | Where a popover stands, under or over its control or beside it, and how it enters and leaves | Unchanged | Unchanged |
+| `--touch-target`, `--touch-target-block` | The empty box that grows where a finger lands on a coarse pointer, around a control or above and below it | Unchanged | Unchanged |
+| `--scope` | The tokens a [scope](/components/scope) works out again inside a region: the shadows and the aliases made of other tokens | Redefined: its own shadows, and the faces it makes of one tone | Redefined: its own shadows |
 
 A category's four roles are tokens too, `--color-category-<name>-surface`, `-text`, `-line` and `-mark`, so a theme retunes a palette as it retunes any color, and keeps the contrast the [default theme](/guide/theme#category) holds: its text 4.5:1 and its mark 3:1 on its surface and on the faces it stands on. In `packages/ui`, `scripts/category.ts` writes the default ones from the preset's palettes.
 
-Reach for a token first. Paper redefines only two recipes, because each mixes its face from a hue instead of reading a token: the toned control from a hue the control sets on itself, which a token at the root cannot read, and the brand's band, which mixes a lighter top and a darker edge from `--color-brand` that no token sets.
+Reach for a token first. Paper redefines only two recipes, because each mixes its face from a hue instead of reading a token: the toned control from a hue the control sets on itself, which a token at the root cannot read, and the brand's band, which mixes a lighter top and a darker edge from `--color-brand` that no token sets. Porcelain redefines none of them: a lit material reads every recipe through its tokens.
 
 Tokens are custom properties and work at run time, on any element. Mixins are resolved when Master CSS compiles the stylesheet, so a redefined mixin applies to the whole build.
+
+Beside the mixins, `theme.css` names the places a popover tries when it would leave the window: `@position-try --anchored-room` takes the room there is and scrolls, and `--anchored-under` and `--anchored-over` stand a panel that has no room beside its control under it or over it. They are plain CSS, read by the browser and not compiled; a theme that declares one again by the same name replaces it, since the last rule of a name wins.
 
 ## Without Master CSS \{#without-master-css\}
 
@@ -282,7 +428,7 @@ The package also ships each theme compiled with the components into plain CSS. A
 }
 ```
 
-For a page without a bundler, serve that compiled file from your static assets; see [Installation](/guide/installation#without-master-css) for the reset and utility limitations. `dist/standalone.css` contains moonstone and obsidian. A compiled file accepts custom-property overrides, but redefining a mixin requires compiling a theme with Master CSS.
+Porcelain's is `@master/ui/dist/themes/porcelain.css`. For a page without a bundler, serve that compiled file from your static assets; see [Installation](/guide/installation#without-master-css) for the reset and utility limitations. `dist/standalone.css` contains moonstone and obsidian. A compiled file accepts custom-property overrides, but redefining a mixin requires compiling a theme with Master CSS.
 
 ## Rules for a theme \{#rules\}
 
@@ -291,6 +437,6 @@ For a page without a bundler, serve that compiled file from your static assets; 
 - **Keep the edges findable.** If a theme removes light and shade, its lines carry more of the boundary. Paper uses firmer line tokens, tuned separately for each role and color scheme.
 - **A theme with shadows of its own writes `--scope` again.** The mixin lists every token made of other tokens, as the theme draws it. Leave one out and the default's value comes back inside a [scope](/components/scope#themes).
 - **A shadow token that draws nothing is `0 0 0 0 transparent`, not `none`.** Components compose shadows in lists, and `none` is not valid inside one.
-- **Answer a request for more contrast.** The theme firms its lines and its two quiet inks under `prefers-contrast: more`; a theme that sets its own lines writes that block too, as Paper does. Preserve the components' forced-color and reduced-motion behavior when changing recipes.
+- **Answer a request for more contrast.** The theme firms its lines and its two quiet inks under `prefers-contrast: more`; a theme that sets its own lines gives each its `-more-contrast` property and a block that sets it, as Paper and Porcelain do, in the shape [shown above](#create-a-theme). Preserve the components' forced-color and reduced-motion behavior when changing recipes.
 
-Check the result with keyboard focus, hover, press, disabled controls and invalid fields, in light and dark. Open a menu or dialog over the page to judge its edge and text against the actual backdrop. Repeat with reduced motion and forced colors: a theme that looks clear at rest can still hide a state or remove the only visible boundary.
+Check the result with keyboard focus, hover, press, disabled controls and invalid fields, in light and dark. Open a menu or dialog over the page to judge its edge and text against the actual backdrop. Repeat with reduced motion, more contrast and forced colors: a theme that looks clear at rest can still hide a state or remove the only visible boundary.
