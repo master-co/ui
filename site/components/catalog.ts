@@ -191,6 +191,8 @@ export const pages = [
   { slug: 'results', name: 'Results', category: 'Site pages', description: 'A search, the conditions beside it and the results in cards or a list, with pages.' },
   { slug: 'error', name: 'Error pages', category: 'Site pages', description: 'Not found, something went wrong and maintenance: what happened, whose fault it is and the ways out.' },
   { slug: 'status', name: 'Status', category: 'Site pages', description: 'Whether a product is up: one line for the whole, each system with ninety days of uptime, incidents and their updates.' },
+  { slug: 'article', name: 'Article', category: 'Site pages', description: 'A post, a guide or a release as a page: one reading column with the contents beside it, and what follows the last paragraph.' },
+  { slug: 'landing', name: 'Landing page', category: 'Site pages', description: 'The home page of a product, assembled from blocks: one rhythm from the announcement to the footer, and one scale of headings.' },
   { slug: 'app-shell', name: 'App shell', category: 'Application pages', description: 'A sidebar that stays while the main region scrolls, and a drawer when it is narrow.' },
   { slug: 'master-detail', name: 'Master-detail', category: 'Application pages', description: 'A list beside what is chosen in it, each scrolling by itself.' },
   { slug: 'dashboard', name: 'Dashboard', category: 'Application pages', description: 'Figures across the top and panels in a grid that reflows without queries.' },
