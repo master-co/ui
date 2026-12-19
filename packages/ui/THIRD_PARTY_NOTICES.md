@@ -30,7 +30,7 @@ SOFTWARE.
 
 ## Drawings made after other works
 
-Of the 127 icons in use, Master Icons records these 21 as studies or redraws of another library's icon. Their notices are kept here.
+Of the 130 icons in use, Master Icons records these 22 as studies or redraws of another library's icon. Their notices are kept here.
 
 | Icon | Copyright | License | Reference |
 | --- | --- | --- | --- |
@@ -39,6 +39,7 @@ Of the 127 icons in use, Master Icons records these 21 as studies or redraws of 
 | `bell` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/notification-03.svg) |
 | `calendar` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/calendar-03.svg) |
 | `check` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/tick-02.svg) |
+| `file-pdf` | Copyright (c) 2020-2026 Paweł Kuna | MIT | [source](https://github.com/tabler/tabler-icons/blob/4581ad20d8d13e24f6c3be75caaea1c4ad6c4b35/icons/outline/file-type-pdf.svg) |
 | `file-text` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/file-02.svg) |
 | `flip-horizontal` | Copyright (c) 2020-2026 Paweł Kuna | MIT | [source](https://github.com/tabler/tabler-icons/blob/4581ad20d8d13e24f6c3be75caaea1c4ad6c4b35/icons/outline/flip-horizontal.svg) |
 | `folder` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/folder-01.svg) |

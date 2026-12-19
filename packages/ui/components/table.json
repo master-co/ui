@@ -5,7 +5,7 @@
   "tier": "component",
   "category": "Data display",
   "description": "Rows of data on hairlines, with sortable headings and aligned figures.",
-  "use": "Many things compared by the same properties, column by column. It has no surface of its own: put it in a sheet or a card, and in a scroll area when it can be wider than its column. Use table for columns as wide as their cells ask, and table-grid when the columns are tracks you name, a cell runs across tracks, or the rows restack in a narrow column.",
+  "use": "Many things compared by the same properties, column by column. It has no surface of its own: put it in a sheet or a card, and in a scroll area when it can be wider than its column. Use table for columns as wide as their cells ask, and table-grid when the columns are tracks you name, a cell runs across tracks, or the rows restack in a narrow column. A table is read and worked without script; the table behavior is what moves a table-resize handle, by the pointer and by the keys.",
   "instead": [
     {
       "when": "It describes one thing with many properties, so the headings would not repeat",
@@ -17,7 +17,22 @@
     }
   ],
   "script": "optional",
+  "keyboard": [
+    {
+      "keys": "ArrowLeft, ArrowRight",
+      "action": "With the table behavior, on a table-resize handle: make its column narrower or wider by a step; the other way around from right to left"
+    },
+    {
+      "keys": "Home, End",
+      "action": "With the table behavior, on a table-resize handle: take its column to the least or the greatest width"
+    },
+    {
+      "keys": "Enter",
+      "action": "With the table behavior, on a table-resize handle: put its column back to the width its markup gave it; a double click does the same"
+    }
+  ],
   "platform": [
+    { "feature": "content-visibility", "fallback": "A table-deferred group is laid out and painted with the rest of the table: the same rows, drawn sooner than they are needed" },
     { "feature": "Subgrid", "fallback": "Each group and row of a table-grid lays the tracks of --table-columns by itself, so a track sized by its content (auto, max-content) can differ from row to row; lengths and shares line up as before" },
     { "feature": "Container queries", "fallback": "A table-stack keeps its columns at every width" },
     { "feature": "align-content on a block", "fallback": "A cell of a table-grid stands at the top of a taller row" }
@@ -76,7 +91,7 @@
       "name": "table-numeric",
       "kind": "modifier",
       "of": ["table-heading", "table-cell", "table-grid-cell"],
-      "description": "Right-aligned tabular figures, on a heading or a cell"
+      "description": "Tabular figures set on the end edge, on a heading or a cell"
     },
     {
       "name": "table-compact",
@@ -101,6 +116,12 @@
       "kind": "modifier",
       "of": ["table", "table-grid"],
       "description": "Headings stay in view while the rows scroll under them; in a table-grid the row of headings, or the table-group that holds it, is what stays"
+    },
+    {
+      "name": "table-into",
+      "kind": "modifier",
+      "of": ["table-row", "table-grid-row"],
+      "description": "Set by a script on the row that would take what is carried, a folder that files are dragged onto: a ring in the marker's ink, as tree-item-into is on a branch. It takes no room, and it lies over a selected or a current row. Take it away when the carry ends"
     },
     {
       "name": "table-link",
@@ -128,6 +149,12 @@
       "description": "Beside table-heading or a cell, on the column at a row's end that holds its buttons: as wide as what it holds, which stands at the end edge, with no padding at its start. In a table-grid give it an auto track"
     },
     {
+      "name": "table-resize",
+      "kind": "part",
+      "of": "table",
+      "description": "The handle at the end edge of a table-heading that sizes its column, on a focusable role=separator with aria-orientation=vertical, a label, and aria-valuenow, aria-valuemin and aria-valuemax in pixels: the column's width and what --table-column-min and --table-column-max come to at the default text size. The table behavior writes all three again from what the stylesheet lays out, so they stay true when the text is larger. Nothing shows at rest: the pointer over the headings draws a line on each edge that moves, and on touch the lines are always there. A table that holds one is laid out by the fixed algorithm, so every heading names its width in --table-column-width; columns that come to less than the table leave the rest empty at the end, and columns that come to more scroll in a scroll area"
+    },
+    {
       "name": "table-pinned",
       "kind": "modifier",
       "of": ["table-heading", "table-cell", "table-grid-cell"],
@@ -151,6 +178,12 @@
       "kind": "part",
       "of": "table-grid",
       "description": "A group of rows in a table-grid, on a thead, a tbody, a tfoot or a role=rowgroup: it runs across every track and hands the tracks on to its rows"
+    },
+    {
+      "name": "table-deferred",
+      "kind": "modifier",
+      "of": "table-group",
+      "description": "A group of rows of a very long table-grid that is neither laid out nor painted until it comes near the view, and keeps the room of --table-rows rows until then. The group lays the table's tracks itself, so name them as lengths and shares, not by content. Find in page and the keys still reach its rows"
     },
     {
       "name": "table-grid-row",
@@ -224,6 +257,12 @@
       "description": "The row whose record is open beside the table: it keeps the chip tone, with a short mark of ink at its start. A row may be current and selected"
     },
     {
+      "on": "table-resize",
+      "name": "disabled",
+      "mark": "aria-disabled=\"true\"",
+      "description": "The handle draws no line and takes no pointer; its column keeps its width"
+    },
+    {
       "on": "table-grid-row",
       "name": "selected",
       "mark": "aria-selected=\"true\"",
@@ -273,6 +312,31 @@
       "on": "table-grid",
       "default": "7rem",
       "description": "The width of the column of table-labels in the rows of a table-stack that has restacked"
+    },
+    {
+      "name": "--table-marker",
+      "default": "var(--color-focus)",
+      "description": "The ink of the ring around a table-into row; Highlight in forced colors"
+    },
+    {
+      "name": "--table-column-width",
+      "on": "table-heading",
+      "description": "The width of a column of a table that holds a table-resize handle, on its heading: the script writes it, in pixels. A heading that names none shares what is left with the end of the table"
+    },
+    {
+      "name": "--table-column-min",
+      "default": "3rem",
+      "description": "The least a column of a table with a table-resize handle is laid out at, whatever width is asked for, and where its handle stops. A length, in rem so that it grows with the text; set it on one table-heading for that column alone. The table behavior writes what it comes to, in pixels, to the handle's aria-valuemin"
+    },
+    {
+      "name": "--table-column-max",
+      "default": "60rem",
+      "description": "The greatest a column of a table with a table-resize handle is laid out at, and where its handle stops; on one table-heading for that column alone. The table behavior writes what it comes to, in pixels, to the handle's aria-valuemax"
+    },
+    {
+      "name": "--table-rows",
+      "on": "table-deferred",
+      "description": "How many rows a table-deferred group holds, 20 when unset, from which the room it keeps before it is drawn comes: that many rows of one line at the table's density"
     },
     {
       "name": "--table-pinned-inset",

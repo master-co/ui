@@ -36,6 +36,10 @@ export const geometryMarkup = `
   <dialog class="dialog command" aria-label="Search commands"><label class="command-search"><input class="command-input" type="search" role="combobox" aria-label="Search commands" aria-expanded="true" aria-controls="geometry-results"></label><div class="listbox command-list" id="geometry-results" role="listbox" aria-label="Commands"><div class="listbox-empty">No commands match.</div></div></dialog>
   <table class="table-grid table-stack-sm" data-grid="wide" style="--table-columns:minmax(0,2fr) minmax(0,1fr) auto"><thead class="table-group"><tr class="table-grid-row"><th class="table-heading">Invoice</th><th class="table-heading">Status</th><th class="table-heading table-numeric">Amount</th></tr></thead><tbody class="table-group"><tr class="table-grid-row" aria-selected="true"><td class="table-grid-cell table-primary">INV-2041</td><td class="table-grid-cell"><span class="table-label">Status</span>Paid</td><td class="table-grid-cell table-numeric"><span class="table-label">Amount</span>$4,200.00</td></tr><tr class="table-grid-row"><td class="table-grid-cell table-primary">INV-2040</td><td class="table-grid-cell"><span class="table-label">Status</span>Overdue</td><td class="table-grid-cell table-numeric"><span class="table-label">Amount</span>$12,800.00</td></tr></tbody></table>
   <div style="width:320px"><table class="table-grid table-stack-sm" data-grid="narrow" style="--table-columns:minmax(0,2fr) minmax(0,1fr) auto"><thead class="table-group"><tr class="table-grid-row"><th class="table-heading">Invoice</th><th class="table-heading">Status</th><th class="table-heading table-numeric">Amount</th></tr></thead><tbody class="table-group"><tr class="table-grid-row" aria-selected="true"><td class="table-grid-cell table-primary">INV-2041</td><td class="table-grid-cell"><span class="table-label">Status</span>Paid</td><td class="table-grid-cell table-numeric"><span class="table-label">Amount</span>$4,200.00</td></tr><tr class="table-grid-row"><td class="table-grid-cell table-primary">INV-2040</td><td class="table-grid-cell"><span class="table-label">Status</span>Overdue</td><td class="table-grid-cell table-numeric"><span class="table-label">Amount</span>$12,800.00</td></tr></tbody></table></div>
+  <table class="table" data-into="table"><tbody><tr class="table-row"><td class="table-cell">Brand</td></tr><tr class="table-row table-into"><td class="table-cell">Clients</td></tr><tr class="table-row"><td class="table-cell">Finance</td></tr><tr class="table-row table-into" aria-selected="true"><td class="table-cell">Launch</td></tr><tr class="table-row"><td class="table-cell">Research</td></tr></tbody></table>
+  <table class="table-grid" data-into="grid" style="--table-columns:minmax(0,1fr)"><tbody class="table-group"><tr class="table-grid-row"><td class="table-grid-cell">Brand</td></tr><tr class="table-grid-row table-into"><td class="table-grid-cell">Clients</td></tr><tr class="table-grid-row"><td class="table-grid-cell">Finance</td></tr><tr class="table-grid-row table-into" aria-selected="true"><td class="table-grid-cell">Launch</td></tr><tr class="table-grid-row"><td class="table-grid-cell">Research</td></tr></tbody></table>
+  <div data-card-media style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px"><article class="card"><img class="card-media" alt="" width="1600" height="1200" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="></article><article class="card"><div class="card-media"><img class="card-image" alt="" width="1600" height="1200" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><button class="btn btn-sm btn-square card-overlay card-overlay-end" type="button" aria-label="Save">S</button></div></article></div>
+  <div data-card-into style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px"><article class="card card-flat"><p class="card-title">Brand</p></article><article class="card card-flat card-into"><p class="card-title">Clients</p></article><article class="card card-flat card-into"><input type="checkbox" class="checkbox card-select" aria-label="Select Launch" checked><p class="card-title">Launch</p></article></div>
 </main>`
 
 export async function verifyComponentGeometry(browser: Browser, { theme, scheme, direction = 'ltr', screenshot, touch = false, forcedColors = false }: {
@@ -145,6 +149,11 @@ export async function verifyComponentGeometry(browser: Browser, { theme, scheme,
           const button = document.querySelector('[data-hang]')!.getBoundingClientRect()
           return { width: button.width, height: button.height }
         })(),
+        intoRows: [...document.querySelectorAll('[data-into]')].map(table => {
+          const rows = [...table.querySelectorAll('tr')]
+          const [plain, into, , chosen] = rows.map(row => ({ height: row.getBoundingClientRect().height, style: getComputedStyle(row).outlineStyle, width: parseFloat(getComputedStyle(row).outlineWidth), offset: parseFloat(getComputedStyle(row).outlineOffset), color: getComputedStyle(row).outlineColor }))
+          return { name: table.getAttribute('data-into'), plain, into, chosen, marker: getComputedStyle(table).getPropertyValue('--table-marker').trim() !== '' }
+        }),
         markedList: (() => {
           const list = document.querySelector('[data-marked-list]')!
           return { scroll: list.scrollHeight, client: list.clientHeight, line: getComputedStyle(list.lastElementChild!, '::after').height }
@@ -221,6 +230,14 @@ export async function verifyComponentGeometry(browser: Browser, { theme, scheme,
       if (!forcedColors) assert.equal(values.overlayScheme, 'light', 'a control over a picture is drawn for the picture, the same in both schemes')
     }
     assert.equal(values.hang.width, values.hang.height, 'a hanging square button alone in a holder that fits it keeps its width')
+    for (const { name, plain, into, chosen, marker } of values.intoRows) {
+      assert.equal(into.height, plain.height, `${name}: the ring around a row that takes a drop takes no room`)
+      assert.equal(into.style, 'solid', `${name}: and it is an outline, inside the row`)
+      assert.ok(into.width >= 1 && into.offset === -into.width, `${name}: ${JSON.stringify(into)}`)
+      assert.deepEqual([chosen.style, chosen.width, chosen.color], [into.style, into.width, into.color], `${name}: a selected row is ringed the same`)
+      assert.ok(marker, `${name}: the ring's ink is the table's to set`)
+      if (forcedColors) assert.equal(into.width, 2, `${name}: forced colors draw it two pixels wide`)
+    }
     assert.equal(values.markedList.scroll, values.markedList.client, 'the line at the end of a kanban list does not lengthen the list')
     assert.equal(values.markedList.line, '2px', 'and it is drawn by the last item')
     for (const [side, inset] of Object.entries(values.trailingInsets)) assert.ok(Math.abs(inset - 4) < .1, `a group's end button stays 4px in at its ${side} with a popover after it: ${inset}`)
