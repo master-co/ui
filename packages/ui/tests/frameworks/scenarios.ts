@@ -3,6 +3,7 @@ import { check, createIndex } from '../../check/index.js'
 import { contracts, utilities } from '../support.ts'
 import { dom } from '../behaviors/dom.ts'
 import { stub } from '../behaviors/media.ts'
+import { qr, qrLayout } from '../../behaviors/qr.js'
 
 /**
  * One set of scenarios for every framework. A framework component renders the contract's markup, gives the
@@ -2225,6 +2226,52 @@ export const scenarios: Record<string, Scenario> = {
 
     await driver.mount('avatar', { alt: 'Grace Hopper', initials: 'GH' })
     assert.equal(page.one<HTMLImageElement>('.avatar-image').hidden, true, 'no photo: the fallback alone')
+  },
+
+  async qr(driver, page) {
+    const ticket = 'https://atlas.dev/t/8F2K-QX41'
+    const mounted = await driver.mount('qr', { value: ticket, label: 'QR code that opens your ticket on a phone' })
+    conforms(page)
+    const root = page.one<HTMLElement>('.qr')
+    const code = page.one('.qr-code')
+    const drawn = () => [code.getAttribute('viewBox'), page.one('.qr-modules').getAttribute('d')]
+    const laid = (layout: ReturnType<typeof qrLayout>) => [layout.viewBox, layout.d]
+    assert.equal(code.getAttribute('role'), 'img')
+    assert.equal(code.getAttribute('aria-label'), 'QR code that opens your ticket on a phone', 'named for what scanning does, not for the value')
+    assert.deepEqual(drawn(), laid(qrLayout(ticket)), 'the code is in the first render, at level M')
+    assert.equal(page.all('.qr-code > *').length, 1, 'one path')
+    assert.equal(page.all('.qr-mark, .qr-veil').length, 0)
+    assert.equal(root.hasAttribute('data-value'), false, 'the component writes the code; the value is not left for a script')
+
+    // The behavior writes the same drawing: given the value, it finds nothing to change.
+    const path = page.one('.qr-modules')
+    const before = root.innerHTML
+    const detach = qr(root, { value: ticket })
+    assert.equal(page.one('.qr-modules'), path)
+    assert.equal(root.innerHTML, before)
+    detach()
+
+    await driver.act(() => mounted.set({ level: 'Q' }))
+    assert.deepEqual(drawn(), laid(qrLayout(ticket, { level: 'Q' })))
+    const signin = 'https://atlas.dev/signin/9f2c1a7e04'
+    await driver.act(() => mounted.set({ value: signin }))
+    assert.deepEqual(drawn(), laid(qrLayout(signin, { level: 'Q' })), 'another value is another code')
+
+    await driver.act(() => mounted.set({ marked: true }))
+    assert.equal(page.all('.qr-mark').length, 1)
+    assert.deepEqual(drawn(), laid(qrLayout(signin, { level: 'Q', mark: true })), 'with a mark the code leaves its middle clear')
+    await driver.act(() => mounted.set({ level: undefined }))
+    assert.deepEqual(drawn(), laid(qrLayout(signin, { mark: true })), 'and is written at level H unless Q is asked for')
+    assert.equal(qrLayout(signin, { mark: true }).level, 'H')
+    conforms(page)
+
+    await driver.act(() => mounted.set({ marked: false, expired: true }))
+    assert.equal(page.all('.qr-mark').length, 0)
+    assert.deepEqual(drawn(), laid(qrLayout(signin)))
+    assert.equal(page.one('.qr-veil').parentElement, root, 'the veil lies on the plate')
+    assert.equal(page.one('.qr-veil .btn').textContent?.trim(), 'New code')
+    conforms(page)
+    await driver.act(() => mounted.unmount())
   },
 
   async carousel(driver, page) {

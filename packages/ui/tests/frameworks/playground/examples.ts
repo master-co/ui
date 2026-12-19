@@ -54,6 +54,7 @@ export const examples: Record<string, Record<string, unknown>> = {
   'panel': { value: { x: 24, y: 24, width: 288, height: null, minimized: false } },
   'password': { revealLabel: 'Show password', 'aria-label': 'Password', autocomplete: 'current-password' },
   'player': { src: '/demo/recording.m4a', label: 'A short recording' },
+  'qr': { value: 'https://atlas.dev/t/8F2K-QX41', label: 'QR code that opens your ticket on a phone', marked: true },
   'transcript': { cues: [{ start: 0.3, text: 'This is a short recording.' }, { start: 3, text: 'It says a few words.' }] },
   'log': { rows: ['Cloning master-co/ui', 'Installing packages'], latestLabel: 'Jump to latest', 'aria-label': 'Build log' },
   'tour': { spotlight: true },

@@ -44,6 +44,7 @@ import PopoverExample from './PopoverExample.vue'
 import SortableExample from './SortableExample.vue'
 import SplitterExample from './SplitterExample.vue'
 import ToolbarExample from './ToolbarExample.vue'
+import QrExample from './QrExample.vue'
 import TooltipExample from './TooltipExample.vue'
 import TourExample from './TourExample.vue'
 import TranscriptExample from './TranscriptExample.vue'
@@ -85,6 +86,7 @@ export const fixtures: Record<string, Component> = {
   'panel': PanelExample,
   'password': Password,
   'player': Player,
+  'qr': QrExample,
   'popover': PopoverExample,
   'signature': Signature,
   'sortable': SortableExample,

@@ -211,6 +211,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Figure | `figure`, `figure-framed`, `figure-center`, `figure-media`, `figure-caption` |
 | Compare | `compare`, `compare-before`, `compare-after`, `compare-range` |
 | Cropper | `cropper`, `cropper-pan`, `cropper-round`, `cropper-image`, `cropper-box`, `cropper-handle`, `cropper-handle-top`, `cropper-handle-bottom`, `cropper-handle-left`, `cropper-handle-right`, `cropper-status` |
+| QR | `qr`, `qr-sm`, `qr-lg`, `qr-code`, `qr-modules`, `qr-mark`, `qr-veil` |
 | Quote | `quote`, `quote-lg`, `quote-body`, `quote-text`, `quote-source`, `quote-name` |
 | Message | `message`, `message-sent`, `message-note`, `message-avatar`, `message-bubble`, `message-meta`, `message-typing`, `message-event` |
 | Thread | `thread`, `thread-item`, `thread-avatar`, `thread-body`, `thread-header`, `thread-text`, `thread-actions`, `thread-error`, `thread-author`, `thread-meta`, `thread-replies`, `thread-note`, `thread-event`, `thread-event-marker`, `thread-event-text` |

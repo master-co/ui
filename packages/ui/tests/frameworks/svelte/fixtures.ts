@@ -44,6 +44,7 @@ import PopoverExample from './PopoverExample.svelte'
 import SortableExample from './SortableExample.svelte'
 import SplitterExample from './SplitterExample.svelte'
 import ToolbarExample from './ToolbarExample.svelte'
+import QrExample from './QrExample.svelte'
 import TooltipExample from './TooltipExample.svelte'
 import TourExample from './TourExample.svelte'
 import TranscriptExample from './TranscriptExample.svelte'
@@ -85,6 +86,7 @@ export const fixtures = {
   'panel': PanelExample,
   'password': Password,
   'player': Player,
+  'qr': QrExample,
   'popover': PopoverExample,
   'signature': Signature,
   'sortable': SortableExample,

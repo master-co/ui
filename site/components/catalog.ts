@@ -132,6 +132,7 @@ export const components = [
   { slug: 'transcript', name: 'Transcript', category: 'Media', description: 'What a recording says, as cues that follow it as it plays.' },
   { slug: 'compare', name: 'Compare', category: 'Media', description: 'Two pictures of the same thing, and a handle that draws the line between them.' },
   { slug: 'cropper', name: 'Cropper', category: 'Media', description: 'A picture with a box over it that says what to keep.' },
+  { slug: 'qr', name: 'QR', category: 'Media', description: "A code a phone's camera reads: dark modules on a light plate, in both themes." },
   { slug: 'window', name: 'Window', category: 'Media', description: 'The frame of an application around a screenshot, a demo or a terminal.' },
   { slug: 'device', name: 'Device', category: 'Media', description: 'The body of a phone around a screenshot, a video or a running demo.' },
   { slug: 'list', name: 'List', category: 'Content', description: 'Rows of things with media, words and something at the end.' },

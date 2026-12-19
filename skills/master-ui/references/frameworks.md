@@ -44,6 +44,7 @@ These hold a value, render rows from data, join parts by id or have a lifetime, 
 | `panel` | panel | Whether it is open, its place, its size and whether it is minimized |
 | `player` | player | The time, whether it plays, the tracks |
 | `popover` | popover | Whether it is open, the id its trigger names |
+| `qr` | qr | What the code holds; the drawing, written from `qrLayout()` as it renders |
 | `schedule` | schedule | The day and the view on show, the events |
 | `signature` | signature | The strokes |
 | `sortable` | sortable | The order, the items |

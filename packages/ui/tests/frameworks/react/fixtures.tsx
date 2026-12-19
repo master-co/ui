@@ -27,6 +27,7 @@ import { Schedule } from '../../../frameworks/react/schedule.tsx'
 import { Panel, type PanelProps } from '../../../frameworks/react/panel.tsx'
 import { Password } from '../../../frameworks/react/password.tsx'
 import { Player } from '../../../frameworks/react/player.tsx'
+import { Qr, type QrProps } from '../../../frameworks/react/qr.tsx'
 import { Popover, type PopoverProps } from '../../../frameworks/react/popover.tsx'
 import { Signature } from '../../../frameworks/react/signature.tsx'
 import { Sortable, type SortableProps } from '../../../frameworks/react/sortable.tsx'
@@ -268,6 +269,20 @@ function FieldExample(props: Omit<FieldProps, 'children'>) {
   return <Field {...props}>{control => <input className="input" type="email" {...control} />}</Field>
 }
 
+/** A ticket's code: its mark in the middle, and the veil it wears once it has expired. */
+function QrExample({ marked, expired, ...props }: Omit<QrProps, 'mark' | 'children'> & { marked?: boolean, expired?: boolean }) {
+  return (
+    <Qr mark={marked ? <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5H20Q21.5 5 21.5 6.5V9A3 3 0 0 0 21.5 15V17.5Q21.5 19 20 19H4Q2.5 19 2.5 17.5V15A3 3 0 0 0 2.5 9V6.5Q2.5 5 4 5Z" /><path d="M15 7.5L15 16.5" strokeLinecap="butt" strokeDasharray="1.5 2.25" /></svg> : undefined} {...props}>
+      {expired ? (
+        <div className="qr-veil">
+          <span>This code expired</span>
+          <button type="button" className="btn btn-sm">New code</button>
+        </div>
+      ) : null}
+    </Qr>
+  )
+}
+
 function TranscriptExample(props: Omit<TranscriptProps, 'media'>) {
   return (
     <>
@@ -310,6 +325,7 @@ export const fixtures = {
   'panel': PanelExample,
   'password': Password,
   'player': Player,
+  'qr': QrExample,
   'popover': PopoverExample,
   'signature': Signature,
   'sortable': SortableExample,

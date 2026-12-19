@@ -1,0 +1,262 @@
+---
+title: "QR 코드"
+description: "휴대폰 카메라가 읽는 코드입니다. 두 테마 모두에서 밝은 바탕판 위에 어두운 모듈을 그립니다."
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
+
+QR 코드는 이 화면에 있는 것을 휴대폰으로 넘겨줍니다. 인증 앱에 등록할 설정 키, 휴대폰을 로그인시키는 링크, 입구에서 보여 줄 티켓 같은 것입니다. `qr` 클래스는 코드가 놓이는 바탕판으로, 두 테마 모두에서 밝게 표시됩니다. 코드는 `qr` [동작](/guide/behaviors)이 바탕판의 `data-value`를 바탕으로 그리는 인라인 `<svg>` 하나입니다. 카메라를 늘 쓸 수 있는 것은 아니고 휴대폰은 자기 화면을 스캔할 수 없으므로, 코드 옆에는 항상 같은 목적지를 텍스트로도 둡니다. 따라갈 수 있는 링크나 [복사](/components/copy) 버튼이 달린 키입니다.
+
+<ComponentPreview name="default" height={208} narrowHeight={351} title="QR 코드" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-lg">
+  <div class="qr" data-value="otpauth://totp/Atlas:mina%40atlas.dev?secret=JBSWY3DPEHPK3PXP&issuer=Atlas">
+    <svg class="qr-code" role="img" aria-label="QR code to add Atlas to an authenticator app"></svg>
+  </div>
+  <div class="grid gap-sm max-w(240)">
+    <p class="m(0) fg-text-strong font-medium">Scan with your authenticator app</p>
+    <p class="m(0) text-sm fg-text-muted">No camera at hand? Enter this setup key instead.</p>
+    <div class="flex items-center gap(6)">
+      <code class="code" id="qr-setup-key">JBSW Y3DP EHPK 3PXP</code>
+      <button type="button" class="btn btn-quiet btn-square btn-sm copy" commandfor="qr-setup-key" command="--copy" value="JBSWY3DPEHPK3PXP" aria-label="Copy the setup key">
+        <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+        <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      </button>
+      <output class="copy-status"></output>
+    </div>
+  </div>
+</div>`} caption="2단계 인증 설정: 코드에는 otpauth 주소가 담기고, 그 안의 키는 직접 입력하거나 복사할 수 있도록 코드 옆에 표시됩니다." />
+
+## 동작 방식 \{#how-it-works\}
+
+- `qr`은 바탕판입니다. 한 변이 `--qr-size`인 정사각형을 `--color-surface-scan` 색으로 칠하고, 0.5px 윤곽선을 두르며, 그림자는 두지 않습니다. 바탕판의 `data-value`는 코드에 담을 내용이고, `data-level`은 [오류 정정](#levels) 수준입니다.
+- `qr-code`는 그림입니다. `role="img"`와, 스캔하면 무엇을 할 수 있는지 알리는 `aria-label`을 지정한 인라인 `<svg>`입니다. 페이지는 이 요소를 비워 두고, 동작이 `viewBox`와 `qr-modules` 클래스가 있는 `<path>` 하나를 작성합니다. 어두운 모듈은 모두 이 경로 하나에 들어갑니다.
+- 그림은 모듈 단위로 측정하며, 카메라에 필요한 사방 4모듈의 콰이어트 존(여백)이 이미 `viewBox`에 포함되어 있습니다. 따라서 바탕판에는 안쪽 여백이 필요 없고, 코드는 바탕판에 맞춰 크기가 바뀌며, 크기가 바뀌어도 스크립트는 실행되지 않습니다. 이 여백에는 다른 무엇도 두면 안 됩니다.
+- 모듈은 `--color-on-scan` 색으로 가장자리를 선명하게 그리며, 그 위에는 그림자, 흐림, 색조 등 아무것도 겹치지 않습니다. 바탕판은 어떤 표면 위에나 놓을 수 있습니다. 그 표면은 컴포넌트에 속하지 않습니다.
+
+QR 코드에 담기는 것은 텍스트입니다. 휴대폰이 그 텍스트로 무엇을 할지는 텍스트가 정합니다. `https://` 주소는 열리고, `otpauth://` 주소는 인증 앱으로 넘겨지며, `WIFI:`는 네트워크에 연결하고, 그 밖의 텍스트는 그대로 표시됩니다.
+
+## 동작 \{#behavior\}
+
+`attach()`는 모든 `qr`을 찾아 코드를 그립니다. 하나에만 연결하거나 스크립트에서 값을 지정하려면 다음과 같이 작성합니다.
+
+```js name=app.js
+import { qr } from '@master/ui/behaviors/qr.js'
+
+const code = qr(document.querySelector('.qr'))
+
+code.value                                  // 'https://atlas.dev/signin/9f2c1a7e04'
+code.value = 'https://atlas.dev/signin/41c7' // writes another code
+```
+
+- **값.** 동작은 `data-value`를 읽으며, 페이지가 이 속성이나 `data-level`을 바꿀 때마다 코드를 다시 그립니다. 반환된 함수의 `value`는 스크립트에서 같은 값을 다룹니다. `value`를 설정해도 이벤트는 발생하지 않으며, HTML 속성은 그대로 남습니다. `value`와 `level` 옵션은 두 HTML 속성을 대신합니다.
+- **그리는 코드.** 모든 휴대폰이 읽는 QR 코드 모델 2 심벌입니다. 40개 버전 가운데 지정한 수준에서 값을 담을 수 있는 가장 작은 버전을 쓰고, 값 전체가 허용하는 세 가지 모드(숫자, 대문자와 숫자로 된 영숫자 집합, UTF-8 바이트) 가운데 가장 밀도가 높은 모드로 인코딩합니다. 여기에 리드-솔로몬 코드워드를 더하고, 표준의 네 가지 벌점 규칙에서 점수가 가장 낮은 마스크를 적용합니다.
+- **이미 있는 그림.** [서버가 그린](#server) 코드는 비교해 보고 올바르면 그대로 둡니다. 어떤 속성도 쓰지 않습니다. `data-value`가 없는 바탕판에는 전혀 손대지 않습니다.
+- **너무 긴 값.** 가장 큰 코드에는 L 수준에서 2,953바이트, H 수준에서 1,273바이트가 담깁니다. 이보다 긴 값은 `RangeError`가 됩니다. 스크립트가 `value`를 설정한 경우에는 그 자리에서 예외가 발생하고 그림은 기존 코드를 유지합니다. 값이 HTML 속성에서 온 경우에는 잡히지 않은 오류로 보고되므로, 페이지의 나머지 요소에는 그대로 동작이 연결됩니다. 어차피 그렇게 긴 코드는 화면에서 스캔되지 않습니다. 코드에는 짧은 주소를 담고, 데이터는 그 주소 뒤에 두세요.
+
+동작이 반환한 함수를 호출하면 더 이상 속성을 따르지 않습니다. 그림은 그대로 남습니다.
+
+## 크기 \{#sizes\}
+
+`--qr-size`는 바탕판 한 변의 길이이며, 지정하지 않으면 10rem입니다. `qr-sm`은 7.5rem, `qr-lg`는 13rem입니다. 크기는 남는 공간이 아니라 코드에 담는 내용에 따라 고릅니다. 값이 길수록 코드의 모듈 수가 많아지는데, 카메라가 읽으려면 모듈 하나가 CSS 픽셀로 3px 정도는 되어야 합니다.
+
+<ComponentPreview name="sizes" height={293} mediumHeight={477} narrowHeight={621} title="크기" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-col items-center gap-md">
+  <div class="flex flex-col flex-row@media(min-width:30rem) flex-wrap items-center items-end@media(min-width:30rem) justify-center gap-lg">
+    <div class="qr qr-sm" data-value="https://atlas.dev/t/8F2K">
+      <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    </div>
+    <div class="qr" data-value="https://atlas.dev/t/8F2K">
+      <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    </div>
+    <div class="qr qr-lg" data-value="https://atlas.dev/t/8F2K">
+      <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    </div>
+  </div>
+  <a class="link" href="https://atlas.dev/t/8F2K">atlas.dev/t/8F2K</a>
+</div>`} caption="짧은 주소 하나를 qr-sm, 기본 크기, qr-lg로 표시합니다." />
+
+따라서 바탕판에는 최소 크기가 있습니다. 콰이어트 존을 포함한 그림의 `viewBox` 너비에 3px을 곱한 값입니다. 스타일시트는 코드에 무엇이 담기는지 알 수 없으므로 이 최소 크기를 강제하지 않습니다. 모듈 수는 [`qrLayout()`](#server)이 `size + 8`로 알려 줍니다.
+
+| 바탕판 | 한 변 | 가장 큰 코드 | L, M, Q, H에서 담기는 양 |
+| --- | --- | --- | --- |
+| `qr-sm` | 120px | 버전 3, 29모듈 | 53, 42, 32, 24바이트 |
+| `qr` | 160px | 버전 7, 45모듈 | 154, 122, 86, 64바이트 |
+| `qr-lg` | 208px | 버전 11, 61모듈 | 321, 251, 177, 137바이트 |
+
+주소에서는 문자 하나가 1바이트입니다. 숫자로만 된 값은 이보다 두 배 넘게, 대문자와 숫자로만 된 값은 약 1.5배를 담을 수 있습니다. 종이에 인쇄한 코드는 한 변 길이의 약 10배 거리에서 읽힙니다. 손에 들고 보는 코드는 2cm 이상으로, 벽에 붙이는 코드는 읽는 거리의 10분의 1 너비로 만드세요. 바탕판은 주어진 공간보다 커지지 않으므로, 페이지가 허용하는 가장 좁은 너비에서 최소 크기를 확인하세요.
+
+## 오류 정정 \{#levels\}
+
+코드에는 여분의 코드워드가 들어 있어, 카메라가 보지 못한 부분을 이를 이용해 복원합니다. `data-level`은 여분의 양을 정합니다. 여분이 많을수록 같은 값도 더 큰 코드가 되고 모듈은 작아집니다. 따라서 높은 수준은 맞바꾸는 선택이며, 무조건 더 안전한 것은 아닙니다.
+
+<ComponentPreview name="levels" height={247} mediumHeight={425} narrowHeight={425} title="오류 정정" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-col items-center gap-md">
+  <div class="grid grid-cols(2) grid-cols(4)@media(min-width:40rem) gap-md">
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="L">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level L"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">L</span> · 29 modules</figcaption>
+    </figure>
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="M">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level M"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">M</span> · 29 modules</figcaption>
+    </figure>
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="Q">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level Q"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">Q</span> · 33 modules</figcaption>
+    </figure>
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="H">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level H"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">H</span> · 37 modules</figcaption>
+    </figure>
+  </div>
+  <a class="link" href="https://atlas.dev/invite/mina-okafor">atlas.dev/invite/mina-okafor</a>
+</div>`} caption="같은 주소를 각 수준으로 표시합니다. 한 변의 모듈 수는 L과 M에서 29개, Q에서 33개, H에서 37개입니다." />
+
+| 수준 | 복원할 수 있는 양 | 용도 |
+| --- | --- | --- |
+| `L` | 약 7% | 손상보다 모듈 크기가 중요한, 깨끗한 화면에 표시하는 긴 값 |
+| `M` | 약 15% | 화면 표시와 대부분의 용도. 기본값 |
+| `Q` | 약 25% | 손으로 만지거나 접거나 유리 너머로 보는 인쇄물. [마크](#mark)가 있을 때 쓰는 가장 낮은 수준 |
+| `H` | 약 30% | 마크가 있는 코드, 스티커, 라벨 등 긁히거나 일부가 가려질 수 있는 모든 것 |
+
+## 마크 \{#mark\}
+
+`qr-mark`는 코드 한가운데에 마크를 놓습니다. `alt`가 빈 `<img>`나, [아이콘](/components/icon) 하나를 담은 상자입니다. 마크는 모듈을 가리고, 카메라는 가려진 모듈을 모두 오류 정정으로 복원해야 합니다. 그래서 컴포넌트는 그렇게 해도 무리가 없는 경우에만 마크를 둡니다.
+
+- 마크의 너비는 바탕판의 5분의 1이며, 그보다 커지지 않습니다. 주위의 빈 정사각형까지 합쳐 코드 모듈의 5~8%를 차지합니다.
+- 바탕판에 `qr-mark`가 있으면 동작은 코드를 H 수준으로, `data-level`이 Q를 요청하면 Q 수준으로 그리며, 그보다 낮게는 그리지 않습니다. 마크 아래의 모듈은 사방으로 반 모듈씩 더 넓게 그림에서 빼므로, 마크는 빈 정사각형 위에 놓입니다.
+- 그런 다음 코드의 어떤 블록도 오류 정정으로 복원할 수 있는 양의 절반 넘게 잃지 않는 가장 작은 버전을 고릅니다. 나머지 절반은 카메라를 위해 남겨 둡니다. 그래서 짧은 주소라도 M 수준만이라면 버전 3이었을 코드가 한 변 41모듈인 버전 6이 됩니다. `qr-lg`나 적어도 기본 크기를 지정하세요.
+
+<ComponentPreview name="mark" height={256} narrowHeight={391} title="마크" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-md">
+  <div class="qr qr-lg" data-value="https://atlas.dev/t/8F2K-QX41">
+    <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    <span class="qr-mark"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5H20Q21.5 5 21.5 6.5V9A3 3 0 0 0 21.5 15V17.5Q21.5 19 20 19H4Q2.5 19 2.5 17.5V15A3 3 0 0 0 2.5 9V6.5Q2.5 5 4 5Z"/><path d="M15 7.5L15 16.5" stroke-linecap="butt" stroke-dasharray="1.5 2.25"/></svg></span>
+  </div>
+  <div class="grid gap-sm max-w(208)">
+    <p class="m(0) fg-text-strong font-medium">Show this at the door</p>
+    <p class="m(0) text-sm fg-text-muted">Or open the ticket on the phone you will bring.</p>
+    <div class="flex items-center gap(6)">
+      <a class="link" id="qr-ticket-link" href="https://atlas.dev/t/8F2K-QX41">atlas.dev/t/8F2K-QX41</a>
+      <button type="button" class="btn btn-quiet btn-square btn-sm copy" commandfor="qr-ticket-link" command="--copy" value="https://atlas.dev/t/8F2K-QX41" aria-label="Copy the ticket link">
+        <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+        <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      </button>
+      <output class="copy-status"></output>
+    </div>
+  </div>
+</div>`} caption="제품 마크가 있는 티켓: H 수준이며 가운데를 비워 둡니다." />
+
+마크는 바탕판 위에서 단순하고 어둡게 유지하세요. 마크에는 `--color-on-scan`이 적용됩니다. 동작은 코드를 그릴 때마다 마크를 찾으므로, 나중에 추가한 마크는 값이 다음에 바뀔 때부터 반영됩니다. 마크를 고려하지 않고 그린 코드 위에 얹은 마크, 더 큰 마크, 모서리에 둔 두 번째 마크는 컴포넌트가 보장하는 범위를 벗어납니다. 모서리는 세 개의 위치 검출 패턴이 차지하는 자리이며, 카메라는 그중 하나라도 놓치면 코드를 전혀 찾지 못합니다.
+
+## 만료, 사용 완료, 로드 중 \{#states\}
+
+휴대폰을 로그인시키는 코드는 짧은 시간 동안 한 번만 쓸 수 있습니다. 더 이상 읽혀서는 안 될 때는 `qr-veil`이 바탕판을 덮습니다. 모듈은 어떤 카메라도 읽지 못할 만큼 흐려지고, 마크는 사라지며, 덮개가 무슨 일이 있었는지 알리고 다음 단계로 가는 방법을 제공합니다. 덮개는 바탕판의 상태가 아니라 하나의 부분입니다. 그 안에 담기는 것, 즉 몇 마디 문구와 [버튼](/components/button)은 페이지의 것이기 때문입니다. `hidden` 속성으로 표시하고 숨기세요.
+
+<ComponentPreview name="expired" height={208} narrowHeight={361} title="만료" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-lg">
+  <div class="qr" data-value="https://atlas.dev/signin/9f2c1a7e04">
+    <svg class="qr-code" role="img" aria-label="QR code that signs your phone in to Atlas"></svg>
+    <div class="qr-veil">
+      <span>This code expired</span>
+      <button type="button" class="btn btn-sm">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.1767 6.5674A5.9666 5.9666 0 0 1 12.3585 3.6514L13.7126 5.0075A0.5 0.5 0 0 1 13.8253 5.2444A0.7044 0.7044 0 0 1 13.2444 5.8253A0.5008 0.5008 0 0 1 12.9797 5.6869L11.6364 4.3432Q10.6813 3.3314 9.3396 2.9629Q7.9979 2.5945 6.66 2.9768Q5.3222 3.359 4.3776 4.3807Q3.4331 5.4023 3.1567 6.766A0.5 0.5 0 0 1 2.1667 6.6649A0.4988 0.4988 0 0 1 2.1767 6.5674Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M13.3333 2.3333L13.3333 5.1333A0.2 0.2 0 0 1 13.1333 5.3333L10.3333 5.3333"/><path d="M2.1747 10.7556A0.5008 0.5008 0 0 0 2.3131 11.0203L3.6415 12.3486A5.9659 5.9659 0 0 0 13.8276 9.4084A0.5 0.5 0 0 0 12.8631 9.1632L12.8433 9.234Q12.5669 10.5977 11.6224 11.6193Q10.6778 12.641 9.34 13.0232Q8.0021 13.4055 6.6604 13.0371Q5.3187 12.6686 4.3636 11.6568L2.9925 10.2874A0.5 0.5 0 0 0 2.7556 10.1747A0.7044 0.7044 0 0 0 2.1747 10.7556Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.6667 13.6667L2.6667 10.8667A0.2 0.2 0 0 1 2.8667 10.6667L5.6667 10.6667"/></svg>
+        New code
+      </button>
+    </div>
+  </div>
+  <div class="grid gap-sm max-w(240)">
+    <p class="m(0) fg-text-strong font-medium">Sign in on your phone</p>
+    <p class="m(0) text-sm fg-text-muted">A code is good for two minutes. On the phone itself, open the link and sign in there.</p>
+    <a class="link w-fit" href="https://atlas.dev/signin">atlas.dev/signin</a>
+  </div>
+</div>`} caption="만료된 코드: 덮개가 만료되었음을 알리고 새 코드를 제안합니다." />
+
+덮개는 사용자에게 보여 주는 것일 뿐이고, 만료된 코드를 거부하는 것은 서버입니다. 새 코드가 도착하면 `data-value`에 쓰고 덮개를 숨기세요. 덮개를 숨기면 그 안의 버튼도 사라집니다. 포커스가 버튼에 있었다면 코드 옆의 링크나 키로 포커스를 옮기세요.
+
+새 코드를 만드는 동안에는 덮개에 [스피너](/components/spinner)와 상태 문구를 둡니다. 이 덮개에 `role="status"`를 지정해 문구가 안내되게 하고, 문구가 이미 같은 내용을 전하므로 스피너는 보조 기술에서 숨기세요. 한 번도 표시된 적 없는 코드라면 같은 크기의 [스켈레톤](/components/skeleton)으로 바탕판 자리를 확보해 두세요.
+
+<ComponentPreview name="loading" height={208} narrowHeight={361} title="새 코드를 만드는 동안" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-lg">
+  <div class="qr" data-value="https://atlas.dev/signin/9f2c1a7e04">
+    <svg class="qr-code" role="img" aria-label="QR code that signs your phone in to Atlas"></svg>
+    <div class="qr-veil" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Making a new code</span>
+    </div>
+  </div>
+  <div class="grid gap-sm max-w(240)">
+    <p class="m(0) fg-text-strong font-medium">Sign in on your phone</p>
+    <p class="m(0) text-sm fg-text-muted">A code is good for two minutes. On the phone itself, open the link and sign in there.</p>
+    <a class="link w-fit" href="https://atlas.dev/signin">atlas.dev/signin</a>
+  </div>
+</div>`} caption="서버가 다른 코드를 만드는 동안의 같은 바탕판입니다." />
+
+덮개 아래의 바탕판은 두 테마 모두에서 밝으므로, 덮개도 두 테마 모두에서 밝은 테마의 토큰으로 설정됩니다. 그 안의 버튼이나 스피너에는 따로 지정할 것이 없습니다.
+
+## 서버에서 그리기 \{#server\}
+
+`qrLayout(value, { level, mark })`는 그림을 데이터로 반환하며 어떤 요소도 읽지 않습니다. 따라서 서버, 템플릿, 빌드 단계에서 동작과 똑같은 코드를 작성할 수 있습니다. 그러면 페이지에는 이를 위한 스크립트가 필요 없고, 코드는 처음 받는 HTML에 들어 있습니다.
+
+```js name=ticket.js
+import { qrLayout } from '@master/ui/behaviors/qr.js'
+
+const { viewBox, d, version, size } = qrLayout('https://atlas.dev/t/8F2K-QX41')
+
+const html = `<div class="qr">
+  <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone" viewBox="${viewBox}"><path class="qr-modules" d="${d}"/></svg>
+</div>`
+```
+
+| 반환값 | 내용 |
+| --- | --- |
+| `viewBox` | 그림의 상자. 코드와 사방 4모듈의 콰이어트 존 |
+| `d` | 모든 어두운 모듈. 하나뿐인 경로의 `d` |
+| `size` | 콰이어트 존을 뺀 코드 한 변의 모듈 수 |
+| `version`, `level`, `mask`, `mode` | 1~40의 버전, 실제로 쓴 수준, 선택한 마스크, 그리고 `numeric`, `alphanumeric`, `byte` 중 하나 |
+| `modules` | 페이지 자체 렌더러를 위한 행 단위의 코드. 어두운 모듈은 `true` |
+| `mark` | 마크를 위해 비워 둔 정사각형(`viewBox` 단위) 또는 `null` |
+
+마크업에 `qr-mark`가 있으면 `mark: true`를 전달하세요. 서버가 그린 바탕판에 `data-value`를 지정하지 않으면 어떤 스크립트도 손대지 않습니다. 지정해 두면 동작은 그림이 올바른지 확인하고, 그때부터 속성을 따릅니다.
+
+## 다크 모드와 테마 \{#dark-mode\}
+
+바탕판은 테마를 따르지 않습니다. 코드를 읽는 기기는 밝은 바탕 위의 어두운 모듈을 찾으며, 반전된 코드를 읽지 못하는 기기도 많습니다. 그래서 moonstone과 obsidian 모두에서 `--color-surface-scan`은 밝고 `--color-on-scan`은 어둡습니다. obsidian에서 바탕판은 흰색보다 한 단계 낮은 진주색이므로 어두운 표면 옆에서 눈부시지 않으며, 두 색의 대비는 여전히 15:1을 넘습니다. 테마는 다른 토큰과 마찬가지로 이 두 토큰을 설정하며, 각 `light-dark()`의 양쪽 값 모두에서 바탕판은 밝고 모듈은 어두워야 합니다. 색조가 있거나 반투명한 바탕판 위에 코드를 두지 마세요. 모듈에 브랜드 색조를 입히려면 테마에서 `--color-on-scan`으로 지정하고, 본문 텍스트만큼 또는 그보다 어둡게 하세요.
+
+## 접근성 \{#accessibility\}
+
+- 코드는 이미지입니다. 담긴 문자열이 아니라 스캔하면 할 수 있는 일로 이름을 지정하세요. “QR code to add Atlas to an authenticator app”(Atlas를 인증 앱에 추가하는 QR 코드)처럼 씁니다. 주소를 한 글자씩 읽어 주는 것을 들은 사용자는 쓸모 있는 정보를 하나도 얻지 못합니다.
+- 코드 옆에는 항상 같은 목적지를 텍스트로 두세요. 주소라면 [링크](/components/link)를, 비밀 값이라면 [복사](/components/copy) 버튼이 달린 키를 둡니다. 코드를 볼 수 없는 사용자, 두 번째 기기가 없는 사용자, 이미 휴대폰으로 보고 있는 사용자는 이 텍스트로 진행합니다. 이 페이지의 모든 예제가 그렇게 합니다.
+- 설정 키는 네 글자씩 끊어 읽고 통째로 복사합니다. 띄어 쓴 형태로 표시하고, 복사 버튼의 `value`에는 공백 없는 키를 지정하세요.
+- 바탕판은 포커스를 받지 않고 자체 역할도 없으므로, 덮개 안의 버튼은 그대로 버튼으로 인식됩니다.
+- 코드가 바뀌면 말로 알리세요. “This code expired”(이 코드는 만료되었습니다)라고 안내하는 덮개나 새 코드가 준비되었다고 알리는 상태 문구는 화면을 보는 사용자가 보는 것을 스크린 리더 사용자에게도 전합니다.
+- 강제 색상 모드에서도 바탕판과 모듈은 자체 색상을 유지합니다. 시스템 색상을 쓰면 코드가 어두운 바탕에 밝은 모듈로 바뀔 수 있는데, 많은 카메라가 이를 읽지 못합니다. 여기서 쓰는 두 색은 고정되어 있으며 어느 색 구성에서든 대비를 이룹니다. 바탕판에는 `CanvasText` 윤곽선이 더해지고, 덮개는 `Canvas` 바탕에 `CanvasText` 문구를 쓴 불투명한 면이 됩니다.
+- 덮개 아래에서 모듈은 움직이지 않고 흐려지기만 하며, 동작 줄이기를 요청한 사용자에게는 서서히 흐려지는 전환 없이 바로 바뀝니다.
+
+## React, Svelte 및 Vue \{#frameworks\}
+
+`qr` 컴포넌트는 렌더링할 때 `qrLayout()`으로 바탕판과 그림을 작성하므로, 서버가 처음 보내는 HTML에 코드가 들어 있고 동작은 연결되지 않습니다. `value`는 코드에 담을 내용, `label`은 이미지의 이름, `level`은 오류 정정 수준입니다. `mark`는 마크를 받으며 React에서는 prop, Svelte에서는 snippet, Vue에서는 slot입니다. 마크를 전달하면 컴포넌트는 마크에 맞춰 코드를 작성합니다. 자식 요소는 바탕판에 놓이며, `qr-veil`이 여기에 해당합니다. 코드에 담기에 너무 긴 값을 전달하면 컴포넌트가 렌더링할 때 예외가 발생합니다. `npx master-ui add qr` 명령을 실행해 프로젝트에 복사하세요. 컴포넌트의 구성과 사용 방법은 [React, Svelte 및 Vue](/guide/frameworks)에서 확인할 수 있습니다.
+
+<FrameworkSource name="qr" />
+
+## 클래스 \{#classes\}
+
+<ContractTable name="qr" />
+
+## 사용자 지정 속성 \{#custom-properties\}
+
+<ContractTable name="qr" show="properties" />
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['copy', 'otp', 'ticket', 'link']} />
+
+## 소스 \{#source\}
+
+<ComponentSource name="qr" />

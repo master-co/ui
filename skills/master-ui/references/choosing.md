@@ -99,6 +99,7 @@ Read the row that matches the job, then the contract of the component it names.
 | Records as rows with media, words and an action | `list` |
 | The facts about one thing | `data-list` |
 | A value the reader carries elsewhere: an id, a key, a command | `copy` on a button that names the value's element, or holds the value itself |
+| A value handed to a phone: a setup key for an authenticator app, a sign-in link, a ticket | `qr` with the value in `data-value="…"`, written by the `qr` behavior, by `qrLayout()` on a server or by the framework component; always with the same destination as text beside it, a `link` or a value with `copy` |
 | One figure and how it moved | `stat` |
 | What something costs, with its currency and its period | `price` |
 | Values compared, followed over time or read as parts of a whole: lines, areas, bars, a pie, a donut, rings, a radar, a scatter | `chart`, written from series by the `chart` behavior, by `chartMarkup()` on a server or by the framework component; `select: true` when a point opens what it stands for |

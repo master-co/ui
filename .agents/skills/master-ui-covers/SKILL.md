@@ -111,6 +111,7 @@ A page has no real size, so its cover is the kind that may be a **plan**: the wh
 | `cover-ticket`, `cover-stub`, `cover-device` + `cover-screen` | A ticket's two faces, which meet on a perforation between two notches; a phone's body `--d` wide and its screen. |
 | `cover-elbow`, `cover-action`, `cover-mark-inserted` | A thread's line where it turns into a reply; a swipe's action in the well its row has uncovered; on a `cover-mark`: inserted words over a fine underline. |
 | `cover-lane`, `cover-tick`, `cover-pin` | A gantt's bar from `--from` to `--to` of its track (with `cover-ink` for the current one); an uptime's day at `--tone` of ink; a hotspot's pin, placed by its middle on a `cover-media`. |
+| `cover-qr`, `cover-qr-modules` | A QR code's plate, light in both schemes, and the path of its modules, dark in both: an SVG whose `viewBox` and path come from `qrLayout()`. |
 | `<Glyph name="…" />` | An icon on the 24px grid at a 1.5 stroke, sized by the control that holds it (`--glyph`). |
 
 Extend the vocabulary before working around it. A new primitive copies its recipe from the component's stylesheet in `packages/ui/components`, reads tokens only, and is named for what it draws. Add a glyph's path to `Glyph.astro` first; keep the 24px grid and round caps. A nested corner is written as the component writes it: `--r: calc(var(--radius-control-sm) + 4px / var(--corner-scale))` is a small control's corner plus a 4px inset.

@@ -1,0 +1,144 @@
+/*
+ * QR: a code a phone's camera reads, a square of dark modules on a light plate.
+ * The plate is the component: a flat face in --color-surface-scan with a half-pixel contour and no shadow, light
+ * in both themes, and the modules are one path in --color-on-scan, dark in both. A reader finds a code by its
+ * dark on light and many do not read the reverse, so the plate does not follow the theme: on obsidian it is a
+ * pearl, a step under white so it does not glare, and the modules are as dark as the page around it.
+ *
+ * The drawing is an inline <svg> a script or a server writes: a viewBox in modules, four of quiet zone on every
+ * side, and a single <path>. It fills the plate, so the quiet zone is the plate's own margin and the plate
+ * takes no padding; nothing may stand in that margin, and the plate's corner, a control's, rounds off less
+ * of it than a module. --qr-size is the side of the plate. A camera needs every module about 3 CSS pixels
+ * wide, so the size has a floor that grows with what the code holds: the width of its viewBox times three.
+ * The edges are drawn crisp, without the antialiasing that would grey the line between two modules, and
+ * nothing is laid over them: no shadow, no blur, no filter, no tint.
+ *
+ * qr-mark puts a mark on the middle, a fifth of the plate across; the script leaves the modules under it out
+ * and writes the code at a level that restores them. qr-veil lies over the plate when the code is not to be
+ * read, expired, used or still being made: the modules step back to a trace no camera reads and the veil
+ * holds the words and the way on, in the light theme's inks, as it stands on a light plate in both.
+ *
+ * Forced colors: the plate and the modules keep their own colors (forced-color-adjust: none). A code painted
+ * in the system's colors would be light on dark under a dark contrast theme, or tinted, and would not scan;
+ * the pair here is fixed and contrasts more than 15:1 in either theme. The plate gains an outline in
+ * CanvasText, since its contour is lost, and the veil becomes a whole face in Canvas with CanvasText words.
+ */
+@layer components.ui {
+  .qr {
+    --qr-size: 10rem;
+    --qr-radius: var(--radius-control-lg);
+    /* What stands on the plate, such as a busy region's veil, reads the face it stands on. */
+    --surface-color: var(--color-surface-scan);
+    position: relative;
+    display: block;
+    flex: none;
+    width: var(--qr-size);
+    max-width: 100%;
+    aspect-ratio: 1;
+    border-radius: calc(var(--qr-radius) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    background: var(--color-surface-scan);
+    box-shadow: var(--shadow-flat);
+
+    &.qr-sm {
+      --qr-size: 7.5rem;
+    }
+
+    &.qr-lg {
+      --qr-size: 13rem;
+    }
+  }
+
+  /* The <svg>: the whole plate, quiet zone and all. */
+  .qr-code {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transition: opacity var(--duration-base) var(--easing-glide);
+  }
+
+  .qr-modules {
+    fill: var(--color-on-scan);
+    stroke: none;
+    shape-rendering: crispEdges;
+  }
+
+  /*
+   * The mark: a picture, or a box that holds an icon, a fifth of the plate across on the square the script
+   * cleared for it. The clearing is half a module wider on every side, so the mark never touches a module.
+   */
+  .qr-mark {
+    --icon-size: 100%;
+    position: absolute;
+    inset-block-start: 40%;
+    inset-inline-start: 40%;
+    display: grid;
+    place-items: center;
+    width: 20%;
+    height: 20%;
+    object-fit: contain;
+    color: var(--color-on-scan);
+    transition: opacity var(--duration-base) var(--easing-glide);
+  }
+
+  /*
+   * The veil: what is said over a code that is not to be read. It is set in the light theme's tokens, because
+   * the plate under it is light in both themes: a button and a spinner inside it are the light theme's too.
+   */
+  .qr-veil {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: .5rem;
+    padding: .75rem;
+    border-radius: inherit;
+    corner-shape: inherit;
+    color-scheme: light;
+    color: var(--color-text-strong);
+    font-size: var(--font-size-secondary);
+    font-weight: var(--font-weight-control);
+    line-height: 1.3;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  /* A class in this layer outweighs the browser's [hidden]: a code, a veil and a mark a script hides still leave. */
+  .qr[hidden]:not([hidden="until-found" i]),
+  .qr-mark[hidden]:not([hidden="until-found" i]),
+  .qr-veil[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+
+  /* Under a veil the code is a trace: enough to say a code stands here, too faint for a camera. */
+  .qr:has(.qr-veil:not([hidden])) {
+    .qr-code {
+      opacity: .07;
+    }
+
+    .qr-mark {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .qr-code,
+    .qr-mark {
+      transition: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .qr {
+      forced-color-adjust: none;
+      outline: 1px solid CanvasText;
+    }
+
+    .qr-veil {
+      forced-color-adjust: auto;
+      background: Canvas;
+      color: CanvasText;
+    }
+  }
+}

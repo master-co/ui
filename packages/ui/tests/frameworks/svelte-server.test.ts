@@ -40,6 +40,7 @@ const others: Record<string, Record<string, unknown>> = {
   'password': { revealLabel: 'Show password', 'aria-label': 'Password' },
   'player': { src: '/demo/recording.m4a', label: 'A short recording', time: 65 },
   'popover': {},
+  'qr': { value: 'https://atlas.dev/t/8F2K-QX41', label: 'QR code that opens your ticket on a phone', marked: true },
   'schedule': { events: [{ id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' }], today: '2026-11-13', locale: 'en-US', weekStart: 1 },
   'stepper': { value: 4, decrementLabel: 'Fewer seats', incrementLabel: 'More seats', 'aria-label': 'Seats' },
   'toast': {},
