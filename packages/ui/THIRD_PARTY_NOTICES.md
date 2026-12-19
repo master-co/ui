@@ -30,7 +30,7 @@ SOFTWARE.
 
 ## Drawings made after other works
 
-Of the 147 icons in use, Master Icons records these 23 as studies or redraws of another library's icon. Their notices are kept here.
+Of the 149 icons in use, Master Icons records these 24 as studies or redraws of another library's icon. Their notices are kept here.
 
 | Icon | Copyright | License | Reference |
 | --- | --- | --- | --- |
@@ -48,6 +48,7 @@ Of the 147 icons in use, Master Icons records these 23 as studies or redraws of 
 | `home` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/home-01.svg) |
 | `hourglass` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/hourglass.svg) |
 | `layers` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/layers.svg) |
+| `layout-list` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/layout-list.svg) |
 | `leaf` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/leaf.svg) |
 | `library` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/library.svg) |
 | `picture-in-picture` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/picture-in-picture-2.svg) |

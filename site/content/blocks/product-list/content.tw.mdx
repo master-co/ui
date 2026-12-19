@@ -1,0 +1,151 @@
+---
+title: "商品列表"
+description: "由商品卡片組成的商店貨架，可以網格或清單呈現，附有各種狀態，以及單一商品的圖片和旁邊的購買區。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+商品列表是商店的貨架：每項商品都是一張[卡片](/components/card)，包含圖片、名稱、價格，以及唯一要做的那件事。訪客會沿著一列比較，因此要比較的內容在每張卡片中都位於相同的高度：無論名稱占一行還是兩行，價格都會對齊。本頁貨架下方是商店的另一半：單一商品的圖片和購買區。
+
+<PagePreview name="default" title="商品列表" example="product-list" caption="切換成清單，選擇蓋毯或油漆的顏色，把商品加入購物車，並要求在檯燈到貨時收到通知。不會真的購買任何東西：購物車只是這個頁面上的一個數字。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **貨架是以[自動網格](/components/auto-grid)排列的 `<ul>`**，以區塊的標題命名。`--auto-grid-min: max(7.5rem, 22%)` 要求每欄至少占貨架的 22%，且絕不小於 7.5rem：貨架寬度達 33rem 時一列四個，這是桌機和平板會給它的寬度；達 24.5rem 時一列三個；以下則一列兩個，一直到 320px 的手機。手機上的貨架本來就預期一列兩個，因為一列一個的話，一個畫面只看得到一項商品。
+- **商品是帶有[主要連結](/components/card#main-link)的[卡片](/components/card)。** 名稱就是連結，`card-link` 讓它延伸到整張卡片，因此圖片和內距也屬於這個連結。顏色和按鈕位於連結之上，保有各自的點擊範圍。
+- **圖片只有一種比例**：無論照片原本以什麼形狀拍攝，`--card-media-ratio: 1` 都會把它裁成正方形。它的 `alt` 說明圖片中有什麼；旁邊的名稱則說明販售的是什麼。
+- **卡片比一般卡片更緊湊。** `--card-padding: .75rem` 在 320px 手機的欄中為文字留下 6.5rem，足以讓「Add to cart」（加入購物車）放在同一行。
+- **價格是 `price-sm` 的[價格](/components/price)**。降價的商品會在新價格前，以 `<s>` 上的 `price-was` 保留原價，讀作「Was $85, now $68」（原價 $85，現價 $68），省下的金額則是名稱旁的[徽章](/components/badge)：「Save 20%」（省 20%）。
+- **徽章以文字說明一件事**：New、Save 20%、Only 2 left、Sold out。它使用中性色調。如果貨架上每種狀態都有顏色，就沒有一種會被注意到。
+- **評分很小**：[一顆星加上數字](/components/rating#compact)，★ 4.3 (7)，因為在貨架的卡片上，五顆星幾乎分不出 4.3 和 4.6，數字卻分得出來。星星是一張名為「Rated 4.3 out of 5」的圖片，評價數則在它旁邊。還沒有人評價的商品，會在同一行寫「No reviews yet」（尚無評價），而不是一顆空星。
+- **顏色是[色票](/components/swatch)**：一個以商品命名的單選按鈕群組，每個顏色都有名稱。只有提供多種顏色的商品，卡片上才會有色票。
+- **按鈕在卡片的頁尾**，在欄中是全寬，在清單中則是它本身的寬度。商品售完時，它會變成「Notify me」（到貨通知我），一個帶有 `aria-pressed` 的切換按鈕，卡片則帶著價格留在貨架上。
+- **價格會對齊。** 卡片內文以 `grow(1)` 和 `justify-end` 占用短名稱留下的空間，因此評分、價格和按鈕會位於同一列每張卡片的底部。有些卡片有、有些卡片沒有的東西，例如徽章或顏色，則放在它們上方。
+- **清單就是同樣的卡片。** 檢視切換是由兩個單選按鈕組成的[分段控制項](/components/segmented)。在清單中，每張卡片占一列，這麼寬的 `card-split` 卡片會把圖片放在文字旁邊；網格中沒有空間放的描述，在這裡會顯示出來。
+
+## 哪些功能需要腳本 \{#script\}
+
+沒有腳本時，貨架以網格呈現就是完整的：連結、價格和徽章都是標記，顏色則是一個單選按鈕，它的值可以由表單送出。
+
+`main.js` 做四件事。檢視切換會把 `--auto-grid-min` 設為 `100%`，只留下一欄，並移除每段描述的 `hidden`；它不加任何類別。選擇顏色時，會把該卡片的圖片換成 `data-picture` 所指定的那張。「Add to cart」會在購物車的徽章中計數，在按鈕上短暫顯示「Added」（已加入），並把螢幕閱讀器聽到的句子寫入一行 `role="status"`：「Washed linen throw in Graphite added. 1 item in your cart.」「Notify me」會切換 `aria-pressed`，並說明接下來會發生什麼。
+
+在實際的商店中，「Add to cart」會送到購物車，數量再由購物車傳回。請把回應留在這裡的位置：按鈕上和狀態列中。購物車不在畫面上時，才適合使用[浮動通知](/components/toast)。
+
+## 載入中 \{#loading\}
+
+貨架載入期間，請在商品將出現的位置放上由[骨架畫面](/components/skeleton)組成的卡片：圖片是一個正方形，名稱和評分各一條線，價格和按鈕則是與它們等高的方塊。這些卡片與真正的卡片尺寸相同，因此內容送達時什麼都不會移動。清單帶有 `aria-busy="true"`，以及說明正在載入什麼的標籤，每個骨架畫面都對輔助技術隱藏。
+
+<PagePreview name="loading" title="載入中" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={704} tabletHeight={624} phoneHeight={952} html={`<section class="container-inline px-lg py-4xl" aria-labelledby="products-loading-title">
+  <div class="flex flex-col gap-xl max-w(1040) mx-auto">
+    <header class="flex flex-col gap-xs">
+      <p class="eyebrow">Cairn · Autumn</p>
+      <h2 class="heading heading-2xl" id="products-loading-title">For the table</h2>
+    </header>
+    <ul class="auto-grid" style="--auto-grid-min: max(7.5rem, 22%)" aria-busy="true" aria-label="Loading products">
+      <li class="card" style="--card-padding: .75rem; --card-media-ratio: 1">
+        <span aria-hidden="true" class="skeleton card-media"></span>
+        <div class="card-body flex flex-col gap-sm">
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(96)"></span>
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(80)"></span>
+          <span aria-hidden="true" class="skeleton max-w(72) min-h(24)"></span>
+          <span aria-hidden="true" class="skeleton min-h(32)"></span>
+        </div>
+      </li>
+      <li class="card" style="--card-padding: .75rem; --card-media-ratio: 1">
+        <span aria-hidden="true" class="skeleton card-media"></span>
+        <div class="card-body flex flex-col gap-sm">
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(120)"></span>
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(80)"></span>
+          <span aria-hidden="true" class="skeleton max-w(56) min-h(24)"></span>
+          <span aria-hidden="true" class="skeleton min-h(32)"></span>
+        </div>
+      </li>
+      <li class="card" style="--card-padding: .75rem; --card-media-ratio: 1">
+        <span aria-hidden="true" class="skeleton card-media"></span>
+        <div class="card-body flex flex-col gap-sm">
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(88)"></span>
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(80)"></span>
+          <span aria-hidden="true" class="skeleton max-w(64) min-h(24)"></span>
+          <span aria-hidden="true" class="skeleton min-h(32)"></span>
+        </div>
+      </li>
+      <li class="card" style="--card-padding: .75rem; --card-media-ratio: 1">
+        <span aria-hidden="true" class="skeleton card-media"></span>
+        <div class="card-body flex flex-col gap-sm">
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(112)"></span>
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(80)"></span>
+          <span aria-hidden="true" class="skeleton max-w(72) min-h(24)"></span>
+          <span aria-hidden="true" class="skeleton min-h(32)"></span>
+        </div>
+      </li>
+    </ul>
+  </div>
+</section>`} />
+
+顯示四張，或填滿第一個畫面所需的張數，而不是貨架能容納的張數：商品數量此時還不知道。
+
+## 沒有結果 \{#no-results\}
+
+篩選後什麼都不剩時，就在貨架的位置說明這件事，同時讓篩選條件仍以[膠囊標籤](/components/chip)顯示，方便移除，並以[空狀態](/components/empty)寫出最接近的現有商品。「Nothing under $20」（沒有 $20 以下的商品）再加上最便宜的商品，是一個答案；「No results」（沒有結果）則是死路。
+
+<PagePreview name="none" title="沒有結果" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={696} phoneHeight={704} html={`<section class="container-inline px-lg py-4xl" aria-labelledby="products-none-title">
+  <div class="flex flex-col gap-xl max-w(1040) mx-auto">
+    <header class="flex flex-col gap-xs">
+      <p class="eyebrow">Cairn · Autumn</p>
+      <h2 class="heading heading-2xl" id="products-none-title">For the table</h2>
+    </header>
+    <div class="flex flex-wrap items-center gap-xs">
+      <p class="m(0) fg-text-muted" role="status">0 of 8 products</p>
+      <span class="chip"><span class="chip-label">Under $20</span><button type="button" class="chip-remove" aria-label="Remove the filter: Under $20"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button></span>
+    </div>
+    <div class="well p-xl">
+      <div class="empty">
+        <div class="icon-frame icon-frame-raised empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg></div>
+        <h3 class="empty-title">Nothing under $20</h3>
+        <p class="empty-description">The least expensive thing on this shelf is the ceramic napkin rings, at $24.</p>
+        <div class="empty-actions">
+          <a class="btn btn-sm btn-primary" href="#products-none-title">Show all 8 products</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>`} />
+
+## 單一商品 \{#product\}
+
+卡片連往的頁面，一開始是商品的圖片，以及旁邊用來購買的區塊。圖片是一個[輪播](/components/carousel)：一次顯示一張，在手機上滑動，或用方向鍵或兩個按鈕切換。它下方的[縮圖列](/components/carousel#thumbnails)顯示目前是哪張圖片，也能跳到任何一張。圖片角落的按鈕會在[燈箱](/components/lightbox#set)中開啟同一組圖片，以大尺寸一次顯示一張。
+
+<PagePreview name="product" title="單一商品" example="product-gallery" caption="選擇縮圖、在圖片上滑動或使用方向鍵，並按下圖片角落的按鈕查看大圖。變更每組的杯數和數量：價格和按鈕會跟著改變。" />
+
+- **圖片是一個 `carousel-view`**，投影片都是[圖文](/components/figure)。視圖上的 `--figure-ratio: 4 / 3` 讓每張圖片都是同一種形狀，因此圖片載入或切換時，旁邊的區塊不會移動。
+- **縮圖是 `carousel-thumbnail`**，一個連往其投影片、內含小圖的連結，放在作為 `<nav>` 的 `carousel-thumbnails` 縮圖列中。目前顯示中的圖片，它的縮圖會帶有一圈墨色外框。`--carousel-thumbnail-size: 5.5rem` 讓縮圖在這裡寬 88px，手機上可以放三張；更多的縮圖會在縮圖列中捲動，而 [`carousel-view-split`](/components/carousel#split) 則會把縮圖列放在圖片旁邊。
+- **燈箱容納同一組圖片**，是單一 `<dialog class="lightbox">` 中的第二個輪播，由角落的按鈕以 `commandfor` 開啟。在燈箱中，每張圖片都完整呈現，下方附有圖說，計數器則說明這是三張中的第幾張。
+- **購買區是一個 `<form>`。** 名稱就是區塊的標題，標題下方的評分是連往評價的連結。這裡的[價格](/components/price)使用完整尺寸，並以文字寫出原價和省下的金額。
+- **選項有兩三個、而且名稱都很短時，使用[分段控制項](/components/segmented)。** 顏色則使用[色票](/components/swatch)，和貨架上一樣。
+- **數量是[數字步進器](/components/stepper)**，設有 `min="1"`，`max` 則設為庫存數量，下方的提示說明還有多少件。
+- **按鈕寫出金額**：兩組、每組四個杯子時是「Add to cart · $184」。它是唯一的 `btn-primary`，使用 `btn-lg`。
+- **區塊寬度達 56rem 時分成兩欄**，使用 `grid-cols(2)@container(--4xl)`。在這個寬度以下，圖片排在前面。
+
+`main.js` 在圖片和燈箱上掛上[輪播](/components/carousel#view)行為，在數量上掛上[數字步進器](/components/stepper)行為。無論目前的圖片是怎麼切換過來的，行為都會標示它的縮圖，讓縮圖留在縮圖列的可見範圍內，並為縮圖列提供方向鍵操作；沒有腳本時，縮圖仍是會把對應圖片捲進畫面的連結。兩行程式碼把兩個輪播連在一起，它們的投影片代表相同的 `data-value`：按下燈箱的按鈕時，燈箱會從目前顯示的圖片開始；在燈箱中切換圖片時，頁面上的圖片也會跟著切換。價格、省下的金額和總額，則由選項的 `data-price`、`data-was` 和數量算出。送出表單時，會把加入的內容寫入狀態列。
+
+## 無障礙 \{#accessibility\}
+
+- 貨架是一個清單，因此螢幕閱讀器會說出有多少項商品。每張卡片的連結只以商品名稱命名；價格、評分和徽章則依看到的順序，在連結之後讀出。
+- 降價的價格讀作「Was $85, now $68」：劃掉的價格是一個 `<s>`，前面有一個供螢幕閱讀器讀出的「Was」，因此兩個數字不會被聽成一個。
+- 星星絕不單獨出現。每個評分都是一張名為「Rated 4.3 out of 5」的圖片，旁邊表達同樣意思的數字則對輔助技術隱藏。評價數是文字：括號是給眼睛看的，螢幕閱讀器聽到的是「7 reviews」。
+- 狀態是一個詞。「Sold out」和「Only 2 left」是徽章中的文字，售完卡片的按鈕則換了一個名稱，而不是只呈現停用的外觀。
+- 每一組顏色都是名為「Color of Washed linen throw」的 `radiogroup`，每個顏色都有名稱。方向鍵可以在它們之間移動。
+- 檢視切換是名為「View」的單選按鈕群組。清單改變的是顯示方式，而不是內容：同樣八個連結，順序也相同。
+- 「Add to cart」的回應寫在一行 `role="status"` 中，寫出商品、顏色和數量。
+- 圖片是以商品命名的區域，可以取得焦點，讓方向鍵在其中切換。每個縮圖都命名為「Show picture 2 of 3: On the table」，其中的小圖 `alt` 留空，大圖的 `alt` 則描述圖片。縮圖列是一個 <kbd>Tab</kbd> 停駐點，方向鍵可以在其中移動。
+- 燈箱是以商品圖片命名的強制回應 `<dialog>`。它的計數器「2 of 3」會在圖片切換時被播報。按 Escape、點擊外側或按關閉按鈕都能關閉它，焦點會回到開啟它的按鈕。
+- 數量是原生的數字欄位：標籤是「Quantity」，上下限則是 `min` 和 `max`。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['card', 'auto-grid', 'price', 'rating', 'badge', 'swatch', 'segmented', 'skeleton', 'empty', 'chip', 'carousel', 'lightbox', 'stepper', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['reviews', 'article-list', 'pricing', 'filter-bar']} />
