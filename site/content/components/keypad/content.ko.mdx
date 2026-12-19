@@ -5,11 +5,12 @@ description: "엄지로 코드나 금액을 입력할 수 있는 전화기 형�
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 키패드는 엄지로 코드나 금액을 입력하는 전화기 키를 본뜬 컴포넌트로, 버튼 12개를 3열로 배치합니다. 각 키는 볼록한 표면을 가지며, 누르는 즉시 오목한 영역으로 들어갑니다. 키에는 큰 숫자가 표시되고, 그 아래에는 전화기 키에서 볼 수 있는 작은 문자가 표시됩니다. 키패드 자체는 아무 값도 입력하지 않습니다. 각 키는 버튼이며, 해당 숫자를 필요한 곳에 입력하는 일은 페이지에서 처리합니다.
 
-<ComponentPreview name="default" height={344} title="키패드" bodyClass="flex flex-col items-center justify-center gap-md p-lg" caption="키를 누르면 스크립트가 해당 숫자를 입력 필드에 넣습니다." html={`<input class="input input-lg text-center w-full max-w(272)" id="pad-amount" type="text" inputmode="none" value="" placeholder="0" aria-label="Amount">
+<ComponentPreview name="default" height={344} title="키패드" bodyClass="flex flex-col items-center justify-center gap-md p-lg" caption="키를 누르면 스크립트가 해당 숫자를 입력 필드에 넣습니다. 소수점과 숫자 두 개를 더 입력하면 더 이상 입력할 것이 없는 키가 비활성화됩니다." html={`<input class="input input-lg text-center w-full max-w(272)" id="pad-amount" type="text" inputmode="none" value="" placeholder="0" aria-label="Amount">
 <div class="keypad" id="pad" role="group" aria-label="Keypad">
   <button class="keypad-key" type="button" value="1">1</button>
   <button class="keypad-key" type="button" value="2">2<span class="keypad-letters">abc</span></button>
@@ -28,11 +29,28 @@ import ContractTable from '~/site/components/ContractTable.astro'
 </div>
 <script>
   var amount = document.getElementById('pad-amount')
-  document.getElementById('pad').addEventListener('click', function (event) {
+  var pad = document.getElementById('pad')
+  // An amount has one decimal point and two places after it: a key with nothing left to type is disabled.
+  function sync() {
+    var held = document.activeElement
+    var point = amount.value.indexOf('.')
+    var full = point > -1 && amount.value.length - point > 2
+    pad.querySelectorAll('button').forEach(function (key) {
+      if (key.value === '.') key.disabled = point > -1
+      else if (key.value !== 'delete') key.disabled = full
+    })
+    // A disabled key takes no focus: the keys go on from the next one that still answers.
+    var next = held
+    while (next && next.disabled) next = next.nextElementSibling
+    if (next && next !== held) next.focus()
+  }
+  pad.addEventListener('click', function (event) {
     var key = event.target.closest('button')
     if (!key) return
     amount.value = key.value === 'delete' ? amount.value.slice(0, -1) : amount.value + key.value
+    sync()
   })
+  amount.addEventListener('input', sync)
 </script>`} />
 
 ## 키 \{#a-key\}
@@ -42,6 +60,8 @@ import ContractTable from '~/site/components/ContractTable.astro'
 `keypad-letters`는 숫자 아래에 표시하는 문자 줄입니다. 코드를 단어로 기억하는 데 도움이 되며, 금액 입력용 키패드에서는 생략하세요.
 
 `keypad-key-quiet`은 삭제, 소수점, 부호처럼 숫자 이외의 키에 사용합니다. 누르기 전에는 키 표면이 드러나지 않아 숫자 키 10개가 키패드의 본체로 보이고 나머지 키는 그 주변에 놓인 것처럼 보입니다. 키가 없는 모서리에는 빈 `<span>`을 넣어 그리드를 유지하세요.
+
+더 이상 입력할 것이 없는 키에는 `disabled`를 지정하고 자리는 그대로 두어, 엄지가 익힌 키패드 배치가 바뀌지 않게 합니다. 숫자 키는 평평한 오목한 영역으로 가라앉고 숫자와 문자 모두 비활성 전경색으로 표시됩니다. 숫자가 아닌 키는 원래 표면이 없으므로 비활성 전경색으로만 바뀝니다. 두 키 모두 포인터나 누르기에 반응하지 않습니다. 위 예제에서는 금액에 소수점이 들어가면 소수점 키가, 소수점 뒤에 두 자리가 입력되면 숫자 키가 비활성화되며, 삭제 키를 누르면 다시 활성화됩니다.
 
 ## 키패드 배치 \{#the-pad\}
 
@@ -56,7 +76,9 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 각 키의 의미는 페이지에서 정하므로 키패드에는 자체 동작이 없습니다. 페이지는 금액에 숫자를 덧붙이거나, [OTP 입력 필드](/components/otp)의 한 칸을 채우거나, 전화를 걸 수 있습니다. 예제처럼 키패드에 이벤트 리스너 하나만 등록하면 됩니다. 누른 버튼에서 `value` 값을 읽어 필요한 곳에 쓰세요.
 
-페이지에 실제 입력 필드를 두세요. 사용자는 물리 키보드로 이 필드에 입력할 수 있고, 비밀번호 관리자는 값을 채울 수 있으며, 스크린 리더는 값의 변경을 읽어 줍니다. 이 필드에 `inputmode="none"`을 설정하면 휴대전화에서 시스템 키보드가 열려 키패드를 가리는 일을 막을 수 있습니다.
+어떤 키를 비활성화할지도 페이지가 정합니다. 예제는 키를 누를 때마다, 그리고 입력 필드에 직접 입력할 때마다 필드의 값으로 이를 판단하므로 둘이 어긋나지 않습니다. 비활성화된 버튼은 포커스를 받지 않으며, 포커스가 있는 동안 비활성화된 버튼은 키보드 포커스가 머물 곳을 없앱니다. 그래서 예제는 포커스를 아직 반응하는 다음 키로 옮깁니다.
+
+페이지에 실제 입력 필드를 두세요. 사용자는 물리 키보드로 이 필드에 입력할 수 있고, 비밀번호 관리자는 값을 채울 수 있으며, 스크린 리더는 값의 변경을 읽어 줍니다. 이 필드에 `inputmode="none"`을 설정하면 휴대폰에서 시스템 키보드가 열려 키패드를 가리는 일을 막을 수 있습니다.
 
 ## 접근성 \{#accessibility\}
 
@@ -72,6 +94,10 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 사용자 지정 속성 \{#custom-properties\}
 
 <ContractTable name="keypad" show="properties" />
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['otp', 'input', 'stepper']} />
 
 ## 소스 \{#source\}
 

@@ -1,10 +1,11 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 A keypad is the keys of a phone, for a code or an amount typed with a thumb: twelve buttons in three columns. A key is a raised face that sinks at once under a press, with a large figure and, under it, the small letters a phone prints there. It types nothing by itself. Each key is a button, and the page puts its figure where it belongs.
 
-<ComponentPreview name="default" height={344} title="Keypad" bodyClass="flex flex-col items-center justify-center gap-md p-lg" caption="Press the keys: the script puts each figure in the field." html={`<input class="input input-lg text-center w-full max-w(272)" id="pad-amount" type="text" inputmode="none" value="" placeholder="0" aria-label="Amount">
+<ComponentPreview name="default" height={344} title="Keypad" bodyClass="flex flex-col items-center justify-center gap-md p-lg" caption="Press the keys: the script puts each figure in the field. After a decimal point and two more figures, the keys that could add nothing are disabled." html={`<input class="input input-lg text-center w-full max-w(272)" id="pad-amount" type="text" inputmode="none" value="" placeholder="0" aria-label="Amount">
 <div class="keypad" id="pad" role="group" aria-label="Keypad">
   <button class="keypad-key" type="button" value="1">1</button>
   <button class="keypad-key" type="button" value="2">2<span class="keypad-letters">abc</span></button>
@@ -23,11 +24,28 @@ A keypad is the keys of a phone, for a code or an amount typed with a thumb: twe
 </div>
 <script>
   var amount = document.getElementById('pad-amount')
-  document.getElementById('pad').addEventListener('click', function (event) {
+  var pad = document.getElementById('pad')
+  // An amount has one decimal point and two places after it: a key with nothing left to type is disabled.
+  function sync() {
+    var held = document.activeElement
+    var point = amount.value.indexOf('.')
+    var full = point > -1 && amount.value.length - point > 2
+    pad.querySelectorAll('button').forEach(function (key) {
+      if (key.value === '.') key.disabled = point > -1
+      else if (key.value !== 'delete') key.disabled = full
+    })
+    // A disabled key takes no focus: the keys go on from the next one that still answers.
+    var next = held
+    while (next && next.disabled) next = next.nextElementSibling
+    if (next && next !== held) next.focus()
+  }
+  pad.addEventListener('click', function (event) {
     var key = event.target.closest('button')
     if (!key) return
     amount.value = key.value === 'delete' ? amount.value.slice(0, -1) : amount.value + key.value
+    sync()
   })
+  amount.addEventListener('input', sync)
 </script>`} />
 
 ## A key \{#a-key\}
@@ -37,6 +55,8 @@ A keypad is the keys of a phone, for a code or an amount typed with a thumb: twe
 `keypad-letters` is the line under a figure. It is there because people remember codes as words; leave it out for an amount.
 
 `keypad-key-quiet` is a key that is not a figure: delete, a decimal point, a sign. It has no face until it is pressed, so the ten figures read as the pad and the others as its margin. Where a corner of the pad has no key, put an empty `<span>` there to keep the grid.
+
+A key that could add nothing takes `disabled` and keeps its place, so the pad a thumb has learned does not move. A figure settles into a flat well in disabled ink, its letters with it; a quiet key has no face to lose and only drops to the disabled ink. Neither answers the pointer or a press. In the example above the decimal point is disabled once the amount holds one, and the figures once two places follow it; Delete gives them back.
 
 ## The pad \{#the-pad\}
 
@@ -50,6 +70,8 @@ The pad is three equal columns 8px apart, as wide as its container up to 17rem. 
 ## What the page does \{#script\}
 
 The keypad has no behavior of its own, since what a key means belongs to the page: a figure appended to an amount, a slot of an [OTP field](/components/otp) filled, a call placed. One listener on the pad is enough, as in the example: read the pressed button's `value` and write it where it goes.
+
+Which keys are disabled is the page's too. The example decides it from the field's value after each press, and after typing in the field, so the two never disagree. A disabled button takes no focus, and one that is disabled while it has focus leaves the keyboard with nowhere to stand: the example moves focus on to the next key that still answers.
 
 Keep a real field on the page. A reader with a hardware keyboard types into it, a password manager fills it, and a screen reader hears its value change. `inputmode="none"` on that field keeps the system's own keyboard from opening over the pad on a phone.
 
@@ -67,6 +89,10 @@ Keep a real field on the page. A reader with a hardware keyboard types into it, 
 ## Custom properties \{#custom-properties\}
 
 <ContractTable name="keypad" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['otp', 'input', 'stepper']} />
 
 ## Source \{#source\}
 
