@@ -5,7 +5,7 @@
   "tier": "component",
   "category": "Navigation",
   "description": "Nested rows for things that contain things.",
-  "use": "Things that contain things, many levels deep: folders, an outline, categories. Without script a branch is a native details whose summary is the row. With the tree script the same classes read aria-expanded and aria-selected, and the tree is one tab stop walked with the arrow keys. With aria-multiselectable=\"true\" any number of rows are selected; with aria-checked on its rows it is a checkbox tree; a branch whose rows are loaded later says aria-busy=\"true\"; with the script's rename option, F2 renames a row in place.",
+  "use": "Things that contain things, many levels deep: folders, an outline, categories. Without script a branch is a native details whose summary is the row. With the tree script the same classes read aria-expanded and aria-selected, and the tree is one tab stop walked with the arrow keys. With aria-multiselectable=\"true\" any number of rows are selected; with aria-checked on its rows it is a checkbox tree; a branch whose rows are loaded later says aria-busy=\"true\"; with the script's rename option, F2 renames a row in place; with its movable option, rows are moved among their siblings and into other branches, by a pointer and by the keys.",
   "instead": [
     { "when": "It is a short list of destinations with one level of grouping", "use": "nav" },
     { "when": "A branch holds content to read instead of rows", "use": "accordion" }
@@ -16,6 +16,8 @@
   "keyboard": [
     { "keys": "Tab", "action": "With details, every row is a tab stop. With the script, the tree is one tab stop: the current or selected row, or the first" },
     { "keys": "Enter, Space", "action": "Open or close a branch, or follow the link of a row; on a summary the browser does it without script. With the script, a row with role=\"treeitem\" that is not a branch becomes the selected row; in a checkbox tree Enter checks a leaf" },
+    { "keys": "Enter, Space", "action": "With the script, on a branch that has something of its own to do, a link or a row that says aria-selected: follow the link or select the row, and leave the branch as it is. The two horizontal arrows open and close it" },
+    { "keys": "Click", "action": "On such a branch: its chevron opens or closes it, and the rest of the row follows the link or selects the row. The chevron's target runs from the start of the row, 24 pixels wide under a mouse and 44 under a finger, the whole height of the row" },
     { "keys": "ArrowDown, ArrowUp", "action": "With the script: move to the next or the previous visible row" },
     { "keys": "ArrowRight", "action": "With the script: open a closed branch; on an open branch, move to its first row. ArrowLeft from right to left" },
     { "keys": "ArrowLeft", "action": "With the script: close an open branch; on a closed branch or a leaf, move to the row of its parent. ArrowRight from right to left" },
@@ -29,32 +31,58 @@
     { "keys": "Control+Shift+Home, Control+Shift+End", "action": "In a multiselectable tree: select every visible row up to the first or the last; Command on a Mac" },
     { "keys": "Control+A", "action": "In a multiselectable tree: select every visible row, or none when they all are; Command on a Mac" },
     { "keys": "F2", "action": "With the script's rename option: turn the label of the row that has focus into a field, with its text selected" },
-    { "keys": "Enter, Escape", "action": "In the rename field: save the label, or put it back; either way focus returns to the row. Leaving the field saves it" }
+    { "keys": "Enter, Escape", "action": "In the rename field: save the label, or put it back; either way focus returns to the row. Leaving the field saves it" },
+    { "keys": "Alt+Enter", "action": "With the script's movable option: pick up the row that has focus, with the rows under it. Option+Return on a Mac. A locked row is not picked up, and the status says so" },
+    { "keys": "ArrowDown, ArrowUp", "action": "While a row is picked up: choose the next or the previous place among its siblings. A step that would cross a locked row moves nothing, and the status says which row is locked" },
+    { "keys": "ArrowLeft", "action": "While a row is picked up: choose the place after its parent, one level out. ArrowRight from right to left" },
+    { "keys": "ArrowRight", "action": "While a row is picked up: choose the place inside the row above it, after the rows that one holds; a closed branch opens. ArrowLeft from right to left" },
+    { "keys": "Home, End", "action": "While a row is picked up: choose the first or the last place among its siblings" },
+    { "keys": "ArrowDown, ArrowUp", "action": "While a row is picked up in a tree with the sorted option, whose order is the page's: choose the next or the previous branch on screen the row may go into, the top level first. A branch that refuses the row is passed over" },
+    { "keys": "ArrowRight", "action": "While a row is picked up in a sorted tree: choose the first branch inside the one chosen; a closed one opens. ArrowLeft from right to left" },
+    { "keys": "ArrowLeft", "action": "While a row is picked up in a sorted tree: choose the branch that holds the one chosen, one level out, or the top level. ArrowRight from right to left" },
+    { "keys": "Home, End", "action": "While a row is picked up in a sorted tree: choose the first or the last branch the row may go into; the top level is the first" },
+    { "keys": "Enter, Space", "action": "While a row is picked up: drop it in the place chosen" },
+    { "keys": "Escape", "action": "While a row is picked up: leave it where it was and close the branches the keys opened; during a drag, end the drag the same way" },
+    { "keys": "Tab", "action": "While a row is picked up: drop it in the place chosen, then leave the tree as Tab does" }
+  ],
+  "platform": [
+    { "feature": "Element.moveBefore()", "fallback": "The row is inserted again, and takes focus again" },
+    { "feature": ":has(), for the closed hand over the tree while a row is carried", "fallback": "The cursor stays the row's; the carried row still fades and the line still marks the place" }
   ],
   "classes": [
     { "name": "tree", "kind": "root", "description": "The list; role=\"tree\" with a label when the script drives it" },
+    { "name": "tree-target", "kind": "modifier", "of": "tree", "description": "Set by the behavior while a row is carried, on the tree when the row would land after its last top-level row: a line at the tree's foot. In a tree with the sorted option, on the tree when the row would go to the top level. It takes no room" },
     { "name": "tree-item", "kind": "part", "of": "tree", "description": "A row: a link, a button, the summary of a branch, or an element with role=\"treeitem\". It keeps the chevron's column, so a leaf lines up with the branches beside it" },
     { "name": "tree-label", "kind": "part", "of": "tree", "description": "The words of a row: a long one ends in an ellipsis. The part the script's rename turns into an editable" },
     { "name": "tree-check", "kind": "part", "of": "tree", "description": "In a checkbox tree, the row's check after the chevron's column: the checkbox's well, drawn from the row's aria-checked. Give it aria-hidden=\"true\": the row says its state" },
     { "name": "tree-toggle", "kind": "modifier", "of": "tree-item", "description": "On the row of a branch: holds the branch's chevron in the leading column, which turns down while the branch is open" },
     { "name": "tree-chevron", "kind": "part", "of": "tree", "description": "The chevron in the leading column of a branch's row, an icon that turns down while the branch is open" },
     { "name": "tree-group", "kind": "part", "of": "tree", "elements": ["details"], "description": "A details that holds a branch: its summary is the row, its tree-sub the rows under it" },
-    { "name": "tree-sub", "kind": "part", "of": "tree", "description": "The rows under a branch, one level in, on a hairline that runs down from the chevron; role=\"group\" when the script drives the tree" }
+    { "name": "tree-sub", "kind": "part", "of": "tree", "description": "The rows under a branch, one level in, on a hairline that runs down from the chevron; role=\"group\" when the script drives the tree. A row takes rows when it has one, empty or not" },
+    { "name": "tree-sub-target", "kind": "modifier", "of": "tree-sub", "description": "Set by the behavior on the list the carried row would end: a line at its foot that starts where its rows do, one level in from the branch. It takes no room" },
+    { "name": "tree-item-carried", "kind": "modifier", "of": "tree-item", "description": "Set by the behavior on the row that is carried, by a pointer or the keys: it fades where it stands, with the rows under it, until it is dropped" },
+    { "name": "tree-item-target", "kind": "modifier", "of": "tree-item", "description": "Set by the behavior on the row the carried one would land before: a line in the gap over it, as long as the row, so it starts at the level the row will join. It takes no room" },
+    { "name": "tree-item-into", "kind": "modifier", "of": "tree-item", "description": "Set by the behavior on a closed or an empty branch the carried row would go into, and in a tree with the sorted option on any branch it would go into: a ring in the marker's ink. For what a page carries itself, a row of a table or a file from the desktop, the behavior's target(row) rings the row that would take it, and target(null) takes the ring away" },
+    { "name": "tree-handle", "kind": "part", "of": "tree", "elements": ["span"], "attributes": { "aria-hidden": "true" }, "description": "In a movable tree, a grip icon at the end of a row: the part a finger or a pen carries the row by, and the only part that refuses to scroll. A mouse carries a row by any part of it, so where a pointer hovers the grip shows on the row under it alone. Its target is 44px wide on touch screens and as tall as the row" },
+    { "name": "tree-status", "kind": "part", "of": "tree", "anywhere": true, "attributes": { "role": "status" }, "description": "In a movable tree, a region that says each pick, place, drop and cancel, and the locked row that stopped one: right after the tree, or inside it. It takes no room" }
   ],
   "states": [
     { "on": "tree-item", "name": "current", "mark": "aria-current=\"page\"", "description": "Or aria-current=\"true\": the row rises as a small raised sheet in strong ink, apart from the chip tone of hover" },
-    { "on": "tree-item", "name": "selected", "mark": "aria-selected=\"true\"", "description": "Inside the tree pattern: drawn the same as current. In a tree with aria-multiselectable=\"true\" any number of rows, and the others say aria-selected=\"false\"" },
+    { "on": "tree-item", "name": "selected", "mark": "aria-selected=\"true\"", "description": "Inside the tree pattern: drawn the same as current. In a tree with aria-multiselectable=\"true\" any number of rows, and the others say aria-selected=\"false\". A branch that says aria-selected, true or false, can be selected: its chevron folds it and the rest of its row selects it" },
     { "on": "tree-item", "name": "disabled", "mark": "aria-disabled=\"true\"", "description": "Disabled ink" },
     { "on": "tree-item", "name": "checked", "mark": "aria-checked=\"true\"", "description": "In a checkbox tree: the row's tree-check fills with ink and shows a check" },
     { "on": "tree-item", "name": "mixed", "mark": "aria-checked=\"mixed\"", "description": "In a checkbox tree, a branch some of whose rows are checked: the tree-check shows a dash" },
     { "on": "tree-group", "name": "open", "mark": "open", "description": "The chevron of the branch's row turns down" },
     { "on": "tree-toggle", "name": "expanded", "mark": "aria-expanded=\"true\"", "description": "Driven by script: the chevron turns down" },
     { "on": "tree-item", "name": "collapsed", "mark": "aria-expanded=\"false\"", "description": "Driven by script: the tree-sub that follows the row is hidden" },
-    { "on": "tree-item", "name": "busy", "mark": "aria-busy=\"true\"", "description": "A branch whose rows are on their way: a spinner the row holds, first in the row, takes the chevron's place" }
+    { "on": "tree-item", "name": "busy", "mark": "aria-busy=\"true\"", "description": "A branch whose rows are on their way: a spinner the row holds, first in the row, takes the chevron's place" },
+    { "on": "tree-toggle", "name": "empty", "mark": "role=\"treeitem\":not([aria-expanded])", "description": "A row that takes rows and holds none, with a tree-sub after it and no aria-expanded: its chevron keeps its column and is not drawn. The behavior takes aria-expanded from a branch whose last row was moved away, and gives it to a row that received its first" },
+    { "on": "tree-item", "name": "locked", "mark": "draggable=\"false\"", "description": "In a movable tree: the row keeps its place. It is not carried, takes no rows, and no sibling crosses it; its handle is not drawn. A disabled row is locked too" }
   ],
   "properties": [
     { "name": "--tree-item-height", "default": "1.75rem", "description": "Row height, at every pointer" },
-    { "name": "--tree-indent", "default": "1rem", "description": "How far each level is set in" }
+    { "name": "--tree-indent", "default": "1rem", "description": "How far each level is set in" },
+    { "name": "--tree-marker", "default": "var(--color-focus)", "description": "The ink of the line and the ring that mark where a carried row would land; Highlight in forced colors" }
   ],
   "example": "<ul class=\"tree\">\n  <li>\n    <details class=\"tree-group\" open>\n      <summary class=\"tree-item tree-toggle\"><svg class=\"icon tree-chevron\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5\"/></svg>components</summary>\n      <ul class=\"tree-sub\">\n        <li><a class=\"tree-item\" href=\"#button\" aria-current=\"page\">button.css</a></li>\n        <li><a class=\"tree-item\" href=\"#input\">input.css</a></li>\n      </ul>\n    </details>\n  </li>\n  <li><a class=\"tree-item\" href=\"#readme\">README.md</a></li>\n</ul>"
 }

@@ -198,7 +198,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Timeline | `timeline`, `timeline-horizontal`, `timeline-item`, `timeline-marker`, `timeline-marker-info`, `timeline-marker-success`, `timeline-marker-warning`, `timeline-marker-danger`, `timeline-body`, `timeline-title`, `timeline-description`, `timeline-time` |
 | Trace | `trace`, `trace-step`, `trace-failed`, `trace-summary`, `trace-chevron`, `trace-marker`, `trace-meta`, `trace-detail` |
 | Calendar | `calendar`, `calendar-month`, `calendar-header`, `calendar-title`, `calendar-title-button`, `calendar-grid`, `calendar-week`, `calendar-weekday`, `calendar-day`, `calendar-day-outside`, `calendar-day-range-start`, `calendar-day-range`, `calendar-day-range-end`, `calendar-period`, `calendar-period-outside` |
-| Tree | `tree`, `tree-item`, `tree-label`, `tree-check`, `tree-toggle`, `tree-chevron`, `tree-group`, `tree-sub` |
+| Tree | `tree`, `tree-target`, `tree-item`, `tree-label`, `tree-check`, `tree-toggle`, `tree-chevron`, `tree-group`, `tree-sub`, `tree-sub-target`, `tree-item-carried`, `tree-item-target`, `tree-item-into`, `tree-handle`, `tree-status` |
 | Carousel | `carousel`, `carousel-slide`, `carousel-2`, `carousel-3`, `carousel-center`, `carousel-vertical`, `carousel-view`, `carousel-view-split`, `carousel-previous`, `carousel-next`, `carousel-dots`, `carousel-dot`, `carousel-thumbnails`, `carousel-thumbnail`, `carousel-thumbnail-image`, `carousel-status` |
 | Marquee | `marquee`, `marquee-reverse`, `marquee-track` |
 | Waveform | `waveform`, `waveform-sm`, `waveform-lg`, `waveform-bar`, `waveform-seek`, `waveform-time` |

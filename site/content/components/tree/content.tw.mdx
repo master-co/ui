@@ -5,6 +5,7 @@ description: "以巢狀列呈現有層級的項目，例如資料夾、大綱或
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -106,7 +107,7 @@ WAI-ARIA 樹狀檢視模式只設一個 Tab 停駐點，並可用方向鍵在樹
   </li>
 </ul>`} caption="將焦點移到樹狀檢視後，使用方向鍵操作。按 Enter、空白鍵或點一下可展開分支，或選取沒有子項目的列。" />
 
-`tree` 接收帶有 `tree` 類別的根元素，並傳回用來移除行為的函式。它的選項用來開啟[重新命名](#rename)功能：`rename: true`，以及欄位的可存取名稱 `renameLabel`，預設為 `Rename <label>`。
+`tree` 接收帶有 `tree` 類別的根元素，並傳回用來移除行為的函式。它的選項用來開啟[重新命名](#rename)功能：`rename: true`，以及欄位的無障礙名稱 `renameLabel`，預設為 `Rename <label>`。
 
 ```js name=app.js
 import { tree } from '@master/ui/behaviors/tree.js'
@@ -119,16 +120,63 @@ root.addEventListener('change', () => console.log(files.value))
 
 - **單一 Tab 停駐點。** 此行為透過 `tabindex` 只保留一列在 Tab 巡覽順序中。優先採用標記中設有 `tabindex="0"` 的列，其次是已選取或目前所在的列，最後才是第一列。取得焦點的列會成為新的 Tab 停駐點。卸除行為時，各列會恢復原有的 `tabindex`。
 - **移動。** 使用方向鍵移動時，會跳過收合分支內的列、標記為 `hidden` 的列，以及停用的列。
-- **啟用。** 摘要列、連結和按鈕沿用瀏覽器原有的啟用方式。若列本身沒有原生啟用方式，例如加上 `role="treeitem"` 的 `div`，可用 <kbd>Enter</kbd>、<kbd>Space</kbd> 或點擊啟用。分支會展開或收合，末端項目則會成為已選取的列，`aria-selected="true"` 也會從原先選取的列移到該列。
+- **啟用。** 摘要列、連結和按鈕沿用瀏覽器原有的啟用方式。若列本身沒有原生啟用方式，例如加上 `role="treeitem"` 的 `div`，可用 <kbd>Enter</kbd>、<kbd>Space</kbd> 或點擊啟用。分支會展開或收合，末端項目則會成為已選取的列，`aria-selected="true"` 也會從原先選取的列移到該列。既是分支、又是可前往位置的列，會[另行標示](#branches-that-open)，這時只有它的箭頭會展開或收合它。
 - **值。** `tree` 傳回的函式帶有 `value`：已選取的列所代表的值，也就是它的 `data-value` 或文字，沒有選取任何列時為 null。在[可多選的樹狀檢視](#several)和[核取方塊樹狀檢視](#checkbox)中，它是一個清單。從外部設定它即可選取或勾選列，不會派發事件。
 - **事件。** 每個事件都會從根元素向上冒泡，並在 `detail.item` 中提供該列。選取或勾選時依序派發 `input` 和 `change`。展開分支時派發 `expand`，並在 `detail.value` 中提供該列所代表的值。重新命名時派發 `rename`，附帶 `detail.value`，以及放在 `detail.label` 中的新標籤。
 - **停用。** 帶有 `disabled` 或 `aria-disabled="true"` 的列不會回應操作：連結不會開啟，分支會維持原狀，也不會被選取、勾選或重新命名。
 
 此行為也適用於以 `<details>` 建立的樹狀檢視，例如前兩個未套用此行為的預覽。它透過 `open` 展開或收合 `tree-group`，並讓整棵樹只保留一個 Tab 停駐點，沿用同一套方向鍵操作。`attach()` 會將此行為套用到所有樹狀檢視。若要保留 `<details>` 樹狀檢視的原生操作方式，請依名稱匯入所需的行為。
 
+## 可開啟的分支 \{#branches-that-open\}
+
+資料夾既是分支，也是可前往的位置：點擊它的名稱應顯示其中的內容，只有它的箭頭才應展開或收合它。在列本身表明自己另有操作之前，點擊分支列上的任何位置都會展開或收合它；表明的方式有兩種。
+
+- **可以被選取。** 該列標示 `aria-selected`，在成為已選取的列之前為 `false`。這時點擊該列、按 <kbd>Enter</kbd> 和 <kbd>Space</kbd>，都會像選取末端項目一樣選取它，`change` 也會在 `detail.item` 中提供該列：頁面就在這時顯示該資料夾。行為會保留分支上的這個屬性，選取離開它時則寫入 `false`。
+- **是連結。** 該列是帶有 `role="treeitem"` 和 `aria-expanded` 的 `<a href>`。點擊該列和按 <kbd>Enter</kbd> 都會依瀏覽器原本的方式前往連結。
+
+這時負責展開或收合的是箭頭。它的操作目標從列的開頭延伸過箭頭，高度與列相同：使用滑鼠時寬 24 像素，使用手指時寬 44 像素，因此在觸控螢幕上會涵蓋其後的圖示。點擊那裡只會展開或收合分支，不做其他事：不會選取任何列，也不會前往任何連結。使用鍵盤時，<kbd>ArrowRight</kbd> 和 <kbd>ArrowLeft</kbd> 會展開和收合分支，在任何樹狀檢視中都一樣，<kbd>Enter</kbd> 則留給該列本身的操作。
+
+<ComponentPreview name="opening" height={252} title="可開啟的分支" background="plain" bodyClass="content-start p-lg" behaviors html={`<div class="flex flex-col gap-sm max-w(260) mx-auto">
+  <ul class="tree" role="tree" aria-label="Folders" id="places">
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="brand" aria-expanded="true" aria-selected="true"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Brand</span></div>
+      <ul class="tree-sub" role="group">
+        <li role="none"><div class="tree-item" role="treeitem" data-value="logos"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Logos</span></div></li>
+        <li role="none"><div class="tree-item" role="treeitem" data-value="photography"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Photography</span></div></li>
+      </ul>
+    </li>
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="clients" aria-expanded="false" aria-selected="false"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Clients</span></div>
+      <ul class="tree-sub" role="group">
+        <li role="none"><div class="tree-item" role="treeitem" data-value="northwind"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Northwind</span></div></li>
+      </ul>
+    </li>
+    <li role="none"><div class="tree-item" role="treeitem" data-value="archive"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Archive</span></div></li>
+  </ul>
+  <output class="text-sm fg-text-muted" id="places-open">Brand is open.</output>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  // The row that is selected is the folder that is shown.
+  document.getElementById('places').addEventListener('change', function (event) {
+    document.getElementById('places-open').textContent = event.detail.item.textContent.trim() + ' is open.'
+  })
+})
+</script>`} caption="點擊資料夾的名稱即可開啟它，點擊它的箭頭則會展開或收合。使用鍵盤時，Enter 會開啟取得焦點的資料夾，左右方向鍵則會展開或收合它。" />
+
+```html
+<!-- A branch that can be selected -->
+<div class="tree-item tree-toggle" role="treeitem" aria-expanded="false" aria-selected="false">…</div>
+
+<!-- A branch that is a link -->
+<a class="tree-item tree-toggle" role="treeitem" href="/files/brand" aria-expanded="false">…</a>
+```
+
+在[移動](#moving)中接收到第一個列的列會成為分支：若它仍應可開啟，請在收到 `move` 時為它加上 `aria-selected="false"`。既未標示 `aria-selected`、也不是連結的分支維持不變：點擊列上任何位置都會展開或收合它，<kbd>Enter</kbd> 和 <kbd>Space</kbd> 也一樣。
+
 ## 多列 \{#several\}
 
-在樹狀檢視上設定 `aria-multiselectable="true"` 後，就能像檔案清單一樣選取任意數量的末端項目。每個可選取的列都會標示 `aria-selected`，值為 `true` 或 `false`；分支不會被選取，只會展開或收合。值是已選取的列組成的清單，依樹狀檢視中的順序排列。
+在樹狀檢視上設定 `aria-multiselectable="true"` 後，就能像檔案清單一樣選取任意數量的末端項目。每個可選取的列都會標示 `aria-selected`，值為 `true` 或 `false`；分支不會被選取，只會展開或收合，除非它的列本身標示 `aria-selected`，並且[可開啟](#branches-that-open)。值是已選取的列組成的清單，依樹狀檢視中的順序排列。
 
 <ComponentPreview name="several" height={280} title="多列" background="plain" bodyClass="content-start p-lg" behaviors html={`<ul class="tree max-w(260) mx-auto" role="tree" aria-label="Files" aria-multiselectable="true">
   <li role="none">
@@ -154,9 +202,9 @@ root.addEventListener('change', () => console.log(files.value))
 - **連續範圍。** 最後選擇的列是錨點。按住 <kbd>Shift</kbd> 的同時點擊或按下 <kbd>Space</kbd>、<kbd>ArrowDown</kbd> 或 <kbd>ArrowUp</kbd>，會選取從錨點到該列之間所有可見的列；按住 <kbd>Control</kbd> 或 <kbd>Command</kbd> 加上 <kbd>Shift</kbd>，再按 <kbd>Home</kbd> 或 <kbd>End</kbd>，會一路選到第一列或最後一列。收合分支內的列和停用的列會被略過。
 - **全部。** 按住 <kbd>Control</kbd> 或 <kbd>Command</kbd> 再按 <kbd>A</kbd>，會選取所有可見的列；若已全部選取，則全部取消。
 
-## 核取方塊樹狀檢視 \{#checkbox\}
+## 以核取方塊選擇 \{#checkbox\}
 
-當各列帶有 `aria-checked` 時，樹狀檢視就是核取方塊樹狀檢視：每列都有一個勾選框，勾選分支會勾選其下的每一列，包括收合分支內的列。分支會反映其下各列的狀態：全部勾選時為 `true`，全部未勾選時為 `false`，其餘情況為 `mixed`。在每列中放一個帶有 `aria-hidden="true"` 的 `tree-check`，位置在箭頭欄之後、標籤之前：它就是[核取方塊](/components/checkbox)本身的方框，依該列的 `aria-checked` 繪製，因此該列的狀態只會播報一次。
+當各列帶有 `aria-checked` 時，樹狀檢視就是核取方塊樹狀檢視：每列都有一個核取方塊，勾選分支會勾選其下的每一列，包括收合分支內的列。分支會反映其下各列的狀態：全部勾選時為 `true`，全部未勾選時為 `false`，其餘情況為 `mixed`。在每列中放一個帶有 `aria-hidden="true"` 的 `tree-check`，位置在箭頭欄之後、標籤之前：它就是[核取方塊](/components/checkbox)本身的方框，依該列的 `aria-checked` 繪製，因此該列的狀態只會播報一次。
 
 <ComponentPreview name="checkbox" height={280} title="核取方塊樹狀檢視" background="plain" bodyClass="content-start p-lg" behaviors html={`<ul class="tree max-w(260) mx-auto" role="tree" aria-label="Files to publish" aria-multiselectable="true">
   <li role="none">
@@ -178,11 +226,173 @@ root.addEventListener('change', () => console.log(files.value))
 </ul>`} caption="勾選 themes：其中的 paper.css 也會被勾選。取消勾選 components 中的一個檔案，該分支就會變成部分勾選。" />
 
 - **<kbd>Space</kbd>** 會勾選或取消勾選取得焦點的列；若是分支，則連同其下所有列一起變更。部分勾選的分支會被勾選；若其下所有可變更的列都已勾選，則改為取消勾選。
-- **點擊**末端項目會勾選它；點擊分支時，點擊勾選框會勾選分支，點擊該列其他位置則會展開或收合。<kbd>Enter</kbd> 的作用與點擊該列相同。
+- **點擊**末端項目會勾選它；點擊分支時，點擊核取方塊會勾選分支，點擊該列其他位置則會展開或收合。<kbd>Enter</kbd> 的作用與點擊該列相同。
 - **停用的列**在其分支被勾選時會維持原本的勾選狀態，因此分支可能仍為部分勾選。
 - **值**是已勾選的末端項目組成的清單，依樹狀檢視中的順序排列。**分支不包含在內**：分支的勾選狀態只是反映其下各列，因此值會列出每個檔案，而不會列出資料夾。尚未載入列的分支也不包含在內；當它的列在已勾選的分支下送達時，這些列會被勾選，樹狀檢視也會依序派發 `input` 和 `change`。
 
 也請在樹狀檢視上設定 `aria-multiselectable="true"`：核取方塊樹狀檢視可以選擇任意數量的列，也應該被這樣播報。
+
+勾選狀態是列本身的狀態，也就是 `treeitem` 上的 `aria-checked`，而不是列中的核取方塊。樹狀檢視只有一個 Tab 停駐點，因此若每列都放一個原生核取方塊，每列就會多出第二個要用 Tab 移到的地方，否則就是按鍵到不了的控制項；螢幕閱讀器也會為同一個選擇聽到一列加上一個核取方塊。樹狀檢視模式以 `aria-selected` 或 `aria-checked` 標記選擇的項目，絕不兩者並用；選擇以核取方塊呈現時，就像這個樹狀檢視，則使用 `aria-checked`。代價是沒有腳本時無法勾選任何東西。若表單必須在沒有腳本時也能運作，請改在清單中巢狀放置[核取方塊](/components/checkbox)。
+
+### 在表單中 \{#checkbox-form\}
+
+列透過其中的隱藏欄位送出。請在每個末端項目中放一個 `<input type="hidden">`，帶有表單的 `name` 和該列的值，並為一開始未勾選的列的欄位加上 `disabled`。行為會在該列標示 `aria-checked="true"` 時啟用欄位，否則停用，因此表單會為每個已勾選的末端項目送出一個值，而在任何腳本執行前送出的，就是伺服器所呈現的內容。
+
+<ComponentPreview name="checkbox-form" height={448} title="表單中的核取方塊樹狀檢視" background="plain" bodyClass="content-start p-lg" behaviors html={`<form class="flex flex-col gap-sm max-w(280) mx-auto" method="post" action="/exports" id="export-form">
+  <div class="flex items-baseline justify-between gap-sm">
+    <span class="text-sm font-medium" id="export-label">Folders to export</span>
+    <span class="text-sm fg-text-muted" id="export-count" aria-live="polite">3 of 7 selected</span>
+  </div>
+  <ul class="tree" role="tree" aria-labelledby="export-label" aria-multiselectable="true" id="export-tree">
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="finance" aria-expanded="true" aria-checked="mixed"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Finance</span></div>
+      <ul class="tree-sub" role="group">
+        <li role="none"><div class="tree-item" role="treeitem" data-value="invoices" aria-checked="true"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Invoices</span><input type="hidden" name="folders" value="invoices"></div></li>
+        <li role="none"><div class="tree-item" role="treeitem" data-value="receipts" aria-checked="true"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Receipts</span><input type="hidden" name="folders" value="receipts"></div></li>
+        <li role="none"><div class="tree-item" role="treeitem" data-value="taxes" aria-checked="false"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Taxes</span><input type="hidden" name="folders" value="taxes" disabled></div></li>
+        <li role="none"><div class="tree-item" role="treeitem" data-value="payroll" aria-checked="false" aria-disabled="true"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Payroll</span><input type="hidden" name="folders" value="payroll" disabled></div></li>
+      </ul>
+    </li>
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="legal" aria-expanded="false" aria-checked="false"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Legal</span></div>
+      <ul class="tree-sub" role="group">
+        <li role="none"><div class="tree-item" role="treeitem" data-value="contracts" aria-checked="false"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Contracts</span><input type="hidden" name="folders" value="contracts" disabled></div></li>
+        <li role="none"><div class="tree-item" role="treeitem" data-value="policies" aria-checked="false"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Policies</span><input type="hidden" name="folders" value="policies" disabled></div></li>
+      </ul>
+    </li>
+    <li role="none"><div class="tree-item" role="treeitem" data-value="handbook" aria-checked="true"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Handbook</span><input type="hidden" name="folders" value="handbook"></div></li>
+  </ul>
+  <button class="btn btn-primary">Export</button>
+  <output class="text-sm fg-text-muted" id="export-posted">Press Export to see what the form sends.</output>
+</form>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var form = document.getElementById('export-form')
+  var tree = document.getElementById('export-tree')
+  var control = MasterUI.tree(tree)
+  // The value is the checked leaves; the rows that are not branches are what there is to choose from.
+  tree.addEventListener('change', function () {
+    document.getElementById('export-count').textContent = control.value.length + ' of ' + tree.querySelectorAll('.tree-item:not(.tree-toggle)').length + ' selected'
+  })
+  // The preview posts nowhere: it writes what the form would send.
+  form.addEventListener('submit', function (event) {
+    event.preventDefault()
+    var sent = new FormData(form).getAll('folders')
+    document.getElementById('export-posted').textContent = sent.length ? 'Sends folders: ' + sent.join(', ') : 'Sends no folders'
+  })
+})
+</script>`} caption="勾選 Finance：Payroll 已停用而不會被選入，因此 Finance 仍為部分勾選。「Export」會寫出表單將送出的內容。" />
+
+- **儲存末端項目。** 末端項目才是選擇的內容，分支的勾選狀態是由它們推算出來的。以末端項目儲存時，下個月多了一個檔案的資料夾，不會意外被整個選入。若產品的意思是「這個資料夾以及之後放進來的所有東西」，也請為分支加上欄位：它會在分支被整個勾選時送出，產品則以分支取代其下各列儲存。
+- **數量**是頁面中的一行文字，不屬於樹狀檢視：以 `tree` 傳回的函式的 `value.length`，對照不是分支的列數，並在 `change` 時重新寫入。它帶有 `aria-live="polite"`，因此新的數量會被讀出。
+- **停用的列**的勾選狀態和欄位都維持原樣。
+- **重設。** 表單的重設不會還原勾選狀態，因為它們不是表單控制項。請在表單重設時設定 `value`。
+
+## 在欄位中 \{#in-a-field\}
+
+從欄位中選擇列是一種組合，沒有專屬的類別。一個顯示已選內容的[按鈕](/components/button)會開啟[彈出面板](/components/popover)，其中包含放在[輸入群組](/components/input#input-group)中的篩選欄位，以及核取方塊樹狀檢視。已選的列會以[膠囊標籤](/components/chip)顯示在按鈕中：兩個標籤加上其餘的數量，因此欄位維持同一個高度。
+
+<ComponentPreview name="field" height={512} title="欄位中的樹狀檢視" background="plain" bodyClass="content-start p-lg" behaviors html={`<div class="field max-w(320) mx-auto">
+  <span id="scope-label">Shared folders</span>
+  <button type="button" class="btn justify-between" popovertarget="scope-panel" id="scope-button" aria-labelledby="scope-label scope-text">
+    <span class="flex items-center gap-xs min-w(0)" id="scope-text"><span class="chip chip-sm">Invoices</span><span class="chip chip-sm">Receipts</span></span>
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg>
+  </button>
+  <div id="scope-panel" popover class="popover (min-inline-size:anchor-size(inline))">
+    <label class="input-group input-group-sm">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.182 10.182L14 14"/></svg>
+      <input class="input-group-field" type="search" placeholder="Filter folders" aria-label="Filter folders" aria-controls="scope-tree" id="scope-filter" autocomplete="off">
+    </label>
+    <div class="scroll-area max-h(208) mt-sm">
+      <ul class="tree" role="tree" aria-label="Folders" aria-multiselectable="true" id="scope-tree">
+        <li role="none">
+          <div class="tree-item tree-toggle" role="treeitem" data-value="finance" aria-expanded="true" aria-checked="mixed"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Finance</span></div>
+          <ul class="tree-sub" role="group">
+            <li role="none"><div class="tree-item" role="treeitem" data-value="invoices" aria-checked="true"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Invoices</span></div></li>
+            <li role="none"><div class="tree-item" role="treeitem" data-value="receipts" aria-checked="true"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Receipts</span></div></li>
+            <li role="none"><div class="tree-item" role="treeitem" data-value="taxes" aria-checked="false"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Taxes</span></div></li>
+          </ul>
+        </li>
+        <li role="none">
+          <div class="tree-item tree-toggle" role="treeitem" data-value="legal" aria-expanded="false" aria-checked="false"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Legal</span></div>
+          <ul class="tree-sub" role="group">
+            <li role="none"><div class="tree-item" role="treeitem" data-value="contracts" aria-checked="false"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Contracts</span></div></li>
+            <li role="none"><div class="tree-item" role="treeitem" data-value="policies" aria-checked="false"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Policies</span></div></li>
+          </ul>
+        </li>
+        <li role="none">
+          <div class="tree-item tree-toggle" role="treeitem" data-value="marketing" aria-expanded="false" aria-checked="false"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Marketing</span></div>
+          <ul class="tree-sub" role="group">
+            <li role="none"><div class="tree-item" role="treeitem" data-value="brand" aria-checked="false"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Brand</span></div></li>
+            <li role="none"><div class="tree-item" role="treeitem" data-value="campaigns" aria-checked="false"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Campaigns</span></div></li>
+            <li role="none"><div class="tree-item" role="treeitem" data-value="press" aria-checked="false"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">Press</span></div></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+    <p class="m(0) mt-sm text-sm fg-text-muted" id="scope-empty" role="status" hidden>No folders match</p>
+    <div class="flex items-center justify-between gap-sm mt-sm pt-sm bt(1) bt-solid b-line-hair">
+      <span class="text-sm fg-text-muted" id="scope-count" aria-live="polite">2 of 8 selected</span>
+      <button type="button" class="btn btn-sm btn-primary" popovertarget="scope-panel" popovertargetaction="hide">Done</button>
+    </div>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var tree = document.getElementById('scope-tree')
+  var filter = document.getElementById('scope-filter')
+  var text = document.getElementById('scope-text')
+
+  // The field shows what is chosen: two names as chips, and how many more.
+  function show() {
+    var chosen = tree.querySelectorAll('.tree-item:not(.tree-toggle)[aria-checked="true"]')
+    text.textContent = chosen.length ? '' : 'Choose folders'
+    for (var at = 0; at < chosen.length && at < 3; at++) {
+      var chip = document.createElement('span')
+      chip.className = 'chip chip-sm'
+      chip.textContent = at < 2 ? chosen[at].textContent : '+' + (chosen.length - 2)
+      text.appendChild(chip)
+    }
+    document.getElementById('scope-count').textContent = chosen.length + ' of ' + tree.querySelectorAll('.tree-item:not(.tree-toggle)').length + ' selected'
+  }
+  tree.addEventListener('change', show)
+
+  // A row stays while it matches or holds a row that does. From the last row to the first, so a branch
+  // reads the rows under it; a branch that holds a match opens.
+  filter.addEventListener('input', function () {
+    var words = filter.value.trim().toLowerCase()
+    var items = tree.querySelectorAll('li')
+    var left = 0
+    for (var at = items.length - 1; at >= 0; at--) {
+      var row = items[at].querySelector('.tree-item')
+      var holds = items[at].querySelector('li:not([hidden])')
+      var keep = !words || row.textContent.toLowerCase().indexOf(words) >= 0 || Boolean(holds)
+      items[at].hidden = !keep
+      if (keep) left++
+      if (words && holds && row.getAttribute('aria-expanded') === 'false') row.setAttribute('aria-expanded', 'true')
+    }
+    tree.parentNode.hidden = !left
+    document.getElementById('scope-empty').hidden = left > 0
+  })
+  // ArrowDown goes from the filter to the rows.
+  filter.addEventListener('keydown', function (event) {
+    var stop = tree.querySelector('.tree-item[tabindex="0"]')
+    if (event.key !== 'ArrowDown' || !stop) return
+    event.preventDefault()
+    stop.focus()
+  })
+})
+</script>`} caption="開啟欄位並輸入 pol：Legal 會保留下來並展開，因為其中有 Policies。輸入任何資料夾都沒有的文字，清單就會說明沒有符合的項目。" />
+
+- **寬度。** 彈出面板至少與按鈕同寬，對開啟它的按鈕使用 `min-inline-size: anchor-size(inline)`，就像[組合方塊](/components/combobox)的清單與其欄位同寬一樣。瀏覽器不支援 `anchor-size()` 時，面板寬度取決於其中的內容。
+- **會捲動的**只有樹狀檢視，放在設有最大高度的[捲動區域](/components/scroll-area)中：還有列延伸到邊緣之外時，該邊緣會淡出，列到盡頭的那一邊則保持清晰；按鍵帶入可見範圍的列會停在淡出區域之外。上方的篩選欄位，以及下方的數量和按鈕都維持原位。
+- **篩選**由頁面的腳本處理。它會為每個不符合的列的外層元素加上 `hidden`，保留每個含有符合項目的分支並將它展開，沒有任何剩餘項目時，則在 `role="status"` 中顯示「No folders match」。行為會略過隱藏的列，並移除被篩選隱藏的列上的 Tab 停駐點。
+- **勾選分支**會勾選其下的每一列，包括被篩選隱藏的列。篩選是用來找到列的，不會縮小分支所代表的範圍。
+- **按鍵。** 在篩選欄位中按 <kbd>ArrowDown</kbd> 會移到各列，這只需要頁面腳本中的兩行程式碼。<kbd>Escape</kbd> 會關閉彈出面板，並將焦點還給按鈕，所有彈出面板都是如此。
+- **送出。** 和[在表單中](#checkbox-form)一樣，為末端項目加上隱藏欄位。彈出面板繪製在頂層，但在文件中維持原位，因此其中的欄位會隨外層的表單一起送出。
+- **名稱。** 按鈕透過 `aria-labelledby`，以欄位的標籤和它顯示的內容命名，因此會讀成「Shared folders, Invoices, Receipts」。
+
+只有幾個選項的平面清單，請使用 `<select multiple>` 或[組合方塊](/components/combobox)；樹狀檢視適用於選項之中還有選項的情況。
 
 ## 稍後載入列 \{#loading\}
 
@@ -211,7 +421,7 @@ addEventListener('DOMContentLoaded', function () {
     }, 1200)
   })
 })
-</script>`} caption="展開儲存庫後，載入指示器會持續旋轉，直到子項目載入完成。接著即可用方向鍵移到這些子項目。" />
+</script>`} caption="展開儲存庫後，旋轉指示器會持續轉動，直到子項目載入完成。接著即可用方向鍵移到這些子項目。" />
 
 頁面監聽 `expand`，並依照契約的類別與角色，把列寫入分支的 `tree-sub`。行為會察覺列已送達：它會移除 `aria-busy`，並立即讓這些列支援按鍵操作，不列入 Tab 順序，以方向鍵瀏覽。行為展開的每個分支都會派發 `expand`，因此請檢查 `aria-busy` 來判斷是否需要載入列。如果分支最後其實沒有任何列，請移除它的 `aria-busy` 和 `aria-expanded`：它是末端項目。
 
@@ -226,7 +436,7 @@ root.addEventListener('expand', async (event) => {
 
 ## 重新命名 \{#rename\}
 
-設定 `rename: true` 後，在列上按 <kbd>F2</kbd> 會把它的標籤原地變成[行內編輯](/components/editable)欄位，並選取其中的文字。標籤必須是 `tree-label`，它也會讓過長的名稱以省略號結尾。<kbd>Enter</kbd> 會儲存，<kbd>Escape</kbd> 會還原標籤；兩種情況下焦點都會回到該列。離開欄位時會儲存，空白的標籤則不會儲存。
+設定 `rename: true` 後，在列上按 <kbd>F2</kbd> 會把它的標籤原地變成[行內編輯](/components/editable)欄位，並選取其中的文字。標籤必須是 `tree-label`，它也會讓過長的名稱以刪節號結尾。<kbd>Enter</kbd> 會儲存，<kbd>Escape</kbd> 會還原標籤；兩種情況下焦點都會回到該列。離開欄位時會儲存，空白的標籤則不會儲存。
 
 <ComponentPreview name="rename" height={168} title="重新命名" background="plain" bodyClass="content-start p-lg" behaviors html={`<ul class="tree max-w(260) mx-auto" role="tree" aria-label="Pages" id="pages">
   <li role="none">
@@ -262,6 +472,227 @@ root.addEventListener('rename', async (event) => {
 renameItem.addEventListener('click', () => pages.edit(selectedRow))
 ```
 
+## 移動列 \{#moving\}
+
+設定 `movable: true` 後，行為就能把一列連同其下的列，在同層的列之間移動，或移入另一個分支。指標和按鍵做的是同一件事，最後都會派發同一個 `move` 事件。在放下之前什麼都不會移動：搬移中的列會在原位淡化，並由一個標記指出它將落在哪裡。
+
+<ComponentPreview name="moving" height={432} title="移動列" background="plain" bodyClass="content-start p-lg" behaviors html={`<div class="flex flex-col gap-sm max-w(280) mx-auto">
+  <ul class="tree" role="tree" aria-label="Workspace" aria-describedby="workspace-keys" id="workspace">
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="finance" aria-expanded="true"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Finance</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+      <ul class="tree-sub" role="group">
+        <li role="none"><div class="tree-item" role="treeitem" data-value="invoices"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg><span class="tree-label">Invoices</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div></li>
+        <li role="none"><div class="tree-item" role="treeitem" data-value="receipts"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg><span class="tree-label">Receipts</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div></li>
+        <li role="none"><div class="tree-item" role="treeitem" data-value="taxes"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg><span class="tree-label">Taxes</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div></li>
+      </ul>
+    </li>
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="archive" aria-expanded="false"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Archive</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+      <ul class="tree-sub" role="group">
+        <li role="none"><div class="tree-item" role="treeitem" data-value="2024"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg><span class="tree-label">2024</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div></li>
+        <li role="none"><div class="tree-item" role="treeitem" data-value="2025"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg><span class="tree-label">2025</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div></li>
+      </ul>
+    </li>
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="drafts"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Drafts</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+      <ul class="tree-sub" role="group"></ul>
+    </li>
+    <li role="none"><div class="tree-item" role="treeitem" data-value="handbook"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg><span class="tree-label">Handbook</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div></li>
+  </ul>
+  <p class="tree-status" role="status"></p>
+  <p class="m(0) text-sm fg-text-muted" id="workspace-keys">Drag a row, or press <kbd class="kbd">Alt</kbd> <kbd class="kbd">Enter</kbd> on one and choose its place with the arrow keys.</p>
+  <output class="text-sm font-mono fg-text-muted" id="workspace-moved" aria-hidden="true">move: nothing yet</output>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var tree = document.getElementById('workspace')
+  MasterUI.tree(tree, { movable: true })
+  // What a page saves: the row, the branch it went into, and its place there.
+  tree.addEventListener('move', function (event) {
+    var move = event.detail
+    document.getElementById('workspace-moved').textContent = 'move: ' + move.value + ' to ' + (move.parent ? move.parent.dataset.value : 'the top level') + ', index ' + move.index
+  })
+})
+</script>`} caption="把 Receipts 搬到 Taxes 的底部。指標橫向位置對齊檔案時，線條從檔案的層級開始：表示放進 Finance，位於末端。指標再往外移，線條就從 Finance 的層級開始：表示放在 Finance 之後。" />
+
+- **指標。** 按下滑鼠並移動幾個像素後，就能從列的任何部分拿起它，因此點擊仍會選取或展開收合。手指或觸控筆則要從它的 `tree-handle` 拿起：這是位於列尾端、帶有 `aria-hidden="true"` 的握把，也是唯一不會捲動頁面的部分，因此列的其他部分仍可捲動頁面。在可懸停指標的裝置上，只有指標下方那一列會顯示握把。
+- **落點。** 列的上半部代表它之前的位置，下半部代表它之後的位置。線條由該列將加入的清單繪製，因此從那份清單的層級開始。在分支的最後一列之後，同一個高度有兩個位置：分支內的末端，以及分支之後，由指標往內的程度決定是哪一個。收合或空的分支的中間，代表它內部的位置，這時該列會被圈起；指標在收合的分支上停留片刻後，該分支就會展開。
+- **按鍵。** <kbd>Alt</kbd> 加 <kbd>Enter</kbd> 會拿起取得焦點的列。接著用方向鍵選擇位置，和[可排序清單](/components/sortable)一樣：<kbd>ArrowUp</kbd> 和 <kbd>ArrowDown</kbd> 在同層的列之間移動，<kbd>ArrowLeft</kbd> 往外移一層，到父層之後的位置，<kbd>ArrowRight</kbd> 則移入上方那一列，位於其中各列之後，該列也會展開。<kbd>Enter</kbd> 或 <kbd>Space</kbd> 會放下該列，離開它也一樣；<kbd>Escape</kbd> 會把它放回原處，並收合按鍵所展開的分支。在由右至左的版面中，左右方向鍵的作用會對調。
+- **捲動。** 搬移中的列靠近樹狀檢視所在捲動容器的任一端時，樹狀檢視就會捲動，越靠近端點捲得越快。
+- **哪些列可以接收列。** 有 `tree-sub` 的列可以接收列，無論它是否為空。檔案沒有這個元素。空資料夾是一個帶有箭頭的 `tree-toggle` 列，後面接著空的 `tree-sub`，且沒有 `aria-expanded`：從它的標示看來它是末端項目，因此不會繪製箭頭，就像上方的 Drafts。第一個列移入時，行為會為它加上 `aria-expanded="true"`；分支的最後一列移出時，則移除它的 `aria-expanded`。列不能移入自己，也不能移到自己之下。
+- **朗讀內容。** 每次拿起、選擇位置、放下和取消，都會在 `tree-status` 中說出，這是緊接在樹狀檢視之後、帶有 `role="status"` 的元素：「Moved Receipts into Archive, 3 of 3.」傳入 `messages` 即可改用頁面的語言。按鍵的說明只要說一次，寫在樹狀檢視的 `aria-describedby` 所指向的一行文字中。這裡每個人都能讀到那一行。
+
+不會有列的影像跟著指標移動。列在放下之前都留在原位，標記就是全部的回饋。
+
+### 儲存移動 \{#move-event\}
+
+放下時，樹狀檢視會在任何東西移動之前派發 `move`。
+
+| `detail` 中的屬性 | 內容 |
+| --- | --- |
+| `item` | 要移動的列 |
+| `value` | 它所代表的值：它的 `data-value` 或文字 |
+| `parent` | 它要移入的分支的列，頂層為 `null` |
+| `index` | 移入後它在該分支各列中的位置，從 0 起算 |
+| `from` | 它原本的位置：`{ parent, index }` |
+
+除非事件被取消，否則行為接著會自行移動該列；瀏覽器支援時使用 `moveBefore()`，因此該列會保有焦點。它會展開該列移入的分支，在帶有 `aria-level`、`aria-posinset` 和 `aria-setsize` 的列上重新寫入這些屬性，調整[核取方塊樹狀檢視](#checkbox)的勾選狀態，讓 Tab 停駐點留在該列上，並讓它取得焦點。
+
+```js name=app.js
+const folders = tree(root, { movable: true })
+
+root.addEventListener('move', async (event) => {
+  const { item, value, parent, index, from } = event.detail
+  const saved = await fetch(`/api/folders/${value}`, { method: 'PATCH', body: JSON.stringify({ parent: parent?.dataset.value ?? null, index }) })
+  // The server refused: the row goes back where it was.
+  if (!saved.ok) folders.move(item, from.parent, from.index)
+})
+```
+
+`event.preventDefault()` 會拒絕這次移動。從自己的資料繪製樹狀檢視的頁面，也是用它來接手移動：頁面自行把列放到新位置，列出現在它被送往的分支中時，行為會依它的值找到它，展開通往它的路徑，讓它取得焦點，並說出它所在的位置。這個位置由頁面自己的順序決定：依字母順序排列的樹狀檢視，會把列放在其名稱所屬的位置，無論在那些列之間選了哪個位置。這樣的樹狀檢視會標示 [`sorted: true`](#sorted)，這時移動就只會選擇分支。`tree` 傳回的函式上的 `move(row, parent, index)` 會做放下時所做的事，無論是否設定這個選項，可用於[選單](/components/menu)中的「移至」項目。
+
+### 依自身順序排列的樹狀檢視 \{#sorted\}
+
+有些樹狀檢視有自己的排列順序：資料夾依名稱排列，無論讀者想把它放在哪個位置。在這裡，各列之間的位置沒有意義，因此同時設定 `sorted: true` 時，移動只會選擇列要移入的分支。標記是圈住該分支的外框，無論分支展開或收合；頂層則是樹狀檢視底部的 `tree-target`。
+
+<ComponentPreview name="sorted" height={382} title="依自身順序排列的樹狀檢視" background="plain" bodyClass="content-start p-lg" behaviors html={`<div class="flex flex-col gap-sm max-w(280) mx-auto">
+  <ul class="tree" role="tree" aria-label="Folders" aria-describedby="folders-keys" id="folders">
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="clients" aria-expanded="true"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Clients</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+      <ul class="tree-sub" role="group">
+        <li role="none">
+          <div class="tree-item tree-toggle" role="treeitem" data-value="contoso"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Contoso</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+          <ul class="tree-sub" role="group"></ul>
+        </li>
+        <li role="none">
+          <div class="tree-item tree-toggle" role="treeitem" data-value="northwind"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Northwind</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+          <ul class="tree-sub" role="group"></ul>
+        </li>
+      </ul>
+    </li>
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="design" aria-expanded="false"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Design</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+      <ul class="tree-sub" role="group">
+        <li role="none">
+          <div class="tree-item tree-toggle" role="treeitem" data-value="logos"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Logos</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+          <ul class="tree-sub" role="group"></ul>
+        </li>
+      </ul>
+    </li>
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="finance"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Finance</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+      <ul class="tree-sub" role="group"></ul>
+    </li>
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="recordings"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Recordings</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+      <ul class="tree-sub" role="group"></ul>
+    </li>
+  </ul>
+  <p class="tree-status" role="status"></p>
+  <p class="m(0) text-sm fg-text-muted" id="folders-keys">Drag a folder onto another, or press <kbd class="kbd">Alt</kbd> <kbd class="kbd">Enter</kbd> on one and choose a folder with the arrow keys.</p>
+  <output class="text-sm font-mono fg-text-muted" id="folders-moved" aria-hidden="true">move: nothing yet</output>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var tree = document.getElementById('folders')
+  MasterUI.tree(tree, { movable: true, sorted: true })
+  // The page keeps the order: it takes the move over and puts the folder where its name belongs.
+  tree.addEventListener('move', function (event) {
+    event.preventDefault()
+    var move = event.detail
+    var node = move.item.parentElement
+    var left = node.parentElement
+    var list = move.parent ? move.parent.nextElementSibling : tree
+    var name = move.item.querySelector('.tree-label').textContent
+    var next = Array.prototype.find.call(list.children, function (each) {
+      return each !== node && each.querySelector('.tree-label').textContent.localeCompare(name) > 0
+    })
+    list.insertBefore(node, next || null)
+    // A folder whose last folder left has no chevron to turn.
+    if (left !== tree && !left.children.length) left.previousElementSibling.removeAttribute('aria-expanded')
+    document.getElementById('folders-moved').textContent = 'move: ' + move.value + ' to ' + (move.parent ? move.parent.dataset.value : 'the top level') + ', index ' + move.index
+  })
+})
+</script>`} caption="把 Finance 搬到 Clients 上，或在它上面按 Alt Enter 再按 ArrowDown。Clients 會被圈起，移動事件指出的是它的末端，頁面則把 Finance 放在 Contoso 和 Northwind 之間，也就是它的名稱所屬的位置。" />
+
+- **指標。** 指標下方的列可以接收列時，整列就是落點；在不接收列的列上方時，落點是含有該列的分支；在最後一列之下時，則是頂層。指標在收合的分支上停留片刻後，它就會展開，讓其中的分支也能抵達。
+- **按鍵。** 按下 <kbd>Alt</kbd> 加 <kbd>Enter</kbd> 後，<kbd>ArrowDown</kbd> 和 <kbd>ArrowUp</kbd> 會依序走過畫面上該列可以移入的分支，頂層排在最前面；<kbd>Home</kbd> 和 <kbd>End</kbd> 移到第一個和最後一個。<kbd>ArrowRight</kbd> 會移入所選分支中的第一個分支並將它展開，<kbd>ArrowLeft</kbd> 則往外移到含有它的分支。鎖定的分支，或被 `allow` 拒絕的分支，都會被略過。
+- **移動。** `detail.index` 是該分支的末端，位於其中各列之後。請取消事件，並把列放在該分支中依順序應在的位置：行為會依它的值找到它，讓它取得焦點，並說出它所在的位置。這種樹狀檢視不提供在同層的列之間移動，因此沒有什麼需要拒絕或說明。
+
+### 由頁面自行搬移的內容 \{#target\}
+
+樹狀檢視也能接收不屬於它的列的東西：從旁邊的[表格](/components/table#into)拖來的資料列，或從桌面拖來的檔案。拖曳由頁面處理，標記則仍由樹狀檢視繪製。`tree` 傳回的函式上的 `target(row)` 會以 `tree-item-into` 圈起該列，並移除原本那一列的外框；外框在收合的分支上停留片刻後，該分支就會展開，讓其中的列也能抵達。`target(null)` 會移除外框。它會傳回該列是否接受了外框：停用的列，以及不是這個樹狀檢視的列的元素都不會接受，這時不會有任何東西被圈起。
+
+```js name=app.js
+const folders = tree(root)
+let carried = null
+
+list.addEventListener('dragstart', (event) => { carried = event.target.closest('[data-id]').dataset.id })
+list.addEventListener('dragend', () => { carried = null; folders.target(null) })
+
+root.addEventListener('dragover', (event) => {
+  // Only a row that took the ring takes the drop.
+  if (carried && folders.target(event.target.closest('.tree-item'))) event.preventDefault()
+})
+root.addEventListener('dragleave', (event) => { if (!root.contains(event.relatedTarget)) folders.target(null) })
+root.addEventListener('drop', (event) => {
+  event.preventDefault()
+  save(carried, event.target.closest('.tree-item').dataset.value)
+  folders.target(null)
+})
+```
+
+什麼可以落在哪裡，由頁面在呼叫 `target` 之前決定：對於會移入自己的資料夾，請傳入 `null`。樹狀檢視正在搬移自己的列時，標記屬於那次搬移，`target` 不會有任何作用。[檔案管理員](/pages/files#moving)就是以這種方式把清單中的列移入樹狀檢視。
+
+### 鎖定的列與被拒絕的位置 \{#locked\}
+
+帶有 `draggable="false"` 的列會被鎖定，並保留原位。它不會被搬移，不接收列，同層的列也不能越過它；從其他分支移來的列，會落在清單開頭的鎖定列之後、結尾的鎖定列之前。停用的列也會被鎖定。其他任何規則都由 `allow` 決定，這是一個函式，會在標記位置之前收到這次移動（內容與 `move` 相同）：被它拒絕的位置不會顯示線條，按鍵也會說明為什麼沒有移動。
+
+<ComponentPreview name="locked" height={256} title="鎖定的列與被拒絕的位置" background="plain" bodyClass="content-start p-lg" behaviors html={`<div class="flex flex-col gap-sm max-w(280) mx-auto">
+  <ul class="tree" role="tree" aria-label="Mailboxes" aria-describedby="mailboxes-keys" id="mailboxes">
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="inbox" draggable="false"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1"/><path d="M5.5 7V4.5A2.5 2.5 0 0 1 10.5 4.5V7"/><path d="M8 9.5L8 11"/></svg><span class="tree-label">Inbox</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+      <ul class="tree-sub" role="group"></ul>
+    </li>
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="clients" aria-expanded="true"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Clients</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+      <ul class="tree-sub" role="group">
+        <li role="none">
+          <div class="tree-item tree-toggle" role="treeitem" data-value="northwind"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Northwind</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+          <ul class="tree-sub" role="group"></ul>
+        </li>
+        <li role="none">
+          <div class="tree-item tree-toggle" role="treeitem" data-value="contoso"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Contoso</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+          <ul class="tree-sub" role="group"></ul>
+        </li>
+      </ul>
+    </li>
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="newsletters"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Newsletters</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+      <ul class="tree-sub" role="group"></ul>
+    </li>
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="sent"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Sent</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+      <ul class="tree-sub" role="group"></ul>
+    </li>
+    <li role="none">
+      <div class="tree-item tree-toggle" role="treeitem" data-value="trash" draggable="false"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1"/><path d="M5.5 7V4.5A2.5 2.5 0 0 1 10.5 4.5V7"/><path d="M8 9.5L8 11"/></svg><span class="tree-label">Trash</span><span class="tree-handle" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span></div>
+      <ul class="tree-sub" role="group"></ul>
+    </li>
+  </ul>
+  <p class="tree-status" role="status"></p>
+  <span id="mailboxes-keys" hidden>Press Alt with Enter to pick up a row, then the arrow keys to move it.</span>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.tree(document.getElementById('mailboxes'), {
+    movable: true,
+    // Sent holds what was sent: no folder goes into it.
+    allow: function (move) { return !move.parent || move.parent.dataset.value !== 'sent' }
+  })
+})
+</script>`} caption="Inbox 和 Trash 已鎖定，allow 也讓任何資料夾都無法移入 Sent：Inbox 之前、Trash 之後，以及這三列上，都不會出現線條。" />
+
 ## 樹狀檢視或導覽 \{#tree-or-nav\}
 
 [導覽清單](/components/nav) 是一份簡短的目的地清單，只有一層分組，目前所在列會以帶有層次感的面板樣式突顯。樹狀檢視適合呈現多層結構，列與列之間排列緊湊，每個分支前方都有箭頭。
@@ -274,19 +705,26 @@ renameItem.addEventListener('click', () => pages.edit(selectedRow))
 
 - 使用 `<details>` 時，請勿加上樹狀檢視角色。輔助技術已能正確讀出原生展開與收合控制項。未套用行為時，每列都是 Tab 停駐點。
 - 使用 `aria-current="page"` 標記目前所在列。在樹狀檢視模式中則使用 `aria-selected="true"`。
+- 可開啟的分支會標示 `aria-selected` 或本身是連結，因此螢幕閱讀器會聽到一個可以選取或前往的列，並從 `aria-expanded` 得知它可以展開或收合。箭頭帶有 `aria-hidden="true"`，也不是 Tab 停駐點：使用鍵盤時，以左右方向鍵展開或收合。
 - 多列選取、勾選、載入和重新命名都屬於樹狀檢視模式，需要 `role="tree"` 和行為。
 - 在核取方塊樹狀檢視中，由列標示 `aria-checked`；它的 `tree-check` 設為 `aria-hidden="true"`，因此狀態只會播報一次。
 - 忙碌中的分支以 `aria-busy="true"` 表示；它的旋轉指示器設為 `aria-hidden="true"`。
 - 重新命名欄位的名稱為 `Rename <label>`；請以頁面的語言傳入 `renameLabel`。
-- 在觸控螢幕上，每列維持原本的高度，連接各層的線條也保有原來的節奏。
+- 指標能移動的，按鍵都能移動，移到相同的位置，派發相同的 `move`。握把帶有 `aria-hidden="true"`：樹狀檢視仍只有一個 Tab 停駐點，按鍵也不需要握把。
+- 移動會在一段停頓後於 `tree-status` 區域中說出，讓跟著該列移動的焦點不會蓋過它。在 `messages` 取代之前，這些文字是英文。
+- 位置的標記使用標記的墨色 `--tree-marker`，在強制色彩模式下則使用 `Highlight`。它們繪製在各列之上，不占空間，因此指標下的內容不會移動。
+- 頁面以 [`target()`](#target) 拖到樹狀檢視上的東西，無法使用樹狀檢視的任何按鍵：請在[選單](/components/menu)中以「移至」項目提供相同的移動，就像[檔案管理員](/pages/files#moving)那樣。
+- 在觸控螢幕上，每列維持原本的高度，連接各層的線條也保有原來的節奏。使用手指時，[可開啟的分支](#branches-that-open)的箭頭會從列的開頭占去 44px，握把也沿著列占去 44px。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
 `tree` 元件會依資料呈現各列、附加行為，並支援傳入及傳出已選取的列。執行 `npx master-ui add tree` 即可將元件複製到專案中。元件的實作與用法請見 [React、Svelte 和 Vue](/guide/frameworks)。
 
-- `multiple` 可選取任意數量的列，`checkable` 則讓每列都有勾選框；兩者任一設定時，值都是清單。初始值會在第一次算繪時就畫出來，包括分支的部分勾選狀態。
+- `multiple` 可選取任意數量的列，`checkable` 則讓每列都有核取方塊；兩者任一設定時，值都是清單。初始值會在第一次算繪時就畫出來，包括分支的部分勾選狀態。
 - 帶有 `children: []` 的節點是稍後才載入列的分支：它會顯示旋轉指示器，展開時會以它的值呼叫 `onExpand`（Vue 中為 `@expand`）。請在 `nodes` 中提供它的子節點。
 - `onRename`（Vue 中為 `@rename`）會開啟重新命名功能，並以該列的值和新標籤呼叫。請在 `nodes` 中保存標籤。
+- `movable` 會開啟移動功能。列由框架寫出，因此元件會取消 `move`，並以 `{ value, parent, index, from }` 呼叫 `onMove`（Vue 中為 `@move`），每一列都以它的值表示，頂層為 `null`：請在 `nodes` 中把節點放到那裡。`allow` 接收相同的物件。帶有 `locked: true` 的節點會保留原位。帶有 `children` 的節點可以接收列；帶有 `children: []` 的節點是稍後才載入列的分支，除非它標示 `empty: true`，這會讓它成為可以接收列的空分支。`sorted` 表示由你依自己的順序排列各列：這時移動只會選擇分支，`onMove` 收到的是分支的末端。`moveHint` 和 `messages` 以頁面的語言說明按鍵和移動。
+- `name` 搭配 `checkable` 使用時，會為每個末端項目加上送出它的隱藏欄位。
 
 <FrameworkSource name="tree" />
 
@@ -297,6 +735,12 @@ renameItem.addEventListener('click', () => pages.edit(selectedRow))
 ## 自訂屬性 \{#custom-properties\}
 
 <ContractTable name="tree" show="properties" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['nav', 'accordion', 'cascader', 'sortable']} />
+
+<ComponentLinks kind="pages" slugs={['files']} />
 
 ## 原始碼 \{#source\}
 

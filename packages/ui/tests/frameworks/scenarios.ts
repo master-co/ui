@@ -169,6 +169,225 @@ async function treeLater(driver: Driver, page: Page) {
   await driver.act(() => mounted.unmount())
 }
 
+interface Folder { label: string, value: string, open?: boolean, children?: Folder[], empty?: boolean, locked?: boolean }
+interface Moved { value: string, parent: string | null, index: number, from: { parent: string | null, index: number } }
+
+/** Put a node where a move says, as an application does with its own data. A branch left with no rows is empty, not waiting. */
+function arranged(nodes: Folder[], move: Moved): Folder[] {
+  let taken: Folder | undefined
+  const without = (list: Folder[]): Folder[] => list.flatMap((node) => {
+    if (node.value === move.value) {
+      taken = node
+      return []
+    }
+    if (!node.children) return [node]
+    const children = without(node.children)
+    return [{ ...node, children, empty: children.length === 0 }]
+  })
+  const into = (list: Folder[], parent: string | null): Folder[] => parent === null
+    ? [...list.slice(0, move.index), taken!, ...list.slice(move.index)]
+    : list.map(node => node.value === parent ? { ...node, empty: false, children: into(node.children ?? [], null) } : node.children ? { ...node, children: into(node.children, parent) } : node)
+  return into(without(nodes), move.parent)
+}
+
+/**
+ * A movable tree. The framework writes the rows, so the behavior moves nothing: the owner hears where a row
+ * goes and writes it there, and the behavior finds the row again, opens the way to it and gives it focus.
+ */
+async function treeMoved(driver: Driver, page: Page) {
+  let nodes: Folder[] = [
+    { label: 'Finance', value: 'finance', open: true, children: [{ label: 'Invoices', value: 'invoices' }, { label: 'Receipts', value: 'receipts' }] },
+    { label: 'Archive', value: 'archive', children: [], empty: true },
+    { label: 'Trash', value: 'trash', children: [], empty: true, locked: true },
+  ]
+  const moves: Moved[] = []
+  let mounted: Mounted | undefined
+  mounted = await driver.mount('tree', {
+    nodes,
+    'movable': true,
+    'aria-label': 'Files',
+    'onMove': (move: Moved) => {
+      moves.push(move)
+      nodes = arranged(nodes, move)
+      mounted?.set({ nodes })
+    },
+  })
+  conforms(page)
+  const row = (value: string) => page.one<HTMLElement>(`.tree-item[data-value="${value}"]`)
+  const order = () => page.all('.tree-item').map(item => item.getAttribute('data-value'))
+  const tree = page.one('.tree')
+  assert.equal(page.document.getElementById(tree.getAttribute('aria-describedby')!)?.textContent, 'Press Alt+Enter to pick up a row, then the arrow keys to move it', 'the tree says its keys once')
+  assert.equal(tree.nextElementSibling?.nextElementSibling?.getAttribute('role'), 'status')
+  assert.equal(page.all('.tree-item .tree-handle').length, 5, 'every row has a grip for a finger')
+  assert.equal(row('archive').hasAttribute('aria-expanded'), false, 'an empty branch is a leaf by what it says')
+  assert.equal(row('archive').querySelector('.spinner'), null, 'and waits for no rows')
+  assert.equal(row('trash').getAttribute('draggable'), 'false', 'a locked row says so')
+
+  await driver.act(() => { row('receipts').focus(); page.key(row('receipts'), 'Enter', { altKey: true }) })
+  assert.ok(row('receipts').classList.contains('tree-item-carried'))
+  await driver.act(() => page.key(row('receipts'), 'ArrowLeft'))
+  assert.ok(row('archive').classList.contains('tree-item-target'), 'the place after Finance is marked, and nothing has moved')
+  assert.deepEqual(order(), ['finance', 'invoices', 'receipts', 'archive', 'trash'])
+  await driver.act(() => page.key(row('receipts'), 'Enter'))
+  assert.deepEqual(moves, [{ value: 'receipts', parent: null, index: 1, from: { parent: 'finance', index: 1 } }], 'the owner hears the move in values')
+  assert.deepEqual(order(), ['finance', 'invoices', 'receipts', 'archive', 'trash'], 'and writes the row at the top level, where it stands in the same line')
+  assert.equal(row('receipts').closest('.tree-sub'), null)
+  assert.equal(page.document.activeElement, row('receipts'), 'the row the owner wrote has focus')
+  assert.equal(row('receipts').getAttribute('tabindex'), '0')
+  assert.equal(page.all('.tree-item-carried, .tree-item-target').length, 0)
+
+  await driver.act(() => page.key(row('receipts'), 'Enter', { altKey: true }))
+  await driver.act(() => page.key(row('receipts'), 'ArrowDown'))
+  await driver.act(() => page.key(row('receipts'), 'ArrowDown'))
+  assert.ok(row('trash').classList.contains('tree-item-target'), 'no step crosses the locked row')
+  await driver.act(() => page.key(row('receipts'), 'ArrowRight'))
+  assert.ok(row('archive').classList.contains('tree-item-into'))
+  await driver.act(() => page.key(row('receipts'), ' '))
+  assert.deepEqual(moves.at(-1), { value: 'receipts', parent: 'archive', index: 0, from: { parent: null, index: 1 } })
+  assert.deepEqual(order(), ['finance', 'invoices', 'archive', 'receipts', 'trash'])
+  assert.equal(row('archive').getAttribute('aria-expanded'), 'true', 'the branch that received its first row is open')
+  assert.equal(page.document.activeElement, row('receipts'))
+  conforms(page)
+  await driver.act(() => mounted?.unmount())
+}
+
+/**
+ * A sorted tree: the owner keeps every branch in the order of the names, so a move chooses only the branch a
+ * row goes into. The owner hears the end of that branch and writes the row where its order puts it.
+ */
+async function treeSorted(driver: Driver, page: Page) {
+  const byName = (list: Folder[]): Folder[] => list.map(node => node.children ? { ...node, children: byName(node.children) } : node).toSorted((a, b) => a.label.localeCompare(b.label))
+  let nodes: Folder[] = [
+    { label: 'Archive', value: 'archive', children: [{ label: 'Old', value: 'old' }] },
+    { label: 'Finance', value: 'finance', open: true, children: [{ label: 'Invoices', value: 'invoices' }, { label: 'Receipts', value: 'receipts' }] },
+    { label: 'Notes', value: 'notes' },
+  ]
+  const moves: Moved[] = []
+  let mounted: Mounted | undefined
+  mounted = await driver.mount('tree', {
+    nodes,
+    'movable': true,
+    'sorted': true,
+    'aria-label': 'Files',
+    'onMove': (move: Moved) => {
+      moves.push(move)
+      nodes = byName(arranged(nodes, move))
+      mounted?.set({ nodes })
+    },
+  })
+  conforms(page)
+  const row = (value: string) => page.one<HTMLElement>(`.tree-item[data-value="${value}"]`)
+  const order = () => page.all('.tree-item').map(item => item.getAttribute('data-value'))
+  const holder = (value: string) => row(value).closest('.tree-sub')?.previousElementSibling?.getAttribute('data-value') ?? null
+
+  await driver.act(() => { row('receipts').focus(); page.key(row('receipts'), 'Enter', { altKey: true }) })
+  await driver.act(() => page.key(row('receipts'), 'ArrowUp'))
+  assert.ok(row('archive').classList.contains('tree-item-into'), 'the keys choose the branch above, and ring it')
+  assert.equal(row('archive').getAttribute('aria-expanded'), 'false', 'which stays closed')
+  await driver.act(() => page.key(row('receipts'), 'Enter'))
+  assert.deepEqual(moves, [{ value: 'receipts', parent: 'archive', index: 1, from: { parent: 'finance', index: 1 } }], 'the owner hears the end of the branch')
+  assert.deepEqual(order(), ['archive', 'old', 'receipts', 'finance', 'invoices', 'notes'])
+  assert.equal(page.document.activeElement, row('receipts'), 'the row the owner wrote has focus')
+  assert.equal(row('archive').getAttribute('aria-expanded'), 'true', 'in the branch that opened to it')
+
+  await driver.act(() => { row('notes').focus(); page.key(row('notes'), 'Enter', { altKey: true }) })
+  await driver.act(() => page.key(row('notes'), 'ArrowDown'))
+  await driver.act(() => page.key(row('notes'), 'ArrowDown'))
+  assert.ok(row('finance').classList.contains('tree-item-into'), 'an open branch is ringed too')
+  await driver.act(() => page.key(row('notes'), 'Enter'))
+  assert.deepEqual(moves.at(-1), { value: 'notes', parent: 'finance', index: 1, from: { parent: null, index: 2 } })
+  assert.equal(holder('notes'), 'finance')
+  assert.equal(page.document.activeElement, row('notes'))
+
+  // The option is the behavior's: a tree that stops being sorted chooses places among the rows again.
+  await driver.act(() => mounted?.set({ sorted: false }))
+  await driver.act(() => { row('invoices').focus(); page.key(row('invoices'), 'Enter', { altKey: true }) })
+  await driver.act(() => page.key(row('invoices'), 'ArrowDown'))
+  assert.equal(page.all('.tree-sub-target').length, 1, 'the place after Notes, at the end of Finance')
+  assert.equal(page.all('.tree-item-into').length, 0)
+  await driver.act(() => page.key(row('invoices'), 'Escape'))
+  assert.equal(page.all('.tree-item-carried, .tree-sub-target').length, 0)
+  conforms(page)
+  await driver.act(() => mounted?.unmount())
+}
+
+/** A checkbox tree with a name: each leaf holds a hidden field that posts while the leaf is checked. */
+async function treePosted(driver: Driver, page: Page) {
+  const { mounted } = await owned(driver, 'tree', { nodes: files, checkable: true, name: 'files', value: ['button'], 'aria-label': 'Files' })
+  conforms(page)
+  const posting = () => page.all<HTMLInputElement>('.tree-item input[type="hidden"]').filter(field => !field.disabled).map(field => `${field.name}=${field.value}`)
+  assert.equal(page.all('.tree-item input[type="hidden"]').length, 3, 'the leaves hold a field, the branch none')
+  assert.deepEqual(posting(), ['files=button'], 'the checked leaf posts from the first render')
+  await driver.act(() => page.click(page.one(`.tree-item[data-value="readme"]`)))
+  assert.deepEqual(posting(), ['files=button', 'files=readme'])
+  await driver.act(() => mounted?.set({ value: ['input'] }))
+  assert.deepEqual(posting(), ['files=input'], 'a value set from outside posts too')
+  await driver.act(() => mounted?.unmount())
+}
+
+/**
+ * Branches that are places too, as folders are: one that can be selected and one that is a link. The rest of
+ * the row selects it or follows the link, and only the chevron and the horizontal arrows fold it.
+ */
+async function treeOpening(driver: Driver, page: Page) {
+  const nodes = [
+    { label: 'Brand', value: 'brand', selectable: true, open: true, children: [{ label: 'Logos', value: 'logos' }] },
+    { label: 'Guides', value: 'guides', href: '/guides', children: [{ label: 'Install', value: 'install', href: '/guides/install' }] },
+    { label: 'Clients', value: 'clients', children: [{ label: 'Northwind', value: 'northwind' }] },
+  ]
+  const { mounted, heard } = await owned(driver, 'tree', { nodes, value: 'logos', 'aria-label': 'Folders' })
+  conforms(page)
+  const row = (value: string) => page.one<HTMLElement>(`.tree-item[data-value="${value}"]`)
+  const chevron = (value: string) => row(value).querySelector('.tree-chevron')
+  const label = (value: string) => row(value).querySelector('.tree-label')
+  // A link's own click would leave the page: the document hears whether the tree took it, and keeps it.
+  let followed = false
+  const keep = (event: Event) => { followed = !event.defaultPrevented; event.preventDefault() }
+  page.document.addEventListener('click', keep)
+  try {
+    assert.equal(row('brand').getAttribute('aria-selected'), 'false', 'a branch that can be selected says so before it is')
+    assert.equal(row('logos').getAttribute('aria-selected'), 'true')
+    assert.equal(row('guides').tagName, 'A', 'a branch with href is a link')
+    assert.ok(row('guides').classList.contains('tree-toggle'))
+    assert.equal(row('guides').getAttribute('aria-expanded'), 'false')
+    assert.equal(row('clients').hasAttribute('aria-selected'), false, 'a branch that says neither is drawn as before')
+
+    await driver.act(() => page.click(label('brand')))
+    assert.deepEqual(heard, ['brand'], 'a click on the row selects the branch')
+    assert.equal(row('brand').getAttribute('aria-expanded'), 'true', 'and leaves it open')
+    await driver.act(() => page.click(chevron('brand')))
+    assert.equal(row('brand').getAttribute('aria-expanded'), 'false', 'its chevron folds it')
+    assert.deepEqual(heard, ['brand'], 'and selects nothing')
+    await driver.act(() => { row('brand').focus(); page.key(row('brand'), 'ArrowRight') })
+    assert.equal(row('brand').getAttribute('aria-expanded'), 'true', 'the arrows fold it from the keys')
+
+    await driver.act(() => page.click(chevron('guides')))
+    assert.equal(followed, false, 'the chevron of a link does not follow it')
+    assert.equal(row('guides').getAttribute('aria-expanded'), 'true')
+    await driver.act(() => page.click(label('guides')))
+    assert.equal(followed, true, 'the rest of the row is the link')
+    assert.equal(row('guides').getAttribute('aria-expanded'), 'true', 'which does not fold it')
+
+    await driver.act(() => page.click(label('clients')))
+    assert.equal(row('clients').getAttribute('aria-expanded'), 'true', 'a plain branch folds on a click anywhere')
+    assert.deepEqual(heard, ['brand'])
+
+    await driver.act(() => mounted.set({ value: 'logos' }))
+    assert.equal(row('brand').getAttribute('aria-selected'), 'false', 'a branch the selection leaves still says it can be selected')
+    assert.equal(heard.length, 1, 'a value set from outside is not said back')
+
+    // The nodes decide the markup: a branch that stops being selectable folds on a click anywhere again.
+    await driver.act(() => mounted.set({ nodes: [{ ...nodes[0], selectable: false }, ...nodes.slice(1)] }))
+    assert.equal(row('brand').hasAttribute('aria-selected'), false)
+    await driver.act(() => page.click(label('brand')))
+    assert.equal(row('brand').getAttribute('aria-expanded'), 'false', 'its row folds it')
+    assert.equal(heard.length, 1, 'and selects nothing')
+  } finally {
+    page.document.removeEventListener('click', keep)
+  }
+  await driver.act(() => mounted.unmount())
+}
+
 /** A sprint in days: a done phase, the current one, one that is read only and a milestone. */
 const plan = [
   { id: 'research', label: 'Research', start: 0, end: 3, progress: 100 },
@@ -1051,6 +1270,10 @@ export const scenarios: Record<string, Scenario> = {
     await treeChecks(driver, page)
     await treeLater(driver, page)
     await treeInserted(driver, page)
+    await treeMoved(driver, page)
+    await treeSorted(driver, page)
+    await treePosted(driver, page)
+    await treeOpening(driver, page)
   },
 
   async wheel(driver, page) {
