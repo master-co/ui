@@ -997,6 +997,41 @@ test('every block is published in five editions, in search, as Markdown and as a
   }
 })
 
+test(`${engine}: a page's code is text until it is shown, then highlighted from a file fetched ahead`, async () => {
+  for (const javaScriptEnabled of [true, false]) {
+    const page = await browser.newPage({ javaScriptEnabled })
+    try {
+      if (!javaScriptEnabled) noScripts.add(page)
+      const fetched = []
+      page.on('request', request => { if (request.url().includes('/preview-code/')) fetched.push(request.url()) })
+      await visit(page, '/blocks/stats')
+      const tray = page.locator('[data-page-preview][data-component-preview="default"]')
+      const code = tray.locator('[data-code-language="html"] pre code')
+      // What the copy button reads: each line, trimmed at its end, joined by line breaks.
+      const lines = element => [...element.querySelectorAll('.line')].map(line => line.textContent.replace(/[\t ]+$/u, '')).join('\n')
+      const text = await code.evaluate(lines)
+      assert.ok(text.includes('<section'), 'the HTML edition is in the page as text')
+      assert.equal(await code.locator('.hp').count(), 0, 'and not highlighted before it is shown')
+      assert.equal(fetched.length, 0, 'nothing is fetched while the preview shows')
+      if (!javaScriptEnabled) {
+        await tray.locator('label:has([data-view="code"])').click()
+        assert.ok(await code.isVisible())
+        continue
+      }
+      await tray.locator('.ui-tray-tools').hover()
+      await page.waitForFunction(() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/preview-code/')))
+      assert.equal(fetched.length, 1, 'a pointer on the controls fetches the edition Code would show, only that one')
+      await tray.locator('label:has([data-view="code"])').click()
+      await code.locator('.hp').first().waitFor()
+      assert.equal(await code.evaluate(lines), text, 'the highlighting is the same text')
+      assert.equal(await code.getAttribute('data-code-src'), null)
+      assert.equal(fetched.length, 1, 'the fetch ahead is the one the view used')
+    } finally {
+      await page.close()
+    }
+  }
+})
+
 test(`${engine}: compact highlighted examples keep their palette and copy all four sources`, async () => {
   for (const [colorScheme, javaScriptEnabled] of [['light', true], ['dark', true], ['light', false]]) {
     const page = await browser.newPage({ colorScheme, javaScriptEnabled })
@@ -1013,6 +1048,11 @@ test(`${engine}: compact highlighted examples keep their palette and copy all fo
         await tray.locator('[data-code-languages]').selectOption(language)
         const panel = tray.locator(`[data-code-language="${language}"]`)
         assert.ok(await panel.isVisible(), language)
+        // A framework edition is in the page as its text; its highlighting loads once it is shown (code-delivery.mjs).
+        if (language !== 'html' && !javaScriptEnabled) {
+          assert.ok((await panel.locator('pre .line').allTextContents()).join('\n').includes('<button'), language + ' text without a script')
+          continue
+        }
         const token = panel.locator('.hp').first()
         assert.ok(await token.evaluate(element => {
           const reference = document.createElement('span')
