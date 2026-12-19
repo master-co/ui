@@ -1,5 +1,6 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 An alert is a message in the flow of the page, about the page it sits in. It is a flat face with a half-pixel contour. A status tints the face faintly and colors the icon; the words stay in ink, so the hue never carries the meaning alone.
@@ -67,11 +68,92 @@ Put `icon alert-icon` on the icon: it centers on the first line of text, however
 
 When the action wraps, its start edge lines up with the first word of the message. The icon keeps its own column. An alert without an icon uses that space for both text and action.
 
+## Dismissible \{#dismissible\}
+
+An alert the reader may put away holds a quiet square button, `btn btn-quiet btn-square btn-xs alert-close`, last in the alert and named with `aria-label`. It stands in the corner at the end, as far from the end as from the top, so the chip it shows under the pointer is concentric with the alert's corner, and it centers on the first line of the words. The alert keeps its room: the words stop 12px before it, an action stands 4px from it and still wraps under the words in a narrow alert, and the cross never does.
+
+<ComponentPreview name="dismissible" height={304} narrowHeight={400} title="Dismissible" bodyClass="content-start p-lg" html={`<div class="flex flex-col gap-sm" id="notices">
+  <div class="alert alert-info">
+    <svg class="icon alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="5" r="0.5" fill="currentColor" stroke="none"/><path d="M8 8L8 11"/></svg>
+    <div class="alert-body">
+      <p class="alert-description">Scheduled maintenance on Sunday from 02:00 to 03:00 UTC.</p>
+    </div>
+    <button type="button" class="btn btn-quiet btn-square btn-xs alert-close" aria-label="Dismiss">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+    </button>
+  </div>
+  <div class="alert alert-success">
+    <svg class="icon alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5 8L7.1041 9.8703A0.2 0.2 0 0 0 7.3832 9.8573L10.75 6.25"/></svg>
+    <div class="alert-body">
+      <p class="alert-title">atlas.dev is verified</p>
+      <p class="alert-description">The domain serves traffic from 14 regions.</p>
+    </div>
+    <button type="button" class="btn btn-quiet btn-square btn-xs alert-close" aria-label="Dismiss">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+    </button>
+  </div>
+  <div class="alert">
+    <svg class="icon alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="5" r="0.5" fill="currentColor" stroke="none"/><path d="M8 8L8 11"/></svg>
+    <div class="alert-body">
+      <p class="alert-title">A new version is available</p>
+      <p class="alert-description">Reload to use the latest build of the dashboard.</p>
+    </div>
+    <button type="button" class="btn btn-xs">Reload</button>
+    <button type="button" class="btn btn-quiet btn-square btn-xs alert-close" aria-label="Dismiss">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+    </button>
+  </div>
+</div>
+<button type="button" class="btn btn-sm mt-md" id="notices-restore">Restore</button>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var notices = document.getElementById('notices')
+  var restore = document.getElementById('notices-restore')
+
+  // The notice after the one that left, or the one before it, among those still shown.
+  function neighbor(alert) {
+    for (var next = alert.nextElementSibling; next; next = next.nextElementSibling) if (!next.hidden) return next
+    for (var before = alert.previousElementSibling; before; before = before.previousElementSibling) if (!before.hidden) return before
+    return null
+  }
+
+  notices.addEventListener('click', function (event) {
+    var close = event.target.closest('.alert-close')
+    if (!close) return
+    var alert = close.closest('.alert')
+    // A page removes the alert; this one hides it, so Restore can bring it back.
+    alert.hidden = true
+    var beside = neighbor(alert)
+    ;(beside ? beside.querySelector('.alert-close') : restore).focus()
+  })
+
+  restore.addEventListener('click', function () {
+    notices.querySelectorAll('.alert').forEach(function (alert) { alert.hidden = false })
+  })
+})
+</script>`} caption="Dismiss each notice with its button or with Enter. Focus goes on to the next notice, and to Restore after the last." />
+
+The alert is in the flow of the page and has a role of its own, so it is not a `<dialog>` that closes itself as a [banner](/components/banner) or a [toast](/components/toast) is: the page's script answers the button. It removes the alert and says where focus goes, since the button that held it is gone with the alert.
+
+```js name=app.js
+document.addEventListener('click', (event) => {
+  const alert = event.target.closest('.alert-close')?.closest('.alert')
+  if (!alert) return
+  alert.remove()
+  document.getElementById('billing-title').focus()
+})
+```
+
+- **Where focus goes.** To what the reader meets next: the dismiss button of the next alert in a stack, otherwise the heading of the section the alert stood in, as here, given `tabindex="-1"` so a script can focus it. Left alone, focus falls back to the document, and in some browsers the next <kbd>Tab</kbd> starts from the top of the page.
+- **What stays dismissed.** An alert the server renders again on the next page comes back. Remember the dismissal, in the account or in `localStorage`, under a key that changes when the message does.
+- **When not to offer it.** An alert that states a condition that is still true is not the reader's to put away: a payment that failed, a limit that is reached, a connection that is lost. Dismissed, it would leave the page looking well while nothing has changed. It leaves when the condition does, and its action is how the reader makes that happen. Dismissal is for what stops mattering once it is read: a notice, a tip, something that completed.
+
 ## Accessibility \{#accessibility\}
 
 - An alert that appears after the page has loaded needs a live region: `role="status"` waits for a pause, and `role="alert"` interrupts. Keep `role="alert"` for failures that need action now.
 - An alert that is part of the page from the start needs no role.
 - Mark the icon `aria-hidden="true"`; the text carries the message.
+- Name the dismiss button with `aria-label`, and move focus when the alert is removed. A [dismissible](#dismissible) alert that leaves is not announced; the next thing in focus is.
 
 ## Classes \{#classes\}
 
@@ -80,6 +162,10 @@ When the action wraps, its start edge lines up with the first word of the messag
 ## Custom properties \{#custom-properties\}
 
 <ContractTable name="alert" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['toast', 'banner', 'dialog', 'empty', 'badge']} />
 
 ## Source \{#source\}
 
