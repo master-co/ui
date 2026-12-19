@@ -243,6 +243,7 @@ export const blocks = [
   { slug: 'needs-attention', name: 'Needs attention', category: 'Application blocks', description: 'What is waiting on the reader, one condition to a row with how many it holds, and a word when nothing is.' },
   { slug: 'setup-guide', name: 'Setup guide', category: 'Application blocks', description: 'What a new workspace needs to be ready, each task with a way to do it, checked off as it happens.' },
   { slug: 'sign-request', name: 'Sign request', category: 'Application blocks', description: 'The page a client opens from a link to sign: who asks, for what and by when, a code to prove it is them, and the signature.' },
+  { slug: 'comments', name: 'Comments', category: 'Application blocks', description: 'The discussion under a document: comments and their replies, reactions, a thread resolved to one line, and a comment being sent or not sent.' },
   { slug: 'api-keys', name: 'API keys', category: 'Application blocks', description: 'The keys a workspace has given out, each with its scopes and when it was last used, and a new secret shown once to copy.' },
 ] as const
 

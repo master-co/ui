@@ -30,7 +30,7 @@ SOFTWARE.
 
 ## Drawings made after other works
 
-Of the 141 icons in use, Master Icons records these 23 as studies or redraws of another library's icon. Their notices are kept here.
+Of the 142 icons in use, Master Icons records these 23 as studies or redraws of another library's icon. Their notices are kept here.
 
 | Icon | Copyright | License | Reference |
 | --- | --- | --- | --- |
