@@ -2614,6 +2614,163 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => own.unmount())
   },
 
+  async cascader(driver, page) {
+    const places = [
+      { value: 'asia', label: 'Asia', children: [
+        { value: 'jp', label: 'Japan', children: [{ value: 'hnd', label: 'Tokyo' }, { value: 'kix', label: 'Osaka' }] },
+        { value: 'tw', label: 'Taiwan', children: [{ value: 'tpe', label: 'Taipei' }] },
+      ] },
+      { value: 'europe', label: 'Europe', children: [{ value: 'fra', label: 'Frankfurt' }] },
+      { value: 'oceania', label: 'Oceania', disabled: true, children: [{ value: 'syd', label: 'Sydney' }] },
+      { value: 'aq', label: 'Antarctica' },
+    ]
+    const africa = { value: 'africa', label: 'Africa', children: [{ value: 'cai', label: 'Cairo' }] }
+    const { mounted, heard } = await owned(driver, 'cascader', { options: places, value: 'kix', name: 'region', placeholder: 'Choose a region', clearLabel: 'Clear region', 'aria-label': 'Region' })
+    conforms(page)
+    const field = page.one<HTMLButtonElement>('.cascader-field')
+    const panel = page.one<HTMLElement>('.cascader-panel')
+    const input = page.one<HTMLInputElement>('.cascader input[type="hidden"]')
+    const text = () => page.all('.cascader-lead, .cascader-leaf').map(part => part.textContent).join('')
+    const column = (name: string) => page.one<HTMLElement>(`.cascader-column[aria-label="${name}"]`)
+    const shown = () => page.all<HTMLElement>('.cascader-column').filter(each => !each.hidden).map(each => each.getAttribute('aria-label'))
+    const checked = () => page.all('.cascader-column [aria-checked="true"]').map(option => option.getAttribute('data-value'))
+    const row = (value: string, at = 0) => page.all<HTMLElement>(`.cascader-column [data-value="${value}"]`)[at]
+    assert.equal(text(), 'Asia / Japan / Osaka', 'the path of the value is written in the first render')
+    assert.deepEqual(checked(), ['asia', 'jp', 'kix'], 'and the way to it is checked')
+    assert.deepEqual(shown(), ['Region', 'Asia', 'Japan'], 'and open')
+    assert.deepEqual([input.name, input.value], ['region', 'kix'])
+    assert.equal(page.one('.cascader-placeholder').textContent, 'Choose a region')
+    assert.equal(field.getAttribute('popovertarget'), panel.id, 'the field names the panel')
+    assert.deepEqual(field.getAttribute('aria-labelledby')!.split(' ').map(id => page.document.getElementById(id)), [field, page.one('.cascader-value')], 'the field is read as its name and the path')
+    assert.equal(panel.getAttribute('aria-label'), 'Region')
+    assert.deepEqual(page.all('.cascader-column').map(each => each.getAttribute('aria-label')), ['Region', 'Asia', 'Japan', 'Taiwan', 'Europe', 'Oceania'], 'each option\'s column comes after the column the option is in')
+    assert.deepEqual(['asia', 'jp', 'tw', 'europe'].map(value => row(value).getAttribute('aria-controls')), ['Asia', 'Japan', 'Taiwan', 'Europe'].map(name => column(name).id), 'an option with children names their column')
+    assert.equal(row('aq').hasAttribute('aria-controls'), false)
+
+    await driver.act(() => panel.showPopover())
+    assert.equal(page.document.activeElement, column('Japan'), 'open, the keys are in the column of the last level')
+    await driver.act(() => page.click(row('oceania')))
+    assert.deepEqual(shown(), ['Region', 'Asia', 'Japan'], 'a disabled option opens nothing')
+    await driver.act(() => page.click(row('europe')))
+    assert.deepEqual(shown(), ['Region', 'Europe'], 'an option with children opens their column')
+    assert.equal(page.document.activeElement, column('Europe'))
+    assert.deepEqual(heard, [], 'and is not a value')
+    await driver.act(() => page.click(row('fra')))
+    assert.deepEqual(heard, ['fra'], 'an option without children is the value')
+    assert.equal(text(), 'Europe / Frankfurt')
+    assert.equal(input.value, 'fra')
+    assert.equal(page.isOpen(panel), false, 'the panel closed')
+    assert.equal(page.document.activeElement, field, 'and focus returned to the field')
+
+    await driver.act(() => panel.showPopover())
+    await driver.act(() => page.key(column('Europe'), 'ArrowLeft'))
+    assert.deepEqual(shown(), ['Region'], 'the arrow that points back closes the column')
+    await driver.act(() => { page.key(column('Region'), 'ArrowUp'); page.key(column('Region'), 'ArrowRight') })
+    assert.equal(page.document.activeElement, column('Asia'), 'the arrow that points on moves into the next column')
+    await driver.act(() => { page.key(column('Asia'), 'ArrowDown'); page.key(column('Asia'), 'Enter') })
+    assert.deepEqual(shown(), ['Region', 'Asia', 'Taiwan'])
+    await driver.act(() => page.key(column('Taiwan'), 'Enter'))
+    assert.deepEqual(heard, ['fra', 'tpe'], 'the keys choose')
+    assert.equal(text(), 'Asia / Taiwan / Taipei')
+    assert.equal(page.isOpen(panel), false)
+
+    await driver.act(() => mounted.set({ value: 'hnd' }))
+    assert.equal(text(), 'Asia / Japan / Tokyo', 'a value set by the owner is written')
+    assert.deepEqual(checked(), ['asia', 'jp', 'hnd'])
+    assert.equal(input.value, 'hnd')
+    assert.equal(heard.length, 2, 'and says nothing')
+
+    // A separator, options and a row for the parent itself given later: the path and the columns follow.
+    await driver.act(() => mounted.set({ separator: ' › ' }))
+    assert.equal(text(), 'Asia › Japan › Tokyo', 'attached again for the separator, it holds the value it had')
+    await driver.act(() => mounted.set({ options: [...places, africa], wholeLabel: (parent: { label: string }) => `All of ${parent.label}` }))
+    conforms(page)
+    assert.deepEqual(checked(), ['asia', 'jp', 'hnd'], 'columns written again keep what the behavior checked')
+    await driver.act(() => panel.showPopover())
+    assert.equal(row('jp', 1).textContent, 'All of Japan', 'a parent that may be chosen has a row in its own column')
+    await driver.act(() => page.click(row('jp', 1)))
+    assert.equal(heard.at(-1), 'jp')
+    assert.equal(text(), 'Asia › Japan', 'and the path ends at the parent')
+    await driver.act(() => panel.showPopover())
+    await driver.act(() => page.click(row('africa')))
+    await driver.act(() => page.click(row('cai')))
+    assert.equal(heard.at(-1), 'cai', 'an option that came later is chosen as any other')
+    assert.equal(text(), 'Africa › Cairo')
+
+    await driver.act(() => page.click(page.one('.cascader-clear')))
+    assert.equal(heard.at(-1), null, 'the clear button empties the value')
+    assert.equal(text(), '')
+    assert.equal(input.value, '')
+    assert.equal(page.document.activeElement, field)
+    conforms(page)
+
+    // A level still to come: its column waits, the owner is told, and the options it gives take the keys.
+    const expanded: string[] = []
+    const america = { value: 'america', label: 'America', children: [] as { value: string, label: string }[] }
+    await driver.act(() => mounted.set({ options: [...places, america], loadingLabel: 'Loading regions', onExpand: (value: string) => { expanded.push(value) } }))
+    conforms(page)
+    await driver.act(() => panel.showPopover())
+    await driver.act(() => page.click(row('america')))
+    assert.deepEqual(expanded, ['america'], 'the owner hears which level opened')
+    assert.deepEqual(shown(), ['Region', 'America'])
+    assert.equal(column('America').getAttribute('aria-busy'), 'true', 'the behavior marks the empty column busy')
+    assert.equal(page.one('.cascader-column[aria-busy="true"] .cascader-busy').textContent, 'Loading regions')
+    assert.equal(column('America').getAttribute('aria-describedby'), page.one('.cascader-column[aria-busy="true"] .cascader-busy').id, 'and describes it by what it waits for')
+    assert.equal(page.document.activeElement, column('America'))
+    await driver.act(() => mounted.set({ options: [...places, { ...america, children: [{ value: 'gru', label: 'São Paulo' }, { value: 'iad', label: 'Ashburn' }] }] }))
+    await driver.act(() => new Promise(resolve => setTimeout(resolve)))
+    assert.equal(column('America').hasAttribute('aria-busy'), false, 'options that arrive end the wait')
+    assert.equal(column('America').hasAttribute('aria-describedby'), false)
+    assert.equal(page.all('.cascader-column[aria-label="America"] .cascader-busy').length, 0)
+    assert.equal(column('America').querySelector('[aria-selected="true"]')?.textContent, 'All of America', 'and the first row takes the keys: the parent\'s own, which a level still to come did not hold')
+    await driver.act(() => page.click(row('iad')))
+    assert.equal(heard.at(-1), 'iad')
+    assert.equal(text(), 'America › Ashburn')
+    conforms(page)
+
+    // A value given before its option: the path is written as soon as the option is, with the panel closed.
+    await driver.act(() => mounted.set({ value: 'mel' }))
+    assert.equal(input.value, 'mel')
+    await driver.act(() => mounted.set({ options: [...places, { value: 'au', label: 'Australia', children: [{ value: 'mel', label: 'Melbourne' }] }] }))
+    await driver.act(() => new Promise(resolve => setTimeout(resolve)))
+    assert.equal(text(), 'Australia › Melbourne', 'the behavior hears the option arrive')
+    assert.deepEqual(checked(), ['au', 'mel'])
+    await driver.act(() => mounted.unmount())
+    assert.equal(page.all('.cascader').length, 0)
+
+    // A value whose option comes later is written once the option is there; a field named by a label names the panel with it.
+    const later = await driver.mount('cascader', { options: places, value: 'cai', placeholder: 'Choose a region', 'aria-labelledby': 'region-label' })
+    conforms(page)
+    assert.equal(text(), '')
+    assert.equal(page.all('.cascader-clear').length, 0, 'without a name there is no clear button')
+    assert.deepEqual(page.one('.cascader-field').getAttribute('aria-labelledby')!.split(' '), ['region-label', page.one('.cascader-value').id])
+    assert.deepEqual([page.one('.cascader-panel'), page.one('.cascader-column')].map(each => each.getAttribute('aria-labelledby')), ['region-label', 'region-label'])
+    await driver.act(() => later.set({ options: [...places, africa] }))
+    assert.equal(text(), 'Africa / Cairo')
+    assert.deepEqual(checked(), ['africa', 'cai'])
+    await driver.act(() => later.unmount())
+
+    // A parent that is the value: the first render checks its own row and ends the path at it, as the behavior does.
+    const whole = await driver.mount('cascader', { options: places, value: 'jp', wholeLabel: (parent: { label: string }) => `All of ${parent.label}`, levelLabel: (parent: { label: string } | null) => parent ? `In ${parent.label}` : 'Continent', placeholder: 'Choose a region', 'aria-label': 'Region' })
+    conforms(page)
+    assert.equal(text(), 'Asia / Japan')
+    assert.deepEqual(page.all('.cascader-column [aria-checked="true"]').map(option => option.textContent), ['Asia', 'Japan', 'All of Japan'])
+    assert.deepEqual(shown(), ['Continent', 'In Asia', 'In Japan'], 'each column is named by levelLabel')
+    await driver.act(() => whole.unmount())
+
+    // Without a value from its owner the cascader keeps its own.
+    const own = await driver.mount('cascader', { options: places, placeholder: 'Choose a region', 'aria-label': 'Region' })
+    await driver.act(() => page.one<HTMLElement>('.cascader-panel').showPopover())
+    await driver.act(() => page.click(row('aq')))
+    assert.equal(text(), 'Antarctica')
+    assert.equal(page.one<HTMLInputElement>('.cascader input[type="hidden"]').value, 'aq')
+    await driver.act(() => own.set({ placeholder: 'Choose where to deploy' }))
+    assert.equal(page.one('.cascader-placeholder').textContent, 'Choose where to deploy')
+    assert.equal(text(), 'Antarctica', 'rendering again leaves the path the behavior wrote')
+    assert.equal(page.one<HTMLInputElement>('.cascader input[type="hidden"]').value, 'aq', 'and the value in the field a form posts')
+    await driver.act(() => own.unmount())
+  },
+
   async toast(driver, page) {
     const mounted = await driver.mount('toast')
     assert.equal(page.all('.toast').length, 0)

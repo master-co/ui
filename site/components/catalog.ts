@@ -45,6 +45,7 @@ export const components = [
   { slug: 'listbox', name: 'Listbox', category: 'Forms', description: 'A list of options, the surface a combobox and a command palette open.' },
   { slug: 'tags', name: 'Tags', category: 'Forms', description: 'A field that turns what is typed into values, each a chip in the well.' },
   { slug: 'transfer', name: 'Transfer', category: 'Forms', description: 'Two lists side by side, what is available and what is chosen, with buttons that move options across.' },
+  { slug: 'cascader', name: 'Cascader', category: 'Forms', description: 'One field for a choice made through levels: a panel of columns, one for each level, and the whole path in the field.' },
   { slug: 'editable', name: 'Editable', category: 'Forms', description: 'A value read as text that becomes a field in place.' },
   { slug: 'checkbox', name: 'Checkbox', category: 'Forms', description: 'A small native well that fills with ink when checked.' },
   { slug: 'radio', name: 'Radio', category: 'Forms', description: 'A small round well for one choice among several.' },

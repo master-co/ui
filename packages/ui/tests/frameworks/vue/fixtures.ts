@@ -1,6 +1,7 @@
 import type { Component } from 'vue'
 import Avatar from '../../../frameworks/vue/Avatar.vue'
 import Calendar from '../../../frameworks/vue/Calendar.vue'
+import Cascader from '../../../frameworks/vue/Cascader.vue'
 import Chart from '../../../frameworks/vue/Chart.vue'
 import ColorPicker from '../../../frameworks/vue/ColorPicker.vue'
 import Combobox from '../../../frameworks/vue/Combobox.vue'
@@ -53,6 +54,7 @@ export const fixtures: Record<string, Component> = {
   'avatar': Avatar,
   'calendar': Calendar,
   'carousel': CarouselExample,
+  'cascader': Cascader,
   'chart': Chart,
   'color-picker': ColorPicker,
   'color-picker-popover': ColorPickerPopoverExample,

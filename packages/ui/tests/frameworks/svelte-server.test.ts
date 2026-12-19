@@ -20,6 +20,7 @@ test('svelte: the first HTML, rendered on a server, holds the state', () => {
 const others: Record<string, Record<string, unknown>> = {
   'avatar': { src: '/people/ada.jpg', alt: 'Ada Lovelace', initials: 'AL' },
   'carousel': {},
+  'cascader': { options: [{ value: 'asia', label: 'Asia', children: [{ value: 'jp', label: 'Japan', children: [{ value: 'hnd', label: 'Tokyo' }, { value: 'kix', label: 'Osaka' }] }, { value: 'tw', label: 'Taiwan', children: [{ value: 'tpe', label: 'Taipei' }] }] }, { value: 'europe', label: 'Europe', children: [{ value: 'fra', label: 'Frankfurt' }] }], value: 'kix', name: 'region', placeholder: 'Choose a region', 'aria-label': 'Region' },
   'chart': { type: 'line', label: 'Requests per day', labels: ['Mon', 'Tue'], series: [{ name: 'Production', values: [42, 58] }, { name: 'Preview', values: [12, 31] }] },
   'gradient': {},
   'color-picker-popover': { value: '#3b82f6', label: 'Accent color' },
