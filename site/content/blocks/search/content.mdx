@@ -1,0 +1,174 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A product's search in a [command palette](/components/command). A field in the header, or <kbd class="kbd">⌘</kbd><kbd class="kbd">K</kbd>, opens a dialog that holds the one real field: the recent searches before anything is typed, then what matches, grouped by kind, with the part that matched marked and, at the foot, what Enter does to the row the keys are on.
+
+<PagePreview name="default" title="Global search" example="search" caption="Press Search, or ⌘K or Ctrl K while focus is in the preview. Type billing for every kind of result, kim for a person and a doc that names her, and invoce, with the typo, for none. The docs come a moment after the rest." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width: in a wide page, a sidebar's worth of room or a dialog. Here there are two: the bar decides how the field that opens the search is drawn, and the palette, a dialog and so a container of its own, decides what it keeps at its foot. The three state previews below hold the palette open in the page with `open`, without its scrim, so each state is read without a press; a product opens it with the button.
+
+## What is in it \{#anatomy\}
+
+- **The field in the header is a button.** It is drawn as a field and opens the dialog with `commandfor` and `command="show-modal"`, so there is one place to type and it is the same wherever the search was opened from. Its name is Search; the two [keycaps](/components/kbd) are hidden from that name and `aria-keyshortcuts` says them. Below 28rem of bar it is a square button with the lens.
+- **The palette is a [dialog](/components/dialog) with `command`.** A `command-search` row with the field, a [listbox](/components/listbox) that scrolls inside the dialog, and a `command-footer` of key hints. It opens near the top of the window and stays there while the list under it changes length.
+- **Before anything is typed, the recent searches and a few actions.** An empty palette that waits for a query teaches nothing. A recent search is an option like any other: Enter puts it back in the field and searches.
+- **Results are grouped by kind.** Each kind is a `listbox-group` under its `listbox-label`, and a group with nothing in it leaves by itself. Projects, people and actions come first because the page has them and they answer as the key is pressed; docs are last because they arrive later, and so nothing above them moves when they do.
+- **A row says what it is in three places.** The icon is its kind, and a person's is their portrait. The second line is what tells two results apart: an environment and its last deploy, a team, and for a doc the `listbox-path` to it. The `listbox-end` is the one fact worth a glance: whether a project is live, a person's role, the day a doc was changed.
+- **The match is a [`mark`](/components/mark),** on the first place a row holds what was typed: in the title, in the line under it, or in a `listbox-excerpt` that is shown only when the title did not match, since a title that matched says enough.
+- **The footer follows the keys.** Its Enter hint is rewritten for the active option: to open the project, to open the profile, to run, to search again.
+
+## What Enter does \{#enter\}
+
+Enter presses the active option, and a press with the pointer does the same.
+
+| On | Enter | The palette |
+| --- | --- | --- |
+| A project, a person, a doc | Opens it. In a product these options are links, `<a class="listbox-option" role="option" href>`, so the browser navigates and a press with ⌘ or Ctrl opens a tab | Closes, and the query joins the recent searches |
+| An action | Runs it, or opens the dialog it needs | Closes |
+| A recent search | Puts it in the field and searches again | Stays open |
+| Search help for “…” | Opens help with the same query, in a new tab as the arrow at its end says | Closes |
+| Clear the search | Empties the field: the recent searches are back | Stays open |
+
+The example has nowhere to navigate, so it writes what was opened in the page under the bar.
+
+## While the docs are on their way \{#waiting\}
+
+<PagePreview name="waiting" title="Docs on their way" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={500} tabletHeight={500} phoneHeight={440} html={`<dialog id="search-waiting" class="dialog command mt(16)@max-2xs" open aria-label="Search Atlas">
+  <label class="command-search">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg>
+    <input class="command-input" type="search" role="combobox" aria-expanded="true" aria-controls="search-waiting-list" aria-activedescendant="search-waiting-1" aria-autocomplete="list" aria-label="Search projects, people, docs and actions" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Search or run an action" value="bil">
+    <kbd class="kbd hidden@container(--max-lg)">Esc</kbd>
+    <button type="button" class="btn btn-quiet btn-sm mr(-8) hidden@container(--lg)" commandfor="search-waiting" command="close">Cancel</button>
+  </label>
+  <div class="listbox command-list" id="search-waiting-list" role="listbox" aria-label="Results" aria-busy="true">
+    <div class="listbox-group" role="group" aria-labelledby="search-waiting-projects">
+      <div class="listbox-label" id="search-waiting-projects">Projects</div>
+      <div class="listbox-option" role="option" id="search-waiting-1" aria-selected="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="listbox-body"><span><mark class="mark">Bil</mark>ling service</span><span class="listbox-description">Staging · build failed on 14 Oct</span></span><span class="listbox-end">Failing</span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-waiting-people">
+      <div class="listbox-label" id="search-waiting-people">People</div>
+      <div class="listbox-option" role="option" id="search-waiting-2"><span class="avatar avatar-sm"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="256" height="256"></span><span class="listbox-body"><span>Kenta Nakamura</span><span class="listbox-description"><mark class="mark">Bil</mark>ling and payments</span></span><span class="listbox-end">Member</span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-waiting-actions">
+      <div class="listbox-label" id="search-waiting-actions">Actions</div>
+      <div class="listbox-option" role="option" id="search-waiting-3"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.6667" y="3.3333" width="12.6667" height="9.3333" rx="1"/><path d="M1.6667 6.6667L14.3333 6.6667"/><path d="M4 10L6.6667 10"/></svg><span>Open <mark class="mark">bil</mark>ling</span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-waiting-docs">
+      <div class="listbox-label" id="search-waiting-docs">Docs</div>
+      <div class="listbox-option" role="option" aria-disabled="true"><span class="spinner spinner-inline" aria-hidden="true"></span>Searching docs…</div>
+    </div>
+  </div>
+  <footer class="command-footer hidden@container(--max-lg)">
+    <span class="command-hint"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span>
+    <span class="command-hint"><kbd class="kbd">↵</kbd> to open the project</span>
+    <span class="command-hint"><kbd class="kbd">Esc</kbd> to close</span>
+  </footer>
+</dialog>`} caption="A search for bil: the project, the person and the action are there at once, and a line holds the place of the docs." />
+
+- **What the page has is not held back for what the server has.** The list is useful from the first key, and Enter is never blocked: the active option is one of the rows that are there.
+- **A line holds the place of what is coming.** It is an option with `aria-disabled="true"` that holds an inline [spinner](/components/spinner), so the arrow keys pass it, and the list says `aria-busy="true"` until the answer is written. When the answer comes its rows take the line's place, or the group leaves; the active option stays where the reader put it.
+- **An older question is dropped.** Each key aborts the request before it, so a slow answer to `bi` never overwrites the answer to `billing`.
+
+## No results \{#none\}
+
+<PagePreview name="none" title="No results" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={380} tabletHeight={380} phoneHeight={320} html={`<dialog id="search-none" class="dialog command mt(16)@max-2xs" open aria-label="Search Atlas">
+  <label class="command-search">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg>
+    <input class="command-input" type="search" role="combobox" aria-expanded="true" aria-controls="search-none-list" aria-activedescendant="search-none-1" aria-autocomplete="list" aria-label="Search projects, people, docs and actions" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Search or run an action" value="invoce">
+    <kbd class="kbd hidden@container(--max-lg)">Esc</kbd>
+    <button type="button" class="btn btn-quiet btn-sm mr(-8) hidden@container(--lg)" commandfor="search-none" command="close">Cancel</button>
+  </label>
+  <div class="px(14) pt(16) pb(4)">
+    <p class="m(0) fg-text-strong font-medium">No results for “invoce”</p>
+    <p class="m(0) fg-text-muted">Check the spelling, or try a project, a name or the title of a doc.</p>
+  </div>
+  <div class="listbox command-list" id="search-none-list" role="listbox" aria-label="Suggestions">
+    <div class="listbox-group" role="group" aria-labelledby="search-none-out">
+      <div class="listbox-label" id="search-none-out">Try instead</div>
+      <div class="listbox-option" role="option" id="search-none-1" aria-selected="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.3333 5.6667C6.3333 3.8667 10 3.8667 10 5.8667C10 7.3333 8 7.3333 8 8.6667"/><circle cx="8" cy="11" r="0.5" fill="currentColor" stroke="none"/></svg><span>Search help for “invoce”</span><span class="listbox-end"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.0943 2.8333H3.6667A1.4999 1.4999 0 0 0 2.1667 4.3333V12.3333A1.4999 1.4999 0 0 0 3.6667 13.8333H11.6667A1.4999 1.4999 0 0 0 13.1667 12.3333V7.9057A1.2502 1.2502 0 0 1 12.1667 7.1156V12.3333A0.4998 0.4998 0 0 1 11.6667 12.8333H3.6667A0.4998 0.4998 0 0 1 3.1667 12.3333V4.3333A0.5 0.5 0 0 1 3.6667 3.8333H8.8844A1.2502 1.2502 0 0 1 8.0943 2.8333Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M13.2444 2.1747A0.5008 0.5008 0 0 0 12.9797 2.3131L6.2962 8.9975A0.5 0.5 0 0 0 6.9645 9.7349L7.0202 9.6869L13.7126 2.9925A0.5 0.5 0 0 0 13.8253 2.7556A0.7044 0.7044 0 0 0 13.2444 2.1747Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M9.3333 2.6667L13.1333 2.6667A0.2 0.2 0 0 1 13.3333 2.8667L13.3333 6.6667"/></svg></span></div>
+      <div class="listbox-option" role="option" id="search-none-2"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>Clear the search</div>
+    </div>
+  </div>
+  <footer class="command-footer hidden@container(--max-lg)">
+    <span class="command-hint"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span>
+    <span class="command-hint"><kbd class="kbd">↵</kbd> to search help</span>
+    <span class="command-hint"><kbd class="kbd">Esc</kbd> to close</span>
+  </footer>
+</dialog>`} caption="A search for invoce. The two ways out are options, so the arrow keys and Enter reach them from the field." />
+
+- **It says the query back,** in quotation marks, so a typo is seen where it is said. The sentence under it names what the search looks at.
+- **The ways out are options, not buttons.** Focus is in the field and stays there; a button under the list would need a Tab away from it. As options they are reached with the arrow keys, the first is the active one, and the status line counts them.
+- **It is said only when it is known.** While the docs are still on their way the list holds their line, not this message.
+
+## With every kind \{#results\}
+
+<PagePreview name="results" title="Results of every kind" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={600} tabletHeight={600} phoneHeight={520} html={`<dialog id="search-results" class="dialog command mt(16)@max-2xs" open aria-label="Search Atlas">
+  <label class="command-search">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg>
+    <input class="command-input" type="search" role="combobox" aria-expanded="true" aria-controls="search-results-list" aria-activedescendant="search-results-1" aria-autocomplete="list" aria-label="Search projects, people, docs and actions" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Search or run an action" value="billing">
+    <kbd class="kbd hidden@container(--max-lg)">Esc</kbd>
+    <button type="button" class="btn btn-quiet btn-sm mr(-8) hidden@container(--lg)" commandfor="search-results" command="close">Cancel</button>
+  </label>
+  <div class="listbox command-list" id="search-results-list" role="listbox" aria-label="Results">
+    <div class="listbox-group" role="group" aria-labelledby="search-results-projects">
+      <div class="listbox-label" id="search-results-projects">Projects</div>
+      <div class="listbox-option" role="option" id="search-results-1" aria-selected="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="listbox-body"><span><mark class="mark">Billing</mark> service</span><span class="listbox-description">Staging · build failed on 14 Oct</span></span><span class="listbox-end">Failing</span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-results-people">
+      <div class="listbox-label" id="search-results-people">People</div>
+      <div class="listbox-option" role="option" id="search-results-2"><span class="avatar avatar-sm"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="256" height="256"></span><span class="listbox-body"><span>Kenta Nakamura</span><span class="listbox-description"><mark class="mark">Billing</mark> and payments</span></span><span class="listbox-end">Member</span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-results-actions">
+      <div class="listbox-label" id="search-results-actions">Actions</div>
+      <div class="listbox-option" role="option" id="search-results-3"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.6667" y="3.3333" width="12.6667" height="9.3333" rx="1"/><path d="M1.6667 6.6667L14.3333 6.6667"/><path d="M4 10L6.6667 10"/></svg><span>Open <mark class="mark">billing</mark></span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-results-docs">
+      <div class="listbox-label" id="search-results-docs">Docs</div>
+      <div class="listbox-option" role="option" id="search-results-4"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 7.75L8.5 7.75"/><path d="M6 10.75L10 10.75"/></svg><span class="listbox-body"><span><mark class="mark">Billing</mark> FAQ</span><span class="listbox-path"><span class="listbox-crumb">Support</span><span class="listbox-crumb">Answers</span></span></span><span class="listbox-end">29 Sep</span></div>
+      <div class="listbox-option" role="option" id="search-results-5"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 7.75L8.5 7.75"/><path d="M6 10.75L10 10.75"/></svg><span class="listbox-body"><span>Incident review, 12 October</span><span class="listbox-path"><span class="listbox-crumb">Engineering</span><span class="listbox-crumb">Incidents</span></span><span class="listbox-excerpt">The <mark class="mark">billing</mark> service answered slowly for 41 minutes after a deploy changed its connection pool.</span></span><span class="listbox-end">13 Oct</span></div>
+    </div>
+  </div>
+  <footer class="command-footer hidden@container(--max-lg)">
+    <span class="command-hint"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span>
+    <span class="command-hint"><kbd class="kbd">↵</kbd> to open the project</span>
+    <span class="command-hint"><kbd class="kbd">Esc</kbd> to close</span>
+  </footer>
+</dialog>`} caption="A search for billing: a project by its name, a person by her team, an action, a doc by its title and one by a passage. The list scrolls inside the palette." />
+
+## On a phone \{#phone\}
+
+- **The palette is a sheet at the top.** Below 37.5rem of window it keeps 16px from the top edge, not a fifth of the window, so the list has the room the keyboard leaves. That is the one utility on the dialog, `mt(16)@max-2xs`; its width is already the window's less a margin.
+- **The key hints leave, and Cancel comes.** Below 32rem of palette the footer and the Esc keycap are hidden, since there are no such keys, and a Cancel button stands at the end of the field row.
+- **Rows are 44px** under a coarse pointer. That is the listbox's own.
+
+## What needs a script \{#script\}
+
+The dialog opens and closes without one. The [`command`](/components/command#behavior) behavior gives the palette its shortcut, the arrow keys, Enter and the closing after a press; it is attached with `filter: false`, because the page writes the options and the behavior must not hide any of them.
+
+The example's script does the rest, and each part is an application's to keep or replace:
+
+- **Writing the list.** On `input` it fills each group from templates in the markup. It listens before the behavior is attached, so the list is written by the time the behavior makes the first option the active one.
+- **The request.** `docs()` in `data.js` is a timer where an application fetches. Debounce it if the server needs that, abort the one before, and rank on the server: the example shows what it finds in the order it holds it.
+- **Staying open.** A recent search and Clear must not close the palette, so their press is handled in the capture phase and stopped before the behavior sees it.
+- **Starting over.** On the dialog's `close` the field is emptied, so the palette opens on the recent searches and not on the last query.
+- **Recent searches** live in memory here. Keep them where the product keeps a person's settings, and give them a way to be cleared.
+- **The keycap.** The markup says ⌘ and the script writes Ctrl where the platform is not Apple's.
+
+## Accessibility \{#accessibility\}
+
+- The field is a combobox that controls the listbox. Focus never leaves it: the arrow keys move `aria-selected`, and `aria-activedescendant` names the option to a screen reader. Every option has an `id` for that; the behavior gives one to an option written without it.
+- Each group is `role="group"` named by its caption, so a screen reader says Projects before the first project and not again for the second.
+- The count is said in a `role="status"` line in the dialog, 400ms after the list rests: “4 results.” or “No results for “invoce”. 2 suggestions.” It is not said for each key, and it waits for the docs, so one search is one sentence.
+- A `mark` is not announced. Nothing depends on it: the row is read whole.
+- <kbd class="kbd">Esc</kbd> closes the palette and focus returns to the button that opened it; that is the dialog's own. Where a search field clears on Esc, as in Chromium, the first press empties a typed query and the second closes.
+- While an input method composes, Enter and the arrows belong to it: the behavior leaves them alone, so choosing a candidate does not open a result.
+- The disabled line that says Searching docs… is passed by the keys and cannot be the active option.
+- Everything the palette reaches must be reachable without it: a project from the projects page, an action from its menu. A palette is a shorter way, not the only one.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['command', 'dialog', 'listbox', 'mark', 'kbd', 'navbar', 'button', 'avatar', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['sidebar', 'header', 'empty-state']} />
+
+<ComponentLinks kind="pages" slugs={['results', 'app-shell']} />

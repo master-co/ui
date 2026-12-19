@@ -245,6 +245,7 @@ export const blocks = [
   { slug: 'sign-request', name: 'Sign request', category: 'Application blocks', description: 'The page a client opens from a link to sign: who asks, for what and by when, a code to prove it is them, and the signature.' },
   { slug: 'ai-chat', name: 'AI conversation', category: 'Application blocks', description: 'A conversation with an assistant: the work before an answer, the answer as it is written with its sources, and the composer that stops it.' },
   { slug: 'comments', name: 'Comments', category: 'Application blocks', description: 'The discussion under a document: comments and their replies, reactions, a thread resolved to one line, and a comment being sent or not sent.' },
+  { slug: 'search', name: 'Global search', category: 'Application blocks', description: 'A product’s search in a command palette: recent searches, results grouped by kind with the match marked, docs that arrive later, and a way out of no results.' },
   { slug: 'api-keys', name: 'API keys', category: 'Application blocks', description: 'The keys a workspace has given out, each with its scopes and when it was last used, and a new secret shown once to copy.' },
 ] as const
 
