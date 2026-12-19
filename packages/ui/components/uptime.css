@@ -6,12 +6,27 @@
  * hue, and a day with no data as a hairline's tone. The hues are a status, and the words in each item say it.
  * Ticks share the row's width, 2px apart, between 1px and 8px wide and 32px tall. Under the pointer a tick
  * stands taller, at once.
+ *
+ * uptime-group is the room a row is measured in, with what explains it: uptime-scale under a row says where it
+ * starts and ends, and uptime-legend is the key of its states. Under 28rem of group a row longer than 45 days
+ * draws its last 45 only: the earlier days are neither drawn nor read, and the words marked uptime-all and
+ * uptime-recent state the period that is drawn.
  */
 @layer components.ui {
+  /* The ink of a good day, for the row and for the key that explains it. */
+  .uptime, .uptime-legend {
+    --uptime-color: var(--color-surface-inverse);
+
+    @media (forced-colors: active) {
+      --uptime-color: CanvasText;
+    }
+  }
+
   .uptime {
     --uptime-height: 2rem;
     --uptime-gap: 2px;
-    --uptime-color: var(--color-surface-inverse);
+    /* A tick is a background, and the row is nothing else: a printed page keeps it, and the key's ticks with it. */
+    print-color-adjust: exact;
     display: flex;
     align-items: flex-end;
     gap: var(--uptime-gap);
@@ -24,10 +39,6 @@
     &.uptime-sm {
       --uptime-height: 1rem;
       --uptime-gap: 1px;
-    }
-
-    @media (forced-colors: active) {
-      --uptime-color: CanvasText;
     }
   }
 
@@ -117,7 +128,116 @@
     }
   }
 
-  .uptime[hidden]:not([hidden="until-found" i]) {
+  /*
+   * A group: the rows of one period, with the scale and the key that explain them. It is the size container its
+   * rows answer, so the rows of a status page all draw the same days, and it takes the width it is given.
+   */
+  .uptime-group {
+    container: uptime / inline-size;
+    min-width: 0;
+  }
+
+  /*
+   * Fewer days, not thinner ones. 28rem is the widest room 45 ticks fill at their 8px, and the room in which
+   * ninety are 3px wide: under it a row keeps its last 45 days, so a tick is never much thinner than the gap
+   * beside it. A row inside a card or a sheet is narrower than its group and trims with it. The earlier days are
+   * not drawn and not read, so the words that state the period come in two forms and the stylesheet shows the
+   * one that is true: uptime-all while every day is drawn, uptime-recent while only the last 45 are.
+   */
+  .uptime-recent {
+    display: none;
+  }
+
+  @container uptime (inline-size < 28rem) {
+    .uptime-day:nth-last-child(n + 46), .uptime-all {
+      display: none;
+    }
+
+    .uptime-recent:not([hidden]) {
+      display: revert;
+    }
+  }
+
+  /* Under a row: where it starts and where it ends, in the words of a caption, one at each end. */
+  .uptime-scale {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: .375rem 0 0;
+    padding: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-caption);
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The key: what each tone of a tick says. Its keys wrap, a state to each. */
+  .uptime-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-caption);
+    line-height: 1.4;
+  }
+
+  /* One state: a tick drawn before its word, in the tone a day of that state has. */
+  .uptime-key {
+    --uptime-fill: color-mix(in oklab, var(--uptime-color) 24%, transparent);
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    margin: 0;
+    padding: 0;
+
+    &::before {
+      flex: none;
+      width: .25rem;
+      height: .875rem;
+      border-radius: 1.5px;
+      background: var(--uptime-fill);
+      content: "";
+      print-color-adjust: exact;
+    }
+
+    &.uptime-degraded {
+      --uptime-fill: var(--color-warning);
+    }
+
+    &.uptime-down {
+      --uptime-fill: var(--color-danger);
+    }
+
+    &.uptime-none {
+      --uptime-fill: var(--color-line-hair);
+    }
+
+    /* The marks keep the fills the ticks have in forced colors; the words stay the system's text. */
+    @media (forced-colors: active) {
+      --uptime-fill: CanvasText;
+
+      &::before {
+        forced-color-adjust: none;
+      }
+
+      &.uptime-down {
+        --uptime-fill: Highlight;
+      }
+
+      &.uptime-degraded {
+        --uptime-fill: repeating-linear-gradient(Highlight 0 2px, transparent 0 4px);
+      }
+
+      &.uptime-none {
+        --uptime-fill: GrayText;
+      }
+    }
+  }
+
+  :is(.uptime, .uptime-scale, .uptime-legend, .uptime-key)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }
