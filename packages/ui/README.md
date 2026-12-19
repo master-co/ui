@@ -114,7 +114,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Input | `input`, `input-sm`, `input-lg`, `input-auto`, `input-group`, `input-group-sm`, `input-group-lg`, `input-group-wrap`, `input-group-field`, `input-group-host`, `input-group-clear`, `input-group-reveal`, `input-group-reveal-off`, `input-group-reveal-on`, `input-group-addon`, `field`, `field-hint`, `field-caps`, `field-error`, `field-help`, `fieldset`, `fieldset-legend` |
 | Editor | `editor`, `editor-toolbar`, `editor-document`, `editor-paragraph`, `editor-heading`, `editor-subheading`, `editor-list`, `editor-list-numbered`, `editor-item`, `editor-quote`, `editor-link`, `editor-rule` |
 | Select | `select`, `select-option`, `select-detail`, `select-body`, `select-description`, `select-group`, `select-label`, `select-separator`, `select-raised`, `select-sm`, `select-lg` |
-| Checkbox | `check`, `checkbox` |
+| Checkbox | `check`, `checkbox`, `checkbox-category` |
 | Radio | `radio` |
 | Switch | `switch`, `switch-sm`, `switch-lg` |
 | Slider | `slider`, `slider-vertical`, `slider-scale`, `slider-mark` |

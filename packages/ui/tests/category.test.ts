@@ -58,6 +58,29 @@ for (const [label, source] of [['Moonstone / Obsidian', theme], ['Paper', paper]
   })
 }
 
+for (const [label, source] of [['Moonstone / Obsidian', theme], ['Paper', paper]] as const) {
+  // checkbox-category fills with the mark and draws its check in the inverse ink: a graphic, held to 3 to 1.
+  test(`the inverse ink is found on every category's mark in ${label}`, () => {
+    const ink = schemes(token(source, 'color-text-inverse') ?? token(theme, 'color-text-inverse')!)
+    for (const name of categories) {
+      const mark = schemes(token(theme, `color-category-${name}-mark`)!)
+      for (const scheme of [0, 1]) {
+        const ratio = contrast(srgb(parse(ink[scheme])), srgb(parse(mark[scheme])))
+        assert.ok(ratio >= 3, `${name} (${scheme ? 'dark' : 'light'}): the check on the mark is ${ratio.toFixed(2)}:1`)
+      }
+    }
+  })
+}
+
+test('checkbox-category reads the mark, and falls back to the neutral checkbox', () => {
+  const source = code('components/checkbox.css')
+  assert.match(source, /\.checkbox-category:is\(:checked, :indeterminate\) \{\s*background: var\(--category-mark, var\(--color-surface-inverse\)\);/)
+  assert.match(source, /\.checkbox-category:not\(:checked, :indeterminate\) \{[^}]*var\(--category-mark, var\(--color-line-strong\)\)/)
+  // Its colors are the theme's, so forced colors must draw it as any checkbox: the rules stand outside them.
+  const scoped = source.slice(source.indexOf('@media (forced-colors: none) {\n      &.checkbox-category'))
+  assert.ok(scoped.startsWith('@media (forced-colors: none)'), 'the category rules are not kept out of forced colors')
+})
+
 test('red is a category and danger is a status, so they are different colors', () => {
   assert.notEqual(token(theme, 'color-category-red-text'), token(theme, 'color-danger'))
 })
