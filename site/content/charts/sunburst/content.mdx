@@ -27,6 +27,110 @@ addEventListener('DOMContentLoaded', function () {
 
 A part is the sum of its children, unless it gives a `value` of its own; a part with no children is a slice of the inner ring alone. The legend names the parts, and each child says its name in the readout and in its point's name. Keep to two levels and a few children each: a third ring is not read, and a [treemap](/charts/treemap) holds more parts.
 
+## Parts with nothing under them \{#uneven\}
+
+Real data is seldom two levels deep everywhere. A part with no `children` gives its own `value` and is a slice of the inner ring alone, with the outer ring left open over it. Put such parts last, so the outer ring is one run and not broken, and give what is left over `category: 'gray'`.
+
+<ComponentPreview name="uneven" height={326} narrowHeight={464} title="Parts with nothing under them" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Storage</h3>
+    <p class="card-description">248 GB by kind, and by format where it is known</p>
+  </div>
+  <figure class="chart chart-split" id="formats" style="--chart-size: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('formats'), {
+    type: 'sunburst',
+    label: 'Storage used by kind and by format, in gigabytes',
+    format: function (value) { return value + ' GB' },
+    series: [
+      { name: 'Photos', children: [{ name: 'RAW', value: 68 }, { name: 'JPEG', value: 44 }] },
+      { name: 'Video', children: [{ name: '4K', value: 52 }, { name: '1080p', value: 22 }] },
+      { name: 'Documents', value: 38 },
+      { name: 'Other', value: 24, category: 'gray' }
+    ]
+  })
+})
+</script>`} />
+
+A part that gives a `value` and `children` as well is drawn at its value, and its children share the whole of its sweep whatever they add up to. So give one or the other: what a part holds beyond its named children is a child of its own, named for what it is.
+
+## Choose a slice \{#select\}
+
+With `select: true` a slice of either ring can be chosen, and the page shows what it holds beside the chart. `chartselect` says which slice in its `detail`: `series` is the part's index in `series` as you gave it, and `child` the index of the slice among that part's `children`, or `null` for a slice of the inner ring. Read the slice from your own data by the two. `name` is what the slice is called, and `index` counts the slices as the data holds them, a part and then its children, so neither moves when the legend hides another part. The legend here is a plain list, `toggle: false`, so the slice read under the chart is always one that is drawn.
+
+<ComponentPreview name="select" height={510} narrowHeight={690} title="Choose a slice" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Spend</h3>
+    <p class="card-description">$12,600 this month, by team and service</p>
+  </div>
+  <figure class="chart chart-split" id="spend" style="--chart-size: 11rem"></figure>
+  <section class="flex flex-col gap-xs mt-md" aria-labelledby="spend-slice">
+    <h4 class="heading heading-xs" id="spend-slice">All teams</h4>
+    <dl class="data-list">
+      <div class="data-list-item">
+        <dt class="data-list-term">Spend</dt>
+        <dd class="data-list-value" id="spend-amount">$12,600</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Share of the month</dt>
+        <dd class="data-list-value" id="spend-share">100%</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Against last month</dt>
+        <dd class="data-list-value" id="spend-change">+$840</dd>
+      </div>
+    </dl>
+  </section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var teams = [
+    { name: 'Platform', children: [{ name: 'Compute', value: 4200, change: 310 }, { name: 'Storage', value: 1800, change: 120 }, { name: 'Network', value: 900, change: -40 }] },
+    { name: 'Data', children: [{ name: 'Warehouse', value: 3100, change: 420 }, { name: 'Pipelines', value: 1200, change: 90 }] },
+    { name: 'Web', children: [{ name: 'Hosting', value: 800, change: -80 }, { name: 'CDN', value: 600, change: 20 }] }
+  ]
+  var sum = function (list, key) { return list.reduce(function (total, each) { return total + each[key] }, 0) }
+  var dollars = function (value) { return '$' + value.toLocaleString('en-US') }
+  var signed = function (value) { return (value < 0 ? '−$' : '+$') + Math.abs(value).toLocaleString('en-US') }
+  var total = function (list) { return { value: sum(list, 'value'), change: sum(list, 'change') } }
+  var whole = total(teams.map(function (team) { return total(team.children) }))
+  var root = document.getElementById('spend')
+  // The event says the team and, for a slice of the outer ring, which of its services.
+  function show(detail) {
+    var team = detail.series === null ? null : teams[detail.series]
+    var slice = !team ? whole : detail.child === null ? total(team.children) : team.children[detail.child]
+    document.getElementById('spend-slice').textContent = !team ? 'All teams' : detail.child === null ? team.name : team.name + ', ' + detail.name
+    document.getElementById('spend-amount').textContent = dollars(slice.value)
+    document.getElementById('spend-share').textContent = Math.round(slice.value / whole.value * 1000) / 10 + '%'
+    document.getElementById('spend-change').textContent = signed(slice.change)
+  }
+  root.addEventListener('chartselect', function (event) { show(event.detail) })
+  MasterUI.chart(root, {
+    type: 'sunburst',
+    select: true,
+    toggle: false,
+    label: 'Spend this month by team and service, in dollars',
+    format: dollars,
+    series: teams
+  })
+})
+</script>`} caption="Press a slice of either ring, or reach it with Tab and the arrow keys and press Enter, to read it under the chart. Press it again for all teams." />
+
+## Sunburst, donut or treemap \{#choosing\}
+
+A sunburst is for a whole of a few parts where what each part is made of matters as much as its size. With one level, draw a [donut](/charts/donut): an outer ring of one slice to a part says nothing new. With more than five parts, or more than a dozen slices in the outer ring, the slivers are not read and a [treemap](/charts/treemap) holds them better. To compare what the parts are made of with each other, draw [bars stacked to a whole](/charts/bar#percent), or a [marimekko](/charts/marimekko) to keep their sizes: the outer slices of two parts start at different angles and cannot be held against each other.
+
+## Accessibility \{#accessibility\}
+
+- Each slice of either ring is a list item. A part says its name, its value and its share of the whole, "Platform: $6,900 (54.8%)", and a child says its part first, "Platform, Compute: $4,200 (33.3%)", so it is placed without the picture.
+- The arrow keys walk a part and then its children before the next part, the order the list is read in. The readout takes the middle, and the slice with the focus is outlined along its own edge.
+- A child is told from its siblings by a step of its part's color, which no legend names. Its name is in the readout and in the list alone, so where the children are the point, name them in the words around the chart or in a [table](/components/table).
+- With `select`, the plot is a listbox and each slice an option, so a screen reader says which is chosen.
+
+[Working with charts](/guide/charts#accessibility) has what every form shares.
+
 ## Options \{#options\}
 
 | Option | Default | |
@@ -34,10 +138,13 @@ A part is the sum of its children, unless it gives a `value` of its own; a part 
 | `label` | none | What the chart shows and in what unit: the plot's accessible name |
 | `series` | `[]` | Each with a `name` and what its form reads: `values`, a `value`, `points`, `ranges` or `children`; optionally a `category`, a `type`, `low` and `high`, and a ring's `max` |
 | `format` | the locale's | How a value is written |
+| `select`, `selected` | `false`, none | [A slice can be chosen](#select) with a press, Enter or Space, and the index of the one chosen to begin with |
 | `legend`, `toggle` | with two series, `true` | Whether a legend is written, and whether its entries are checkboxes |
 
 The readout, the keys, the legend, the colors and the scale are the same in every form: [Chart](/components/chart) holds them, with every option, class and custom property.
 
 ## Related \{#related\}
 
-<ComponentLinks kind="charts" slugs={['donut', 'pie', 'treemap']} />
+<ComponentLinks kind="charts" slugs={['donut', 'pie', 'treemap', 'marimekko', 'bar']} />
+
+<ComponentLinks slugs={['table']} />

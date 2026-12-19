@@ -2,7 +2,6 @@
 title: "ウォーターフォールグラフ"
 description: "最初の値から最後の値に至るまでの増減を、段差で示します。"
 ---
-
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
@@ -30,11 +29,121 @@ addEventListener('DOMContentLoaded', function () {
 
 期首残高 42 万ドルに 5 件の増減を加えると残高は 36 万 6 千ドルです。`total` に `'June'` を指定するとこの残高が描かれます。入力値の末尾にも 366 を加えると、追加の入金として数えられ、期末残高が 73 万 2 千ドルに倍増します。
 
-`total` は、ベースラインから合計値まで伸びる最後の棒の名前を指定します。省略すると、グラフは最後の増減で終わります。最終値を示さずに変動だけを並べる場合に適しています。`values: true` を指定すると、各棒の上に増減量が符号付きで表示され、詳細表示には増減後の累計値も表示されます。
+`total` は、ベースラインから合計値まで伸びる最後の棒の名前を指定します。省略すると、グラフは最後の増減で終わります。最終値を示さずに変動だけを並べる場合に適しています。`values: true` を指定すると、各棒の上に増減量が符号付きで表示されます。値表示には、増減後の累計値も表示されます。
+
+## 0 を下回る場合 \{#below-zero\}
+
+累計は 0 をまたいで、0 を下回って終わることもあります。ベースラインは 0 の位置に留まるため、0 をまたぐ増減は両側に描かれ、0 を下回る最後の棒は、[0 を下回る棒](/charts/bar)と同じようにベースラインから下に伸びます。損失になりうる結果にはこの形式を使います。どの増減が累計を 0 より下に押し下げたかがわかります。
+
+<ComponentPreview name="below-zero" height={396} title="0 を下回る場合" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Third quarter</h3>
+    <p class="card-description">Revenue to net, in thousands of dollars</p>
+  </div>
+  <figure class="chart" id="result" style="--chart-height: 13rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('result'), {
+    type: 'waterfall',
+    total: 'Net',
+    values: true,
+    label: 'Third quarter from revenue to the net result, in thousands of dollars',
+    labels: ['Revenue', 'Hosting', 'Payroll', 'Ads'],
+    series: [{ name: 'Result', values: [840, -260, -470, -190] }]
+  })
+})
+</script>`} />
+
+## 増減だけを示す \{#changes\}
+
+増減が、それによって変わる数値に比べて小さい場合、0 から始まるスケールでは増減が細い帯になってしまいます。200 万の基準に対する 4 万の新規売上などです。その場合は基準を省いて増減だけを描きます。最初の値は最初の増減になってベースライン上に立ち、`total` が増減の合計でグラフを締めくくります。基準の値はグラフの周りの文章で伝えてください。
+
+<ComponentPreview name="changes" height={396} narrowHeight={437} title="増減だけを示す" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Recurring revenue in November</h3>
+    <p class="card-description">Change in thousands of dollars, on 2,140</p>
+  </div>
+  <figure class="chart" id="recurring" style="--chart-height: 13rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('recurring'), {
+    type: 'waterfall',
+    total: 'Net',
+    values: true,
+    label: 'Change in monthly recurring revenue in November, in thousands of dollars',
+    labels: ['New', 'Upgrades', 'Downgrades', 'Churn'],
+    series: [{ name: 'Change', values: [42, 18, -7, -21] }]
+  })
+})
+</script>`} />
+
+最初の棒は、何を表すかにかかわらず、増減ではなく数値として、インク色で符号なしで描かれます。
+
+## 途中の結果 \{#subtotals\}
+
+増減の多いウォーターフォールグラフでは、途中に結果が入ることがよくあります。売上原価を引いた後、その下の費用を引く前の売上総利益などです。`subtotals` はそうしたラベルをインデックスで指定し、各ラベルはその時点の累計まで、ベースラインから伸びる 1 本の棒として、最初と最後の棒と同じインク色で描かれます。その後の増減は、その棒の上端から続きます。小計自身の値は使われないため、増減と異なる値を示すことはありません。その位置には `null` を指定してください。
+
+<ComponentPreview name="subtotals" height={452} narrowHeight={472} title="横向きの小計" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Third quarter</h3>
+    <p class="card-description">Revenue to operating profit, in thousands of dollars</p>
+  </div>
+  <figure class="chart" id="bridge" style="--chart-height: 17.5rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('bridge'), {
+    type: 'waterfall',
+    horizontal: true,
+    total: 'Operating profit',
+    subtotals: [2],
+    values: true,
+    label: 'Third quarter from revenue to operating profit, in thousands of dollars',
+    labels: ['Revenue', 'Cost of sales', 'Gross profit', 'Payroll', 'Hosting', 'Marketing'],
+    series: [{ name: 'Result', values: [840, -310, null, -280, -95, -60] }]
+  })
+})
+</script>`} />
+
+名前が長く、棒が 7 本あるため、`horizontal: true` で横向きにしています。増減ごとに 1 行を使い、名前はプロット領域の横に省略せずに表示され、細い線が各棒の端から次の行へ下りていきます。figure 要素には 1 行あたり約 2.5rem の `--chart-height` を指定してください。
 
 ## 増減とステータス色 \{#inks\}
 
-ウォーターフォールグラフだけは、データの描画にステータス色を使います。[Stat](/components/stat) の変化量と同様に、増加には成功色、減少には危険色を使います。詳細表示と各データ点の名前では、すべての値に符号も付けます。コストのように増加が望ましくない指標では、そのことをグラフの `label` とタイトルに明記します。
+ウォーターフォールグラフだけは、データの描画にステータス色を使います。[統計指標](/components/stat)の変化量と同様に、増加には成功色、減少には危険色を使います。色だけで伝えることはなく、値表示と各データ点の名前では、すべての値に符号も付けます。
+
+コストのように増加が望ましくない場合は、`good: 'down'` を指定すると色が入れ替わります。増加には危険色、減少には成功色が使われ、符号はそのままです。
+
+<ComponentPreview name="costs" height={396} narrowHeight={416} title="増加が望ましくない場合" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Cloud spend</h3>
+    <p class="card-description">October to November, in thousands of dollars</p>
+  </div>
+  <figure class="chart" id="spend" style="--chart-height: 13rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('spend'), {
+    type: 'waterfall',
+    good: 'down',
+    total: 'November',
+    values: true,
+    label: 'Cloud spend from October to November, in thousands of dollars',
+    labels: ['October', 'Compute', 'Storage', 'Egress', 'Reserved'],
+    series: [{ name: 'Spend', values: [48.2, 6.4, 1.1, -2.3, -3.8] }]
+  })
+})
+</script>`} />
+
+## アクセシビリティ \{#accessibility\}
+
+- 各棒は順に並ぶリスト項目で、「Ads: -190 (-80)」のように、名前、符号付きの増減、その後の累計を伝えます。最初と最後の棒は数値だけを伝えます。
+- 値表示も同じ内容を伝えるため、棒から計算する必要はありません。`values: true` を指定すると、タッチスクリーンや印刷のために、各増減を棒の上にも表示します。
+- 増加と減少を色だけで伝えることはなく、すべての値に符号が付きます。強制カラーモードではシステムの色になり、符号が読み取れる手がかりとして残ります。
+- 小計は、最初と最後の棒と同じように、「Gross profit: 530」のように数値だけを伝えます。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
 
 ## オプション \{#options\}
 
@@ -44,12 +153,15 @@ addEventListener('DOMContentLoaded', function () {
 | `labels` | `[]` | 軸に沿って、レーダーチャートの周囲に、またはヒートマップの各列の上に表示する名前 |
 | `series` | `[]` | 各系列に `name` と、形式に応じて `values`、`value`、`points`、`ranges`、`children` のいずれかを指定。`category`、`type`、`low` と `high`、リングの `max` は任意 |
 | `total` | なし | ウォーターフォールグラフの最後に表示する合計の棒の名前 |
+| `subtotals` | なし | 小計にするラベルのインデックス。その時点の累計までの棒として描かれます |
+| `good` | `'up'` | コストのように増加のほうが悪い場合は `'down'` を指定します。色が入れ替わります |
+| `horizontal` | `false` | 増減を横向きにし、ラベルごとに 1 行を使います |
 | `min`, `max`, `ticks` | 自動調整, `4` | スケールの両端と目盛りの数の目安。散布図の横軸には `xMin`、`xMax`、`xTicks` を使用 |
 | `format`, `tickFormat` | ロケールに従う | 値と目盛りの表示形式。散布図の横軸には `xFormat` を使用 |
 | `dots`, `values` | `false` | 折れ線の各データ点に印を付けるか、各棒の値を表示するか |
 | `current` | なし | `aria-current` で示すデータ点のインデックス |
 
-詳細表示、キーボード操作、凡例、色、スケールはすべてのグラフ形式で共通です。[チャート](/components/chart) では、これらの機能とすべてのオプション、CSS クラス、カスタムプロパティを説明しています。
+値表示、キーボード操作、凡例、色、スケールはすべてのグラフ形式で共通です。[チャート](/components/chart) では、これらの機能とすべてのオプション、CSS クラス、カスタムプロパティを説明しています。
 
 ## 関連項目 \{#related\}
 

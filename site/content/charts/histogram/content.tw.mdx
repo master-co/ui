@@ -17,11 +17,10 @@ import ComponentLinks from '~/site/components/ComponentLinks.astro'
 </div>
 <script>
 addEventListener('DOMContentLoaded', function () {
-  var readings = Array.from({ length: 240 }, function (_, index) { return Math.round(180 + 60 * Math.sin(index * 1.7) + 40 * Math.cos(index * 0.37) + (index % 23) * 3 + (index % 5 === 0 ? 90 : 0)) })
   MasterUI.chart(document.getElementById('spread'), {
     type: 'histogram',
     label: 'Response time of 240 requests, in milliseconds',
-    series: [{ name: 'Requests', values: readings }]
+    series: [{ name: 'Requests', values: Array.from({ length: 240 }, function (_, index) { return Math.round(180 + 60 * Math.sin(index * 1.7) + 40 * Math.cos(index * 0.37) + (index % 23) * 3 + (index % 5 === 0 ? 90 : 0)) }) }]
   })
 })
 </script>`} />
@@ -30,7 +29,159 @@ addEventListener('DOMContentLoaded', function () {
 
 資料序列的 `values` 只接受原始觀測值，各區間的筆數由圖表自行統計。用 `bins` 指定大約要分成幾個區間。省略時，圖表會依觀測值筆數分成五到二十個區間。區間邊界採用易讀的數值，例如「200 到 250」。觀測值若剛好落在邊界上，會計入以該邊界為起點的區間。
 
+不會遺漏任何觀測值，也不會有任何區間畫得比較窄。每個區間的寬度都是一個完整的級距，因此 `xMin` 和 `xMax` 會讓刻度延伸到包含它們的級距：要求在 14 結束、區間寬度為 5 時，刻度會延伸到 15。刻度也會越過任一端，以容納超出範圍的觀測值，並越過 `max`，以容納高於它的筆數。若要省略長尾，請自行篩選觀測值，並在圖表周圍的文字中說明省略了多少筆。
+
+## 區間數量 \{#bins\}
+
+區間的數量決定讀者看到什麼形狀，因此定案前請多試幾種。區間太少，兩群觀測值會合併成一道斜坡；太多，形狀又會碎成只是偶然產生的鋸齒。這些是同樣的 240 次建置：分成三個區間時，看起來是一群逐漸減少的資料；分成十五個時，則是兩群：命中快取的建置，和沒有命中的建置。
+
+<ComponentPreview name="bins" height={364} mediumHeight={604} narrowHeight={604} title="三個區間與十五個區間" bodyClass="p-lg" behaviors html={`<div class="card max-w(640) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">The same 240 builds, in minutes</p>
+  </div>
+  <div class="grid gap-lg grid-cols(2)@2xs">
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-coarse-title">
+      <h4 class="heading heading-xs" id="builds-coarse-title">Three bins of five minutes</h4>
+      <figure class="chart" id="builds-coarse" style="--chart-height: 10rem"></figure>
+    </section>
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-fine-title">
+      <h4 class="heading heading-xs" id="builds-fine-title">Fifteen bins of one minute</h4>
+      <figure class="chart" id="builds-fine" style="--chart-height: 10rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-coarse'), {
+    type: 'histogram',
+    bins: 3,
+    xMin: 0,
+    xMax: 15,
+    label: 'Build time of 240 builds, in minutes, in about 3 bins',
+    series: [{ name: 'Builds', values: Array.from({ length: 240 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((index % 3 === 0 ? 9.4 + 3.4 * bell : 3.4 + 2.6 * bell) * 10) / 10
+    }) }]
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-fine'), {
+    type: 'histogram',
+    bins: 15,
+    xMin: 0,
+    xMax: 15,
+    label: 'Build time of 240 builds, in minutes, in about 15 bins',
+    series: [{ name: 'Builds', values: Array.from({ length: 240 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((index % 3 === 0 ? 9.4 + 3.4 * bell : 3.4 + 2.6 * bell) * 10) / 10
+    }) }]
+  })
+})
+</script>`} />
+
+`bins` 只是要求，區間邊界仍會落在易讀的數值上：要求在 0 到 15 之間分成十五個區間時，圖表會畫出十五個一分鐘的區間；要求二十個時，仍會畫出同樣的十五個，因為四分之三分鐘的區間不是易讀的級距。只要有空間，每個邊界都會寫在繪圖區下方。卡片變窄時，邊界會像[繪圖區下方的名稱](/components/chart#names)一樣讓位：最細一級的邊界最先隱藏，而且一起隱藏。十五個一分鐘的區間會先每分鐘標示一次，接著每兩分鐘一次，最後只標示 0 和 10，因此數字絕不會擠在一起，留下來的仍是由易讀數值組成的刻度。
+
+## 同一刻度上的兩組分布 \{#same-scale\}
+
+若要比較兩組觀測值，例如變更前後，請把一張直方圖畫在另一張上方，並讓兩者使用相同的刻度：相同的 `xMin` 和 `xMax`、相同的 `bins`，以及相同的筆數上限 `max`。這樣目光就能沿著刻度看出位移。如果讓兩者各自配合資料，每張圖表都會把自己的觀測值拉滿整個繪圖區，兩者看起來就會很像。
+
+<ComponentPreview name="same-scale" height={540} narrowHeight={560} title="變更前後，使用同一刻度" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">180 builds before the remote cache and 180 after, in minutes</p>
+  </div>
+  <div class="flex flex-col gap-lg">
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-before-title">
+      <h4 class="heading heading-xs" id="builds-before-title">Before: a median of 10.8 minutes</h4>
+      <figure class="chart" id="builds-before" style="--chart-height: 8rem"></figure>
+    </section>
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-after-title">
+      <h4 class="heading heading-xs" id="builds-after-title">After: a median of 5.7 minutes</h4>
+      <figure class="chart" id="builds-after" style="--chart-height: 8rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-before'), {
+    type: 'histogram',
+    bins: 10,
+    xMin: 0,
+    xMax: 20,
+    max: 100,
+    ticks: 2,
+    label: 'Build time of 180 builds before the remote cache, in minutes',
+    series: [{ name: 'Builds', values: Array.from({ length: 180 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((10.5 + 5 * bell + (index % 9 === 0 ? 2.5 : 0)) * 10) / 10
+    }) }]
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-after'), {
+    type: 'histogram',
+    bins: 10,
+    xMin: 0,
+    xMax: 20,
+    max: 100,
+    ticks: 2,
+    label: 'Build time of 180 builds after the remote cache, in minutes',
+    series: [{ name: 'Builds', values: Array.from({ length: 180 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((5.5 + 3.2 * bell + (index % 9 === 0 ? 1.5 : 0)) * 10) / 10
+    }) }]
+  })
+})
+</script>`} />
+
+請從兩組資料的觀測值中取得兩端，讓兩個刻度都不必越過它們，並讓 `max` 高於兩者中最高的區間：為了容納其中一組的觀測值而擴展的刻度，就不再與另一組相符。
+
+## 中位數或上限 \{#median\}
+
+用來對照分布的數字，例如中位數、目標或上限，是以 `at` 指定在觀測值中對應位置的[參考線](/components/chart#references)：一條縱貫繪圖區的虛線，名稱寫在旁邊。請自行從觀測值算出這個數字，並寫在標籤中；圖表只畫出你提供的內容。刻度會擴展以容納超出所有觀測值的參考線，包含參考線的區間也會說明這一點，例如「4–5 (Median 4.1): 38」。
+
+<ComponentPreview name="median" height={412} title="中位數" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">240 builds, in minutes</p>
+  </div>
+  <figure class="chart" id="builds-median"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-median'), {
+    type: 'histogram',
+    bins: 15,
+    xMin: 0,
+    xMax: 15,
+    label: 'Build time of 240 builds, in minutes, with a median of 4.1',
+    series: [{ name: 'Builds', values: Array.from({ length: 240 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((index % 3 === 0 ? 9.4 + 3.4 * bell : 3.4 + 2.6 * bell) * 10) / 10
+    }) }],
+    references: [{ at: 4.1, label: 'Median 4.1' }]
+  })
+})
+</script>`} caption="兩個高峰，中間有一條中位數：一半的建置比這條線快。" />
+
+## 直方圖、長條圖或盒鬚圖 \{#choosing\}
+
 直方圖的每根長條都代表同一測量變數的一個數值區間，並依區間順序排列。若要按名稱比較數量，可使用[長條圖](/charts/bar)。若要用五個統計值摘要分布，可使用[盒鬚圖](/charts/box)。
+
+並排的多個群組，例如每個地區或每週各一組分布，適合[盒鬚圖](/charts/box)：超過兩張直方圖時，形狀就很難互相對照。
+
+## 無障礙 \{#accessibility\}
+
+- 每個區間都是一個沿著刻度依序排列的清單項目，說出它的兩個邊界和筆數，例如「4–5: 38」。方向鍵從一個區間移到下一個，取得焦點的區間會畫出外框。
+- 清單說出的是各區間的筆數，而不是它們合起來呈現了什麼。請在圖表周圍的文字中說明分布的形狀：大部分觀測值落在哪裡、長尾延伸多遠，以及讀者應該記住的任何數字，例如中位數或超過上限的比例。
+- 各區間以墨色繪製並彼此相接，以表面色的極細線分隔，因此直方圖中沒有任何資訊靠色彩傳達。
+
+[使用圖表](/guide/charts#accessibility)說明所有圖表形式共通的事項。
 
 ## 選項 \{#options\}
 
@@ -41,10 +192,11 @@ addEventListener('DOMContentLoaded', function () {
 | `bins` | 依觀測值筆數而定 | 直方圖將觀測值劃分成的大致區間數 |
 | `min`, `max`, `ticks` | 自動配合資料範圍, `4` | 刻度範圍的兩端及大致的刻度數量。散佈圖的橫軸使用 `xMin`、`xMax` 和 `xTicks` |
 | `format`, `tickFormat` | 依地區設定 | 資料值和刻度標籤的顯示格式。散佈圖的橫軸數值格式由 `xFormat` 指定 |
+| `references` | `[]` | [在繪圖區上標出名稱的數值和時刻](/components/chart#references)：每一項都是一個 `label`，加上刻度上的 `value`、位於某個標籤的 `at`，或從一個數值 `from` 到另一個數值 `to` 的帶狀區域；也可選填 `tone` |
 | `current` | 無 | 標記為 `aria-current` 的資料點索引 |
 
 所有圖表形式共用數值顯示、鍵盤操作、圖例、配色與刻度設定。完整的選項、CSS 類別和自訂屬性請參閱 [圖表](/components/chart)。
 
 ## 相關內容 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['box', 'bar', 'heatmap']} />
+<ComponentLinks kind="charts" slugs={['box', 'bar', 'heatmap', 'pareto']} />

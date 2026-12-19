@@ -31,9 +31,51 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
-목표마다 단위가 다르면 각 계열의 `max`를 따로 지정합니다. 60분 운동 목표에서 30분을 달성한 경우와 8,000보 목표에서 4,000보를 걸은 경우 모두 반 바퀴를 채웁니다. 예시의 백분율 서식 함수를 제거하고 원래 값을 정확하게 읽을 수 있도록 계열 이름에 단위를 넣습니다. 고정된 `center`를 제거하고 차트 레이블에도 운동 시간(분)과 걸음 수를 명시합니다.
+목표마다 단위가 다르면 각 계열의 `max`를 따로 지정합니다. 60분 운동 목표에서 30분을 달성한 경우와 8,000보 목표에서 4,000보를 걸은 경우 모두 반 바퀴를 채웁니다. 예시의 백분율 대신 각 계열에 자체 `format`도 지정하세요. 첫 계열에 `format: function (value) { return value + ' min' }`을 지정하면, 차트의 `format`이라면 백분율을 썼을 자리에 범례는 “30 min”, 링의 이름은 “Exercise: 30 min / 60 min”이라고 쓰며, 표도 같은 방식으로 씁니다. 고정된 `center` 값을 제거하고 차트 레이블에도 운동 시간(분)과 걸음 수를 명시합니다.
 
-값 하나가 한도에 얼마나 가까운지 표시하려면 [Gauge](/components/gauge)를 사용합니다.
+## 링마다 다른 전체 \{#max\}
+
+서로 다른 것을 세는 목표는 전체도 다릅니다. 이슈 40개, 리뷰 24개, 배포 12회가 그 예입니다. 각 계열에 `max`를 지정하면 모든 링이 각자의 전체를 향해 채워집니다. 범례와 가운데는 링의 전체가 아니라 값을 알리므로, 여기의 설명처럼 전체는 차트 주변의 문구에서 알리세요. 스크린 리더에는 각 링의 이름이 값과 전체를 모두 알립니다.
+
+<ComponentPreview name="max" height={310} narrowHeight={422} title="링마다 다른 전체" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Sprint 42</h3>
+    <p class="card-description">Of 40 issues, 24 reviews and 12 deployments</p>
+  </div>
+  <figure class="chart chart-split" id="sprint" style="--chart-size: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('sprint'), {
+    type: 'rings',
+    label: 'Sprint 42: issues closed, reviews done and deployments made, each against its goal',
+    center: { value: '2', label: 'days left' },
+    series: [
+      { name: 'Issues', value: 34, max: 40 },
+      { name: 'Reviews', value: 15, max: 24 },
+      { name: 'Deployments', value: 15, max: 12 }
+    ]
+  })
+})
+</script>`} />
+
+링은 `max`에서 가득 찹니다. 그 너머로 가면 링은 닫힌 채 남고, 표면 색으로 테를 두른 점이 다시 얼마나 돌았는지 표시합니다. 목표 12회에 배포 15회라면 두 번째 바퀴의 4분의 1 지점에 놓입니다. 닫힌 링은 얼마나 넘었든 똑같아 보이므로, 이때 값은 읽히는 모든 곳에서 전체와 함께 알립니다. 범례와 가운데에는 `15 / 12`, 링의 이름에는 비율을 더해 “Deployments: 15 / 12 (125%)”입니다. 전체의 두 배가 되면 두 번째 바퀴가 끝나며, 그보다 큰 값에서는 점이 계속 맨 위에 머뭅니다. 값이 0이면 트랙만 남습니다.
+
+## 링의 개수 \{#count\}
+
+이 형태에 알맞은 링은 두세 개입니다. 각 링은 앞의 링 안쪽에 놓이므로, 링을 하나 더할 때마다 가운데의 너비를 가져갑니다. 링이 세 개면 가운데에 두세 글자의 수치와 값 표시를 둘 공간이 아직 있지만, 네 개면 없습니다. 측정값이 넷 이상이면 [가로 막대](/charts/bar#across)나 행마다 [미터](/components/meter) 하나를 쓰세요. 링은 바깥에서 안쪽으로 읽히므로, 가장 중요한 측정값을 처음에 두세요.
+
+## 링 차트, 게이지, 도넛 차트 \{#choosing\}
+
+다른 측정값 없이 측정값 하나와 그것이 한도에 얼마나 가까운지를 보여 준다면 [게이지](/components/gauge)를 쓰세요. 더해서 하나의 전체가 되는 부분들은 [도넛 차트](/charts/donut)로 그립니다. 링은 더해지지 않으며, 각 링에는 저마다의 전체가 있습니다.
+
+## 접근성 \{#accessibility\}
+
+- 각 링은 “Issues: 34 / 40”처럼 이름, 값, 전체를 알리는 목록 항목입니다. 방향키는 바깥 링에서 안쪽으로 이동하며, 포커스를 받은 링은 트랙을 따라 윤곽선이 그려집니다.
+- 값 표시는 `center` 대신 가운데를 차지합니다. 값을 쓰고, 그 아래에 링의 이름을 색 옆에 씁니다.
+- 링의 트랙은 링 자체 색의 옅은 색조이므로, 아직 남은 부분도 같은 목표로 읽힙니다. 범례가 각 색의 이름을 알리므로 범례를 유지하거나, 주변 문구에서 링의 이름을 밝히세요.
+
+모든 형태에 공통인 내용은 [차트 활용](/guide/charts#accessibility)에 있습니다.
 
 ## 옵션 \{#options\}
 
@@ -43,13 +85,13 @@ addEventListener('DOMContentLoaded', function () {
 | `series` | `[]` | 각 계열에 `name`과 함께 `values`, 조각이나 링의 `value`, 또는 산점도의 `points`를 지정합니다. `category`, `type`, 링의 `max`도 지정할 수 있습니다. |
 | `max` | `100` | 링 한 바퀴 전체가 나타내는 값입니다. 계열 자체의 `max`가 우선합니다. |
 | `format` | 로캘에 따름 | 값의 표시 형식입니다. |
-| `hole`, `center` | `.7`, 없음 | 도넛 차트의 구멍 크기와 도넛 차트 또는 링 차트의 중앙에 표시할 내용 |
+| `hole`, `center` | `.7`, 없음 | 각각 도넛의 구멍 크기와, 도넛, 링, 선버스트 차트의 가운데에 표시할 `value`와 `label`입니다. `value`가 함수이면 표시된 값의 합을 받아 수치를 반환하므로, 합계가 범례를 따라 바뀝니다. |
 | `legend`, `toggle` | 계열이 두 개일 때 표시, `true` | 범례를 표시할지, 범례 항목을 체크박스로 표시할지 지정합니다. |
 
-값 표시, 키보드 조작, 범례, 색상, 척도는 모든 차트 유형에 공통으로 적용됩니다. [차트](/components/chart)에서 공통 동작과 모든 옵션, 클래스, 사용자 지정 속성을 확인할 수 있습니다.
+값 표시, 키보드 조작, 범례, 색상, 눈금은 모든 차트 유형에 공통으로 적용됩니다. [차트](/components/chart)에서 공통 동작과 모든 옵션, 클래스, 사용자 지정 속성을 확인할 수 있습니다.
 
 ## 관련 항목 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['donut', 'pie']} />
+<ComponentLinks kind="charts" slugs={['donut', 'pie', 'bar', 'bullet']} />
 
-<ComponentLinks slugs={['gauge', 'progress']} />
+<ComponentLinks slugs={['gauge', 'progress', 'meter']} />

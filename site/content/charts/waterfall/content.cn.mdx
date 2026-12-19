@@ -30,26 +30,139 @@ addEventListener('DOMContentLoaded', function () {
 
 期初为 42 万美元，经过五次变动后余额为 36.6 万。将 `total` 设为 `'June'` 即可画出这笔余额。如果还在输入数组末尾追加 366，图表会将它计为另一笔流入，期末值就会翻倍到 73.2 万美元。
 
-`total` 为末尾的合计柱命名，该柱从基线画到合计值。省略该选项时，图表在最后一步变化处结束，适合只列出各项变化的情况。`values: true` 会在每根变化柱上方显示带正负号的变化量，读数面板还会显示该步之后的累计值。
+`total` 为末尾的合计柱命名，该柱从基线画到合计值。省略该选项时，图表在最后一步变化处结束，适合只列出各项变化的情况。`values: true` 会在每根变化柱上方显示带正负号的变化量，数值提示还会显示该步之后的累计值。
+
+## 低于零 \{#below-zero\}
+
+累计值可以穿过零，并在零以下结束。基线始终位于零的位置，因此穿过零的一步会画在基线两侧，零以下的末尾汇总柱则像[零以下的柱子](/charts/bar)一样从基线向下延伸。这种图表形式适合可能出现亏损的结果：读者能看出是哪一步让累计值跌到了零以下。
+
+<ComponentPreview name="below-zero" height={396} title="低于零" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Third quarter</h3>
+    <p class="card-description">Revenue to net, in thousands of dollars</p>
+  </div>
+  <figure class="chart" id="result" style="--chart-height: 13rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('result'), {
+    type: 'waterfall',
+    total: 'Net',
+    values: true,
+    label: 'Third quarter from revenue to the net result, in thousands of dollars',
+    labels: ['Revenue', 'Hosting', 'Payroll', 'Ads'],
+    series: [{ name: 'Result', values: [840, -260, -470, -190] }]
+  })
+})
+</script>`} />
+
+## 只画变化 \{#changes\}
+
+如果各步相对于它们所改变的数字很小，从零开始的刻度会让它们只剩细条：例如在 200 万的基数上新增 4 万收入。请略去基数，只绘制变化：这时第一个值就是第一项变化，立在基线上，`total` 以这些变化的净值结束图表。请在图表周围的文字中说明基数。
+
+<ComponentPreview name="changes" height={396} narrowHeight={437} title="只画变化" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Recurring revenue in November</h3>
+    <p class="card-description">Change in thousands of dollars, on 2,140</p>
+  </div>
+  <figure class="chart" id="recurring" style="--chart-height: 13rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('recurring'), {
+    type: 'waterfall',
+    total: 'Net',
+    values: true,
+    label: 'Change in monthly recurring revenue in November, in thousands of dollars',
+    labels: ['New', 'Upgrades', 'Downgrades', 'Churn'],
+    series: [{ name: 'Change', values: [42, 18, -7, -21] }]
+  })
+})
+</script>`} />
+
+无论代表什么，第一根柱子都绘制为一个数值，而不是一步变化：使用墨色，也不带正负号。
+
+## 中途的结果 \{#subtotals\}
+
+较长的桥接图中间往往有一个结果：毛利，位于销售成本之后、其下各项成本之前。`subtotals` 用索引指定这些标签，每个标签都会按当时的累计值绘制为一根立在基线上的完整柱子，与起始柱和末尾汇总柱一样使用墨色。之后的各步从它的顶端继续。它自身的值不会被读取，因此它永远不会与各步所表明的结果不一致：请在那里传入 `null`。
+
+<ComponentPreview name="subtotals" height={452} narrowHeight={472} title="横向的小计" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Third quarter</h3>
+    <p class="card-description">Revenue to operating profit, in thousands of dollars</p>
+  </div>
+  <figure class="chart" id="bridge" style="--chart-height: 17.5rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('bridge'), {
+    type: 'waterfall',
+    horizontal: true,
+    total: 'Operating profit',
+    subtotals: [2],
+    values: true,
+    label: 'Third quarter from revenue to operating profit, in thousands of dollars',
+    labels: ['Revenue', 'Cost of sales', 'Gross profit', 'Payroll', 'Hosting', 'Marketing'],
+    series: [{ name: 'Result', values: [840, -310, null, -280, -95, -60] }]
+  })
+})
+</script>`} />
+
+它的名称较长，而且有七根柱子，因此横向绘制，即 `horizontal: true`：每一步占一行，名称位于绘图区旁且全部完整显示，细线从每根柱子的末端向下延伸到下一行。请为 figure 设置每行约 2.5rem 的 `--chart-height`。
 
 ## 增减与状态色 \{#inks\}
 
-瀑布图是唯一对图形标记使用状态色的图表类型。与 [Stat](/components/stat) 组件显示变化量时一样，增加用成功色，减少用危险色。每个变化值都会带正负号，读数面板和各数据点的名称也会保留该符号。如果数值上升并非好事，例如成本增加，请在图表的 `label` 和标题中说明。
+瀑布图是唯一对图形标记使用状态色的图表类型。与[统计指标](/components/stat)显示变化量时一样，增加用成功色，减少用危险色。颜色从来不是唯一的标识：每个数值都会带正负号，数值提示和各数据点的名称中也是如此。
+
+如果上升并非好事，例如成本，`good: 'down'` 会对调颜色：上升的一步使用危险色，下降的一步使用成功色，正负号保持不变。
+
+<ComponentPreview name="costs" height={396} narrowHeight={416} title="上升并非好事时" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Cloud spend</h3>
+    <p class="card-description">October to November, in thousands of dollars</p>
+  </div>
+  <figure class="chart" id="spend" style="--chart-height: 13rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('spend'), {
+    type: 'waterfall',
+    good: 'down',
+    total: 'November',
+    values: true,
+    label: 'Cloud spend from October to November, in thousands of dollars',
+    labels: ['October', 'Compute', 'Storage', 'Egress', 'Reserved'],
+    series: [{ name: 'Spend', values: [48.2, 6.4, 1.1, -2.3, -3.8] }]
+  })
+})
+</script>`} />
+
+## 无障碍 \{#accessibility\}
+
+- 每根柱子都是一个列表项，按顺序排列，会说出自己的名称、带正负号的变化，以及这一步之后的累计值：“Ads: -190 (-80)”。起始柱和末尾汇总柱只说出自己的数值。
+- 数值提示也会说出相同的内容，因此不必从柱子推算任何数字。`values: true` 还会在每根柱子上方写出这一步的变化，适用于触摸屏和打印。
+- 上升和下降从来不只靠颜色区分：每个数值都带有正负号。在强制颜色模式下，颜色改为系统颜色，剩下可读的就是正负号。
+- 小计与起始柱和末尾汇总柱一样，只说出自己的数值：“Gross profit: 530”。
+
+[使用图表](/guide/charts#accessibility)介绍了所有图表形式共有的无障碍要点。
 
 ## 选项 \{#options\}
 
 | 选项 | 默认值 | |
 | --- | --- | --- |
-| `label` | 无 | 图表展示的内容及其单位，用作绘图区的无障碍名称 |
+| `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
 | `labels` | `[]` | 沿坐标轴、环绕雷达图或位于热力图各列上方的名称 |
-| `series` | `[]` | 每个数据系列包含 `name` 和对应图表类型所需的数据：`values`、`value`、`points`、`ranges` 或 `children`。可选字段包括 `category`、`type`、`low` 和 `high`，以及环形图的 `max` |
+| `series` | `[]` | 每个数据系列包含 `name` 和对应图表类型所需的数据：`values`、`value`、`points`、`ranges` 或 `children`；还可指定 `category`、`type`、`low` 和 `high`，以及圆环的 `max` |
 | `total` | 无 | 瀑布图末尾合计柱的名称 |
-| `min`, `max`, `ticks` | 自动适应数据，`4` | 刻度范围的两端和大致的刻度数量。散点图的横轴使用 `xMin`、`xMax` 和 `xTicks` |
-| `format`, `tickFormat` | 使用区域设置 | 数值和刻度的显示格式。散点图的横轴使用 `xFormat` |
-| `dots`, `values` | `false` | 标记折线上的每个数据点，显示每根柱子的数值 |
-| `current` | 无 | 标记有 `aria-current` 的数据点索引 |
+| `subtotals` | 无 | 作为小计的标签的索引：在该处按当时的累计值绘制完整柱子 |
+| `good` | `'up'` | 上升意味着变差时设为 `'down'`，例如成本：颜色会对调 |
+| `horizontal` | `false` | 各步横向绘制，每个标签占一行 |
+| `min`, `max`, `ticks` | 自动适配，`4` | 刻度范围的两端及大致的刻度数；散点图的横轴使用 `xMin`、`xMax` 和 `xTicks` |
+| `format`, `tickFormat` | 由区域设置决定 | 数值和刻度的显示格式；散点图的横轴使用 `xFormat` |
+| `dots`, `values` | `false` | 标出折线上的每个数据点；写出每根柱子的数值 |
+| `current` | 无 | 标记了 `aria-current` 的数据点索引 |
 
-所有图表类型共用读数面板、键盘操作、图例、配色和刻度机制。[图表](/components/chart) 组件文档列出了所有选项、CSS 类和自定义属性。
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
 
 ## 相关内容 \{#related\}
 

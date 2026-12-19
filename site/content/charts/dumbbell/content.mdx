@@ -30,6 +30,130 @@ Engineering has the widest gap in this sample: 112 minus 84 is 28 thousand dolla
 
 A dumbbell usually runs across, `horizontal: true`, so the names read as a list. Sort the labels by the gap or by one of the values before giving them: the order is part of what the chart says. With three series or more each label has a dot for each and the stem runs from the lowest to the highest.
 
+## Sorted by the gap \{#sorted\}
+
+When the question is where a change was largest, the order answers it before any stem is read. Keep each thing's two values together in one row, sort the rows by the difference, and only then write `labels` and the two series from them. The stems then step down from the longest to the shortest, and the row that hardly moved sits at the foot.
+
+```js name=app.js
+import { chart } from '@master/ui/behaviors/chart.js'
+
+const regions = [
+  { name: 'Tokyo', before: 96, after: 88 },
+  { name: 'Frankfurt', before: 141, after: 98 },
+  { name: 'Virginia', before: 182, after: 121 },
+  // …
+]
+// One row to a region, so a region's two values can never be parted by the sort.
+regions.sort((a, b) => (b.before - b.after) - (a.before - a.after))
+
+chart(document.querySelector('.chart'), {
+  type: 'dumbbell',
+  horizontal: true,
+  labels: regions.map((region) => region.name),
+  series: [
+    { name: 'Before', values: regions.map((region) => region.before) },
+    { name: 'After', values: regions.map((region) => region.after) },
+  ],
+})
+```
+
+The chart below is given the rows as that sort leaves them.
+
+<ComponentPreview name="sorted" height={434} narrowHeight={454} title="Sorted by the gap" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">95th percentile by region, before and after the edge cache</p>
+  </div>
+  <figure class="chart" id="cache"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('cache'), {
+    type: 'dumbbell',
+    horizontal: true,
+    label: '95th percentile latency by region before and after the edge cache, in milliseconds, largest fall first',
+    labels: ['São Paulo', 'Singapore', 'Virginia', 'Frankfurt', 'London', 'Tokyo'],
+    series: [
+      { name: 'Before', values: [240, 198, 182, 141, 128, 96] },
+      { name: 'After', values: [131, 112, 121, 98, 104, 88] }
+    ],
+    format: function (value) { return value + ' ms' }
+  })
+})
+</script>`} />
+
+Nothing on the plot says which way a stem runs but the colors of its two dots, and the size of the gap is not written: the reader takes it from the scale. Name the order in the `label`, as above, and where the gap is the figure, [write it](#change).
+
+## The change written \{#change\}
+
+`change: true` writes each row's change beyond its further end, from the first series to the last, signed and as `format` writes a value: a reader sees which way a stem runs from the sign and not only from the colors of its dots. The readout says it last, and the table has a column of it.
+
+<ComponentPreview name="change" height={434} narrowHeight={454} title="The change written" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">Median by project, before and after the remote cache</p>
+  </div>
+  <figure class="chart" id="build-time"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('build-time'), {
+    type: 'dumbbell',
+    horizontal: true,
+    change: true,
+    min: 0,
+    label: 'Median build time by project before and after the remote cache, in seconds, largest fall first',
+    labels: ['Dashboard', 'Docs', 'API', 'Marketing', 'Status'],
+    series: [
+      { name: 'Before', values: [214, 168, 131, 96, 48] },
+      { name: 'After', values: [92, 71, 88, 61, 41] }
+    ],
+    format: function (value) { return value + ' s' }
+  })
+})
+</script>`} />
+
+The figure is the last series less the first, so give the series in the order the change runs: before, then after. A change that is not a value, points between two shares, is written by a function given as `change`: `change: function (change) { return change + ' pts' }`. With three series or more the change still runs from the first to the last, and the series between are only dots.
+
+## Three values or more \{#three\}
+
+A label holds a dot for every series, and the stem runs from its lowest to its highest. That suits a spread read at a few fixed marks, a median with its 90th and 99th percentiles, where the length of the stem is how far the slow requests trail the typical one. Past four dots a row is hard to read; five figures that sum a spread up are a [box plot](/charts/box).
+
+<ComponentPreview name="three" height={410} narrowHeight={430} title="Three values to a row" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time</h3>
+    <p class="card-description">Median, p90 and p99 by endpoint, in ms</p>
+  </div>
+  <figure class="chart" id="percentiles" style="--chart-height: 12.5rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('percentiles'), {
+    type: 'dumbbell',
+    horizontal: true,
+    min: 0,
+    label: 'Response time by endpoint this week: the median, the 90th and the 99th percentile, in milliseconds',
+    labels: ['/search', '/checkout', '/feed', '/profile', '/login'],
+    series: [
+      { name: 'Median', values: [412, 318, 240, 132, 96] },
+      { name: 'p90', values: [640, 505, 390, 210, 150] },
+      { name: 'p99', values: [1180, 760, 720, 340, 260] }
+    ],
+    format: function (value) { return value + ' ms' }
+  })
+})
+</script>`} />
+
+The scale fits the values, so it starts near the lowest of them. `min: 0`, as here, starts it at zero for values a reader will compare as amounts, twice as slow, and not only as gaps.
+
+## Accessibility \{#accessibility\}
+
+- Each label is a list item that says every series' value in the order of `series`: "Virginia: Before 182 ms, After 121 ms". With [`change`](#change) it says the difference last, "Change -61 ms"; without it the difference is left to the reader.
+- The arrow keys move from row to row, and the row with the focus is outlined on its whole band, not on a dot.
+- The two ends are told apart by the legend, which names each color. The legend's entries hide a series, and a row left with one dot has no stem.
+
+[Working with charts](/guide/charts#accessibility) has what every form shares.
+
 ## Options \{#options\}
 
 | Option | Default | |
@@ -40,6 +164,7 @@ A dumbbell usually runs across, `horizontal: true`, so the names read as a list.
 | `horizontal` | `false` | Bars, ranges, dumbbells and boxes run across |
 | `min`, `max`, `ticks` | fit, `4` | The ends of the scale and about how many steps mark it; `xMin`, `xMax` and `xTicks` for a scatter's scale across |
 | `format`, `tickFormat` | the locale's | How a value and a tick are written; `xFormat` for a scatter's scale across |
+| `change` | `false` | Write each row's change from the first series to the last beyond its further end: `true`, or a function that writes it |
 | `current` | none | The index of the point marked `aria-current` |
 | `legend`, `toggle` | with two series, `true` | Whether a legend is written, and whether its entries are checkboxes |
 
@@ -47,4 +172,6 @@ The readout, the keys, the legend, the colors and the scale are the same in ever
 
 ## Related \{#related\}
 
-<ComponentLinks kind="charts" slugs={['range', 'slope', 'bar']} />
+<ComponentLinks kind="charts" slugs={['range', 'slope', 'bar', 'box', 'bullet']} />
+
+<ComponentLinks slugs={['table']} />

@@ -2,11 +2,10 @@
 title: "リンググラフ"
 description: "複数の値を、それぞれの上限に対する割合で塗りつぶしたリングで示します。"
 ---
-
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
-リンググラフは、3つの目標や、あるプランの複数の割り当て枠など、それぞれに上限がある複数の値を示します。リングは外側から内側へ同心円状に並び、それぞれ上端から `max` に対する割合まで塗りつぶされます。グラフや系列で別の値を指定しない場合、上限は100です。リングのトラックにはそれぞれの色を淡く使い、目標までの残りを示します。
+リンググラフは、3 つの目標や、あるプランの複数の割り当て枠など、それぞれに上限がある複数の値を示します。リングは外側から内側へ同心円状に並び、それぞれ上端から `max` に対する割合まで塗りつぶされます。グラフや系列で別の値を指定しない場合、上限は 100 です。リングのトラックにはそれぞれの色を淡く使い、目標までの残りを示します。
 
 <ComponentPreview name="rings" height={310} narrowHeight={402} title="リンググラフ" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
   <div class="card-header">
@@ -31,25 +30,67 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
-目標の単位が異なる場合は、系列ごとに `max` を設定します。60 分の目標で 30 分運動した場合も、8,000 歩の目標で 4,000 歩歩いた場合も半周になります。例のパーセント表示用関数を外し、元の数値を正しく読み取れるよう各系列の名前に単位を添えてください。固定の `center` を削除し、チャートのラベルも運動時間（分）と歩数に合わせてください。
+目標の単位が異なる場合は、系列ごとに `max` を設定します。60 分の目標で 30 分運動した場合も、8,000 歩の目標で 4,000 歩歩いた場合も半周になります。例のパーセント表示の代わりに、系列ごとに `format` も指定してください。最初の系列に `format: function (value) { return value + ' min' }` を指定すると、凡例には「30 min」、リングの名前には「Exercise: 30 min / 60 min」と表示されます。チャート全体の書式ならパーセントになるところです。表にも同じ形で書き出されます。固定の `center` を削除し、チャートのラベルも運動時間（分）と歩数に合わせてください。
 
-1つの値が上限にどれだけ近いかを単独で示すには、[ゲージ](/components/gauge)を使います。
+## リングごとの全体 \{#max\}
+
+異なるもので数える目標は、全体もそれぞれ異なります。40 件の課題、24 件のレビュー、12 回のデプロイなどです。各系列に `max` を指定すると、各リングはそれぞれの全体に向かって塗りつぶされます。凡例と中央はリングの値を伝え、全体は伝えないため、この例の説明文のように、全体はグラフの周りの文章で伝えてください。スクリーンリーダーには、各リングの名前が両方を伝えます。
+
+<ComponentPreview name="max" height={310} narrowHeight={422} title="リングごとの全体" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Sprint 42</h3>
+    <p class="card-description">Of 40 issues, 24 reviews and 12 deployments</p>
+  </div>
+  <figure class="chart chart-split" id="sprint" style="--chart-size: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('sprint'), {
+    type: 'rings',
+    label: 'Sprint 42: issues closed, reviews done and deployments made, each against its goal',
+    center: { value: '2', label: 'days left' },
+    series: [
+      { name: 'Issues', value: 34, max: 40 },
+      { name: 'Reviews', value: 15, max: 24 },
+      { name: 'Deployments', value: 15, max: 12 }
+    ]
+  })
+})
+</script>`} />
+
+リングは `max` で一周します。それを超えるとリングは閉じたままで、背景色で縁取った点が、2 周目にどこまで進んだかを示します。目標 12 回に対する 15 回のデプロイは、2 周目の 4 分の 1 の位置に来ます。閉じたリングはどれだけ超えても同じに見えるため、そのときは値が読まれるどの場所でも全体に対する形で示されます。凡例と中央では `15 / 12` となり、リングの名前には割合が加わって「Deployments: 15 / 12 (125%)」となります。全体の 2 倍で 2 周目が完了し、それを超える値では点は上端にとどまります。値が 0 の場合、トラックには何も描かれません。
+
+## リングの数 \{#count\}
+
+この形式に収まるのは 2〜3 本のリングです。各リングは前のリングの内側に置かれるため、リングを加えるたびに中央の幅が削られます。3 本なら中央にまだ 2〜3 文字の数値と値表示を置く余地がありますが、4 本目では足りなくなります。4 つ以上の値は[横向きの棒](/charts/bar#across)で示すか、1 行に 1 つずつ[メーター](/components/meter)を置きます。また、リングは外側から内側へ読まれるため、最も重要な値を最初に置いてください。
+
+## リンググラフ、ゲージ、ドーナツグラフ \{#choosing\}
+
+1 つの値が上限にどれだけ近いかを単独で示すには、[ゲージ](/components/gauge)を使います。足し合わせて 1 つの全体になる区分は[ドーナツグラフ](/charts/donut)で示します。リングは足し合わせるものではなく、それぞれが独自の全体を持ちます。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各リングはリスト項目で、「Issues: 34 / 40」のように名前、値、全体を伝えます。矢印キーは外側のリングから内側へ移動し、フォーカスのあるリングはそのトラックに沿って輪郭が描かれます。
+- 値表示は `center` の代わりに中央に表示されます。値と、その下に色の横に並べたリングの名前です。
+- リングのトラックはそのリング自身の色の淡い色なので、残りの部分も同じ目標として読まれます。凡例は各色に名前を付けます。凡例を残すか、リングの周りの文章でリングの名前を示してください。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
 
 ## オプション \{#options\}
 
 | オプション | 既定値 | |
 | --- | --- | --- |
 | `label` | なし | グラフが何をどの単位で示すかを伝える、プロットのアクセシブルな名前 |
-| `series` | `[]` | 各系列に `name` と、`values`、扇形1つまたはリング1本に対応する `value`、散布図の `points` のいずれかを指定。`category`、`type`、リングの `max` は任意 |
-| `max` | `100` | リング1周分が表す値。系列自身の `max` が優先されます |
+| `series` | `[]` | 各系列に `name` と、`values`、扇形 1 つまたはリング 1 本に対応する `value`、散布図の `points` のいずれかを指定。`category`、`type`、リングの `max` は任意 |
+| `max` | `100` | リング 1 周分が表す値。系列自身の `max` が優先されます |
 | `format` | ロケールに従う | 値の表示形式 |
-| `hole`, `center` | `.7`、なし | ドーナツグラフの穴の大きさと、ドーナツグラフやリンググラフの中央に表示する内容 |
-| `legend`, `toggle` | 2系列の場合、`true` | 凡例を表示するか、凡例の各項目をチェックボックスにするか |
+| `hole`, `center` | `.7`、なし | ドーナツグラフの穴の大きさと、ドーナツグラフ、リンググラフ、サンバーストチャートの中央に表示する内容（`value` と `label`）。`value` に関数を指定すると、表示中の値の合計を受け取って数値を返すため、合計が凡例に追従します |
+| `legend`, `toggle` | 2 系列の場合、`true` | 凡例を表示するか、凡例の各項目をチェックボックスにするか |
 
 値表示、キー操作、凡例、色、目盛りはすべてのグラフ形式で共通です。[チャート](/components/chart)に、すべてのオプション、クラス、カスタムプロパティとあわせて記載しています。
 
 ## 関連項目 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['donut', 'pie']} />
+<ComponentLinks kind="charts" slugs={['donut', 'pie', 'bar', 'bullet']} />
 
-<ComponentLinks slugs={['gauge', 'progress']} />
+<ComponentLinks slugs={['gauge', 'progress', 'meter']} />

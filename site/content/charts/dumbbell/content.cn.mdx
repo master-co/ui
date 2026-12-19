@@ -35,21 +35,148 @@ addEventListener('DOMContentLoaded', function () {
 
 哑铃图通常采用横向布局，即 `horizontal: true`，便于逐行阅读名称。传入标签前，先按差值或其中一组数值排序，因为排列顺序也能传达信息。有三个或更多数据系列时，每个标签都为各数据系列绘制一个点，线段从最小值延伸到最大值。
 
+## 按差距排序 \{#sorted\}
+
+如果问题是哪里的变化最大，排序会在读者看任何连线之前就给出答案。把每个对象的两个数值放在同一行中，按差值对行排序，然后再从中写出 `labels` 和两个数据系列。这样连线就会从最长依次缩短到最短，几乎没有变化的那一行位于最下方。
+
+```js name=app.js
+import { chart } from '@master/ui/behaviors/chart.js'
+
+const regions = [
+  { name: 'Tokyo', before: 96, after: 88 },
+  { name: 'Frankfurt', before: 141, after: 98 },
+  { name: 'Virginia', before: 182, after: 121 },
+  // …
+]
+// One row to a region, so a region's two values can never be parted by the sort.
+regions.sort((a, b) => (b.before - b.after) - (a.before - a.after))
+
+chart(document.querySelector('.chart'), {
+  type: 'dumbbell',
+  horizontal: true,
+  labels: regions.map((region) => region.name),
+  series: [
+    { name: 'Before', values: regions.map((region) => region.before) },
+    { name: 'After', values: regions.map((region) => region.after) },
+  ],
+})
+```
+
+下面的图表按这种排序后的顺序传入各行。
+
+<ComponentPreview name="sorted" height={434} narrowHeight={454} title="按差距排序" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">95th percentile by region, before and after the edge cache</p>
+  </div>
+  <figure class="chart" id="cache"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('cache'), {
+    type: 'dumbbell',
+    horizontal: true,
+    label: '95th percentile latency by region before and after the edge cache, in milliseconds, largest fall first',
+    labels: ['São Paulo', 'Singapore', 'Virginia', 'Frankfurt', 'London', 'Tokyo'],
+    series: [
+      { name: 'Before', values: [240, 198, 182, 141, 128, 96] },
+      { name: 'After', values: [131, 112, 121, 98, 104, 88] }
+    ],
+    format: function (value) { return value + ' ms' }
+  })
+})
+</script>`} />
+
+绘图区上除了两端圆点的颜色，没有任何东西说明连线的方向，差距大小也不会写出：读者要从刻度读取。请像上面一样在 `label` 中说明排序方式；如果差距本身就是关键数字，请[把它写出来](#change)。
+
+## 写出变化 \{#change\}
+
+`change: true` 会在每行较远一端之外写出它从第一个数据系列到最后一个数据系列的变化，带正负号，写法与 `format` 书写数值的方式相同：读者可以从正负号看出连线的方向，而不只是靠圆点的颜色。数值提示会在最后说出变化，表格中也有一列变化。
+
+<ComponentPreview name="change" height={434} narrowHeight={454} title="写出变化" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">Median by project, before and after the remote cache</p>
+  </div>
+  <figure class="chart" id="build-time"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('build-time'), {
+    type: 'dumbbell',
+    horizontal: true,
+    change: true,
+    min: 0,
+    label: 'Median build time by project before and after the remote cache, in seconds, largest fall first',
+    labels: ['Dashboard', 'Docs', 'API', 'Marketing', 'Status'],
+    series: [
+      { name: 'Before', values: [214, 168, 131, 96, 48] },
+      { name: 'After', values: [92, 71, 88, 61, 41] }
+    ],
+    format: function (value) { return value + ' s' }
+  })
+})
+</script>`} />
+
+这个数字是最后一个数据系列减去第一个，因此请按变化的方向排列数据系列：先是之前，再是之后。如果变化不能按数值的格式书写，例如两个占比之间相差的是百分点，请为 `change` 传入一个书写它的函数：`change: function (change) { return change + ' pts' }`。有三个或更多数据系列时，变化仍从第一个算到最后一个，中间的数据系列只显示为圆点。
+
+## 三个或更多数值 \{#three\}
+
+每个标签上每个数据系列各有一个圆点，连线从最低值延伸到最高值。这适合在几个固定位置读取的分布，例如中位数及其第 90 和第 99 百分位数，连线的长度就是慢请求落后于典型请求的程度。超过四个圆点时，一行就很难读了；用五个统计量概括分布时，请使用[箱线图](/charts/box)。
+
+<ComponentPreview name="three" height={410} narrowHeight={430} title="每行三个数值" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time</h3>
+    <p class="card-description">Median, p90 and p99 by endpoint, in ms</p>
+  </div>
+  <figure class="chart" id="percentiles" style="--chart-height: 12.5rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('percentiles'), {
+    type: 'dumbbell',
+    horizontal: true,
+    min: 0,
+    label: 'Response time by endpoint this week: the median, the 90th and the 99th percentile, in milliseconds',
+    labels: ['/search', '/checkout', '/feed', '/profile', '/login'],
+    series: [
+      { name: 'Median', values: [412, 318, 240, 132, 96] },
+      { name: 'p90', values: [640, 505, 390, 210, 150] },
+      { name: 'p99', values: [1180, 760, 720, 340, 260] }
+    ],
+    format: function (value) { return value + ' ms' }
+  })
+})
+</script>`} />
+
+刻度会适配数值，因此它从接近最小值的位置开始。像这里一样设置 `min: 0`，可以让刻度从零开始，适用于读者会作为数量来比较的数值，例如慢了一倍，而不只是比较差距。
+
+## 无障碍 \{#accessibility\}
+
+- 每个标签都是一个列表项，会按 `series` 的顺序说出每个数据系列的数值：“Virginia: Before 182 ms, After 121 ms”。使用 [`change`](#change) 时，最后还会说出差值“Change -61 ms”；不使用时，差值要由读者自己算出。
+- 方向键在行之间移动，获得焦点的行会沿整条带状区域绘制轮廓，而不是围绕某个圆点。
+- 两端由图例区分，图例为每种颜色标明名称。图例项可以隐藏一个数据系列，只剩一个圆点的行没有连线。
+
+[使用图表](/guide/charts#accessibility)介绍了所有图表形式共有的无障碍要点。
+
 ## 选项 \{#options\}
 
 | 选项 | 默认值 | |
 | --- | --- | --- |
-| `label` | 无 | 绘图区的无障碍名称，说明图表展示的内容及其单位 |
+| `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
 | `labels` | `[]` | 沿坐标轴、环绕雷达图或位于热力图各列上方的名称 |
-| `series` | `[]` | 每个数据系列包含 `name` 和与图表类型对应的数据字段：`values`、`value`、`points`、`ranges` 或 `children`。还可指定 `category`、`type`、`low` 和 `high`，以及圆环的 `max` |
-| `horizontal` | `false` | 让条形、区间、哑铃和箱体横向排列 |
-| `min`, `max`, `ticks` | 自动适配, `4` | 坐标轴的两端及大致的刻度数。散点图的横轴使用 `xMin`、`xMax` 和 `xTicks` |
-| `format`, `tickFormat` | 由区域设置决定 | 数值和刻度的显示格式。散点图的横轴使用 `xFormat` |
+| `series` | `[]` | 每个数据系列包含 `name` 和对应图表类型所需的数据：`values`、`value`、`points`、`ranges` 或 `children`；还可指定 `category`、`type`、`low` 和 `high`，以及圆环的 `max` |
+| `horizontal` | `false` | 让条形、区间、哑铃和箱体横向绘制 |
+| `min`, `max`, `ticks` | 自动适配，`4` | 刻度范围的两端及大致的刻度数；散点图的横轴使用 `xMin`、`xMax` 和 `xTicks` |
+| `format`, `tickFormat` | 由区域设置决定 | 数值和刻度的显示格式；散点图的横轴使用 `xFormat` |
+| `change` | `false` | 在每行较远一端之外写出从第一个数据系列到最后一个数据系列的变化：设为 `true`，或传入书写变化的函数 |
 | `current` | 无 | 标记了 `aria-current` 的数据点索引 |
-| `legend`, `toggle` | 有两个数据系列时显示图例, `true` | 是否显示图例，以及图例项是否为复选框 |
+| `legend`, `toggle` | 至少有两个数据系列时显示，`true` | 是否显示图例，以及图例项是否为复选框 |
 
-所有图表类型共用相同的读数显示、按键操作、图例、颜色和刻度。有关这些行为以及所有选项、类和自定义属性，请参阅 [图表](/components/chart)。
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
 
 ## 相关内容 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['range', 'slope', 'bar']} />
+<ComponentLinks kind="charts" slugs={['range', 'slope', 'bar', 'box', 'bullet']} />
+
+<ComponentLinks slugs={['table']} />

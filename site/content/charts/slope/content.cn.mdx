@@ -30,7 +30,7 @@ addEventListener('DOMContentLoaded', function () {
     format: function (value) { return value + '%' }
   })
 })
-</script>`} caption="将指针移到一条线上，其他线条会淡化，读数面板会列出该线条的数值。" />
+</script>`} caption="将指针移到一条线上，其他线条会淡化，数值提示会列出该线条的数值。" />
 
 Firefox 的份额从 9% 降至 3%，相差 6 个百分点。以原来的 9% 为基准计算，降幅约为 67%。斜线连接两次观测的份额，这组数据没有中间各年的观测值。
 
@@ -38,18 +38,120 @@ Firefox 的份额从 9% 降至 3%，相差 6 个百分点。以原来的 9% 为�
 
 也可以使用两个以上的标签，此时每条线会依次连接各标签对应的值。标签较多时，[折线图](/charts/line)更易读，因为斜率图的优势在于用一条直线呈现两个时点之间的变化。
 
+## 重点线条 \{#emphasis\}
+
+有七条线时，重点通常只是其中两条：下降最多的那条和上升最多的那条。为这两条各设置一个 `category`，其余设置 `category: 'gray'`。灰色的线仍然保留，让读者可以对照全局来读这两条线，而且每条线仍以自己的数值和名称结尾。
+
+<ComponentPreview name="emphasis" height={428} narrowHeight={448} title="重点线条" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">Median in milliseconds, 2023 and 2025</p>
+  </div>
+  <figure class="chart" id="regions" style="--chart-height: 16rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('regions'), {
+    type: 'slope',
+    label: 'Median latency by region in 2023 and 2025, in milliseconds',
+    labels: ['2023', '2025'],
+    series: [
+      { name: 'Seoul', category: 'gray', values: [41, 43] },
+      { name: 'Tokyo', category: 'gray', values: [50, 49] },
+      { name: 'Singapore', category: 'gray', values: [57, 61] },
+      { name: 'Frankfurt', category: 'gray', values: [65, 67] },
+      { name: 'London', category: 'gray', values: [72, 73] },
+      { name: 'Virginia', category: 'blue', values: [82, 55] },
+      { name: 'São Paulo', category: 'orange', values: [96, 108] }
+    ]
+  })
+})
+</script>`} caption="将指针移到一条灰线上，或用方向键移到那里：它会保持自己的颜色，其他线条则会淡化。" />
+
+灰色表示一条线始终只是参照。如果每条线都是主体，只是其中两条是重点，请保留颜色，并将它们的名称设为 `highlight`，例如 `highlight: ['Virginia', 'São Paulo']`：其他线条会淡化，直到指针指向其中一条，并保持各自的位置和顺序。[突出显示的数据系列](/components/chart#highlight)说明了两者的区别。
+
+端点相距很近时，标签会被稍微推开，不再恰好位于各自的线上；指针悬停时，线条及其数值提示会说明哪条是哪条。数据系列的名称会完整写在绘图区之后，因此较长的名称会挤占线条的宽度。请让名称保持简短，数字也一样：在描述中说明一次单位即可。
+
+## 写出变化 \{#change\}
+
+`change: true` 会在每条线的最后一个值后写出它从第一个值到最后一个值的变化，带正负号，写法与 `format` 书写数值的方式相同：`55 (-27)  Virginia`。如果数值是占比，`format` 也会把它们之间的变化写成占比，即 `-5%`，而实际上是 5 个百分点：请为 `change` 传入一个按百分点书写的函数，末端就会写成 `77% (-5 pts)  Virginia`。数值提示会在最后说出变化。
+
+<ComponentPreview name="change" height={396} title="写出变化" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Cache hits</h3>
+    <p class="card-description">Share of requests, 2024 and 2025</p>
+  </div>
+  <figure class="chart" id="hits"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('hits'), {
+    type: 'slope',
+    change: function (change) { return change + ' pts' },
+    label: 'Share of requests served from the cache by region in 2024 and 2025, in percent',
+    labels: ['2024', '2025'],
+    series: [
+      { name: 'Tokyo', values: [71, 84] },
+      { name: 'Virginia', values: [82, 77] },
+      { name: 'Frankfurt', values: [64, 79] },
+      { name: 'São Paulo', values: [48, 69] }
+    ],
+    format: function (value) { return value + '%' }
+  })
+})
+</script>`} />
+
+São Paulo 增幅最大，为 21 个百分点；Virginia 是唯一下降的区域。标签超过两个时，变化仍从第一个值算到最后一个值，无论线条在中间如何变化。
+
+## 三个时点 \{#three\}
+
+第三个标签会让每条线出现一个转折：之前、期间和之后。数字仍只写在起点和终点，因此中间时点要从转折来读，精确数值则要看数值提示。超过三四个标签时，转折就成了趋势，使用带刻度的[折线图](/charts/line)更易读。
+
+<ComponentPreview name="three" height={396} title="三个时点" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Accounts</h3>
+    <p class="card-description">Share by plan in 2021, 2023 and 2025</p>
+  </div>
+  <figure class="chart" id="plan-share"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('plan-share'), {
+    type: 'slope',
+    label: 'Share of accounts by plan in 2021, 2023 and 2025, in percent',
+    labels: ['2021', '2023', '2025'],
+    series: [
+      { name: 'Free', values: [68, 61, 47] },
+      { name: 'Pro', values: [24, 27, 34] },
+      { name: 'Team', values: [8, 12, 19] }
+    ],
+    format: function (value) { return value + '%' }
+  })
+})
+</script>`} />
+
+## 无障碍 \{#accessibility\}
+
+- 每个数据系列是图表中的一个数据点，因此绘图区是一个由数据系列组成的列表，每个系列都会说出自己在每个标签处的数值：“Firefox: 2019 9%, 2024 3%”。方向键按 `series` 的顺序在线条之间移动。
+- 列表会说出两个数值；使用 [`change`](#change) 时，最后还会说出两者之间的变化：“Virginia: 2024 82%, 2025 77%, Change -5 pts”。如果没有使用它，而变化正是读者应记住的数字，请在图表周围的文字中写明。
+- 每条线都以自己的数值和名称结尾，因此线条永远不会只靠颜色区分，[重点线条](#emphasis)中的灰线也是如此。
+
+[使用图表](/guide/charts#accessibility)介绍了所有图表形式共有的无障碍要点。
+
 ## 选项 \{#options\}
 
 | 选项 | 默认值 | |
 | --- | --- | --- |
 | `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
 | `labels` | `[]` | 沿坐标轴、环绕雷达图或位于热力图各列上方的名称 |
-| `series` | `[]` | 每个数据系列包含 `name` 和对应图表类型所需的数据：`values`、`value`、`points`、`ranges` 或 `children`。可选字段包括 `category`、`type`、`low` 和 `high`，以及圆环的 `max` |
-| `min`, `max` | 自动适应数据 | 两列共用的刻度范围两端 |
-| `format` | 使用区域设置 | 数值的显示格式 |
-| `current` | 无 | 标记有 `aria-current` 的数据点索引 |
+| `series` | `[]` | 每个数据系列包含 `name` 和对应图表类型所需的数据：`values`、`value`、`points`、`ranges` 或 `children`；还可指定 `category`、`type`、`low` 和 `high`，以及圆环的 `max` |
+| `min`, `max` | 自动适配 | 两列共用的刻度范围两端 |
+| `format` | 由区域设置决定 | 数值的显示格式 |
+| `change` | `false` | 在每条线的最后一个值后写出它的变化：设为 `true`，或传入书写变化的函数 |
+| `highlight` | 无 | 一条线的名称或名称列表，用于突出显示这些线：其余线条淡化，但保留各自的颜色和位置 |
+| `current` | 无 | 标记了 `aria-current` 的数据点索引 |
 
-所有图表类型共用读数面板、键盘操作、图例、配色和刻度机制。[图表](/components/chart) 组件文档列出了所有选项、CSS 类和自定义属性。
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
 
 ## 相关内容 \{#related\}
 

@@ -35,19 +35,116 @@ addEventListener('DOMContentLoaded', function () {
 
 提供原始数值后，图表会自动排名，默认数值最大的排第一。对于用时、价格等数值越小越靠前的数据，可设置 `ascending: true`。连接相邻名次的线段在两端保持水平，让名次变化更清晰。排名变化图无法体现数值差距。需要比较差距时，可用原始数值绘制[折线图](/charts/line)。
 
+## 最低值排第一 \{#ascending\}
+
+`ascending: true` 让最低值排第一，适用于越低越好的指标：响应时间、价格、错误率。绘图区旁的名次不会说明排序方向，因此必须由标题或描述说明，例如“fastest first”（最快的排第一）。
+
+<ComponentPreview name="ascending" height={396} title="最低值排第一" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">Regions ranked by median, fastest first</p>
+  </div>
+  <figure class="chart" id="fastest"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('fastest'), {
+    type: 'bump',
+    ascending: true,
+    label: 'Rank of four regions by median latency each month, fastest first',
+    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+    format: function (value) { return value + ' ms' },
+    series: [
+      { name: 'Tokyo', values: [42, 44, 41, 47, 52, 49] },
+      { name: 'Frankfurt', values: [61, 58, 52, 46, 45, 44] },
+      { name: 'Virginia', values: [78, 74, 71, 62, 56, 51] },
+      { name: 'Singapore', values: [55, 57, 59, 58, 60, 62] }
+    ]
+  })
+})
+</script>`} />
+
+## 众多数据系列中的一个 \{#emphasis\}
+
+超过五六条线时，读者无法追踪每一次交叉，通常也不需要：图表关注的是其中一条。为该数据系列单独设置一个 `category`，其余设置 `category: 'gray'`。灰色的线仍以各自的名称结尾，也仍会响应指针，因此全局情况依然可读，但视线会先落在讲述重点的那条线上。
+
+<ComponentPreview name="emphasis" height={428} narrowHeight={448} title="众多数据系列中的一个" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Atlas among six projects</h3>
+    <p class="card-description">Rank by weekly downloads, each quarter</p>
+  </div>
+  <figure class="chart" id="among" style="--chart-height: 16rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('among'), {
+    type: 'bump',
+    label: 'Rank of six projects by weekly downloads each quarter, in thousands',
+    labels: ['Q1 ’24', 'Q2 ’24', 'Q3 ’24', 'Q4 ’24', 'Q1 ’25', 'Q2 ’25'],
+    format: function (value) { return value + 'k' },
+    series: [
+      { name: 'Beacon', category: 'gray', values: [95, 98, 101, 104, 106, 109] },
+      { name: 'Cairn', category: 'gray', values: [70, 74, 72, 79, 83, 86] },
+      { name: 'Delta', category: 'gray', values: [52, 50, 55, 53, 51, 58] },
+      { name: 'Ember', category: 'gray', values: [30, 36, 39, 45, 64, 71] },
+      { name: 'Atlas', category: 'blue', values: [18, 26, 41, 60, 88, 120] },
+      { name: 'Fathom', category: 'gray', values: [12, 15, 21, 24, 27, 33] }
+    ]
+  })
+})
+</script>`} caption="将指针移到一条灰线上即可读取：它会保持自己的颜色，其他线条（包括 Atlas）都会淡化。" />
+
+## 中途加入或提前退出的数据系列 \{#late\}
+
+值为 `null` 时，该数据系列不参与该标签处的排名：它的线从第一个有值的标签开始，到最后一个有值的标签结束。提前结束的线会在结束处标出名称，因此每个数据系列都有名称。名次只统计在该标签处有值的数据系列，因此缺少一个系列时，最后一个名次保持空缺。
+
+<ComponentPreview name="late" height={396} title="中途加入，提前退出" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Plans</h3>
+    <p class="card-description">Rank by revenue, each quarter</p>
+  </div>
+  <figure class="chart" id="plans-rank"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('plans-rank'), {
+    type: 'bump',
+    label: 'Rank of four plans by revenue each quarter, in thousands of dollars',
+    labels: ['Q1 ’24', 'Q2 ’24', 'Q3 ’24', 'Q4 ’24', 'Q1 ’25', 'Q2 ’25'],
+    format: function (value) { return '$' + value + 'k' },
+    series: [
+      { name: 'Pro', values: [210, 230, 250, 262, 270, 281] },
+      { name: 'Team', values: [120, 160, 240, 300, 340, 390] },
+      { name: 'Starter', values: [150, 140, 110, 80, null, null] },
+      { name: 'Enterprise', values: [null, null, 90, 180, 290, 420] }
+    ]
+  })
+})
+</script>`} />
+
+## 无障碍 \{#accessibility\}
+
+- 每个数据系列是图表中的一个数据点，因此绘图区是一个由数据系列组成的列表，每个系列都会说出自己在每个标签处的名次：“Atlas: Q1 ’24 3, Q2 ’24 4, Q3 ’24 1”。方向键按 `series` 的顺序在数据系列之间移动，而不是沿着标签移动。
+- 名次背后的数值只出现在数值提示中。如果读者需要这些数值，请在图表旁放一个[表格](/components/table)，或绘制[折线图](/charts/line)。
+- 每条线都以自己的名称结尾，因此线条永远不会只靠颜色区分。[众多数据系列中的一个](#emphasis)中的灰线也是如此。
+
+[使用图表](/guide/charts#accessibility)介绍了所有图表形式共有的无障碍要点。
+
 ## 选项 \{#options\}
 
 | 选项 | 默认值 | |
 | --- | --- | --- |
-| `label` | 无 | 绘图区的无障碍名称，说明图表展示的内容及其单位 |
-| `labels` | `[]` | 沿坐标轴、雷达图四周或热力图各列上方显示的名称 |
-| `series` | `[]` | 每个数据系列包含 `name` 和图表类型所需的数据，可为 `values`、`value`、`points`、`ranges` 或 `children`，还可指定 `category`、`type`、`low` 和 `high`，以及环形图的 `max` |
+| `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
+| `labels` | `[]` | 沿坐标轴、环绕雷达图或位于热力图各列上方的名称 |
+| `series` | `[]` | 每个数据系列包含 `name` 和对应图表类型所需的数据：`values`、`value`、`points`、`ranges` 或 `children`；还可指定 `category`、`type`、`low` 和 `high`，以及圆环的 `max` |
 | `ascending` | `false` | 在排名变化图中将数值最小的排在第一位 |
-| `format` | 随区域设置 | 数值的显示格式 |
+| `format` | 由区域设置决定 | 数值的显示格式 |
 | `current` | 无 | 标记了 `aria-current` 的数据点索引 |
 
-各种图表共用同样的数值提示、键盘操作、图例、颜色和刻度机制。[图表](/components/chart) 文档列出了所有选项、类和自定义属性。
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
 
 ## 相关内容 \{#related\}
 
 <ComponentLinks kind="charts" slugs={['slope', 'line']} />
+
+<ComponentLinks slugs={['table']} />

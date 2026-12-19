@@ -1,12 +1,12 @@
 ---
 title: "圓環圖"
-description: "用環繞中央數值的扇形區塊呈現整體的組成。"
+description: "用環繞中央數值的扇形呈現整體的組成。"
 ---
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
-圓餅圖和圓環圖都用來呈現整體的組成。每個扇形區塊的大小反映其占總和的比例，相鄰區塊等距分隔，邊角採圓角。將整體分成最多五個部分，其餘歸入「其他」，因為第六個細小區塊難以辨讀。
+圓餅圖和圓環圖都用來呈現整體的組成。每個扇形的大小反映其占總和的比例，相鄰扇形等距分隔，邊角採圓角。將整體分成最多五個部分，其餘歸入「其他」，因為第六個細小扇形難以辨讀。
 
 <ComponentPreview name="donut" height={310} narrowHeight={428} title="圓環圖" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
   <div class="card-header">
@@ -20,7 +20,7 @@ addEventListener('DOMContentLoaded', function () {
   MasterUI.chart(document.getElementById('storage'), {
     type: 'donut',
     label: 'Storage used by kind, in gigabytes',
-    center: { value: '248 GB', label: 'Used' },
+    center: { value: function (total) { return total + ' GB' }, label: 'Used' },
     format: function (value) { return value + ' GB' },
     series: [
       { name: 'Photos', value: 112 },
@@ -32,30 +32,72 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
-照片占四個扇區合計 248 GB 中的 112 GB，約為已用空間的 45%。若要看 500 GB 硬碟用了多少，請改傳兩個扇區：已用 248 GB、可用 252 GB。此時已用空間占整圈的 49.6%。
+照片占四個扇形合計 248 GB 中的 112 GB，約為已用空間的 45%。若要看 500 GB 硬碟用了多少，請改傳兩個扇形：已用 248 GB、可用 252 GB。此時已用空間占整圈的 49.6%。
 
-圓環圖中央保留一個位置，用來顯示總計或重點項目的數值，由 `center` 指定。指標移到某個扇形區塊上時，中央會改為顯示該區塊的數值與名稱，讓圓環保持完整可見。在圖表上加上 `chart-split` CSS 類別，圖例就會在繪圖區旁排成一欄，各項目末端顯示對應區塊的占比。空間不足時，圖例會移到繪圖區下方。
+圓環圖中央保留一個位置，用來顯示總計或重點項目的數值，由 `center` 指定。這裡的 `value` 是一個函式：呼叫時會傳入目前顯示的扇形總和，因此這個數字就是圓環所畫內容的總計，從圖例隱藏某個扇形時，中央的數字也會將它扣除。指標移到某個扇形上時，中央會改為顯示該扇形的數值與名稱，讓圓環保持完整可見。在圖表上加上 `chart-split` CSS 類別，圖例就會在繪圖區旁排成一欄，各項目末端顯示對應扇形的占比。空間不足時，圖例會移到繪圖區下方。
 
 `pie` 採用相同的呈現方式，中央沒有挖空。`--chart-size` 設定兩種圖表的寬度，預設為 12rem。`hole` 設定圓環圖內半徑占外半徑的比例，預設為 .7。
 
+## 位於下方的圖例 \{#legend-under\}
+
+沒有 `chart-split` 時，圖例是圓環下方的一列，每個名稱後面接著它的占比，卡片較窄時會換行。適用於窄到無法在圓環旁放一欄的區塊，或名稱短到可以讀成一行的情況。
+
+以字串指定的數字是頁面自己的文字，不會跟著圖例變化：例如這裡的帳戶數、一個日期，或唯一重要的那個部分。如果數字是各扇形的總計，請改將 `center.value` 設為接收總計的函式，例如 `(total) => total + ' GB'`，否則從圖例隱藏某個扇形後，中央說的會比圓環呈現的還多。
+
+<ComponentPreview name="legend-under" height={374} title="位於下方的圖例" bodyClass="p-lg" behaviors html={`<div class="card max-w(300) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Accounts</h3>
+    <p class="card-description">By plan, today</p>
+  </div>
+  <figure class="chart" id="accounts" style="--chart-size: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('accounts'), {
+    type: 'donut',
+    toggle: false,
+    label: 'Accounts by plan',
+    center: { value: '1,226', label: 'Accounts' },
+    series: [
+      { name: 'Free', value: 580 },
+      { name: 'Pro', value: 420 },
+      { name: 'Team', value: 190 },
+      { name: 'Enterprise', value: 36 }
+    ]
+  })
+})
+</script>`} />
+
 ## 圓餅圖或圓環圖 \{#pie-or-donut\}
 
-[圓環圖](/charts/donut)的中央保留給一個數值，圓餅圖則用整個圓來呈現各個扇形區塊。若要用一條長條呈現各部分的占比，可使用[組成明細](/components/breakdown)。
+[圓環圖](/charts/donut)的中央保留給一個數值，圓餅圖則用整個圓來呈現各個扇形。若要用一條長條呈現各部分的占比，可使用[占比分布](/components/breakdown)。
+
+只有在重點是各個部分時，才值得用圓環呈現。單獨一個數字、旁邊沒有其他內容時，適合[統計數值](/components/stat)；一個讀值對照它的上限，例如 500 GB 中的 248 GB，則適合[儀表](/components/gauge)或[量表](/components/meter)。大小相近的部分，例如 22% 和 19%，要沿著基準線比較才分辨得出來，繞著圓環則很難：請改用[長條圖](/charts/bar)。超過五個部分請用[樹狀矩形圖](/charts/treemap)，必須精確讀到 1% 的占比則用[華夫格圖](/charts/waffle)。
+
+## 無障礙 \{#accessibility\}
+
+- 每個扇形都是一個清單項目，說出它的名稱、數值和占比，例如「Photos: 112 GB (45.2%)」。占比依實際繪製的扇形計算，因此會跟著圖例變化。
+- 方向鍵從頂端開始沿圓環移動，取得焦點的扇形會沿著自己的邊緣畫出外框。取得焦點期間，它的數值和名稱會取代 `center` 占據中央，因此數值提示絕不會遮住任何扇形。
+- `center` 是繪圖區之後的文字，在各扇形讀完後才讀出。請在圖表周圍的文字中說出同一個數字，就像上方卡片的說明文字一樣，讓它不只出現在圓環中。
+- 圖例會在每個扇形的色彩和占比旁標出名稱，因此沒有任何扇形只靠色彩辨識。
+
+[使用圖表](/guide/charts#accessibility)說明所有圖表形式共通的事項。
 
 ## 選項 \{#options\}
 
 | 選項 | 預設值 | |
 | --- | --- | --- |
 | `label` | 無 | 說明圖表呈現的內容和單位，作為繪圖區的無障礙名稱 |
-| `series` | `[]` | 每個資料序列都有 `name`，並依圖表形式提供 `values`、扇形區塊或圓環的 `value`，或散佈圖的 `points`。可另設 `category`、`type`，以及圓環的 `max` |
+| `series` | `[]` | 每個資料序列都有 `name`，並依圖表形式提供 `values`、扇形或圓環的 `value`，或散佈圖的 `points`。可另設 `category`、`type`，以及圓環的 `max` |
 | `format` | 依語系 | 數值的顯示格式 |
-| `hole`, `center` | `.7`, 無 | 圓環圖的挖空比例，以及圓環圖或多環圖中央顯示的內容 |
+| `highlight` | 無 | 一個扇形的名稱或名稱清單，讓它們[凸顯在前方](/components/chart#highlight)：其他扇形退到後方，但保留各自的色彩 |
+| `hole`, `center` | `.7`、無 | 圓環圖中央的孔洞，以及圓環圖、多環圖或旭日圖中央顯示的內容：一個 `value` 和一個 `label`。`value` 為函式時，會接收目前顯示的數值總和並傳回要顯示的數字，讓總數跟著圖例變化 |
 | `legend`, `toggle` | 有兩個資料序列時顯示, `true` | 是否顯示圖例，以及圖例項目是否以核取方塊呈現 |
 
 所有圖表形式共用數值顯示、鍵盤操作、圖例、配色與刻度設定。完整的選項、CSS 類別和自訂屬性請參閱 [圖表](/components/chart)。
 
 ## 相關內容 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['pie', 'rings']} />
+<ComponentLinks kind="charts" slugs={['pie', 'rings', 'bar', 'treemap', 'waffle']} />
 
-<ComponentLinks slugs={['breakdown', 'gauge']} />
+<ComponentLinks slugs={['breakdown', 'gauge', 'meter', 'stat']} />

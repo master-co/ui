@@ -8,7 +8,7 @@ import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
 마리메코 차트는 두 가지 비율을 한 번에 보여 줍니다. 각 레이블은 전체 합계에서 차지하는 비율만큼 너비를 갖는 열로 표시하고, 각 계열은 해당 열에서 차지하는 비율만큼 높이를 갖는 구획으로 표시합니다. 너비가 같은 누적 막대 차트에서는 보기 어려운 그룹별 규모와 내부 구성을 한눈에 파악할 수 있습니다.
 
-<ComponentPreview name="marimekko" height={434} title="마리메코 차트" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+<ComponentPreview name="marimekko" height={434} narrowHeight={480} title="마리메코 차트" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
   <div class="card-header">
     <h3 class="card-title">Revenue</h3>
     <p class="card-description">By region and product, in millions of dollars</p>
@@ -32,7 +32,68 @@ addEventListener('DOMContentLoaded', function () {
 
 유럽의 매출 5억 2천만 중 소프트웨어 매출은 2억 2천만이므로 해당 블록은 열 높이의 약 42%를 차지합니다. 미주 지역의 소프트웨어 매출은 2억 8천만으로 더 크지만 전체 매출도 7억 6천만으로 커서 블록은 더 낮습니다. 매출액은 면적으로, 지역 내 구성비는 높이로 비교합니다.
 
-세로축은 각 열을 기준으로 0%부터 100%까지의 비율을 표시합니다. 열 너비를 읽는 별도 척도가 없으므로 값 표시의 제목에 각 열의 합계와 전체에서 차지하는 비율을 표시합니다. 면적은 길이보다 비교하기 어려우므로 전체적인 구성을 볼 때는 마리메코 차트를, 그룹 간 특정 항목을 비교할 때는 [누적 막대 차트](/charts/bar#stacked)를 사용합니다.
+세로축은 각 열을 기준으로 0%부터 100%까지의 비율을 표시합니다. 열 너비를 읽는 눈금은 따로 없으므로 값 표시의 제목에 각 열의 합계와 전체에서 차지하는 비율을 표시합니다. 면적은 길이보다 비교하기 어려우므로 전체적인 구성을 볼 때는 마리메코 차트를, 그룹 간 특정 항목을 비교할 때는 [누적 막대 차트](/charts/bar#stacked)를 사용합니다.
+
+## 그룹에 걸친 하나의 비율 \{#two-parts\}
+
+가장 단순한 마리메코 차트는 부분이 두 개입니다. 크기가 다른 그룹들에 걸쳐, 무언가를 한 비율과 하지 않은 비율입니다. 비율만으로는 크기가 가려지고 개수만으로는 비율이 가려지지만, 여기서는 블록의 높이가 비율이고 면적이 개수입니다. 차트가 다루는 부분에는 `category`를, 나머지에는 `category: 'gray'`를 지정하고, 가장 큰 그룹을 처음에 두어 너비가 계단처럼 줄어들게 하세요.
+
+<ComponentPreview name="two-parts" height={402} narrowHeight={422} title="그룹에 걸친 하나의 비율" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Seats</h3>
+    <p class="card-description">Used in the last 30 days or idle, by plan</p>
+  </div>
+  <figure class="chart" id="seats-used" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('seats-used'), {
+    type: 'marimekko',
+    label: 'Seats by plan, used in the last 30 days or idle',
+    labels: ['Team', 'Pro', 'Free'],
+    series: [
+      { name: 'Used', category: 'blue', values: [2240, 1260, 510] },
+      { name: 'Idle', category: 'gray', values: [460, 540, 990] }
+    ]
+  })
+})
+</script>`} caption="열에 포인터를 올려 보세요. 제목은 요금제의 좌석 수와 전체 좌석 대비 비율을, 각 행은 부분과 그 열 대비 비율을 알립니다." />
+
+Free는 가장 좁은 열이고 3분의 2가 유휴 좌석인데, 그 유휴 블록은 여전히 셋 중 가장 큽니다. 540석, 460석에 비해 990석입니다. 마리메코 차트는 바로 이런 해석을 위한 것이며, 면적으로 읽히므로 결정이 내려지는 곳에는 개수를 쓰세요.
+
+## 좁은 열과 긴 이름 \{#narrow-columns\}
+
+열은 그룹만큼 넓으므로, 작은 그룹은 가느다란 조각이 되고 이름이 열보다 넓을 수 있습니다. 플롯이 모든 이름을 담기에 너무 좁으면 가장 좁은 열의 이름부터 자리를 내주며, 값 표시와 데이터 점의 이름은 여전히 그 이름을 알립니다. 그룹은 큰 것부터 정렬해 가느다란 조각이 한쪽 끝에 모이게 하고, 가장 작은 그룹들은 담은 내용을 알 수 있는 이름을 붙인 열 하나로 합치세요. 부분의 긴 이름은 문제가 되지 않습니다. 범례가 줄바꿈되기 때문입니다.
+
+<ComponentPreview name="narrow-columns" height={402} mediumHeight={422} narrowHeight={448} title="좁은 열과 긴 이름" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Support</h3>
+    <p class="card-description">Tickets this quarter by channel and by how soon the first answer came</p>
+  </div>
+  <figure class="chart" id="tickets-mix" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('tickets-mix'), {
+    type: 'marimekko',
+    label: 'Support tickets this quarter by channel and by how soon the first answer came',
+    labels: ['Email', 'In-app chat', 'Community', 'Phone'],
+    series: [
+      { name: 'Within an hour', values: [410, 690, 110, 270] },
+      { name: 'The same day', values: [760, 190, 170, 40] },
+      { name: 'Later', values: [310, 40, 200, 10] }
+    ]
+  })
+})
+</script>`} />
+
+## 접근성 \{#accessibility\}
+
+- 각 열은 “Free: Used 510 (34%), Idle 990 (66%)”처럼 이름과 모든 부분의 값, 그 열 대비 비율을 알리는 목록 항목입니다. 방향키는 열에서 열로 이동하며, 포커스를 받은 열에는 윤곽선이 그려집니다.
+- 열 자체의 합계와 전체 대비 비율은 값 표시의 제목에만 있고 목록에는 없습니다. 너비를 볼 수 없는 사용자에게 그룹의 크기가 중요하다면, 차트 주변의 문구나 [표](/components/table)에 넣으세요.
+- 부분은 각 색의 이름을 알리는 범례로 구별합니다. 범례 항목으로 부분을 숨길 수 있으며, 그러면 열은 남은 것을 기준으로 너비를 나눕니다.
+
+모든 형태에 공통인 내용은 [차트 활용](/guide/charts#accessibility)에 있습니다.
 
 ## 옵션 \{#options\}
 
@@ -45,10 +106,10 @@ addEventListener('DOMContentLoaded', function () {
 | `current` | 없음 | `aria-current`로 표시할 점의 인덱스 |
 | `legend`, `toggle` | 계열이 두 개일 때 표시, `true` | 범례를 표시할지, 범례 항목을 체크박스로 표시할지 지정합니다. |
 
-값 표시, 키보드 조작, 범례, 색상, 척도는 모든 차트 유형에 공통으로 적용됩니다. [차트](/components/chart)에서 공통 동작과 모든 옵션, 클래스, 사용자 지정 속성을 확인할 수 있습니다.
+값 표시, 키보드 조작, 범례, 색상, 눈금은 모든 차트 유형에 공통으로 적용됩니다. [차트](/components/chart)에서 공통 동작과 모든 옵션, 클래스, 사용자 지정 속성을 확인할 수 있습니다.
 
 ## 관련 항목 \{#related\}
 
 <ComponentLinks kind="charts" slugs={['bar', 'treemap', 'waffle']} />
 
-<ComponentLinks slugs={['breakdown']} />
+<ComponentLinks slugs={['breakdown', 'table']} />

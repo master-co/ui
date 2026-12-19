@@ -2,7 +2,6 @@
 title: "ヒストグラム"
 description: "測定値の分布を示します。区切りのよい数値で階級を分け、度数を棒の高さで表します。"
 ---
-
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
@@ -17,20 +16,171 @@ import ComponentLinks from '~/site/components/ComponentLinks.astro'
 </div>
 <script>
 addEventListener('DOMContentLoaded', function () {
-  var readings = Array.from({ length: 240 }, function (_, index) { return Math.round(180 + 60 * Math.sin(index * 1.7) + 40 * Math.cos(index * 0.37) + (index % 23) * 3 + (index % 5 === 0 ? 90 : 0)) })
   MasterUI.chart(document.getElementById('spread'), {
     type: 'histogram',
     label: 'Response time of 240 requests, in milliseconds',
-    series: [{ name: 'Requests', values: readings }]
+    series: [{ name: 'Requests', values: Array.from({ length: 240 }, function (_, index) { return Math.round(180 + 60 * Math.sin(index * 1.7) + 40 * Math.cos(index * 0.37) + (index % 23) * 3 + (index % 5 === 0 ? 90 : 0)) }) }]
   })
 })
 </script>`} />
 
 分け方を確かめるには、`xMin: 0`、`xMax: 100`、`bins: 2` として 0、49、50、100 を渡します。どちらの棒も 2 件です。境界の 50 は 2 番目の階級に入り、上限の 100 もこの最後の階級に含まれます。
 
-系列の `values` には集計前の測定値を渡します。各階級の度数はグラフが数えます。`bins` には階級数の目安を指定します。省略すると、測定値の個数に応じて5から20の範囲で決まります。境界には区切りのよい数値を使うため、階級は「200から250」のように読み取れます。境界と等しい測定値は、その境界を下端とする階級に入ります。
+系列の `values` には集計前の測定値を渡します。各階級の度数はグラフが数えます。`bins` には階級数の目安を指定します。省略すると、測定値の個数に応じて 5 から 20 の範囲で決まります。境界には区切りのよい数値を使うため、階級は「200 から 250」のように読み取れます。境界と等しい測定値は、その境界を下端とする階級に入ります。
+
+どの測定値も除外されず、どの階級も短く描かれることはありません。どの階級も 1 段階分の幅を持つため、`xMin` と `xMax` は、それらの値を含む段階までスケールを広げます。5 刻みの階級で 14 で終わるよう指定すると、スケールは 15 まで伸びます。また、スケールは端を超える測定値を含めるためにどちらの端にも伸び、`max` を超える度数を含めるためにも伸びます。長い裾を除外するには、自分で測定値を絞り込み、除いた件数をグラフの周りの文章で伝えてください。
+
+## 階級の数 \{#bins\}
+
+階級の数によって利用者に見える形が決まるため、決める前に複数の数を試してください。少なすぎると、測定値の 2 つの集団が 1 つの斜面に溶け合い、多すぎると、形が偶然にすぎないギザギザに崩れます。どちらも同じ 240 回のビルドです。3 つの階級では裾を引く 1 つの集団に見え、15 の階級では、キャッシュを使えたビルドと使えなかったビルドの 2 つの集団に見えます。
+
+<ComponentPreview name="bins" height={364} mediumHeight={604} narrowHeight={604} title="3 つの階級と 15 の階級" bodyClass="p-lg" behaviors html={`<div class="card max-w(640) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">The same 240 builds, in minutes</p>
+  </div>
+  <div class="grid gap-lg grid-cols(2)@2xs">
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-coarse-title">
+      <h4 class="heading heading-xs" id="builds-coarse-title">Three bins of five minutes</h4>
+      <figure class="chart" id="builds-coarse" style="--chart-height: 10rem"></figure>
+    </section>
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-fine-title">
+      <h4 class="heading heading-xs" id="builds-fine-title">Fifteen bins of one minute</h4>
+      <figure class="chart" id="builds-fine" style="--chart-height: 10rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-coarse'), {
+    type: 'histogram',
+    bins: 3,
+    xMin: 0,
+    xMax: 15,
+    label: 'Build time of 240 builds, in minutes, in about 3 bins',
+    series: [{ name: 'Builds', values: Array.from({ length: 240 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((index % 3 === 0 ? 9.4 + 3.4 * bell : 3.4 + 2.6 * bell) * 10) / 10
+    }) }]
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-fine'), {
+    type: 'histogram',
+    bins: 15,
+    xMin: 0,
+    xMax: 15,
+    label: 'Build time of 240 builds, in minutes, in about 15 bins',
+    series: [{ name: 'Builds', values: Array.from({ length: 240 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((index % 3 === 0 ? 9.4 + 3.4 * bell : 3.4 + 2.6 * bell) * 10) / 10
+    }) }]
+  })
+})
+</script>`} />
+
+`bins` は目安で、境界は区切りのよい数値のままです。0 から 15 の間に 15 個の階級を指定すると、グラフは 1 分ずつの 15 個の階級を描きます。20 個を指定しても、0.75 分の階級は区切りのよい段階ではないため、同じ 15 個を描きます。各境界は、余裕がある場合にプロットの下に表示されます。カードが狭くなると、境界は[プロットの下の名前](/components/chart#names)と同じように、最も細かい段階のものからまとめて間引かれます。1 分ずつの 15 個の階級なら、目盛りは 1 分ごと、次に 2 分ごと、そして 0 と 10 だけになるため、数値が詰まることはなく、残った目盛りも区切りのよい数値のスケールになります。
+
+## 1 つのスケール上の 2 つの分布 \{#same-scale\}
+
+変更の前と後のように 2 組の測定値を比べるには、ヒストグラムを上下に並べ、両方を同じスケールに固定します。同じ `xMin` と `xMax`、同じ `bins`、度数には同じ `max` を指定します。そうすれば、スケールに沿ったずれを目で読み取れます。自動調整に任せると、各グラフが自身の測定値をプロット全体に引き伸ばし、2 つは似たように見えてしまいます。
+
+<ComponentPreview name="same-scale" height={540} narrowHeight={560} title="変更の前と後を 1 つのスケールで" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">180 builds before the remote cache and 180 after, in minutes</p>
+  </div>
+  <div class="flex flex-col gap-lg">
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-before-title">
+      <h4 class="heading heading-xs" id="builds-before-title">Before: a median of 10.8 minutes</h4>
+      <figure class="chart" id="builds-before" style="--chart-height: 8rem"></figure>
+    </section>
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-after-title">
+      <h4 class="heading heading-xs" id="builds-after-title">After: a median of 5.7 minutes</h4>
+      <figure class="chart" id="builds-after" style="--chart-height: 8rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-before'), {
+    type: 'histogram',
+    bins: 10,
+    xMin: 0,
+    xMax: 20,
+    max: 100,
+    ticks: 2,
+    label: 'Build time of 180 builds before the remote cache, in minutes',
+    series: [{ name: 'Builds', values: Array.from({ length: 180 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((10.5 + 5 * bell + (index % 9 === 0 ? 2.5 : 0)) * 10) / 10
+    }) }]
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-after'), {
+    type: 'histogram',
+    bins: 10,
+    xMin: 0,
+    xMax: 20,
+    max: 100,
+    ticks: 2,
+    label: 'Build time of 180 builds after the remote cache, in minutes',
+    series: [{ name: 'Builds', values: Array.from({ length: 180 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((5.5 + 3.2 * bell + (index % 9 === 0 ? 1.5 : 0)) * 10) / 10
+    }) }]
+  })
+})
+</script>`} />
+
+両端は両方の組の測定値から決め、どちらのスケールもそれを超えて伸びずに済むようにします。`max` は、両方の組で最も高い階級よりも大きい値に固定します。一方の測定値を含めるために伸びたスケールは、もう一方と合わなくなるからです。
+
+## 中央値や上限 \{#median\}
+
+中央値、目標、上限など、分布を比べる基準となる数値は、測定値の中のその位置に `at` を指定した[参照線](/components/chart#references)にします。プロットを縦に貫く破線で、横に名前が付きます。数値は測定値から自分で求めてラベルに書いてください。グラフは渡されたものを描くだけです。スケールはすべての測定値を超える参照線も含むように伸び、参照線を含む階級はそのことを「4–5 (Median 4.1): 38」のように伝えます。
+
+<ComponentPreview name="median" height={412} title="中央値" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">240 builds, in minutes</p>
+  </div>
+  <figure class="chart" id="builds-median"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-median'), {
+    type: 'histogram',
+    bins: 15,
+    xMin: 0,
+    xMax: 15,
+    label: 'Build time of 240 builds, in minutes, with a median of 4.1',
+    series: [{ name: 'Builds', values: Array.from({ length: 240 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((index % 3 === 0 ? 9.4 + 3.4 * bell : 3.4 + 2.6 * bell) * 10) / 10
+    }) }],
+    references: [{ at: 4.1, label: 'Median 4.1' }]
+  })
+})
+</script>`} caption="2 つの山と、その間の 1 本の中央値。ビルドの半分はこの線より速く終わります。" />
+
+## ヒストグラム、棒グラフ、箱ひげ図 \{#choosing\}
 
 ヒストグラムでは、一つの指標の値域を区切り、階級順に棒を並べます。項目ごとの量を比較するには [棒グラフ](/charts/bar) を使い、分布を五つの代表値で要約するには [箱ひげ図](/charts/box) を使います。
+
+地域ごとや週ごとの分布のように、複数のグループを並べる場合は[箱ひげ図](/charts/box)を使います。ヒストグラムが 2 つを超えると、形を見比べるのが難しくなります。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各階級はスケールに沿った順に並ぶリスト項目で、「4–5: 38」のように 2 つの境界と度数を伝えます。矢印キーで階級から階級へ移動し、フォーカスのある階級には輪郭が描かれます。
+- リストが伝えるのは度数で、それが全体として何を表すかではありません。測定値の大部分がどこにあり、裾がどこまで伸びるかといった形と、中央値や上限を超える割合など、利用者に持ち帰ってほしい数値は、グラフの周りの文章で伝えてください。
+- 階級はインク色で互いに接し、背景色の細い線で区切られるため、ヒストグラムには色で区別するものがありません。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
 
 ## オプション \{#options\}
 
@@ -41,10 +191,11 @@ addEventListener('DOMContentLoaded', function () {
 | `bins` | 測定値の個数に応じて決定 | ヒストグラムで測定値を振り分ける階級数の目安 |
 | `min`, `max`, `ticks` | データに合わせて自動調整, `4` | スケールの両端と目盛り区間数の目安。散布図の横軸には `xMin`、`xMax`、`xTicks` を使用 |
 | `format`, `tickFormat` | ロケールに準拠 | 値と目盛りの表示形式。散布図の横軸には `xFormat` を使用 |
+| `references` | `[]` | [プロット上に示す値や時点](/components/chart#references)。それぞれ `label` と、スケール上の `value`、ラベルの位置を示す `at`、または `from` から `to` までの帯のいずれかを持ちます。`tone` は任意です |
 | `current` | なし | `aria-current` を付けるデータ点のインデックス |
 
-値の表示、キー操作、凡例、色、スケールは、すべての形式で共通です。すべてのオプション、クラス、カスタムプロパティは [チャート](/components/chart) に記載しています。
+値表示、キー操作、凡例、色、スケールは、すべての形式で共通です。すべてのオプション、クラス、カスタムプロパティは [チャート](/components/chart) に記載しています。
 
 ## 関連項目 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['box', 'bar', 'heatmap']} />
+<ComponentLinks kind="charts" slugs={['box', 'bar', 'heatmap', 'pareto']} />

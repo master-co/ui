@@ -2,7 +2,6 @@
 title: "ファネルチャート"
 description: "一連の流れを、次の段階に進むにつれて幅が狭くなる形で示します。"
 ---
-
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
@@ -30,9 +29,102 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
-12,480 件の訪問のうち決済に至ったのは 642 件なので、Paid に表示される割合は約 5% です。利用開始後の有料化率を求める場合は、同じ 642 を利用開始済みの 2,380 で割ります。この集団の約 27% が決済に至っています。
+12,480 件の訪問のうち決済に至ったのは 642 件なので、Paid に表示される割合は約 5% です。利用開始後の有料化率は、同じ 642 を利用開始済みの 2,380 で割ったもので、この集団の約 27% が決済に至っています。割合を報告する前に分母を決めてください。グラフがどちらの割合を表示するかは `share` で指定します。
 
 段階を流れに沿って並べ、各段階に一つの `value` を指定します。最初の段階が最も濃く、後の段階ほど一段ずつ淡くなるため、幅と色の濃淡の両方で流れを読み取れます。ファネルチャートは、各段階が最初の段階の部分集合となる一連の流れに使います。地域別売上のように独立した項目の量を比較するには、[棒グラフ](/charts/bar)を使います。
+
+## 流れが途切れる段階 \{#drop\}
+
+ほとんどのファネルには流れが失われる段階が 1 つあり、グラフはそれを見つけるために描きます。その手前の段階は長い斜面で終わり、それ以降の段階はすべて細くなります。既定では、各段階の後の数値は最初の段階に対する割合なので、流れ全体がどこまで進んだかを示し、1 つの段階でどれだけ残ったかは示しません。`share: 'previous'` を指定すると、代わりに各段階自身の割合、つまり直前の段階に対するその段階の割合を表示します。流れが途切れる段階は、数値が最も小さい段階です。
+
+<ComponentPreview name="drop" height={374} narrowHeight={394} title="流れが途切れる段階" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Onboarding</h3>
+    <p class="card-description">Two of three who sign up never connect a repository</p>
+  </div>
+  <figure class="chart" id="onboarding"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('onboarding'), {
+    type: 'funnel',
+    share: 'previous',
+    label: 'Onboarding in the last 30 days: invited teammates who reached each step, and the share of the step before',
+    series: [
+      { name: 'Invited', value: 2400 },
+      { name: 'Opened', value: 1980 },
+      { name: 'Signed up', value: 1720 },
+      { name: 'Connected', value: 540 },
+      { name: 'Deployed', value: 480 }
+    ]
+  })
+})
+</script>`} />
+
+Connected では登録した人の 31% しか残らず、ほかの段階ではどれも 5 人に 4 人以上が残ります。最初の段階には前の段階がないため、値だけを表示します。`share: false` を指定すると、すべての段階で値だけを表示します。段階の割合をグラフの周りの文章ですでに伝えている場合に使います。
+
+段階の名前は短くしてください。名前はプロットの横に、数値はその後に並び、どちらもファネルの領域を使います。狭いカードで名前が長いと、図形が細い帯になってしまいます。
+
+## 2 つの流れを並べる \{#compare\}
+
+1 つのファネルは 1 つの流れを表します。スマートフォンとデスクトップでの同じ段階や、今月と先月のように 2 つの流れを比べるには、同じ順序の段階でそれぞれのファネルを描きます。両方に同じ `max` を指定し、2 つの最初の段階のうち大きいほうの値にします。そうすると、プロットの幅がどちらでも同じ数を表し、小さいほうの流れは小さく描かれます。指定しない場合、各ファネルの幅はそれぞれの最初の段階の値になり、比べられるのは形と割合だけです。
+
+<ComponentPreview name="compare" height={358} mediumHeight={592} narrowHeight={612} title="2 つの流れを並べる" bodyClass="p-lg" behaviors html={`<div class="card max-w(640) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Checkout</h3>
+    <p class="card-description">Sessions that reached each step this month, by device</p>
+  </div>
+  <div class="grid gap-lg grid-cols(2)@2xs">
+    <section class="flex flex-col gap-sm" aria-labelledby="checkout-desktop-title">
+      <h4 class="heading heading-xs" id="checkout-desktop-title">Desktop</h4>
+      <figure class="chart" id="checkout-desktop" style="--chart-height: 11rem"></figure>
+    </section>
+    <section class="flex flex-col gap-sm" aria-labelledby="checkout-mobile-title">
+      <h4 class="heading heading-xs" id="checkout-mobile-title">Mobile</h4>
+      <figure class="chart" id="checkout-mobile" style="--chart-height: 11rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('checkout-desktop'), {
+    type: 'funnel',
+    max: 5240,
+    label: 'Checkout on desktop this month: sessions that reached each step',
+    series: [
+      { name: 'Cart', value: 3180 },
+      { name: 'Shipping', value: 2610 },
+      { name: 'Payment', value: 2290 },
+      { name: 'Paid', value: 1940 }
+    ]
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('checkout-mobile'), {
+    type: 'funnel',
+    max: 5240,
+    label: 'Checkout on mobile this month: sessions that reached each step',
+    series: [
+      { name: 'Cart', value: 5240 },
+      { name: 'Shipping', value: 3410 },
+      { name: 'Payment', value: 1730 },
+      { name: 'Paid', value: 1260 }
+    ]
+  })
+})
+</script>`} />
+
+モバイルはより多くのカートを生み、より多くを失います。最初の段階から小さく描かれたデスクトップの流れが、決済の時点では 2 つのうち幅の広いほうになります。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各段階は流れの順に並ぶリスト項目で、名前、値、`share` が指定する割合を伝えます。最初の段階のうち残った割合（「Paid: 642 (5%)」）か、その段階自身の割合です。矢印キーで段階を下へ移動し、フォーカスのある段階はその縁に沿って輪郭が描かれます。
+- 名前と数値はすべての段階の横に表示されるため、ポインターや値表示がなくても、タッチスクリーンでも印刷でもファネルを読み取れます。
+- 濃い色から淡い色への段階的な変化は、段階がすでに並んでいる順序を繰り返しているだけです。名前と数値が伝えないことは何も表していません。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
 
 ## オプション \{#options\}
 
@@ -40,10 +132,12 @@ addEventListener('DOMContentLoaded', function () {
 | --- | --- | --- |
 | `label` | なし | グラフが示す内容と単位を表す、プロットのアクセシブルな名前 |
 | `series` | `[]` | 各系列に `name` と、形式に応じて `values`、`value`、`points`、`ranges`、`children` のいずれかを指定します。`category`、`type`、`low` と `high`、円環の `max` は任意です |
+| `share` | `'first'` | 各段階で値の後に表示する割合。既定は最初の段階に対する割合で、`'previous'` は直前の段階に対する割合、`false` は表示なしです |
+| `max` | 最も幅の広い段階 | プロットの幅が表す値。並べたファネルに同じ `max` を指定すると、同じスケールで描かれます |
 | `format` | ロケールに準拠 | 値の表示形式 |
 | `current` | なし | `aria-current` を付けるデータ点のインデックス |
 
-値の表示、キー操作、凡例、色、スケールは、すべての形式で共通です。すべてのオプション、クラス、カスタムプロパティは [チャート](/components/chart) に記載しています。
+値表示、キー操作、凡例、色、スケールは、すべての形式で共通です。すべてのオプション、クラス、カスタムプロパティは [チャート](/components/chart) に記載しています。
 
 ## 関連項目 \{#related\}
 

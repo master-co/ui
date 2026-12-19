@@ -35,6 +35,130 @@ addEventListener('DOMContentLoaded', function () {
 
 啞鈴圖通常採橫向版面配置，設定 `horizontal: true`，讓項目名稱排成易讀的清單。傳入標籤前，先按差距或其中一組數值排序，因為排列順序也會影響讀者如何解讀圖表。有三個以上的資料序列時，每個標籤會為各資料序列各畫一個點，線段則從最小值連到最大值。
 
+## 依差距排序 \{#sorted\}
+
+如果問題是哪裡的變化最大，排列順序在讀者讀到任何線段之前就已經回答了。請讓每個項目的兩個數值保持在同一列，依差額排序這些列，然後才從中寫出 `labels` 和兩個資料序列。這樣線段就會從最長逐步排到最短，幾乎沒有變動的那一列則位於最底部。
+
+```js name=app.js
+import { chart } from '@master/ui/behaviors/chart.js'
+
+const regions = [
+  { name: 'Tokyo', before: 96, after: 88 },
+  { name: 'Frankfurt', before: 141, after: 98 },
+  { name: 'Virginia', before: 182, after: 121 },
+  // …
+]
+// One row to a region, so a region's two values can never be parted by the sort.
+regions.sort((a, b) => (b.before - b.after) - (a.before - a.after))
+
+chart(document.querySelector('.chart'), {
+  type: 'dumbbell',
+  horizontal: true,
+  labels: regions.map((region) => region.name),
+  series: [
+    { name: 'Before', values: regions.map((region) => region.before) },
+    { name: 'After', values: regions.map((region) => region.after) },
+  ],
+})
+```
+
+下方的圖表收到的就是排序後的各列。
+
+<ComponentPreview name="sorted" height={434} narrowHeight={454} title="依差距排序" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">95th percentile by region, before and after the edge cache</p>
+  </div>
+  <figure class="chart" id="cache"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('cache'), {
+    type: 'dumbbell',
+    horizontal: true,
+    label: '95th percentile latency by region before and after the edge cache, in milliseconds, largest fall first',
+    labels: ['São Paulo', 'Singapore', 'Virginia', 'Frankfurt', 'London', 'Tokyo'],
+    series: [
+      { name: 'Before', values: [240, 198, 182, 141, 128, 96] },
+      { name: 'After', values: [131, 112, 121, 98, 104, 88] }
+    ],
+    format: function (value) { return value + ' ms' }
+  })
+})
+</script>`} />
+
+繪圖區上除了兩個圓點的色彩之外，沒有任何東西說明線段的方向，差距的大小也不會寫出：讀者要從刻度讀出。請像上方一樣在 `label` 中說明排序方式；如果差距本身就是重點數字，請[把它寫出來](#change)。
+
+## 寫出變化 \{#change\}
+
+`change: true` 會在每一列線段較遠那一端的外側寫出變化，從第一個資料序列算到最後一個，帶有正負號，並以 `format` 的寫法寫出：讀者可以從正負號看出線段的方向，而不只靠圓點的色彩。數值提示會在最後說出它，表格也會多一欄變化。
+
+<ComponentPreview name="change" height={434} narrowHeight={454} title="寫出變化" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">Median by project, before and after the remote cache</p>
+  </div>
+  <figure class="chart" id="build-time"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('build-time'), {
+    type: 'dumbbell',
+    horizontal: true,
+    change: true,
+    min: 0,
+    label: 'Median build time by project before and after the remote cache, in seconds, largest fall first',
+    labels: ['Dashboard', 'Docs', 'API', 'Marketing', 'Status'],
+    series: [
+      { name: 'Before', values: [214, 168, 131, 96, 48] },
+      { name: 'After', values: [92, 71, 88, 61, 41] }
+    ],
+    format: function (value) { return value + ' s' }
+  })
+})
+</script>`} />
+
+這個數字是最後一個資料序列減去第一個，因此請依變化的方向提供資料序列：先是之前，再是之後。不是數值的變化，例如兩個占比之間相差的百分點，可以用指定給 `change` 的函式寫出：`change: function (change) { return change + ' pts' }`。有三個以上的資料序列時，變化仍然從第一個算到最後一個，中間的資料序列只是圓點。
+
+## 三個以上的數值 \{#three\}
+
+每個標籤都為每個資料序列畫一個圓點，線段從最低值延伸到最高值。這適合在幾個固定位置讀取的分布，例如中位數及其第 90 和第 99 百分位數，此時線段的長度代表較慢的請求比一般請求落後多少。一列超過四個圓點就難以閱讀；用五個統計量總結分布，則適合[盒鬚圖](/charts/box)。
+
+<ComponentPreview name="three" height={410} narrowHeight={430} title="每列三個數值" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time</h3>
+    <p class="card-description">Median, p90 and p99 by endpoint, in ms</p>
+  </div>
+  <figure class="chart" id="percentiles" style="--chart-height: 12.5rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('percentiles'), {
+    type: 'dumbbell',
+    horizontal: true,
+    min: 0,
+    label: 'Response time by endpoint this week: the median, the 90th and the 99th percentile, in milliseconds',
+    labels: ['/search', '/checkout', '/feed', '/profile', '/login'],
+    series: [
+      { name: 'Median', values: [412, 318, 240, 132, 96] },
+      { name: 'p90', values: [640, 505, 390, 210, 150] },
+      { name: 'p99', values: [1180, 760, 720, 340, 260] }
+    ],
+    format: function (value) { return value + ' ms' }
+  })
+})
+</script>`} />
+
+刻度會配合數值，因此會從接近最低值的地方開始。像這裡設定 `min: 0`，刻度就會從零開始，適用於讀者會把數值當成數量比較（例如慢了兩倍），而不只是比較差距的情況。
+
+## 無障礙 \{#accessibility\}
+
+- 每個標籤都是一個清單項目，依 `series` 的順序說出每個資料序列的數值，例如「Virginia: Before 182 ms, After 121 ms」。使用 [`change`](#change) 時，會在最後說出差額，例如「Change -61 ms」；沒有使用時，差額留給讀者自行判斷。
+- 方向鍵逐列移動，取得焦點的列會在整個帶狀區域上畫出外框，而不是只框住一個圓點。
+- 兩端靠圖例區分，圖例會為每種色彩命名。圖例項目可以隱藏資料序列，只剩一個圓點的列就沒有線段。
+
+[使用圖表](/guide/charts#accessibility)說明所有圖表形式共通的事項。
+
 ## 選項 \{#options\}
 
 | 選項 | 預設值 | |
@@ -45,6 +169,7 @@ addEventListener('DOMContentLoaded', function () {
 | `horizontal` | `false` | 讓長條、區間、啞鈴和盒鬚圖以橫向呈現 |
 | `min`, `max`, `ticks` | 自動配合資料範圍, `4` | 刻度範圍的兩端及大致的刻度數量。散佈圖的橫軸使用 `xMin`、`xMax` 和 `xTicks` |
 | `format`, `tickFormat` | 依語系 | 資料值和刻度標籤的顯示格式。散佈圖的橫軸刻度格式由 `xFormat` 指定 |
+| `change` | `false` | 在每一列線段較遠那一端的外側，寫出從第一個資料序列到最後一個的變化：設為 `true`，或設為負責寫出變化的函式 |
 | `current` | 無 | 標記為 `aria-current` 的資料點索引 |
 | `legend`, `toggle` | 有兩個資料序列時顯示, `true` | 是否顯示圖例，以及圖例項目是否以核取方塊呈現 |
 
@@ -52,4 +177,6 @@ addEventListener('DOMContentLoaded', function () {
 
 ## 相關內容 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['range', 'slope', 'bar']} />
+<ComponentLinks kind="charts" slugs={['range', 'slope', 'bar', 'box', 'bullet']} />
+
+<ComponentLinks slugs={['table']} />

@@ -2,11 +2,10 @@
 title: "円グラフ"
 description: "全体の内訳を円やドーナツの扇形で表します。区分は 5 つ以下に抑えるのが適しています。"
 ---
-
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
-円グラフとドーナツグラフは、全体の内訳を示します。各区分の大きさは合計に占める割合に応じて決まり、隣り合う区分との間隔は一定で、角には丸みが付きます。6つ目以降の細い区分は読み取りにくいため、区分は5つ以内に抑え、残りは「その他」にまとめます。
+円グラフとドーナツグラフは、全体の内訳を示します。各区分の大きさは合計に占める割合に応じて決まり、隣り合う区分との間隔は一定で、角には丸みが付きます。6 つ目以降の細い区分は読み取りにくいため、区分は 5 つ以内に抑え、残りは「その他」にまとめます。
 
 <ComponentPreview name="pie" height={310} narrowHeight={454} title="円グラフ" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
   <div class="card-header">
@@ -32,31 +31,101 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
-入力が件数なら、読み取り値も件数で表示します。デスクトップ 30 件、モバイル 10 件なら、デスクトップの扇形は円の 75% を占めます。元の値にパーセント記号を付けると、30 件が 30% と表示されてしまいます。件数用の書式を使うか、両方を百分率に変換してから渡してください。
+## 割合ではなく件数を渡す \{#counts\}
+
+入力が件数なら、値表示でも件数を表示します。デスクトップ 30 件、モバイル 10 件なら、デスクトップの扇形は円の 75% を占めます。元の値にパーセント記号を付けると、30 件が 30% と表示されてしまいます。件数用の書式を使うか、両方を百分率に変換してから渡してください。
+
+件数をそのまま渡せば、グラフが割り算をします。凡例は各区分の割合を示し、値表示と区分の名前は件数の後に割合を示します。円グラフが最も読みやすいのは、この例のように、区分を円の 4 分の 1、半分、4 分の 3 と比べられる場合です。
+
+<ComponentPreview name="counts" height={348} title="件数を渡し、凡例を下に置く" bodyClass="p-lg" behaviors html={`<div class="card max-w(300) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Sessions</h3>
+    <p class="card-description">12,480 today, by device</p>
+  </div>
+  <figure class="chart" id="devices" style="--chart-size: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('devices'), {
+    type: 'pie',
+    label: 'Sessions today by device',
+    series: [
+      { name: 'Desktop', value: 9360 },
+      { name: 'Mobile', value: 3120 }
+    ]
+  })
+})
+</script>`} />
+
+## 多数の小さな区分 \{#other\}
+
+実際のリストには、小さな項目が長く連なる部分があります。重要な 4 か国と、それぞれ 1〜2% ずつしか占めない十数か国です。リストを並べ替えて上位 4 つを残し、残りはその内容を表す名前を付けた 1 つの区分に合計します。その区分には `category: 'gray'` を指定して、5 つ目の項目ではなく残りの部分として読まれるようにし、利用者が探しそうな場所に、そこに何か国が含まれるかを書いてください。
+
+<ComponentPreview name="other" height={310} narrowHeight={474} title="小さな区分をまとめる" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Visitors</h3>
+    <p class="card-description">By country this month; Other is six more</p>
+  </div>
+  <figure class="chart chart-split" id="countries" style="--chart-size: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var countries = [
+    { name: 'Japan', value: 4820 },
+    { name: 'Germany', value: 3110 },
+    { name: 'United States', value: 2740 },
+    { name: 'Taiwan', value: 1850 },
+    { name: 'France', value: 420 },
+    { name: 'Brazil', value: 330 },
+    { name: 'India', value: 260 },
+    { name: 'Korea', value: 210 },
+    { name: 'Singapore', value: 150 },
+    { name: 'Australia', value: 110 }
+  ]
+  countries.sort(function (a, b) { return b.value - a.value })
+  var rest = countries.slice(4).reduce(function (sum, each) { return sum + each.value }, 0)
+  MasterUI.chart(document.getElementById('countries'), {
+    type: 'pie',
+    label: 'Visitors this month by country',
+    series: countries.slice(0, 4).concat([{ name: 'Other', value: rest, category: 'gray' }])
+  })
+})
+</script>`} />
 
 ## グラフ横の凡例 \{#legend\}
 
 グラフに `chart-split` クラスを付けると、凡例が円グラフの横に縦に並び、各項目の末尾にその区分の割合が表示されます。横に十分なスペースがない場合、凡例は円グラフの下に移動します。
 
-`pie` は、中央に穴のない形式です。`--chart-size` はどちらの形式でも幅を指定し、既定値は12remです。`hole` はドーナツグラフの半径に対する穴の半径の比率で、既定値は.7です。
+`pie` は、中央に穴のない形式です。`--chart-size` はどちらの形式でも幅を指定し、既定値は 12rem です。`hole` はドーナツグラフの半径に対する穴の半径の比率で、既定値は .7 です。
 
 ## 円グラフとドーナツグラフ \{#pie-or-donut\}
 
-[ドーナツグラフ](/charts/donut)は中央に数値を1つ表示でき、円グラフは円全体を区分の表示に使います。1本の棒で内訳を示すには、[内訳コンポーネント](/components/breakdown)を使います。
+[ドーナツグラフ](/charts/donut)は中央に数値を 1 つ表示でき、円グラフは円全体を区分の表示に使います。1 本の棒で内訳を示すには、[内訳コンポーネント](/components/breakdown)を使います。
+
+円グラフは角度で読まれます。利用者は角度を 4 分の 1 や半分と比べるのは得意ですが、角度同士を比べるのは苦手です。22% と 19% のように大きさの近い区分は[棒グラフ](/charts/bar)にします。基準線の上では差が長さになるからです。割合を 1% 単位で読む必要がある場合は[ワッフルチャート](/charts/waffle)、区分が 5 つを超える場合は[ツリーマップ](/charts/treemap)を使い、構成が四半期ごとに変わる全体は、円グラフを並べるのではなく[100% 積み上げ棒グラフ](/charts/bar#percent)で示します。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各区分はリスト項目で、「Desktop: 9,360 (75%)」のように名前、値、割合を伝えます。割合は描かれている区分から算出されるため、凡例に追従します。
+- 矢印キーは上から円を一周し、フォーカスのある区分はその縁に沿って輪郭が描かれます。値表示は区分の上に表示されます。
+- 凡例はすべての区分の名前を色と割合の横に示すため、色だけで区別される区分はありません。凡例を残すか、円グラフの周りの文章で区分の名前を示してください。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
 
 ## オプション \{#options\}
 
 | オプション | 既定値 | |
 | --- | --- | --- |
 | `label` | なし | グラフが何をどの単位で示すかを伝える、プロットのアクセシブルな名前 |
-| `series` | `[]` | 各系列に `name` と、`values`、扇形1つまたはリング1本に対応する `value`、散布図の `points` のいずれかを指定。`category`、`type`、リングの `max` は任意 |
+| `series` | `[]` | 各系列に `name` と、`values`、扇形 1 つまたはリング 1 本に対応する `value`、散布図の `points` のいずれかを指定。`category`、`type`、リングの `max` は任意 |
 | `format` | ロケールに従う | 値の表示形式 |
-| `legend`, `toggle` | 2系列の場合、`true` | 凡例を表示するか、凡例の各項目をチェックボックスにするか |
+| `highlight` | なし | [前面に出す](/components/chart#highlight)区分の名前、またはその配列。ほかの区分は色を保ったまま控えめになります |
+| `legend`, `toggle` | 2 系列の場合、`true` | 凡例を表示するか、凡例の各項目をチェックボックスにするか |
 
 値表示、キー操作、凡例、色、目盛りはすべてのグラフ形式で共通です。[チャート](/components/chart)に、すべてのオプション、クラス、カスタムプロパティとあわせて記載しています。
 
 ## 関連項目 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['donut', 'rings']} />
+<ComponentLinks kind="charts" slugs={['donut', 'rings', 'bar', 'waffle', 'treemap']} />
 
 <ComponentLinks slugs={['breakdown']} />

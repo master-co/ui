@@ -35,6 +35,101 @@ addEventListener('DOMContentLoaded', function () {
 
 값을 입력하면 차트가 순위를 매깁니다. 기본적으로 값이 가장 큰 계열이 1위입니다. 시간이나 가격처럼 낮은 값이 1위여야 하면 `ascending: true`를 설정합니다. 선은 각 순위 지점에 수평으로 들어오고 수평으로 나가므로 순위가 바뀌는 구간의 굴곡이 뚜렷합니다. 순위 변화 차트에서는 계열 간 값의 격차가 드러나지 않습니다. 그 격차가 중요하면 실제 값으로 [꺾은선 차트](/charts/line)를 그립니다.
 
+## 가장 낮은 값이 1위 \{#ascending\}
+
+`ascending: true`는 응답 시간, 가격, 오류율처럼 낮을수록 좋은 측정값에서 가장 낮은 값을 1위로 매깁니다. 플롯 옆의 순위는 어느 방향으로 매겼는지 알려 주지 않으므로, 제목이나 설명에서 “fastest first”(빠른 순)처럼 알려야 합니다.
+
+<ComponentPreview name="ascending" height={396} title="가장 낮은 값이 1위" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">Regions ranked by median, fastest first</p>
+  </div>
+  <figure class="chart" id="fastest"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('fastest'), {
+    type: 'bump',
+    ascending: true,
+    label: 'Rank of four regions by median latency each month, fastest first',
+    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+    format: function (value) { return value + ' ms' },
+    series: [
+      { name: 'Tokyo', values: [42, 44, 41, 47, 52, 49] },
+      { name: 'Frankfurt', values: [61, 58, 52, 46, 45, 44] },
+      { name: 'Virginia', values: [78, 74, 71, 62, 56, 51] },
+      { name: 'Singapore', values: [55, 57, 59, 58, 60, 62] }
+    ]
+  })
+})
+</script>`} />
+
+## 여러 계열 가운데 하나 \{#emphasis\}
+
+선이 대여섯 개를 넘으면 사용자는 모든 교차를 따라갈 수 없으며, 대개 그럴 필요도 없습니다. 차트가 다루는 것은 그중 하나이기 때문입니다. 그 계열에는 자체 `category`를, 나머지에는 `category: 'gray'`를 지정하세요. 회색 선도 여전히 이름으로 끝나고 포인터에 반응하므로 전체를 읽을 수 있지만, 시선은 이야기의 중심인 선에서 출발합니다.
+
+<ComponentPreview name="emphasis" height={428} narrowHeight={448} title="여러 계열 가운데 하나" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Atlas among six projects</h3>
+    <p class="card-description">Rank by weekly downloads, each quarter</p>
+  </div>
+  <figure class="chart" id="among" style="--chart-height: 16rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('among'), {
+    type: 'bump',
+    label: 'Rank of six projects by weekly downloads each quarter, in thousands',
+    labels: ['Q1 ’24', 'Q2 ’24', 'Q3 ’24', 'Q4 ’24', 'Q1 ’25', 'Q2 ’25'],
+    format: function (value) { return value + 'k' },
+    series: [
+      { name: 'Beacon', category: 'gray', values: [95, 98, 101, 104, 106, 109] },
+      { name: 'Cairn', category: 'gray', values: [70, 74, 72, 79, 83, 86] },
+      { name: 'Delta', category: 'gray', values: [52, 50, 55, 53, 51, 58] },
+      { name: 'Ember', category: 'gray', values: [30, 36, 39, 45, 64, 71] },
+      { name: 'Atlas', category: 'blue', values: [18, 26, 41, 60, 88, 120] },
+      { name: 'Fathom', category: 'gray', values: [12, 15, 21, 24, 27, 33] }
+    ]
+  })
+})
+</script>`} caption="회색 선에 포인터를 올려 값을 읽어 보세요. 그 선은 잉크색을 유지하고, Atlas를 포함한 나머지 선은 뒤로 물러납니다." />
+
+## 늦게 등장하거나 일찍 사라지는 계열 \{#late\}
+
+값이 `null`이면 그 계열은 해당 레이블의 순위에서 빠집니다. 선은 값이 있는 첫 레이블에서 시작해 값이 있는 마지막 레이블에서 멈춥니다. 일찍 멈추는 선은 멈춘 곳에 이름을 쓰므로, 이름 없이 남는 계열은 없습니다. 순위는 레이블마다 값이 있는 계열만 세므로, 한 계열이 빠져 있는 동안에는 마지막 순위가 비어 있습니다.
+
+<ComponentPreview name="late" height={396} title="늦게 등장하고 일찍 사라지는 계열" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Plans</h3>
+    <p class="card-description">Rank by revenue, each quarter</p>
+  </div>
+  <figure class="chart" id="plans-rank"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('plans-rank'), {
+    type: 'bump',
+    label: 'Rank of four plans by revenue each quarter, in thousands of dollars',
+    labels: ['Q1 ’24', 'Q2 ’24', 'Q3 ’24', 'Q4 ’24', 'Q1 ’25', 'Q2 ’25'],
+    format: function (value) { return '$' + value + 'k' },
+    series: [
+      { name: 'Pro', values: [210, 230, 250, 262, 270, 281] },
+      { name: 'Team', values: [120, 160, 240, 300, 340, 390] },
+      { name: 'Starter', values: [150, 140, 110, 80, null, null] },
+      { name: 'Enterprise', values: [null, null, 90, 180, 290, 420] }
+    ]
+  })
+})
+</script>`} />
+
+## 접근성 \{#accessibility\}
+
+- 계열 하나가 차트의 데이터 점 하나이므로, 플롯은 계열의 목록이며 각 계열은 “Atlas: Q1 ’24 3, Q2 ’24 4, Q3 ’24 1”처럼 레이블마다 자신의 순위를 알립니다. 방향키는 레이블을 따라서가 아니라 `series` 순서대로 한 계열에서 다음 계열로 이동합니다.
+- 순위 뒤에 있는 값은 값 표시에만 나옵니다. 사용자에게 그 값이 필요하다면 차트 옆에 [표](/components/table)를 두거나 [꺾은선 차트](/charts/line)를 그리세요.
+- 모든 선은 이름으로 끝나므로, 어떤 선도 색만으로 구별되지 않습니다. [여러 계열 가운데 하나](#emphasis)의 회색 선도 마찬가지입니다.
+
+모든 형태에 공통인 내용은 [차트 활용](/guide/charts#accessibility)에 있습니다.
+
 ## 옵션 \{#options\}
 
 | 옵션 | 기본값 | |
@@ -44,10 +139,12 @@ addEventListener('DOMContentLoaded', function () {
 | `series` | `[]` | 각 계열에는 `name`과 차트 유형에 맞는 `values`, `value`, `points`, `ranges` 또는 `children`을 지정합니다. 선택적으로 `category`, `type`, `low`와 `high`, 링의 `max`를 지정할 수 있습니다. |
 | `ascending` | `false` | 순위 변화 차트에서 값이 가장 작은 계열을 1위로 표시합니다. |
 | `format` | 로캘에 따름 | 값의 표시 형식입니다. |
-| `current` | 없음 | `aria-current`로 표시할 데이터 지점의 인덱스 |
+| `current` | 없음 | `aria-current`로 표시할 데이터 점의 인덱스 |
 
-모든 차트 유형은 값 표시, 키보드 조작, 범례, 색상, 척도 동작을 공유합니다. [차트](/components/chart)에서 모든 옵션, 클래스, 사용자 지정 속성을 확인할 수 있습니다.
+값 표시, 키보드 조작, 범례, 색상, 눈금은 모든 차트 유형에 공통으로 적용됩니다. [차트](/components/chart)에서 공통 동작과 모든 옵션, 클래스, 사용자 지정 속성을 확인할 수 있습니다.
 
-## 관련 문서 \{#related\}
+## 관련 항목 \{#related\}
 
 <ComponentLinks kind="charts" slugs={['slope', 'line']} />
+
+<ComponentLinks slugs={['table']} />

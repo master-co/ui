@@ -32,9 +32,119 @@ addEventListener('DOMContentLoaded', function () {
 
 `total` 用來命名最後的合計長條。這根長條從基準線畫到累計總值。省略此選項時，圖表會在最後一筆變動處結束，適合只列出各筆變動的情況。`values: true` 會在各增減長條上方顯示帶正負號的變動量，數值提示還會顯示該筆變動後的累計值。
 
+## 低於零 \{#below-zero\}
+
+累計值可以跨過零，並在零以下結束。基準線維持在零的位置，因此跨過零的那一級會畫在基準線兩側，零以下的最終長條則像[零以下的長條](/charts/bar)一樣從基準線往下垂。這種形式適合可能出現虧損的結果：讀者可以看出是哪一級讓累計值跌破零。
+
+<ComponentPreview name="below-zero" height={396} title="低於零" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Third quarter</h3>
+    <p class="card-description">Revenue to net, in thousands of dollars</p>
+  </div>
+  <figure class="chart" id="result" style="--chart-height: 13rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('result'), {
+    type: 'waterfall',
+    total: 'Net',
+    values: true,
+    label: 'Third quarter from revenue to the net result, in thousands of dollars',
+    labels: ['Revenue', 'Hosting', 'Payroll', 'Ads'],
+    series: [{ name: 'Result', values: [840, -260, -470, -190] }]
+  })
+})
+</script>`} />
+
+## 只呈現變化 \{#changes\}
+
+如果各級相對於它們所改變的數字很小，從零開始的刻度只會讓它們變成細條：例如兩百萬基數上的四萬新營收。請省略基數，只畫出變化：這樣第一個數值就是第一筆變化，從基準線畫起，`total` 則以這些變化的淨額結束圖表。請在圖表周圍的文字中說明基數。
+
+<ComponentPreview name="changes" height={396} narrowHeight={437} title="只呈現變化" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Recurring revenue in November</h3>
+    <p class="card-description">Change in thousands of dollars, on 2,140</p>
+  </div>
+  <figure class="chart" id="recurring" style="--chart-height: 13rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('recurring'), {
+    type: 'waterfall',
+    total: 'Net',
+    values: true,
+    label: 'Change in monthly recurring revenue in November, in thousands of dollars',
+    labels: ['New', 'Upgrades', 'Downgrades', 'Churn'],
+    series: [{ name: 'Change', values: [42, 18, -7, -21] }]
+  })
+})
+</script>`} />
+
+無論第一根長條代表什麼，它都繪製成一個數字，而不是一級增減：使用墨色，而且不帶正負號。
+
+## 途中的結果 \{#subtotals\}
+
+較長的瀑布圖通常在中間有一個結果：例如毛利，也就是扣除銷貨成本之後、扣除下方其他成本之前的數字。`subtotals` 以索引指定這些標籤，每一個都會畫成從基準線到該處累計值的完整長條，和期初與最終長條一樣使用墨色。之後的各級從它的頂端繼續。它本身的數值不會被讀取，因此絕不會說出與各級不同的數字：請在那裡填入 `null`。
+
+<ComponentPreview name="subtotals" height={452} narrowHeight={472} title="小計，橫向" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Third quarter</h3>
+    <p class="card-description">Revenue to operating profit, in thousands of dollars</p>
+  </div>
+  <figure class="chart" id="bridge" style="--chart-height: 17.5rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('bridge'), {
+    type: 'waterfall',
+    horizontal: true,
+    total: 'Operating profit',
+    subtotals: [2],
+    values: true,
+    label: 'Third quarter from revenue to operating profit, in thousands of dollars',
+    labels: ['Revenue', 'Cost of sales', 'Gross profit', 'Payroll', 'Hosting', 'Marketing'],
+    series: [{ name: 'Result', values: [840, -310, null, -280, -95, -60] }]
+  })
+})
+</script>`} />
+
+它的名稱很長，又有七根長條，因此採用橫向 `horizontal: true`：每一級一列，名稱位於繪圖區旁而且全都完整寫出，極細線則從每根長條的末端往下延伸到下一列。請把圖表的 `--chart-height` 設為每列約 2.5rem。
+
 ## 增減與狀態色 \{#inks\}
 
-瀑布圖是唯一用狀態色繪製資料標記的圖表形式。增加使用成功色，減少使用危險色，與 [Stat 元件](/components/stat) 的變動值配色相同。每個數值都會標示正負號，數值提示和各資料點的名稱也會保留這個符號。如果數值上升代表負面變化，例如成本增加，請在圖表的 `label` 與標題中說明。
+瀑布圖是唯一用狀態色繪製資料標記的圖表形式。增加使用成功色，減少使用危險色，與[統計數值](/components/stat)的變動值配色相同。色彩從不單獨傳達資訊：每個數值都會標示正負號，數值提示和各資料點的名稱也會保留這個符號。
+
+如果上升不是好事，例如成本，`good: 'down'` 會對調色彩：增加使用危險色，減少使用成功色，正負號則保持不變。
+
+<ComponentPreview name="costs" height={396} narrowHeight={416} title="上升不是好事時" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Cloud spend</h3>
+    <p class="card-description">October to November, in thousands of dollars</p>
+  </div>
+  <figure class="chart" id="spend" style="--chart-height: 13rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('spend'), {
+    type: 'waterfall',
+    good: 'down',
+    total: 'November',
+    values: true,
+    label: 'Cloud spend from October to November, in thousands of dollars',
+    labels: ['October', 'Compute', 'Storage', 'Egress', 'Reserved'],
+    series: [{ name: 'Spend', values: [48.2, 6.4, 1.1, -2.3, -3.8] }]
+  })
+})
+</script>`} />
+
+## 無障礙 \{#accessibility\}
+
+- 每根長條都是一個依序排列的清單項目，說出它的名稱、帶有正負號的增減，以及增減後的累計值，例如「Ads: -190 (-80)」。期初和最終長條只說出它們的數字。
+- 數值提示說的內容相同，因此不需要從長條推算任何東西。`values: true` 也會在每根長條上方寫出增減，適用於觸控螢幕和列印。
+- 增加和減少絕不只靠色彩區分：每個數值都有正負號。在強制色彩模式下，色彩改用系統色，剩下可讀的就是正負號。
+- 小計和期初與最終長條一樣，只說出它的數字，例如「Gross profit: 530」。
+
+[使用圖表](/guide/charts#accessibility)說明所有圖表形式共通的事項。
 
 ## 選項 \{#options\}
 
@@ -44,6 +154,9 @@ addEventListener('DOMContentLoaded', function () {
 | `labels` | `[]` | 沿刻度排列、環繞雷達圖或位於熱圖各欄上方的標籤 |
 | `series` | `[]` | 每個資料序列包含 `name`，並依圖表形式提供 `values`、`value`、`points`、`ranges` 或 `children`。也可指定 `category`、`type`、`low`、`high` 和圓環的 `max` |
 | `total` | 無 | 瀑布圖最後一根合計長條的名稱 |
+| `subtotals` | 無 | 作為小計的標籤索引：在該處畫出到累計值為止的完整長條 |
+| `good` | `'up'` | 上升代表變差時設為 `'down'`，例如成本：色彩會對調 |
+| `horizontal` | `false` | 各級橫向排列，每個標籤一列 |
 | `min`, `max`, `ticks` | 依資料調整, `4` | 刻度範圍的上下限與大致的刻度數。散佈圖的水平軸使用 `xMin`、`xMax` 和 `xTicks` |
 | `format`, `tickFormat` | 依語系 | 數值與刻度標籤的顯示格式。散佈圖的水平軸使用 `xFormat` |
 | `dots`, `values` | `false` | 標記折線上的每個資料點，以及顯示每根長條的數值 |

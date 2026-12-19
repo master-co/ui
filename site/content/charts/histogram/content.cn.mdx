@@ -17,34 +17,186 @@ import ComponentLinks from '~/site/components/ComponentLinks.astro'
 </div>
 <script>
 addEventListener('DOMContentLoaded', function () {
-  var readings = Array.from({ length: 240 }, function (_, index) { return Math.round(180 + 60 * Math.sin(index * 1.7) + 40 * Math.cos(index * 0.37) + (index % 23) * 3 + (index % 5 === 0 ? 90 : 0)) })
   MasterUI.chart(document.getElementById('spread'), {
     type: 'histogram',
     label: 'Response time of 240 requests, in milliseconds',
-    series: [{ name: 'Requests', values: readings }]
+    series: [{ name: 'Requests', values: Array.from({ length: 240 }, function (_, index) { return Math.round(180 + 60 * Math.sin(index * 1.7) + 40 * Math.cos(index * 0.37) + (index % 23) * 3 + (index % 5 === 0 ? 90 : 0)) }) }]
   })
 })
 </script>`} />
 
-要验证分箱，设定 `xMin: 0`、`xMax: 100` 和 `bins: 2`，传入 0、49、50、100。两根柱子各有两条记录。50 是第二组的起点，上限 100 也计入最后一组。
+要验证分箱，设定 `xMin: 0`、`xMax: 100` 和 `bins: 2`，传入 0、49、50、100。两根柱子各有两条记录。50 是第二个区间的起点，上限 100 也计入最后一个区间。
 
 将原始观测值传入数据系列的 `values`，不要传入预先统计的次数。各区间的观测值数量由图表计算。用 `bins` 指定大致的区间数。省略时，图表根据观测值数量自动划分 5 到 20 个区间。区间边界采用便于读数的整值，因此区间可读作“200 到 250”。恰好落在边界上的观测值归入以该边界为起点的区间。
 
+不会遗漏任何观测值，也不会有区间被画得不完整。每个区间都正好是一个整步长宽，因此 `xMin` 和 `xMax` 会让刻度停在包含它们的整步上：要求在 14 结束、区间宽度为 5 时，刻度会延伸到 15。刻度还会越过任一端以容纳超出范围的观测值，也会越过 `max` 以容纳更高的计数。如果要略去长尾，请自行筛选观测值，并在图表周围的文字中说明略去了多少。
+
+## 区间数量 \{#bins\}
+
+区间数量决定读者看到什么形状，因此在确定之前请多试几种。区间太少，两组观测值会合并成一道斜坡；太多，形状会碎成只是偶然形成的锯齿。这里是同样的 240 次构建：分为三个区间时，看起来是逐渐减少的一组；分为十五个区间时，则是两组，即命中缓存的构建和未命中缓存的构建。
+
+<ComponentPreview name="bins" height={364} mediumHeight={604} narrowHeight={604} title="三个区间与十五个区间" bodyClass="p-lg" behaviors html={`<div class="card max-w(640) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">The same 240 builds, in minutes</p>
+  </div>
+  <div class="grid gap-lg grid-cols(2)@2xs">
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-coarse-title">
+      <h4 class="heading heading-xs" id="builds-coarse-title">Three bins of five minutes</h4>
+      <figure class="chart" id="builds-coarse" style="--chart-height: 10rem"></figure>
+    </section>
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-fine-title">
+      <h4 class="heading heading-xs" id="builds-fine-title">Fifteen bins of one minute</h4>
+      <figure class="chart" id="builds-fine" style="--chart-height: 10rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-coarse'), {
+    type: 'histogram',
+    bins: 3,
+    xMin: 0,
+    xMax: 15,
+    label: 'Build time of 240 builds, in minutes, in about 3 bins',
+    series: [{ name: 'Builds', values: Array.from({ length: 240 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((index % 3 === 0 ? 9.4 + 3.4 * bell : 3.4 + 2.6 * bell) * 10) / 10
+    }) }]
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-fine'), {
+    type: 'histogram',
+    bins: 15,
+    xMin: 0,
+    xMax: 15,
+    label: 'Build time of 240 builds, in minutes, in about 15 bins',
+    series: [{ name: 'Builds', values: Array.from({ length: 240 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((index % 3 === 0 ? 9.4 + 3.4 * bell : 3.4 + 2.6 * bell) * 10) / 10
+    }) }]
+  })
+})
+</script>`} />
+
+`bins` 只是请求，区间边界仍保持整值：在 0 到 15 之间请求十五个区间，图表会绘制十五个宽一分钟的区间；请求二十个时，仍会绘制同样的十五个，因为四分之三分钟不是整值步长。有空间时，每条边界都会写在绘图区下方。卡片变窄时，边界会像[绘图区下方的名称](/components/chart#names)一样隐去：最细一级刻度上的边界最先隐去，而且同时隐去。十五个一分钟的区间会先每分钟标一次，然后每两分钟标一次，最后只标 0 和 10，因此数字永远不会拥挤，剩下的仍是整值刻度。
+
+## 同一刻度上的两个分布 \{#same-scale\}
+
+要比较两组观测值，例如某项变更前后，请把一个直方图画在另一个上方，并让两者使用相同的刻度：相同的 `xMin` 和 `xMax`、相同的 `bins`，以及相同的计数 `max`。这样就能沿刻度看出偏移。如果让各自自动适配，每张图都会把自己的观测值铺满绘图区，两张图看起来就会很相似。
+
+<ComponentPreview name="same-scale" height={540} narrowHeight={560} title="同一刻度上的前后对比" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">180 builds before the remote cache and 180 after, in minutes</p>
+  </div>
+  <div class="flex flex-col gap-lg">
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-before-title">
+      <h4 class="heading heading-xs" id="builds-before-title">Before: a median of 10.8 minutes</h4>
+      <figure class="chart" id="builds-before" style="--chart-height: 8rem"></figure>
+    </section>
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-after-title">
+      <h4 class="heading heading-xs" id="builds-after-title">After: a median of 5.7 minutes</h4>
+      <figure class="chart" id="builds-after" style="--chart-height: 8rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-before'), {
+    type: 'histogram',
+    bins: 10,
+    xMin: 0,
+    xMax: 20,
+    max: 100,
+    ticks: 2,
+    label: 'Build time of 180 builds before the remote cache, in minutes',
+    series: [{ name: 'Builds', values: Array.from({ length: 180 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((10.5 + 5 * bell + (index % 9 === 0 ? 2.5 : 0)) * 10) / 10
+    }) }]
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-after'), {
+    type: 'histogram',
+    bins: 10,
+    xMin: 0,
+    xMax: 20,
+    max: 100,
+    ticks: 2,
+    label: 'Build time of 180 builds after the remote cache, in minutes',
+    series: [{ name: 'Builds', values: Array.from({ length: 180 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((5.5 + 3.2 * bell + (index % 9 === 0 ? 1.5 : 0)) * 10) / 10
+    }) }]
+  })
+})
+</script>`} />
+
+两端请取自两组观测值的整体范围，这样两个刻度都不必越过它们扩展；并让 `max` 高于两者中最高的区间：一侧为容纳某个观测值而扩展的刻度，就不再与另一侧一致。
+
+## 中位数或上限 \{#median\}
+
+用来对照分布的数字，例如中位数、目标或上限，是一条 `at` 位于观测值中对应位置的[参考线](/components/chart#references)：一条纵贯绘图区的虚线，旁边写着名称。请自行从观测值中算出这个数字，并写进标签；图表只绘制所给的内容。刻度会扩展以容纳超出所有观测值的参考线，包含参考线的区间也会注明：“4–5 (Median 4.1): 38”。
+
+<ComponentPreview name="median" height={412} title="中位数" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">240 builds, in minutes</p>
+  </div>
+  <figure class="chart" id="builds-median"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-median'), {
+    type: 'histogram',
+    bins: 15,
+    xMin: 0,
+    xMax: 15,
+    label: 'Build time of 240 builds, in minutes, with a median of 4.1',
+    series: [{ name: 'Builds', values: Array.from({ length: 240 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((index % 3 === 0 ? 9.4 + 3.4 * bell : 3.4 + 2.6 * bell) * 10) / 10
+    }) }],
+    references: [{ at: 4.1, label: 'Median 4.1' }]
+  })
+})
+</script>`} caption="两个峰和位于两者之间的一个中位数：一半的构建比这条线更快。" />
+
+## 直方图、柱状图还是箱线图 \{#choosing\}
+
 直方图的每根柱对应同一指标的一个数值区间，按区间顺序排列。按类别比较数值时，请使用[柱状图](/charts/bar)。要用五个统计量概括分布，可以使用[箱线图](/charts/box)。
+
+多组并排比较，例如每个区域或每周各一个分布，请使用[箱线图](/charts/box)：超过两个直方图时，形状就很难相互对照了。
+
+## 无障碍 \{#accessibility\}
+
+- 每个区间都是一个列表项，按刻度顺序排列，会说出两条边界及其计数：“4–5: 38”。方向键在区间之间移动，获得焦点的区间会绘制轮廓。
+- 列表说出的是各个计数，而不是它们合起来呈现的样子。请在图表周围的文字中说明分布形状，例如大多数观测值位于哪里、尾部延伸多远，以及读者应记住的数字，例如中位数或超过上限的比例。
+- 各区间都使用墨色并彼此紧贴，以一条表面色细线隔开，因此直方图中没有任何内容靠颜色区分。
+
+[使用图表](/guide/charts#accessibility)介绍了所有图表形式共有的无障碍要点。
 
 ## 选项 \{#options\}
 
 | 选项 | 默认值 | |
 | --- | --- | --- |
-| `label` | 无 | 绘图区的无障碍名称，说明图表展示的内容及其单位 |
-| `series` | `[]` | 每个数据系列包含 `name` 和与图表类型对应的数据字段：`values`、`value`、`points`、`ranges` 或 `children`。还可指定 `category`、`type`、`low` 和 `high`，以及圆环的 `max` |
+| `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
+| `series` | `[]` | 每个数据系列包含 `name` 和对应图表类型所需的数据：`values`、`value`、`points`、`ranges` 或 `children`；还可指定 `category`、`type`、`low` 和 `high`，以及圆环的 `max` |
 | `bins` | 根据观测值数量确定 | 直方图将观测值划分到的大致区间数 |
-| `min`, `max`, `ticks` | 自动适配, `4` | 坐标轴的两端及大致的刻度数。散点图的横轴使用 `xMin`、`xMax` 和 `xTicks` |
-| `format`, `tickFormat` | 由区域设置决定 | 数值和刻度的显示格式。散点图的横轴使用 `xFormat` |
+| `min`, `max`, `ticks` | 自动适配，`4` | 刻度范围的两端及大致的刻度数；散点图的横轴使用 `xMin`、`xMax` 和 `xTicks` |
+| `format`, `tickFormat` | 由区域设置决定 | 数值和刻度的显示格式；散点图的横轴使用 `xFormat` |
+| `references` | `[]` | [标注在绘图区上的数值和时刻](/components/chart#references)：每项包含一个 `label`，以及刻度上的一个 `value`、位于某个标签处的 `at`，或从一个值 `from` 到另一个值 `to` 的参考区间；还可设置 `tone` |
 | `current` | 无 | 标记了 `aria-current` 的数据点索引 |
 
-所有图表类型共用相同的读数显示、键盘操作、图例、颜色和标度。有关这些行为以及所有选项、类和自定义属性，请参阅 [图表](/components/chart)。
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
 
 ## 相关内容 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['box', 'bar', 'heatmap']} />
+<ComponentLinks kind="charts" slugs={['box', 'bar', 'heatmap', 'pareto']} />

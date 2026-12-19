@@ -2,11 +2,10 @@
 title: "ワッフルチャート"
 description: "100 個のセルで全体を表し、1 セルが 1% に相当します。各部分の割合でセルを塗るので、数えて読み取れます。"
 ---
-
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
-ワッフルチャートは、全体の1%に相当するセルを100個並べた正方形です。各系列の割合に応じて、下から1行ずつセルを塗り分けます。円グラフの扇形の角度を目測するよりもセルを数えるほうが正確に読み取れるため、100個のうち9個のように、内訳を1%単位で示すのに適しています。
+ワッフルチャートは、全体の 1% に相当するセルを 100 個並べた正方形です。各系列の割合に応じて、下から 1 行ずつセルを塗り分けます。円グラフの扇形の角度を目測するよりもセルを数えるほうが正確に読み取れるため、100 個のうち 9 個のように、内訳を 1% 単位で示すのに適しています。
 
 <ComponentPreview name="waffle" height={310} narrowHeight={454} title="ワッフルチャート" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
   <div class="card-header">
@@ -34,7 +33,148 @@ addEventListener('DOMContentLoaded', function () {
 
 例にある 5 つのブラウザーの系列を、それぞれ 1 セッションの 3 系列に置き換えます。チャートのラベルを「ブラウザー別セッション数」に変更し、パーセント表示用の関数を外してください。1 項目が 34 マス、残りが 33 マスずつになります。1 マスの差は 3 等分を 100 マスに収めるために生じたもので、元の件数は同じです。
 
-合計がちょうど100セルになるように、各系列のセル数をいったん切り捨て、余ったセルを端数の大きい順に割り当てます。割合が0.5%未満の項目にはセルが割り当てられないことがありますが、凡例にはその項目と割合が表示されます。`--chart-size` は正方形の幅を指定し、`chart-split` は凡例をその横に配置します。
+合計がちょうど 100 セルになるように、各系列のセル数をいったん切り捨て、余ったセルを端数の大きい順に割り当てます。割合が 0.5% 未満の項目にはセルが割り当てられないことがありますが、凡例にはその項目と割合が表示されます。`--chart-size` は正方形の幅を指定し、`chart-split` は凡例をその横に配置します。
+
+## 100 のうちの 1 つの割合 \{#one-share\}
+
+ワッフルチャートの最も簡素な使い方は、1 つの割合を個数で示すことです。100 件の試用のうち 37 件が有料プランになる、といった具合です。主題となる割合に `category` を、残りに `category: 'gray'` を指定すると、セルを数えられます。ちょうど 3 行分と、さらに 7 個です。件数はそのまま渡してください。グラフがそれをセルに、凡例が割合に変換します。
+
+<ComponentPreview name="one-share" height={310} narrowHeight={376} title="100 のうちの 1 つの割合" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Trials</h3>
+    <p class="card-description">Of 1,200 that ended this quarter</p>
+  </div>
+  <figure class="chart chart-split" id="trials" style="--chart-size: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('trials'), {
+    type: 'waffle',
+    toggle: false,
+    label: 'Trials that ended this quarter, by outcome',
+    series: [
+      { name: 'Became paid', value: 444, category: 'blue' },
+      { name: 'Lapsed', value: 756, category: 'gray' }
+    ]
+  })
+})
+</script>`} />
+
+## 2 つの全体を並べる \{#compare\}
+
+2 つのワッフルチャートを並べると、今四半期と前四半期、ある地域と別の地域のように、2 つの全体をセル単位で比べられます。色が 1 つの意味を持つよう、両方で項目を同じ順序、同じカテゴリーで指定し、割合が書かれる場所である各チャートの凡例は残してください。全体の件数にかかわらず正方形は同じ大きさなので、件数は見出しで伝えます。
+
+<ComponentPreview name="compare" height={416} narrowHeight={396} title="2 つの全体を並べる" bodyClass="p-lg" behaviors html={`<div class="card max-w(400) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Trials</h3>
+    <p class="card-description">By outcome, last quarter and this one</p>
+  </div>
+  <div class="grid gap-lg grid-cols(2)">
+    <section class="flex flex-col gap-sm" aria-labelledby="trials-before-title">
+      <h4 class="heading heading-xs" id="trials-before-title">Q1, of 980</h4>
+      <figure class="chart" id="trials-before" style="--chart-size: 9rem"></figure>
+    </section>
+    <section class="flex flex-col gap-sm" aria-labelledby="trials-after-title">
+      <h4 class="heading heading-xs" id="trials-after-title">Q2, of 1,200</h4>
+      <figure class="chart" id="trials-after" style="--chart-size: 9rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('trials-before'), {
+    type: 'waffle',
+    toggle: false,
+    label: 'Trials that ended in the first quarter, by outcome',
+    series: [
+      { name: 'Paid', value: 284, category: 'blue' },
+      { name: 'Extended', value: 118, category: 'amber' },
+      { name: 'Lapsed', value: 578, category: 'gray' }
+    ]
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('trials-after'), {
+    type: 'waffle',
+    toggle: false,
+    label: 'Trials that ended in the second quarter, by outcome',
+    series: [
+      { name: 'Paid', value: 444, category: 'blue' },
+      { name: 'Extended', value: 96, category: 'amber' },
+      { name: 'Lapsed', value: 660, category: 'gray' }
+    ]
+  })
+})
+</script>`} />
+
+## 1 セルに一定数 \{#unit\}
+
+`unit` を指定すると、1 セルが 1% ではなく、数える対象の一定数を表します。`unit: 10` なら 1,200 の全体は 120 セルになり、できるだけ正方形に近い行数で並び、凡例は各項目の値を示します。2 つのワッフルチャートには、全体の大きいほうの値を同じ `max` として指定すると、両方にその数だけの領域ができます。セルは同じ大きさになり、小さいほうの全体は少ない行数を埋めます。スケールの単位を示すのと同じように、1 セルが表す数を説明文で伝えてください。
+
+<ComponentPreview name="unit" height={416} narrowHeight={396} title="1 セルに 10" bodyClass="p-lg" behaviors html={`<div class="card max-w(400) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Trials</h3>
+    <p class="card-description">By outcome, a cell to every ten</p>
+  </div>
+  <div class="grid gap-lg grid-cols(2)">
+    <section class="flex flex-col gap-sm" aria-labelledby="trials-q1-title">
+      <h4 class="heading heading-xs" id="trials-q1-title">Q1, of 980</h4>
+      <figure class="chart" id="trials-q1" style="--chart-size: 9rem"></figure>
+    </section>
+    <section class="flex flex-col gap-sm" aria-labelledby="trials-q2-title">
+      <h4 class="heading heading-xs" id="trials-q2-title">Q2, of 1,200</h4>
+      <figure class="chart" id="trials-q2" style="--chart-size: 9rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('trials-q1'), {
+    type: 'waffle',
+    unit: 10,
+    max: 1200,
+    toggle: false,
+    label: 'Trials that ended in the first quarter, by outcome, a cell to every ten',
+    series: [
+      { name: 'Paid', value: 284, category: 'blue' },
+      { name: 'Extended', value: 118, category: 'amber' },
+      { name: 'Lapsed', value: 578, category: 'gray' }
+    ]
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('trials-q2'), {
+    type: 'waffle',
+    unit: 10,
+    max: 1200,
+    toggle: false,
+    label: 'Trials that ended in the second quarter, by outcome, a cell to every ten',
+    series: [
+      { name: 'Paid', value: 444, category: 'blue' },
+      { name: 'Extended', value: 96, category: 'amber' },
+      { name: 'Lapsed', value: 660, category: 'gray' }
+    ]
+  })
+})
+</script>`} />
+
+セルは 1 つの単位全体を表すため、割合が 1% 単位に丸められるのと同じように、値はその単位に丸められます。有料になった 284 件の試用は 28 セルになり、余ったセルは端数の大きい項目に割り当てられます。セルが 50〜200 個ほどになる単位を選んでください。それを超えると、セルが小さすぎて数えられません。
+
+## ワッフルチャート、円グラフ、棒グラフ \{#choosing\}
+
+ワッフルチャートは「100 のうちいくつか」に答えます。「約 4 分の 1」で十分なら、[円グラフ](/charts/pie)や[ドーナツグラフ](/charts/donut)のほうが小さな領域で伝えられます。項目を全体とよりも項目同士で比べる場合は、[棒グラフ](/charts/bar)が適しています。ワッフルチャートは [`unit`](#unit) を指定しない限り 100 セルで、0.5 セル未満の割合にはセルがありません。項目が 5 つを超えると、帯が短すぎて数えられなくなります。その場合は[ツリーマップ](/charts/treemap)を使います。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各割合はリスト項目で、「Became paid: 444 (37%)」のように、名前、値、0.1% 単位の割合を伝えます。セルは 1% 単位、または単位ごとなので、言葉のほうが正確です。
+- 1 つの割合のすべてのセルが 1 つのデータ点です。矢印キーで割合から割合へ移動し、フォーカスのある割合はすべてのセルに輪郭が描かれます。
+- 凡例は各色に名前と割合を付けます。凡例を残すか、正方形の周りの文章で項目の名前を示してください。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
 
 ## オプション \{#options\}
 
@@ -42,14 +182,16 @@ addEventListener('DOMContentLoaded', function () {
 | --- | --- | --- |
 | `label` | なし | グラフの内容と単位を示す、プロット領域のアクセシブルな名前 |
 | `series` | `[]` | 各系列に `name` と、形式に応じて `values`、`value`、`points`、`ranges`、`children` のいずれかを指定。`category`、`type`、`low` と `high`、リングの `max` は任意 |
+| `unit` | なし | 1% の代わりに、1 セルが数える数 |
+| `max` | なし | `unit` を指定した場合に、グリッドに収められる、数える対象の数 |
 | `format` | ロケールに従う | 値の表示形式 |
 | `current` | なし | `aria-current` で示すデータ点のインデックス |
-| `legend`, `toggle` | 2系列の場合に表示, `true` | 凡例を表示するか、凡例の項目をチェックボックスにするか |
+| `legend`, `toggle` | 2 系列の場合に表示, `true` | 凡例を表示するか、凡例の項目をチェックボックスにするか |
 
-詳細表示、キーボード操作、凡例、色、スケールはすべてのグラフ形式で共通です。[チャート](/components/chart) では、これらの機能とすべてのオプション、CSS クラス、カスタムプロパティを説明しています。
+値表示、キーボード操作、凡例、色、スケールはすべてのグラフ形式で共通です。[チャート](/components/chart) では、これらの機能とすべてのオプション、CSS クラス、カスタムプロパティを説明しています。
 
 ## 関連項目 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['pie', 'donut', 'treemap']} />
+<ComponentLinks kind="charts" slugs={['pie', 'donut', 'treemap', 'bar']} />
 
 <ComponentLinks slugs={['breakdown']} />

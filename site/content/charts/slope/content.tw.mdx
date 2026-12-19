@@ -38,6 +38,106 @@ Firefox 的占比從 9% 降到 3%，相差 6 個百分點。若以原本的 9% �
 
 可以設定兩個以上的標籤，線條會依序連接各標籤對應的數值。標籤多時，[折線圖](/charts/line)較易閱讀。斜率圖最適合用一條直線呈現兩個時間點之間的變化。
 
+## 值得注意的線條 \{#emphasis\}
+
+有七條線時，重點通常只有其中兩條：跌最多的那條和漲最多的那條。為這兩條各指定一個 `category`，其餘設為 `category: 'gray'`。灰色的線會保留，讓這兩條可以和其他線對照著讀，每條線也仍然以自己的數值和名稱作結。
+
+<ComponentPreview name="emphasis" height={428} narrowHeight={448} title="值得注意的線條" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">Median in milliseconds, 2023 and 2025</p>
+  </div>
+  <figure class="chart" id="regions" style="--chart-height: 16rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('regions'), {
+    type: 'slope',
+    label: 'Median latency by region in 2023 and 2025, in milliseconds',
+    labels: ['2023', '2025'],
+    series: [
+      { name: 'Seoul', category: 'gray', values: [41, 43] },
+      { name: 'Tokyo', category: 'gray', values: [50, 49] },
+      { name: 'Singapore', category: 'gray', values: [57, 61] },
+      { name: 'Frankfurt', category: 'gray', values: [65, 67] },
+      { name: 'London', category: 'gray', values: [72, 73] },
+      { name: 'Virginia', category: 'blue', values: [82, 55] },
+      { name: 'São Paulo', category: 'orange', values: [96, 108] }
+    ]
+  })
+})
+</script>`} caption="把指標移到一條灰色的線上，或用方向鍵到達它：它會保留墨色，其他線條則退到後方。" />
+
+灰色代表一條線始終只是作為對照。如果每條線都是主角，而其中兩條是重點，請保留色彩，並把它們的名稱指定給 `highlight`，例如 `highlight: ['Virginia', 'São Paulo']`：在有線條被指向之前，其他線條會退到後方，並保留各自的位置和順序。兩者的差別請見[凸顯資料序列](/components/chart#highlight)。
+
+端點靠得很近時，標籤會被稍微錯開，不再剛好位於各自的線上；指標移到線上時，線條和它的數值提示會說明哪個是哪個。資料序列的名稱會完整寫在繪圖區之後，因此長名稱會占去線條的寬度。請讓名稱保持簡短，數字也一樣：單位只在說明文字中說一次。
+
+## 寫出變化 \{#change\}
+
+`change: true` 會在每條線最後一個數值之後，寫出從第一個數值到最後一個數值的變化，帶有正負號，並以 `format` 的寫法寫出：`55 (-27)  Virginia`。如果數值是占比，`format` 也會把它們之間的變化寫成占比 `-5%`，但實際上是五個百分點：請把能正確寫出變化的函式指定給 `change`，結尾就會讀成 `77% (-5 pts)  Virginia`。數值提示會在最後說出變化。
+
+<ComponentPreview name="change" height={396} title="寫出變化" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Cache hits</h3>
+    <p class="card-description">Share of requests, 2024 and 2025</p>
+  </div>
+  <figure class="chart" id="hits"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('hits'), {
+    type: 'slope',
+    change: function (change) { return change + ' pts' },
+    label: 'Share of requests served from the cache by region in 2024 and 2025, in percent',
+    labels: ['2024', '2025'],
+    series: [
+      { name: 'Tokyo', values: [71, 84] },
+      { name: 'Virginia', values: [82, 77] },
+      { name: 'Frankfurt', values: [64, 79] },
+      { name: 'São Paulo', values: [48, 69] }
+    ],
+    format: function (value) { return value + '%' }
+  })
+})
+</script>`} />
+
+São Paulo 增加最多，達 21 個百分點，Virginia 則是唯一下降的地區。有兩個以上的標籤時，無論線條在中間怎麼變化，變化仍然從第一個數值算到最後一個。
+
+## 三個時間點 \{#three\}
+
+第三個標籤會讓每條線都多一個轉折：之前、期間和之後。數字仍然只寫在第一端和最後一端，因此中間的時間點要從轉折來讀，精確數值則看數值提示。超過三、四個標籤時，這些轉折就成了趨勢，有刻度的[折線圖](/charts/line)會更好讀。
+
+<ComponentPreview name="three" height={396} title="三個時間點" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Accounts</h3>
+    <p class="card-description">Share by plan in 2021, 2023 and 2025</p>
+  </div>
+  <figure class="chart" id="plan-share"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('plan-share'), {
+    type: 'slope',
+    label: 'Share of accounts by plan in 2021, 2023 and 2025, in percent',
+    labels: ['2021', '2023', '2025'],
+    series: [
+      { name: 'Free', values: [68, 61, 47] },
+      { name: 'Pro', values: [24, 27, 34] },
+      { name: 'Team', values: [8, 12, 19] }
+    ],
+    format: function (value) { return value + '%' }
+  })
+})
+</script>`} />
+
+## 無障礙 \{#accessibility\}
+
+- 一個資料序列就是圖表的一個資料點，因此繪圖區是一份資料序列的清單，每個資料序列都會說出它在每個標籤的數值，例如「Firefox: 2019 9%, 2024 3%」。方向鍵依 `series` 的順序從一條線移到下一條。
+- 清單會說出兩個數值；使用 [`change`](#change) 時，最後還會說出兩者之間的變化，例如「Virginia: 2024 82%, 2025 77%, Change -5 pts」。沒有使用時，如果變化正是讀者應該記住的數字，請在圖表周圍的文字中說明。
+- 每條線都以自己的數值和名稱作結，因此線條絕不會只靠色彩區分，[值得注意的線條](#emphasis)裡的灰色線條也是如此。
+
+[使用圖表](/guide/charts#accessibility)說明所有圖表形式共通的事項。
+
 ## 選項 \{#options\}
 
 | 選項 | 預設 | |
@@ -47,9 +147,11 @@ Firefox 的占比從 9% 降到 3%，相差 6 個百分點。若以原本的 9% �
 | `series` | `[]` | 每個資料序列包含 `name`，並依圖表形式提供 `values`、`value`、`points`、`ranges` 或 `children`。也可指定 `category`、`type`、`low`、`high` 和圓環的 `max` |
 | `min`, `max` | 依資料調整 | 兩欄共用的刻度範圍上下限 |
 | `format` | 依語系 | 數值的顯示格式 |
+| `change` | `false` | 在每條線最後一個數值之後寫出它的變化：設為 `true`，或設為負責寫出變化的函式 |
+| `highlight` | 無 | 一條線的名稱或名稱清單，讓它們保持在前方：其他線條退到後方，但保留各自的色彩和位置 |
 | `current` | 無 | 標有 `aria-current` 的資料點索引 |
 
-各種圖表共用數值提示、鍵盤操作、圖例、色彩與刻度。請參閱 [圖表元件](/components/chart) 的完整選項、CSS 類別與自訂屬性。
+各種圖表共用數值提示、鍵盤操作、圖例、色彩與刻度。請參閱[圖表](/components/chart)的完整選項、類別與自訂屬性。
 
 ## 相關內容 \{#related\}
 

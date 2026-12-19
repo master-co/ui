@@ -31,25 +31,67 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
-如果各项目标的单位不同，为每个系列分别设置 `max`。运动 30 分钟、目标 60 分钟，与走了 4,000 步、目标 8,000 步，都会填满半圈。移除示例中的百分比格式化函数，并在系列名称中注明单位，便于正确理解原始数值。同时移除固定的 `center`，并将图表标签改成说明运动分钟数和步数。
+如果各项目标的单位不同，为每个系列分别设置 `max`。运动 30 分钟、目标 60 分钟，与走了 4,000 步、目标 8,000 步，都会填满半圈。还要为每个系列分别设置 `format`，代替示例中的百分比格式：在第一个系列上设置 `format: function (value) { return value + ' min' }` 后，图例中会写成“30 min”，圆环的名称会写成“Exercise: 30 min / 60 min”，而图表本身的格式在这些位置会写成百分比；表格也会这样写。最后移除固定的 `center`，并将图表标签改成说明运动分钟数和步数。
 
-只需展示一个数值及其接近上限的程度时，可使用[仪表盘](/components/gauge)。
+## 每个圆环各有总量 \{#max\}
+
+以不同事物计数的目标，各有不同的总量：40 个工单、24 次评审、12 次部署。为每个数据系列设置 `max`，每个圆环就会朝各自的总量填充。图例和中央显示的是圆环的数值，而不是总量，因此请在图表周围的文字中说明各个总量，就像这里的描述一样；每个圆环的名称会向屏幕阅读器同时说出两者。
+
+<ComponentPreview name="max" height={310} narrowHeight={422} title="每个圆环各有总量" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Sprint 42</h3>
+    <p class="card-description">Of 40 issues, 24 reviews and 12 deployments</p>
+  </div>
+  <figure class="chart chart-split" id="sprint" style="--chart-size: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('sprint'), {
+    type: 'rings',
+    label: 'Sprint 42: issues closed, reviews done and deployments made, each against its goal',
+    center: { value: '2', label: 'days left' },
+    series: [
+      { name: 'Issues', value: 34, max: 40 },
+      { name: 'Reviews', value: 15, max: 24 },
+      { name: 'Deployments', value: 15, max: 12 }
+    ]
+  })
+})
+</script>`} />
+
+圆环在达到 `max` 时填满。超过之后，圆环保持闭合，并用一个以表面色勾边的圆点标出它又绕了多远：目标为 12 次、实际 15 次的部署，圆点位于第二圈的四分之一处。闭合的圆环无论超出多少看起来都一样，因此这时无论在哪里读取，数值都会与总量一起写出：图例和中央写成 `15 / 12`，圆环的名称还会加上占比，即“Deployments: 15 / 12 (125%)”。达到总量的两倍时，第二圈正好走完，此后数值再大，圆点也停在顶部。数值为零时，只显示轨道。
+
+## 圆环的数量 \{#count\}
+
+这种图表形式适合放两到三个圆环。每个圆环都位于前一个圆环内侧，因此每增加一个圆环，都会占用中央的宽度：有三个圆环时，中央仍有空间放下两三个字符的数字和数值提示，有第四个时就放不下了。四个或更多读数请使用[横向柱状图](/charts/bar#across)，或每行一个[计量条](/components/meter)。圆环还会从外向内阅读，因此请把最重要的读数放在第一个。
+
+## 多环进度图、仪表盘还是环形图 \{#choosing\}
+
+只需展示一个数值及其接近上限的程度时，可使用[仪表盘](/components/gauge)。加起来构成一个整体的各个部分应使用[环形图](/charts/donut)：圆环不会相加，每个圆环都有自己的总量。
+
+## 无障碍 \{#accessibility\}
+
+- 每个圆环都是一个列表项，会说出自己的名称、数值和总量：“Issues: 34 / 40”。方向键从外环向内移动，获得焦点的圆环会沿轨道绘制轮廓。
+- 数值提示会代替 `center` 显示在中央：上方是数值，下方是圆环名称及其颜色。
+- 圆环的轨道是它自身颜色的浅色，因此尚未完成的部分会被读作同一个目标。图例为每种颜色标明名称；请保留图例，或在圆环周围的文字中写明各个圆环的名称。
+
+[使用图表](/guide/charts#accessibility)介绍了所有图表形式共有的无障碍要点。
 
 ## 选项 \{#options\}
 
 | 选项 | 默认值 | |
 | --- | --- | --- |
 | `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
-| `series` | `[]` | 每个系列包含 `name` 和 `values`，也可为扇区或圆环提供 `value`，或为散点图提供 `points`；还可指定 `category`、`type` 及圆环的 `max` |
+| `series` | `[]` | 每个数据系列包含 `name` 和 `values`，也可为扇区或圆环提供 `value`，或为散点图提供 `points`；还可指定 `category`、`type` 以及圆环的 `max` |
 | `max` | `100` | 一整圈代表的数值；数据系列自身的 `max` 优先 |
 | `format` | 由区域设置决定 | 数值的显示格式 |
-| `hole`, `center` | `.7`, 无 | 分别设置环形图内孔的大小和环形图或多环进度图的中心内容 |
-| `legend`, `toggle` | 有两个数据系列时显示, `true` | 分别控制是否显示图例，以及图例项是否以复选框呈现 |
+| `hole`, `center` | `.7`, 无 | 环形图的中心孔比例，以及环形图、多环进度图或旭日图中央显示的内容：一个 `value` 和一个 `label`。`value` 为函数时，会接收当前显示数值的总和并返回要显示的数字，因此总数会随图例变化 |
+| `legend`, `toggle` | 至少有两个数据系列时显示，`true` | 是否显示图例，以及图例项是否为复选框 |
 
-所有图表类型共用相同的读数提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart) 组件文档列出了全部选项、CSS 类和自定义属性。
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
 
 ## 相关内容 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['donut', 'pie']} />
+<ComponentLinks kind="charts" slugs={['donut', 'pie', 'bar', 'bullet']} />
 
-<ComponentLinks slugs={['gauge', 'progress']} />
+<ComponentLinks slugs={['gauge', 'progress', 'meter']} />

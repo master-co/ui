@@ -20,7 +20,7 @@ addEventListener('DOMContentLoaded', function () {
   MasterUI.chart(document.getElementById('storage'), {
     type: 'donut',
     label: 'Storage used by kind, in gigabytes',
-    center: { value: '248 GB', label: 'Used' },
+    center: { value: function (total) { return total + ' GB' }, label: 'Used' },
     format: function (value) { return value + ' GB' },
     series: [
       { name: 'Photos', value: 112 },
@@ -34,28 +34,70 @@ addEventListener('DOMContentLoaded', function () {
 
 照片占四个扇区合计 248 GB 中的 112 GB，约为已用空间的 45%。如果要看 500 GB 硬盘的使用率，改为传入两个扇区：已用 248 GB、可用 252 GB。此时已用空间占整圈的 49.6%。
 
-环形图的中央用于显示一个数值，可以是总计，也可以是需要突出的部分，由 `center` 指定。当指针悬停在某个扇区上时，中央会改为显示该扇区的数值和名称，环形本身不会被遮挡。为图表添加 `chart-split` 类后，图例会在绘图区旁纵向排列，每项末尾显示对应扇区的占比。空间不足时，图例会移到绘图区下方。
+环形图的中央用于显示一个数值，可以是总计，也可以是需要突出的部分，由 `center` 指定。这里它的 `value` 是一个函数：调用时会传入当前显示的扇区之和，因此这个数字就是圆环所绘内容的总计；从图例中隐藏某个扇区，也会把它从中央的数字中去掉。当指针悬停在某个扇区上时，中央会改为显示该扇区的数值和名称，环形本身不会被遮挡。为图表添加 `chart-split` 类后，图例会在绘图区旁纵向排列，每项末尾显示对应扇区的占比。空间不足时，图例会移到绘图区下方。
 
 `pie` 与环形图的区别在于没有中心孔。两种图表的宽度均由 `--chart-size` 控制，默认值为 12rem。`hole` 表示中心孔半径占环形图半径的比例，默认值为 .7。
 
+## 图例在下方 \{#legend-under\}
+
+不加 `chart-split` 时，图例是圆环下方的一行，每个名称后附上它的占比，卡片较窄时会换行。这种方式适用于太窄、无法在圆环旁放下一列图例的卡片，或名称短到可以读成一行的情况。
+
+以字符串给出的数字是页面自己的文字，不会随图例变化，例如这里的账户数、某个日期，或那个需要突出的部分。如果这个数字是各扇区的总计，请改为将 `center.value` 设为该总计的函数，例如 `(total) => total + ' GB'`，否则从图例中隐藏一个扇区后，中央显示的数字会多于圆环所展示的内容。
+
+<ComponentPreview name="legend-under" height={374} title="图例在下方" bodyClass="p-lg" behaviors html={`<div class="card max-w(300) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Accounts</h3>
+    <p class="card-description">By plan, today</p>
+  </div>
+  <figure class="chart" id="accounts" style="--chart-size: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('accounts'), {
+    type: 'donut',
+    toggle: false,
+    label: 'Accounts by plan',
+    center: { value: '1,226', label: 'Accounts' },
+    series: [
+      { name: 'Free', value: 580 },
+      { name: 'Pro', value: 420 },
+      { name: 'Team', value: 190 },
+      { name: 'Enterprise', value: 36 }
+    ]
+  })
+})
+</script>`} />
+
 ## 饼图或环形图 \{#pie-or-donut\}
 
-[环形图](/charts/donut)在中央留出空间来显示一个数值，饼图的扇区则占据整个圆。如果要在一根条形上展示各部分的构成，请使用[构成条](/components/breakdown)。
+[环形图](/charts/donut)在中央留出空间来显示一个数值，饼图的扇区则占据整个圆。如果要在一根条形上展示各部分的构成，请使用[占比分布](/components/breakdown)。
+
+只有各部分本身就是重点时，环形图的圆环才有意义。单独一个数字、旁边没有其他内容时，应使用[统计指标](/components/stat)；一个读数及其上限，例如 500 GB 中的 248 GB，应使用[仪表盘](/components/gauge)或[计量条](/components/meter)。大小相近的部分，例如 22% 和 19%，要沿基线比较才能区分，绕着圆环比较则很难：请绘制[柱状图](/charts/bar)。超过五个部分时使用[矩形树图](/charts/treemap)，需要精确到百分点的占比则使用[华夫格图](/charts/waffle)。
+
+## 无障碍 \{#accessibility\}
+
+- 每个扇区都是一个列表项，会说出自己的名称、数值和占比：“Photos: 112 GB (45.2%)”。占比按已绘制的扇区计算，因此会随图例变化。
+- 方向键从顶部开始绕着圆环移动，获得焦点的扇区会沿自身边缘绘制轮廓。扇区获得焦点期间，它的数值和名称会代替 `center` 显示在中央，因此数值提示永远不会遮住扇区。
+- `center` 是绘图区之后的文本，会在各扇区读完后读出。请在图表周围的文字中写出同一个数字，就像上面卡片的描述那样，让它不只出现在圆环中。
+- 图例在每个扇区的颜色旁写出名称和占比，因此不会有扇区只靠颜色区分。
+
+[使用图表](/guide/charts#accessibility)介绍了所有图表形式共有的无障碍要点。
 
 ## 选项 \{#options\}
 
 | 选项 | 默认值 | |
 | --- | --- | --- |
-| `label` | 无 | 绘图区的无障碍名称，说明图表展示的内容及其单位 |
-| `series` | `[]` | 每个数据系列包含 `name`，并按图表类型提供 `values`、扇区或圆环的 `value`，或散点图的 `points`。还可指定 `category`、`type` 以及圆环的 `max` |
+| `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
+| `series` | `[]` | 每个数据系列包含 `name` 和 `values`，也可为扇区或圆环提供 `value`，或为散点图提供 `points`；还可指定 `category`、`type` 以及圆环的 `max` |
 | `format` | 由区域设置决定 | 数值的显示格式 |
-| `hole`, `center` | `.7`, 无 | 环形图的中心孔比例，以及环形图或多个圆环中央显示的内容 |
-| `legend`, `toggle` | 有两个数据系列时显示图例, `true` | 是否显示图例，以及图例项是否为复选框 |
+| `highlight` | 无 | 一个扇区的名称或名称列表，用于[突出显示](/components/chart#highlight)这些扇区：其余扇区淡化，但保留各自的颜色 |
+| `hole`, `center` | `.7`, 无 | 环形图的中心孔比例，以及环形图、多环进度图或旭日图中央显示的内容：一个 `value` 和一个 `label`。`value` 为函数时，会接收当前显示数值的总和并返回要显示的数字，因此总数会随图例变化 |
+| `legend`, `toggle` | 至少有两个数据系列时显示，`true` | 是否显示图例，以及图例项是否为复选框 |
 
-所有图表类型共用相同的读数显示、按键操作、图例、颜色和刻度。有关这些行为以及所有选项、类和自定义属性，请参阅 [图表](/components/chart)。
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
 
 ## 相关内容 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['pie', 'rings']} />
+<ComponentLinks kind="charts" slugs={['pie', 'rings', 'bar', 'treemap', 'waffle']} />
 
-<ComponentLinks slugs={['breakdown', 'gauge']} />
+<ComponentLinks slugs={['breakdown', 'gauge', 'meter', 'stat']} />

@@ -48,7 +48,7 @@ addEventListener('DOMContentLoaded', function () {
 
 ## 突出一根柱 \{#quiet\}
 
-给图表添加 `chart-quiet` 类可淡化各柱，仅为标记了 `aria-current` 的数据点保留墨色，例如一周中的今天，或读者当前使用的方案。通过 `current` 指定该数据点的索引。`values: true` 会在每根柱的末端显示数值，适合柱数较少且需要看清具体数值的图表，也适合没有悬停交互的触摸屏。
+给图表添加 `chart-quiet` 类可淡化各柱，仅为标记了 `aria-current` 的数据点保留墨色，例如一周中的今天，或读者当前使用的方案。通过 `current` 指定该数据点的索引。这会在每个数据系列中各标记一根柱子；要在多个数据系列中突出其中一个，请将它的名称设为 [`highlight`](/components/chart#highlight)。`values: true` 会在每根柱的末端显示数值，适合柱数较少且需要看清具体数值的图表，也适合没有悬停交互的触摸屏。
 
 <ComponentPreview name="quiet" height={348} title="弱化其他柱并显示数值" bodyClass="p-lg" behaviors html={`<div class="card max-w(440) mx-auto">
   <div class="card-header">
@@ -69,6 +69,31 @@ addEventListener('DOMContentLoaded', function () {
   })
 })
 </script>`} />
+
+## 目标 \{#target\}
+
+用来对照各柱的目标是一条[参考线](/components/chart#references)，而不是数据系列：在目标值处横穿绘图区的一条虚线，线上标有名称，绘制在柱子上方。它没有柱子，没有图例标注，也不出现在数值提示中，每根柱子都会说明自己位于目标的哪一侧。
+
+<ComponentPreview name="target" height={364} title="目标" bodyClass="p-lg" behaviors html={`<div class="card max-w(440) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Tickets closed</h3>
+    <p class="card-description">Per week, against the team's target</p>
+  </div>
+  <figure class="chart" id="closed" style="--chart-height: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('closed'), {
+    type: 'bar',
+    label: 'Tickets closed per week',
+    labels: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'],
+    series: [{ name: 'Closed', values: [96, 104, 88, 131, 142, 118, 127, 109] }],
+    references: [{ value: 120, label: 'Target 120' }]
+  })
+})
+</script>`} />
+
+如果目标随柱子而变化，它就是一个数据系列：设置 `type: 'line'`，它就会绘制为[叠在柱子上的折线](#many)。如果每根柱子都是一项独立的指标，各自对照自己的目标并评判好坏，请绘制[子弹图](/charts/bullet)。如果各柱是构成同一项计数的各个原因，要回答的是哪几个原因占了大部分，[帕累托图](/charts/pareto)会对它们排序并累加各自的占比。
 
 ## 尚未结束的时段 \{#partial\}
 
@@ -93,6 +118,8 @@ addEventListener('DOMContentLoaded', function () {
   })
 })
 </script>`} />
+
+如果只有部分数据系列尚未结束，例如今年尚未过完的十二月对比去年完整的十二月，请改为分别为这些数据系列设置 `partial`：只有它们的柱子以斜线填充，并且各自在自己的名称后注明“截至目前”，而不是在月份名称后注明。设置了 `partial: false` 的数据系列，即使图表本身标出了尚未结束的时段，也保持完整。[作为参照的数据系列](/components/chart#quiet)中有一个用柱子展示的示例。
 
 ## 并排或堆叠 \{#stacked\}
 
@@ -267,7 +294,7 @@ addEventListener('DOMContentLoaded', function () {
 
 ## 多柱布局与叠加折线 \{#many\}
 
-各类别带平分绘图区的宽度，因此原本显示一周的空间也能放下一个月的数据。绘图区下方最多显示 12 个名称，宽度小于 24rem 时隔一个显示一个；名称较长时（例如日期），宽度小于 32rem 就会隔一个显示一个；如果名称长到绘图区达到 32rem 也无法并排显示，就会减少显示的名称，直到剩下的名称能够并排显示。设置了 `type: 'line'` 的数据系列会以折线叠绘在柱条上，并与柱条共用刻度，可用于显示目标值或移动平均值。两个指标需要不同的刻度时，必须分成两张图，不能使用双轴图。
+各类别带平分绘图区的宽度，因此原本显示一周的空间也能放下一个月的数据。绘图区下方最多显示 12 个名称，每个名称只在绘图区有足够空间让它与相邻名称并排时才显示：卡片变窄时，放不下的过长名称会在单词之后截断，然后每隔一个名称隐去一个，再在剩下的名称中每隔一个隐去一个，因此在任何宽度下都不会有名称相互重叠。每根柱子仍是一个带有完整名称的数据点。[绘图区下方的名称](/components/chart#names)完整介绍了这套规则。设置了 `type: 'line'` 的数据系列会以折线叠绘在柱条上，并与柱条共用刻度，可用于显示目标值或移动平均值。两个指标需要不同的刻度时，必须分成两张图，不能使用双轴图。
 
 <ComponentPreview name="many" height={434} narrowHeight={454} title="30 天" bodyClass="p-lg" responsive behaviors html={`<div class="card max-w(600) mx-auto">
   <div class="card-header">
@@ -278,19 +305,13 @@ addEventListener('DOMContentLoaded', function () {
 </div>
 <script>
 addEventListener('DOMContentLoaded', function () {
-  var requests = [49, 52, 58, 61, 44, 37, 56, 60, 64, 72, 75, 68, 45, 42, 69, 73, 81, 76, 78, 49, 48, 72, 80, 85, 83, 86, 58, 52, 82, 88]
-  var days = requests.map(function (value, index) { return 'Nov ' + (index + 1) })
-  var average = requests.map(function (value, index) {
-    var week = requests.slice(Math.max(0, index - 6), index + 1)
-    return Math.round(week.reduce(function (sum, next) { return sum + next }, 0) / week.length)
-  })
   MasterUI.chart(document.getElementById('november'), {
     type: 'bar',
     label: 'Requests per day in November, in thousands',
-    labels: days,
+    labels: Array.from({ length: 30 }, function (_, index) { return 'Nov ' + (index + 1) }),
     series: [
-      { name: 'Requests', values: requests },
-      { name: 'Weekly average', type: 'line', values: average, category: 'orange' }
+      { name: 'Requests', values: [49, 52, 58, 61, 44, 37, 56, 60, 64, 72, 75, 68, 45, 42, 69, 73, 81, 76, 78, 49, 48, 72, 80, 85, 83, 86, 58, 52, 82, 88] },
+      { name: 'Weekly average', type: 'line', category: 'orange', values: [49, 51, 53, 55, 53, 50, 51, 53, 54, 56, 58, 62, 63, 61, 62, 63, 65, 65, 66, 67, 68, 68, 69, 70, 71, 72, 73, 74, 75, 76] }
     ]
   })
 })
@@ -300,24 +321,26 @@ addEventListener('DOMContentLoaded', function () {
 
 | 选项 | 默认值 | |
 | --- | --- | --- |
-| `label` | 无 | 绘图区的无障碍名称，说明图表展示的内容及其单位 |
-| `labels` | `[]` | 沿坐标轴、雷达图四周或热力图各列上方显示的名称 |
-| `series` | `[]` | 每个数据系列包含 `name` 和图表类型所需的数据，可为 `values`、`value`、`points`、`ranges` 或 `children`，还可指定 `category`、`type`、`low` 和 `high`，以及环形图的 `max` |
+| `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
+| `labels` | `[]` | 沿坐标轴、环绕雷达图或位于热力图各列上方的名称 |
+| `series` | `[]` | 每个数据系列包含 `name` 和对应图表类型所需的数据：`values`、`value`、`points`、`ranges` 或 `children`；还可指定 `category`、`type`、`low` 和 `high`、圆环的 `max`、用于[作为参照的数据系列](/components/chart#quiet)的 `quiet`，以及该系列自己的 `partial` |
 | `stacked` | `false` | 堆叠柱条或面积。`'percent'` 将每组堆叠归一化为 100%，`'stream'` 让堆叠面积围绕中线分布 |
-| `horizontal` | `false` | 将柱状图、区间图、哑铃图和箱线图横向绘制 |
+| `horizontal` | `false` | 让条形、区间、哑铃和箱体横向绘制 |
 | `mark` | `'bar'` | `'lollipop'` 将柱条画成末端带圆点的细线 |
-| `min`, `max`, `ticks` | 自适应, `4` | 坐标轴的取值范围和大致的刻度数。散点图的横轴使用 `xMin`、`xMax` 和 `xTicks` |
+| `min`, `max`, `ticks` | 自动适配，`4` | 刻度范围的两端及大致的刻度数；散点图的横轴使用 `xMin`、`xMax` 和 `xTicks` |
 | `axis` | `true` | 是否显示刻度数值。设为 `false` 时只保留细网格线，适合卡片中的小图表 |
-| `format`, `tickFormat` | 随区域设置 | 数值和刻度标签的显示格式。散点图的横轴使用 `xFormat` |
-| `dots`, `values` | `false` | 是否标记折线上的每个数据点，以及是否显示每根柱条的数值 |
+| `format`, `tickFormat` | 由区域设置决定 | 数值和刻度的显示格式；散点图的横轴使用 `xFormat` |
+| `dots`, `values` | `false` | 标出折线上的每个数据点；写出每根柱子的数值 |
 | `current` | 无 | 标记了 `aria-current` 的数据点索引 |
-| `partial` | 无 | 尚未结束的时段的索引：其柱形以斜线填充，通往该点的线段画成虚线，名称中也会注明 |
-| `legend`, `toggle` | 有两个数据系列时显示, `true` | 是否显示图例，以及是否将图例项显示为复选框 |
+| `highlight` | 无 | 一个数据系列的名称或名称列表，用于[突出显示](/components/chart#highlight)这些系列：其余系列淡化，但保留各自的颜色和位置 |
+| `partial` | 无 | 尚未结束的时段的索引：其柱形以斜线填充，通往该点的线段画成虚线，名称中也会注明。数据系列自己的 `partial` 只对该系列生效，`partial: false` 则让它保持完整 |
+| `references` | `[]` | [标注在绘图区上的数值和时刻](/components/chart#references)：每项包含一个 `label`，以及刻度上的一个 `value`、位于某个标签处的 `at`，或从一个值 `from` 到另一个值 `to` 的参考区间；还可设置 `tone` |
+| `legend`, `toggle` | 至少有两个数据系列时显示，`true` | 是否显示图例，以及图例项是否为复选框 |
 
-各种图表共用同样的数值提示、键盘操作、图例、颜色和刻度机制。[图表](/components/chart) 文档列出了所有选项、类和自定义属性。
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
 
 ## 相关内容 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['line', 'area', 'radar']} />
+<ComponentLinks kind="charts" slugs={['line', 'area', 'radar', 'bullet', 'pareto']} />
 
 <ComponentLinks slugs={['breakdown', 'meter']} />

@@ -1,12 +1,12 @@
 ---
 title: "圓餅圖"
-description: "用圓形或環形的扇區呈現整體的組成，最好不超過五個部分。"
+description: "用圓形或環形的扇形呈現整體的組成，最好不超過五個部分。"
 ---
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
-圓餅圖與圓環圖都用來呈現整體的組成。每個扇區代表一部分占總量的比例，相鄰扇區之間的間距一致，轉角也採圓角。建議將整體分成最多五個部分，其餘併入「其他」，因為第六個細小的扇區很難辨讀。
+圓餅圖與圓環圖都用來呈現整體的組成。每個扇形代表一部分占總量的比例，相鄰扇形之間的間距一致，轉角也採圓角。建議將整體分成最多五個部分，其餘併入「其他」，因為第六個細小的扇形很難辨讀。
 
 <ComponentPreview name="pie" height={310} narrowHeight={454} title="圓餅圖" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
   <div class="card-header">
@@ -32,31 +32,101 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
-如果輸入的是次數，讀值也應保留次數。例如桌面 30 次、手機 10 次，桌面扇區占整個圓的 75%。若直接把百分號接在原始數值後面，30 次就會錯標為 30%。請用次數格式，或先把兩筆數值都換算成百分比再傳入。
+## 次數，而不是百分比 \{#counts\}
+
+如果輸入的是次數，讀值也應保留次數。例如桌面 30 次、手機 10 次，代表桌面的扇形占整個圓的 75%。若直接把百分號接在原始數值後面，30 次就會錯標為 30%。請用次數格式，或先把兩筆數值都換算成百分比再傳入。
+
+直接提供原本的次數，由圖表負責換算：圖例會說出每個扇形的占比，數值提示和扇形的名稱則說出次數，後面接著占比。扇形能拿來和整個圓的四分之一、一半或四分之三比較時，圓餅圖最好讀，就像這張圖一樣。
+
+<ComponentPreview name="counts" height={348} title="次數，圖例位於下方" bodyClass="p-lg" behaviors html={`<div class="card max-w(300) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Sessions</h3>
+    <p class="card-description">12,480 today, by device</p>
+  </div>
+  <figure class="chart" id="devices" style="--chart-size: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('devices'), {
+    type: 'pie',
+    label: 'Sessions today by device',
+    series: [
+      { name: 'Desktop', value: 9360 },
+      { name: 'Mobile', value: 3120 }
+    ]
+  })
+})
+</script>`} />
+
+## 長尾 \{#other\}
+
+真實的清單都有長尾：四個重要的國家，加上十幾個各自只占一兩個百分點的國家。請排序清單，保留最大的四個，把其餘的加總成一個扇形，並依它的內容命名。為這個扇形設定 `category: 'gray'`，讓它被讀成剩餘的部分，而不是第五項，並在讀者會找的地方說明它包含多少項。
+
+<ComponentPreview name="other" height={310} narrowHeight={474} title="收合的長尾" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Visitors</h3>
+    <p class="card-description">By country this month; Other is six more</p>
+  </div>
+  <figure class="chart chart-split" id="countries" style="--chart-size: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var countries = [
+    { name: 'Japan', value: 4820 },
+    { name: 'Germany', value: 3110 },
+    { name: 'United States', value: 2740 },
+    { name: 'Taiwan', value: 1850 },
+    { name: 'France', value: 420 },
+    { name: 'Brazil', value: 330 },
+    { name: 'India', value: 260 },
+    { name: 'Korea', value: 210 },
+    { name: 'Singapore', value: 150 },
+    { name: 'Australia', value: 110 }
+  ]
+  countries.sort(function (a, b) { return b.value - a.value })
+  var rest = countries.slice(4).reduce(function (sum, each) { return sum + each.value }, 0)
+  MasterUI.chart(document.getElementById('countries'), {
+    type: 'pie',
+    label: 'Visitors this month by country',
+    series: countries.slice(0, 4).concat([{ name: 'Other', value: rest, category: 'gray' }])
+  })
+})
+</script>`} />
 
 ## 側邊圖例 \{#legend\}
 
-在圖表上套用 `chart-split` 類別，圖例就會在圓餅圖側邊排成一欄，每個項目的末端會顯示對應扇區的占比。側邊空間不足時，圖例會移到圓餅圖下方。
+在圖表上套用 `chart-split` 類別，圖例就會在圓餅圖側邊排成一欄，每個項目的末端會顯示對應扇形的占比。側邊空間不足時，圖例會移到圓餅圖下方。
 
 `pie` 和圓環圖的差別在於中央沒有挖空。`--chart-size` 控制這兩種圖表的寬度，預設為 12rem。`hole` 是圓環圖中央孔洞的半徑占整個圓環外半徑的比例，預設為 .7。
 
 ## 圓餅圖或圓環圖 \{#pie-or-donut\}
 
-[圓環圖](/charts/donut)的中央可放一個數字，圓餅圖則讓各扇區填滿整個圓。若要在單根長條上呈現各部分的占比，可使用[組成分布](/components/breakdown)元件。
+[圓環圖](/charts/donut)的中央可放一個數字，圓餅圖則讓各扇形填滿整個圓。若要在單根長條上呈現各部分的占比，可使用[占比分布](/components/breakdown)元件。
+
+圓餅圖靠角度來讀，讀者很擅長拿角度和四分之一或一半比較，卻不擅長拿角度互相比較。大小相近的部分，例如 22% 和 19%，適合[長條圖](/charts/bar)：在基準線上，差異就是長度。必須精確讀到 1% 的占比適合[華夫格圖](/charts/waffle)，超過五個部分適合[樹狀矩形圖](/charts/treemap)；組成比例逐季變化的整體，則適合[堆疊成整體的長條圖](/charts/bar#percent)，而不是一排圓餅圖。
+
+## 無障礙 \{#accessibility\}
+
+- 每個扇形都是一個清單項目，說出它的名稱、數值和占比，例如「Desktop: 9,360 (75%)」。占比依實際繪製的扇形計算，因此會跟著圖例變化。
+- 方向鍵從頂端開始沿圓形移動，取得焦點的扇形會沿著自己的邊緣畫出外框。數值提示會顯示在扇形上。
+- 圖例會在每個扇形的色彩和占比旁標出名稱，因此沒有任何扇形只靠色彩辨識。請保留圖例，或在圓餅圖周圍的文字中為各扇形命名。
+
+[使用圖表](/guide/charts#accessibility)說明所有圖表形式共通的事項。
 
 ## 選項 \{#options\}
 
 | 選項 | 預設 | |
 | --- | --- | --- |
 | `label` | 無 | 說明圖表呈現的內容與單位，作為繪圖區的無障礙名稱 |
-| `series` | `[]` | 每個資料序列都有 `name`，並提供 `values`、扇區或圓環用的 `value`，或散佈圖用的 `points`。可選填 `category`、`type` 和圓環的 `max` |
+| `series` | `[]` | 每個資料序列都有 `name`，並提供 `values`、扇形或圓環用的 `value`，或散佈圖用的 `points`。可選填 `category`、`type` 和圓環的 `max` |
 | `format` | 依地區設定 | 數值的顯示格式 |
+| `highlight` | 無 | 一個扇形的名稱或名稱清單，讓它們[凸顯在前方](/components/chart#highlight)：其他扇形退到後方，但保留各自的色彩 |
 | `legend`, `toggle` | 有兩個資料序列時顯示、`true` | 是否顯示圖例，以及是否將圖例項目呈現為核取方塊 |
 
 各種圖表共用數值提示、鍵盤操作、圖例、色彩與刻度。[圖表](/components/chart) 元件提供這些功能，並列出所有選項、CSS 類別與自訂屬性。
 
-## 相關項目 \{#related\}
+## 相關內容 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['donut', 'rings']} />
+<ComponentLinks kind="charts" slugs={['donut', 'rings', 'bar', 'waffle', 'treemap']} />
 
 <ComponentLinks slugs={['breakdown']} />

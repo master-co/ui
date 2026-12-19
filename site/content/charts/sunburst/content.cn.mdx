@@ -6,7 +6,7 @@ description: "用两层圆环展示整体、各组成部分及其细分。"
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
-旭日图将一个整体分两层展示。每个数据系列占内环的一个扇区，表示它在整体中的占比。其 `children` 则占据该扇区外侧的外环扇区。这样就能从内向外看清整体的各个部分，以及各部分的构成。同一部分的子项沿用该部分的颜色，并以不同程度的浅色区分。圆心留给读数面板。
+旭日图将一个整体分两层展示。每个数据系列占内环的一个扇区，表示它在整体中的占比。其 `children` 则占据该扇区外侧的外环扇区。这样就能从内向外看清整体的各个部分，以及各部分的构成。同一部分的子项沿用该部分的颜色，并以不同程度的浅色区分。圆心留给数值提示。
 
 <ComponentPreview name="sunburst" height={326} narrowHeight={420} title="旭日图" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
   <div class="card-header">
@@ -30,19 +30,126 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
-各部分的值默认为其子项之和，也可以通过 `value` 单独指定。没有子项的部分仅在内环占一个扇区。图例列出各部分的名称，子项名称则显示在读数面板中，也包含在相应数据点的名称中。建议只展示两层，每个部分只保留少量子项。第三圈难以辨读，如需展示更多部分，可用[矩形树图](/charts/treemap)。
+各部分的值默认为其子项之和，也可以通过 `value` 单独指定。没有子项的部分仅在内环占一个扇区。图例列出各部分的名称，子项名称则显示在数值提示中，也包含在相应数据点的名称中。建议只展示两层，每个部分只保留少量子项。第三圈难以辨读，如需展示更多部分，可用[矩形树图](/charts/treemap)。
+
+## 没有子项的部分 \{#uneven\}
+
+实际数据很少处处都有两层。没有 `children` 的部分会给出自己的 `value`，只在内环中占一个扇区，它外侧的外环留空。请把这类部分放在最后，使外环连成一段而不被打断，并为剩余部分设置 `category: 'gray'`。
+
+<ComponentPreview name="uneven" height={326} narrowHeight={464} title="没有子项的部分" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Storage</h3>
+    <p class="card-description">248 GB by kind, and by format where it is known</p>
+  </div>
+  <figure class="chart chart-split" id="formats" style="--chart-size: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('formats'), {
+    type: 'sunburst',
+    label: 'Storage used by kind and by format, in gigabytes',
+    format: function (value) { return value + ' GB' },
+    series: [
+      { name: 'Photos', children: [{ name: 'RAW', value: 68 }, { name: 'JPEG', value: 44 }] },
+      { name: 'Video', children: [{ name: '4K', value: 52 }, { name: '1080p', value: 22 }] },
+      { name: 'Documents', value: 38 },
+      { name: 'Other', value: 24, category: 'gray' }
+    ]
+  })
+})
+</script>`} />
+
+同时给出 `value` 和 `children` 的部分会按其数值绘制，而它的子项无论加起来是多少，都会占满它的整个角度。因此请二选一：一个部分中超出已命名子项的内容，应作为一个单独的子项，并按其实际内容命名。
+
+## 选中扇区 \{#select\}
+
+设置 `select: true` 后，两个圆环中的扇区都可以选中，页面会在图表旁显示其中的内容。`chartselect` 会在 `detail` 中说明选中的是哪个扇区：`series` 是该部分在你所给的 `series` 中的索引，`child` 是扇区在该部分的 `children` 中的索引，内环的扇区则为 `null`。请根据这两个值从你自己的数据中读取扇区。`name` 是扇区的名称，`index` 按数据中的顺序计数扇区，先是一个部分，再是它的子项，因此图例隐藏其他部分时，两者都不会改变。这里的图例是普通列表，即 `toggle: false`，因此图表下方显示的扇区始终是已绘制的扇区。
+
+<ComponentPreview name="select" height={510} narrowHeight={690} title="选中扇区" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Spend</h3>
+    <p class="card-description">$12,600 this month, by team and service</p>
+  </div>
+  <figure class="chart chart-split" id="spend" style="--chart-size: 11rem"></figure>
+  <section class="flex flex-col gap-xs mt-md" aria-labelledby="spend-slice">
+    <h4 class="heading heading-xs" id="spend-slice">All teams</h4>
+    <dl class="data-list">
+      <div class="data-list-item">
+        <dt class="data-list-term">Spend</dt>
+        <dd class="data-list-value" id="spend-amount">$12,600</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Share of the month</dt>
+        <dd class="data-list-value" id="spend-share">100%</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Against last month</dt>
+        <dd class="data-list-value" id="spend-change">+$840</dd>
+      </div>
+    </dl>
+  </section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var teams = [
+    { name: 'Platform', children: [{ name: 'Compute', value: 4200, change: 310 }, { name: 'Storage', value: 1800, change: 120 }, { name: 'Network', value: 900, change: -40 }] },
+    { name: 'Data', children: [{ name: 'Warehouse', value: 3100, change: 420 }, { name: 'Pipelines', value: 1200, change: 90 }] },
+    { name: 'Web', children: [{ name: 'Hosting', value: 800, change: -80 }, { name: 'CDN', value: 600, change: 20 }] }
+  ]
+  var sum = function (list, key) { return list.reduce(function (total, each) { return total + each[key] }, 0) }
+  var dollars = function (value) { return '$' + value.toLocaleString('en-US') }
+  var signed = function (value) { return (value < 0 ? '−$' : '+$') + Math.abs(value).toLocaleString('en-US') }
+  var total = function (list) { return { value: sum(list, 'value'), change: sum(list, 'change') } }
+  var whole = total(teams.map(function (team) { return total(team.children) }))
+  var root = document.getElementById('spend')
+  // The event says the team and, for a slice of the outer ring, which of its services.
+  function show(detail) {
+    var team = detail.series === null ? null : teams[detail.series]
+    var slice = !team ? whole : detail.child === null ? total(team.children) : team.children[detail.child]
+    document.getElementById('spend-slice').textContent = !team ? 'All teams' : detail.child === null ? team.name : team.name + ', ' + detail.name
+    document.getElementById('spend-amount').textContent = dollars(slice.value)
+    document.getElementById('spend-share').textContent = Math.round(slice.value / whole.value * 1000) / 10 + '%'
+    document.getElementById('spend-change').textContent = signed(slice.change)
+  }
+  root.addEventListener('chartselect', function (event) { show(event.detail) })
+  MasterUI.chart(root, {
+    type: 'sunburst',
+    select: true,
+    toggle: false,
+    label: 'Spend this month by team and service, in dollars',
+    format: dollars,
+    series: teams
+  })
+})
+</script>`} caption="按下任一圆环中的扇区，或用 Tab 和方向键移到该扇区后按 Enter，即可在图表下方查看它。再按一次查看所有团队。" />
+
+## 旭日图、环形图还是矩形树图 \{#choosing\}
+
+旭日图适合由少数几个部分组成的整体，而且每个部分由什么构成和它的大小同样重要。只有一层时，请绘制[环形图](/charts/donut)：每个部分在外环中只有一个扇区，并不能提供新的信息。部分超过五个，或外环中的扇区超过十二个时，细小的扇区难以辨读，用[矩形树图](/charts/treemap)更合适。要相互比较各部分由什么构成，请绘制[百分比堆叠柱状图](/charts/bar#percent)，或用[马赛克图](/charts/marimekko)保留它们的规模：两个部分的外环扇区起始角度不同，无法相互对照。
+
+## 无障碍 \{#accessibility\}
+
+- 两个圆环中的每个扇区都是一个列表项。部分会说出自己的名称、数值及其占整体的比例：“Platform: $6,900 (54.8%)”；子项会先说出所属的部分：“Platform, Compute: $4,200 (33.3%)”，因此不看图也能知道它的位置。
+- 方向键先遍历一个部分及其子项，再移到下一个部分，这也是列表的朗读顺序。数值提示显示在中央，获得焦点的扇区会沿自身边缘绘制轮廓。
+- 子项与同级子项之间靠所属部分颜色的不同深浅区分，而图例不会为这些深浅命名。子项的名称只出现在数值提示和列表中，因此如果子项是重点，请在图表周围的文字中或[表格](/components/table)中写明它们的名称。
+- 使用 `select` 时，绘图区是列表框，每个扇区是一个选项，因此屏幕阅读器会说出选中的是哪一个。
+
+[使用图表](/guide/charts#accessibility)介绍了所有图表形式共有的无障碍要点。
 
 ## 选项 \{#options\}
 
 | 选项 | 默认值 | |
 | --- | --- | --- |
 | `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
-| `series` | `[]` | 每个数据系列包含 `name` 和对应图表类型所需的数据：`values`、`value`、`points`、`ranges` 或 `children`。可选字段包括 `category`、`type`、`low` 和 `high`，以及圆环的 `max` |
-| `format` | 使用区域设置 | 数值的显示格式 |
-| `legend`, `toggle` | 有两个数据系列时显示图例，`true` | 是否显示图例，以及图例项是否为复选框 |
+| `series` | `[]` | 每个数据系列包含 `name` 和对应图表类型所需的数据：`values`、`value`、`points`、`ranges` 或 `children`；还可指定 `category`、`type`、`low` 和 `high`，以及圆环的 `max` |
+| `format` | 由区域设置决定 | 数值的显示格式 |
+| `select`, `selected` | `false`，无 | 是否可以通过点按、Enter 或 Space [选中扇区](#select)，以及初始选中的扇区索引 |
+| `legend`, `toggle` | 至少有两个数据系列时显示，`true` | 是否显示图例，以及图例项是否为复选框 |
 
-所有图表类型共用读数面板、键盘操作、图例、配色和刻度机制。[图表](/components/chart) 组件文档列出了所有选项、CSS 类和自定义属性。
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
 
 ## 相关内容 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['donut', 'pie', 'treemap']} />
+<ComponentLinks kind="charts" slugs={['donut', 'pie', 'treemap', 'marimekko', 'bar']} />
+
+<ComponentLinks slugs={['table']} />
