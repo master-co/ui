@@ -7,6 +7,8 @@
  * declared, so a list, a theme or a region sets them once for every row it holds.
  * A row follows one alignment: its media, its words and its end center on one another, which holds while the
  * words are a title and one line under it. Anything more is list-meta, a line under the words.
+ * A picture of the thing itself, a product, a file, a frame of a video, is a list-thumbnail: a box of one width
+ * and one shape that the picture covers, with the small control's corner. Beside three lines it starts with the words.
  */
 @layer components.ui {
   .list {
@@ -47,6 +49,28 @@
   /* What the row is recognized by: an avatar, an icon or a thumbnail. */
   .list-media {
     flex: none;
+  }
+
+  /*
+   * A thumbnail: the media of a row that is a picture of the thing itself, on the <img>, the <video> or the <svg>,
+   * beside list-media. Every row's picture takes one box, --list-thumbnail-size wide in the shape of
+   * --list-thumbnail-ratio, a 40px square when neither is set, and covers it, cut at its edges, whatever its own
+   * proportions: a column of pictures of several shapes would give the words several edges. Both are read and not
+   * declared, so a list sets them once for every row. The corner is the small control's, as a carousel's
+   * thumbnail has, and a hairline inside the edge keeps a pale picture from dissolving into the page, as a
+   * figure's does. Until the picture loads the box is a well of the same size, so no row moves.
+   */
+  .list-thumbnail {
+    display: block;
+    width: var(--list-thumbnail-size, 2.5rem);
+    height: auto;
+    aspect-ratio: var(--list-thumbnail-ratio, 1);
+    border-radius: calc(var(--radius-control-sm) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    background: var(--color-surface-inset);
+    object-fit: cover;
+    outline: var(--contour-width) solid var(--color-line-image-strong);
+    outline-offset: calc(-1 * var(--contour-width));
   }
 
   /* The words. */
@@ -168,6 +192,25 @@
 
     .list-meta {
       grid-area: 2 / 2 / auto / -1;
+    }
+  }
+
+  /*
+   * A thumbnail beside three lines is not centered on the first two, as an avatar is: a picture may be taller than
+   * they are, and the row above it would then open between the words and their third line. It stands beside all
+   * three and starts with them, and the lines keep to one another: when the picture is the taller, the room it
+   * leaves goes under the third line.
+   */
+  .list-row:has(.list-meta):has(.list-thumbnail) {
+    grid-template-rows: auto 1fr;
+
+    .list-thumbnail {
+      grid-row: 1 / span 2;
+      align-self: start;
+    }
+
+    .list-meta {
+      align-self: start;
     }
   }
 
@@ -453,9 +496,18 @@
     color: var(--color-text-disabled);
     cursor: not-allowed;
 
-    /* Its title, description and end keep inks of their own: they step back with the row, or it reads as live. */
-    & :is(.list-title, .list-description, .list-end) {
+    /* Its title, description, third line and end keep inks of their own: they step back with the row, or it reads as live. */
+    & :is(.list-title, .list-description, .list-meta, .list-end) {
       color: inherit;
+    }
+
+    /*
+     * What the row is recognized by steps back with it. A bare icon takes the row's ink, above. A photo, initials
+     * on their chip, an icon in its frame or a thumbnail cannot take an ink, so the media fades to half, as the
+     * photo of a disabled avatar does: a fade leaves a picture its own colors, in forced colors too.
+     */
+    .list-media:not(.icon) {
+      opacity: .5;
     }
   }
 
@@ -483,7 +535,7 @@
     }
   }
 
-  :is(.list, .list-row, .list-body, .list-meta, .list-end)[hidden]:not([hidden="until-found" i]) {
+  :is(.list, .list-row, .list-body, .list-meta, .list-end, .list-thumbnail)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }
