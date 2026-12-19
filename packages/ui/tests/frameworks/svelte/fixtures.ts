@@ -28,6 +28,7 @@ import Copy from '../../../frameworks/svelte/Copy.svelte'
 import CropperExample from './CropperExample.svelte'
 import ContextMenuExample from './ContextMenuExample.svelte'
 import DialogExample from './DialogExample.svelte'
+import ListboxActionExample from './ListboxActionExample.svelte'
 import DialogSheetExample from './DialogSheetExample.svelte'
 import FieldExample from './FieldExample.svelte'
 import KanbanExample from './KanbanExample.svelte'
@@ -66,6 +67,7 @@ export const fixtures = {
   'field': FieldExample,
   'gantt': Gantt,
   'listbox': Listbox,
+  'listbox-action': ListboxActionExample,
   'log': LogExample,
   'menu': MenuExample,
   'gradient': Gradient,

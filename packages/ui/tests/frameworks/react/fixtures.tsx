@@ -15,7 +15,7 @@ import { Dialog } from '../../../frameworks/react/dialog.tsx'
 import { Field } from '../../../frameworks/react/field.tsx'
 import { Gantt } from '../../../frameworks/react/gantt.tsx'
 import { Kanban, type KanbanProps } from '../../../frameworks/react/kanban.tsx'
-import { Listbox } from '../../../frameworks/react/listbox.tsx'
+import { Listbox, type ListboxProps } from '../../../frameworks/react/listbox.tsx'
 import { Log, type LogProps } from '../../../frameworks/react/log.tsx'
 import { Menu, type MenuProps } from '../../../frameworks/react/menu.tsx'
 import { Gradient } from '../../../frameworks/react/gradient.tsx'
@@ -188,6 +188,11 @@ function ContextMenuExample(props: MenuProps) {
   )
 }
 
+/** A list with an action: when no framework fits, the reader can suggest one. */
+function ListboxActionExample({ onAction, ...props }: ListboxProps & { onAction?: () => void }) {
+  return <Listbox {...props} action={attributes => <div {...attributes} onClick={onAction}>Suggest a framework</div>} />
+}
+
 function DialogExample(props: DialogProps) {
   return (
     <Dialog id="delete-project" aria-labelledby="delete-project-title" trigger={attributes => <button type="button" className="btn" {...attributes}>Delete project</button>} {...props}>
@@ -283,6 +288,7 @@ export const fixtures = {
   'field': FieldExample,
   'gantt': Gantt,
   'listbox': Listbox,
+  'listbox-action': ListboxActionExample,
   'log': LogExample,
   'menu': MenuExample,
   'gradient': Gradient,

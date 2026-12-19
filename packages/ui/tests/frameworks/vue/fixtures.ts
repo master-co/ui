@@ -28,6 +28,7 @@ import Copy from '../../../frameworks/vue/Copy.vue'
 import CropperExample from './CropperExample.vue'
 import ContextMenuExample from './ContextMenuExample.vue'
 import DialogExample from './DialogExample.vue'
+import ListboxActionExample from './ListboxActionExample.vue'
 import DialogSheetExample from './DialogSheetExample.vue'
 import FieldExample from './FieldExample.vue'
 import KanbanExample from './KanbanExample.vue'
@@ -66,6 +67,7 @@ export const fixtures: Record<string, Component> = {
   'field': FieldExample,
   'gantt': Gantt,
   'listbox': Listbox,
+  'listbox-action': ListboxActionExample,
   'log': LogExample,
   'menu': MenuExample,
   'gradient': Gradient,

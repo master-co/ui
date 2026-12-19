@@ -4,6 +4,7 @@ description: "選択肢の一覧です。コンボボックスやコマンドパ
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -103,7 +104,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 スクリプトは、一致しない選択肢に`hidden`属性を設定して絞り込みます。すると、追加のスクリプトなしで、`:has()`によって次の2つの表示が切り替わります。
 
-- すべての選択肢が非表示になると`listbox-empty`が表示され、1件でも再表示されると消えます。
+- すべての選択肢が非表示になると`listbox-empty`が表示され、1件でも再表示されると消えます。中に入れるのは文言です。それを受けて利用者ができる操作は、[リスト内のアクション](#actions)にします。
 - `listbox-group`は、見出しと選択肢を囲む`role="group"`要素です。配下の選択肢がすべて非表示になると要素全体が隠れ、見出しだけが残ることはありません。
 
 <ComponentPreview name="empty" height={128} title="一致する項目がありません" bodyClass="p-lg" html={`<div class="sheet sheet-flat max-w(320) mx-auto">
@@ -113,6 +114,64 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
     <div class="listbox-empty">No regions match "zz".</div>
   </div>
 </div>`} />
+
+## 読み込み中 \{#loading\}
+
+サーバーから届く選択肢は、最初はまだありません。応答を待っているリストは、空のリストとは違います。リクエストの送信中は、リスト（`role="listbox"`を持つ要素）に`aria-busy="true"`を設定し、応答を書き込んだときや読み込めなかったときに取り除きます。描画されるものはすべてこの属性から決まります。ページに置いたリストボックスでも、[コンボボックス](/components/combobox#loading)、[コマンドパレット](/components/command#loading)、[メッセージ入力欄](/components/composer)のリストでも同じです。
+
+<ComponentPreview name="loading" height={192} narrowHeight={280} title="読み込み中" bodyClass="p-lg" html={`<div class="flex flex-wrap justify-center items-start gap-md">
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Regions" aria-busy="true" tabindex="0">
+      <div class="listbox-busy"><span class="spinner" aria-hidden="true"></span>Loading regions…</div>
+      <div class="listbox-empty">No regions yet.</div>
+    </div>
+  </div>
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Regions, refreshing" aria-busy="true" tabindex="0">
+      <div class="listbox-option" role="option" aria-checked="true">Tokyo</div>
+      <div class="listbox-option" role="option" aria-checked="false">Frankfurt</div>
+      <div class="listbox-option" role="option" aria-checked="false">Virginia</div>
+      <div class="listbox-busy"><span class="spinner" aria-hidden="true"></span>Loading regions…</div>
+      <div class="listbox-empty">No regions yet.</div>
+    </div>
+  </div>
+</div>`} caption="表示するものがない処理中のリストは読み込み中であることを示し、前の応答をまだ持っているリストはそれを控えめにして残します。" />
+
+- **読み込み中の行。** リストの中、`listbox-empty`の前に、「Loading regions…」のような`listbox-busy`を書きます。リストが処理中で、表示する選択肢がない間だけ、空の行と同じ位置に同じ高さで表示されます。そのため一方がもう一方と入れ替わるだけで、リストががたつきません。先頭に、支援技術から隠した[スピナー](/components/spinner)を置いてもかまいません。コンボボックスが開閉ボタンに表示するように、パターン自体がすでにスピナーを表示している場合は、文言だけで十分です。
+- **待っている間は空と表示しません。** リストが処理中の間、`listbox-empty`は非表示です。空かどうかはまだわからないためです。
+- **前の応答は残ります。** リストに残っている選択肢はリストの高さを保ち、160ms後にインク色が半分の濃さに下がります。そのため、すぐに届いた応答では途中で何も変わりません。動きはこの遅延だけで、スピナーは[動きを抑える設定](/components/spinner#accessibility)に自動で従います。
+- **キー操作。** 処理中のリストでは、ビヘイビアがアクティブな選択肢を選ばないため、<kbd>Enter</kbd>で前の応答の選択肢を選んでしまうことはありません。矢印キーでの移動はできるので、利用者が自分で移動した選択肢は選択できます。処理中でなくなったリストにフォーカスがあれば、選択済みの選択肢、なければ先頭の選択肢がアクティブになります。
+- **読み上げ。** `aria-busy`は、リストが不完全であることを支援技術に伝えますが、何も読み上げません。コンボボックスとコマンドパレットには、ビヘイビアが書き込むステータス領域があります。ページに置いたリストボックスでは、ページ自身の`role="status"`要素で、読み込む内容を「Loading regions…」、続いて「12 regions」のように伝えます。
+
+## リスト内のアクション \{#actions\}
+
+一致するものがないとき、利用者が次にしたいのは、入力したものを作成することや、失敗の後にもう一度問い合わせることである場合がよくあります。これはアクションなので、キー操作がすでに届いている場所に置きます。`listbox-empty`の後に、`listbox-action`を付けた選択肢として書きます。
+
+<ComponentPreview name="action" height={200} narrowHeight={320} title="リスト内のアクション" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap justify-center items-start gap-md">
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Labels matching infra" tabindex="0">
+      <div class="listbox-option" role="option" aria-checked="false">infrastructure</div>
+      <div class="listbox-option" role="option" aria-checked="true">infra-cost</div>
+      <div class="listbox-empty">No label matches “infra”.</div>
+      <hr class="listbox-separator">
+      <div class="listbox-option listbox-action" role="option"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>Create “infra”</div>
+    </div>
+  </div>
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Labels matching edge" tabindex="0">
+      <div class="listbox-option" role="option" aria-checked="false" hidden>infrastructure</div>
+      <div class="listbox-option" role="option" aria-checked="true" hidden>infra-cost</div>
+      <div class="listbox-empty">No label matches “edge”.</div>
+      <hr class="listbox-separator">
+      <div class="listbox-option listbox-action" role="option"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>Create “edge”</div>
+    </div>
+  </div>
+</div>`} caption="一致する項目があるときは区切り線の下に、一致する項目がないときはそれを伝える行の後にアクションが表示されます。" />
+
+- **選択肢として書きます。** `role="option"`を持つ`listbox-option listbox-action`なので、矢印キーで到達でき、アクティブな選択肢と同じように読み上げられ、<kbd>Enter</kbd>、<kbd>Space</kbd>、または押す操作でクリックされます。その`click`イベントを監視します。
+- **値ではありません。** アクションはチェックされることも、フィールドに書き込まれることもなく、絞り込みで隠れることもありません。文言を書き込むのと同じく、表示と非表示はページが`hidden`で切り替えます。一致する項目としても数えないため、アクションがその下にあっても、`listbox-empty`は一致するものがないことを伝え続けます。
+- **`listbox-empty`には文言だけを入れます。** その中のボタンやリンクは選択肢の外にあるため、フォーカスがフィールドにとどまるコンボボックスやコマンドパレットのキー操作では到達できません。アクションの行なら、キーボードでも、ポインターでも、スクリーンリーダーでも、1回押すだけで操作できます。
+- **アクションは1つにし、その動作で名前を付けます。** 「Create “edge”」、「Retry」、「Search the documentation」などです。前に置いた`listbox-separator`がアクションを一致する項目から区切り、一致する項目がなくなると一緒に隠れます。
 
 ## ビヘイビア \{#behavior\}
 
@@ -133,6 +192,8 @@ list.addEventListener('change', () => {
 - **選択。** <kbd>Enter</kbd>、<kbd>Space</kbd>、またはクリックで、対象の選択肢に`aria-checked="true"`を、ほかの選択肢に`false`を設定します。
 - **イベント。** 選択内容が変わるたびに、リストボックスは`input`、`change`の順にイベントを発行します。選択済みの項目は、`aria-checked="true"`が付いた選択肢を取得して確認します。
 - **操作対象外の選択肢。** 非表示の選択肢と`aria-disabled="true"`が付いた選択肢は、アクティブにならず、選択もできません。
+- **変化する選択肢。** リストボックスにフォーカスがあり、アクティブな選択肢がない状態で、選択肢が書き込まれたり、表示・非表示が切り替わったりすると、いずれかの選択肢がアクティブになります。そのため、キー操作には常に起点があります。[処理中のリスト](#loading)では、まず応答を待ちます。
+- **アクション。** [`listbox-action`](#actions)を持つ選択肢は、選択されるのではなくクリックされます。チェックされることはなく、範囲選択やすべての選択肢の選択からも除かれます。
 
 リストボックスに`aria-multiselectable="true"`を指定すると、操作した選択肢だけが選択または解除され、ほかの選択肢の状態は維持されます。ファイル一覧と同様に、キー操作で連続した範囲の選択肢も選べます。最後に選んだ選択肢が起点となり、<kbd>Shift</kbd>を押したまま矢印キーや<kbd>Space</kbd>を押すか、選択肢をクリックすると、起点からキー操作やポインターが指す選択肢までをすべて選択します。<kbd>Control</kbd>または<kbd>Command</kbd>を押しながら<kbd>A</kbd>を押すと、すべての選択肢をチェックします。すべてチェック済みの場合は、すべてのチェックを外します。
 
@@ -144,9 +205,11 @@ list.addEventListener('change', () => {
     <div class="listbox-option" role="option" id="notify-mentions" aria-checked="false">Mentions</div>
     <div class="listbox-option" role="option" id="notify-digest" aria-checked="false" aria-disabled="true">Weekly digest</div>
   </div>
-</div>`} caption="リストにフォーカスしてから、Shift キーを押しながら ArrowDown キーを押すと、連続した選択肢をチェックできます。" />
+</div>`} caption="リストにフォーカスしてから、Shiftキーを押しながらArrowDownキーを押すと、連続した選択肢をチェックできます。" />
 
-テキストフィールドが制御するリストボックスは、そのフィールドのビヘイビアに従い、フィールドから操作します。`listbox`は、`role="combobox"`フィールドの`aria-controls`が参照するリストボックスを処理対象から外します。`attach()`も、[コンボボックス](/components/combobox)や[コマンドパレット](/components/command)内のリストボックスを処理対象から外します。スクリプトがない場合は、属性に従って表示され、状態は変化しません。
+このようなリストを2つ並べ、チェックした選択肢を一方から他方へ移すボタンを添えたものが[トランスファーリスト](/components/transfer)です。選んだものを見えるところに置いたまま、長いリストから多くを選ぶためのコントロールです。単一選択のリストを横に並べ、それぞれが次のリストを開くものは[カスケード選択](/components/cascader)です。
+
+テキストフィールドが制御するリストボックスは、そのフィールドのビヘイビアに従い、フィールドから操作します。`listbox`は、`role="combobox"`フィールドの`aria-controls`が参照するリストボックスを処理対象から外します。`attach()`も、[コンボボックス](/components/combobox)や[コマンドパレット](/components/command)内のリストボックスを処理対象から外します。さらに、それぞれのビヘイビアが`listbox`を適用する[トランスファーリスト](/components/transfer)のリストと[カスケード選択](/components/cascader)の列、そして[メッセージ入力欄](/components/composer#suggestions)の`suggest`ビヘイビアがフィールドから制御する、`data-trigger`を持つリストも対象から外します。スクリプトがない場合は、属性に従って表示され、状態は変化しません。
 
 ## フローティング表示 \{#floating\}
 
@@ -169,10 +232,14 @@ list.addEventListener('change', () => {
 - コンテナーに`role="listbox"`とラベルを、各選択肢に`role="option"`を指定します。`listbox-group`には`role="group"`を指定し、`aria-labelledby`で見出しをラベルとして参照します。
 - ビヘイビアは`aria-selected`と`aria-activedescendant`を連動させ、アクティブな選択肢が見える位置までスクロールします。各選択肢にはスクロールマージンがあり、リストの端に余白が残ります。
 - 無効な選択肢には`aria-disabled="true"`を指定します。キー操作ではその選択肢を飛ばします。
+- [複数の値](#behavior)を選べるリストには`aria-multiselectable="true"`を指定し、複数の選択肢を選べることを支援技術に伝えます。各選択肢は、選ばれているかどうかを`aria-checked`で示します。
+- 選択肢を読み込み中のリストには`aria-busy="true"`を指定します。何を読み込んでいるか、何が届いたかは、ステータス領域で伝えます。この属性だけでは何も読み上げられません。
+- リストから利用者が実行できる操作は、`listbox-empty`内のボタンではなく、`listbox-action`を持つ選択肢にします。
+- タッチスクリーンでは、各選択肢の高さは44pxです。強制カラーモードでは、アクティブな選択肢と、ホバーできるポインターの下にある選択肢が、チェックマークやキートップも含めてシステムのハイライト色で描画されます。無効な選択肢はシステムのグレーで描画されます。
 
 ## React、Svelte、Vue \{#frameworks\}
 
-`listbox`コンポーネントは、データから選択肢を描画し、ビヘイビアを適用して、選択値の受け渡しを行います。`group`を持つ選択肢は、その見出しの下に書き出されます。コンポーネントは`role="group"`を持ち、`listbox-label`でラベル付けされた`listbox-group`を書き出し、同じグループの選択肢をまとめて、グループが最初に現れた順に並べます。`npx master-ui add listbox`でプロジェクトにコピーできます。コンポーネントの構成と使い方は、[React、Svelte、Vue](/guide/frameworks)を参照してください。
+`listbox`コンポーネントは、データから選択肢を描画し、ビヘイビアを適用して、選択値の受け渡しを行います。`group`を持つ選択肢は、その見出しの下に書き出されます。コンポーネントは`role="group"`を持ち、`listbox-label`でラベル付けされた`listbox-group`を書き出し、同じグループの選択肢をまとめて、グループが最初に現れた順に並べます。選択肢の読み込み中は`busy`を渡し、`loading`に読み込み中の行の文言を、`empty`に空のリストの文言を渡します。[アクション](#actions)は`action`で渡します（Reactではレンダープロップ、Svelteではスニペット、Vueではスロット）。`div`に展開するクラスとロールが渡され、コンポーネントはそれを`empty`の後に書き出します。Enter、Space、または押す操作でクリックされます。前に置く`listbox-separator`も、同じ描画の中に含めます。`npx master-ui add listbox`でプロジェクトにコピーできます。コンポーネントの構成と使い方は、[React、Svelte、Vue](/guide/frameworks)を参照してください。
 
 <FrameworkSource name="listbox" />
 
@@ -183,6 +250,10 @@ list.addEventListener('change', () => {
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="listbox" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['combobox', 'command', 'select', 'transfer', 'cascader']} />
 
 ## ソース \{#source\}
 

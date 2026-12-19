@@ -385,3 +385,73 @@ test('listbox: focus that finds the active option hidden or disabled since start
   root.dispatchEvent(new Event('focus'))
   assert.equal(active(), 'fw-svelte')
 })
+
+/** Long enough for the observer to have heard. */
+const settled = () => new Promise(resolve => setTimeout(resolve))
+
+/** Give the list focus as the Tab key does: happy-dom moves `activeElement` and dispatches `focus`. */
+const focus = (root: any) => root.focus()
+
+test('listbox: a busy list is given no active option, and gets one when it is busy no longer', async () => {
+  const { root, all, key, checked } = setup(markup('aria-busy="true"').replace(' aria-activedescendant="fw-astro"', '').replace(' aria-selected="true"', ''))
+  listbox(root)
+  focus(root)
+  assert.equal(all('[aria-selected="true"]').length, 0, 'what the list shows answered an older question')
+  assert.equal(root.hasAttribute('aria-activedescendant'), false)
+  assert.equal(key(root, 'Enter'), false, 'with no active option Enter chooses nothing')
+  assert.deepEqual(checked(), ['fw-astro'])
+
+  root.removeAttribute('aria-busy')
+  await settled()
+  assert.equal(root.getAttribute('aria-activedescendant'), 'fw-astro', 'the chosen option becomes the active one')
+})
+
+test('listbox: an option the reader moved to in a busy list stays theirs to choose', async () => {
+  const { root, key, active, checked } = setup(markup('aria-busy="true"').replace(' aria-activedescendant="fw-astro"', '').replace(' aria-selected="true"', ''))
+  listbox(root)
+  focus(root)
+  key(root, 'ArrowDown')
+  key(root, 'ArrowDown')
+  assert.equal(active(), 'fw-next')
+  key(root, 'Enter')
+  assert.deepEqual(checked(), ['fw-next'])
+})
+
+test('listbox: options written while the list holds focus get an active option; elsewhere they do not', async () => {
+  const { root, one, all, document } = setup()
+  listbox(root)
+  // Without focus, the list is left as the page wrote it.
+  one('#fw-astro').remove()
+  await settled()
+  assert.equal(all('[aria-selected="true"]').length, 0)
+
+  focus(root)
+  assert.equal(root.getAttribute('aria-activedescendant'), 'fw-next', 'focus starts from the first option')
+  one('#fw-next').remove()
+  await settled()
+  assert.equal(document.activeElement, root)
+  assert.equal(root.getAttribute('aria-activedescendant'), 'fw-svelte', 'an active option that left is replaced; Nuxt is disabled')
+})
+
+test('listbox: an action is clicked and never chosen', () => {
+  const { root, one, key, click, checked, heard, active } = setup(markup().replace('</div>\n</div>', '</div>\n  <div class="listbox-option listbox-action" role="option" id="fw-other">Suggest a framework</div>\n</div>'))
+  const handle = listbox(root)
+  const action = one('#fw-other')
+  let clicks = 0
+  action.addEventListener('click', () => clicks++)
+  key(root, 'End')
+  assert.equal(active(), 'fw-other', 'the keys land on it')
+  assert.equal(key(root, 'Enter'), true)
+  assert.equal(clicks, 1, 'Enter clicks it')
+  key(root, ' ')
+  assert.equal(clicks, 2, 'and so does Space')
+  key(root, 'Enter', { repeat: true })
+  assert.equal(clicks, 2, 'a key held down clicks once')
+  click(action)
+  assert.equal(clicks, 3)
+  assert.deepEqual(checked(), ['fw-astro'], 'what is chosen is as it was')
+  assert.equal(action.hasAttribute('aria-checked'), false)
+  assert.deepEqual(heard, [], 'no input or change says a value was chosen')
+  handle.value = 'Suggest a framework'
+  assert.equal(action.hasAttribute('aria-checked'), false, 'a value names no action')
+})

@@ -17,10 +17,20 @@
  * chosen, and a list of them when the listbox is multiselectable. Set it to choose from outside; that
  * dispatches nothing.
  *
+ * While its options are on their way the page says `aria-busy="true"` on the listbox. A busy list is given
+ * no active option of the script's choosing when focus arrives, since what it shows answered an older
+ * question; the keys still move through those options, and an option the reader moved to is theirs to
+ * choose. When the list is busy no longer and holds focus, the chosen option becomes the active one, or the
+ * first; so does one written later in place of an active option that has left.
+ *
+ * An option with `listbox-action` is an action of the list, such as Create or Retry, and not one of its
+ * values: the keys land on it, but it is never checked. Enter and Space click it, as the pointer does, and
+ * the page hears that `click`.
+ *
  * A listbox that a text field controls, in a combobox or a command palette, is driven from that field by
  * the behavior of the same name; this one leaves it alone.
  */
-import { activate, enabled, options, step, typeahead, valued, valueOf } from './internal.js'
+import { activate, enabled, isAction, options, step, typeahead, valued, valueOf } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -35,7 +45,8 @@ export function listbox(root) {
   const controller = new AbortController()
   const { signal } = controller
   attached.set(root, controller)
-  const all = () => [...root.querySelectorAll('[role="option"]')]
+  /** The options that stand for a value: every one but an action of the list. */
+  const all = () => [...root.querySelectorAll('[role="option"]')].filter((option) => !isAction(option))
   const multiple = () => root.getAttribute('aria-multiselectable') === 'true'
   const detach = valued(
     () => controller.abort(),
@@ -71,7 +82,7 @@ export function listbox(root) {
    * @param {Element} to
    */
   function run(to) {
-    const items = options(root)
+    const items = options(root).filter((option) => !isAction(option))
     const from = anchor && items.includes(/** @type {HTMLElement} */ (anchor)) ? items.indexOf(/** @type {HTMLElement} */ (anchor)) : items.indexOf(/** @type {HTMLElement} */ (to))
     const end = items.indexOf(/** @type {HTMLElement} */ (to))
     if (end < 0) return
@@ -89,7 +100,7 @@ export function listbox(root) {
 
   /** Check every option, or uncheck them all when every one is checked already. */
   function every() {
-    const items = options(root)
+    const items = options(root).filter((option) => !isAction(option))
     const all = items.every((option) => option.getAttribute('aria-checked') === 'true')
     for (const option of items) option.setAttribute('aria-checked', String(!all))
     if (!items.length) return
@@ -125,14 +136,30 @@ export function listbox(root) {
   root.addEventListener('contextmenu', () => { pressed = false }, { signal })
   for (const type of ['pointerup', 'pointercancel']) root.ownerDocument.addEventListener(type, () => { pressed = false }, { signal })
 
-  // Focus arrives on a list with no active option: the keys start from what is chosen, or from the first option.
-  // An active option a renderer has since hidden or disabled is no place for the keys to start either.
-  root.addEventListener('focus', () => {
+  /** The page says its options are on their way: the ones the list shows answered an older question. */
+  const busy = () => root.getAttribute('aria-busy') === 'true'
+
+  /** Give the list its active option: what is chosen, or the first option. A busy list waits for its answer. */
+  const start = () => {
     const current = active()
-    if ((current && enabled(current)) || pressed) return
+    if ((current && enabled(current)) || busy()) return
     const items = options(root)
     activate(root, root, items.find((option) => option.getAttribute('aria-checked') === 'true') ?? items[0])
-  }, { signal })
+  }
+
+  // Focus arrives on a list with no active option: the keys start from what is chosen, or from the first option.
+  // An active option a renderer has since hidden or disabled is no place for the keys to start either.
+  root.addEventListener('focus', () => { if (!pressed) start() }, { signal })
+
+  // Options written while the list holds focus, by a framework or from a server, find it with no active
+  // option, or with one that has left: it is given one again, once the list is busy no longer.
+  if (typeof MutationObserver === 'function') {
+    const observer = new MutationObserver(() => {
+      if (root.ownerDocument.activeElement === root && !pressed) start()
+    })
+    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy', 'hidden', 'aria-disabled'] })
+    signal.addEventListener('abort', () => observer.disconnect())
+  }
 
   root.addEventListener('keydown', (event) => {
     if (event.altKey) return
@@ -176,7 +203,10 @@ export function listbox(root) {
         if (!current || !enabled(current)) return
         event.preventDefault()
         // A key held down chooses once: in a multiselectable list its repeats would check and uncheck by turns.
-        if (!event.repeat) choose(current)
+        // An action is clicked, as the pointer would: the page hears it, and nothing is chosen.
+        if (event.repeat) return
+        if (isAction(current)) /** @type {HTMLElement} */ (current).click()
+        else choose(current)
         return
       default:
         to = seek(event, items, current)
@@ -191,6 +221,7 @@ export function listbox(root) {
     const option = /** @type {Element} */ (event.target).closest('[role="option"]')
     if (!option || !root.contains(option) || !enabled(option)) return
     activate(root, root, option)
+    if (isAction(option)) return
     if (multiple() && event.shiftKey) run(option)
     else choose(option)
   }, { signal })

@@ -20,6 +20,7 @@ const menu = [
 export const examples: Record<string, Record<string, unknown>> = {
   'combobox': { options: regions, value: 'sin', listLabel: 'Regions', toggleLabel: 'Show regions', empty: 'No regions match.', 'aria-label': 'Region', placeholder: 'Search regions' },
   'listbox': { options: regions.slice(0, 4), value: 'hnd', 'aria-label': 'Region' },
+  'listbox-action': { options: [{ value: 'astro', label: 'Astro' }, { value: 'next', label: 'Next.js' }, { value: 'nuxt', label: 'Nuxt' }], value: 'astro', empty: 'No frameworks match.', 'aria-label': 'Framework' },
   'calendar': { value: '2026-11-13', locale: 'en-GB', weekStart: 1 },
   'command': { items: [{ label: 'New project', group: 'Suggestions' }, { label: 'Deploy to production', group: 'Suggestions' }, { label: 'Settings', group: 'Go to', href: '#settings' }], searchLabel: 'Search commands', placeholder: 'Type a command or search', listLabel: 'Commands', empty: 'No commands match.', 'aria-label': 'Command palette' },
   'otp': { length: 6, value: '48', 'aria-label': 'Verification code' },
@@ -79,7 +80,7 @@ export const examples: Record<string, Record<string, unknown>> = {
 
 /** What each component gives out, so the playground listens for that and nothing else. */
 export const outputs: Record<string, string[]> = {
-  'combobox': ['onValueChange'], 'listbox': ['onValueChange'], 'calendar': ['onValueChange'], 'command': ['onOpenChange'],
+  'combobox': ['onValueChange'], 'listbox': ['onValueChange'], 'listbox-action': ['onValueChange', 'onAction'], 'calendar': ['onValueChange'], 'command': ['onOpenChange'],
   'otp': ['onValueChange', 'onComplete'], 'splitter': ['onValueChange', 'onValueCommit'], 'stepper': ['onValueChange'],
   'compare': ['onValueChange'], 'tree': ['onValueChange'], 'wheel': ['onValueChange'], 'tabs': ['onValueChange'],
   'dialog': ['onOpenChange'], 'popover': ['onOpenChange'],

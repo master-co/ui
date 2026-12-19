@@ -5,6 +5,7 @@ description: "供用户选择的选项列表，也是组合框和命令面板打
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -104,7 +105,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 脚本为不匹配的选项设置 `hidden` 属性来筛选。随后，`:has()` 会自动处理以下两种情况，无需额外脚本：
 
-- 所有选项都隐藏时，`listbox-empty` 会显示。只要有一个选项重新显示，它就会再次隐藏。
+- 所有选项都隐藏时，`listbox-empty` 会显示。只要有一个选项重新显示，它就会再次隐藏。它只放文字；读者可以就此采取的行动，应写成[列表中的操作](#actions)。
 - `listbox-group` 是一个包住组标题及其选项的 `role="group"` 元素。组内所有选项都隐藏时，该元素也会隐藏，避免组标题单独显示。
 
 <ComponentPreview name="empty" height={128} title="没有匹配项" bodyClass="p-lg" html={`<div class="sheet sheet-flat max-w(320) mx-auto">
@@ -114,6 +115,64 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
     <div class="listbox-empty">No regions match "zz".</div>
   </div>
 </div>`} />
+
+## 加载中 \{#loading\}
+
+来自服务器的选项还没有到达，而正在等待的列表并不是空列表。请求发出期间，在列表（即带有 `role="listbox"` 的元素）上设置 `aria-busy="true"`；结果写入后或无法加载时将其移除。所有呈现效果都由这个属性决定，无论是独立的列表框，还是[组合框](/components/combobox#loading)、[命令面板](/components/command#loading)或[消息编辑器](/components/composer)中的列表。
+
+<ComponentPreview name="loading" height={192} narrowHeight={280} title="加载中" bodyClass="p-lg" html={`<div class="flex flex-wrap justify-center items-start gap-md">
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Regions" aria-busy="true" tabindex="0">
+      <div class="listbox-busy"><span class="spinner" aria-hidden="true"></span>Loading regions…</div>
+      <div class="listbox-empty">No regions yet.</div>
+    </div>
+  </div>
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Regions, refreshing" aria-busy="true" tabindex="0">
+      <div class="listbox-option" role="option" aria-checked="true">Tokyo</div>
+      <div class="listbox-option" role="option" aria-checked="false">Frankfurt</div>
+      <div class="listbox-option" role="option" aria-checked="false">Virginia</div>
+      <div class="listbox-busy"><span class="spinner" aria-hidden="true"></span>Loading regions…</div>
+      <div class="listbox-empty">No regions yet.</div>
+    </div>
+  </div>
+</div>`} caption="忙碌的列表没有可显示的内容时，会说明正在加载；仍保留着上一次结果的列表则继续显示这些结果，但将其弱化。" />
+
+- **加载行。** 在列表中、`listbox-empty` 之前写一个 `listbox-busy`，例如“Loading regions…”。它只在列表忙碌且没有可显示的选项时出现，占据空状态行的位置，高度也相同，因此两者互相替换时列表不会跳动。行首可以放一个对辅助技术隐藏的[加载指示器](/components/spinner)；如果这种模式本身已经显示加载指示器，例如组合框在其切换按钮中显示的那样，只写文字即可。
+- **等待期间从不显示为空。** 只要列表处于忙碌状态，`listbox-empty` 就保持隐藏：此时还不知道列表是否为空。
+- **上一次的结果保留。** 仍在列表中的选项维持列表的高度，160ms 后墨色减为一半，因此结果很快返回时，中途不会出现任何变化。这段延迟是唯一的动效，加载指示器本身会遵循[减少动态效果](/components/spinner#accessibility)偏好。
+- **按键。** 忙碌的列表中，行为脚本不会自行指定活动项，因此 <kbd>Enter</kbd> 无法选中上一次结果中的选项。方向键仍可移动，读者自己移到的选项可以由读者选中。列表不再忙碌且持有焦点时，已选中的选项成为活动项；没有选中项时则为第一项。
+- **播报。** `aria-busy` 告诉辅助技术列表尚不完整，但不会出声播报。组合框和命令面板各有一个由其行为脚本写入的状态区域。对于独立的列表框，由页面在自己的 `role="status"` 元素中播报加载的内容：先是“Loading regions…”，然后是“12 regions”。
+
+## 列表中的操作 \{#actions\}
+
+没有匹配项时，读者接下来往往想用输入的内容新建一项，或在失败后重新请求。这是一个操作，应放在按键已经所在的地方：在 `listbox-empty` 之后，把它写成带 `listbox-action` 的选项。
+
+<ComponentPreview name="action" height={200} narrowHeight={320} title="列表中的操作" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap justify-center items-start gap-md">
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Labels matching infra" tabindex="0">
+      <div class="listbox-option" role="option" aria-checked="false">infrastructure</div>
+      <div class="listbox-option" role="option" aria-checked="true">infra-cost</div>
+      <div class="listbox-empty">No label matches “infra”.</div>
+      <hr class="listbox-separator">
+      <div class="listbox-option listbox-action" role="option"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>Create “infra”</div>
+    </div>
+  </div>
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Labels matching edge" tabindex="0">
+      <div class="listbox-option" role="option" aria-checked="false" hidden>infrastructure</div>
+      <div class="listbox-option" role="option" aria-checked="true" hidden>infra-cost</div>
+      <div class="listbox-empty">No label matches “edge”.</div>
+      <hr class="listbox-separator">
+      <div class="listbox-option listbox-action" role="option"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>Create “edge”</div>
+    </div>
+  </div>
+</div>`} caption="有匹配项时，操作位于分隔线下方；没有匹配项时，操作紧跟在说明无匹配的那一行之后。" />
+
+- **它是一个选项。** 使用带 `role="option"` 的 `listbox-option listbox-action`，因此方向键可以到达它，它会像活动项一样被播报，按 <kbd>Enter</kbd>、<kbd>空格键</kbd>或点击都会触发它的点击。监听它的 `click`。
+- **它不是一个值。** 操作从不被勾选，从不写入字段，筛选也从不隐藏它：由页面用 `hidden` 显示或隐藏它，就像由页面写入它的文字一样。它也不算匹配项，因此操作显示在下方时，`listbox-empty` 仍会说明没有匹配项。
+- **`listbox-empty` 只放文字。** 放在其中的按钮或链接不属于选项：组合框或命令面板的焦点留在输入字段中，它们的按键永远到不了那里。而操作行对键盘、指针和屏幕阅读器来说都只需按一下。
+- **一个操作，按它做的事命名。** 例如“新建‘edge’”、“重试”、“搜索文档”。操作前面的 `listbox-separator` 把它与匹配项隔开，匹配项全部消失时，分隔线也随之隐藏。
 
 ## 行为脚本 \{#behavior\}
 
@@ -134,6 +193,8 @@ list.addEventListener('change', () => {
 - **选择。** 按 <kbd>Enter</kbd>、<kbd>空格键</kbd>或点击选项时，脚本会为该选项设置 `aria-checked="true"`，并为其余选项设置 `false`。
 - **事件。** 每当选中项发生变化，列表框都会先派发 `input`，再派发 `change`。通过 `aria-checked="true"` 读取选项。
 - **跳过的选项。** 隐藏的选项和带有 `aria-disabled="true"` 的选项都不能成为活动项，也不能被选中。
+- **变化的选项。** 列表框持有焦点且没有活动项时，如果有选项被写入、显示或隐藏，其中一项会成为活动项，让按键始终有起点。[忙碌的列表](#loading)会先等待结果。
+- **操作。** 带 [`listbox-action`](#actions) 的选项是被点击，而不是被选中：它从不被勾选，选中一段连续选项或全部选项时也不包括它。
 
 列表框带有 `aria-multiselectable="true"` 时，可以独立选中或取消选中某个选项，其他选项保留各自的状态。与文件列表一样，也可以用按键选中一段连续的选项：最后选中的选项作为锚点，按住 <kbd>Shift</kbd> 再按方向键、<kbd>空格键</kbd>或点击，会选中从锚点到键盘或指针当前指向的选项为止的所有选项，包含两端。按 <kbd>Control</kbd> 或 <kbd>Command</kbd> 加 <kbd>A</kbd> 会选中所有选项；如果所有选项都已选中，则全部取消选中。
 
@@ -147,7 +208,9 @@ list.addEventListener('change', () => {
   </div>
 </div>`} caption="聚焦列表，然后按住 Shift 并按向下方向键，即可选中一段连续的选项。" />
 
-文本字段控制的列表框由该字段的行为脚本驱动。`listbox` 会跳过由 `role="combobox"` 字段的 `aria-controls` 指定的列表框，`attach()` 则会跳过[组合框](/components/combobox)或[命令面板](/components/command)内的列表框。没有脚本时，列表框按现有属性呈现，状态保持不变。
+两个这样的列表并排放置，中间用按钮把勾选的选项从一边移到另一边，就是[穿梭框](/components/transfer)：用于从长列表中选择多项，同时让已选的内容始终可见。一排单选列表、每一列打开下一列，就是[级联选择器](/components/cascader)。
+
+文本字段控制的列表框由该字段的行为脚本驱动。`listbox` 会跳过由 `role="combobox"` 字段的 `aria-controls` 指定的列表框，`attach()` 则会跳过[组合框](/components/combobox)或[命令面板](/components/command)内的列表框。它还会跳过[穿梭框](/components/transfer)中的列表和[级联选择器](/components/cascader)中的各列，这些组件的行为脚本会自行为它们接入 `listbox`；以及带有 `data-trigger` 的列表，这类列表由[消息编辑器](/components/composer#suggestions)的 `suggest` 行为脚本从其输入字段驱动。没有脚本时，列表框按现有属性呈现，状态保持不变。
 
 ## 浮动列表框 \{#floating\}
 
@@ -170,10 +233,14 @@ list.addEventListener('change', () => {
 - 为容器设置 `role="listbox"` 并提供标签，为每个选项设置 `role="option"`。将 `listbox-group` 设为 `role="group"`，并通过 `aria-labelledby` 将组标题用作标签。
 - 行为脚本同步更新 `aria-selected` 和 `aria-activedescendant`，并将当前活动选项滚动到可见范围内。选项设有滚动外边距，与列表边缘留出间距。
 - 禁用的选项带有 `aria-disabled="true"`，键盘导航会跳过这些选项。
+- 可选[多个值](#behavior)的列表带有 `aria-multiselectable="true"`，让辅助技术知道可以选中不止一个选项；每个选项通过 `aria-checked` 表明自己是否被选中。
+- 选项正在加载的列表带有 `aria-busy="true"`。在状态区域中说明正在加载什么、加载到了什么：仅靠这个属性不会有任何播报。
+- 读者可以从列表中执行的操作，应是带 `listbox-action` 的选项，而不是 `listbox-empty` 中的按钮。
+- 在触摸屏上，每个选项高 44px。在强制颜色模式下，活动项以及可悬停指针所指的选项，连同其对勾和键帽，都以系统高亮色绘制；禁用的选项使用系统的灰色。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
-`listbox` 组件根据数据渲染选项，挂载行为脚本，并支持传入和读出选中值。带有 `group` 的选项写在对应的分组标题下：组件为每个分组写出一个带 `role="group"` 的 `listbox-group`，以其中的 `listbox-label` 作为标签，并把同组的选项放在一起，分组按首次出现的顺序排列。使用 `npx master-ui add listbox` 将组件复制到项目中。[React、Svelte 和 Vue](/guide/frameworks) 介绍这些组件的实现和用法。
+`listbox` 组件根据数据渲染选项，挂载行为脚本，并支持传入和读出选中值。带有 `group` 的选项写在对应的分组标题下：组件为每个分组写出一个带 `role="group"` 的 `listbox-group`，以其中的 `listbox-label` 作为标签，并把同组的选项放在一起，分组按首次出现的顺序排列。选项加载期间传入 `busy`，并用 `loading` 传入加载行的文字，用 `empty` 传入空列表的文字。[操作](#actions)通过名为 `action` 的 render prop、snippet 或插槽提供：它会收到要展开到一个 `div` 上的类名和角色，组件把它写在 `empty` 之后，按 Enter、空格键或点击都会触发它的点击；它前面的 `listbox-separator` 写在同一次渲染中。使用 `npx master-ui add listbox` 将组件复制到项目中。[React、Svelte 和 Vue](/guide/frameworks) 介绍这些组件的实现和用法。
 
 <FrameworkSource name="listbox" />
 
@@ -184,6 +251,10 @@ list.addEventListener('change', () => {
 ## 自定义属性 \{#custom-properties\}
 
 <ContractTable name="listbox" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['combobox', 'command', 'select', 'transfer', 'cascader']} />
 
 ## 源码 \{#source\}
 

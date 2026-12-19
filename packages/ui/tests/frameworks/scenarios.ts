@@ -354,6 +354,45 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => { list.focus(); page.key(list, 'ArrowDown'); page.key(list, 'Enter') })
     assert.deepEqual(grouped.heard, ['fra'])
     await driver.act(() => grouped.mounted.unmount())
+
+    // Options on their way from a server: the list is busy and says so in a line of its own; when they
+    // arrive under the reader's focus, the keys have somewhere to start.
+    const waiting = await owned(driver, 'listbox', { options: [], value: null, busy: true, loading: 'Loading frameworks…', empty: 'No frameworks yet.', 'aria-label': 'Framework' })
+    conforms(page)
+    const pending = page.one('.listbox')
+    assert.equal(pending.getAttribute('aria-busy'), 'true')
+    assert.equal(page.one('.listbox-busy').textContent, 'Loading frameworks…')
+    assert.equal(page.one('.listbox-busy .spinner').getAttribute('aria-hidden'), 'true', 'the spinner is drawn, not read')
+    assert.equal(page.one('.listbox-empty').textContent, 'No frameworks yet.')
+    await driver.act(() => pending.focus())
+    assert.equal(pending.hasAttribute('aria-activedescendant'), false, 'a busy list has no active option')
+    await driver.act(() => waiting.mounted.set({ options, busy: false }))
+    assert.equal(pending.hasAttribute('aria-busy'), false)
+    assert.equal(pending.getAttribute('aria-activedescendant'), page.all('[role="option"]')[0].id, 'the options that arrive are given an active one')
+    await driver.act(() => page.key(pending, 'Enter'))
+    assert.deepEqual(waiting.heard, ['astro'])
+    await driver.act(() => waiting.mounted.unmount())
+
+    // An action the page writes after the empty line is an option the keys land on: Enter and Space click it,
+    // and it is neither checked nor a value. Options written again leave it last.
+    let suggested = 0
+    const acting = await owned(driver, 'listbox-action', { options, value: 'astro', empty: 'No frameworks match.', 'aria-label': 'Framework', onAction: () => { suggested++ } })
+    conforms(page)
+    const holder = page.one('.listbox')
+    const offered = page.one<HTMLElement>('.listbox-action')
+    assert.equal(offered.getAttribute('role'), 'option', 'the action is an option of the list')
+    assert.equal(offered.previousElementSibling, page.one('.listbox-empty'), 'written after the line that says nothing matches')
+    await driver.act(() => { holder.focus(); page.key(holder, 'End') })
+    assert.equal(holder.getAttribute('aria-activedescendant'), offered.id, 'the keys land on it')
+    await driver.act(() => page.key(holder, 'Enter'))
+    await driver.act(() => page.key(holder, ' '))
+    assert.equal(suggested, 2, 'Enter and Space click it')
+    assert.deepEqual(acting.heard, [], 'which is not a value')
+    assert.notEqual(offered.getAttribute('aria-checked'), 'true', 'and is never checked')
+    assert.deepEqual(checked(), ['astro'], 'the value stays as it was')
+    await driver.act(() => acting.mounted.set({ options: options.slice(0, 2) }))
+    assert.equal(page.one('.listbox').lastElementChild, page.one('.listbox-action'), 'options written again leave it last')
+    await driver.act(() => acting.mounted.unmount())
   },
 
   async calendar(driver, page) {

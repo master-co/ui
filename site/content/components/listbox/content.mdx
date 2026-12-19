@@ -1,5 +1,6 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -99,7 +100,7 @@ A result of a search says where it is and what matched. `listbox-path` is one sm
 
 A script filters by setting the `hidden` attribute on the options that do not match. Two things then happen without more script, through `:has()`:
 
-- `listbox-empty` shows once every option is hidden, and hides again when one returns.
+- `listbox-empty` shows once every option is hidden, and hides again when one returns. It holds words; what the reader can do about them is [an action in the list](#actions).
 - A `listbox-group`, a `role="group"` element around a caption and its options, hides while all of its options are hidden, so a caption never stands over nothing.
 
 <ComponentPreview name="empty" height={128} title="Nothing matches" bodyClass="p-lg" html={`<div class="sheet sheet-flat max-w(320) mx-auto">
@@ -109,6 +110,64 @@ A script filters by setting the `hidden` attribute on the options that do not ma
     <div class="listbox-empty">No regions match "zz".</div>
   </div>
 </div>`} />
+
+## Loading \{#loading\}
+
+Options that come from a server are not there yet, and a list that waits is not an empty one. Set `aria-busy="true"` on the list, the element with `role="listbox"`, while the request is out, and remove it when the answer is written or could not be loaded. Everything drawn follows from that attribute, in a standing listbox and in the list of a [combobox](/components/combobox#loading), a [command palette](/components/command#loading) or a [composer](/components/composer).
+
+<ComponentPreview name="loading" height={192} narrowHeight={280} title="Loading" bodyClass="p-lg" html={`<div class="flex flex-wrap justify-center items-start gap-md">
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Regions" aria-busy="true" tabindex="0">
+      <div class="listbox-busy"><span class="spinner" aria-hidden="true"></span>Loading regions…</div>
+      <div class="listbox-empty">No regions yet.</div>
+    </div>
+  </div>
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Regions, refreshing" aria-busy="true" tabindex="0">
+      <div class="listbox-option" role="option" aria-checked="true">Tokyo</div>
+      <div class="listbox-option" role="option" aria-checked="false">Frankfurt</div>
+      <div class="listbox-option" role="option" aria-checked="false">Virginia</div>
+      <div class="listbox-busy"><span class="spinner" aria-hidden="true"></span>Loading regions…</div>
+      <div class="listbox-empty">No regions yet.</div>
+    </div>
+  </div>
+</div>`} caption="A busy list with nothing to show says it is loading; one that still holds an older answer keeps it, stepped back." />
+
+- **The busy line.** Write a `listbox-busy` in the list, before the `listbox-empty`: "Loading regions…". It shows only while the list is busy and has no option to show, in the place of the empty line and as tall, so the one gives way to the other and the list does not jump. A [spinner](/components/spinner) may lead it, hidden from assistive technology; where the pattern already shows a spinner, as a combobox does in its toggle, the words are enough.
+- **Never empty while it waits.** `listbox-empty` is hidden as long as the list is busy: it does not know yet whether it is empty.
+- **An older answer stays.** Options still in the list keep its height and step back to half their ink after 160ms, so an answer that comes at once changes nothing on the way. The delay is the only motion, and the spinner follows the [reduced motion](/components/spinner#accessibility) preference by itself.
+- **The keys.** A busy list has no active option of the behavior's choosing, so <kbd>Enter</kbd> cannot choose an option of an older answer. The arrow keys still move, and an option the reader moved to is theirs to choose. When the list is busy no longer and holds focus, the chosen option becomes the active one, or the first.
+- **Announcing it.** `aria-busy` tells assistive technology the list is incomplete, and says nothing aloud. A combobox and a command palette have a status region their behaviors write. For a standing listbox the page announces what it loads, in a `role="status"` element of its own: "Loading regions…", then "12 regions".
+
+## An action in the list \{#actions\}
+
+When nothing matches, the next thing the reader wants is often to make what they typed, or to ask again after a failure. That is an action, and it belongs where the keys already are: write it as an option with `listbox-action`, after the `listbox-empty`.
+
+<ComponentPreview name="action" height={200} narrowHeight={320} title="An action in the list" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap justify-center items-start gap-md">
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Labels matching infra" tabindex="0">
+      <div class="listbox-option" role="option" aria-checked="false">infrastructure</div>
+      <div class="listbox-option" role="option" aria-checked="true">infra-cost</div>
+      <div class="listbox-empty">No label matches “infra”.</div>
+      <hr class="listbox-separator">
+      <div class="listbox-option listbox-action" role="option"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>Create “infra”</div>
+    </div>
+  </div>
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Labels matching edge" tabindex="0">
+      <div class="listbox-option" role="option" aria-checked="false" hidden>infrastructure</div>
+      <div class="listbox-option" role="option" aria-checked="true" hidden>infra-cost</div>
+      <div class="listbox-empty">No label matches “edge”.</div>
+      <hr class="listbox-separator">
+      <div class="listbox-option listbox-action" role="option"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>Create “edge”</div>
+    </div>
+  </div>
+</div>`} caption="Under matches the action stands below a separator; when nothing matches it follows the line that says so." />
+
+- **It is an option.** `listbox-option listbox-action` with `role="option"`, so the arrow keys reach it, it is announced as the active option is, and <kbd>Enter</kbd>, <kbd>Space</kbd> or a press clicks it. Listen for its `click`.
+- **It is not a value.** An action is never checked, never written into a field, and a filter never hides it: the page shows it and hides it with `hidden`, as it writes its words. It does not count as a match either, so `listbox-empty` still says nothing matches while the action stands under it.
+- **`listbox-empty` keeps to words.** A button or a link inside it is outside the options: the keys of a combobox or a command palette, whose focus stays in the field, never reach it. An action row is one press away for the keyboard, the pointer and a screen reader alike.
+- **One action, named by what it does.** "Create “edge”", "Retry", "Search the documentation". A `listbox-separator` before it sets it apart from the matches, and hides with them when none are left.
 
 ## The behavior \{#behavior\}
 
@@ -129,6 +188,8 @@ list.addEventListener('change', () => {
 - **Choosing.** <kbd>Enter</kbd>, <kbd>Space</kbd> or a click sets `aria-checked="true"` on the option and `false` on the others.
 - **Events.** The listbox dispatches `input`, then `change`, each time what is chosen changes. Read the options with `aria-checked="true"`.
 - **Skipped.** Hidden options and those with `aria-disabled="true"` are never active and cannot be chosen.
+- **Options that change.** When options are written, shown or hidden while the listbox holds focus and none is active, one becomes active, so the keys always have somewhere to start. A [busy list](#loading) waits for its answer first.
+- **Actions.** An option with [`listbox-action`](#actions) is clicked, not chosen: it is never checked, and choosing a run or every option leaves it out.
 
 With `aria-multiselectable="true"` on the listbox, an option is checked or unchecked by itself and the others keep their state. The keys also choose a run of options, as a file list does: the option chosen last is the anchor, and <kbd>Shift</kbd> with an arrow key, with <kbd>Space</kbd> or with a click checks every option from it to the one the keys or the pointer are on. <kbd>Control</kbd> or <kbd>Command</kbd> with <kbd>A</kbd> checks every option, or unchecks them all once they are.
 
@@ -142,7 +203,9 @@ With `aria-multiselectable="true"` on the listbox, an option is checked or unche
   </div>
 </div>`} caption="Focus the list, then hold Shift and press ArrowDown to check a run of options." />
 
-A listbox that a text field controls belongs to that field's behavior, which drives the list from the field. `listbox` leaves alone a listbox named by the `aria-controls` of a `role="combobox"` field, and `attach()` skips one inside a [combobox](/components/combobox) or a [command palette](/components/command). Without a script a listbox is drawn as its attributes say and does not change.
+Two such lists side by side, with buttons that move the checked options from one to the other, are a [transfer](/components/transfer): the control for choosing many from a long list while what is chosen stays in view. A row of single-choice lists, each opening the next, is a [cascader](/components/cascader).
+
+A listbox that a text field controls belongs to that field's behavior, which drives the list from the field. `listbox` leaves alone a listbox named by the `aria-controls` of a `role="combobox"` field, and `attach()` skips one inside a [combobox](/components/combobox) or a [command palette](/components/command). It also skips the lists of a [transfer](/components/transfer) and the columns of a [cascader](/components/cascader), whose behaviors attach `listbox` to them, and a list that says `data-trigger`, which a [composer's](/components/composer#suggestions) `suggest` behavior drives from its field. Without a script a listbox is drawn as its attributes say and does not change.
 
 ## Floating \{#floating\}
 
@@ -165,10 +228,14 @@ These are the keys of the `listbox` behavior, on a listbox that holds focus. The
 - Give the container `role="listbox"` and a label, and each option `role="option"`. A `listbox-group` is `role="group"`, labelled by its caption with `aria-labelledby`.
 - The behavior moves `aria-selected` and `aria-activedescendant` together and scrolls the active option into view; options keep a scroll margin so it clears the list's edge.
 - A disabled option has `aria-disabled="true"` and is skipped by the keys.
+- A list of [several values](#behavior) says `aria-multiselectable="true"`, so assistive technology knows more than one option can be chosen, and each option says in `aria-checked` whether it is one of them.
+- A list whose options are on their way has `aria-busy="true"`. Say what is loading, and what arrived, in a status region: the attribute alone is silent.
+- Something the reader can do from the list is an option with `listbox-action`, not a button inside `listbox-empty`.
+- On a touch screen each option is 44px tall. In forced colors the active option, and the one under a pointer that hovers, is drawn in the system's highlight colors with its check and its keycaps, and a disabled option in the system's gray.
 
 ## React, Svelte and Vue \{#frameworks\}
 
-The `listbox` component renders the options from data, attaches the behavior and passes the chosen value in and out. An option with a `group` is written under that caption: the component writes a `listbox-group` with `role="group"`, labelled by its `listbox-label`, and the options of one group together, in the order the groups first appear. Copy it into the project with `npx master-ui add listbox`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
+The `listbox` component renders the options from data, attaches the behavior and passes the chosen value in and out. An option with a `group` is written under that caption: the component writes a `listbox-group` with `role="group"`, labelled by its `listbox-label`, and the options of one group together, in the order the groups first appear. Give it `busy` while the options load, `loading` with the words of the busy line and `empty` with those of an empty list. [An action](#actions) is the `action` render prop, snippet or slot: it is given the class and the role to spread on a `div`, the component writes it after `empty`, and Enter, Space or a press clicks it; a `listbox-separator` before it goes in the same render. Copy it into the project with `npx master-ui add listbox`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
 
 <FrameworkSource name="listbox" />
 
@@ -179,6 +246,10 @@ The `listbox` component renders the options from data, attaches the behavior and
 ## Custom properties \{#custom-properties\}
 
 <ContractTable name="listbox" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['combobox', 'command', 'select', 'transfer', 'cascader']} />
 
 ## Source \{#source\}
 
