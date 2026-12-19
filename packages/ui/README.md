@@ -178,7 +178,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Presence | `presence`, `presence-name`, `presence-message`, `presence-caret`, `presence-selection`, `presence-1`, `presence-2`, `presence-3`, `presence-4`, `presence-5`, `presence-6`, `presence-7`, `presence-8` |
 | Flash | `flash` |
 | Empty | `empty`, `empty-media`, `empty-title`, `empty-description`, `empty-actions` |
-| Accordion | `accordion`, `accordion-item`, `accordion-trigger`, `accordion-chevron`, `accordion-content` |
+| Accordion | `accordion`, `accordion-item`, `accordion-trigger`, `accordion-chevron`, `accordion-end`, `accordion-content` |
 | Expand | `expand`, `expand-toggle`, `expand-chevron`, `expand-more`, `expand-less` |
 | Table | `table`, `table-row`, `table-heading`, `table-heading-sortable`, `table-cell`, `table-sort`, `table-title`, `table-primary`, `table-numeric`, `table-compact`, `table-baseline`, `table-interactive`, `table-sticky`, `table-link`, `table-select`, `table-truncate`, `table-actions`, `table-pinned`, `table-pinned-end`, `table-grid`, `table-group`, `table-grid-row`, `table-grid-cell`, `table-full`, `table-stack`, `table-stack-sm`, `table-stack-lg`, `table-label` |
 | List | `list`, `list-row`, `list-media`, `list-body`, `list-title`, `list-description`, `list-meta`, `list-end`, `list-interactive`, `list-link`, `list-wrap` |

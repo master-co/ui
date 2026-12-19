@@ -5,6 +5,7 @@ description: "基于原生 details 元素，每项展开到各自的内容高度
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 折叠面板由可就地展开的多行条目组成。每行使用带有 `<summary>` 的原生 `<details>` 元素，由浏览器处理展开与收起、键盘操作和页内查找。页内查找命中已收起的条目时，浏览器会将其展开。样式表以细线分隔各行，每个面板展开至自身内容所需的高度。行末的箭头是其 summary 中的图标 `accordion-chevron`。
@@ -79,9 +80,84 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </details>
 </div>`} />
 
+## 行末内容 \{#end\}
+
+无需展开就能回答标题的内容，放在行末、箭头之前的 `accordion-end` 中：某个阶段用了多久、某个分区有多少项、订单的总额、一项状态。它与标题第一行共用基线，字号更小、颜色更淡，并保持单行：换行的是标题，行末内容只有超过行宽一半时才以省略号截断。放在这里的[徽标](/components/badge)比文字行高，但不会让这一行变高。
+
+行末内容属于 summary，因此会与标题一起读出：“Checks, 1 failed”。写的时候要让这样连读通顺，纯装饰的内容不要放进去。属于文字本身的标记，例如名称旁的“Beta”，则与文字留在同一行内，用一个 `<span>` 把两者包起来，因为直接写在 summary 中的文字和元素会被分开排布。
+
+<ComponentPreview name="end" height={232} mediumHeight={256} narrowHeight={280} title="行末内容" background="plain" bodyClass="p-lg" html={`<div class="accordion">
+  <details class="accordion-item" name="stages">
+    <summary class="accordion-trigger">Build<span class="accordion-end">9s</span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+    <div class="accordion-content">Installed 412 packages and compiled 38 routes.</div>
+  </details>
+  <details class="accordion-item" name="stages">
+    <summary class="accordion-trigger">Deploy to 14 regions<span class="accordion-end">41s</span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+    <div class="accordion-content">Uploaded 3.1 MB. Tokyo answered first, in 6 seconds.</div>
+  </details>
+  <details class="accordion-item" name="stages" open>
+    <summary class="accordion-trigger">Checks<span class="accordion-end"><span class="badge badge-danger">1 failed</span></span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+    <div class="accordion-content">5 of 6 checks passed. The accessibility check found a button with no name on /pricing.</div>
+  </details>
+</div>`} />
+
+### 面板的行宽 \{#measure\}
+
+在较宽的行中，面板文字的行尾与标题对齐，与行末隔着箭头及其间距，因此不会有文字伸到箭头下方。这一栏留白相当于手机上一行文字宽度的十分之一：行宽从 32rem 收窄到 24rem 时，留白随之收起，文字占满整行。面板中放的是表单、表格或列表时，在任何宽度下都应占满整行：在面板或折叠面板上设置 `--accordion-content-padding-end: 0px`。
+
+## 禁用 \{#disabled\}
+
+`<details>` 没有 `disabled`。暂时不能展开或收起的行，在其 summary 上用 `aria-disabled="true"` 表明这一点：已收起的行，标题和箭头改用禁用状态墨色，并且不再响应指针。在展开状态下被标记的行是一个保持显示的分区，因此标题保留原有墨色，只有箭头变淡。请在标题旁用文字说明原因，因为这个标记只表明该行不可用，从不说明原因。
+
+<ComponentPreview name="disabled" height={296} narrowHeight={336} title="禁用" background="plain" bodyClass="p-lg" html={`<div class="accordion" id="security">
+  <details class="accordion-item" open>
+    <summary class="accordion-trigger" aria-disabled="true"><span class="flex flex-wrap items-center gap-xs">Two-factor sign-in <span class="badge badge-sm">Required</span></span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+    <div class="accordion-content">An authenticator app is set up. The Master workspace asks every member for a second factor, so this stays on.</div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-trigger">Sessions<svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+    <div class="accordion-content">Signed in on 2 devices. A session ends after 30 days without use.</div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-trigger" aria-disabled="true"><span class="flex flex-wrap items-center gap-xs">Single sign-on <span class="badge badge-sm">Enterprise plan</span></span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+    <div class="accordion-content">Members sign in through the identity provider of their company.</div>
+  </details>
+</div>
+<script>
+document.getElementById('security').addEventListener('click', function (event) {
+  if (event.target.closest('.accordion-trigger[aria-disabled="true"]')) event.preventDefault()
+})
+</script>`} caption="第一行保持展开，最后一行保持收起。Sessions 照常展开和收起。" />
+
+这个属性只负责绘制和读出状态。浏览器仍会切换该行，因此要由页面拒绝切换：用一个监听器，在禁用的 summary 上发生点击时调用 `preventDefault()`。在 summary 上按 <kbd>Enter</kbd> 和 <kbd>Space</kbd> 同样会触发点击，因此按键也一并被拦下。
+
+```js name=app.js
+document.addEventListener('click', (event) => {
+  if (event.target.closest('.accordion-trigger[aria-disabled="true"]')) event.preventDefault()
+})
+```
+
+- **不要用 `inert`。** 它无需脚本就能阻止切换，但也会把该行移出 Tab 顺序，对辅助技术隐藏，页内查找也随之找不到它：读者永远不会知道这个分区存在，也不会知道自己为什么打不开它。禁用的行仍可聚焦，并被播报为不可用。
+- **在分组中。** `name` 相同的行会由浏览器互相收起，锁定为展开的行也不例外。必须保持展开的行不要放进分组。
+- **页内查找**会展开包含匹配内容的已收起行，任何事件处理函数都无法阻止。读者不该看到的内容不要写进页面，被锁定的行的面板只说明其中原本会有什么。
+
 ## 动效 \{#motion\}
 
 面板对应 `::details-content` 伪元素。`interpolate-size: allow-keywords` 让其 `block-size` 从 `0` 过渡到 `auto`，`content-visibility` 借助 `allow-discrete` 过渡，使文字在面板完全收起前仍会被绘制。箭头也会随之翻转。浏览器不支持这些特性时，面板立即展开。启用减少动态效果时，面板在原位淡入。
+
+## 键盘操作 \{#keyboard\}
+
+<ContractTable name="accordion" show="keyboard" />
+
+## 无障碍 \{#accessibility\}
+
+- 浏览器会把每个 summary 读作展开控件，并读出它已收起还是已展开，还为它提供 <kbd>Enter</kbd> 和 <kbd>Space</kbd> 操作。不要添加 role，也不要添加 `aria-expanded`。
+- 箭头只是装饰，保留其上的 `aria-hidden="true"`。行中有什么由标题说明。
+- 把列表放在一个说明各行主题的标题下，让直接跳到某个标题的读者也知道它在讲什么。
+- 禁用的行保留在 Tab 顺序中，并被播报为不可用。原因写在 summary 中时会与标题一起读出，就像[上例](#disabled)中的徽标那样。
+- 页内查找和指向片段的链接会展开包含匹配内容的已收起行，因此面板中的内容都能被搜索到。
+- 在强制颜色模式下，标题使用系统的文本颜色，而不是浏览器给 `<summary>` 的链接颜色：行在原位展开，并不跳转到别处。禁用的行使用系统的禁用颜色。
+- 纸面上无法展开任何一行，因此在支持 `::details-content` 的浏览器中，所有面板都以展开状态打印，占满整行宽度，不显示箭头。在其他浏览器中，已收起的行只打印标题。
 
 ## 类名 \{#classes\}
 
@@ -90,6 +166,12 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 自定义属性 \{#custom-properties\}
 
 <ContractTable name="accordion" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['expand', 'tabs', 'trace']} />
+
+<ComponentLinks kind="blocks" slugs={['faq']} />
 
 ## 源码 \{#source\}
 

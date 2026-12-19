@@ -5,6 +5,7 @@ description: "以原生元素呈現可展開的清單，每列展開至內容所
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 折疊面板由一列列可原地展開的內容組成。每列使用原生 `<details>` 和 `<summary>`，由瀏覽器處理開合、鍵盤操作和頁面搜尋。如果搜尋結果位於收合的列中，瀏覽器會自動展開該列。樣式表用細線分隔各列，讓每個面板展開至內容所需的高度。列尾的箭頭是放在該列 summary 中的圖示 `accordion-chevron`。
@@ -79,9 +80,84 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </details>
 </div>`} />
 
+## 列尾的資訊 \{#end\}
+
+列尚未展開就能回答標題的資訊，放在列尾、箭頭之前的 `accordion-end` 中：某個階段花了多久、某個區段有幾個項目、訂單的總額，或一個狀態。它與標題第一行共用基線，字級較小、顏色較淡，並維持單行：換行的是標題，列尾資訊只有超過半列寬時才會以刪節號截斷。放在這裡的[徽章](/components/badge)比行高更高，但不會讓列變高。
+
+列尾資訊屬於 summary 的一部分，因此會與標題一起朗讀，例如「Checks, 1 failed」。請把它寫得讓這句話讀來通順，只是裝飾的內容則不要放進去。屬於文字本身的標記，例如名稱旁的「Beta」，則應與文字留在同一行，用一個 `<span>` 包住兩者，因為直接散放在 summary 中的文字與元素會分開排版。
+
+<ComponentPreview name="end" height={232} mediumHeight={256} narrowHeight={280} title="列尾的資訊" background="plain" bodyClass="p-lg" html={`<div class="accordion">
+  <details class="accordion-item" name="stages">
+    <summary class="accordion-trigger">Build<span class="accordion-end">9s</span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+    <div class="accordion-content">Installed 412 packages and compiled 38 routes.</div>
+  </details>
+  <details class="accordion-item" name="stages">
+    <summary class="accordion-trigger">Deploy to 14 regions<span class="accordion-end">41s</span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+    <div class="accordion-content">Uploaded 3.1 MB. Tokyo answered first, in 6 seconds.</div>
+  </details>
+  <details class="accordion-item" name="stages" open>
+    <summary class="accordion-trigger">Checks<span class="accordion-end"><span class="badge badge-danger">1 failed</span></span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+    <div class="accordion-content">5 of 6 checks passed. The accessibility check found a button with no name on /pricing.</div>
+  </details>
+</div>`} />
+
+### 面板的行長 \{#measure\}
+
+在較寬的列中，面板文字的行尾與標題的行尾對齊，離列尾留出一個箭頭加上間距的寬度，因此不會有文字排到箭頭下方。這一欄在手機上會占去行長的十分之一：列寬從 32rem 縮到 24rem 的過程中，這段空間會逐漸收起，讓文字占滿整列。面板中若放的是表單、表格或清單，在任何寬度下都需要整列的寬度：請在面板或折疊面板上設定 `--accordion-content-padding-end: 0px`。
+
+## 停用 \{#disabled\}
+
+`<details>` 沒有 `disabled`。目前不能展開或收合的列，要在它的 summary 上以 `aria-disabled="true"` 表明：收合的列，標題和箭頭會改用停用狀態的墨色，並且不再回應指標。在展開狀態下標記的列，是一個持續顯示的區段，因此標題保留原本的墨色，只有箭頭轉淡。請在標題旁用文字說明原因，因為這個標記只表示該列無法使用，不會說明原因。
+
+<ComponentPreview name="disabled" height={296} narrowHeight={336} title="停用" background="plain" bodyClass="p-lg" html={`<div class="accordion" id="security">
+  <details class="accordion-item" open>
+    <summary class="accordion-trigger" aria-disabled="true"><span class="flex flex-wrap items-center gap-xs">Two-factor sign-in <span class="badge badge-sm">Required</span></span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+    <div class="accordion-content">An authenticator app is set up. The Master workspace asks every member for a second factor, so this stays on.</div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-trigger">Sessions<svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+    <div class="accordion-content">Signed in on 2 devices. A session ends after 30 days without use.</div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-trigger" aria-disabled="true"><span class="flex flex-wrap items-center gap-xs">Single sign-on <span class="badge badge-sm">Enterprise plan</span></span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+    <div class="accordion-content">Members sign in through the identity provider of their company.</div>
+  </details>
+</div>
+<script>
+document.getElementById('security').addEventListener('click', function (event) {
+  if (event.target.closest('.accordion-trigger[aria-disabled="true"]')) event.preventDefault()
+})
+</script>`} caption="第一列保持展開，最後一列保持收合。Sessions 則照常開合。" />
+
+這個屬性只負責呈現並朗讀狀態。瀏覽器仍會切換該列，因此要由頁面拒絕：用一個監聽器，在停用的 summary 上發生點按時呼叫 `preventDefault()`。在 summary 上按 <kbd>Enter</kbd> 和 <kbd>Space</kbd> 也會以點按送達，因此這樣也涵蓋了按鍵。
+
+```js name=app.js
+document.addEventListener('click', (event) => {
+  if (event.target.closest('.accordion-trigger[aria-disabled="true"]')) event.preventDefault()
+})
+```
+
+- **不要用 `inert`。** 它不需要腳本就能拒絕開合，但也會把該列移出 Tab 順序，並對輔助技術隱藏，連頁內搜尋也找不到：讀者永遠不會知道這個區段存在，也不知道自己為什麼無法開啟它。停用的列仍可取得焦點，並會朗讀為無法使用。
+- **在群組中。** 共用同一個 `name` 的列會由瀏覽器互相收合，鎖定為展開的列也不例外。必須保持展開的列，請不要放進群組。
+- **頁內搜尋**會展開含有相符結果的收合列，任何處理常式都無法拒絕。讀者不該看到的內容請不要放在頁面上，並讓鎖定列的面板說明其中原本會有什麼。
+
 ## 動態效果 \{#motion\}
 
 面板由 `::details-content` 偽元素呈現。`interpolate-size: allow-keywords` 讓 `block-size` 能在 `0` 和 `auto` 之間平滑過渡。`content-visibility` 搭配 `allow-discrete` 進行轉場，讓文字持續顯示到面板完全收合。箭頭會跟著翻轉。瀏覽器若不支援這些功能，面板會立即展開。啟用減少動態效果偏好時，面板會在原地淡入。
+
+## 鍵盤操作 \{#keyboard\}
+
+<ContractTable name="accordion" show="keyboard" />
+
+## 無障礙 \{#accessibility\}
+
+- 瀏覽器會把每個 summary 朗讀為可展開的區塊，並說明已收合或已展開，同時讓它支援 <kbd>Enter</kbd> 和 <kbd>Space</kbd>。不要加上 role，也不要加上 `aria-expanded`。
+- 箭頭只是裝飾：請保留它的 `aria-hidden="true"`。列中有什麼，由標題說明。
+- 把清單放在一個說明各列主題的標題下方，讓直接來到某個列標題的讀者也知道它的主題。
+- 停用的列保留在 Tab 順序中的位置，並會朗讀為無法使用。原因寫在 summary 中時，會與標題一起朗讀，如[上方](#disabled)的徽章。
+- 頁內搜尋和指向片段的連結會展開含有目標的收合列，因此面板中的內容不會在搜尋時漏掉。
+- 在強制色彩模式下，標題使用系統的文字色，而不是瀏覽器為 `<summary>` 指定的連結色：列是在原地展開，不會前往其他地方。停用的列則使用系統的停用色。
+- 紙本上無法展開任何列，因此在提供 `::details-content` 的瀏覽器中，每個面板都會以展開狀態列印，占滿整列寬度且不顯示箭頭。在其他瀏覽器中，收合的列只會印出標題。
 
 ## 類別 \{#classes\}
 
@@ -90,6 +166,12 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 自訂屬性 \{#custom-properties\}
 
 <ContractTable name="accordion" show="properties" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['expand', 'tabs', 'trace']} />
+
+<ComponentLinks kind="blocks" slugs={['faq']} />
 
 ## 原始碼 \{#source\}
 
