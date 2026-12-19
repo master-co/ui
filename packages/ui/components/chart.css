@@ -21,6 +21,14 @@
  * In a chart-quiet chart every bar is a tint and the point marked aria-current is ink.
  * With the behavior's select, a point can be chosen: marked aria-selected, it shows as the point under the pointer
  * does, and the others step back until it is let go, as they do beside the pointer and the focus.
+ * The point the readout is open for is the behavior's stop in the tab order, tabindex="0": while the readout is
+ * open it is marked as the point under the pointer is, wherever the pointer is, so a chart that another one moves
+ * to a point, as small multiples do, shows it. chart-group is around such charts: their plots begin at one height.
+ *
+ * A series that is context and not the subject, the period before or a benchmark, carries chart-series-quiet on
+ * its marks: a muted ink of the chart's own color, drawn behind the others. The series a chart is about, its
+ * highlight, keeps its ink and every other carries chart-series-dim: its own color, stepped back as it is beside
+ * the pointer, until a point of it is pointed at.
  *
  * Marks that are steps of one color (a heatmap's cells, a funnel's stages, the outer ring of a sunburst) take
  * --chart-tone of it. A waterfall's steps up and down are the two status inks, beside the sign of their value.
@@ -28,7 +36,29 @@
  * Marks draw themselves in when they first appear: bars rise from the baseline, lines run in from the start,
  * slices and shapes open from the center, a ring fills. Reduced motion removes all of it.
  * The area's fade is a mask and the bars' corners a clip; a browser without either on an SVG shape shows an even
- * tint and square bars. Labels thin out in a narrow plot with a container query, and stay without one.
+ * tint and square bars.
+ *
+ * Names under the plot, and the figures of a scale that runs across, are placed and thinned here, with nothing
+ * measured. Each carries its place, --chart-x, and the width of plot it needs, --chart-need, counted in em from its
+ * letters: it is held inside the plot, and is shown only where the plot is that wide, so names never stand over
+ * one another. Without container units every name stays.
+ *
+ * A chart with nothing to draw keeps its room, the line it stands on and the names along it, and chart-empty says
+ * so in words in the middle. A figure marked aria-busy="true" before its numbers arrive holds the same room as a
+ * skeleton does: a chip-toned block a band of light crosses, at rest with reduced motion. A heatmap's legend is
+ * chart-scale, the steps of its cells' tone between the values the lightest and the darkest stand for. A cell
+ * with no reading is chart-cell-empty, an outline. Around a midpoint the cells and the steps under it take a
+ * category of their own.
+ *
+ * A reference is what the page names on the plot: chart-rule, a dashed line at a value or a moment, drawn over the
+ * marks, and chart-note, its label beside it with a halo of the surface. A range of the scale is a chart-band.
+ * A line down the plot crosses every row, so its label stands over the plot, in a line of room the body makes. A
+ * bar's value never stands on a line: one a line would cross carries how far the line is, --chart-rule, and the
+ * room it needs before it, --chart-room, and is written past the line where the plot gives it less.
+ * A label never stands on a mark or across its edge. Whether the plot has a clear place for it turns on the plot's
+ * width, so a label carries the width it is clear from, --chart-need, and is shown from there; in a narrower plot
+ * its key is, chart-note-key after a sample of the line, in the row over the plot. A label a line higher there
+ * comes down once the plot is --chart-until wide.
  */
 @layer components.ui {
   .chart {
@@ -116,6 +146,56 @@
   }
 
   /*
+   * Busy: the numbers are on their way and nothing is drawn yet. The room the plot will take is a skeleton's
+   * block, so the chart that arrives moves nothing: in a figure with nothing in it, the plot's height and the line
+   * of names most charts have under it; in a chart written with no values, the plot itself, with its names and
+   * its legend where they will be. A chart that already shows numbers is left as it is: put busy on what holds it.
+   */
+  .chart[aria-busy="true"] {
+    &:not(:has(.chart-body))::before {
+      content: '';
+      display: block;
+      height: var(--chart-height);
+      margin-bottom: 1.375rem;
+    }
+
+    &:not(:has(.chart-body))::before, .chart-body:not(:has(.chart-point)) .chart-plot {
+      border-radius: calc(var(--radius-chip) * var(--corner-scale));
+      corner-shape: var(--corner-shape);
+      background:
+        linear-gradient(100deg, transparent 35%, var(--color-sheen) 50%, transparent 65%) 150% 0 / 300% 100% no-repeat,
+        var(--color-surface-chip);
+      cursor: progress;
+      animation: chart-sweep 1.8s var(--easing-smooth) infinite;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+
+      /* A tone is not drawn in forced colors, and an SVG would keep its own: the room is an outline there. */
+      @media (forced-colors: active) {
+        background: none;
+        outline: 1px solid GrayText;
+        outline-offset: -1px;
+        animation: none;
+      }
+    }
+
+    /* A pie, a donut and rings are on their way as a disc. */
+    .chart-body:not(:has(.chart-point)) .chart-plot-radial {
+      border-radius: 999px;
+      corner-shape: round;
+    }
+
+    /* The line an empty plot stands on and what it says belong to a chart that has loaded. */
+    .chart-body:not(:has(.chart-point)) {
+      .chart-grid, .chart-web, .chart-empty {
+        visibility: hidden;
+      }
+    }
+  }
+
+  /*
    * The plot's place: the tip is placed against it, and the figures of the scale stand in the room beside and
    * under it, --chart-gutter digits wide. It is the container the labels' thinning asks about.
    */
@@ -136,13 +216,26 @@
       margin-top: 1rem;
     }
 
-    &:has(.chart-value-across), &:has(.chart-value-before), &:has(.chart-value-tile) {
+    &:has(.chart-value-across), &:has(.chart-value-before), &:has(.chart-value-tile), &:has(.chart-value-cell) {
       margin-top: 0;
+    }
+
+    /* A reference's label over the plot needs that line too, whichever way the bars run, and two where it stands a line higher. */
+    &:has(.chart-note-over), &:has(.chart-note-key) {
+      margin-top: 1rem;
+    }
+
+    &:has(.chart-note-high) {
+      margin-top: 2rem;
     }
 
     /* Over a lollipop's dot the value stands higher, clear of the dot, and needs that much more. */
     &:has(.chart-stem):has(.chart-value):not(:has(.chart-value-across)) {
       margin-top: calc(1rem + var(--chart-dot) + 2px);
+
+      &:has(.chart-note-high) {
+        margin-top: calc(2rem + var(--chart-dot) + 2px);
+      }
     }
 
     /* A pie, a donut and rings: a square, as wide as --chart-size and no wider than its room. */
@@ -197,7 +290,7 @@
           fill: color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface));
         }
 
-        .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier {
+        .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier, .chart-target {
           opacity: .32;
         }
       }
@@ -209,10 +302,57 @@
           fill: color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface));
         }
 
-        .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier {
+        .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier, .chart-target {
           opacity: .32;
         }
       }
+    }
+  }
+
+  /*
+   * The point the readout is open for, which the behavior keeps as its one stop in the tab order: it is marked as
+   * the point under the pointer is and the others step back, though the pointer and the focus may be in another
+   * chart that moved this one to the same point. Without the behavior no readout opens, and this draws nothing.
+   */
+  .chart-body:has(.chart-tip:not([hidden])) {
+    .chart-point[tabindex='0'] {
+      .chart-cursor, .chart-dot {
+        opacity: 1;
+      }
+    }
+
+    .chart-point:not([tabindex='0'], [aria-selected='true']) {
+      .chart-bar {
+        fill: color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface));
+      }
+
+      .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier, .chart-target {
+        opacity: .32;
+      }
+    }
+  }
+
+  /*
+   * Around charts that are read together, small multiples in a row or a grid: their plots begin at one height.
+   * A chart that writes values over its bars, a reference's label or a key over its plot keeps a line of room
+   * there, or two, and one beside it that writes none would begin higher: here every chart keeps the most that any
+   * of them does.
+   */
+  .chart-group {
+    &:has(.chart-value:not(.chart-value-across, .chart-value-before, .chart-value-tile, .chart-value-quiet, .chart-value-cell), .chart-note-over, .chart-note-key) .chart-body {
+      margin-top: 1rem;
+    }
+
+    &:has(.chart-note-high) .chart-body {
+      margin-top: 2rem;
+    }
+
+    &:has(.chart-stem):has(.chart-value:not(.chart-value-across)) .chart-body {
+      margin-top: calc(1rem + var(--chart-dot) + 2px);
+    }
+
+    &:has(.chart-stem):has(.chart-value:not(.chart-value-across)):has(.chart-note-high) .chart-body {
+      margin-top: calc(2rem + var(--chart-dot) + 2px);
     }
   }
 
@@ -231,8 +371,13 @@
       stroke: var(--color-line-divider);
     }
 
+    /* The system's own inks keep the step: the hairlines are its grey and the baseline its text. */
     @media (forced-colors: active) {
       stroke: GrayText;
+
+      &.chart-grid-base {
+        stroke: CanvasText;
+      }
     }
   }
 
@@ -250,6 +395,8 @@
     &.chart-tick-x {
       text-anchor: middle;
       transform: translate(0, 1.25rem);
+      /* What moves a name along the foot is a share of its own width. */
+      transform-box: fill-box;
     }
 
     /* Around a radar: moved from the middle of the plot to its place in the square. */
@@ -289,6 +436,33 @@
       &.chart-tick-minor.chart-tick-long {
         display: none;
       }
+    }
+
+    @supports (width: 1cqi) {
+      &.chart-tick-x {
+        /*
+         * A name under the plot is centered on its place, --chart-x, and held inside the plot: where half of it
+         * would hang past an edge it moves in by that much, its own width read as 100% and the plot's as 100cqi.
+         */
+        translate: calc(max(0px, 50% - var(--chart-x, .5) * 100cqi) - max(0px, 50% - (1 - var(--chart-x, .5)) * 100cqi));
+        /*
+         * It is shown from the plot width it needs, --chart-need in em, and, where a longer form of it takes its
+         * place, only until the plot is --chart-until wide. A length cannot switch display, so it clips the name:
+         * by nothing where the plot is wide enough, and by more than any name is wide the moment it is not, so the
+         * name is either there or not, at any width. A name takes no room in an SVG, so a clipped one moves
+         * nothing.
+         */
+        clip-path: inset(-.5em clamp(-.5em, max(var(--chart-need, 0) * 1em - .5px - 100cqi, 100cqi - var(--chart-until, 9999) * 1em + .5px) * 999, 200vw) -.5em -.5em);
+      }
+    }
+
+    /*
+     * Along a line that runs from edge to edge a name begins at its place and slides back along its own width by
+     * its share of the plot: the first begins at the plot's start, the last ends at its end, and the names
+     * between stand evenly apart, each still under its point.
+     */
+    &.chart-tick-x.chart-tick-start {
+      translate: calc(var(--chart-x, 0) * -100%);
     }
 
     /* A fill named from a token is an author color: the names around a radar take the system's text. */
@@ -566,12 +740,24 @@
       --chart-bar-color: var(--color-danger);
     }
 
+    /* Where up is not good, as with costs: the inks turn, and the sign still says which way the step went. */
+    &.chart-bar-rise.chart-bar-reversed {
+      --chart-bar-color: var(--color-danger);
+    }
+
+    &.chart-bar-fall.chart-bar-reversed {
+      --chart-bar-color: var(--color-success);
+    }
+
     @media (prefers-reduced-motion: reduce) {
       transition: none;
     }
   }
 
-  /* A point of a line or a scatter: a dot of its color with a ring of the surface, so it reads where lines cross. */
+  /*
+   * A point of a line or a scatter: a dot of its color with a ring of the surface, so it reads where lines cross,
+   * and on a ring filled past its whole, where its second time round has reached.
+   */
   .chart-dot {
     r: var(--chart-dot);
     fill: var(--category-mark, var(--chart-color));
@@ -604,6 +790,56 @@
     }
   }
 
+  /*
+   * A series that is context, not the subject: the period before, a benchmark, last year. Its marks, its key and
+   * its row of the readout take a muted ink, the chart's own color halfway to the surface, in place of a category's:
+   * beside ink it is gray, and in a chart given a color of its own, a lighter step of that color. It stays three
+   * times as strong as the surface, so the line is still read. Forced colors give it the system's gray.
+   */
+  .chart-series-quiet {
+    --category-mark: color-mix(in oklab, var(--chart-color) 48%, var(--chart-surface));
+
+    @media (forced-colors: active) {
+      --category-mark: GrayText;
+    }
+  }
+
+  /*
+   * A series beside the one the chart is about: it keeps its color, its place and its order, and steps back as the
+   * marks beside the pointer do, a bar to the tint and a line, a dot, a slice or a shape to a third of itself. A
+   * point of it under the pointer, with the focus, chosen or open in the readout is drawn whole, so it is read
+   * where it is pointed at. Its key steps back with it. In forced colors, where a color does not tell the series
+   * apart, it is a third of the system's text as well: the line the chart is about is the one at full strength.
+   * A line's dot that waits for its point, chart-dot-quiet, stays hidden until then.
+   */
+  .chart-series-dim {
+    &:is(.chart-line, .chart-area, .chart-band, .chart-dot:not(.chart-dot-quiet), .chart-knot, .chart-slice, .chart-shape, .chart-whisker, .chart-key-mark) {
+      opacity: .32;
+    }
+
+    &.chart-bar {
+      fill: color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface));
+    }
+  }
+
+  @media (hover: hover) {
+    .chart-point:hover .chart-series-dim {
+      opacity: 1;
+
+      &.chart-bar {
+        fill: var(--chart-bar-color);
+      }
+    }
+  }
+
+  .chart-point:is(:focus, [aria-selected='true']) .chart-series-dim, .chart-body:has(.chart-tip:not([hidden])) .chart-point[tabindex='0'] .chart-series-dim {
+    opacity: 1;
+
+    &.chart-bar {
+      fill: var(--chart-bar-color);
+    }
+  }
+
   /* In a radial canvas a length is a share of the square: a dot there is drawn by its own r. */
   .chart-canvas .chart-dot {
     r: 1.7px;
@@ -615,12 +851,25 @@
     stroke: none;
     text-anchor: middle;
     transform: translate(0, -.4375rem);
+    /*
+     * A reference's line may stand beyond the bar's end, where the value is written. The value carries how far the
+     * line is, --chart-rule as a share of the plot, and the room it needs before it, --chart-room in em: where the
+     * plot gives it less, the line would cross it, and it steps past the line by that distance, still at its bar.
+     * Over a bar the distance is a share of the plot's height.
+     */
+    translate: 0 calc(-1 * clamp(0px, (var(--chart-room, 0) * 1em - var(--chart-rule, 0) * var(--chart-height)) * 999, var(--chart-rule, 0) * var(--chart-height)));
     pointer-events: none;
 
     &.chart-value-across {
       text-anchor: start;
       dominant-baseline: central;
       transform: translate(.5rem, 0);
+      translate: none;
+
+      /* After a bar it is a share of the plot's width, which only a container unit says. */
+      @supports (width: 1cqi) {
+        translate: clamp(0px, (var(--chart-room, 0) * 1em - var(--chart-rule, 0) * 100cqi) * 999, var(--chart-rule, 0) * 100cqi) 0;
+      }
     }
 
     /* Before the plot, ending at its edge: a slope's value at its first end. */
@@ -646,9 +895,52 @@
       transform: translate(.5rem, 1.5625rem);
     }
 
+    /*
+     * In the middle of a heatmap's cell: its value. Every value carries the width of plot the widest of them needs,
+     * --chart-need, and all are written from there; in a narrower plot each is clipped away whole, as a name under
+     * the plot is, so a grid never says some of its values and not the others.
+     *
+     * It is written in the color read on its cell, which it knows by the cell's tone, --chart-tone: the text's ink
+     * on a light cell, the inverse text on a dark one, as on any fill of ink. It turns where the two read alike,
+     * a step of the tone written as a mix of all of one or none of it. That is near half the ink in the light
+     * scheme and a little under it in the dark, where the ink is the lighter end. A category's color, on
+     * chart-value-hue, stands at one lightness for every category, lighter than the ink: the text's ink reads on
+     * it at every tone in the light scheme, and in the dark it turns later. The tones were found by measure on the
+     * default and the Paper themes; at the turn the two read about 4:1, the most any two tokens give there.
+     */
+    &.chart-value-cell {
+      fill: light-dark(color-mix(in oklab, var(--color-text-inverse) clamp(0%, (var(--chart-tone, 100%) - 54.5%) * 999, 100%), var(--color-text-strong)), color-mix(in oklab, var(--color-text-inverse) clamp(0%, (var(--chart-tone, 100%) - 45.5%) * 999, 100%), var(--color-text-strong)));
+      font-weight: var(--font-weight-control);
+      dominant-baseline: central;
+      transform: none;
+      translate: none;
+
+      &.chart-value-hue {
+        fill: light-dark(var(--color-text-strong), color-mix(in oklab, var(--color-text-inverse) clamp(0%, (var(--chart-tone, 100%) - 63.5%) * 999, 100%), var(--color-text-strong)));
+      }
+
+      @supports (width: 1cqi) {
+        clip-path: inset(-.5em clamp(-.5em, (var(--chart-need, 0) * 1em - .5px - 100cqi) * 999, 200vw) -.5em -.5em);
+      }
+    }
+
     /* Its fill is named from a token, an author color: in forced colors every value takes the system's text. */
     @media (forced-colors: active) {
       fill: CanvasText;
+
+      /*
+       * A cell keeps its own color there, a mix of the system's text and canvas or of a category's color and the
+       * canvas from a floor, and its value the one of those two that is read on it, turning where they read alike:
+       * at the same color as before the floor, which is at a lower tone.
+       */
+      &.chart-value-cell {
+        forced-color-adjust: none;
+        fill: light-dark(color-mix(in oklab, Canvas clamp(0%, (var(--chart-tone, 100%) - 35.5%) * 999, 100%), CanvasText), color-mix(in oklab, Canvas clamp(0%, (var(--chart-tone, 100%) - 42.4%) * 999, 100%), CanvasText));
+
+        &.chart-value-hue {
+          fill: light-dark(CanvasText, color-mix(in oklab, Canvas clamp(0%, (var(--chart-tone, 100%) - 67.4%) * 999, 100%), CanvasText));
+        }
+      }
     }
   }
 
@@ -660,6 +952,261 @@
 
     .chart-value-across {
       transform: translate(calc(.5rem + var(--chart-dot) + 2px), 0);
+    }
+
+    /* And it needs that much more room before a reference's line. */
+    .chart-value:not(.chart-value-across) {
+      translate: 0 calc(-1 * clamp(0px, (var(--chart-room, 0) * 1em + var(--chart-dot) + 2px - var(--chart-rule, 0) * var(--chart-height)) * 999, var(--chart-rule, 0) * var(--chart-height)));
+    }
+
+    @supports (width: 1cqi) {
+      .chart-value-across {
+        translate: clamp(0px, (var(--chart-room, 0) * 1em + var(--chart-dot) + 2px - var(--chart-rule, 0) * 100cqi) * 999, var(--chart-rule, 0) * 100cqi) 0;
+      }
+    }
+  }
+
+  /* A reference's label a line higher clears the values over the dots, which stand higher. */
+  .chart-body:has(.chart-stem):has(.chart-value):not(:has(.chart-value-across)) .chart-note-over.chart-note-high {
+    translate: 0 calc(-1rem - var(--chart-dot) - 2px);
+
+    @supports (width: 1cqi) {
+      translate: 0 calc(-1 * clamp(0px, (var(--chart-until, 9999) * 1em - 100cqi) * 999, 1rem + var(--chart-dot) + 2px));
+    }
+  }
+
+  .chart-body:has(.chart-stem):has(.chart-value):not(:has(.chart-value-across)) :is(.chart-note-key.chart-note-high, .chart-plot:has(.chart-note-key.chart-note-high) .chart-rule-key) {
+    translate: 0 calc(-1rem - var(--chart-dot) - 2px);
+
+    @supports (width: 1cqi) {
+      translate: 0 calc(clamp(0px, (var(--chart-need, 0) * 1em - 100cqi) * 999, 1rem + var(--chart-dot) + 2px) - 1rem - var(--chart-dot) - 2px);
+    }
+  }
+
+  /* And the parts of a line at a dot's own place clear the value by that much more. */
+  .chart-body:has(.chart-stem) {
+    .chart-rule-after {
+      transform: translate(calc(var(--chart-room, 0) * 1em + var(--chart-dot) + 2px), 0);
+    }
+
+    .chart-rule-before {
+      transform: translate(0, calc(var(--chart-room, 0) * -1em - var(--chart-dot) - 2px));
+      translate: 0 calc(-1 * clamp(0px, (var(--chart-room, 0) * 1em + var(--chart-dot) + 2px - var(--chart-rule, 0) * var(--chart-height)) * 999, var(--chart-rule, 0) * var(--chart-height)));
+    }
+
+    @supports (width: 1cqi) {
+      .chart-rule-after {
+        translate: clamp(0px, ((var(--chart-room, 0) - .3) * 1em + var(--chart-dot) + 2px - var(--chart-rule, 0) * 100cqi) * 999, var(--chart-rule, 0) * 100cqi) 0;
+      }
+    }
+  }
+
+  /*
+   * Where two lines stand beyond a bar's end, a value that steps past the first may meet the second. It takes the
+   * halo a reference's label has, so the dashes stop at its figures.
+   */
+  .chart-plot:has(.chart-rule) .chart-value {
+    stroke: var(--chart-surface);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+    paint-order: stroke;
+
+    @media (forced-colors: active) {
+      stroke: Canvas;
+    }
+  }
+
+  /*
+   * A reference: a line across the plot at a value the page names, a target, a limit, a median, or down it at a
+   * moment. It is dashed, which neither a hairline of the scale nor a series is, and its ink stands halfway between
+   * the chart's ink and the surface, so it reads over a bar and over the plot alike.
+   */
+  .chart-rule {
+    stroke: color-mix(in oklab, var(--chart-color) 52%, var(--chart-surface));
+    stroke-width: 1px;
+    stroke-dasharray: 4 3;
+    shape-rendering: crispEdges;
+    pointer-events: none;
+
+    /* A status, where the label's words say it: a goal met, a level to watch, a limit not to pass. */
+    &.chart-rule-success {
+      stroke: var(--color-success);
+    }
+
+    &.chart-rule-warning {
+      stroke: var(--color-warning);
+    }
+
+    &.chart-rule-danger {
+      stroke: var(--color-danger);
+    }
+
+    /*
+     * A line at a bar's own place is drawn in two parts, with the bar's value between them. The part past the value
+     * begins at the bar's end and is moved on by the room the value takes, --chart-room in em; the part over a
+     * value ends at the bar's end and is moved up by it. chart-rule-frame cuts what that moves out of the plot.
+     */
+    &.chart-rule-after {
+      transform: translate(calc(var(--chart-room, 0) * 1em), 0);
+    }
+
+    &.chart-rule-before {
+      transform: translate(0, calc(var(--chart-room, 0) * -1em));
+      /* Where the value steps over another line, --chart-rule away, the part steps with it. */
+      translate: 0 calc(-1 * clamp(0px, (var(--chart-room, 0) * 1em - var(--chart-rule, 0) * var(--chart-height)) * 999, var(--chart-rule, 0) * var(--chart-height)));
+    }
+
+    @supports (width: 1cqi) {
+      &.chart-rule-after {
+        /* It is drawn from a plot --chart-need wide: in a narrower one all that is left of it is a stray dash. */
+        stroke-width: clamp(0px, (100cqi - var(--chart-need, 0) * 1em) * 999, 1px);
+        translate: clamp(0px, ((var(--chart-room, 0) - .3) * 1em - var(--chart-rule, 0) * 100cqi) * 999, var(--chart-rule, 0) * 100cqi) 0;
+      }
+    }
+
+    /*
+     * The sample before a key: a short piece of the line, in the row over the plot. It stands --chart-room em
+     * before the plot's end, and is drawn only until the plot is --chart-until wide, as its key is written.
+     */
+    &.chart-rule-key {
+      stroke-dasharray: 3 2;
+      transform: translate(0, calc(-.25rem - .3em));
+
+      @supports (width: 1cqi) {
+        stroke-width: clamp(0px, (var(--chart-until, 9999) * 1em - 100cqi) * 999, 1px);
+        transform: translate(calc(100cqi - var(--chart-room, 0) * 1em), calc(-.25rem - .3em));
+      }
+    }
+
+    /* The sample of a band: a swatch of its wash. */
+    &.chart-rule-wash {
+      stroke: color-mix(in oklab, var(--chart-color) 55%, transparent);
+      stroke-opacity: .18;
+      stroke-dasharray: none;
+      stroke-width: .625em;
+
+      @supports (width: 1cqi) {
+        stroke-width: clamp(0px, (var(--chart-until, 9999) * 1em - 100cqi) * 999, .625em);
+      }
+    }
+
+    /* The dashes still tell it from the scale's hairlines, which are the system's gray. */
+    @media (forced-colors: active) {
+      &, &.chart-rule-success, &.chart-rule-warning, &.chart-rule-danger {
+        stroke: CanvasText;
+      }
+
+      &.chart-rule-wash {
+        stroke-opacity: 1;
+      }
+    }
+  }
+
+  /* The samples go a line higher with their keys, from the width they carry too. */
+  .chart-plot:has(.chart-note-key.chart-note-high) .chart-rule-key {
+    translate: 0 -1rem;
+
+    @supports (width: 1cqi) {
+      translate: 0 calc(clamp(0px, (var(--chart-need, 0) * 1em - 100cqi) * 999, 1rem) - 1rem);
+    }
+  }
+
+  /* The plot's own box, around the parts of lines that are moved: nothing of them shows outside the plot. */
+  .chart-rule-frame {
+    overflow: hidden;
+  }
+
+  /*
+   * A reference's label, beside its line: it ends at its place and stands over it. A halo of the surface keeps it
+   * read where a line of the scale or another reference passes under it; it stands on no mark.
+   */
+  .chart-note {
+    fill: var(--color-text-body);
+    stroke: var(--chart-surface);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    text-anchor: end;
+    transform: translate(-.375rem, -.3125rem);
+    pointer-events: none;
+
+    /* It begins at its place: after a line down the plot, or at the start of a line across it. */
+    &.chart-note-start {
+      text-anchor: start;
+      transform: translate(.375rem, -.3125rem);
+    }
+
+    /* Under its place: under a line near the top of the plot, and from the top of a line down it. */
+    &.chart-note-under {
+      dominant-baseline: hanging;
+      transform: translate(-.375rem, .375rem);
+    }
+
+    &.chart-note-start.chart-note-under {
+      transform: translate(.375rem, .375rem);
+    }
+
+    /*
+     * Over the plot, at the top end of a line down it: it begins or ends on the line itself, clear of every row the
+     * line crosses, in the line of room the body makes for it.
+     */
+    &.chart-note-over {
+      transform: translate(0, -.25rem);
+    }
+
+    /*
+     * A line higher, over a bar's value, a key or another label that stands in its way, until the plot is
+     * --chart-until wide and they are apart: from there it stands in the first line. With no width it stays.
+     */
+    &.chart-note-over.chart-note-high {
+      translate: 0 -1rem;
+
+      @supports (width: 1cqi) {
+        translate: 0 calc(-1 * clamp(0px, (var(--chart-until, 9999) * 1em - 100cqi) * 999, 1rem));
+      }
+    }
+
+    /*
+     * A label in the plot stands in a stretch of its line that nothing else stands in, and the stretch is long
+     * enough for it from a plot --chart-need wide. In a narrower plot it is clipped away whole, as a name under
+     * the plot is, and its key is written instead.
+     */
+    @supports (width: 1cqi) {
+      clip-path: inset(-.5em clamp(-.5em, (var(--chart-need, 0) * 1em - .5px - 100cqi) * 999, 200vw) -.5em -.5em);
+    }
+
+    /*
+     * The key of a line whose label has no clear place in the plot: in the row over the plot, ending at the
+     * plot's end, after a sample of the line. It begins --chart-room em before the end and is written only until
+     * the plot is --chart-until wide; with no width, always. Without container units it stands at the row's start.
+     */
+    &.chart-note-key {
+      text-anchor: start;
+      transform: translate(1.65em, -.25rem);
+
+      @supports (width: 1cqi) {
+        transform: translate(calc(100cqi - var(--chart-room, 0) * 1em), -.25rem);
+        clip-path: inset(-.5em clamp(-.5em, (100cqi - var(--chart-until, 9999) * 1em + .5px) * 999, 200vw) -.5em -.5em);
+      }
+
+      /*
+       * A line higher, with every other key, where a value over a tall bar stands in the first line at the plot's
+       * end, or where a key would stand at the top end of a line down the plot whose label is in the first line.
+       * With --chart-need, only from a plot that wide, where that label comes down: the two change places at one
+       * width, so one is a line higher at every width and never both.
+       */
+      &.chart-note-high {
+        translate: 0 -1rem;
+
+        @supports (width: 1cqi) {
+          translate: 0 calc(clamp(0px, (var(--chart-need, 0) * 1em - 100cqi) * 999, 1rem) - 1rem);
+        }
+      }
+    }
+
+    @media (forced-colors: active) {
+      fill: CanvasText;
+      stroke: Canvas;
     }
   }
 
@@ -744,7 +1291,10 @@
     }
   }
 
-  /* What a line's values may be: a band between their lower and upper ends, behind the line. */
+  /*
+   * What a line's values may be: a band between their lower and upper ends, behind the line. Also a range of the
+   * scale the page names, a reference from one value to another: a wash of ink across the plot.
+   */
   .chart-band {
     fill: color-mix(in oklab, var(--category-mark, color-mix(in oklab, var(--chart-color) 55%, transparent)) 18%, transparent);
     stroke: none;
@@ -773,6 +1323,43 @@
     stroke: color-mix(in oklab, var(--chart-color) 52%, var(--chart-surface));
     stroke-width: 1.5px;
     pointer-events: none;
+  }
+
+  /*
+   * A bullet's band: one stretch of the scale that a value reads as, poor to good, the darkest first. It is the
+   * chart's ink as much as --chart-tone says, and never a hue, so the bar of ink and the rule read on every band.
+   * The bands meet with no gap between them and keep their tone beside the pointer. In forced colors they keep it
+   * too, a share of the system's text on its canvas from a floor up, so the lightest still parts from the canvas.
+   */
+  .chart-zone {
+    fill: color-mix(in oklab, var(--chart-color) var(--chart-tone, 20%), var(--chart-surface));
+    stroke: none;
+    pointer-events: none;
+
+    @media (forced-colors: active) {
+      forced-color-adjust: none;
+      fill: color-mix(in oklab, CanvasText var(--chart-tone, 20%), light-dark(color-mix(in oklab, CanvasText 14%, Canvas), color-mix(in oklab, CanvasText 28%, Canvas)));
+    }
+  }
+
+  /*
+   * A bullet's target: a rule across its bar, twice as long, so it stands out of the bar on both sides in the
+   * bar's own ink and is read on every band and against the bar alike.
+   */
+  .chart-target {
+    stroke: var(--category-mark, var(--chart-color));
+    stroke-width: 3px;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+
+  /*
+   * Beside the row under the pointer a bullet's bar steps back less than a bar does, to a tint still stronger
+   * than the darkest band, so it is not lost on it.
+   */
+  .chart-plot:has(.chart-zone) {
+    --chart-bar-back: 56%;
   }
 
   /* A box plot's box: from the first quartile to the third. */
@@ -818,8 +1405,29 @@
     stroke: none;
     clip-path: inset(1px round 3px);
 
+    /*
+     * A reading nobody took: an outline with no tone, so it is never taken for the lightest cell, which holds the
+     * lowest value. The line is drawn along the cell's edge and the clip leaves the hairline of it inside the gap.
+     */
+    &.chart-cell-empty {
+      fill: transparent;
+      stroke: var(--color-line-divider);
+      stroke-width: 4px;
+    }
+
+    /*
+     * In forced colors a cell keeps its tone, a share of the system's text or of a category's color, mixed from a
+     * floor instead of the canvas, so the lightest cell still stands on the canvas, the dark one most of all. The
+     * floor is a step more in the dark scheme, where a share of a light text is the harder to see.
+     */
     @media (forced-colors: active) {
       forced-color-adjust: none;
+      fill: color-mix(in oklab, var(--category-mark, var(--chart-color)) var(--chart-tone, 100%), light-dark(color-mix(in oklab, var(--category-mark, var(--chart-color)) 14%, Canvas), color-mix(in oklab, var(--category-mark, var(--chart-color)) 28%, Canvas)));
+
+      &.chart-cell-empty {
+        fill: transparent;
+        stroke: GrayText;
+      }
     }
   }
 
@@ -879,6 +1487,35 @@
 
   .chart-point:focus .chart-tile {
     fill: color-mix(in oklab, var(--category-mark, var(--chart-color)) 16%, var(--chart-surface));
+  }
+
+  /*
+   * What a plot with nothing to draw says, in the middle of the room it keeps: a line of muted words, as an empty
+   * view's are, and under them an action where the page writes one, such as Retry after a load that failed.
+   */
+  .chart-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .625rem;
+    margin: 0;
+    /* A line of words is no wider than an empty view's, however wide the plot. */
+    padding: .5rem max(1rem, (100% - 24rem) / 2);
+    color: var(--color-text-muted);
+    font: 400 var(--font-size-secondary)/1.45 var(--font-family-sans);
+    font-feature-settings: inherit;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  /* In a square it stands within the rim, in the room a donut's hole gives. */
+  .chart-body:has(.chart-plot-radial) .chart-empty {
+    padding-inline: 16%;
+    font-size: var(--font-size-caption);
   }
 
   /* What stands in a donut's hole or within rings: a figure and what it counts. */
@@ -1244,10 +1881,41 @@
     font-family: var(--font-family-figures, inherit);
   }
 
+  /*
+   * A scale of tone, in an entry of the legend: a step for each tone from the lightest to the darkest, between the
+   * values the two ends stand for. The entry writes the values; this is the steps.
+   */
+  .chart-scale {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+  }
+
+  /* One step: as much of the color as --chart-tone says, mixed as a cell mixes it, so the two are always equal. */
+  .chart-scale-step {
+    width: .75rem;
+    height: .625rem;
+    border-radius: calc(.1875rem * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    background: color-mix(in oklab, var(--category-mark, var(--chart-color)) var(--chart-tone, 100%), var(--chart-surface));
+
+    /* It keeps its tone in forced colors, as a cell does: a share of the system's text from the same floor. */
+    @media (forced-colors: active) {
+      forced-color-adjust: none;
+      background: color-mix(in oklab, var(--category-mark, var(--chart-color)) var(--chart-tone, 100%), light-dark(color-mix(in oklab, var(--category-mark, var(--chart-color)) 14%, Canvas), color-mix(in oklab, var(--category-mark, var(--chart-color)) 28%, Canvas)));
+    }
+  }
+
   :is(
-    .chart, .chart-split, .chart-plot, .chart-center, .chart-tip, .chart-tip-row,
-    .chart-legend, .chart-key
+    .chart, .chart-split, .chart-plot, .chart-center, .chart-empty, .chart-tip, .chart-tip-row,
+    .chart-legend, .chart-key, .chart-scale
   )[hidden]:not([hidden="until-found" i]) {
     display: none;
+  }
+}
+
+@keyframes chart-sweep {
+  to {
+    background-position: -50% 0, 0 0;
   }
 }

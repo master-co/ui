@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { chromium, firefox, webkit, type Browser, type Locator, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { verifyComponentGeometry } from '../components/geometry.ts'
+import { verifyChartGeometry } from '../components/chart-geometry.ts'
 import { compile, contracts } from '../support.ts'
 import { demoDocument } from '@master/internal-site/demo/reference/document.ts'
 import { uiSource } from '../../../../site/utils/ui-source.ts'
@@ -73,6 +74,13 @@ test(`${engine}: native defaults and composed surface geometry`, async (t) => {
   await t.test('forced colors', async () => {
     await verifyComponentGeometry(browser, { theme: 'default', scheme: 'light', forcedColors: true })
   })
+})
+
+test(`${engine}: a chart's names never meet or leave the plot, a chart on its way holds its room, and a heatmap's scale is its cells' tones`, async (t) => {
+  const css = await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8')
+  await t.test('light', () => verifyChartGeometry(browser, css))
+  await t.test('dark, from the right', () => verifyChartGeometry(browser, css, { scheme: 'dark', direction: 'rtl' }))
+  await t.test('forced colors', () => verifyChartGeometry(browser, css, { forcedColors: true }))
 })
 
 test(`${engine}: a linked card owns its hover and focus inside a linked card`, async () => {

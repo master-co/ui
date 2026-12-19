@@ -13,6 +13,8 @@ Start from what the reader has to see. When a figure says it, do not draw it.
 | How ranks changed | `chart` with `type: 'bump'` |
 | Amounts compared with each other | `chart` with `type: 'bar'`; `horizontal: true` when the names are long |
 | How one figure became another | `chart` with `type: 'waterfall'` |
+| Each of several measures against its own target, over bands of how good it is | `chart` with `type: 'bullet'` |
+| Which few causes make most of one count | `chart` with `type: 'pareto'` |
 | Spans between two values | `chart` with `type: 'range'` |
 | What totals are made of, over time or across groups | `chart` with `stacked: true`, on bars or areas; `type: 'marimekko'` when the groups differ in size |
 | What one whole is made of | `chart` with `type: 'donut'` or `'pie'` for five parts at most, `'waffle'` to the percent, `'treemap'` for many parts, `'sunburst'` for two levels; along one bar, `breakdown` |
@@ -28,7 +30,7 @@ Start from what the reader has to see. When a figure says it, do not draw it.
 | A pattern across many small values, with no scales | `heatmap` |
 | Exact numbers compared in columns | `table` |
 
-One scale to a chart: two measures of different size are two charts, never a scale on each side. Thousands of points, a zoom, a brush, streaming values, a map, a network, a candlestick, a Sankey diagram or a violin need a charting engine, not this component.
+One scale to a chart: two measures of different size are two charts, never a scale on each side. A Pareto chart draws its bars as shares of the total on the same scale as its running share, and says the counts in the readout and the table. Thousands of points, a zoom, a brush, streaming values, a map, a network, a candlestick, a Sankey diagram or a violin need a charting engine, not this component.
 
 ## Write one
 
@@ -64,6 +66,8 @@ Calling `chart()` again on the same element replaces the chart, and the function
 | `line`, `area`, `bar`, `radar`, `slope`, `bump`, `marimekko`, `dumbbell`, `heatmap` | `name` and `values`, one for each of the chart's `labels`; `null` leaves a gap in a line. A heatmap's series is a row |
 | `line`, `area`, `bar` with what a value may be | also `low` and `high`, one of each to a label: a band around a line, a whisker on a bar |
 | `waterfall` | one series: `values` whose first is the opening figure and the rest steps up or down |
+| `bullet` | `name`, one `value`, a `target` and `bands`, the ends of the bands from poor to good on the scale |
+| `pareto` | one series: `values`, the count of each of the chart's `labels`, in any order; the chart sorts them |
 | `range` | `name` and `ranges`, a `[low, high]` pair for each label |
 | `histogram`, `box` | `name` and `values`, the raw readings; the chart bins or sums them. In a box plot each series is a group |
 | `pie`, `donut`, `rings`, `funnel`, `waffle`, `treemap` | `name` and one `value`; a ring may give its own `max`; a funnel's series are its stages in order |
@@ -71,11 +75,12 @@ Calling `chart()` again on the same element replaces the chart, and the function
 | `scatter` | `name` and `points`, each `{ x, y }` with an optional `size` and `label` |
 
 - `label` is required in practice: it is the plot's accessible name. Write a sentence that says what is measured and in what unit.
-- `format` and `tickFormat` take a number and return a string. Give `locale` when a server writes the chart, so both sides agree.
+- `format` and `tickFormat` take a number and return a string. A series' own `format` writes that series' values, for series in different units. Give `locale` when a server writes the chart, so both sides agree.
 - A series with `type: 'line'` in a bar chart is drawn as a line over the bars, on the same scale.
 - `stacked: 'percent'` makes every stack a whole; `stacked: 'stream'` centers stacked areas on a middle line. `mark: 'lollipop'` draws bars as stems with a dot.
-- A waterfall's `total` names a closing bar at the sum. A histogram's `bins` asks for about that many bins. A bump chart ranks the highest value first unless `ascending`. A box plot's `words` names its five figures in the page's language.
+- A waterfall's `total` names a closing bar at the sum; `subtotals` lists the indices of labels drawn as whole bars at the count there; `good: 'down'` turns its inks for costs; `horizontal: true` runs it across. A funnel's `share` is `'first'`, `'previous'` or `false`, and funnels side by side share one `max`. A waffle's `unit` makes a cell that many of what is counted. A dumbbell's and a slope's `change` writes the signed difference. A bullet's `grades` names its bands. A histogram's `bins` asks for about that many bins. A bump chart ranks the highest value first unless `ascending`. A box plot's `words` names its five figures in the page's language.
 - `current` marks one point with `aria-current`; with the class `chart-quiet` on the chart, its bars alone are ink.
+- A series that is context, last year or a plan, is `quiet: true`: muted and read last. `highlight` with a series' name, or a list, steps the others back and keeps their colors and their order: for one series of several that the page points at.
 - `partial` is the index of a period still running, such as this month so far, in a line, an area or a bar chart: its bars are hatched, the line into it is dashed, and its name in the readout says `so far` (`words.partial` in another language, where a `{label}` in it writes the whole name: `'{label}（至今）'`). Do not leave a month half over drawn as a month that fell, and say it in the title or the description too.
 - `select: true` lets the reader choose a point with a press, Enter or Space, for a chart that opens what a point stands for. Listen for `chartselect` on the chart and read `event.detail.index` and `label`, both null when the point is let go; show what it opens beside the chart, and the whole period when nothing is chosen. `selected` chooses one to begin with, and the returned function's `selected` reads or sets it without an event. Do not reach for `--chart-index` or the points' order to find the data.
 - A chart fills the width it is given. In a row of things give it a width or let it grow; set its height with `--chart-height`, and a pie's, a donut's or rings' width with `--chart-size`.
@@ -87,7 +92,7 @@ Calling `chart()` again on the same element replaces the chart, and the function
 - When a color follows a thing across the product, name the series' `category` (`{ name: 'Tokyo', category: 'blue', … }`), so it matches that thing's `badge-category` or `chip-category`.
 - More than eight series repeat the order: fold the rest into "Other" or draw a second chart.
 - A status color (`success`, `warning`, `danger`) never stands for a series. Say a status in words beside the chart. A waterfall alone draws its steps up and down in the status inks, with the sign written beside each value.
-- A heatmap, a funnel, a box plot, a histogram and a treemap are one ink in steps: do not give their series a palette. A treemap's tile takes a `category` only where the product already colors that part.
+- A heatmap, a funnel, a box plot, a histogram, a treemap, a bullet and a Pareto chart are one ink in steps: do not give their series a palette. A treemap's tile takes a `category` only where the product already colors that part.
 
 ## What must stay true
 

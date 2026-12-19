@@ -1,0 +1,89 @@
+---
+title: "柏拉圖"
+description: "依數量由大到小排列各項原因，並呈現它們的累計占比。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+柏拉圖把同一個計數的各項原因由大到小排列，並在上方畫一條穿過累計占比的線，因此占了計數大部分的少數幾項原因，就在線條趨於平緩的地方一目了然：例如七項原因中的三項，就占了四分之三的工單。它回答的是該從哪裡著手；同樣的數量若畫成[長條圖](/charts/bar)，就得由讀者自己加總。
+
+<ComponentPreview name="pareto" height={348} narrowHeight={368} title="柏拉圖" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Support tickets</h3>
+    <p class="card-description">This quarter by cause, as a share of all 900</p>
+  </div>
+  <figure class="chart" id="tickets" style="--chart-height: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('tickets'), {
+    type: 'pareto',
+    label: 'Support tickets this quarter by cause, as a share of all 900 tickets',
+    labels: ['Cache', 'DNS', 'Other', 'Quotas', 'Timeouts', 'Tokens', 'Webhooks'],
+    series: [{ name: 'Tickets', values: [96, 204, 31, 61, 312, 158, 38] }]
+  })
+})
+</script>`} />
+
+以 `labels` 提供各項原因，順序不拘，並以一個資料序列的 `values` 提供每項原因的數量：圖表會自行排序。數量相同的兩項原因，會保留提供時的順序。沒有數量的原因不會出現在繪圖區中，在表格中則排在其他原因之後。
+
+只有在 Other 仍然是最短的長條時，才把最小的幾項原因併成一項 Other：它會和其他原因一起排序，而排在中間的 Other 會被讀成一項原因。
+
+## 單一刻度 \{#scale\}
+
+柏拉圖只有一個刻度，也就是占整體的比例，和所有刻度一樣位於左側。長條的高度是該原因占計數的比例，線條則延伸到它之前所有長條（包含它自己）的占比總和，因此這兩種圖形標記是同一種量測的兩種寫法，繪圖區也就不需要第二個刻度。實際的數量寫在每根長條的數值提示、名稱和表格中，例如「Timeouts: 312 (34.7%), Cumulative 34.7%」。
+
+這是刻意不採用常見畫法的選擇：常見的畫法是把長條放在一側的數量刻度上，把線條放在另一側的百分比刻度上。同一個繪圖區上有兩個刻度，容易讓讀者拿長條對照錯誤的刻度，而且提供的資訊並不比單一刻度多。請在說明文字中寫出總數，就像這裡的卡片一樣，讓讀者可以把占比換算回數量。
+
+## 少數原因的終點 \{#few\}
+
+位於某個占比的參考線會標出線條穿過它的地方，每個資料點也會說明累計占比位於它的哪一側。慣例是百分之八十；頁面有理由使用的任何占比都可以。
+
+<ComponentPreview name="few" height={348} narrowHeight={368} title="少數原因的終點" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Failed deployments</h3>
+    <p class="card-description">This month by cause, as a share of all 330</p>
+  </div>
+  <figure class="chart" id="failures" style="--chart-height: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('failures'), {
+    type: 'pareto',
+    label: 'Failed deployments this month by cause, as a share of all 330',
+    labels: ['Tests', 'Build', 'Config', 'Timeout', 'Network', 'Disk'],
+    references: [{ value: 80, label: '80%' }],
+    series: [{ name: 'Failures', values: [148, 96, 41, 22, 14, 9] }]
+  })
+})
+</script>`} />
+
+Tests 和 Build 兩項加起來還不到百分之八十；加上 Config 之後，六項原因中的三項就超過了。參考線的 `value` 是以百分比表示的占比，例如 `80`，和刻度上的數字一樣。
+
+柏拉圖只讀取一個資料序列。原因不是期間，因此不會讀取 `partial`；作為對照的資料序列 `quiet` 也沒有可以並列的對象。若要比較兩個期間的原因，請以相同的 `labels` 為每個期間各畫一張圖表。
+
+## 無障礙 \{#accessibility\}
+
+- 每項原因都是一個從最大的開始排列的清單項目，說出它的名稱、帶有占比的數量，以及累計占比，例如「DNS: 204 (22.7%), Cumulative 57.3%」。有參考線時，還會說明累計占比位於它的哪一側。
+- 數值提示以兩列說出數量和累計占比。方向鍵依繪製的順序從一項原因移到下一項，資料點則保留其標籤在原始資料中的索引，供 `chartselect` 的處理常式讀取。
+- 表格以相同的順序寫出各項原因，以及它們的數量、占比和累計占比。
+
+[使用圖表](/guide/charts#accessibility)說明所有圖表形式共通的事項。
+
+## 選項 \{#options\}
+
+| 選項 | 預設 | |
+| --- | --- | --- |
+| `label` | 無 | 說明圖表呈現的內容與單位，作為繪圖區的無障礙名稱 |
+| `labels` | `[]` | 各項原因，順序不拘 |
+| `series` | `[]` | 一個資料序列，其 `values` 是各項原因的數量 |
+| `format` | 依語系 | 數量的顯示格式 |
+| `current` | 無 | 標有 `aria-current` 的原因索引，計算方式與 `labels` 相同 |
+| `references` | `[]` | [在繪圖區上標出名稱的占比](/components/chart#references)：每一項都是一個 `label`，加上以百分比表示的 `value`，或位於某項原因的 `at` |
+
+各種圖表共用數值提示、鍵盤操作、圖例、色彩與刻度。[圖表](/components/chart)說明這些功能，並列出所有選項、類別與自訂屬性。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['bar', 'histogram', 'waterfall']} />

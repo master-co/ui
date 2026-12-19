@@ -1,0 +1,131 @@
+---
+title: "ブレットグラフ"
+description: "各指標を目標と比べ、達成度を示す帯の上に描きます。"
+---
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+ブレットグラフは、複数の指標をそれぞれの目標と比べます。地域ごとの売上と計画、サービスごとの応答時間と目標値などです。各行は、不十分から良好まで、その値がどう評価されるかを示す帯の上に指標の棒を描き、目標の位置で棒を横切る線を引きます。そのため、各行は目標に達したかどうかと、それがどの程度良いかを一目で伝えます。行は 1 つのスケール上に縦に並び、ダッシュボードの複数の指標を 1 つのチャート分の場所に収めます。
+
+<ComponentPreview name="bullet" height={332} narrowHeight={352} title="ブレットグラフ" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Revenue against plan</h3>
+    <p class="card-description">This quarter by region, in thousands of dollars</p>
+  </div>
+  <figure class="chart" id="plan" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('plan'), {
+    type: 'bullet',
+    label: 'Revenue this quarter by region against plan, in thousands of dollars',
+    grades: ['Poor', 'Fair', 'Good'],
+    values: true,
+    format: function (value) { return '$' + value + 'k' },
+    series: [
+      { name: 'North America', value: 412, target: 380, bands: [285, 361, 475] },
+      { name: 'Europe', value: 296, target: 320, bands: [240, 304, 400] },
+      { name: 'Asia Pacific', value: 164, target: 240, bands: [180, 228, 300] },
+      { name: 'Latin America', value: 96, target: 90, bands: [68, 86, 113] }
+    ]
+  })
+})
+</script>`} />
+
+North America と Latin America は計画を超えて Good の帯にあり、Europe は計画に $24k 届かないものの、まだ Fair の帯にあります。Asia Pacific は計画にも Fair の帯にも届いていません。各系列は 1 行で、`name`、`value`、`target`、`bands` を持ちます。figure 要素には 1 行あたり約 2.5rem の `--chart-height` を指定してください。
+
+行は 0 から始まる 1 つのスケールを共有するため、小さな地域の行は大きな地域の行より短くなります。利用者が行同士で比べるのは、まさにこの違いです。`values: true` を指定すると、各行の値を、視線が行き着くプロットの後に表示します。
+
+## 帯と評価 \{#bands\}
+
+`bands` には、各帯の終わりの位置を順に並べます。`[285, 361, 475]` は 3 つの帯で、0 から 285 まで、361 まで、475 までです。`grades` はそれらに名前を付け、各行の値は、値表示と自身の名前で、含まれる帯を「North America: Value $412k (Good), Target $380k」のように伝えます。帯はチャートのインク色の段階で、最も濃いものが最初になり、色相を使うことはないため、インク色の棒と目標の線はどの帯の上でも読み取れます。
+
+各行の帯はその行独自のものです。大きな地域にとって良好な値が、小さな地域では不十分なこともあります。応答時間のように低いほど良い場合は、最初の帯が良好な帯になるので、評価の名前もその順に付けてください。
+
+<ComponentPreview name="lower" height={292} narrowHeight={312} title="低いほど良い場合" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time</h3>
+    <p class="card-description">95th percentile by service this week, in milliseconds</p>
+  </div>
+  <figure class="chart" id="objective" style="--chart-height: 7.5rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('objective'), {
+    type: 'bullet',
+    label: '95th percentile response time by service this week against its objective, in milliseconds',
+    grades: ['Good', 'Slow', 'Too slow'],
+    values: true,
+    format: function (value) { return value + ' ms' },
+    series: [
+      { name: 'Edge', value: 42, target: 60, bands: [60, 120, 240] },
+      { name: 'API', value: 188, target: 150, bands: [150, 220, 400] },
+      { name: 'Builds', value: 312, target: 300, bands: [300, 360, 400] }
+    ]
+  })
+})
+</script>`} />
+
+ここで目標を超える棒は悪い値で、到達した帯がどれだけ悪いかを示します。共通の目標値のように、すべての行で帯が同じ場合は、各行に同じリストを指定します。
+
+## 単位の異なる指標 \{#share\}
+
+ブレットグラフのスケールは 1 つなので、各行は単位を共有します。売上、新規チーム数、デプロイ数のように単位の異なる指標を並べるには、それぞれを自身の目標に対する割合で指定します。そうすると、すべての目標が 100 になって線がそろい、各行で目標までどこまで進んだかを読み取れます。実際の数値は、行の名前か、チャートの横の[テーブル](/components/table)で伝えてください。
+
+<ComponentPreview name="share" height={332} title="目標に対する割合で示す指標" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Quarter so far</h3>
+    <p class="card-description">Each measure as a share of its target</p>
+  </div>
+  <figure class="chart" id="quarter" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('quarter'), {
+    type: 'bullet',
+    label: 'Measures this quarter as a share of their targets, in percent',
+    grades: ['Behind', 'Close', 'On track'],
+    max: 125,
+    format: function (value) { return value + '%' },
+    series: [
+      { name: 'Revenue', value: 103, target: 100, bands: [80, 95, 125] },
+      { name: 'New teams', value: 86, target: 100, bands: [80, 95, 125] },
+      { name: 'Deployments', value: 120, target: 100, bands: [80, 95, 125] },
+      { name: 'Satisfaction', value: 74, target: 100, bands: [80, 95, 125] }
+    ]
+  })
+})
+</script>`} />
+
+`max: 125` はスケールを最後の帯で終わらせるため、目標を超えた行にもそれを示す余地があります。99.9% に対する 99.95% の稼働率のように、割合にできない指標は、独立したチャートか[統計指標](/components/stat)で示します。
+
+`horizontal: false` を指定すると、行が縦向きの列になり、名前はプロットの下に並びます。縦より横に広いタイルに少数の指標を置く場合に使います。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各行はリスト項目で、「Asia Pacific: Value $164k (Poor), Target $240k」のように、名前、帯を添えた値、目標を伝えます。値のない行も位置を保ち、`No data` と伝えます。
+- 値表示は、値と目標の 2 行で同じ内容を伝えます。矢印キーで行から行へ移動し、フォーカスのある行は帯全体に輪郭が描かれます。
+- 帯は 1 つのインク色の段階で、濃淡だけで読まれることはなく、評価は言葉で伝えます。強制カラーモードでも、下限を設けて段階を保つため、最も淡い帯も背景と区別できます。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
+
+## オプション \{#options\}
+
+| オプション | 既定 | |
+| --- | --- | --- |
+| `label` | なし | グラフが示す内容と単位。プロットのアクセシブルな名前になります |
+| `series` | `[]` | 各行に 1 つずつ指定します。`name`、`value`、`target`、各帯の終わりの位置を示す `bands` を持ちます。基準となる行を控えめなインク色で示す `quiet` は任意です |
+| `grades` | なし | 最初から最後までの帯の名前。`['Poor', 'Fair', 'Good']` など |
+| `horizontal` | `true` | `false` を指定すると、行が縦向きの列になります |
+| `min`, `max`, `ticks` | データに合わせる、`4` | スケールの両端と、目盛りの段階数の目安 |
+| `format`, `tickFormat` | ロケールに従う | 値と目盛りの表示形式 |
+| `values` | `false` | 各行の値をプロットの後に表示します |
+| `current` | なし | `aria-current` を付ける行のインデックス |
+
+値表示、キー操作、凡例、色、スケールは、すべての形式で共通です。すべてのオプション、クラス、カスタムプロパティは[チャート](/components/chart)に記載しています。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['bar', 'rings', 'dumbbell']} />
+
+<ComponentLinks slugs={['meter', 'stat']} />

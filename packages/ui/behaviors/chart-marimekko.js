@@ -8,7 +8,7 @@
 /** @typedef {import('./chart-core.js').ChartMark} ChartMark */
 
 /** @param {ChartKit} kit */
-function form({ config, layout, shown, format, legend, valueAxis, nameAxis, scale, percent, real, width, numbers }) {
+function form({ config, layout, shown, format, legend, valueAxis, nameAxis, scale, percent, real, numbers }) {
   const labels = config.labels ?? []
   const count = Math.max(labels.length, ...shown.map((series) => series.values?.length ?? 0), 0)
   const value = (/** @type {typeof shown[number]} */ series, /** @type {number} */ index) => {
@@ -35,20 +35,9 @@ function form({ config, layout, shown, format, legend, valueAxis, nameAxis, scal
     widths.push(width)
     cursor += width + gap
   })
-  const before = layout.ticks.length
-  nameAxis(Array.from({ length: count }, (_, index) => labels[index] ?? ''), (index) => starts[index] + widths[index] / 2)
-  // A name wider than its column, in a plot 20rem wide, the least a card gives it, gives way when the plot is
-  // narrow, as every other name does under bars. At either end it is held to the plot's edge, so it never runs
-  // past the plot where it stays.
-  for (const tick of layout.ticks.slice(before)) {
-    const index = starts.findIndex((start, at) => tick.x === percent(start + widths[at] / 2) && tick.text === labels[at])
-    if (index === -1 || widths[index] * 320 >= width(tick.text) * 7) continue
-    if (!tick.classes.includes('chart-tick-minor')) tick.classes += ' chart-tick-minor'
-    if (index === 0 || index === count - 1) {
-      tick.x = index ? '100%' : '0%'
-      tick.classes += index ? ' chart-tick-end' : ' chart-tick-start'
-    }
-  }
+  // Where the plot is too narrow for every name, that of the narrowest column gives way first, and at either end
+  // a name is held inside the plot: the name axis counts both from where each column stands.
+  nameAxis(Array.from({ length: count }, (_, index) => labels[index] ?? ''), (index) => starts[index] + widths[index] / 2, { weigh: (index) => widths[index] })
 
   for (let index = 0; index < count; index++) {
     /** @type {ChartMark[]} */
@@ -59,7 +48,7 @@ function form({ config, layout, shown, format, legend, valueAxis, nameAxis, scal
     const drawn = shown.filter((series) => value(series, index) > 0)
     drawn.forEach((series, order) => {
       const part = totals[index] ? value(series, index) / totals[index] : 0
-      const text = `${format(value(series, index))} (${exact.format(part)})`
+      const text = `${format(value(series, index), series)} (${exact.format(part)})`
       marks.push({ kind: 'bar', classes: `chart-bar${order === drawn.length - 1 ? '' : ' chart-bar-inner'}`, category: series.category, name: series.name, value: text, x: percent(starts[index]), y: percent(1 - level - part), width: percent(widths[index]), height: percent(part) })
       said.push(`${series.name} ${text}`)
       level += part

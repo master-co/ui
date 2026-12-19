@@ -2072,7 +2072,104 @@ export const scenarios: Record<string, Scenario> = {
     assert.equal(canvas().getAttribute('preserveAspectRatio'), 'none', 'and it still stretches to the plot')
     assert.equal(page.all('.chart-canvas path.chart-stage').length, 3, 'a stage for each series, in the canvas')
     assert.ok(toned(page.all('.chart-canvas path.chart-stage')), 'a stage carries its share of the color')
+    assert.deepEqual(points().map(point => point.getAttribute('data-series')), ['0', '1', '2'], 'a point that is one series says which')
     await driver.act(() => funnel.unmount())
+
+    // A slice is counted as its series is given, and a figure in the middle that is a function follows the legend.
+    const donut = await driver.mount('chart', { type: 'donut', label: 'Storage by kind, in gigabytes', series: [{ name: 'Photos', value: 4 }, { name: 'Trash', value: 0 }, { name: 'Video', value: 2 }], center: { value: (total: number) => `${total} GB`, label: 'Used' } })
+    conforms(page)
+    const slices = () => points().map(point => [point.getAttribute('aria-label')?.split(':')[0], point.getAttribute('data-series'), point.style.getPropertyValue('--chart-index')])
+    assert.deepEqual(slices(), [['Photos', '0', '0'], ['Video', '2', '2']])
+    assert.equal(page.one('.chart-center-value').textContent, '6 GB')
+    await driver.act(() => { boxes()[0].checked = false; boxes()[0].dispatchEvent(new page.window.Event('change', { bubbles: true })) })
+    assert.deepEqual(slices(), [['Video', '2', '2']], 'hiding a series before it does not move a slice\'s index')
+    assert.equal(page.one('.chart-center-value').textContent, '2 GB')
+    await driver.act(() => donut.unmount())
+
+    // A ring over its whole carries a dot where its second time round has reached.
+    const rings = await driver.mount('chart', { type: 'rings', label: 'Activity today', series: [{ name: 'Move', value: 130 }, { name: 'Stand', value: 9, max: 12 }] })
+    conforms(page)
+    assert.deepEqual(inPoints('circle.chart-dot'), [1, 0])
+    assert.equal(points()[0].getAttribute('aria-label'), 'Move: 130 / 100 (130%)')
+    await driver.act(() => rings.unmount())
+
+    // A sunburst's outer slice says its part and which of the part's children it is.
+    const sunburst = await driver.mount('chart', { type: 'sunburst', label: 'Sessions by device', series: [{ name: 'Mobile', children: [{ name: 'iOS', value: 30 }, { name: 'Android', value: 20 }] }, { name: 'Desktop', value: 50 }] })
+    conforms(page)
+    assert.deepEqual(points().map(point => [point.getAttribute('data-series'), point.getAttribute('data-child')]), [['0', null], ['0', '0'], ['0', '1'], ['1', null]])
+    await driver.act(() => sunburst.unmount())
+
+    // A reference is a dashed line over the marks with its label beside it, and the plot's name says it.
+    const target = await driver.mount('chart', { type: 'bar', label: 'Deployments per day', labels: ['Mon', 'Tue', 'Wed'], series: [{ name: 'Deployments', values: [42, 58, 36] }], references: [{ value: 50, label: 'Target 50', tone: 'success' }, { from: 10, to: 20, label: 'Quiet' }, { at: 'Wed', label: 'Freeze' }] })
+    conforms(page)
+    assert.deepEqual(page.all('line.chart-rule').map(rule => [rule.getAttribute('class'), rule.getAttribute('x1'), rule.getAttribute('y1'), rule.getAttribute('x2'), rule.getAttribute('y2')]), [['chart-rule chart-rule-success', '0', '16.667%', '100%', '16.667%'], ['chart-rule chart-rule-key chart-rule-success', '0', '0', '1.25em', '0'], ['chart-rule chart-rule-key chart-rule-wash', '0', '0', '1.25em', '0'], ['chart-rule', '83.333%', '0', '83.333%', '100%']])
+    // A label in the plot is followed by its key, written over the plot where the plot is too narrow for the label.
+    assert.deepEqual(page.all('text.chart-note').map(note => note.textContent), ['Target 50', 'Target 50', 'Quiet', 'Quiet', 'Freeze'])
+    assert.deepEqual(page.all<SVGLineElement>('line.chart-rule-key').map(rule => [rule.style.getPropertyValue('--chart-room'), rule.style.getPropertyValue('--chart-until')]), [['6.78', '25.39'], ['12.16', '21.52']], 'the sample of a key carries where it stands and until which width of plot')
+    assert.ok(page.all('line.chart-rule').every(rule => rule.parentElement?.getAttribute('aria-hidden') === 'true' && rule.parentElement === page.one('text.chart-note').parentElement), 'a rule and its label are drawn together, hidden from a reader of the points')
+    assert.ok(page.one('line.chart-rule').compareDocumentPosition(points()[0]) & 2, 'after the points, so a line is read across a bar')
+    assert.equal(page.all('.chart-canvas path.chart-band').length, 1, 'a range of the scale is a band in the canvas')
+    assert.equal(page.one('.chart-plot').getAttribute('aria-label'), 'Deployments per day; Target 50; Quiet; Freeze')
+    assert.deepEqual(points().map(point => point.getAttribute('aria-label')), ['Mon: 42, below Target 50, above Quiet', 'Tue: 58, above Target 50, above Quiet', 'Wed (Freeze): 36, below Target 50, above Quiet'])
+    assert.deepEqual(page.all<SVGTextElement>('text.chart-note').map(note => [note.getAttribute('class'), note.style.getPropertyValue('--chart-need'), note.style.getPropertyValue('--chart-until'), note.style.getPropertyValue('--chart-room')]), [
+      ['chart-note chart-note-start chart-note-under', '25.39', '', ''],
+      ['chart-note chart-note-key chart-note-high', '', '25.39', '5.13'],
+      ['chart-note chart-note-start chart-note-under', '21.52', '', ''],
+      ['chart-note chart-note-key chart-note-high', '', '21.52', '10.51'],
+      ['chart-note chart-note-over', '', '', ''],
+    ], 'a label carries the width of plot it is clear from, its key the width it is written until, and the label of a line down the plot stands over the plot, on its line: the keys, which would stand at the line\'s top end, are the ones a line higher')
+    await driver.act(() => target.unmount())
+
+    // Where that label is a line higher over a value in a narrow plot, the keys rise only from the width at which it comes down: the two change places there.
+    const rising = await driver.mount('chart', { type: 'bar', values: true, label: 'Deployments per day', labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], series: [{ name: 'Deployments', values: [42, 58, 36, 71, 64, 22, 49] }], references: [{ value: 50, label: 'Target 50' }, { at: 'Thu', label: 'Release' }, { at: 'Sat', label: 'Freeze' }] })
+    conforms(page)
+    assert.deepEqual([page.one<SVGTextElement>('text.chart-note-key').style.getPropertyValue('--chart-need'), page.one<SVGLineElement>('line.chart-rule-key').style.getPropertyValue('--chart-need'), page.all<SVGTextElement>('text.chart-note-over').at(-1)?.style.getPropertyValue('--chart-until')], ['17.4', '17.4', '17.4'])
+    await driver.act(() => rising.unmount())
+
+    // Around a midpoint a heatmap's cells and the steps of its scale take two colors, and a cell with no reading is an outline that says so.
+    const change = await driver.mount('chart', { type: 'heatmap', label: 'Change in sign-ups', labels: ['W1', 'W2'], series: [{ name: 'Tokyo', values: [-4, 8] }, { name: 'Osaka', values: [null, 2] }], midpoint: 0, values: true })
+    conforms(page)
+    assert.deepEqual(page.all<SVGTextElement>('text.chart-value-cell').map(value => [value.textContent, value.getAttribute('class'), value.style.getPropertyValue('--chart-tone'), value.style.getPropertyValue('--chart-need')]), [['-4', 'chart-value chart-value-cell chart-value-hue category-orange', '54%', '3.6'], ['8', 'chart-value chart-value-cell chart-value-hue category-blue', '100%', '3.6'], ['2', 'chart-value chart-value-cell chart-value-hue category-blue', '31%', '3.6']], 'a cell\'s value carries the cell\'s tone and the width of plot all of them are written from')
+    assert.deepEqual(page.all('rect.chart-cell').map(cell => cell.getAttribute('class')), ['chart-cell category-orange', 'chart-cell category-blue', 'chart-cell chart-cell-empty', 'chart-cell category-blue'])
+    assert.deepEqual(page.all('.chart-scale-step').map(step => [step.getAttribute('class'), (step as HTMLElement).style.getPropertyValue('--chart-tone')]), [['chart-scale-step category-orange', '100%'], ['chart-scale-step category-orange', '54%'], ['chart-scale-step', '8%'], ['chart-scale-step', '54%'], ['chart-scale-step', '100%']])
+    assert.equal(page.one('.chart-legend').getAttribute('aria-label'), 'Scale: -8 – 8')
+    assert.equal(points()[2].getAttribute('aria-label'), 'Osaka, W1: No data')
+    await driver.act(() => change.unmount())
+
+    // A quiet series is context: a muted ink in place of a category, behind the others and last in the legend, and the series beside it is still ink.
+    const compared = await driver.mount('chart', { type: 'line', label: 'Requests per day', labels: ['Mon', 'Tue', 'Wed'], series: [{ name: 'Previous week', quiet: true, values: [30, 44, 39] }, { name: 'This week', values: [42, 58, 36], partial: 2 }] })
+    conforms(page)
+    assert.deepEqual(page.all('.chart-canvas path.chart-line').map(line => line.getAttribute('class')), ['chart-line chart-series-quiet', 'chart-line', 'chart-line chart-line-partial'])
+    assert.deepEqual(page.all('.chart-key').map(key => [key.textContent?.trim(), key.querySelector('.chart-key-mark')?.getAttribute('class')]), [['This week', 'chart-key-mark chart-key-line'], ['Previous week', 'chart-key-mark chart-key-line chart-series-quiet']])
+    assert.equal(points()[2].getAttribute('aria-label'), 'Wed: This week (so far) 36, Previous week 39', 'a period that is still running for one series alone is said after that series\' name, and the quiet series is read last')
+    await driver.act(() => compared.unmount())
+
+    // A value a reference's line would cross carries how far the line is and the room it needs before it.
+    const budget = await driver.mount('chart', { type: 'bar', horizontal: true, values: true, label: 'Spend by team', labels: ['Design', 'Build'], series: [{ name: 'Spend', values: [4300, 5200] }], references: [{ value: 5000, label: 'Budget 5,000' }, { at: 'Design', label: 'Frozen' }] })
+    conforms(page)
+    assert.deepEqual(page.all<SVGTextElement>('text.chart-value').map(value => [value.textContent, value.style.getPropertyValue('--chart-rule'), value.style.getPropertyValue('--chart-room')]), [['4,300', '0.1167', '3.9'], ['5,200', '', '']])
+    // The key of the line along a row would stand at the top end of the budget's line: it is a line higher, and the budget's label stays on its line.
+    assert.equal(page.one('text.chart-note').getAttribute('class'), 'chart-note chart-note-over')
+    assert.ok(page.all('text.chart-note-key').every(key => key.classList.contains('chart-note-high')))
+    // A line at a bar's own place is drawn in two parts: the one past the value in the plot's own box, moved by the value's room.
+    const frame = page.one<SVGSVGElement>('svg.chart-rule-frame')
+    assert.deepEqual([frame.getAttribute('width'), frame.getAttribute('height'), frame.parentElement?.getAttribute('aria-hidden')], ['100%', '100%', 'true'])
+    assert.deepEqual([...frame.querySelectorAll<SVGLineElement>('line')].map(rule => [rule.getAttribute('class'), rule.getAttribute('x1'), rule.getAttribute('x2'), rule.style.getPropertyValue('--chart-room'), rule.style.getPropertyValue('--chart-rule')]), [['chart-rule chart-rule-after', '71.667%', '100%', '4.2', '0.1167']])
+    assert.ok(frame.compareDocumentPosition(page.one('text.chart-value')) & 4, 'before what is written, as every line is')
+    await driver.act(() => budget.unmount())
+
+    // With times the points stand where their moments fall, and a log scale is marked in powers of ten.
+    const timed = await driver.mount('chart', { type: 'line', label: 'Response time, in milliseconds', scale: 'log', timeZone: 'UTC', times: ['2026-12-01T00:00:00Z', '2026-12-01T06:00:00Z', '2026-12-02T00:00:00Z'], series: [{ name: 'p99', values: [480, 12000, 950] }] })
+    conforms(page)
+    assert.deepEqual(points().map(point => [point.getAttribute('data-label'), point.style.getPropertyValue('--chart-x')]), [['Dec 1, 12:00 AM', '0'], ['Dec 1, 6:00 AM', '0.25'], ['Dec 2, 12:00 AM', '1']])
+    assert.deepEqual(page.all('text.chart-tick-y').map(tick => tick.textContent), ['100', '1,000', '10K', '100K'])
+    assert.deepEqual(page.all('text.chart-tick-x').map(tick => tick.textContent), ['Dec 1', '2 AM', '4 AM', '6 AM', '8 AM', '10 AM', '12 PM', '2 PM', '4 PM', '6 PM', '8 PM', '10 PM', 'Dec 2'])
+    await driver.act(() => timed.unmount())
+
+    const moments = await driver.mount('chart', { type: 'scatter', label: 'Latency by size', xScale: 'log', series: [{ name: 'API', points: [{ x: 1, y: 38 }, { x: 1000, y: 171 }] }] })
+    conforms(page)
+    assert.deepEqual(page.all('text.chart-tick-x').map(tick => tick.textContent), ['1', '10', '100', '1,000'])
+    await driver.act(() => moments.unmount())
 
     const heatmap = await driver.mount('chart', { type: 'heatmap', label: 'Deploys by day and week', labels: ['Mon', 'Tue', 'Wed'], series: [{ name: 'Week 1', values: [2, 8, 5] }, { name: 'Week 2', values: [6, 1, 9] }] })
     conforms(page)
@@ -2080,7 +2177,67 @@ export const scenarios: Record<string, Scenario> = {
     assert.ok(toned(page.all('rect.chart-cell')), 'a cell carries its share of the color')
     assert.equal(canvas().getAttribute('aria-hidden'), 'true', 'a canvas without the points is hidden')
     assert.equal(canvas().hasAttribute('role'), false)
+    // Its legend is the scale of the cells' tone: one picture, named with both ends.
+    assert.equal(page.one('.chart-legend').getAttribute('role'), 'img')
+    assert.equal(page.one('.chart-legend').getAttribute('aria-label'), 'Scale: 1–9')
+    assert.equal(page.one('.chart-legend > .chart-key').textContent?.replace(/\s+/g, ''), '19')
+    assert.deepEqual(page.all<HTMLElement>('.chart-key > .chart-scale > .chart-scale-step').map(step => step.style.getPropertyValue('--chart-tone')), ['8%', '31%', '54%', '77%', '100%'])
+    await driver.act(() => heatmap.set({ legend: false }))
+    assert.equal(page.all('.chart-legend').length, 0, 'legend: false leaves the scale out')
     await driver.act(() => heatmap.unmount())
+
+    // A bullet runs across unless horizontal is false, its bands toned under the bar and the target's rule.
+    const bullet = await driver.mount('chart', { type: 'bullet', label: 'Revenue against plan', grades: ['Poor', 'Fair', 'Good'], values: true, series: [{ name: 'North', value: 270, target: 250, bands: [150, 225, 300] }, { name: 'South', value: 180, target: 260, bands: [150, 225, 300] }] })
+    conforms(page)
+    assert.deepEqual(page.all('text.chart-tick-y').map(tick => tick.textContent), ['North', 'South'], 'the names stand beside the plot')
+    assert.deepEqual(page.all<SVGRectElement>('rect.chart-zone').map(zone => zone.style.getPropertyValue('--chart-tone')), ['30%', '20%', '10%', '30%', '20%', '10%'])
+    assert.deepEqual(page.all('.chart-point').map(point => [...point.querySelectorAll('[data-name]')].map(mark => `${mark.getAttribute('class')}: ${mark.getAttribute('data-name')} ${mark.getAttribute('data-value')}`)), [['chart-bar chart-bar-across: Value 270 (Good)', 'chart-target: Target 250'], ['chart-bar chart-bar-across: Value 180 (Fair)', 'chart-target: Target 260']])
+    assert.deepEqual(page.all('text.chart-value').map(value => value.getAttribute('class')), ['chart-value chart-value-across', 'chart-value chart-value-across'])
+    await driver.act(() => bullet.set({ horizontal: false }))
+    assert.deepEqual(page.all('text.chart-tick-x').map(tick => tick.textContent), ['North', 'South'], 'stood up, the names are under the plot')
+    await driver.act(() => bullet.unmount())
+
+    // A highlight steps the other series back in the plot and the legend; a funnel's share and a dumbbell's change are options too.
+    const lit = await driver.mount('chart', { type: 'line', label: 'Requests per day', labels: ['Mon', 'Tue'], highlight: 'Preview', series: [{ name: 'Production', values: [42, 58] }, { name: 'Preview', values: [30, 31] }] })
+    conforms(page)
+    assert.deepEqual(page.all('.chart-canvas path.chart-line').map(line => line.getAttribute('class')), ['chart-line chart-series-dim category-blue', 'chart-line category-orange'])
+    assert.deepEqual(page.all('.chart-key-mark').map(mark => mark.classList.contains('chart-series-dim')), [true, false])
+    await driver.act(() => lit.unmount())
+    const steps = await driver.mount('chart', { type: 'funnel', label: 'Sign-up', share: 'previous', series: [{ name: 'Visited', value: 1200 }, { name: 'Signed up', value: 480 }] })
+    assert.deepEqual(page.all('text.chart-value').map(value => value.textContent), ['1,200', '480 (40%)'])
+    await driver.act(() => steps.unmount())
+    const gap = await driver.mount('chart', { type: 'dumbbell', label: 'Build minutes', labels: ['Build'], change: true, series: [{ name: '2024', values: [40] }, { name: '2025', values: [52] }] })
+    assert.deepEqual(page.all('text.chart-value').map(value => value.textContent), ['+12'])
+    assert.equal(page.one('.chart-point').getAttribute('aria-label'), 'Build: 2024 40, 2025 52, Change +12')
+    await driver.act(() => gap.unmount())
+
+    // A name under the plot carries its place and the width of plot it needs, for the stylesheet to show it by.
+    const named = await driver.mount('chart', { type: 'bar', label: 'Spend by department', labels: ['Research and development', 'Sales and marketing', 'Customer success', 'General and administrative', 'Infrastructure', 'People operations'], series: [{ name: 'Spend', values: [42, 31, 18, 12, 27, 9] }] })
+    conforms(page)
+    const names = page.all<SVGElement>('.chart-tick-x')
+    assert.ok(names.length > 6 && names.every(name => /^\d/.test(name.style.getPropertyValue('--chart-need')) && /^0?\.\d+$/.test(name.style.getPropertyValue('--chart-x').trim())), 'every form of a name says where it stands and the plot it needs')
+    assert.deepEqual(names.filter(name => !name.style.getPropertyValue('--chart-until')).map(name => name.textContent), ['Research and development', 'Sales and marketing', 'Customer success', 'General and administrative', 'Infrastructure', 'People operations'], 'the whole names stay from there on')
+    assert.ok(names.some(name => name.textContent === 'Research…' && name.style.getPropertyValue('--chart-until')), 'a cut one stands only until the longer has room')
+    await driver.act(() => named.unmount())
+
+    // With nothing to draw the plot is a picture that says so, in the room it keeps; busy is the page's to say.
+    const waiting = await driver.mount('chart', { 'type': 'line', 'label': 'Requests per day, in thousands', 'labels': ['Mon', 'Tue', 'Wed'], 'series': [], 'empty': 'No requests in this period', 'select': true, 'aria-busy': 'true' })
+    conforms(page)
+    assert.equal(page.one('.chart').getAttribute('aria-busy'), 'true')
+    assert.equal(page.one('.chart-plot').getAttribute('role'), 'img', 'a list of nothing is no list, and no listbox')
+    assert.equal(page.one('.chart-plot').getAttribute('aria-label'), 'Requests per day, in thousands')
+    assert.equal(page.one('.chart-body > .chart-empty').textContent, 'No requests in this period')
+    assert.ok(page.one('.chart-empty').nextElementSibling?.matches('.chart-tip'), 'before the readout')
+    assert.deepEqual([points().length, page.all('.chart-legend').length, page.all('.chart-grid').length, page.all('.chart-tick').map(tick => tick.textContent).join(' ')], [0, 0, 1, 'Mon Tue Wed'], 'the baseline and the names stay; the scale of nothing does not')
+    await driver.act(() => waiting.set({ 'series': [{ name: 'Production', values: [42, 58, 36] }], 'aria-busy': undefined }))
+    conforms(page)
+    assert.equal(page.one('.chart').hasAttribute('aria-busy'), false)
+    assert.equal(page.one('.chart-plot').getAttribute('role'), 'listbox', 'the numbers that arrive are points to choose')
+    assert.deepEqual([points().length, page.all('.chart-empty').length], [3, 0])
+    await driver.act(() => waiting.set({ series: [{ name: 'Production', values: [] }] }))
+    assert.equal(page.one('.chart-plot').getAttribute('role'), 'img')
+    assert.equal(page.one('.chart-empty').textContent, 'No requests in this period')
+    await driver.act(() => waiting.unmount())
 
     const lollipop = await driver.mount('chart', { type: 'bar', mark: 'lollipop', label: 'Requests per day, in thousands', labels: ['Mon', 'Tue', 'Wed'], series: [{ name: 'Production', values: [42, 58, 36] }] })
     conforms(page)

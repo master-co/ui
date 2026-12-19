@@ -19,7 +19,7 @@
 import { avatar } from './avatar.js'
 import { calendar, calendarMonth, calendarPeriods } from './calendar.js'
 import { carousel } from './carousel.js'
-import { chart, chartForms, chartLayout, chartMarkup } from './chart.js'
+import { chart, chartCsv, chartForms, chartLayout, chartMarkup, chartRows, chartSync } from './chart.js'
 import { chartCore } from './chart-core.js'
 import { chartCartesian } from './chart-cartesian.js'
 import { chartScatter } from './chart-scatter.js'
@@ -38,6 +38,8 @@ import { chartFunnel } from './chart-funnel.js'
 import { chartWaffle } from './chart-waffle.js'
 import { chartTreemap } from './chart-treemap.js'
 import { chartSunburst } from './chart-sunburst.js'
+import { chartBullet } from './chart-bullet.js'
+import { chartPareto } from './chart-pareto.js'
 import { colorPicker, colorPickerFormat, colorPickerState } from './color-picker.js'
 import { combobox } from './combobox.js'
 import { command } from './command.js'
@@ -75,7 +77,7 @@ import { tree } from './tree.js'
 import { vote } from './vote.js'
 import { wheel } from './wheel.js'
 
-export { avatar, calendar, calendarMonth, calendarPeriods, carousel, chart, chartCore, chartForms, chartLayout, chartMarkup, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, drawer, editable, follow, gradient, gradientCss, gantt, kanban, listbox, menu, navbar, otp, panel, password, player, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, table, tabs, tags, toast, toolbar, tour, transcript, tree, vote, wheel }
+export { avatar, calendar, calendarMonth, calendarPeriods, carousel, chart, chartCore, chartForms, chartLayout, chartMarkup, chartRows, chartCsv, chartSync, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, drawer, editable, follow, gradient, gradientCss, gantt, kanban, listbox, menu, navbar, otp, panel, password, player, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, table, tabs, tags, toast, toolbar, tour, transcript, tree, vote, wheel }
 
 /**
  * Each pattern's root class and the behavior that drives it.

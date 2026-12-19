@@ -163,6 +163,8 @@ export const charts = [
   { slug: 'waterfall', name: 'Waterfall chart', category: 'Comparison', description: 'How a figure became another, as steps up and down from the first to the last.' },
   { slug: 'range', name: 'Range chart', category: 'Comparison', description: 'Spans between two values: where each begins and where it ends.' },
   { slug: 'dumbbell', name: 'Dumbbell chart', category: 'Comparison', description: 'Two values of each thing joined by a stem, so the gap between them is the mark.' },
+  { slug: 'bullet', name: 'Bullet chart', category: 'Comparison', description: 'Each measure against its target, over bands of how good it is.' },
+  { slug: 'pareto', name: 'Pareto chart', category: 'Comparison', description: 'The causes of a count from the largest, and the running share they make.' },
   { slug: 'pie', name: 'Pie chart', category: 'Parts of a whole', description: 'What one whole is made of, as slices of a circle.' },
   { slug: 'donut', name: 'Donut chart', category: 'Parts of a whole', description: 'The parts of a whole around one figure that stands in the middle.' },
   { slug: 'rings', name: 'Rings', category: 'Parts of a whole', description: 'A few readings, each filling a ring of its own toward its whole.' },

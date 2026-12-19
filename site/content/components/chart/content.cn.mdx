@@ -10,7 +10,7 @@ import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
-图表用适合读者所问问题的形式呈现数据，包括折线图、柱状图、环形图、直方图、漏斗图，[总计二十多种](#forms)。各种形式都使用一个适应可用宽度的 SVG：按刻度定位的元素使用百分比，绘图区无论拉伸多宽，线条粗细和文字大小都保持不变。单个数据系列使用墨色绘制，就像[进度条](/components/progress)用墨色填充一样。多个数据系列则使用[类别](/components/category)配色。每个数据点都是一个列表项，用文字说明其数值。
+图表用适合读者所问问题的形式呈现数据，包括折线图、柱状图、环形图、直方图、漏斗图，[总计二十多种](#forms)。各种形式都使用一个适应可用宽度的 SVG：按刻度定位的元素使用百分比，绘图区无论拉伸多宽，线条粗细和文字大小都保持不变。单个数据系列使用墨色绘制，就像[进度条](/components/progress)用墨色填充一样。多个数据系列则使用[分类色](/components/category)。每个数据点都是一个列表项，用文字说明其数值。
 
 <ComponentPreview name="default" height={434} title="图表" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
   <div class="card-header">
@@ -88,6 +88,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | `chart-pie.js` | `pie`, `donut` |
 | `chart-rings.js`, `chart-radar.js`, `chart-sunburst.js` | `rings`, `radar`, `sunburst` |
 | `chart-waterfall.js`, `chart-range.js` | `waterfall`; `range`, `dumbbell` |
+| `chart-bullet.js`, `chart-pareto.js` | `bullet`, `pareto` |
 | `chart-slope.js`, `chart-bump.js` | `slope`, `bump` |
 | `chart-marimekko.js`, `chart-funnel.js`, `chart-waffle.js`, `chart-treemap.js` | `marimekko`, `funnel`, `waffle`, `treemap` |
 | `chart-histogram.js`, `chart-box.js`, `chart-heatmap.js` | `histogram`, `box`, `heatmap` |
@@ -109,12 +110,14 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | [瀑布图](/charts/waterfall) | `waterfall` | 用逐步增减的柱子，展示起始值如何变为最终值。 |
 | [区间图](/charts/range) | `range` | 展示每个区间的跨度及其起止值。 |
 | [哑铃图](/charts/dumbbell) | `dumbbell` | 用一条线连接每个对象的两个数值，突出两者的差距。 |
+| [子弹图](/charts/bullet) | `bullet` | 将每项指标与各自的目标对照，底下衬着表示好坏程度的各个区间。 |
+| [帕累托图](/charts/pareto) | `pareto` | 把构成同一项计数的各个原因从大到小排列，并画出它们的累计占比。 |
 | [饼图](/charts/pie) | `pie` | 用圆形中的各个扇区展示整体的构成。 |
 | [环形图](/charts/donut) | `donut` | 围绕中心的一个数值展示整体的各个组成部分。 |
 | [多环进度图](/charts/rings) | `rings` | 用独立的圆环展示每项读数占其总量的比例。 |
 | [马赛克图](/charts/marimekko) | `marimekko` | 用柱宽表示各组总量，再将每根柱子划分为各个组成部分。 |
 | [漏斗图](/charts/funnel) | `funnel` | 展示同一流程中依次收窄的各个阶段。 |
-| [华夫格图](/charts/waffle) | `waffle` | 用 100 个方格展示整体，每格代表 1%。 |
+| [华夫格图](/charts/waffle) | `waffle` | 用 100 个方格展示整体，每格代表 1%，也可以让每格代表若干个计数对象。 |
 | [矩形树图](/charts/treemap) | `treemap` | 用多个矩形展示整体的各个部分，每个矩形的面积与其占比成正比。 |
 | [旭日图](/charts/sunburst) | `sunburst` | 用两层圆环展示整体、各组成部分及其下一级构成。 |
 | [直方图](/charts/histogram) | `histogram` | 按易读的整值划分区间，用柱高表示每个区间内的观测数量，展示数据分布。 |
@@ -134,13 +137,55 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 
 ## 图例 \{#legend\}
 
-包含两个或更多数据系列的图表带有图例，读者可以根据名称区分各个系列。每个图例项都是包裹复选框的标签，可用 Tab 键聚焦，用空格键切换。取消选中后，对应的数据系列会从图表中隐藏，标尺会适配剩余数据，其他系列的颜色保持不变。只有一个数据系列时无需图例，标题已经说明了绘制内容。
+包含两个或更多数据系列的图表带有图例：颜色从来不是区分数据系列的唯一方式。每个图例项都是包裹复选框的标签，可用 Tab 键聚焦，用空格键切换。取消选中后，对应的数据系列会从图表中隐藏，标尺会适配剩余数据，其他系列的颜色保持不变。只有一个数据系列时无需图例，标题已经说明了绘制内容。
 
 `toggle: false` 将图例呈现为普通列表。若图表周围的文字已列出各数据系列的名称，可以用 `legend: false` 省略图例。图表的值是隐藏的数据系列名称列表，可以从 `chart()` 的返回值中读取，也可以从外部设置它来隐藏数据系列。
 
+### 热力图的色调刻度 \{#scale-legend\}
+
+[热力图](/charts/heatmap)在绘图区旁标出各行的名称，因此它的图例只需说明绘图区本身无法表达的一件事：每种色调代表什么。`chart-scale` 由五级色块组成，取自单元格本身的色调，从最浅排到最深，两端写着各自代表的数值，写法与 `format` 书写数值的方式相同。两端的数值是你提供的 `min` 和 `max`，未提供时则是最低值和最高值。设置了 `midpoint` 时，色调刻度分为两侧：先是低于中点那种颜色的各级色块，然后是最浅的一级，再是高于中点那种颜色的各级色块，两端与中点的距离相等，如“Scale: −18% – +18%”。`legend: false` 会省略色调刻度，`legendLabel` 为它命名，默认为 `Scale`。
+
+<ComponentPreview name="heatmap-scale" height={354} title="热力图的色调刻度" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time</h3>
+    <p class="card-description">Median by region and hour</p>
+  </div>
+  <figure class="chart category-teal" id="response" style="--chart-height: 9rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('response'), {
+    type: 'heatmap',
+    label: 'Median response time by region and hour',
+    labels: ['00', '03', '06', '09', '12', '15', '18', '21'],
+    series: [
+      { name: 'Tokyo', values: [84, 79, 96, 148, 172, 166, 131, 102] },
+      { name: 'Frankfurt', values: [91, 88, 124, 181, 203, 189, 142, 97] },
+      { name: 'Virginia', values: [142, 118, 93, 87, 121, 176, 214, 188] }
+    ],
+    min: 0,
+    max: 240,
+    format: function (value) { return value + ' ms' }
+  })
+})
+</script>`} caption="色块的混色方式与单元格相同，因此主题、类别和深色模式会同时改变两者。" />
+
+这些色块是色样，而不是标尺：它们表明色调朝哪个方向加深、到哪里为止，具体数值由指针下的单元格给出。屏幕阅读器把色调刻度当作一张图片读出，即“Scale: 0 ms–240 ms”，因为每个单元格都已说明自己的数值。在强制颜色模式下，单元格和色块的色调改为系统文字颜色与系统背景色按不同比例混合的结果，因此色调刻度仍然可读。色调刻度与图例一样遵循页面的文字方向：从右向左书写时，低端位于右侧。
+
 ## 选中数据点 \{#select\}
 
-如果图表可以打开它所展示的内容，就应让读者能够选中数据点：某个月的收入打开当月的账单，某一天的部署打开当天的运行记录。设置 `select: true` 后，点按、<kbd class="kbd">Enter</kbd> 或 <kbd class="kbd">Space</kbd> 会选中数据点；再次操作已选中的数据点则取消选中。行为会将绘图区设为列表框，将每个数据点设为选项，为选中的数据点标记 `aria-selected`，并从根元素派发 `chartselect`，附带该数据点的 `index` 和 `label`；取消选中后两者均为 `null`。索引的计数方式与 `current` 相同：标签、扇区或圆点的位置。
+如果图表可以打开它所展示的内容，就应让读者能够选中数据点：某个月的收入打开当月的账单，某一天的部署打开当天的运行记录。设置 `select: true` 后，点按、<kbd class="kbd">Enter</kbd> 或 <kbd class="kbd">Space</kbd> 会选中数据点；再次操作已选中的数据点则取消选中。行为会将绘图区设为列表框，将每个数据点设为选项，为选中的数据点标记 `aria-selected`，并从根元素派发 `chartselect`。事件的 `detail` 说明选中的是哪个数据点，各种图表形式都一样：
+
+| `detail` | |
+| --- | --- |
+| `index` | 数据点的位置，计数方式与 `current` 相同：标签沿标尺的位置，扇区或圆环在所给数据系列中的位置，圆点或单元格在数据中的位置。在图例中隐藏某个数据系列不会改变它 |
+| `label` | 数值提示的标题：刻度位置的标签，或箱体、斜率图连线所属的数据系列。数值提示没有标题时为空，例如扇区、圆环、漏斗阶段、矩形块或没有标签的圆点 |
+| `name` | 数据点的名称，无论哪种图表形式：它的标签，或它本身所代表的数据系列或组成部分的名称 |
+| `series` | 数据点所属的那个数据系列在所给 `series` 中的索引；刻度位置包含每个数据系列的数值，因此为 `null` |
+| `child` | 在旭日图中，扇区在其所属组成部分的 `children` 中的索引；其他数据点为 `null` |
+| `values` | 数值提示的内容：每行一个 `name` 和一个 `value`，数值按显示时的写法给出 |
+
+取消选中后，`values` 为空，其余字段均为 `null`。`values` 保存的是文本：请按 `index` 或 `series` 从你自己的数据中读取数字。
 
 选中的数据点与指针下的数据点显示方式相同，其他数据点退到后面，直到取消选中；指针下的数据点仍会在它旁边显示。请将它打开的内容显示在图表旁边，而不是显示在跟随指针的数值提示中。没有选中任何数据点时，显示整个时段的数据，这样取消选中才有意义。
 
@@ -208,40 +253,704 @@ revenue.selected = 5
 
 只有一个数据系列时，图表使用 `--chart-color` 指定的墨色绘制。多个数据系列或整体的各组成部分依次使用固定的类别配色：蓝色、橙色、蓝绿色、紫色、琥珀色、粉色、绿色和天蓝色。在两种配色方案下，常见色觉障碍的用户都能区分该顺序中相邻的颜色。超过八种后，配色会从头循环，可将剩余项目归入“其他”，或另绘一张图表。
 
-如果某个对象需要始终使用同一种颜色，请为对应的数据系列指定 `category`。例如，不论东京在列表中排第几，它在图表、[徽章](/components/badge)和表格对应行中都使用蓝色。状态色不能用来标识数据系列。数据系列出现异常时，用文字注明状态。
+如果某个对象需要始终使用同一种颜色，请为对应的数据系列指定 `category`。例如，不论东京在列表中排第几，它在图表、[徽标](/components/badge)和表格对应行中都使用蓝色。状态色不能用来标识数据系列。数据系列出现异常时，用文字注明状态。
 
 ## 标尺与数值 \{#scale\}
 
 标尺从零开始，有负值时则从零以下开始，终点是高于最大值的易读整值，通常划分为约四个间隔。如果所有数值都是整数，例如账单数或访问次数，刻度不会落在两个整数之间；全为零的数据系列只标出零这一个刻度，柱子显示为基线上的一道短线，因为零以上的刻度会让人误以为数据中有过这样的数值。`min` 和 `max` 可固定两端，`ticks` 可指定其他间隔数量。柱状图的标尺应从零开始，因为柱长代表数值大小。
 
-`format` 用于设置数值提示和柱子末端的数值格式，`tickFormat` 用于设置刻度数字的格式。刻度数字小于 10,000 时完整显示，超过 10,000 时使用紧凑格式。两者都接收数值并返回字符串。`locale` 是用于数字格式化的 BCP 47 语言标签，默认值为 `en-US`。由服务器生成图表时请指定它，以确保两端格式一致。
+`format` 用于设置数值提示和柱子末端的数值格式，`tickFormat` 用于设置刻度数字的格式。刻度数字小于 10,000 时完整显示，超过 10,000 时使用紧凑格式。两者都接收数值并返回字符串。如果同一张图表中各数据系列的单位不同，可以为数据系列单独设置 `format`，例如子弹图中以美元计的收入和以分计的满意度，或分别以分钟和步数计的圆环。它会用于该数据系列数值出现的所有位置，包括数值提示、柱子末端、每个数据点的名称和[表格](#table)，其余数值仍由图表的 `format` 书写；标尺仍属于整张图表，因此单位不同的数据系列只有在数字本身适合同一套标尺时才能共用标尺。`chartCsv` 按原样写出数字，不做格式化。`locale` 是用于数字格式化的 BCP 47 语言标签，默认值为 `en-US`。由服务器生成图表时请指定它，以确保两端格式一致。
+
+横向标尺上的刻度数字，例如散点图、直方图或横向柱状图下方的数字，会在绘图区变窄时像[绘图区下方的名称](#names)一样隐去：最细一级刻度上的数字最先隐去，而且同时隐去，因此剩下的仍是间隔均匀的整值刻度。
 
 | 选项 | 默认值 | |
 | --- | --- | --- |
 | `type` | `'bar'` | 图表形式，取[图表形式](#forms)中的一种类型 |
 | `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
 | `labels` | `[]` | 标尺旁、雷达图周围或热力图各列上方的标签 |
-| `series` | `[]` | 每个系列包含 `name` 和该图表形式所需的 `values`、`value`、`points`、`ranges` 或 `children`，还可设置 `category`、`type`、`low`、`high` 以及圆环的 `max` |
+| `times`, `timeZone` | 无，读者的时区 | [每个数据点的时刻](#time)，用来代替 `labels`：每个数据点对应一个 `Date`、时间戳或日期字符串，使数据点位于各自时刻所在的位置；以及图表用来表示这些时刻的 IANA 时区，它决定一天从何时开始，以及每个时刻显示为什么时间 |
+| `series` | `[]` | 每个系列包含 `name` 和该图表形式所需的 `values`、`value`、`points`、`ranges` 或 `children`，还可设置 `category`、`type`、`low`、`high`、圆环的 `max`、子弹图的 `target` 和 `bands`、用于[作为参照的数据系列](#quiet)的 `quiet`，以及该系列自己的 `partial` 和 `format` |
 | `stacked` | `false` | 堆叠柱子或面积。`'percent'` 将每组堆叠归一化为一个整体，`'stream'` 让堆叠面积围绕中线分布 |
-| `horizontal` | `false` | 将柱子、区间、哑铃和箱体横向绘制 |
+| `horizontal` | `false` | 将柱子、区间、哑铃、箱体和瀑布图的各步横向绘制；子弹图默认横向绘制，设为 `false` 时除外 |
 | `mark` | `'bar'` | `'lollipop'` 将柱子绘制成末端带圆点的细线 |
 | `curve` | `'smooth'` | `smooth`、`linear` 或 `step` |
 | `min`, `max`, `ticks` | 自动适配，`4` | 标尺的两端及大致间隔数，散点图的横轴使用 `xMin`、`xMax` 和 `xTicks` |
+| `scale` | `'linear'` | `'log'` 按 [10 的幂](#log)标记刻度；散点图的横轴使用 `xScale`，它还接受 `'time'` |
 | `axis` | `true` | 是否显示刻度数字。设为 `false` 时只保留细线，适合卡片中的小图表 |
 | `format`, `tickFormat` | 由语言区域设置决定 | 数据值和刻度数字的显示格式，散点图的横轴使用 `xFormat` |
-| `dots`, `values` | `false` | 分别用于标出折线上的每个点和显示每根柱子的数值 |
+| `dots`, `values` | `false` | 分别用于标出折线上的每个点，以及显示每根柱子或每个[热力图单元格](/charts/heatmap#values)的数值 |
 | `current` | 无 | 标记为 `aria-current` 的数据点索引 |
-| `partial` | 无 | 折线图、面积图或柱状图中尚未结束的时段的索引：该时段的柱子以斜线填充，通往它的线段为虚线，其名称也会注明 |
+| `highlight` | 无 | 一个数据系列的名称或名称列表，用于[突出显示](#highlight)这些系列：其余系列淡化，但保留各自的颜色和位置 |
+| `partial` | 无 | 折线图、面积图或柱状图中尚未结束的时段的索引：该时段的柱子以斜线填充，通往它的线段为虚线，其名称也会注明。数据系列自己的 `partial` 只对该系列生效，在数据系列上设置 `partial: false` 则让它保持完整 |
+| `midpoint` | 无 | 热力图中既不算高也不算低的数值：高于它的单元格使用一种颜色，低于它的使用另一种颜色，[离它越远颜色越深](/charts/heatmap#midpoint) |
 | `select`, `selected` | `false`，无 | [是否可以通过点按、Enter 或 Space 选中数据点](#select)，以及初始选中的数据点索引 |
-| `legend`, `toggle` | 至少两个数据系列时显示，`true` | 是否显示图例，以及图例项是否使用复选框 |
-| `hole`, `center` | `.7`，无 | 环形图的内孔大小，以及环形图或多环图的中心内容 |
-| `total` | 无 | 瀑布图末尾汇总柱的名称 |
+| `legend`, `toggle` | 至少两个数据系列时显示，`true` | 是否显示图例，以及图例项是否使用复选框；热力图的图例是[它的色调刻度](#scale-legend) |
+| `legendLabel` | `'Series'` | 图例的无障碍名称；热力图的图例为 `'Scale'` |
+| `references` | `[]` | [标注在绘图区上的数值和时刻](#references)：每项包含一个 `label`，以及标尺上的一个 `value`、位于某个标签处的 `at`，或从一个值 `from` 到另一个值 `to` 的参考区间；还可设置 `tone` |
+| `empty` | `'No data'` | [没有可绘制的内容时](#nothing)绘图区显示的文字；`''` 表示不显示文字 |
+| `hole`, `center` | `.7`，无 | 环形图的内孔大小，以及环形图、多环进度图或旭日图中心显示的内容：一个 `value` 和一个 `label`。`value` 为函数时，会接收当前显示数值的总和并返回要显示的数字，因此总数会随图例变化 |
+| `total`, `subtotals`, `good` | 无，无，`'up'` | 瀑布图末尾汇总柱的名称；[作为小计的标签](/charts/waterfall#subtotals)的索引；以及在上升意味着变差时设为 `'down'` |
+| `share` | `'first'` | 漏斗图各阶段在数值后显示的内容：占第一阶段的比例，`'previous'` 表示占上一阶段的比例，`false` 表示不显示 |
+| `change` | `false` | 哑铃图和斜率图为每行或每条连线写出从第一个值到最后一个值的变化：设为 `true`，或传入书写变化的函数 |
+| `grades` | 无 | 子弹图从第一个区间起各区间的名称：每个数值所在的[等级](/charts/bullet#bands) |
+| `unit` | 无 | 华夫格图的每个方格代表若干个计数对象，而不是 1% |
 | `bins` | 根据数据数量确定 | 直方图用来划分观测值的大致区间数 |
 | `ascending` | `false` | 在排名变化图中让最低值排第一 |
-| `words` | 英语 | 图表输出的文字：箱线图五个统计量的名称 `min`、`q1`、`median`、`q3` 和 `max`，以及 `partial`，即尚未结束的时段名称后附加的文字，如 `Dec (so far)`；其中包含 `{label}` 时，则是完整的名称：`'{label}（至今）'` |
+| `words` | 英语 | 图表输出的文字：箱线图五个统计量的名称 `min`、`q1`、`median`、`q3` 和 `max`；`partial`，即尚未结束的时段名称后附加的文字，如 `Dec (so far)`，其中包含 `{label}` 时，则是完整的名称：`'{label}（至今）'`；`above`、`below` 和 `within`，即数值相对于[参考线](#references)的位置；`missing`，即热力图中没有读数的单元格显示的文字 `No data`；`value`、`target`、`grade`、`change`、`cumulative` 和 `conversion`，即数值提示和表格为子弹图、哑铃图、斜率图、帕累托图和漏斗图各行所起的名称；以及[表格](#table)的列标题 |
 | `hidden` | `[]` | 隐藏的数据系列名称 |
 | `locale` | `'en-US'` | 用于数字格式化的 BCP 47 语言标签 |
 | `draw` | 无 | 由渲染器接管图表生成时使用的回调，调用时传入隐藏的数据系列名称 |
+
+## 对数刻度 \{#log\}
+
+数值跨越几个数量级时，例如 12 毫秒的中位数与最慢 1% 请求的 12,000 毫秒并列，在线性标尺上除了最大的数值，其余都会被压在基线附近。`scale: 'log'` 按 10 的幂标记标尺，相邻两个幂之间的距离相等，因此无论翻倍发生在哪里，对应的距离都相同。它适用于折线图、面积图、柱状图和散点图；在散点图中，`xScale: 'log'` 对横轴起同样的作用。
+
+<ComponentPreview name="log" height={370} title="对数刻度" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time</h3>
+    <p class="card-description">Milliseconds this week, on a log scale</p>
+  </div>
+  <figure class="chart" id="percentiles" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('percentiles'), {
+    type: 'line',
+    scale: 'log',
+    label: 'Response time per day this week, in milliseconds, on a log scale',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [
+      { name: 'Median', values: [12, 14, 13, 18, 15, 11, 12] },
+      { name: '99th percentile', values: [480, 620, 950, 12000, 2200, 540, 510] }
+    ]
+  })
+})
+</script>`} caption="一个绘图区中跨越三个数量级。在线性标尺上，中位数会是一条贴着基线的线。" />
+
+标尺从最小值下方的 10 的幂延伸到最大值上方的 10 的幂，每个幂处都标有刻度数字；如果标尺只跨越两个或更少的幂，还会在每个幂的 2 倍和 5 倍处标出数字。`min` 和 `max` 可以固定两端，前提是它们大于零。请在图表周围的文字和 `label` 中说明这是对数刻度：线条本身无法表明这一点。
+
+按幂划分的标尺上没有零的位置，也没有零以下数值的位置。这样的数值位于绘图区底部，即最低的那个幂上，其数据点仍会说明实际数值；不会在一个不是数字的位置上绘制任何内容。因此对数刻度的底部不是零。如果图表关注的正是零值，例如平静的一天里的错误数，请保留线性标尺。没有任何数值大于零的图表同样保留线性标尺，堆叠的数据系列也是如此，因为堆叠在幂上没有意义。位于零或零以下的[参考线](#references)不会绘制。
+
+避免在对数刻度上使用柱子。柱子的长度会被读作数值，而在这里，两倍长的柱子并不代表两倍的数值：柱子从标尺恰好开始的那个幂起算。请将这些数值绘制为折线或[散点图](/charts/scatter)中的圆点，它们是按位置读取的。
+
+## 绘图区下方的名称 \{#names\}
+
+无论宽度如何，绘图区下方的名称都不会相互重叠，也不会超出绘图区。行为最多写出 12 个名称，从标记为 `partial` 或 `current` 的数据点开始计数，使该数据点始终保留自己的名称；每个名称都带有它所需的绘图区宽度。样式表只在绘图区达到该宽度时才显示名称：卡片变窄时，每隔一个名称隐去一个，然后在剩下的名称中再每隔一个隐去一个。
+
+<ComponentPreview name="names" height={332} title="绘图区下方的名称" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Requests</h3>
+    <p class="card-description">Thousands per hour, today</p>
+  </div>
+  <figure class="chart" id="hourly" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('hourly'), {
+    type: 'area',
+    label: 'Requests per hour today, in thousands',
+    labels: ['00:00', '01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00'],
+    series: [{ name: 'Requests', values: [12, 9, 7, 6, 6, 8, 14, 26, 41, 52, 58, 61, 57, 60, 63, 59, 54, 49, 44, 38, 31, 25, 19, 15] }]
+  })
+})
+</script>`} caption="24 个小时，12 个名称。缩小预览宽度：每隔一个名称隐去一个，剩下的名称依然间隔均匀。" />
+
+在从绘图区一侧边缘延伸到另一侧边缘的折线下方，每个名称会像数值提示一样沿自身宽度滑动：第一个名称从绘图区起点开始，最后一个名称在终点结束，中间的名称间隔均匀，并且仍位于各自的数据点下方。柱子下方的名称以柱子为中心，第一个和最后一个名称会保持在绘图区内。
+
+在任何名称隐去之前，过长的名称会先被截断。如果某个名称与相邻名称之间没有足够空间，就会缩短并加上省略号；只有在缩短后的名称也相互碰到时，才会每隔一个隐去一个。截断发生在单词之后：保留能放下的尽可能多的完整单词；能放下的第一个单词不会从中间截断，因此“Customer success”会写成“Customer…”。只有一个单词本身就放不下时，才会在字母处截断。无论名称是否写出，数据点都会向屏幕阅读器和在数值提示中说出完整名称，每个数据点也都可以通过指针、手指或方向键访问。
+
+<ComponentPreview name="long-names" height={332} title="长名称" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Spend</h3>
+    <p class="card-description">Thousands of dollars, by department</p>
+  </div>
+  <figure class="chart" id="spend" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('spend'), {
+    type: 'bar',
+    label: 'Spend by department, in thousands of dollars',
+    labels: ['Research and development', 'Sales and marketing', 'Customer success', 'General and administrative', 'Infrastructure', 'People operations'],
+    series: [{ name: 'Spend', values: [420, 310, 180, 120, 270, 90] }]
+  })
+})
+</script>`} caption="六个部门。在较宽的卡片中名称完整显示，在这里会被截断，在手机上则每隔一个隐去一个。" />
+
+截断的名称只是提示，不能当作标签使用。如果读者要靠这些名称读图，例如部门、页面或国家，请设置 `horizontal: true`：横向的柱子会在每根柱子旁写出完整名称，无论宽度如何。名称永远不会旋转：旋转后的名称更难读，还会占用绘图区的高度。
+
+<ComponentPreview name="across" height={364} title="柱子旁的名称" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Spend</h3>
+    <p class="card-description">Thousands of dollars, by department</p>
+  </div>
+  <figure class="chart" id="spend-across" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('spend-across'), {
+    type: 'bar',
+    horizontal: true,
+    values: true,
+    label: 'Spend by department, in thousands of dollars',
+    labels: ['Research and development', 'Sales and marketing', 'Customer success', 'General and administrative', 'Infrastructure', 'People operations'],
+    series: [{ name: 'Spend', values: [420, 310, 180, 120, 270, 90] }]
+  })
+})
+</script>`} caption="同样的六个部门，设置了 horizontal: true。每个名称都完整写出，没有截断。" />
+
+这一切都无需测量。名称所需的宽度根据字母以 em 计算，样式表再将它与绘图区的宽度比较，因此服务器生成的图表会和脚本生成的图表一样减少名称。计算时每个字母都按常见字体中的宽度计，因此在较窄的字体中，名称会比实际需要稍早隐去。在手写的标记中，用 `--chart-x` 为每个名称指定位置，它同样会保持在绘图区内；`chart-tick-minor` 仍会在 24rem 以下隐去。
+
+## 时间 \{#time\}
+
+无论内容是什么，绘图区下方的名称总是间隔均匀。如果数据点是间隔不均匀的时刻，例如每次部署发生的时间、每次传感器唤醒时的读数，请用 `times` 代替 `labels`：按顺序为每个数据点提供一个 `Date`、以毫秒为单位的时间戳或日期字符串。这样，在折线图或面积图中，每个数据点都会位于其时刻在第一个和最后一个时刻之间所处的位置。
+
+<ComponentPreview name="time" height={332} title="时间" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Deploys</h3>
+    <p class="card-description">Minutes each took, over three days</p>
+  </div>
+  <figure class="chart" id="deploys" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('deploys'), {
+    type: 'line',
+    curve: 'linear',
+    dots: true,
+    label: 'Minutes each deploy took, from December 1 to December 3',
+    timeZone: 'UTC',
+    times: ['2026-12-01T09:12:00Z', '2026-12-01T10:05:00Z', '2026-12-01T13:40:00Z', '2026-12-01T22:15:00Z', '2026-12-02T02:05:00Z', '2026-12-02T09:30:00Z', '2026-12-02T09:55:00Z', '2026-12-02T18:30:00Z', '2026-12-03T08:00:00Z', '2026-12-03T16:45:00Z'],
+    series: [{ name: 'Minutes', values: [4.2, 5.1, 3.8, 6.4, 4.9, 9.8, 5.2, 4.4, 4.1, 4.6] }]
+  })
+})
+</script>`} caption="十次部署，按实际发生的时间排列：半小时内的两次靠在一起，平静的一夜则拉得很宽。" />
+
+绘图区下方的时间刻度标在人们计时所用的边界上，而不是数据点下方：按分钟、小时、天、周、月、季度或年，取在整个跨度内最多标记 12 次的那一级。位于更大边界上的刻度会写成该边界，例如午夜写成当天的日期，一月写成年份，而且它最后才[隐去](#names)：中间的小时先于中午隐去，中午先于各天隐去。每周从语言区域设置的第一天开始。
+
+每个数据点以其时刻命名，精细程度与其中最精细的一个相同：带有具体时间时写成“Dec 2, 6:30 PM”，每个都是午夜时写成“Dec 2”，每个都是月初第一天时写成“Dec 2026”。在 `labels` 中给出的名称会保留给对应的数据点。时刻由 `Intl.DateTimeFormat` 按图表的 `locale` 书写，并使用读者所在的时区，除非 `timeZone` 指定了时区，例如 `Asia/Tokyo` 或 `UTC` 这样的 IANA 时区。由服务器生成图表时，请始终指定 `timeZone`，使两端对一天从何时开始的理解一致；使用不带具体时间的日期字符串时也请指定，因为这类字符串会被视为 UTC 的午夜。
+
+数据点仍按给出的顺序通过方向键和屏幕阅读器访问，每个数据点响应指针的范围从它与前一个数据点的中点到它与后一个数据点的中点。缺失的值是一个空缺，和按名称排列时一样。无效的时刻没有位置，其数据点不会绘制。`at` 为某个时刻的[参考线](#references)位于该时刻，可能在某个数据点上，也可能在两个数据点之间。
+
+在柱状图中，`times` 只用于为柱子命名，柱子仍然间隔均匀：一根柱子代表一个时段，而不是一个时刻。[散点图](/charts/scatter)设置 `xScale: 'time'` 后，可将时刻作为 `x`。
+
+## 参考线 \{#references\}
+
+数值总是要与另一个数值对照着读：目标、上限、预算，或事故开始的那一天。`references` 在折线图、面积图、柱状图、直方图和散点图的绘图区上绘制这些内容。每项包含一个 `label` 和绘图区上的一个位置。
+
+| 字段 | |
+| --- | --- |
+| `label` | 它是什么，写在它旁边：“Target 50”。必填：没有名称的线不会绘制 |
+| `value` | 在标尺的这个值处横穿绘图区的线；柱子横向绘制时则是纵贯绘图区的线 |
+| `from`, `to` | 标尺上两个值之间的参考区间：例如正常范围 |
+| `at` | 在某个标签处纵贯绘图区的线，用标签名称或索引指定：例如某次发布的时间。在直方图和散点图中，则是横轴上的一个值：例如中位数 |
+| `tone` | `success`、`warning` 或 `danger` 为线条着色，前提是标签文字说明了该状态 |
+
+<ComponentPreview name="references" height={348} title="目标" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Deployments</h3>
+    <p class="card-description">Per day this week, against the target</p>
+  </div>
+  <figure class="chart" id="target" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('target'), {
+    type: 'bar',
+    label: 'Deployments per day this week',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Deployments', values: [42, 58, 36, 71, 64, 22, 18] }],
+    references: [{ value: 50, label: 'Target 50' }]
+  })
+})
+</script>`} caption="一条线及其名称。屏幕阅读器会将周二的柱子读作“Tue: 58, above Target 50”。" />
+
+参考线不是数据，其绘制方式确保它永远不会被误读为数据系列：一条 1 像素宽、使用弱化墨色的虚线，位于柱子上方，以便横向对照每根柱子；参考区间则是位于所有图形标记后面的浅色填充。无论线条的 `tone` 是什么，标签都保持文字的墨色，因此状态由文字表达，颜色只是重复：请写“Limit 300 ms”，而不是“300”。
+
+横穿绘图区的线，其标签位于线的上方或下方，放在这条线上没有其他内容的一段：线的末端、起点或中间某处。标签永远不会压在图形标记上，也不会跨过图形标记的边缘。这一段是否足够长取决于绘图区的宽度，因此当绘图区太窄、放不下标签时，会改为写出这条线的图例标注：在绘图区上方的一行末端，先画一小段线条样例，后接标签。纵贯绘图区的线会穿过绘图区中的每一行，因此线上没有空闲的一段：它的标签始终位于绘图区上方的那一行，在线的顶端，以线为起点或以线为终点。如果数值、图例标注或其他标签挡在那里，标签会再升高一行，等绘图区宽到足以让它们分开时再降回来。图例标注不会把标签与它的线隔开：从标签本应降回来的宽度起，改为由图例标注升高一行，这样读者就不必穿过图例标注，才能沿着线向上读到它的文字。如果绘图区窄到标签无论如何都要位于数值上方，图例标注则保留在第一行。无论在当前宽度下是否用到，图表都会为那一行保留空间。标签请控制在一两个词加一个数字。
+
+参考线永远不会穿过数字。使用 `values` 时，写在柱子末端、会被线穿过的数值会改为写在线的另一侧，仍然紧挨着它的柱子，而且只在绘图区窄到两者会相碰时才这样做：在较窄的空间中，下方示例的预算线位于“4,800”和“4,300”之前；在较宽的空间中，则位于“4,300”之后。位于柱子自身位置的线，即柱状图上的 `at`，会从这根柱子数值的中间穿过，因此会分成两段绘制，数值位于两段之间，间隙在任何宽度下都恰好是数值所占的空间。这些都无需页面设置。
+
+<ComponentPreview name="reference-values" height={332} title="写出数值时的预算线" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Spend</h3>
+    <p class="card-description">By team this quarter, in dollars</p>
+  </div>
+  <figure class="chart" id="budget" style="--chart-height: 9rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('budget'), {
+    type: 'bar',
+    horizontal: true,
+    values: true,
+    label: 'Spend by team this quarter, in dollars',
+    labels: ['Design', 'Build', 'Run', 'Ads'],
+    series: [{ name: 'Spend', values: [4300, 5200, 900, 4800] }],
+    references: [{ value: 5000, label: 'Budget 5,000' }]
+  })
+})
+</script>`} caption="标签位于第一行上方，在线的顶端，线上没有任何数值。" />
+
+<ComponentPreview name="reference-band" height={348} title="参考区间、上限和时刻" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">Tokyo this week, in milliseconds</p>
+  </div>
+  <figure class="chart" id="limit" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('limit'), {
+    type: 'line',
+    label: 'Median latency in Tokyo per day this week, in milliseconds',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Tokyo', values: [182, 195, 240, 310, 262, 201, 188] }],
+    references: [
+      { from: 150, to: 250, label: 'Normal range' },
+      { value: 300, label: 'Limit 300 ms', tone: 'danger' },
+      { at: 'Wed', label: 'Release' }
+    ]
+  })
+})
+</script>`} caption="从 150 到 250 的参考区间、使用危险色的上限，以及发布当天。" />
+
+标尺会像容纳数值一样扩展以容纳参考线，因此高于所有柱子的目标仍在绘图区内。绘图区的无障碍名称以各个标签结尾，例如“Deployments per day this week; Target 50”。只绘制一个数据系列时，每个数据点都会说明自己的位置，例如“above Target 50”“within Normal range”；位于标出的标签处的数据点会连同其名称说明，例如“Wed (Release)”。有多个数据系列时，数据点只说出各自的数值；数值提示则始终只写数值，旁边就是用来对照的那条线。`words.above`、`words.below` 和 `words.within` 用于将这些文字换成其他语言，在其中写入 `{label}` 可以把标签放在合适的位置：`'高於{label}'`。
+
+参考线请控制在一两条。每多一条线，读者在看数据之前就要多读一样东西；[没有可绘制内容](#nothing)的图表会连同标尺一起省略参考线。
+
+## 作为参照的数据系列 \{#quiet\}
+
+有些数据系列并不是主体。上一周、去年、计划或行业中位数，是为了让主体有所对照。为这类数据系列设置 `quiet: true`。它会以弱化墨色绘制在其他系列后面，不占用配色中的颜色，因此旁边只有一个数据系列时，该系列仍使用图表的墨色。弱化折线上的圆点只在正在读取的数据点处显示。它在图例、数值提示和每个数据点的描述语句中都排在最后，方向键从主体所拥有的数据点开始。它的名称始终出现在图例中：弱化墨色永远不是说明它是什么的唯一线索。
+
+<ComponentPreview name="quiet" height={369} narrowHeight={389} title="本周与上周对照" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Requests</h3>
+    <p class="card-description">This week so far, against the week before</p>
+  </div>
+  <figure class="chart" id="requests-context" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('requests-context'), {
+    type: 'line',
+    label: 'Requests per day, in thousands',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [
+      { name: 'This week', values: [42, 58, 61, 66, 31, null, null], partial: 4 },
+      { name: 'Previous week', quiet: true, values: [38, 51, 49, 60, 64, 41, 37] }
+    ]
+  })
+})
+</script>`} caption="只有本周的周五尚未结束：本周的折线在那里是虚线，上周则是完整的。" />
+
+上面的图表还把 `partial` 设在一个数据系列上，而不是整张图表上。本周到周五仍未结束，上周则已结束，因此只有本周的折线是虚线；数值提示会写“This week (so far)”，而不是“Fri (so far)”。数据系列接受 `partial` 的方式与图表相同：设为时段的索引，或设为 `false`，即使图表本身标出了尚未结束的时段，该系列也保持完整。
+
+柱子按数据中的顺序保持各自的位置，因此前一个时段排在与之对照的时段之前。
+
+<ComponentPreview name="quiet-bars" height={369} narrowHeight={389} title="弱化的柱子系列" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Sign-ups</h3>
+    <p class="card-description">Six months, against the same months last year</p>
+  </div>
+  <figure class="chart" id="signups-context" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('signups-context'), {
+    type: 'bar',
+    label: 'Sign-ups by month',
+    labels: ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    series: [
+      { name: 'Last year', quiet: true, values: [310, 342, 365, 401, 388, 452] },
+      { name: 'This year', values: [384, 420, 398, 467, 512, 286], partial: 5 }
+    ]
+  })
+})
+</script>`} />
+
+弱化墨色是图表自身颜色向其下方表面颜色混合一半的结果，因此它会跟随 `--chart-color`、深色模式和主题变化，无需第二个令牌；在强制颜色模式下，它是系统的灰色文字颜色。折线、面积和柱子支持 `quiet`。在一个数据系列只是一个图形标记的图表形式中，例如扇区、矩形块或斜率图的连线，请改为给作为参照的部分设置 `category: 'gray'`。
+
+## 突出显示的数据系列 \{#highlight\}
+
+`highlight` 是另一种说明哪个数据系列重要的方式：为它提供一个数据系列的名称或名称列表，其余系列就会淡化。与 `quiet` 不同，它不说明数据系列是什么。每个数据系列都保留自己的颜色、图例标注、在数值提示中的位置以及方向键的顺序，正在读取的内容也会完整绘制：淡化的数据系列在指针或焦点所在的数据点处，其柱子或圆点以完整强度显示；如果数据点本身就是一条线，例如斜率图，则整条线完整显示。当所有数据系列都是主体时，页面用它来指明“就是这一个”，例如报告所关注的区域，或读者在别处选中的那条线，而且它可以在数据不变的情况下改变。
+
+<ComponentPreview name="highlight" height={369} title="突出显示一个区域" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Requests</h3>
+    <p class="card-description">Per day by region, in thousands</p>
+  </div>
+  <figure class="chart" id="requests-highlight" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('requests-highlight'), {
+    type: 'line',
+    highlight: 'Osaka',
+    label: 'Requests per day by region this week, in thousands, with Osaka in front',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [
+      { name: 'Tokyo', values: [62, 66, 64, 70, 72, 51, 48] },
+      { name: 'Osaka', values: [28, 34, 41, 47, 55, 49, 52] },
+      { name: 'Nagoya', values: [21, 24, 22, 25, 26, 18, 17] }
+    ]
+  })
+})
+</script>`} caption="将指针移到某一天，或用方向键移到那里：每条折线在那里的圆点都会完整绘制，数值提示会列出全部三个区域。" />
+
+同时设置了 `quiet` 且未被突出显示的数据系列仍保持弱化：弱化墨色已经说明它是参照。折线、面积、柱子、圆点、饼图或环形图的扇区、雷达图的轮廓，以及斜率图或排名变化图的连线都会淡化；如果给出的名称不属于任何显示中的数据系列，或者列出了所有数据系列，则不会淡化任何内容。也请像上面的示例一样，在 `label` 中说明突出显示的数据系列：淡化只是视觉效果，屏幕阅读器不会读出。
+
+## 小多图 \{#multiples\}
+
+在同一个绘图区中画四个区域，就是四条相互交叉的线。并排画四个小绘图区，就是四个可以比较的形状。这是一种组合方式，而不是一种图表形式：每个数据系列一张图表，放在[自动网格](/components/auto-grid)中，并统一三件事。
+
+- **统一标尺。** 为每张图表设置相同的 `min` 和 `max`，使同样的高度在每张图中代表相同的数值。`ticks: 2` 让刻度保持稀疏，因为读者主要是在图表之间相互比较，而不是对照刻度数字。
+- **统一顶部。** 在网格上设置 `chart-group`，让每个绘图区从同一高度开始。写出参考线标签或柱子数值的图表会在绘图区上方保留一行空间，旁边没有写出这些内容的图表则会高出一行开始；在同一组中，所有图表都保留其中任何一张所需的最大空间。
+- **统一数据点。** `chartSync()` 接收这些图表的元素，并让它们的数值提示一起移动：在其中一张图表上指向周四，其他图表都会显示各自的周四。
+
+<ComponentPreview name="multiples" height={499} narrowHeight={893} title="小多图" bodyClass="p-lg" behaviors html={`<div class="card max-w(600) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency by region</h3>
+    <p class="card-description">95th percentile per day, in milliseconds, on one scale</p>
+  </div>
+  <div class="auto-grid chart-group gap-lg" style="--auto-grid-min: 11rem">
+    <section class="flex flex-col gap-xs" aria-labelledby="multiple-tokyo-name">
+      <h4 class="heading heading-xs" id="multiple-tokyo-name">Tokyo</h4>
+      <figure class="chart" id="multiple-tokyo" style="--chart-height: 6rem"></figure>
+    </section>
+    <section class="flex flex-col gap-xs" aria-labelledby="multiple-frankfurt-name">
+      <h4 class="heading heading-xs" id="multiple-frankfurt-name">Frankfurt</h4>
+      <figure class="chart" id="multiple-frankfurt" style="--chart-height: 6rem"></figure>
+    </section>
+    <section class="flex flex-col gap-xs" aria-labelledby="multiple-virginia-name">
+      <h4 class="heading heading-xs" id="multiple-virginia-name">Virginia</h4>
+      <figure class="chart" id="multiple-virginia" style="--chart-height: 6rem"></figure>
+    </section>
+    <section class="flex flex-col gap-xs" aria-labelledby="multiple-sydney-name">
+      <h4 class="heading heading-xs" id="multiple-sydney-name">Sydney</h4>
+      <figure class="chart" id="multiple-sydney" style="--chart-height: 6rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('multiple-tokyo'), {
+    type: 'area',
+    label: 'Latency in Tokyo, 95th percentile per day in milliseconds',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Tokyo', values: [182, 195, 240, 310, 262, 201, 188] }],
+    min: 0,
+    max: 400,
+    ticks: 2
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('multiple-frankfurt'), {
+    type: 'area',
+    label: 'Latency in Frankfurt, 95th percentile per day in milliseconds',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Frankfurt', values: [140, 150, 148, 372, 232, 181, 160] }],
+    references: [{ at: 'Thu', label: 'Failover' }],
+    min: 0,
+    max: 400,
+    ticks: 2
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('multiple-virginia'), {
+    type: 'area',
+    label: 'Latency in Virginia, 95th percentile per day in milliseconds',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Virginia', values: [96, 102, 99, 118, 110, 92, 88] }],
+    min: 0,
+    max: 400,
+    ticks: 2
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('multiple-sydney'), {
+    type: 'area',
+    label: 'Latency in Sydney, 95th percentile per day in milliseconds',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Sydney', values: [228, 241, 236, 255, 290, 274, 263] }],
+    min: 0,
+    max: 400,
+    ticks: 2
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chartSync([document.getElementById('multiple-tokyo'), document.getElementById('multiple-frankfurt'), document.getElementById('multiple-virginia'), document.getElementById('multiple-sydney')])
+})
+</script>`} caption="在四张图中的任意一张上指向某一天，或用方向键逐点移动：其他图表会跟着移动。Frankfurt 在绘图区上方标出了故障转移，四个绘图区仍从同一高度开始。" />
+
+`chartSync()` 只是基于每张图表都具备的两样东西写成的几行代码。当数值提示移到另一个数据点或关闭时，图表会从根元素派发 `chartpoint`，事件的 `detail` 包含该数据点的 `index` 和 `label`，关闭时两者都为 `null`。`chart()` 的返回值有 `point`，即数值提示当前所在数据点的索引：设置它，数值提示就会在那里打开，但不会移动焦点，也不会派发事件，因此相互跟随的两张图表永远不会来回触发。同样这两样东西也能把图表与页面上的其他任何内容关联起来，例如表格中的一行，或时间轴上的一个标记。`chartSync()` 返回一个用于停止同步的函数。
+
+```js name=app.js
+import { chart, chartSync } from '@master/ui/behaviors/chart.js'
+
+const figures = [...document.querySelectorAll('.chart-group .chart')]
+figures.forEach((figure, index) => chart(figure, { ...regions[index], min: 0, max: 400, ticks: 2 }))
+const stop = chartSync(figures)
+```
+
+每张图表仍只是 Tab 顺序中的一个停靠点。<kbd class="kbd">Tab</kbd> 在图表之间移动，并落在所有图表共同所在的数据点上；方向键在获得焦点的图表中逐点移动，其他图表随之跟随，<kbd class="kbd">Esc</kbd> 会同时关闭所有数值提示。用手指操作时，轻点一下会在所有图表中打开数值提示，并一直保留到下一次轻点。屏幕阅读器会把每张图表读作一个独立的列表，因此请在每张图表的 `label` 中写明数据系列；它会读出获得焦点的数据点，要读取另一张图表中同一天的数值，需要移到那张图表。数值提示的打开和关闭没有过渡效果，因此减少动态效果的设置在这里不会带来任何变化。
+
+## 以表格呈现数据 \{#table\}
+
+图表展示形状，表格给出数字。有些读者需要后者：复制某个数字、用屏幕阅读器逐行阅读，或者把数据带走。`chartRows()` 以表格形式返回绘制图表所用的数据。它的 `caption` 是图表的 `label`，`columns` 是各列标题，每列都注明是否为 `numeric`；`rows` 中的每一行都是一个单元格列表，单元格包含数据中的原始值 `value`，以及图表用 `format` 写出的文字 `text`。它读取的是选项而不是绘制结果，因此页面上不需要有图表，服务器可以写出相同的表格，图例中隐藏的数据系列也仍在表格中。
+
+<ComponentPreview name="table" height={529} narrowHeight={592} title="图表、表格和文件" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Requests</h3>
+    <p class="card-description">Per day this week, in thousands</p>
+  </div>
+  <div class="flex flex-wrap items-center justify-between gap-sm mb-md">
+    <div class="segmented segmented-sm" role="radiogroup" aria-label="Show requests as" id="requests-view">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="requests-view" value="chart" checked>Chart</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="requests-view" value="table">Table</label>
+    </div>
+    <a class="btn btn-sm" id="requests-file" download="requests.csv"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 9L8.4994 1.9755A0.5 0.5 0 0 0 7.5054 1.9266L7.5 2L7.5014 9.0379A0.5007 0.5007 0 0 0 7.5892 9.285A0.7044 0.7044 0 0 0 8.4108 9.285A0.4996 0.4996 0 0 0 8.5 9Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 6L7.8586 8.8586A0.2 0.2 0 0 0 8.1414 8.8586L11 6"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg>Download CSV</a>
+  </div>
+  <div id="requests-plot">
+    <figure class="chart" id="requests-data" style="--chart-height: 16rem"></figure>
+  </div>
+  <div id="requests-rows" hidden>
+    <table class="table table-compact"></table>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var options = {
+    type: 'bar',
+    label: 'Requests per day this week, in thousands',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [
+      { name: 'Tokyo', values: [42.1, 58.4, 61, 66.3, 72.8, 48.2, 39.5] },
+      { name: 'Frankfurt', values: [31.6, 40.2, 38.9, 45, 51.7, 29.3, 24.8] }
+    ],
+    format: function (value) { return value.toFixed(1) + 'k' },
+    words: { label: 'Day' }
+  }
+  var plot = document.getElementById('requests-plot')
+  var rows = document.getElementById('requests-rows')
+  MasterUI.chart(document.getElementById('requests-data'), options)
+
+  // The table, from the same options: the caption is the chart's label, and a row's first cell is its heading.
+  var data = MasterUI.chartRows(options)
+  var table = rows.querySelector('table')
+  var caption = table.createCaption()
+  caption.className = 'table-title'
+  caption.textContent = data.caption
+  var head = table.createTHead().insertRow()
+  head.className = 'table-row'
+  data.columns.forEach(function (column) {
+    var heading = document.createElement('th')
+    heading.scope = 'col'
+    heading.className = column.numeric ? 'table-heading table-numeric' : 'table-heading'
+    heading.textContent = column.name
+    head.append(heading)
+  })
+  var body = table.createTBody()
+  data.rows.forEach(function (cells) {
+    var row = body.insertRow()
+    row.className = 'table-row'
+    cells.forEach(function (cell, index) {
+      var written = document.createElement(index ? 'td' : 'th')
+      if (!index) written.scope = 'row'
+      written.className = index ? (data.columns[index].numeric ? 'table-cell table-numeric' : 'table-cell') : 'table-cell table-primary'
+      written.textContent = cell.text
+      row.append(written)
+    })
+  })
+
+  // The file, from the same rows: the figures as the data has them.
+  document.getElementById('requests-file').href = URL.createObjectURL(new Blob([MasterUI.chartCsv(options)], { type: 'text/csv;charset=utf-8' }))
+
+  document.getElementById('requests-view').addEventListener('change', function (event) {
+    plot.hidden = event.target.value !== 'chart'
+    rows.hidden = event.target.value !== 'table'
+  })
+})
+</script>`} caption="“Chart”（图表）和“Table”（表格）是两个单选按钮，因此可以用方向键在两者之间切换。表格的标题就是图表的标签文字；文件中写的是 42.1，表格中写的是 42.1k。" />
+
+这个组合由三个现有组件构成。切换控件是[分段控件](/components/segmented)单选组，因此它在 Tab 顺序中只占一个停靠点，屏幕阅读器也会说出当前显示的是哪个视图。表格是在标题上设置了 `table-title` 的[表格](/components/table)，链接则是带有 `download` 属性的按钮，其地址是页面生成的 `Blob`。图表和表格是同一内容的两个视图，因此只显示其中一个，另一个设为 `hidden`，对所有人隐藏。
+
+每种图表形式都会给出适合自己的行：
+
+| 图表形式 | 每一行是 | 各列 |
+| --- | --- | --- |
+| 折线图、面积图、柱状图、雷达图、斜率图、排名变化图、马赛克图、哑铃图 | 一个标签，或使用 `times` 时的一个时刻 | 每个数据系列一列；带有区间带的数据系列旁还有它的 `low` 和 `high` |
+| 饼图、环形图、华夫格图、矩形树图 | 一个组成部分 | 它的数值及其占整体的比例 |
+| 漏斗图 | 一个阶段 | 它的数值及其占第一阶段的比例；设置 `share: 'previous'` 时为占上一阶段的比例 |
+| 多环进度图 | 一个圆环 | 它的数值及其 `max` |
+| 旭日图 | 最外层的一个组成部分，以路径命名：“Compute / Functions” | 它的数值及其占整体的比例 |
+| 热力图 | 一个数据系列，与绘图区中相同 | 每个标签一列；为 `null` 的读数是空单元格 |
+| 散点图 | 一个圆点 | 所属数据系列；有任一圆点带名称时为它的名称；x、y；有任一圆点带大小时为它的大小 |
+| 直方图 | 一个区间 | 起点、终点及其计数 |
+| 箱线图 | 一个数据系列 | 箱体的五个统计量，以及须以外的读数个数 |
+| 瀑布图 | 一步 | 它的变化量及之后的累计值；小计和末尾汇总柱只有总计 |
+| 区间图 | 一个标签 | 每个数据系列跨度的起点和终点 |
+| 带 `change` 的哑铃图 | 一个标签 | 每个数据系列一列，以及从第一个到最后一个的变化 |
+| 子弹图 | 一项指标 | 它的数值、目标，设置 `grades` 时还有它的等级 |
+| 帕累托图 | 一个原因，从最大的开始 | 它的计数、占比和累计占比；没有计数的原因排在后面 |
+
+`chartCsv()` 将同样的行写成逗号分隔值，用于供程序读取的文件。数字按数据中的原样写出，从不使用 `format` 的写法，因此电子表格读到的是 1284，而不是“1,284 ms”。时刻是 ISO 8601 字符串。包含逗号、引号或换行符的字段会按 RFC 4180 的规定加上引号；以 `=`、`+`、`-` 或 `@` 开头的名称会在前面加一个撇号，以免电子表格把它当作公式执行。标记为 `partial` 的时段在表格中会用表格的文字注明“so far”，在文件中则保持为普通标签。参考线不是行：它们属于绘图。各图表形式添加的列标题，例如“Label”“Share”或“Running total”，都是英文，可以用 `words` 替换，就像上面的 `label: 'Day'` 一样：`label`、`time`、`series`、`name`、`value`、`share`、`max`、`change`、`level`、`from`、`to`、`low`、`high`、`count`、`outliers`、`x`、`y`、`size`、`target`、`grade`、`cumulative` 和 `conversion`。表格会用各数据系列自己的 `format` 写出该系列的数字。
+
+```js name=app.js
+import { chartCsv, chartRows } from '@master/ui/behaviors/chart.js'
+
+const { caption, columns, rows } = chartRows(options)
+link.href = URL.createObjectURL(new Blob([chartCsv(options)], { type: 'text/csv;charset=utf-8' }))
+```
+
+Excel 会按系统自身的编码读取没有字节顺序标记的文件：如果名称不全是 ASCII 字符，且文件是给 Excel 使用的，请在文本前加上 `'\ufeff'`。
+
+## 无数据、加载中和加载失败 \{#empty\}
+
+没有可绘制内容的图表、正在加载的图表和加载失败的图表，都会保留图表所占的空间，因此数字到达时页面不会移动。
+
+### 无数据 \{#nothing\}
+
+没有数据系列，或者所有数据系列中都没有数值时，图表不绘制标尺：在空无一物的区域上画出从 0 到 1 的标尺，会被误读为数据。图表会保留它所依托的那条线，即基线或饼图的边缘，有名称时也保留沿线的名称，因为时段是已知的，只是没有数值。图表中间会用文字说明：`empty`，默认为 `No data`。请像[空状态](/components/empty)一样说明缺少什么：“No requests in this period”。
+
+<ComponentPreview name="empty" height={332} narrowHeight={609} title="无数据" bodyClass="p-lg" behaviors html={`<div class="auto-grid auto-grid-fit max-w(640) mx-auto" style="--auto-grid-min: 12.5rem">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Requests</h3>
+      <p class="card-description">Per day, this week</p>
+    </div>
+    <figure class="chart" id="quiet-week" style="--chart-height: 10rem"></figure>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Storage</h3>
+      <p class="card-description">By kind of file</p>
+    </div>
+    <figure class="chart" id="bare-disk" style="--chart-size: 10rem"></figure>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('quiet-week'), {
+    type: 'bar',
+    label: 'Requests per day this week',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [],
+    empty: 'No requests in this period'
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('bare-disk'), {
+    type: 'donut',
+    label: 'Storage by kind of file',
+    series: [],
+    empty: 'Nothing stored yet'
+  })
+})
+</script>`} caption="没有请求的一周，以及没有文件的磁盘：没有标尺，只有一条线和一句话。" />
+
+此时绘图区是一张图片，`role="img"`，以图表的 `label` 命名，其后的句子会被读出：屏幕阅读器会说“Requests per day this week, image. No requests in this period.”。没有项目的列表什么也不会说。所有数据系列都在图例中取消选中的图表并不是空的：图例已经说明了为什么没有绘制任何内容，因此绘图区不再多说什么。零也是数值，全为零的图表会照常绘制。`empty` 设为 `''` 时不写出句子，适用于在别处说明的页面。
+
+### 加载中 \{#loading\}
+
+在有数字之前，将 figure 标记为 `aria-busy="true"`，并为正在加载的内容命名：样式表会像[骨架屏](/components/skeleton)一样绘制绘图区所占的空间，即一个采用胶囊标签色调、有光带掠过的色块；启用减少动态效果时它保持静止，在强制颜色模式下显示为轮廓。它不需要脚本，因此可以由服务器写出。数字到达后，移除 `aria-busy` 和名称，再绘制图表。
+
+<ComponentPreview name="loading" height={332} narrowHeight={368} title="加载中" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">Median per day, in milliseconds</p>
+    <button type="button" class="btn btn-sm card-action" id="latency-reload">Load again</button>
+  </div>
+  <figure class="chart" id="latency" aria-busy="true" aria-label="Latency, loading" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var figure = document.getElementById('latency')
+  var waiting
+  function load() {
+    clearTimeout(waiting)
+    figure.replaceChildren()
+    figure.setAttribute('aria-busy', 'true')
+    figure.setAttribute('aria-label', 'Latency, loading')
+    waiting = setTimeout(function () {
+      figure.removeAttribute('aria-busy')
+      figure.removeAttribute('aria-label')
+      MasterUI.chart(figure, {
+        type: 'line',
+        label: 'Median latency per day, in milliseconds',
+        labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+        series: [{ name: 'Latency', values: [182, 176, 204, 191, 168, 143, 139] }]
+      })
+    }, 1600)
+  }
+  document.getElementById('latency-reload').addEventListener('click', load)
+  load()
+})
+</script>`} caption="figure 会短暂处于忙碌状态，然后图表绘制在它预留的空间中。按“Load again”（重新加载）可以再看一遍。" />
+
+```html
+<figure class="chart" aria-busy="true" aria-label="Latency, loading"></figure>
+```
+
+空的 figure 会保留 `--chart-height` 的高度，以及大多数图表在绘图区下方的那一行名称。饼图、图例或多行名称会占用其他空间，因此在需要时，请用 `chartMarkup()` 或框架组件写出不含数值的图表本身，再将它标记为忙碌：绘图区就是色块，饼图则是一个圆盘，名称和图例已位于它们最终的位置。
+
+屏幕阅读器会通过名称读出 figure，即“Latency, loading”，因此由名称传达状态；很少有屏幕阅读器会读出 `aria-busy`。色块由样式表绘制，不包含任何可读内容。行为从不设置或清除 `aria-busy`：请求数字的页面才知道数字何时到达。已经显示数字、正在获取更新数据的图表不是骨架屏：保留已绘制的图表，并在它所在的卡片上设置 [`busy`](/components/busy)。
+
+### 加载失败 \{#failed\}
+
+加载失败时是同样的画面，只是换了文字，并提供解决办法。图表没有表示失败的状态，因为只有页面知道什么失败了，以及重试意味着什么。请绘制不含数据系列的图表，将失败信息设为 `empty`，然后为这句话设置 `role="alert"`，并在其中放入一个[按钮](/components/button)：`chart-empty` 会把操作放在文字下方。
+
+<ComponentPreview name="failed" height={332} title="加载失败" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Errors</h3>
+    <p class="card-description">Per day, this week</p>
+  </div>
+  <figure class="chart" id="errors" tabindex="-1" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var figure = document.getElementById('errors')
+  var chart = { type: 'bar', label: 'Errors per day this week', labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }
+  function failed() {
+    MasterUI.chart(figure, Object.assign({ series: [], empty: 'Could not load the errors.' }, chart))
+    var words = figure.querySelector('.chart-empty')
+    var retry = document.createElement('button')
+    retry.type = 'button'
+    retry.className = 'btn btn-sm'
+    retry.textContent = 'Retry'
+    retry.addEventListener('click', load)
+    words.setAttribute('role', 'alert')
+    words.append(retry)
+  }
+  function load() {
+    figure.setAttribute('aria-busy', 'true')
+    figure.setAttribute('aria-label', 'Errors, loading')
+    figure.focus()
+    setTimeout(function () {
+      figure.removeAttribute('aria-busy')
+      figure.removeAttribute('aria-label')
+      MasterUI.chart(figure, Object.assign({ series: [{ name: 'Errors', values: [14, 9, 22, 17, 8, 3, 5] }] }, chart))
+    }, 1600)
+  }
+  failed()
+})
+</script>`} caption="“Retry”（重试）会将 figure 标记为忙碌，并把焦点移到它上面；随后图表绘制在同一空间中。" />
+
+```html
+<p class="chart-empty" role="alert">Could not load the errors. <button type="button" class="btn btn-sm">Retry</button></p>
+```
+
+请用读者能理解的话说明什么失败了，把原因留给日志。“Retry”会移除自己的按钮，因此请把焦点移到 figure 上，为此它需要 `tabindex="-1"`，或者移到启动加载的元素上。
 
 ## 无脚本时 \{#without-a-script\}
 
@@ -300,31 +1009,41 @@ revenue.selected = 5
 - **柱子的圆角和上升动效**通过 SVG 图形上的 `clip-path` 实现。如果浏览器不支持用 CSS 形状裁剪 SVG 图形，柱子会以直角和完整长度显示。
 - **面积的渐隐效果**通过路径上的 `mask-image` 实现。缺少这项支持时，面积会以均匀的浅色填充。
 - **圆点半径**由 CSS `r` 属性控制，并通过 `--chart-dot` 设置。浏览器不支持该属性时，圆点会保留标记中指定的半径。
-- **减少标签数量**通过绘图区主体上的容器查询实现。浏览器不支持容器查询时，会保留所有标签。
+- **绘图区下方的名称**根据绘图区以容器单位 `cqi` 计算的宽度，与每个名称所带宽度比较后决定是否显示，并保持在绘图区内。浏览器不支持容器单位时，所有名称都会保留，并以各自的位置为中心。
+- **名称自身的宽度**让它沿绘图区底部移动：`transform-box: fill-box` 让 SVG 文字的百分比以其自身宽度为基准。
+- **正在加载的绘图区**通过 `:has()` 识别，即不包含任何数据点的图表。浏览器不支持时，只有完全为空的 figure 会绘制为色块。
 - **入场绘制动效**通过 `@starting-style` 实现。浏览器不支持时，图形标记会直接以完整状态呈现。
 
 ## 何时需要其他图表方案 \{#limits\}
 
-图表组件适合绘制几百个图形标记，每个标记都是读者可以访问的元素。如果要展示数千个点或实时流入的数据，或者需要缩放、刷选、地图或蜡烛图，请使用基于画布绘制的图表引擎。更简单的场景可以用更小的组件：用[迷你折线图](/components/sparkline)在句子中展示趋势，用[统计值](/components/stat)展示单个数字，用[计量条](/components/meter)或[仪表盘](/components/gauge)展示单项读数，用[构成条](/components/breakdown)在一根条中展示总量构成，或用[热力图](/components/heatmap)呈现大量小数值之间的变化规律。[图表指南](/guide/charts)介绍了如何选择。
+图表组件适合绘制几百个图形标记，每个标记都是读者可以访问的元素。如果要展示数千个点或实时流入的数据，或者需要缩放、刷选、地图或蜡烛图，请使用基于画布绘制的图表引擎。更简单的场景可以用更小的组件：用[迷你趋势线](/components/sparkline)在句子中展示趋势，用[统计指标](/components/stat)展示单个数字，用[计量条](/components/meter)或[仪表盘](/components/gauge)展示单项读数，用[占比分布](/components/breakdown)在一根条中展示总量构成，或用[热力图](/components/heatmap)呈现大量小数值之间的变化规律。[使用图表](/guide/charts)介绍了如何选择。
 
 ## 无障碍 \{#accessibility\}
 
 - 用一句话为 `label` 说明测量的内容及其单位。这句话是绘图区的无障碍名称，绘图区以列表的形式呈现。
 - 每个数据点都是一个列表项，名称包含该点的数值，例如 "Thu: Tokyo 71, Osaka 49"。屏幕阅读器可以像读取普通列表一样读取图表，无需脚本或表格。细线、刻度和数值提示会对屏幕阅读器隐藏，因为这些信息已由数据点提供。
+- [参考线](#references)作为线条对屏幕阅读器隐藏，改用文字说明：绘图区的名称以它的标签结尾，单个数据系列的数据点会说明自己的位置，例如“above Target 50”。色调从来不是唯一的标识：线条是虚线，标签也说明了它是什么。
+- 在[时间刻度](#time)下，无论标尺写出了哪些刻度，数据点都以完整的时刻命名，例如“Dec 2, 6:30 PM”。
 - 数值提示便于直接查看数值。在悬停、聚焦或手指触碰时显示，按 <kbd class="kbd">Esc</kbd> 隐藏。
+- [以表格呈现数据](#table)提供逐行阅读的方式，适合需要比较或复制数字的读者：`chartRows()` 根据相同的选项生成表格，以图表的 `label` 作为标题；图表和表格是同一内容的两个视图，只显示其中一个。
+- 相互联动的[小多图](#multiples)中，每张图表在 Tab 顺序中仍各占一个停靠点，并各自读作一个列表：请在每张图表的 `label` 中写明它们的不同之处，例如区域或服务。
 - 使用 `select` 时，绘图区是列表框，每个数据点是一个选项，因此屏幕阅读器会读出哪个数据点已选中，按 <kbd class="kbd">Enter</kbd> 或 <kbd class="kbd">Space</kbd> 可以选中数据点。在强制颜色模式下，选中数据点的柱子使用高亮色。没有脚本时，图表仍是一个列表。
 - 除颜色外，图例还会标明数据系列的名称，数值提示也会在数值旁列出系列名称。类别与状态各有独立含义。
-- 数据点获得焦点时，焦点轮廓沿对应的带状区域、圆点、扇区或圆环绘制，不包围外接矩形。
-- 在强制颜色模式下，墨色和细线采用系统颜色，焦点轮廓使用系统高亮色。各数据系列会保留指定的颜色，因此请在图例中标明系列名称。
+- 数据点获得焦点时，焦点环沿对应的带状区域、圆点、扇区或圆环绘制，不包围外接矩形。
+- 在强制颜色模式下，墨色和细线采用系统颜色，焦点环使用系统高亮色。各数据系列会保留指定的颜色，因此请在图例中标明系列名称。
 - 在所有语言下，标尺都从左侧开始。名称、数值和图例遵循页面的文字方向。
+- 没有可绘制内容的图表是一张以 `label` 命名的图片，其后用文字说明的内容会被读出。在绘图区下方隐去的名称仍是对应数据点的名称：屏幕阅读器和数值提示所说的内容都不会减少。
+- figure 上的 `aria-busy="true"` 会绘制绘图区所占的空间；请在 figure 的名称中说明正在加载什么，图表绘制完成后移除这两者。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
 `chart` 组件根据 `chartLayout()` 生成图表，因此服务器首次发送的 HTML 就包含图表。组件还会附加行为，用于填充数值提示和响应键盘操作。它将上面的选项作为 props 接收，其值为隐藏的数据系列名称列表。使用 `select` 时，选中数据点的索引是第二个值：React 中为 `selected` 和 `onSelectedChange`，Svelte 中为 `bind:selected`，Vue 中为 `v-model:selected`。使用 `npx master-ui add chart` 将组件复制到项目中。[React、Svelte 和 Vue](/guide/frameworks)介绍了这些组件的实现和用法。
 
+[数据表格](#table)和[联动的图表](#multiples)不需要任何 prop。在组件旁从 `@master/ui/behaviors/chart.js` 导入 `chartRows()`、`chartCsv()` 和 `chartSync()`：前两者读取与组件相同的选项；`chartSync()` 接收组件写出的 figure，组件挂载后，可以通过它们的 `id` 找到这些 figure，或在包裹它们的元素的 ref 上调用 `querySelectorAll('.chart')` 找到；它返回用于停止同步的函数，请在组件卸载时调用。
+
 <FrameworkSource name="chart" />
 
-如果复制的组件只绘制折线图、面积图或条形图，可以将原本从 `chart.js` 的导入改成图表核心与 Cartesian 图形。所需类型也从 `chart-core.js` 导入，并在模块层级注册图形。
+如果复制的组件只绘制折线图、面积图或柱状图，可以将原本从 `chart.js` 的导入改为图表核心模块和直角坐标（Cartesian）图表形式。需要的类型仍从 `chart-core.js` 导入，并在模块作用域注册该图表形式。
 
 ```js
 import { chartCore as chart, chartForms, chartLayout } from '@master/ui/behaviors/chart-core.js'
@@ -345,7 +1064,7 @@ chartForms(chartCartesian)
 
 ## 相关内容 \{#related\}
 
-<ComponentLinks slugs={['sparkline', 'stat', 'gauge', 'breakdown', 'heatmap', 'category']} />
+<ComponentLinks slugs={['sparkline', 'stat', 'breakdown', 'heatmap', 'gantt']} />
 
 ## 源码 \{#source\}
 
