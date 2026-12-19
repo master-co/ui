@@ -1,0 +1,353 @@
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+
+Master UI has no class that styles an article from the outside. Nothing in it reaches into a container to dress whatever paragraphs, lists and tables it finds. An article is composed the way every other page is: each element takes the class of the component it is, and a few utilities on the container set the measure and the rhythm. This guide shows the composition, and then how content that arrives without classes, as Markdown, MDX or HTML from a database, is given them when it is rendered.
+
+<ComponentPreview name="article" height={2248} mediumHeight={2312} narrowHeight={2648} title="An article" background="plain" bodyClass="p-lg" html={`<article class="flex flex-col gap-md (max-width:50ch) mx-auto text-md">
+  <header class="flex flex-col gap-sm">
+    <p class="eyebrow">Engineering</p>
+    <h1 class="heading heading-2xl">How cold builds got under a minute</h1>
+    <p class="lead">A cold build starts with an empty disk. Most of ours was spent fetching what the build before it had already fetched.</p>
+    <p class="m(0) text-sm fg-text-muted">Po-han Chen · <time datetime="2026-11-10">10 Nov 2026</time> · 4 minutes</p>
+  </header>
+  <p class="m(0)">Every project on Atlas builds in a fresh container. That keeps one build from leaking into the next, and it means a build that finds no cache starts from nothing. We call that a cold build, and in September the median one, across the forty projects we measure, took 90 seconds. The <a class="link" href="#article-numbers">numbers</a> are at the end; this is how we found them.</p>
+  <h2 class="heading heading-lg flash mt-lg" id="article-where">Where the time went</h2>
+  <p class="m(0)">We traced every cold build of those forty projects for two weeks. After the six seconds a container takes to start, three steps made up the wait:</p>
+  <ul class="bullets">
+    <li class="bullets-item">Installing dependencies took 50 seconds, nearly all of it on the network.</li>
+    <li class="bullets-item">Compiling took 26 seconds.</li>
+    <li class="bullets-item">Uploading the output took 8 seconds.</li>
+  </ul>
+  <p class="m(0)">The compiler was not the problem. The install step downloaded the same packages build after build, because the cache was restored only after the install had begun.</p>
+  <figure class="figure">
+    <img class="figure-media" src="/demo/scenes/interior-desk-window-16x9.webp" alt="A wooden desk by a window, with a computer, a keyboard and a lamp on it" width="2000" height="1125">
+    <figcaption class="figure-caption">The desk the traces were read at: forty projects, one afternoon of sun.</figcaption>
+  </figure>
+  <h2 class="heading heading-lg flash mt-lg" id="article-changed">What changed</h2>
+  <p class="m(0)">The cache is now restored before the install step, and its key is the hash of the lockfile: a changed dependency misses the cache, and nothing else does. The compiler keeps its own cache in <code class="code">.atlas/cache</code>, restored the same way. Both are on for every project. To change what is kept, name the paths in <code class="code">atlas.json</code>:</p>
+  <pre class="code-block" tabindex="0"><code>{
+  "build": {
+    "command": "npm run build",
+    "cache": {
+      "key": "package-lock.json",
+      "paths": ["node_modules", ".atlas/cache"]
+    }
+  }
+}</code></pre>
+  <p class="m(0)">To run one build without the cache, open the deployment and press <kbd class="kbd">Shift</kbd><kbd class="kbd">R</kbd>.</p>
+  <figure class="quote">
+    <blockquote class="quote-body">
+      <p class="quote-text">Our preview links used to arrive after the review had started. Now they are there before I have finished writing the description.</p>
+    </blockquote>
+    <figcaption class="quote-source">
+      <span><span class="quote-name">Haruto Takahashi</span>Staff engineer, Borealis</span>
+    </figcaption>
+  </figure>
+  <h2 class="heading heading-lg flash mt-lg" id="article-numbers">The numbers</h2>
+  <p class="m(0)">Median times over the two weeks before the change and the two weeks after, in seconds:</p>
+  <div class="scroll-area scroll-area-inline" tabindex="0" role="region" aria-label="Cold build times">
+    <table class="table">
+      <thead>
+        <tr class="table-row">
+          <th class="table-heading" scope="col">Step</th>
+          <th class="table-heading table-numeric" scope="col">Before</th>
+          <th class="table-heading table-numeric" scope="col">After</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Start the container</th>
+          <td class="table-cell table-numeric">6</td>
+          <td class="table-cell table-numeric">6</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Install dependencies</th>
+          <td class="table-cell table-numeric">50</td>
+          <td class="table-cell table-numeric">17</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Compile</th>
+          <td class="table-cell table-numeric">26</td>
+          <td class="table-cell table-numeric">21</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Upload the output</th>
+          <td class="table-cell table-numeric">8</td>
+          <td class="table-cell table-numeric">8</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">A cold build</th>
+          <td class="table-cell table-numeric">90</td>
+          <td class="table-cell table-numeric">52</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <hr class="divider">
+  <p class="m(0) text-sm fg-text-muted">A cold build is timed from the moment its container starts to the moment the deployment answers its first request.</p>
+</article>`} caption="A title with its eyebrow, lead and byline, three sections, a list, a figure, a block of code, a quotation and a table that scrolls by itself. Every class in it is a component's or a utility's." />
+
+## What an article is made of \{#parts\}
+
+| In the text | Element | Classes | Component |
+| --- | --- | --- | --- |
+| The article | `<article>` | `flex flex-col gap-md (max-width:50ch) mx-auto text-md` | Utilities |
+| Its title | `<h1>` | `heading heading-2xl`, with `eyebrow` over it and `lead` under it | [Heading](/components/heading#eyebrow-and-lead) |
+| A section, a subsection | `<h2>`, `<h3>` | `heading heading-lg flash mt-lg`, `heading flash mt-sm` | [Heading](/components/heading), [Flash](/components/flash) |
+| A paragraph | `<p>` | `m(0)` | Utilities |
+| A link | `<a>` | `link` | [Link](/components/link) |
+| A list | `<ul>`, `<ol>`, `<li>` | `bullets`, `bullets bullets-numbered`, `bullets-item` | [Bullets](/components/bullets) |
+| A quotation | `<blockquote>`, or a `<figure>` when it names its source | `quote` | [Quote](/components/quote) |
+| Code in a sentence | `<code>` | `code` | [Code](/components/code) |
+| A block of code | `<pre>` around a plain `<code>` | `code-block`, with `tabindex="0"` | [Code](/components/code) |
+| A command to run | `<div>` | `snippet` | [Snippet](/components/snippet) |
+| A picture | `<figure>`, `<img>`, `<figcaption>` | `figure`, `figure-media`, `figure-caption` | [Figure](/components/figure) |
+| A table | `<table>` in a `<div>` that scrolls | `table` and its parts, in `scroll-area scroll-area-inline` | [Table](/components/table), [Scroll area](/components/scroll-area) |
+| A rule | `<hr>` | `divider` | [Divider](/components/divider) |
+| A key, a marked phrase | `<kbd>`, `<mark>` | `kbd`, `mark` | [Kbd](/components/kbd), [Mark](/components/mark) |
+
+A paragraph has no component because it needs none: it is body text, which the article already set. Emphasis is the same: `<em>` and `<strong>` are right as the browser draws them.
+
+The [article](/pages/article) page is the whole page built on this: the same article under a site's bar, with its contents beside it, notes, a block of code that copies, and what follows the last paragraph.
+
+## The measure \{#measure\}
+
+A line of 45 to 75 characters is comfortable to read; past that the eye loses its place on the way back. Set the limit on the article in `ch`, so it follows the size of the text and not the width of the screen: `(max-width:50ch)`, with `mx-auto` where the column should stand in the middle of its room.
+
+One `ch` is the width of the digit 0 in the article's font, and a 0 is wider than most letters. In the default face 50ch is 33rem at `text-md` and holds about 73 characters of English. Count a line in your own face before you copy the number: a narrower face wants fewer `ch`, and Chinese, Japanese and Korean text, whose characters are each wider than a `ch`, reads well at 30 to 40 of them to a line.
+
+`text-md` on the article sets the size and a line height of 1.6 for everything inside, so no paragraph repeats them. Everything else stays in the measure. A picture is as wide as the column. A block of code and a table that are wider scroll inside themselves, so the page never scrolls sideways; that is why the table stands in a `scroll-area` and the `<pre>` has `tabindex="0"`, which lets a keyboard scroll it.
+
+## Vertical rhythm \{#rhythm\}
+
+The article is a flex column, and one `gap-md` sets the distance between every two blocks: a paragraph and a list, a list and a figure. A heading adds room above itself with `mt-lg`, so it stands 2.5rem under the section it closes and 1rem over the one it opens, and reads as belonging to what follows. Each `<p>` takes `m(0)`: margins do not collapse in a flex column, so the browser's own would add to the gap.
+
+That is the whole system: one utility on the container, one on each heading, one on each paragraph. The usual alternative is a stylesheet of descendant selectors, `.prose p + p`, `.prose h2`, `.prose li > ul`. The library does not ship one, for three reasons:
+
+- **It cannot tell an article's paragraph from a component's.** A rule for every `p` inside the article also reaches the `p` in a card, a dialog or a comment placed in it, and every such stylesheet ends by adding a way to switch itself off again.
+- **It outranks the components.** `.prose h2` is more specific than `.heading-sm`. In one layer with the components it would resize the title of every card placed in the article, and each component would need a rule to win its own look back.
+- **A gap has no edge cases.** Margins need a rule for the first child, one for the last, and one for each pair that should sit closer. A gap is only ever between two things.
+
+## Headings and anchors \{#headings\}
+
+The class is the look and the element is the outline. An article has one `<h1>`, at `heading-2xl`, with what kind of text this is in an `eyebrow` over it and its summary in a `lead` under it. Sections are `<h2>` at `heading-lg` and subsections `<h3>` at `heading`, never a level skipped. If the article is rendered inside a page that already has its `<h1>`, start at `<h2>` and keep the sizes.
+
+Give each section heading an `id` and the class `flash`. A link to it, from a table of contents or from another page, then stops the heading clear of a bar fixed at the top, by `--flash-offset`, and draws a ring around it for a moment so the reader sees where they landed. Derive the `id` from the heading's words once, when the article is saved, and keep it when the words change: links to it outlive the title. A [table of contents](/components/toc) beside the article is a list of links to those ids, as in the [documentation page](/pages/docs).
+
+To let a reader copy the address of a section, put the heading's words in a [`heading-anchor`](/components/heading#anchor), a link to its own `id`: a `#` after the words shows under the pointer and with keyboard focus, is not read and is not printed, as in the [article](/pages/article).
+
+## Content that arrives without classes \{#rendering\}
+
+Markdown, MDX and a rich text field's HTML know elements, not classes. Give each element its class where it is rendered, with one map from tag to classes. The four ways below share the map, and it is the table above: none of them needs a rule in a stylesheet.
+
+### MDX \{#mdx\}
+
+MDX takes a `components` object and renders each element through it. A fenced block arrives as a `<pre>` around a `<code>`, so the `pre` entry writes the block and takes the code's text; the `code` entry is then only ever inline.
+
+```jsx name=article.jsx
+import Post from './cold-builds.mdx'
+
+const components = {
+  h2: props => <h2 {...props} className="heading heading-lg flash mt-lg" />,
+  h3: props => <h3 {...props} className="heading flash mt-sm" />,
+  p: props => <p {...props} className="m(0)" />,
+  a: props => <a {...props} className="link" />,
+  ul: props => <ul {...props} className="bullets" />,
+  ol: props => <ol {...props} className="bullets bullets-numbered" />,
+  li: props => <li {...props} className="bullets-item" />,
+  blockquote: props => <blockquote {...props} className="quote" />,
+  code: props => <code {...props} className="code" />,
+  pre: ({ children }) => <pre className="code-block" tabIndex={0}><code>{children.props.children}</code></pre>,
+  hr: props => <hr {...props} className="divider" />
+}
+
+export default function Article() {
+  return (
+    <article className="flex flex-col gap-md (max-width:50ch) mx-auto text-md">
+      <Post components={components} />
+    </article>
+  )
+}
+```
+
+MDX is also where the parts Markdown has no syntax for are written as they are: a `<figure>` with its caption, a quotation with its source, a `snippet`, a `<kbd>`. Headings need their `id`: write it in the source, or add it with a rehype plugin.
+
+### Markdown through remark and rehype \{#rehype\}
+
+In a unified pipeline the tree is HTML after `remark-rehype`, and a plugin of a few lines adds the classes there. `className` is a list in that tree. Tables come from `remark-gfm`.
+
+```js name=article.js
+import rehypeStringify from 'rehype-stringify'
+import remarkGfm from 'remark-gfm'
+import remarkParse from 'remark-parse'
+import remarkRehype from 'remark-rehype'
+import { unified } from 'unified'
+import { visit } from 'unist-util-visit'
+
+const classes = {
+  h2: 'heading heading-lg flash mt-lg',
+  h3: 'heading flash mt-sm',
+  p: 'm(0)',
+  a: 'link',
+  ul: 'bullets',
+  ol: 'bullets bullets-numbered',
+  li: 'bullets-item',
+  blockquote: 'quote',
+  pre: 'code-block',
+  hr: 'divider',
+  table: 'table',
+  tr: 'table-row',
+  th: 'table-heading',
+  td: 'table-cell'
+}
+
+function rehypeArticle() {
+  return function (tree) {
+    visit(tree, 'element', function (node, index, parent) {
+      // Inline code is a chip; the code of a block stays plain inside its well.
+      const name = node.tagName === 'code' && parent.tagName !== 'pre' ? 'code' : classes[node.tagName]
+      if (name) node.properties.className = name.split(' ')
+      // A block of code and a table can be wider than the column: each scrolls by itself, within reach of the keyboard.
+      if (node.tagName === 'pre') node.properties.tabIndex = 0
+      if (node.tagName === 'table') {
+        const properties = { className: ['scroll-area', 'scroll-area-inline'], tabIndex: 0, role: 'region', ariaLabel: 'Table' }
+        parent.children[index] = { type: 'element', tagName: 'div', properties, children: [node] }
+      }
+    })
+  }
+}
+
+export async function render(markdown) {
+  const file = await unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkRehype)
+    .use(rehypeArticle)
+    .use(rehypeStringify)
+    .process(markdown)
+  return String(file)
+}
+```
+
+`remark-rehype` drops HTML written inside the Markdown unless it is told to keep it, which is the safe default for text you did not write. If you keep it, with `allowDangerousHtml` and `rehype-raw`, put `rehype-sanitize` after them and before this plugin: the classes are then added to a tree that is already safe, and the sanitizer does not have to be taught them.
+
+### markdown-it \{#markdown-it\}
+
+markdown-it renders tokens, and every token that opens a plain tag goes through `renderToken`. Wrap it to join the class onto the token. Inline code and a fenced block have rules of their own: the first renders the token's attributes, the second writes `<pre><code>`, which is where the block's class goes.
+
+```js name=article.js
+import MarkdownIt from 'markdown-it'
+
+const classes = {
+  h2: 'heading heading-lg flash mt-lg',
+  h3: 'heading flash mt-sm',
+  p: 'm(0)',
+  a: 'link',
+  ul: 'bullets',
+  ol: 'bullets bullets-numbered',
+  li: 'bullets-item',
+  blockquote: 'quote',
+  hr: 'divider',
+  table: 'table',
+  tr: 'table-row',
+  th: 'table-heading',
+  td: 'table-cell'
+}
+
+const md = new MarkdownIt()
+const renderToken = md.renderer.renderToken.bind(md.renderer)
+const { code_inline: inline, fence } = md.renderer.rules
+
+md.renderer.renderToken = function (tokens, idx, options) {
+  const token = tokens[idx]
+  // -1 is a closing tag, which takes no attributes.
+  if (token.nesting !== -1 && classes[token.tag]) token.attrJoin('class', classes[token.tag])
+  return renderToken(tokens, idx, options)
+}
+
+md.renderer.rules.code_inline = function (tokens, idx, options, env, self) {
+  tokens[idx].attrJoin('class', 'code')
+  return inline(tokens, idx, options, env, self)
+}
+
+md.renderer.rules.fence = function (tokens, idx, options, env, self) {
+  return fence(tokens, idx, options, env, self).replace('<pre>', '<pre class="code-block" tabindex="0">')
+}
+
+export const render = markdown => md.render(markdown)
+```
+
+An indented block of code has a rule of its own too, `code_block`; wrap it as `fence` is wrapped if your writers use one. markdown-it escapes HTML in its input unless the `html` option is on. Wrap a table in its scroll area in the page that receives the HTML, as the next sample does.
+
+### Stored HTML \{#stored-html\}
+
+HTML from a rich text field or a content system is someone else's markup: sanitize it first, then add classes to what is left. The browser's Sanitizer API does the first in one call. `Document.parseHTML()` returns a document that is inert and already sanitized, so nothing in it has run, and a walk over it adds the classes before any of it enters the page.
+
+```js name=article.js
+const classes = {
+  h2: 'heading heading-lg flash mt-lg', h3: 'heading flash mt-sm', p: 'm(0)', a: 'link',
+  ul: 'bullets', ol: 'bullets bullets-numbered', li: 'bullets-item', blockquote: 'quote',
+  pre: 'code-block', hr: 'divider', kbd: 'kbd', mark: 'mark',
+  figure: 'figure', img: 'figure-media', figcaption: 'figure-caption',
+  table: 'table', tr: 'table-row', th: 'table-heading', td: 'table-cell'
+}
+// What an article may hold, and nothing else. No class, no style, no id: the stored markup chooses none of them.
+const sanitizer = {
+  elements: ['html', 'head', 'body', 'code', 'em', 'strong', 'thead', 'tbody', ...Object.keys(classes)],
+  attributes: ['href', 'src', 'alt', 'width', 'height']
+}
+
+export function renderArticle(article, html) {
+  // An inert document, already sanitized: nothing in it has run, and nothing in it can.
+  const body = Document.parseHTML(html, { sanitizer }).body
+  for (const element of body.querySelectorAll('*')) {
+    const tag = element.localName
+    // Inline code is a chip; the code of a block stays plain inside its well.
+    const name = tag === 'code' && element.parentElement.localName !== 'pre' ? 'code' : classes[tag]
+    if (name) element.className = name
+    if (tag === 'pre') element.tabIndex = 0
+  }
+  for (const table of body.querySelectorAll('table')) {
+    const area = document.createElement('div')
+    area.className = 'scroll-area scroll-area-inline'
+    area.tabIndex = 0
+    area.setAttribute('role', 'region')
+    area.setAttribute('aria-label', 'Table')
+    table.replaceWith(area)
+    area.append(table)
+  }
+  // Move the nodes. Writing them out as a string and parsing it again would undo the sanitizer's work.
+  article.replaceChildren(...body.childNodes)
+}
+```
+
+- **The list of elements is the policy.** An element that is not named is removed with everything in it; name a wrapper in `replaceWithChildrenElements` to drop the tag and keep its content. No list can admit a script or an event handler: the browser removes those whatever the configuration says.
+- **Classes are assigned, never kept.** `class` is not among the attributes, so the stored markup arrives with none and cannot dress a link as a button or pull in a utility. Nor does it keep a `style` or an `id`.
+- **The nodes are moved, not written out.** Setting `innerHTML` from the sanitized document's own HTML would parse it a second time, and a second parse is where a sanitizer is beaten.
+- **Sanitize where the HTML is stored too.** The browser's pass protects this page. The same content in an email, a feed or a page rendered on the server needs a sanitizer there, with the same list.
+
+The Sanitizer API is in Chrome and Edge 146 and Firefox 148, and not in Safari. Where `'parseHTML' in Document` is false, sanitize with a library such as DOMPurify, given the same elements and attributes, into a `<template>`, and walk `template.content` with the same loop.
+
+If the content is yours and rendered on a server, skip all of this and use the pipeline above: the classes are in the HTML before it is sent.
+
+## A stylesheet of your own \{#your-own\}
+
+Sometimes none of this is possible: a content system renders the HTML and gives you no hook, or a thousand stored documents must look right tomorrow. Then write the descendant selectors, in your project, in your own layer:
+
+```css name=app.css
+@layer components {
+  .article { display: flex; flex-direction: column; gap: var(--spacing-md); max-width: 50ch; }
+  .article p { margin: 0; }
+  .article h2 { margin-block-start: var(--spacing-lg); font-size: 1.5rem; line-height: 1.3; color: var(--color-text-strong); }
+  .article a { color: var(--color-text-strong); text-decoration: underline; }
+}
+```
+
+A rule in `@layer components` stands outside the library's `components.ui`, so it needs no force to win, and a utility still wins over it. It is yours to keep in step: when a token or a component changes, these rules do not follow. The library will not ship this stylesheet, for the reasons [above](#rhythm) and one more: it would be a second, weaker description of components that already exist. A heading styled by `.article h2` is not a `heading`; it only resembles one today. Keep the selectors to the elements the content really holds, and move to classes at render time when you can.
+
+## Accessibility \{#accessibility\}
+
+- The outline is the elements': one `<h1>`, then `<h2>` and `<h3>` in order. A size class never changes a level.
+- A picture's `alt` says what it shows and its caption says why it is here; a picture that only decorates takes `alt=""`.
+- A block of code and a region that scrolls sideways take `tabindex="0"`, and the region a `role` and a name. A table from Markdown has no caption to borrow one from: when the article has several, name each after its heading.
+- A link's words say where it goes without the sentence around them. "The numbers" is a name; "here" is not.
+- Set the article's language with `lang` when it differs from the page's, so a screen reader pronounces it and the browser breaks its lines correctly.

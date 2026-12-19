@@ -1,0 +1,358 @@
+---
+title: "長篇內容"
+description: "以文字排版元件組成文章，並在渲染時為 Markdown、MDX 或儲存的 HTML 加上類別。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+
+Master UI 沒有從外部為文章設定樣式的類別。其中沒有任何東西會伸進容器裡，替它找到的段落、清單和表格套上樣式。文章的組成方式和其他每一個頁面相同：每個元素加上它所屬元件的類別，容器上的幾個 utility 則設定閱讀寬度和節奏。本指南先說明這種組成方式，再說明如何在渲染時，為不帶類別送達的內容（Markdown、MDX 或來自資料庫的 HTML）加上類別。
+
+<ComponentPreview name="article" height={2248} mediumHeight={2312} narrowHeight={2648} title="一篇文章" background="plain" bodyClass="p-lg" html={`<article class="flex flex-col gap-md (max-width:50ch) mx-auto text-md">
+  <header class="flex flex-col gap-sm">
+    <p class="eyebrow">Engineering</p>
+    <h1 class="heading heading-2xl">How cold builds got under a minute</h1>
+    <p class="lead">A cold build starts with an empty disk. Most of ours was spent fetching what the build before it had already fetched.</p>
+    <p class="m(0) text-sm fg-text-muted">Po-han Chen · <time datetime="2026-11-10">10 Nov 2026</time> · 4 minutes</p>
+  </header>
+  <p class="m(0)">Every project on Atlas builds in a fresh container. That keeps one build from leaking into the next, and it means a build that finds no cache starts from nothing. We call that a cold build, and in September the median one, across the forty projects we measure, took 90 seconds. The <a class="link" href="#article-numbers">numbers</a> are at the end; this is how we found them.</p>
+  <h2 class="heading heading-lg flash mt-lg" id="article-where">Where the time went</h2>
+  <p class="m(0)">We traced every cold build of those forty projects for two weeks. After the six seconds a container takes to start, three steps made up the wait:</p>
+  <ul class="bullets">
+    <li class="bullets-item">Installing dependencies took 50 seconds, nearly all of it on the network.</li>
+    <li class="bullets-item">Compiling took 26 seconds.</li>
+    <li class="bullets-item">Uploading the output took 8 seconds.</li>
+  </ul>
+  <p class="m(0)">The compiler was not the problem. The install step downloaded the same packages build after build, because the cache was restored only after the install had begun.</p>
+  <figure class="figure">
+    <img class="figure-media" src="/demo/scenes/interior-desk-window-16x9.webp" alt="A wooden desk by a window, with a computer, a keyboard and a lamp on it" width="2000" height="1125">
+    <figcaption class="figure-caption">The desk the traces were read at: forty projects, one afternoon of sun.</figcaption>
+  </figure>
+  <h2 class="heading heading-lg flash mt-lg" id="article-changed">What changed</h2>
+  <p class="m(0)">The cache is now restored before the install step, and its key is the hash of the lockfile: a changed dependency misses the cache, and nothing else does. The compiler keeps its own cache in <code class="code">.atlas/cache</code>, restored the same way. Both are on for every project. To change what is kept, name the paths in <code class="code">atlas.json</code>:</p>
+  <pre class="code-block" tabindex="0"><code>{
+  "build": {
+    "command": "npm run build",
+    "cache": {
+      "key": "package-lock.json",
+      "paths": ["node_modules", ".atlas/cache"]
+    }
+  }
+}</code></pre>
+  <p class="m(0)">To run one build without the cache, open the deployment and press <kbd class="kbd">Shift</kbd><kbd class="kbd">R</kbd>.</p>
+  <figure class="quote">
+    <blockquote class="quote-body">
+      <p class="quote-text">Our preview links used to arrive after the review had started. Now they are there before I have finished writing the description.</p>
+    </blockquote>
+    <figcaption class="quote-source">
+      <span><span class="quote-name">Haruto Takahashi</span>Staff engineer, Borealis</span>
+    </figcaption>
+  </figure>
+  <h2 class="heading heading-lg flash mt-lg" id="article-numbers">The numbers</h2>
+  <p class="m(0)">Median times over the two weeks before the change and the two weeks after, in seconds:</p>
+  <div class="scroll-area scroll-area-inline" tabindex="0" role="region" aria-label="Cold build times">
+    <table class="table">
+      <thead>
+        <tr class="table-row">
+          <th class="table-heading" scope="col">Step</th>
+          <th class="table-heading table-numeric" scope="col">Before</th>
+          <th class="table-heading table-numeric" scope="col">After</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Start the container</th>
+          <td class="table-cell table-numeric">6</td>
+          <td class="table-cell table-numeric">6</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Install dependencies</th>
+          <td class="table-cell table-numeric">50</td>
+          <td class="table-cell table-numeric">17</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Compile</th>
+          <td class="table-cell table-numeric">26</td>
+          <td class="table-cell table-numeric">21</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Upload the output</th>
+          <td class="table-cell table-numeric">8</td>
+          <td class="table-cell table-numeric">8</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">A cold build</th>
+          <td class="table-cell table-numeric">90</td>
+          <td class="table-cell table-numeric">52</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <hr class="divider">
+  <p class="m(0) text-sm fg-text-muted">A cold build is timed from the moment its container starts to the moment the deployment answers its first request.</p>
+</article>`} caption="一個附有前導標籤、導言和作者資訊的標題、三個章節、一份清單、一張圖文、一段程式碼、一則引文，以及一個會自行捲動的表格。其中的每個類別都屬於某個元件或某個 utility。" />
+
+## 文章由什麼組成 \{#parts\}
+
+| 在文字中 | 元素 | 類別 | 元件 |
+| --- | --- | --- | --- |
+| 文章 | `<article>` | `flex flex-col gap-md (max-width:50ch) mx-auto text-md` | Utility |
+| 文章的標題 | `<h1>` | `heading heading-2xl`，上方加 `eyebrow`，下方加 `lead` | [標題](/components/heading#eyebrow-and-lead) |
+| 章節、小節 | `<h2>`、`<h3>` | `heading heading-lg flash mt-lg`、`heading flash mt-sm` | [標題](/components/heading)、[定位提示](/components/flash) |
+| 一段文字 | `<p>` | `m(0)` | Utility |
+| 連結 | `<a>` | `link` | [連結](/components/link) |
+| 清單 | `<ul>`、`<ol>`、`<li>` | `bullets`、`bullets bullets-numbered`、`bullets-item` | [條列清單](/components/bullets) |
+| 引文 | `<blockquote>`，寫出出處時則用 `<figure>` | `quote` | [引文](/components/quote) |
+| 句子中的程式碼 | `<code>` | `code` | [程式碼](/components/code) |
+| 一段程式碼 | 包住單純 `<code>` 的 `<pre>` | `code-block`，加上 `tabindex="0"` | [程式碼](/components/code) |
+| 要執行的指令 | `<div>` | `snippet` | [指令片段](/components/snippet) |
+| 圖片 | `<figure>`、`<img>`、`<figcaption>` | `figure`、`figure-media`、`figure-caption` | [圖文](/components/figure) |
+| 表格 | 放在可捲動 `<div>` 中的 `<table>` | `table` 及其各部分，放在 `scroll-area scroll-area-inline` 中 | [表格](/components/table)、[捲動區域](/components/scroll-area) |
+| 分隔線 | `<hr>` | `divider` | [分隔線](/components/divider) |
+| 按鍵、標記的詞句 | `<kbd>`、`<mark>` | `kbd`、`mark` | [按鍵](/components/kbd)、[醒目標記](/components/mark) |
+
+段落沒有元件，因為它不需要：它就是內文，而文章已經設定好內文了。強調也一樣：`<em>` 和 `<strong>` 照瀏覽器的繪製方式就是對的。
+
+[文章](/pages/article)頁面就是以此建構的完整頁面：同樣的文章放在網站的導覽列下方，旁邊有目錄，還有註解、可以複製的程式碼，以及最後一段之後的內容。
+
+## 閱讀寬度 \{#measure\}
+
+一行 45 到 75 個字元讀起來最舒適；超過這個長度，視線在換行回到行首時就容易迷失位置。請在文章上以 `ch` 設定上限，讓它跟隨文字的大小，而不是螢幕的寬度：`(max-width:50ch)`，需要讓這一欄位於所在空間的中央時，再加上 `mx-auto`。
+
+一個 `ch` 是文章字體中數字 0 的寬度，而 0 比大多數字母都寬。在預設字體中，`text-md` 下的 50ch 是 33rem，大約可以容納 73 個英文字元。複製這個數字之前，請先用你自己的字體數一行：較窄的字體需要較少的 `ch`；中文、日文和韓文的每個字都比一個 `ch` 寬，一行 30 到 40 個字時最好讀。
+
+文章上的 `text-md` 為其中的所有內容設定字級和 1.6 的行高，因此沒有任何段落需要重複設定。其他一切都留在閱讀寬度內。圖片和欄位一樣寬。比欄位更寬的程式碼和表格會在自身內部捲動，因此頁面絕不會橫向捲動；這就是為什麼表格放在 `scroll-area` 中，而 `<pre>` 帶有 `tabindex="0"`，讓鍵盤可以捲動它。
+
+## 垂直節奏 \{#rhythm\}
+
+文章是一個 flex 欄，一個 `gap-md` 就設定了每兩個區塊之間的距離：段落和清單之間、清單和圖文之間。標題以 `mt-lg` 在自己上方增加空間，因此它與上方結束的章節相距 2.5rem，與下方開始的章節相距 1rem，看起來屬於後面的內容。每個 `<p>` 都加上 `m(0)`：在 flex 欄中，外距不會合併，因此瀏覽器預設的外距會加到間距上。
+
+這就是整套系統：容器上一個 utility，每個標題上一個，每個段落上一個。常見的替代做法是由後代選擇器組成的樣式表，例如 `.prose p + p`、`.prose h2`、`.prose li > ul`。元件庫不提供這種樣式表，原因有三：
+
+- **它無法分辨文章的段落和元件的段落。** 針對文章中每個 `p` 的規則，也會套用到放在文章裡的卡片、對話框或留言中的 `p`，而每一份這樣的樣式表，最後都會加上一種再把自己關掉的方式。
+- **它的優先順序高過元件。** `.prose h2` 的選擇器權重比 `.heading-sm` 高。如果和元件放在同一個層疊圖層，它會改變放在文章中每張卡片的標題大小，而每個元件都需要一條規則，才能把自己的外觀搶回來。
+- **間距沒有特殊情況。** 外距需要一條規則處理第一個子元素、一條處理最後一個，還要為每一組應該靠得更近的元素各寫一條。間距則永遠只存在於兩個東西之間。
+
+## 標題與錨點 \{#headings\}
+
+類別決定外觀，元素決定大綱。一篇文章有一個 `<h1>`，使用 `heading-2xl`，上方的 `eyebrow` 說明這是哪一類文字，下方的 `lead` 則是它的摘要。章節是使用 `heading-lg` 的 `<h2>`，小節是使用 `heading` 的 `<h3>`，絕不跳過任何一個層級。如果文章渲染在已經有自己 `<h1>` 的頁面中，請從 `<h2>` 開始，並保留相同的尺寸。
+
+為每個章節標題加上 `id` 和 `flash` 類別。這樣一來，從目錄或其他頁面連往它的連結，會依 `--flash-offset` 讓標題停在固定於頂端的導覽列下方而不被遮住，並在它周圍短暫畫出外框，讓讀者看到自己停在哪裡。請在儲存文章時，從標題的文字產生一次 `id`，之後即使文字改變也要保留它：連往它的連結會比標題存在得更久。放在文章旁邊的[目錄](/components/toc)就是連往這些 id 的連結清單，如[文件頁面](/pages/docs)所示。
+
+若要讓讀者複製某個章節的網址，請把標題的文字放進 [`heading-anchor`](/components/heading#anchor)，也就是連往它自己 `id` 的連結：文字後的 `#` 會在指標移到上面和取得鍵盤焦點時顯示，不會被讀出，也不會被列印，如[文章](/pages/article)頁面所示。
+
+## 不帶類別送達的內容 \{#rendering\}
+
+Markdown、MDX 和富文字欄位產生的 HTML 只認得元素，不認得類別。請在渲染的地方，以一份從標籤對應到類別的對照表，為每個元素加上它的類別。下方四種做法共用這份對照表，也就是上方的表格：它們都不需要在樣式表中寫任何規則。
+
+### MDX \{#mdx\}
+
+MDX 接受一個 `components` 物件，並透過它渲染每個元素。以圍欄標記的程式碼區塊會以包住 `<code>` 的 `<pre>` 送達，因此 `pre` 項目負責寫出程式碼區塊，並取用其中程式碼的文字；這樣一來，`code` 項目就只會用於行內程式碼。
+
+```jsx name=article.jsx
+import Post from './cold-builds.mdx'
+
+const components = {
+  h2: props => <h2 {...props} className="heading heading-lg flash mt-lg" />,
+  h3: props => <h3 {...props} className="heading flash mt-sm" />,
+  p: props => <p {...props} className="m(0)" />,
+  a: props => <a {...props} className="link" />,
+  ul: props => <ul {...props} className="bullets" />,
+  ol: props => <ol {...props} className="bullets bullets-numbered" />,
+  li: props => <li {...props} className="bullets-item" />,
+  blockquote: props => <blockquote {...props} className="quote" />,
+  code: props => <code {...props} className="code" />,
+  pre: ({ children }) => <pre className="code-block" tabIndex={0}><code>{children.props.children}</code></pre>,
+  hr: props => <hr {...props} className="divider" />
+}
+
+export default function Article() {
+  return (
+    <article className="flex flex-col gap-md (max-width:50ch) mx-auto text-md">
+      <Post components={components} />
+    </article>
+  )
+}
+```
+
+Markdown 沒有語法可以表達的部分，也在 MDX 中照原樣寫出：附有圖說的 `<figure>`、附有出處的引文、`snippet`、`<kbd>`。標題需要 `id`：請寫在原始內容中，或以 rehype 外掛加上。
+
+### 經由 remark 和 rehype 處理的 Markdown \{#rehype\}
+
+在 unified 處理流程中，經過 `remark-rehype` 之後，樹狀結構就是 HTML，只要幾行程式碼的外掛就能在那裡加上類別。在那個樹狀結構中，`className` 是一個清單。表格來自 `remark-gfm`。
+
+```js name=article.js
+import rehypeStringify from 'rehype-stringify'
+import remarkGfm from 'remark-gfm'
+import remarkParse from 'remark-parse'
+import remarkRehype from 'remark-rehype'
+import { unified } from 'unified'
+import { visit } from 'unist-util-visit'
+
+const classes = {
+  h2: 'heading heading-lg flash mt-lg',
+  h3: 'heading flash mt-sm',
+  p: 'm(0)',
+  a: 'link',
+  ul: 'bullets',
+  ol: 'bullets bullets-numbered',
+  li: 'bullets-item',
+  blockquote: 'quote',
+  pre: 'code-block',
+  hr: 'divider',
+  table: 'table',
+  tr: 'table-row',
+  th: 'table-heading',
+  td: 'table-cell'
+}
+
+function rehypeArticle() {
+  return function (tree) {
+    visit(tree, 'element', function (node, index, parent) {
+      // Inline code is a chip; the code of a block stays plain inside its well.
+      const name = node.tagName === 'code' && parent.tagName !== 'pre' ? 'code' : classes[node.tagName]
+      if (name) node.properties.className = name.split(' ')
+      // A block of code and a table can be wider than the column: each scrolls by itself, within reach of the keyboard.
+      if (node.tagName === 'pre') node.properties.tabIndex = 0
+      if (node.tagName === 'table') {
+        const properties = { className: ['scroll-area', 'scroll-area-inline'], tabIndex: 0, role: 'region', ariaLabel: 'Table' }
+        parent.children[index] = { type: 'element', tagName: 'div', properties, children: [node] }
+      }
+    })
+  }
+}
+
+export async function render(markdown) {
+  const file = await unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkRehype)
+    .use(rehypeArticle)
+    .use(rehypeStringify)
+    .process(markdown)
+  return String(file)
+}
+```
+
+除非另外指定保留，`remark-rehype` 會捨棄寫在 Markdown 中的 HTML，對於不是你寫的文字，這是安全的預設值。如果要以 `allowDangerousHtml` 和 `rehype-raw` 保留它，請把 `rehype-sanitize` 放在它們之後、這個外掛之前：這樣類別就會加到已經安全的樹狀結構上，也不必教清理工具認得這些類別。
+
+### markdown-it \{#markdown-it\}
+
+markdown-it 渲染的是 token，每個開啟一般標籤的 token 都會經過 `renderToken`。請包裝它，把類別併入 token。行內程式碼和以圍欄標記的程式碼區塊各有自己的規則：前者渲染 token 的屬性，後者寫出 `<pre><code>`，程式碼區塊的類別就加在那裡。
+
+```js name=article.js
+import MarkdownIt from 'markdown-it'
+
+const classes = {
+  h2: 'heading heading-lg flash mt-lg',
+  h3: 'heading flash mt-sm',
+  p: 'm(0)',
+  a: 'link',
+  ul: 'bullets',
+  ol: 'bullets bullets-numbered',
+  li: 'bullets-item',
+  blockquote: 'quote',
+  hr: 'divider',
+  table: 'table',
+  tr: 'table-row',
+  th: 'table-heading',
+  td: 'table-cell'
+}
+
+const md = new MarkdownIt()
+const renderToken = md.renderer.renderToken.bind(md.renderer)
+const { code_inline: inline, fence } = md.renderer.rules
+
+md.renderer.renderToken = function (tokens, idx, options) {
+  const token = tokens[idx]
+  // -1 is a closing tag, which takes no attributes.
+  if (token.nesting !== -1 && classes[token.tag]) token.attrJoin('class', classes[token.tag])
+  return renderToken(tokens, idx, options)
+}
+
+md.renderer.rules.code_inline = function (tokens, idx, options, env, self) {
+  tokens[idx].attrJoin('class', 'code')
+  return inline(tokens, idx, options, env, self)
+}
+
+md.renderer.rules.fence = function (tokens, idx, options, env, self) {
+  return fence(tokens, idx, options, env, self).replace('<pre>', '<pre class="code-block" tabindex="0">')
+}
+
+export const render = markdown => md.render(markdown)
+```
+
+以縮排表示的程式碼區塊也有自己的規則 `code_block`；如果你的作者會使用它，請像包裝 `fence` 一樣包裝它。除非開啟 `html` 選項，markdown-it 會跳脫輸入中的 HTML。請在接收 HTML 的頁面中，把表格包進它的捲動區域，如下一個範例所示。
+
+### 儲存的 HTML \{#stored-html\}
+
+來自富文字欄位或內容管理系統的 HTML 是別人的標記：請先清理（sanitize），再為留下來的內容加上類別。瀏覽器的 Sanitizer API 一次呼叫就能完成第一步。`Document.parseHTML()` 會傳回一份惰性且已經清理過的文件，因此其中的任何東西都沒有執行過，接著走訪它一遍，就能在任何內容進入頁面之前加上類別。
+
+```js name=article.js
+const classes = {
+  h2: 'heading heading-lg flash mt-lg', h3: 'heading flash mt-sm', p: 'm(0)', a: 'link',
+  ul: 'bullets', ol: 'bullets bullets-numbered', li: 'bullets-item', blockquote: 'quote',
+  pre: 'code-block', hr: 'divider', kbd: 'kbd', mark: 'mark',
+  figure: 'figure', img: 'figure-media', figcaption: 'figure-caption',
+  table: 'table', tr: 'table-row', th: 'table-heading', td: 'table-cell'
+}
+// What an article may hold, and nothing else. No class, no style, no id: the stored markup chooses none of them.
+const sanitizer = {
+  elements: ['html', 'head', 'body', 'code', 'em', 'strong', 'thead', 'tbody', ...Object.keys(classes)],
+  attributes: ['href', 'src', 'alt', 'width', 'height']
+}
+
+export function renderArticle(article, html) {
+  // An inert document, already sanitized: nothing in it has run, and nothing in it can.
+  const body = Document.parseHTML(html, { sanitizer }).body
+  for (const element of body.querySelectorAll('*')) {
+    const tag = element.localName
+    // Inline code is a chip; the code of a block stays plain inside its well.
+    const name = tag === 'code' && element.parentElement.localName !== 'pre' ? 'code' : classes[tag]
+    if (name) element.className = name
+    if (tag === 'pre') element.tabIndex = 0
+  }
+  for (const table of body.querySelectorAll('table')) {
+    const area = document.createElement('div')
+    area.className = 'scroll-area scroll-area-inline'
+    area.tabIndex = 0
+    area.setAttribute('role', 'region')
+    area.setAttribute('aria-label', 'Table')
+    table.replaceWith(area)
+    area.append(table)
+  }
+  // Move the nodes. Writing them out as a string and parsing it again would undo the sanitizer's work.
+  article.replaceChildren(...body.childNodes)
+}
+```
+
+- **元素清單就是政策。** 沒有列出的元素會連同其中的一切被移除；在 `replaceWithChildrenElements` 中列出包裝元素，就能拿掉標籤並保留其內容。任何清單都無法放行腳本或事件處理常式：無論設定怎麼寫，瀏覽器都會移除它們。
+- **類別一律重新指定，絕不保留。** `class` 不在屬性清單中，因此儲存的標記送達時不帶任何類別，無法把連結打扮成按鈕，也無法引入 utility。它也不保留 `style` 或 `id`。
+- **節點是搬移的，而不是重新寫出。** 用清理後文件本身的 HTML 設定 `innerHTML`，會再解析一次，而第二次解析正是清理工具被突破的地方。
+- **在儲存 HTML 的地方也要清理。** 瀏覽器端的清理保護的是這個頁面。同樣的內容出現在電子郵件、動態消息或在伺服器上渲染的頁面中時，那裡也需要以同一份清單進行清理。
+
+Chrome 和 Edge 146 以及 Firefox 148 已支援 Sanitizer API，Safari 則尚未支援。在 `'parseHTML' in Document` 為 false 的地方，請改用 DOMPurify 等函式庫，給它相同的元素和屬性，清理到一個 `<template>` 中，再以同樣的迴圈走訪 `template.content`。
+
+如果內容是你自己的，而且在伺服器上渲染，就可以略過這一切，改用上方的處理流程：HTML 在送出之前就已經帶有類別了。
+
+## 自己的樣式表 \{#your-own\}
+
+有時候這些方法都行不通：內容管理系統渲染 HTML，卻不給你任何掛鉤；或是上千份已儲存的文件明天就必須顯示正確。這時就寫後代選擇器，放在你的專案中、你自己的圖層裡：
+
+```css name=app.css
+@layer components {
+  .article { display: flex; flex-direction: column; gap: var(--spacing-md); max-width: 50ch; }
+  .article p { margin: 0; }
+  .article h2 { margin-block-start: var(--spacing-lg); font-size: 1.5rem; line-height: 1.3; color: var(--color-text-strong); }
+  .article a { color: var(--color-text-strong); text-decoration: underline; }
+}
+```
+
+`@layer components` 中的規則位於元件庫的 `components.ui` 之外，因此不必強制提高優先順序就能勝出，而 utility 仍然會勝過它。保持它與元件庫同步是你的責任：token 或元件改變時，這些規則不會跟著改變。元件庫不會提供這份樣式表，原因除了[上方](#rhythm)所列的之外，還有一個：它會是對既有元件的第二份、而且較弱的描述。以 `.article h2` 設定樣式的標題並不是 `heading`；它只是今天看起來像而已。請讓選擇器只針對內容實際包含的元素，並在可以的時候，改成在渲染時加上類別。
+
+## 無障礙 \{#accessibility\}
+
+- 大綱由元素決定：一個 `<h1>`，接著依序是 `<h2>` 和 `<h3>`。尺寸類別絕不會改變層級。
+- 圖片的 `alt` 說明它呈現什麼，圖說則說明它為什麼在這裡；只用來裝飾的圖片使用 `alt=""`。
+- 程式碼區塊和可以橫向捲動的區域都加上 `tabindex="0"`，區域另外加上 `role` 和名稱。來自 Markdown 的表格沒有可以借用名稱的標題說明：文章有好幾個表格時，請以各自所在章節的標題為它們命名。
+- 連結的文字不需要周圍的句子，就能說明它連往哪裡。「The numbers」是一個名稱；「here」則不是。
+- 文章的語言與頁面不同時，請以 `lang` 設定它的語言，讓螢幕閱讀器正確發音，瀏覽器也能正確斷行。

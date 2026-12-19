@@ -1,0 +1,358 @@
+---
+title: "长文内容"
+description: "用排版组件组合出一篇文章，并在渲染 Markdown、MDX 或存储的 HTML 时为它们加上类。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+
+Master UI 没有从外部为文章设置样式的类。它不会深入容器内部，去装扮在那里找到的段落、列表和表格。文章的组合方式与其他页面相同：每个元素使用它所属组件的类，容器上的几个工具类设定行宽和节奏。本指南先展示这种组合方式，再说明不带类的内容，即 Markdown、MDX 或来自数据库的 HTML，如何在渲染时加上这些类。
+
+<ComponentPreview name="article" height={2248} mediumHeight={2312} narrowHeight={2648} title="一篇文章" background="plain" bodyClass="p-lg" html={`<article class="flex flex-col gap-md (max-width:50ch) mx-auto text-md">
+  <header class="flex flex-col gap-sm">
+    <p class="eyebrow">Engineering</p>
+    <h1 class="heading heading-2xl">How cold builds got under a minute</h1>
+    <p class="lead">A cold build starts with an empty disk. Most of ours was spent fetching what the build before it had already fetched.</p>
+    <p class="m(0) text-sm fg-text-muted">Po-han Chen · <time datetime="2026-11-10">10 Nov 2026</time> · 4 minutes</p>
+  </header>
+  <p class="m(0)">Every project on Atlas builds in a fresh container. That keeps one build from leaking into the next, and it means a build that finds no cache starts from nothing. We call that a cold build, and in September the median one, across the forty projects we measure, took 90 seconds. The <a class="link" href="#article-numbers">numbers</a> are at the end; this is how we found them.</p>
+  <h2 class="heading heading-lg flash mt-lg" id="article-where">Where the time went</h2>
+  <p class="m(0)">We traced every cold build of those forty projects for two weeks. After the six seconds a container takes to start, three steps made up the wait:</p>
+  <ul class="bullets">
+    <li class="bullets-item">Installing dependencies took 50 seconds, nearly all of it on the network.</li>
+    <li class="bullets-item">Compiling took 26 seconds.</li>
+    <li class="bullets-item">Uploading the output took 8 seconds.</li>
+  </ul>
+  <p class="m(0)">The compiler was not the problem. The install step downloaded the same packages build after build, because the cache was restored only after the install had begun.</p>
+  <figure class="figure">
+    <img class="figure-media" src="/demo/scenes/interior-desk-window-16x9.webp" alt="A wooden desk by a window, with a computer, a keyboard and a lamp on it" width="2000" height="1125">
+    <figcaption class="figure-caption">The desk the traces were read at: forty projects, one afternoon of sun.</figcaption>
+  </figure>
+  <h2 class="heading heading-lg flash mt-lg" id="article-changed">What changed</h2>
+  <p class="m(0)">The cache is now restored before the install step, and its key is the hash of the lockfile: a changed dependency misses the cache, and nothing else does. The compiler keeps its own cache in <code class="code">.atlas/cache</code>, restored the same way. Both are on for every project. To change what is kept, name the paths in <code class="code">atlas.json</code>:</p>
+  <pre class="code-block" tabindex="0"><code>{
+  "build": {
+    "command": "npm run build",
+    "cache": {
+      "key": "package-lock.json",
+      "paths": ["node_modules", ".atlas/cache"]
+    }
+  }
+}</code></pre>
+  <p class="m(0)">To run one build without the cache, open the deployment and press <kbd class="kbd">Shift</kbd><kbd class="kbd">R</kbd>.</p>
+  <figure class="quote">
+    <blockquote class="quote-body">
+      <p class="quote-text">Our preview links used to arrive after the review had started. Now they are there before I have finished writing the description.</p>
+    </blockquote>
+    <figcaption class="quote-source">
+      <span><span class="quote-name">Haruto Takahashi</span>Staff engineer, Borealis</span>
+    </figcaption>
+  </figure>
+  <h2 class="heading heading-lg flash mt-lg" id="article-numbers">The numbers</h2>
+  <p class="m(0)">Median times over the two weeks before the change and the two weeks after, in seconds:</p>
+  <div class="scroll-area scroll-area-inline" tabindex="0" role="region" aria-label="Cold build times">
+    <table class="table">
+      <thead>
+        <tr class="table-row">
+          <th class="table-heading" scope="col">Step</th>
+          <th class="table-heading table-numeric" scope="col">Before</th>
+          <th class="table-heading table-numeric" scope="col">After</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Start the container</th>
+          <td class="table-cell table-numeric">6</td>
+          <td class="table-cell table-numeric">6</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Install dependencies</th>
+          <td class="table-cell table-numeric">50</td>
+          <td class="table-cell table-numeric">17</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Compile</th>
+          <td class="table-cell table-numeric">26</td>
+          <td class="table-cell table-numeric">21</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Upload the output</th>
+          <td class="table-cell table-numeric">8</td>
+          <td class="table-cell table-numeric">8</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">A cold build</th>
+          <td class="table-cell table-numeric">90</td>
+          <td class="table-cell table-numeric">52</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <hr class="divider">
+  <p class="m(0) text-sm fg-text-muted">A cold build is timed from the moment its container starts to the moment the deployment answers its first request.</p>
+</article>`} caption="带有引题、导语和署名的标题，三个章节，一个列表，一个图文块，一个代码块，一段引文，以及一个可以单独滚动的表格。其中的每个类都属于某个组件或某个工具类。" />
+
+## 文章由什么组成 \{#parts\}
+
+| 文中的内容 | 元素 | 类 | 组件 |
+| --- | --- | --- | --- |
+| 文章 | `<article>` | `flex flex-col gap-md (max-width:50ch) mx-auto text-md` | 工具类 |
+| 文章标题 | `<h1>` | `heading heading-2xl`，上方是 `eyebrow`，下方是 `lead` | [标题](/components/heading#eyebrow-and-lead) |
+| 章节、小节 | `<h2>`、`<h3>` | `heading heading-lg flash mt-lg`、`heading flash mt-sm` | [标题](/components/heading)、[跳转高亮](/components/flash) |
+| 段落 | `<p>` | `m(0)` | 工具类 |
+| 链接 | `<a>` | `link` | [链接](/components/link) |
+| 列表 | `<ul>`、`<ol>`、`<li>` | `bullets`、`bullets bullets-numbered`、`bullets-item` | [项目列表](/components/bullets) |
+| 引文 | `<blockquote>`，注明出处时使用 `<figure>` | `quote` | [引用块](/components/quote) |
+| 句子中的代码 | `<code>` | `code` | [代码](/components/code) |
+| 代码块 | 包裹普通 `<code>` 的 `<pre>` | `code-block`，带有 `tabindex="0"` | [代码](/components/code) |
+| 要运行的命令 | `<div>` | `snippet` | [命令片段](/components/snippet) |
+| 图片 | `<figure>`、`<img>`、`<figcaption>` | `figure`、`figure-media`、`figure-caption` | [图文块](/components/figure) |
+| 表格 | 放在可滚动 `<div>` 中的 `<table>` | `table` 及其各部分，放在 `scroll-area scroll-area-inline` 中 | [表格](/components/table)、[滚动区域](/components/scroll-area) |
+| 分隔线 | `<hr>` | `divider` | [分隔线](/components/divider) |
+| 按键、标记的短语 | `<kbd>`、`<mark>` | `kbd`、`mark` | [键帽](/components/kbd)、[文本高亮](/components/mark) |
+
+段落没有对应的组件，因为它不需要：它就是正文，文章已经设定好了。强调也是如此：`<em>` 和 `<strong>` 按浏览器的默认绘制方式就很合适。
+
+[文章页](/pages/article)是以此为基础搭建的完整页面：同一篇文章放在网站的导航栏下，旁边是目录，还有注释、可以复制的代码块，以及最后一段之后的内容。
+
+## 行宽 \{#measure\}
+
+每行 45 到 75 个字符读起来最舒适；超过这个长度，视线在换行回到行首时就容易迷失位置。在文章上以 `ch` 为单位设定上限，让它随文字大小而不是屏幕宽度变化：`(max-width:50ch)`，需要让这一列居中于可用空间时，再加上 `mx-auto`。
+
+一个 `ch` 是文章字体中数字 0 的宽度，而 0 比大多数字母都宽。在默认字体中，50ch 在 `text-md` 下为 33rem，大约能容纳 73 个英文字符。照搬这个数字之前，先用你自己的字体数一数一行的字数：较窄的字体需要更少的 `ch`；而中文、日文和韩文的每个字都比一个 `ch` 宽，每行 30 到 40 个字读起来就很好。
+
+文章上的 `text-md` 为其中的所有内容设定字号和 1.6 的行高，因此不需要在每个段落上重复设置。其他一切也都保持在行宽之内。图片与这一列等宽。更宽的代码块和表格在自身内部滚动，因此页面从不横向滚动；这就是表格要放在 `scroll-area` 中、`<pre>` 要带有 `tabindex="0"` 的原因，后者让键盘可以滚动它。
+
+## 垂直节奏 \{#rhythm\}
+
+文章是一个 flex 列，一个 `gap-md` 设定每两个内容块之间的距离：段落与列表之间、列表与图文块之间。标题通过 `mt-lg` 在自身上方增加空间，因此它距离所结束的章节 2.5rem，距离所开启的章节 1rem，读起来属于后面的内容。每个 `<p>` 都使用 `m(0)`：在 flex 列中外边距不会合并，浏览器默认的外边距会叠加到间距上。
+
+整个体系就是这些：容器上一个工具类，每个标题上一个，每个段落上一个。常见的替代做法是一份由后代选择器组成的样式表，如 `.prose p + p`、`.prose h2`、`.prose li > ul`。库不提供这样的样式表，原因有三：
+
+- **它分不清文章的段落和组件的段落。** 针对文章内每个 `p` 的规则，也会作用到放在文章中的卡片、对话框或评论里的 `p`，每一份这样的样式表，最后都要再加上一种把自己关掉的方法。
+- **它的优先级高于组件。** `.prose h2` 的选择器优先级高于 `.heading-sm`。如果与组件放在同一个层中，它会改变放在文章中的每张卡片的标题字号，每个组件都得再写一条规则才能夺回自己的外观。
+- **间距没有边界情况。** 外边距需要一条针对第一个子元素的规则、一条针对最后一个子元素的规则，还要为每一对应当靠得更近的元素各写一条。间距则永远只存在于两个元素之间。
+
+## 标题和锚点 \{#headings\}
+
+类决定外观，元素决定大纲。一篇文章有一个 `<h1>`，使用 `heading-2xl`，上方的 `eyebrow` 说明这是什么类型的文字，下方的 `lead` 是它的摘要。章节是使用 `heading-lg` 的 `<h2>`，小节是使用 `heading` 的 `<h3>`，从不跳过层级。如果文章渲染在一个已有 `<h1>` 的页面中，就从 `<h2>` 开始，字号保持不变。
+
+给每个章节标题一个 `id` 和 `flash` 类。这样，从目录或其他页面指向它的链接，会让标题通过 `--flash-offset` 停在顶部固定栏下方不被遮挡的位置，并在它周围短暂显示一圈高亮，让读者看到自己落在哪里。在保存文章时根据标题文字生成一次 `id`，之后即使文字改变也保留它：指向它的链接比标题文字留存得更久。文章旁边的[目录](/components/toc)就是一份指向这些 id 的链接列表，正如[文档页](/pages/docs)中那样。
+
+要让读者复制某个章节的地址，就把标题文字放进一个 [`heading-anchor`](/components/heading#anchor)，即一个指向自身 `id` 的链接：文字之后的 `#` 在指针悬停和获得键盘焦点时显示，不会被朗读，也不会被打印，正如[文章页](/pages/article)中那样。
+
+## 不带类的内容 \{#rendering\}
+
+Markdown、MDX 和富文本字段的 HTML 只认识元素，不认识类。在渲染的地方为每个元素加上它的类，使用一份从标签到类的映射表。下面四种方式共用这份映射表，它就是上面那张表：它们都不需要在样式表中写任何规则。
+
+### MDX \{#mdx\}
+
+MDX 接收一个 `components` 对象，并通过它渲染每个元素。围栏代码块以包裹着 `<code>` 的 `<pre>` 形式到达，因此由 `pre` 条目写出代码块并取得代码的文本；这样，`code` 条目就只会用于行内代码。
+
+```jsx name=article.jsx
+import Post from './cold-builds.mdx'
+
+const components = {
+  h2: props => <h2 {...props} className="heading heading-lg flash mt-lg" />,
+  h3: props => <h3 {...props} className="heading flash mt-sm" />,
+  p: props => <p {...props} className="m(0)" />,
+  a: props => <a {...props} className="link" />,
+  ul: props => <ul {...props} className="bullets" />,
+  ol: props => <ol {...props} className="bullets bullets-numbered" />,
+  li: props => <li {...props} className="bullets-item" />,
+  blockquote: props => <blockquote {...props} className="quote" />,
+  code: props => <code {...props} className="code" />,
+  pre: ({ children }) => <pre className="code-block" tabIndex={0}><code>{children.props.children}</code></pre>,
+  hr: props => <hr {...props} className="divider" />
+}
+
+export default function Article() {
+  return (
+    <article className="flex flex-col gap-md (max-width:50ch) mx-auto text-md">
+      <Post components={components} />
+    </article>
+  )
+}
+```
+
+在 MDX 中，Markdown 没有语法表达的部分也可以照原样写出：带说明文字的 `<figure>`、注明出处的引文、`snippet`、`<kbd>`。标题需要 `id`：写在源文件中，或者用 rehype 插件添加。
+
+### 通过 remark 和 rehype 处理 Markdown \{#rehype\}
+
+在 unified 管道中，经过 `remark-rehype` 之后，语法树就是 HTML，一个只有几行的插件就能在这里加上类。在这棵树中，`className` 是一个列表。表格来自 `remark-gfm`。
+
+```js name=article.js
+import rehypeStringify from 'rehype-stringify'
+import remarkGfm from 'remark-gfm'
+import remarkParse from 'remark-parse'
+import remarkRehype from 'remark-rehype'
+import { unified } from 'unified'
+import { visit } from 'unist-util-visit'
+
+const classes = {
+  h2: 'heading heading-lg flash mt-lg',
+  h3: 'heading flash mt-sm',
+  p: 'm(0)',
+  a: 'link',
+  ul: 'bullets',
+  ol: 'bullets bullets-numbered',
+  li: 'bullets-item',
+  blockquote: 'quote',
+  pre: 'code-block',
+  hr: 'divider',
+  table: 'table',
+  tr: 'table-row',
+  th: 'table-heading',
+  td: 'table-cell'
+}
+
+function rehypeArticle() {
+  return function (tree) {
+    visit(tree, 'element', function (node, index, parent) {
+      // Inline code is a chip; the code of a block stays plain inside its well.
+      const name = node.tagName === 'code' && parent.tagName !== 'pre' ? 'code' : classes[node.tagName]
+      if (name) node.properties.className = name.split(' ')
+      // A block of code and a table can be wider than the column: each scrolls by itself, within reach of the keyboard.
+      if (node.tagName === 'pre') node.properties.tabIndex = 0
+      if (node.tagName === 'table') {
+        const properties = { className: ['scroll-area', 'scroll-area-inline'], tabIndex: 0, role: 'region', ariaLabel: 'Table' }
+        parent.children[index] = { type: 'element', tagName: 'div', properties, children: [node] }
+      }
+    })
+  }
+}
+
+export async function render(markdown) {
+  const file = await unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkRehype)
+    .use(rehypeArticle)
+    .use(rehypeStringify)
+    .process(markdown)
+  return String(file)
+}
+```
+
+`remark-rehype` 会丢弃写在 Markdown 中的 HTML，除非明确要求保留，对于不是你写的文本，这是安全的默认行为。如果要通过 `allowDangerousHtml` 和 `rehype-raw` 保留 HTML，就把 `rehype-sanitize` 放在它们之后、这个插件之前：这样，类就是加在一棵已经安全的树上，也不必让净化器去认识这些类。
+
+### markdown-it \{#markdown-it\}
+
+markdown-it 渲染的是词法单元，每个开启普通标签的词法单元都会经过 `renderToken`。把它包装一层，把类合并到词法单元上。行内代码和围栏代码块有各自的规则：前者会渲染词法单元的属性，后者写出 `<pre><code>`，代码块的类就加在那里。
+
+```js name=article.js
+import MarkdownIt from 'markdown-it'
+
+const classes = {
+  h2: 'heading heading-lg flash mt-lg',
+  h3: 'heading flash mt-sm',
+  p: 'm(0)',
+  a: 'link',
+  ul: 'bullets',
+  ol: 'bullets bullets-numbered',
+  li: 'bullets-item',
+  blockquote: 'quote',
+  hr: 'divider',
+  table: 'table',
+  tr: 'table-row',
+  th: 'table-heading',
+  td: 'table-cell'
+}
+
+const md = new MarkdownIt()
+const renderToken = md.renderer.renderToken.bind(md.renderer)
+const { code_inline: inline, fence } = md.renderer.rules
+
+md.renderer.renderToken = function (tokens, idx, options) {
+  const token = tokens[idx]
+  // -1 is a closing tag, which takes no attributes.
+  if (token.nesting !== -1 && classes[token.tag]) token.attrJoin('class', classes[token.tag])
+  return renderToken(tokens, idx, options)
+}
+
+md.renderer.rules.code_inline = function (tokens, idx, options, env, self) {
+  tokens[idx].attrJoin('class', 'code')
+  return inline(tokens, idx, options, env, self)
+}
+
+md.renderer.rules.fence = function (tokens, idx, options, env, self) {
+  return fence(tokens, idx, options, env, self).replace('<pre>', '<pre class="code-block" tabindex="0">')
+}
+
+export const render = markdown => md.render(markdown)
+```
+
+缩进式代码块也有自己的规则 `code_block`；如果你的作者会用到它，就像包装 `fence` 那样包装它。除非开启 `html` 选项，否则 markdown-it 会转义输入中的 HTML。在接收 HTML 的页面中把表格包进它的滚动区域，下一个示例就是这样做的。
+
+### 存储的 HTML \{#stored-html\}
+
+来自富文本字段或内容管理系统的 HTML 是别人写的标记：先净化，再为剩下的内容加上类。浏览器的 Sanitizer API 一次调用就能完成第一步。`Document.parseHTML()` 返回一个惰性的、已经净化过的文档，因此其中的任何内容都没有运行过，遍历一遍就能在它进入页面之前加上类。
+
+```js name=article.js
+const classes = {
+  h2: 'heading heading-lg flash mt-lg', h3: 'heading flash mt-sm', p: 'm(0)', a: 'link',
+  ul: 'bullets', ol: 'bullets bullets-numbered', li: 'bullets-item', blockquote: 'quote',
+  pre: 'code-block', hr: 'divider', kbd: 'kbd', mark: 'mark',
+  figure: 'figure', img: 'figure-media', figcaption: 'figure-caption',
+  table: 'table', tr: 'table-row', th: 'table-heading', td: 'table-cell'
+}
+// What an article may hold, and nothing else. No class, no style, no id: the stored markup chooses none of them.
+const sanitizer = {
+  elements: ['html', 'head', 'body', 'code', 'em', 'strong', 'thead', 'tbody', ...Object.keys(classes)],
+  attributes: ['href', 'src', 'alt', 'width', 'height']
+}
+
+export function renderArticle(article, html) {
+  // An inert document, already sanitized: nothing in it has run, and nothing in it can.
+  const body = Document.parseHTML(html, { sanitizer }).body
+  for (const element of body.querySelectorAll('*')) {
+    const tag = element.localName
+    // Inline code is a chip; the code of a block stays plain inside its well.
+    const name = tag === 'code' && element.parentElement.localName !== 'pre' ? 'code' : classes[tag]
+    if (name) element.className = name
+    if (tag === 'pre') element.tabIndex = 0
+  }
+  for (const table of body.querySelectorAll('table')) {
+    const area = document.createElement('div')
+    area.className = 'scroll-area scroll-area-inline'
+    area.tabIndex = 0
+    area.setAttribute('role', 'region')
+    area.setAttribute('aria-label', 'Table')
+    table.replaceWith(area)
+    area.append(table)
+  }
+  // Move the nodes. Writing them out as a string and parsing it again would undo the sanitizer's work.
+  article.replaceChildren(...body.childNodes)
+}
+```
+
+- **元素列表就是策略。** 没有列出的元素会连同其中的一切被移除；在 `replaceWithChildrenElements` 中列出某个包裹元素，就会去掉这个标签而保留其内容。任何列表都不能放行脚本或事件处理程序：无论配置怎么写，浏览器都会移除它们。
+- **类是赋予的，从不保留。** `class` 不在属性列表中，因此存储的标记到达时不带任何类，也就无法把链接装扮成按钮，或引入某个工具类。它也不会保留 `style` 或 `id`。
+- **节点是移动过去的，而不是重新写出来的。** 用净化后文档自身的 HTML 去设置 `innerHTML`，会再解析一次，而第二次解析正是净化器被绕过的地方。
+- **在存储 HTML 的地方也要净化。** 浏览器的这一步保护的是本页面。同样的内容出现在邮件、订阅源或服务器渲染的页面中时，那里也需要一个净化器，使用同一份列表。
+
+Chrome 和 Edge 146 以及 Firefox 148 支持 Sanitizer API，Safari 不支持。在 `'parseHTML' in Document` 为 false 的地方，使用 DOMPurify 等库，传入同样的元素和属性，净化到一个 `<template>` 中，再用同样的循环遍历 `template.content`。
+
+如果内容是你自己的，并且在服务器上渲染，就跳过这一切，使用上面的管道：类在 HTML 发送之前就已经写进去了。
+
+## 你自己的样式表 \{#your-own\}
+
+有时这些方法都行不通：内容管理系统负责渲染 HTML，不提供任何钩子；或者一千份已存储的文档明天就得显示正确。这时就写后代选择器，写在你的项目中，放在你自己的层里：
+
+```css name=app.css
+@layer components {
+  .article { display: flex; flex-direction: column; gap: var(--spacing-md); max-width: 50ch; }
+  .article p { margin: 0; }
+  .article h2 { margin-block-start: var(--spacing-lg); font-size: 1.5rem; line-height: 1.3; color: var(--color-text-strong); }
+  .article a { color: var(--color-text-strong); text-decoration: underline; }
+}
+```
+
+`@layer components` 中的规则位于库的 `components.ui` 之外，因此无需强制就能胜出，而工具类仍然能胜过它。保持同步是你的事：令牌或组件发生变化时，这些规则不会跟着变。库不会提供这份样式表，原因见[上文](#rhythm)，此外还有一个：它会成为对现有组件的第二份、也更弱的描述。由 `.article h2` 设置样式的标题并不是一个 `heading`；它只是今天看起来像而已。让选择器只针对内容中真正会出现的元素，并在条件允许时改为在渲染时加上类。
+
+## 无障碍 \{#accessibility\}
+
+- 大纲由元素决定：一个 `<h1>`，然后依次是 `<h2>` 和 `<h3>`。字号类从不改变层级。
+- 图片的 `alt` 说明它显示了什么，说明文字则说明它为什么在这里；只起装饰作用的图片使用 `alt=""`。
+- 代码块和横向滚动的区域使用 `tabindex="0"`，区域还要有 `role` 和名称。来自 Markdown 的表格没有可以借用名称的标题说明：如果文章中有多个表格，就以各自所在章节的标题为它们命名。
+- 链接的文字即使离开周围的句子，也能说明它通往哪里。“各项数字”是一个名称；“这里”则不是。
+- 文章的语言与页面不同时，用 `lang` 设定文章的语言，这样屏幕阅读器才能正确发音，浏览器也能正确断行。

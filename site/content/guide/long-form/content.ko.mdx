@@ -1,0 +1,358 @@
+---
+title: "장문 콘텐츠"
+description: "타이포그래피 컴포넌트로 아티클을 구성하고, Markdown, MDX, 저장된 HTML에는 렌더링할 때 클래스를 부여합니다."
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+
+Master UI에는 아티클을 바깥에서 꾸미는 클래스가 없습니다. 컨테이너 안으로 파고들어 그 안에서 찾은 문단, 목록, 표를 꾸미는 것은 하나도 없습니다. 아티클도 다른 모든 페이지와 같은 방식으로 구성합니다. 각 요소는 해당하는 컴포넌트의 클래스를 받고, 컨테이너에 지정한 몇 가지 유틸리티가 줄 길이와 리듬을 정합니다. 이 가이드는 그 구성을 보여 준 뒤, Markdown, MDX, 데이터베이스의 HTML처럼 클래스 없이 들어오는 콘텐츠에 렌더링할 때 클래스를 부여하는 방법을 설명합니다.
+
+<ComponentPreview name="article" height={2248} mediumHeight={2312} narrowHeight={2648} title="아티클" background="plain" bodyClass="p-lg" html={`<article class="flex flex-col gap-md (max-width:50ch) mx-auto text-md">
+  <header class="flex flex-col gap-sm">
+    <p class="eyebrow">Engineering</p>
+    <h1 class="heading heading-2xl">How cold builds got under a minute</h1>
+    <p class="lead">A cold build starts with an empty disk. Most of ours was spent fetching what the build before it had already fetched.</p>
+    <p class="m(0) text-sm fg-text-muted">Po-han Chen · <time datetime="2026-11-10">10 Nov 2026</time> · 4 minutes</p>
+  </header>
+  <p class="m(0)">Every project on Atlas builds in a fresh container. That keeps one build from leaking into the next, and it means a build that finds no cache starts from nothing. We call that a cold build, and in September the median one, across the forty projects we measure, took 90 seconds. The <a class="link" href="#article-numbers">numbers</a> are at the end; this is how we found them.</p>
+  <h2 class="heading heading-lg flash mt-lg" id="article-where">Where the time went</h2>
+  <p class="m(0)">We traced every cold build of those forty projects for two weeks. After the six seconds a container takes to start, three steps made up the wait:</p>
+  <ul class="bullets">
+    <li class="bullets-item">Installing dependencies took 50 seconds, nearly all of it on the network.</li>
+    <li class="bullets-item">Compiling took 26 seconds.</li>
+    <li class="bullets-item">Uploading the output took 8 seconds.</li>
+  </ul>
+  <p class="m(0)">The compiler was not the problem. The install step downloaded the same packages build after build, because the cache was restored only after the install had begun.</p>
+  <figure class="figure">
+    <img class="figure-media" src="/demo/scenes/interior-desk-window-16x9.webp" alt="A wooden desk by a window, with a computer, a keyboard and a lamp on it" width="2000" height="1125">
+    <figcaption class="figure-caption">The desk the traces were read at: forty projects, one afternoon of sun.</figcaption>
+  </figure>
+  <h2 class="heading heading-lg flash mt-lg" id="article-changed">What changed</h2>
+  <p class="m(0)">The cache is now restored before the install step, and its key is the hash of the lockfile: a changed dependency misses the cache, and nothing else does. The compiler keeps its own cache in <code class="code">.atlas/cache</code>, restored the same way. Both are on for every project. To change what is kept, name the paths in <code class="code">atlas.json</code>:</p>
+  <pre class="code-block" tabindex="0"><code>{
+  "build": {
+    "command": "npm run build",
+    "cache": {
+      "key": "package-lock.json",
+      "paths": ["node_modules", ".atlas/cache"]
+    }
+  }
+}</code></pre>
+  <p class="m(0)">To run one build without the cache, open the deployment and press <kbd class="kbd">Shift</kbd><kbd class="kbd">R</kbd>.</p>
+  <figure class="quote">
+    <blockquote class="quote-body">
+      <p class="quote-text">Our preview links used to arrive after the review had started. Now they are there before I have finished writing the description.</p>
+    </blockquote>
+    <figcaption class="quote-source">
+      <span><span class="quote-name">Haruto Takahashi</span>Staff engineer, Borealis</span>
+    </figcaption>
+  </figure>
+  <h2 class="heading heading-lg flash mt-lg" id="article-numbers">The numbers</h2>
+  <p class="m(0)">Median times over the two weeks before the change and the two weeks after, in seconds:</p>
+  <div class="scroll-area scroll-area-inline" tabindex="0" role="region" aria-label="Cold build times">
+    <table class="table">
+      <thead>
+        <tr class="table-row">
+          <th class="table-heading" scope="col">Step</th>
+          <th class="table-heading table-numeric" scope="col">Before</th>
+          <th class="table-heading table-numeric" scope="col">After</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Start the container</th>
+          <td class="table-cell table-numeric">6</td>
+          <td class="table-cell table-numeric">6</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Install dependencies</th>
+          <td class="table-cell table-numeric">50</td>
+          <td class="table-cell table-numeric">17</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Compile</th>
+          <td class="table-cell table-numeric">26</td>
+          <td class="table-cell table-numeric">21</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Upload the output</th>
+          <td class="table-cell table-numeric">8</td>
+          <td class="table-cell table-numeric">8</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">A cold build</th>
+          <td class="table-cell table-numeric">90</td>
+          <td class="table-cell table-numeric">52</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <hr class="divider">
+  <p class="m(0) text-sm fg-text-muted">A cold build is timed from the moment its container starts to the moment the deployment answers its first request.</p>
+</article>`} caption="제목 위 안내 문구와 소개 문단, 작성자 줄을 갖춘 제목, 세 개의 섹션, 목록, 그림, 코드 블록, 인용문, 그리고 자체적으로 스크롤되는 표입니다. 여기에 쓴 모든 클래스는 컴포넌트나 유틸리티의 클래스입니다." />
+
+## 아티클의 구성 \{#parts\}
+
+| 텍스트 속 요소 | 요소 | 클래스 | 컴포넌트 |
+| --- | --- | --- | --- |
+| 아티클 | `<article>` | `flex flex-col gap-md (max-width:50ch) mx-auto text-md` | 유틸리티 |
+| 아티클 제목 | `<h1>` | `heading heading-2xl`, 위에 `eyebrow`, 아래에 `lead` | [제목](/components/heading#eyebrow-and-lead) |
+| 섹션, 하위 섹션 | `<h2>`, `<h3>` | `heading heading-lg flash mt-lg`, `heading flash mt-sm` | [제목](/components/heading), [플래시](/components/flash) |
+| 문단 | `<p>` | `m(0)` | 유틸리티 |
+| 링크 | `<a>` | `link` | [링크](/components/link) |
+| 목록 | `<ul>`, `<ol>`, `<li>` | `bullets`, `bullets bullets-numbered`, `bullets-item` | [글머리 목록](/components/bullets) |
+| 인용문 | `<blockquote>`, 출처를 밝힌다면 `<figure>` | `quote` | [인용문](/components/quote) |
+| 문장 속 코드 | `<code>` | `code` | [코드](/components/code) |
+| 코드 블록 | 일반 `<code>`를 감싼 `<pre>` | `code-block`, `tabindex="0"`과 함께 | [코드](/components/code) |
+| 실행할 명령 | `<div>` | `snippet` | [스니펫](/components/snippet) |
+| 그림 | `<figure>`, `<img>`, `<figcaption>` | `figure`, `figure-media`, `figure-caption` | [그림](/components/figure) |
+| 표 | 스크롤되는 `<div>` 안의 `<table>` | `table`과 그 하위 클래스, `scroll-area scroll-area-inline` 안에 | [표](/components/table), [스크롤 영역](/components/scroll-area) |
+| 구분선 | `<hr>` | `divider` | [구분선](/components/divider) |
+| 키, 강조한 구절 | `<kbd>`, `<mark>` | `kbd`, `mark` | [키캡](/components/kbd), [강조 표시](/components/mark) |
+
+문단에는 컴포넌트가 없습니다. 필요하지 않기 때문입니다. 문단은 아티클이 이미 설정한 본문 텍스트입니다. 강조도 마찬가지입니다. `<em>`과 `<strong>`은 브라우저가 그리는 그대로가 알맞습니다.
+
+[아티클](/pages/article) 페이지는 이 구성을 바탕으로 만든 페이지 전체입니다. 사이트의 상단 바 아래에 같은 아티클이 놓이고, 그 옆에 목차가 있으며, 주석, 복사할 수 있는 코드 블록, 그리고 마지막 문단 뒤에 이어지는 내용이 있습니다.
+
+## 줄 길이 \{#measure\}
+
+한 줄이 45자에서 75자 사이면 읽기 편합니다. 그보다 길면 줄의 시작으로 돌아가는 동안 눈이 위치를 놓칩니다. 아티클의 최대 너비를 `ch` 단위로 지정하세요. 그러면 화면 너비가 아니라 텍스트 크기를 따릅니다. `(max-width:50ch)`를 지정하고, 열을 공간의 가운데에 두려면 `mx-auto`를 함께 씁니다.
+
+`ch` 하나는 아티클 글꼴에서 숫자 0의 너비이며, 0은 대부분의 글자보다 넓습니다. 기본 글꼴의 `text-md`에서 50ch는 33rem이고, 영문 약 73자가 들어갑니다. 숫자를 그대로 복사하기 전에 사용하는 글꼴에서 한 줄의 글자 수를 세어 보세요. 더 좁은 글꼴은 `ch`가 더 적어야 하며, 글자 하나하나가 `ch`보다 넓은 중국어, 일본어, 한국어 텍스트는 한 줄에 30~40자일 때 읽기 좋습니다.
+
+아티클의 `text-md`가 안쪽의 모든 것에 크기와 1.6의 줄 높이를 설정하므로, 문단마다 이를 다시 지정할 필요가 없습니다. 나머지도 모두 줄 길이 안에 머뭅니다. 그림의 너비는 열과 같습니다. 열보다 넓은 코드 블록과 표는 자체적으로 스크롤되므로, 페이지는 결코 가로로 스크롤되지 않습니다. 그래서 표는 `scroll-area` 안에 있고, `<pre>`에는 키보드로 스크롤할 수 있도록 `tabindex="0"`이 있습니다.
+
+## 세로 리듬 \{#rhythm\}
+
+아티클은 flex 열이며, `gap-md` 하나가 문단과 목록, 목록과 그림처럼 모든 두 블록 사이의 거리를 정합니다. 제목은 `mt-lg`로 자신의 위에 공간을 더하므로, 끝나는 섹션과는 2.5rem, 시작하는 섹션과는 1rem 떨어져 뒤따르는 내용에 속한 것으로 읽힙니다. 각 `<p>`에는 `m(0)`을 지정합니다. flex 열에서는 마진이 상쇄되지 않으므로, 브라우저 기본 마진이 간격에 더해지기 때문입니다.
+
+이것이 체계의 전부입니다. 컨테이너에 유틸리티 하나, 각 제목에 하나, 각 문단에 하나입니다. 흔한 대안은 `.prose p + p`, `.prose h2`, `.prose li > ul` 같은 자손 선택자로 된 스타일시트입니다. 라이브러리가 이를 제공하지 않는 이유는 세 가지입니다.
+
+- **아티클의 문단과 컴포넌트의 문단을 구별할 수 없습니다.** 아티클 안의 모든 `p`에 적용되는 규칙은 아티클 안에 둔 카드, 대화 상자, 댓글의 `p`에도 적용되며, 그런 스타일시트는 모두 결국 자신을 다시 끄는 방법을 추가하게 됩니다.
+- **컴포넌트보다 우선합니다.** `.prose h2`는 `.heading-sm`보다 명시도가 높습니다. 컴포넌트와 같은 레이어에 있다면 아티클 안에 둔 모든 카드의 제목 크기를 바꾸게 되며, 각 컴포넌트는 자신의 모양을 되찾기 위한 규칙이 필요해집니다.
+- **간격에는 예외 상황이 없습니다.** 마진에는 첫 번째 자식을 위한 규칙, 마지막 자식을 위한 규칙, 더 가까이 붙어야 하는 쌍마다 규칙이 필요합니다. 간격은 언제나 두 요소 사이에만 있습니다.
+
+## 제목과 앵커 \{#headings\}
+
+클래스는 모양이고, 요소는 문서 개요입니다. 아티클에는 `heading-2xl` 크기의 `<h1>`이 하나 있으며, 위의 `eyebrow`에 어떤 종류의 글인지, 아래의 `lead`에 요약을 담습니다. 섹션은 `heading-lg` 크기의 `<h2>`, 하위 섹션은 `heading` 크기의 `<h3>`이며, 수준을 건너뛰는 일은 없습니다. 이미 `<h1>`이 있는 페이지 안에서 아티클을 렌더링한다면 `<h2>`부터 시작하고 크기는 유지하세요.
+
+각 섹션 제목에 `id`와 `flash` 클래스를 지정하세요. 그러면 목차나 다른 페이지에서 그 제목으로 가는 링크를 따라왔을 때, 제목이 위쪽에 고정된 바에 가려지지 않도록 `--flash-offset`만큼 떨어진 위치에 멈추고, 사용자가 도착한 곳을 알 수 있도록 잠시 링을 그립니다. `id`는 아티클을 저장할 때 제목의 문구에서 한 번 만들고, 문구가 바뀌어도 유지하세요. 그 id로 가는 링크는 제목보다 오래 남습니다. 아티클 옆의 [목차](/components/toc)는 [문서 페이지](/pages/docs)처럼 그 id로 가는 링크의 목록입니다.
+
+사용자가 섹션의 주소를 복사할 수 있게 하려면, [아티클](/pages/article)처럼 제목의 문구를 자기 `id`로 가는 링크인 [`heading-anchor`](/components/heading#anchor)에 넣으세요. 문구 뒤의 `#`는 포인터를 올렸을 때와 키보드 포커스가 있을 때 보이며, 스크린 리더가 읽지 않고 인쇄되지도 않습니다.
+
+## 클래스 없이 들어오는 콘텐츠 \{#rendering\}
+
+Markdown, MDX, 리치 텍스트 필드의 HTML은 요소는 알지만 클래스는 모릅니다. 태그에서 클래스로 가는 대응표 하나로, 렌더링하는 곳에서 각 요소에 클래스를 부여하세요. 아래의 네 가지 방법은 같은 대응표를 공유하며, 그 대응표가 위의 표입니다. 어느 방법도 스타일시트에 규칙을 둘 필요가 없습니다.
+
+### MDX \{#mdx\}
+
+MDX는 `components` 객체를 받아 각 요소를 이 객체를 통해 렌더링합니다. 펜스 코드 블록은 `<code>`를 감싼 `<pre>`로 들어오므로, `pre` 항목이 블록을 작성하고 코드의 텍스트를 가져갑니다. 따라서 `code` 항목은 언제나 인라인 코드만 다룹니다.
+
+```jsx name=article.jsx
+import Post from './cold-builds.mdx'
+
+const components = {
+  h2: props => <h2 {...props} className="heading heading-lg flash mt-lg" />,
+  h3: props => <h3 {...props} className="heading flash mt-sm" />,
+  p: props => <p {...props} className="m(0)" />,
+  a: props => <a {...props} className="link" />,
+  ul: props => <ul {...props} className="bullets" />,
+  ol: props => <ol {...props} className="bullets bullets-numbered" />,
+  li: props => <li {...props} className="bullets-item" />,
+  blockquote: props => <blockquote {...props} className="quote" />,
+  code: props => <code {...props} className="code" />,
+  pre: ({ children }) => <pre className="code-block" tabIndex={0}><code>{children.props.children}</code></pre>,
+  hr: props => <hr {...props} className="divider" />
+}
+
+export default function Article() {
+  return (
+    <article className="flex flex-col gap-md (max-width:50ch) mx-auto text-md">
+      <Post components={components} />
+    </article>
+  )
+}
+```
+
+MDX는 Markdown에 문법이 없는 부분을 있는 그대로 작성하는 곳이기도 합니다. 캡션이 있는 `<figure>`, 출처가 있는 인용문, `snippet`, `<kbd>`입니다. 제목에는 `id`가 필요합니다. 소스에 직접 쓰거나 rehype 플러그인으로 추가하세요.
+
+### remark와 rehype를 거치는 Markdown \{#rehype\}
+
+unified 파이프라인에서는 `remark-rehype` 이후 트리가 HTML이 되며, 몇 줄짜리 플러그인이 그곳에서 클래스를 추가합니다. 이 트리에서 `className`은 목록입니다. 표는 `remark-gfm`이 만듭니다.
+
+```js name=article.js
+import rehypeStringify from 'rehype-stringify'
+import remarkGfm from 'remark-gfm'
+import remarkParse from 'remark-parse'
+import remarkRehype from 'remark-rehype'
+import { unified } from 'unified'
+import { visit } from 'unist-util-visit'
+
+const classes = {
+  h2: 'heading heading-lg flash mt-lg',
+  h3: 'heading flash mt-sm',
+  p: 'm(0)',
+  a: 'link',
+  ul: 'bullets',
+  ol: 'bullets bullets-numbered',
+  li: 'bullets-item',
+  blockquote: 'quote',
+  pre: 'code-block',
+  hr: 'divider',
+  table: 'table',
+  tr: 'table-row',
+  th: 'table-heading',
+  td: 'table-cell'
+}
+
+function rehypeArticle() {
+  return function (tree) {
+    visit(tree, 'element', function (node, index, parent) {
+      // Inline code is a chip; the code of a block stays plain inside its well.
+      const name = node.tagName === 'code' && parent.tagName !== 'pre' ? 'code' : classes[node.tagName]
+      if (name) node.properties.className = name.split(' ')
+      // A block of code and a table can be wider than the column: each scrolls by itself, within reach of the keyboard.
+      if (node.tagName === 'pre') node.properties.tabIndex = 0
+      if (node.tagName === 'table') {
+        const properties = { className: ['scroll-area', 'scroll-area-inline'], tabIndex: 0, role: 'region', ariaLabel: 'Table' }
+        parent.children[index] = { type: 'element', tagName: 'div', properties, children: [node] }
+      }
+    })
+  }
+}
+
+export async function render(markdown) {
+  const file = await unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkRehype)
+    .use(rehypeArticle)
+    .use(rehypeStringify)
+    .process(markdown)
+  return String(file)
+}
+```
+
+`remark-rehype`는 따로 지시하지 않으면 Markdown 안에 작성된 HTML을 버립니다. 직접 쓰지 않은 텍스트에는 이것이 안전한 기본값입니다. `allowDangerousHtml`과 `rehype-raw`로 HTML을 유지한다면, 그 뒤이자 이 플러그인 앞에 `rehype-sanitize`를 두세요. 그러면 이미 안전해진 트리에 클래스가 추가되므로, 새니타이저에게 클래스를 따로 알려 줄 필요가 없습니다.
+
+### markdown-it \{#markdown-it\}
+
+markdown-it은 토큰을 렌더링하며, 일반 태그를 여는 모든 토큰은 `renderToken`을 거칩니다. 이 함수를 감싸 토큰에 클래스를 붙이세요. 인라인 코드와 펜스 코드 블록에는 자체 규칙이 있습니다. 인라인 코드 규칙은 토큰의 속성을 렌더링하고, 펜스 규칙은 `<pre><code>`를 작성하므로 블록의 클래스는 여기에 넣습니다.
+
+```js name=article.js
+import MarkdownIt from 'markdown-it'
+
+const classes = {
+  h2: 'heading heading-lg flash mt-lg',
+  h3: 'heading flash mt-sm',
+  p: 'm(0)',
+  a: 'link',
+  ul: 'bullets',
+  ol: 'bullets bullets-numbered',
+  li: 'bullets-item',
+  blockquote: 'quote',
+  hr: 'divider',
+  table: 'table',
+  tr: 'table-row',
+  th: 'table-heading',
+  td: 'table-cell'
+}
+
+const md = new MarkdownIt()
+const renderToken = md.renderer.renderToken.bind(md.renderer)
+const { code_inline: inline, fence } = md.renderer.rules
+
+md.renderer.renderToken = function (tokens, idx, options) {
+  const token = tokens[idx]
+  // -1 is a closing tag, which takes no attributes.
+  if (token.nesting !== -1 && classes[token.tag]) token.attrJoin('class', classes[token.tag])
+  return renderToken(tokens, idx, options)
+}
+
+md.renderer.rules.code_inline = function (tokens, idx, options, env, self) {
+  tokens[idx].attrJoin('class', 'code')
+  return inline(tokens, idx, options, env, self)
+}
+
+md.renderer.rules.fence = function (tokens, idx, options, env, self) {
+  return fence(tokens, idx, options, env, self).replace('<pre>', '<pre class="code-block" tabindex="0">')
+}
+
+export const render = markdown => md.render(markdown)
+```
+
+들여쓰기로 만든 코드 블록에도 자체 규칙인 `code_block`이 있습니다. 작성자들이 이 방식을 쓴다면 `fence`를 감싸듯 감싸세요. markdown-it은 `html` 옵션이 켜져 있지 않으면 입력의 HTML을 이스케이프합니다. 표를 스크롤 영역으로 감싸는 일은 다음 예제처럼 HTML을 받는 페이지에서 하세요.
+
+### 저장된 HTML \{#stored-html\}
+
+리치 텍스트 필드나 콘텐츠 시스템의 HTML은 다른 사람의 마크업입니다. 먼저 정제(sanitize)한 뒤, 남은 것에 클래스를 추가하세요. 브라우저의 Sanitizer API는 첫 번째 단계를 호출 한 번으로 처리합니다. `Document.parseHTML()`은 비활성 상태이면서 이미 정제된 문서를 반환하므로 그 안의 어떤 것도 실행되지 않으며, 이 문서를 순회하면 내용이 페이지에 들어가기 전에 클래스를 추가할 수 있습니다.
+
+```js name=article.js
+const classes = {
+  h2: 'heading heading-lg flash mt-lg', h3: 'heading flash mt-sm', p: 'm(0)', a: 'link',
+  ul: 'bullets', ol: 'bullets bullets-numbered', li: 'bullets-item', blockquote: 'quote',
+  pre: 'code-block', hr: 'divider', kbd: 'kbd', mark: 'mark',
+  figure: 'figure', img: 'figure-media', figcaption: 'figure-caption',
+  table: 'table', tr: 'table-row', th: 'table-heading', td: 'table-cell'
+}
+// What an article may hold, and nothing else. No class, no style, no id: the stored markup chooses none of them.
+const sanitizer = {
+  elements: ['html', 'head', 'body', 'code', 'em', 'strong', 'thead', 'tbody', ...Object.keys(classes)],
+  attributes: ['href', 'src', 'alt', 'width', 'height']
+}
+
+export function renderArticle(article, html) {
+  // An inert document, already sanitized: nothing in it has run, and nothing in it can.
+  const body = Document.parseHTML(html, { sanitizer }).body
+  for (const element of body.querySelectorAll('*')) {
+    const tag = element.localName
+    // Inline code is a chip; the code of a block stays plain inside its well.
+    const name = tag === 'code' && element.parentElement.localName !== 'pre' ? 'code' : classes[tag]
+    if (name) element.className = name
+    if (tag === 'pre') element.tabIndex = 0
+  }
+  for (const table of body.querySelectorAll('table')) {
+    const area = document.createElement('div')
+    area.className = 'scroll-area scroll-area-inline'
+    area.tabIndex = 0
+    area.setAttribute('role', 'region')
+    area.setAttribute('aria-label', 'Table')
+    table.replaceWith(area)
+    area.append(table)
+  }
+  // Move the nodes. Writing them out as a string and parsing it again would undo the sanitizer's work.
+  article.replaceChildren(...body.childNodes)
+}
+```
+
+- **요소 목록이 곧 정책입니다.** 목록에 없는 요소는 그 안의 모든 것과 함께 삭제됩니다. 태그는 버리고 내용은 유지하려면 감싸는 요소를 `replaceWithChildrenElements`에 지정하세요. 어떤 목록도 스크립트나 이벤트 핸들러를 허용할 수 없습니다. 브라우저는 설정과 상관없이 이를 삭제합니다.
+- **클래스는 유지하지 않고 새로 부여합니다.** `class`는 허용한 속성에 들어 있지 않으므로, 저장된 마크업은 클래스 없이 들어오며 링크를 버튼처럼 꾸미거나 유틸리티를 끌어들일 수 없습니다. `style`과 `id`도 유지하지 않습니다.
+- **노드는 문자열로 다시 쓰지 않고 옮깁니다.** 정제된 문서 자체의 HTML로 `innerHTML`을 설정하면 다시 한번 파싱하게 되며, 새니타이저가 뚫리는 곳이 바로 두 번째 파싱입니다.
+- **HTML을 저장하는 곳에서도 정제하세요.** 브라우저의 정제는 이 페이지를 보호합니다. 같은 콘텐츠를 이메일, 피드, 서버에서 렌더링하는 페이지에 쓴다면 그곳에서도 같은 목록으로 새니타이저를 거쳐야 합니다.
+
+Sanitizer API는 Chrome과 Edge 146, Firefox 148에서 지원되며 Safari에서는 지원되지 않습니다. `'parseHTML' in Document`가 false인 환경에서는 DOMPurify 같은 라이브러리에 같은 요소와 속성을 지정해 `<template>`으로 정제하고, 같은 반복문으로 `template.content`를 순회하세요.
+
+콘텐츠가 직접 작성한 것이고 서버에서 렌더링한다면, 이 모든 것을 건너뛰고 위의 파이프라인을 쓰세요. 클래스는 보내기 전부터 HTML에 들어 있습니다.
+
+## 직접 작성하는 스타일시트 \{#your-own\}
+
+때로는 이 중 어느 것도 할 수 없습니다. 콘텐츠 시스템이 HTML을 렌더링하면서 연결할 지점을 주지 않거나, 저장된 문서 천 개가 당장 내일 제대로 보여야 하는 경우입니다. 그럴 때는 프로젝트 안의 자체 레이어에 자손 선택자를 작성하세요.
+
+```css name=app.css
+@layer components {
+  .article { display: flex; flex-direction: column; gap: var(--spacing-md); max-width: 50ch; }
+  .article p { margin: 0; }
+  .article h2 { margin-block-start: var(--spacing-lg); font-size: 1.5rem; line-height: 1.3; color: var(--color-text-strong); }
+  .article a { color: var(--color-text-strong); text-decoration: underline; }
+}
+```
+
+`@layer components`의 규칙은 라이브러리의 `components.ui` 바깥에 있으므로 우선하는 데 별도의 수단이 필요 없으며, 유틸리티는 여전히 이 규칙보다 우선합니다. 이 규칙을 변경에 맞춰 유지하는 일은 프로젝트의 몫입니다. 토큰이나 컴포넌트가 바뀌어도 이 규칙은 따라 바뀌지 않습니다. 라이브러리는 [앞에서](#rhythm) 설명한 이유와 한 가지 이유를 더해 이 스타일시트를 제공하지 않습니다. 이미 있는 컴포넌트를 두 번째로, 더 약하게 설명하는 것이 되기 때문입니다. `.article h2`로 꾸민 제목은 `heading`이 아닙니다. 지금 비슷해 보일 뿐입니다. 선택자는 콘텐츠에 실제로 들어 있는 요소로 한정하고, 가능해지면 렌더링할 때 클래스를 부여하는 방식으로 옮기세요.
+
+## 접근성 \{#accessibility\}
+
+- 문서 개요는 요소가 정합니다. `<h1>` 하나, 그다음 `<h2>`와 `<h3>`를 순서대로 씁니다. 크기 클래스는 수준을 바꾸지 않습니다.
+- 그림의 `alt`는 무엇을 보여 주는지 말하고, 캡션은 그 그림이 왜 여기 있는지 말합니다. 장식일 뿐인 그림에는 `alt=""`를 지정합니다.
+- 코드 블록과 가로로 스크롤되는 영역에는 `tabindex="0"`을, 영역에는 `role`과 이름도 지정합니다. Markdown에서 만든 표에는 이름으로 빌려 쓸 캡션이 없습니다. 아티클에 표가 여러 개라면 각각 해당 제목으로 이름을 지정하세요.
+- 링크의 문구는 주변 문장 없이도 어디로 가는지 말해야 합니다. “The numbers”(수치)는 이름이지만 “here”(여기)는 이름이 아닙니다.
+- 아티클의 언어가 페이지와 다르다면 `lang`으로 지정하세요. 그러면 스크린 리더가 올바르게 발음하고 브라우저가 줄을 올바르게 나눕니다.
