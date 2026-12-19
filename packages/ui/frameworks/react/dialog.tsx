@@ -18,6 +18,9 @@ export interface DialogProps extends Omit<ComponentProps<'dialog'>, 'open' | 're
  *
  * A drawer or a sheet with `dialog-swipe` in its `className` holds a `dialog-panel` and is let go of to
  * close; the drawer behavior, attached to every dialog, closes it and says so here like any other close.
+ *
+ * A press on the scrim closes it, `closedby="any"`, unless it is given `role="alertdialog"`: a question
+ * that cannot be taken back is answered by its buttons or by Esc, not by a stray press. `closedby` says otherwise.
  */
 export function Dialog({ open, onOpenChange, trigger, className, id, children, ...dialog }: DialogProps) {
   const generated = useId()
@@ -57,7 +60,7 @@ export function Dialog({ open, onOpenChange, trigger, className, id, children, .
   return (
     <>
       {trigger?.({ commandfor: name, command: 'show-modal' })}
-      <dialog id={name} className={className ? `dialog ${className}` : 'dialog'} ref={element} {...{ closedby: 'any' }} {...dialog}>{children}</dialog>
+      <dialog id={name} className={className ? `dialog ${className}` : 'dialog'} ref={element} {...{ closedby: dialog.role === 'alertdialog' ? 'closerequest' : 'any' }} {...dialog}>{children}</dialog>
     </>
   )
 }

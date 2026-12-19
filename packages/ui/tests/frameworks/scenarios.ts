@@ -1024,6 +1024,9 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => dialog.close())
     assert.deepEqual(heard, [false], 'a dialog the browser closed says so')
     assert.equal(dialog.open, false)
+    assert.equal(dialog.getAttribute('closedby'), 'any', 'a press on the scrim closes it')
+    await driver.act(() => mounted.set({ role: 'alertdialog' }))
+    assert.equal(dialog.getAttribute('closedby'), 'closerequest', 'and not one that asks what cannot be taken back')
     await driver.act(() => mounted.unmount())
 
     // A sheet the reader swipes: the component attaches the drawer behavior, which lets it go.

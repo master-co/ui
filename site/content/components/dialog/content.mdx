@@ -1,5 +1,6 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -7,10 +8,10 @@ A dialog is the highest surface on the ladder: an overlay sheet over a scrim tha
 
 <ComponentPreview name="default" height={304} title="Dialog" bodyClass="flex items-center justify-center p-lg min-h(300)" html={`<button type="button" class="btn" commandfor="delete-project" command="show-modal">Delete project</button>
 
-<dialog id="delete-project" class="dialog" closedby="any" aria-labelledby="delete-project-title">
+<dialog id="delete-project" class="dialog" role="alertdialog" aria-labelledby="delete-project-title" aria-describedby="delete-project-description">
   <header class="dialog-header">
     <h2 class="dialog-title" id="delete-project-title">Delete this project?</h2>
-    <p class="dialog-description">Atlas and its 14 deployments are removed, and its domains stop resolving at once.</p>
+    <p class="dialog-description" id="delete-project-description">Atlas and its 14 deployments are removed, and its domains stop resolving at once.</p>
   </header>
   <footer class="dialog-footer">
     <button type="button" class="btn" commandfor="delete-project" command="close" autofocus>Cancel</button>
@@ -23,7 +24,7 @@ A dialog is the highest surface on the ladder: an overlay sheet over a scrim tha
 Three attributes replace the script a modal used to need:
 
 - `commandfor="id"` with `command="show-modal"` on a button opens the dialog as a modal. `command="close"` closes it and returns focus to the button that opened it.
-- `closedby="any"` on the dialog adds light dismiss: a click on the scrim closes it, as <kbd>Esc</kbd> always does. Leave it out when a stray click must not discard work. A browser that does not know the attribute keeps <kbd>Esc</kbd> and the close buttons.
+- `closedby="any"` on the dialog adds light dismiss: a click on the scrim closes it, as <kbd>Esc</kbd> always does. Leave it out when a stray click must not discard work, and in every [alert dialog](#alert-dialog), as in the one above. A browser that does not know the attribute keeps <kbd>Esc</kbd> and the close buttons.
 - A `<form method="dialog">` inside the dialog closes it on submit and reports which button was used through the dialog's `returnValue`.
 
 While a modal dialog is open, the page behind it is inert and does not scroll.
@@ -61,6 +62,80 @@ While a modal dialog is open, the page behind it is inert and does not scroll.
     <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
   </button>
 </dialog>`} />
+
+## Alert dialog \{#alert-dialog\}
+
+A dialog that stops the reader to ask whether to go on with something that cannot be taken back, deleting a project or discarding changes, is an alert dialog: the same markup with `role="alertdialog"`. Four things differ from a dialog that holds a task.
+
+- **It is announced with what it asks.** Point `aria-describedby` at the `dialog-description`. A screen reader then reads the title and the description when the dialog opens, where a plain dialog gives its title and leaves the rest to be found.
+- **Focus starts on the action that loses nothing.** Put `autofocus` on it, so <kbd>Enter</kbd> pressed in haste keeps the work. The action that destroys comes last, in `btn-primary btn-danger`, and says what it does: "Discard changes", not "OK".
+- **No light dismiss.** Leave `closedby` out. A modal dialog then closes on a request to close and on nothing else, so a press on the scrim, meant for the page, is not taken for an answer.
+- **<kbd>Esc</kbd> still cancels.** It closes the dialog as the safe action does. Act on the destroying button, on its click or the form's submit, and never on `close` alone: a dialog keeps the `returnValue` of the last time it was answered, so <kbd>Esc</kbd> after an earlier "Discard" would read as another.
+
+<ComponentPreview name="alert-dialog" height={304} title="Alert dialog" bodyClass="flex items-center justify-center p-lg min-h(300)" html={`<button type="button" class="btn" commandfor="discard-changes" command="show-modal">Close editor</button>
+
+<dialog id="discard-changes" class="dialog dialog-sm" role="alertdialog" aria-labelledby="discard-changes-title" aria-describedby="discard-changes-description">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="discard-changes-title">Discard unsaved changes?</h2>
+    <p class="dialog-description" id="discard-changes-description">The edits made to the build settings of Atlas since 14:02 are lost.</p>
+  </header>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="discard-changes" command="close" autofocus>Keep editing</button>
+    <button type="button" class="btn btn-primary btn-danger" commandfor="discard-changes" command="close">Discard changes</button>
+  </footer>
+</dialog>`} caption="Open it and press the scrim: nothing happens. Esc and Keep editing both go back to the work." />
+
+It has no `dialog-close`: a cross in the corner would be a third answer that says nothing about what happens to the work. Keep it for what its name says. A form in a dialog, a list of settings or a message that can wait is a plain dialog, and a warning that blocks nothing is an [alert](/components/alert) in the page.
+
+### Type the name to confirm \{#type-to-confirm\}
+
+When the loss is large and reaches other people, a whole project or a team, ask the reader to type its name. The destroying button is disabled until the field holds the name, so the question cannot be answered by the habit of pressing the second button.
+
+<ComponentPreview name="type-to-confirm" height={416} title="Type the name to confirm" bodyClass="flex items-center justify-center p-lg min-h(416)" html={`<button type="button" class="btn btn-danger" commandfor="delete-atlas" command="show-modal">Delete project</button>
+
+<dialog id="delete-atlas" class="dialog" role="alertdialog" aria-labelledby="delete-atlas-title" aria-describedby="delete-atlas-description">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="delete-atlas-title">Delete Atlas?</h2>
+    <p class="dialog-description" id="delete-atlas-description">Its 14 deployments, its environment variables and its two domains are removed for all 6 members. This cannot be undone.</p>
+  </header>
+  <form class="dialog-body" method="dialog" id="delete-atlas-form">
+    <div class="field">
+      <label for="delete-atlas-name">Project name</label>
+      <input class="input" id="delete-atlas-name" aria-describedby="delete-atlas-hint" required pattern=" *atlas *" autocomplete="off" autocapitalize="none" spellcheck="false" autofocus>
+      <span class="field-hint" id="delete-atlas-hint">Type <strong id="delete-atlas-word">atlas</strong> to confirm.</span>
+    </div>
+  </form>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="delete-atlas" command="close">Cancel</button>
+    <button type="submit" class="btn btn-primary btn-danger" form="delete-atlas-form" id="delete-atlas-submit">Delete project</button>
+  </footer>
+</dialog>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var dialog = document.getElementById('delete-atlas')
+  var field = document.getElementById('delete-atlas-name')
+  var submit = document.getElementById('delete-atlas-submit')
+  var name = document.getElementById('delete-atlas-word').textContent
+
+  // Spaces around the name are forgiven, which a paste brings; its letters and their case are not.
+  function match() {
+    submit.disabled = field.value.trim() !== name
+  }
+
+  field.addEventListener('input', match)
+  // Closed either way, it forgets what was typed: the next time starts from nothing.
+  dialog.addEventListener('close', function () {
+    field.value = ''
+    match()
+  })
+  match()
+})
+</script>`} caption="Delete project is disabled until the field reads atlas, with or without spaces around it." />
+
+- **The field is described by the instruction.** Its label says what it holds, "Project name", and `aria-describedby` points at the hint, so a screen reader reads "Type atlas to confirm" with the field. The name stands in the hint as text, to be read, selected and copied.
+- **Paste is allowed.** Refusing it protects nothing: it stops a password manager and a reader who cannot type the name, and anyone else types it. Turn off `autocomplete`, `autocapitalize` and `spellcheck`, which would change the name or offer it.
+- **The match forgives spaces around the name, and nothing else.** A paste or a double tap often brings a space; a different letter or another case is a different name. The script compares `value.trim()` with the name, and the `pattern` says the same to the browser.
+- **It works before the script does.** `required` and `pattern` make the browser refuse the form until the field matches, and the script only adds the disabled button, so it disables the button itself and does not ship it disabled. Focus starts in the field here: <kbd>Enter</kbd> in a field that does not match submits nothing.
 
 ## Sizes \{#sizes\}
 
@@ -159,6 +234,102 @@ Add `dialog-drawer-start` and the drawer rests on the inline-start edge, 18rem w
   </footer>
 </dialog>`} />
 
+## Full screen \{#fullscreen\}
+
+A task that needs the whole of a phone's screen, a form of many fields or a message being written, takes `dialog-fullscreen`. In a viewport narrower than 40rem or shorter than 30rem the dialog is the viewport: no margin, no corner, no shadow. The header stays, `dialog-body` takes the height between and scrolls, and the footer ends it. Every side keeps clear of what the device lays over the page: the status bar, the home indicator and, in landscape, the notch.
+
+<ComponentPreview name="fullscreen" height={560} title="Full screen" responsive bodyClass="flex items-center justify-center p-lg min-h(560)" html={`<button type="button" class="btn btn-primary" commandfor="new-issue" command="show-modal">New issue</button>
+
+<dialog id="new-issue" class="dialog dialog-fullscreen" aria-labelledby="new-issue-title">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="new-issue-title">New issue</h2>
+    <p class="dialog-description">In Atlas, on the web dashboard.</p>
+  </header>
+  <form class="dialog-body flex flex-col gap-md" method="dialog" id="new-issue-form">
+    <label class="field">
+      Title
+      <input class="input" value="Build log stops at 4 MB" required autofocus>
+    </label>
+    <label class="field">
+      What happened
+      <textarea class="input" rows="5">The log of deployment 9f2c41a ends in the middle of a line, and the rest never loads.</textarea>
+    </label>
+    <label class="field">
+      Assignee
+      <select class="select">
+        <option class="select-option">Grace Hopper</option>
+        <option class="select-option">Linus Torvalds</option>
+        <option class="select-option">Margaret Hamilton</option>
+      </select>
+    </label>
+    <label class="field">
+      Priority
+      <select class="select">
+        <option class="select-option">Normal</option>
+        <option class="select-option">High</option>
+        <option class="select-option">Urgent</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" class="checkbox" checked> Email me when it is answered</label>
+  </form>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="new-issue" command="close">Cancel</button>
+    <button type="submit" class="btn btn-primary" form="new-issue-form">Create issue</button>
+  </footer>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="new-issue" command="close" aria-label="Close">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+  </button>
+</dialog>`} caption="Open it, then narrow the preview: under 40rem the dialog is the whole of it." />
+
+- **It is full screen only where the screen is small.** In a viewport at least 40rem wide and 30rem tall it is the centered dialog of its size, `dialog-sm` and `dialog-lg` included. A dialog over all of a large screen hides the page it belongs to and sets lines too long to read; a task that needs that much room there is a page of its own.
+- **It needs a way out in sight.** Nothing of the scrim shows beside it, so `closedby="any"` has nowhere to be pressed. Keep a `dialog-close` or a Cancel in the footer; <kbd>Esc</kbd> and a phone's back gesture close it as they close any dialog.
+- **It rises as a sheet does.** It comes up from the bottom edge and leaves the same way. A [sheet](#sheet) is as tall as its content and leaves the page in view above it; this one is the whole screen whatever it holds.
+- **It is not a drawer or a sheet.** Use it without `dialog-drawer`, `dialog-sheet` and `dialog-swipe`.
+
+## A sheet on a small screen \{#sheet-small\}
+
+`dialog-sheet-small` makes the dialog a [sheet](#sheet) where the screen is small, in a viewport narrower than 40rem or shorter than 30rem, and leaves it as it is in a larger one. A centered dialog becomes a sheet on a phone; with `dialog-drawer` it is a drawer on a tablet and a sheet on a phone, from the same markup and with no script to swap the classes.
+
+<ComponentPreview name="sheet-small" height={512} title="A drawer that is a sheet on a phone" responsive bodyClass="flex items-center justify-center p-lg min-h(512)" html={`<button type="button" class="btn" commandfor="file-details" command="show-modal">Details</button>
+
+<dialog id="file-details" class="dialog dialog-drawer dialog-sheet-small" closedby="any" aria-labelledby="file-details-title">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="file-details-title">Launch plan.pdf</h2>
+    <p class="dialog-description">PDF, 2.4 MB, in Marketing</p>
+  </header>
+  <div class="dialog-body">
+    <dl class="data-list">
+      <div class="data-list-item">
+        <dt class="data-list-term">Owner</dt>
+        <dd class="data-list-value">Ada Lovelace</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Modified</dt>
+        <dd class="data-list-value">12 Dec 2026 by Grace Hopper</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Shared with</dt>
+        <dd class="data-list-value">The design team</dd>
+      </div>
+    </dl>
+  </div>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="file-details" command="close">Close</button>
+    <button type="button" class="btn btn-primary" commandfor="file-details" command="close">Share</button>
+  </footer>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="file-details" command="close" aria-label="Close details">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+  </button>
+</dialog>`} caption="Open it, then narrow the preview: under 40rem the drawer is a sheet on the bottom edge." />
+
+- **It is as tall as what it holds.** Up to 3rem short of the viewport, with the `dialog-body` scrolling between the header and the footer past that. A drawer the height of the screen would leave a short sheet of details hanging from the top of a phone.
+- **It spans a phone.** It is as wide as the viewport up to its own `--dialog-width` or 28rem, whichever is wider, so a drawer at the start, 18rem wide, is still a sheet across the screen and not a strip at its middle.
+- **It keeps a way out in sight.** A press on the page above it closes it with `closedby="any"`, and <kbd>Esc</kbd> as always. Give it a `dialog-close` too: on a phone the thumb reaches the cross sooner than the strip of page above the sheet, and a reader may not know that strip closes it.
+- **It does not follow a finger.** A sheet to swipe away is `dialog-sheet` with `dialog-swipe`, at every size; use this class without `dialog-sheet`, `dialog-fullscreen` and `dialog-swipe`.
+- **The page decides nothing.** The class reads the viewport, as `dialog-fullscreen` does, not the width of a sidebar or a region. A layout that swaps its drawer for a sheet at a width of its own still toggles the two classes from its script; one that only wants the phone's sheet drops that script.
+
+A [popover](/components/popover#sheet-small) that holds a task of its own, a filter with its Apply, has the same modifier, `popover-sheet-small`, and stays a popover on the bottom edge.
+
 ## Swipe \{#swipe\}
 
 Add `dialog-swipe` to a drawer or a sheet, and it follows a finger, a trackpad or a mouse and is let go of to close. The dialog becomes the track the panel moves on: transparent and as large as the viewport. Put everything the dialog held in a `dialog-panel`, which wears the material, and give a sheet a `dialog-handle`, a short groove at its top edge that shows where to take hold. Attach the `drawer` behavior; `attach()` finds every `dialog-swipe`.
@@ -255,19 +426,25 @@ Swiping was verified in Chromium and WebKit, with a mouse, a wheel and, in Chrom
 
 ## Motion \{#motion\}
 
-The dialog fades in from 97% of its size and half a rem below, over 280ms; it leaves in 160ms. The stylesheet writes both directions in CSS: `@starting-style` gives the first rendered frame, and `display` and `overlay` transition with `allow-discrete`, so the exit plays before the dialog leaves the top layer. With reduced motion only the fade remains.
+The dialog fades in from 97% of its size and half a rem below, over 280ms; it leaves in 160ms. The stylesheet writes both directions in CSS: `@starting-style` gives the first rendered frame, and `display` and `overlay` transition with `allow-discrete`, so the exit plays before the dialog leaves the top layer. A drawer slides in from its edge, and a sheet, a sheet on a small screen and a full-screen dialog rise from the bottom one. With reduced motion only the fade remains.
+
+## Keyboard \{#keyboard\}
+
+<ContractTable name="dialog" show="keyboard" />
 
 ## Accessibility \{#accessibility\}
 
 - Name the dialog with `aria-labelledby` pointing at its `dialog-title`.
-- Opened with `show-modal`, focus moves into the dialog and returns to the invoking button on close. Put `autofocus` on the field a reader should start in. For a destructive confirmation, put it on the safe action.
+- Opened with `show-modal`, focus moves into the dialog and returns to the invoking button on close. Put `autofocus` on the field a reader should start in. For a destructive confirmation, put it on the safe action, and make the dialog an [alert dialog](#alert-dialog): `role="alertdialog"` with `aria-describedby` on its description.
+- A dialog opened from a [menu](/components/menu#behavior) item closes the menu under it; the menu behavior gives focus back to the menu's button when the dialog closes, because the item that opened it is hidden by then.
+- A `dialog-body` that scrolls and holds no control is a stop for <kbd>Tab</kbd>, so the arrow keys can scroll it, and Chromium gives it the dialog's first focus when nothing before it takes focus. Its ring is drawn inside it, since the dialog clips what passes its edge. Put `autofocus` on the control a reader should start at when that matters.
 - After a tap, Safari draws the keyboard's ring on the control the browser focused in the dialog. The `drawer` behavior, attached to any dialog, swiped or not, gives that control its focus again without the ring when a press opened the dialog; opened by a key, the ring shows where focus went, and a text field keeps its ring, which says where typing goes.
 - `command` and `commandfor` are supported in current Chrome, Edge, Firefox and Safari. In an older browser, call `dialog.showModal()` from a click handler; the stylesheet is the same.
 - A swipe is never the only way to close: keep a close button or an action that closes, and <kbd>Esc</kbd> still does. In a sheet with detents the handle is a button with a name, such as "Sheet height", whose keys and press change the height a drag changes; without detents it is a groove hidden from assistive technology. Its target is 64 by 24px, 44px tall on a touch screen.
 
 ## React, Svelte and Vue \{#frameworks\}
 
-The `dialog` component opens and closes the dialog from the application's state and says when the browser did. The trigger and the parts inside stay the page's own markup. It attaches the `drawer` behavior to every dialog, so a drawer or a sheet given `dialog-swipe` and a `dialog-panel` is let go of to close and says so like any other close; on a dialog without `dialog-swipe` the behavior only keeps the ring off a control the browser focused after a tap. Copy it into the project with `npx master-ui add dialog`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
+The `dialog` component opens and closes the dialog from the application's state and says when the browser did. The trigger and the parts inside stay the page's own markup. It attaches the `drawer` behavior to every dialog, so a drawer or a sheet given `dialog-swipe` and a `dialog-panel` is let go of to close and says so like any other close; on a dialog without `dialog-swipe` the behavior only keeps the ring off a control the browser focused after a tap. The component gives the dialog `closedby="any"`, and `closedby="closerequest"` when it is passed `role="alertdialog"`; pass `closedby` to say otherwise. Copy it into the project with `npx master-ui add dialog`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
 
 <FrameworkSource name="dialog" />
 
@@ -278,6 +455,12 @@ The `dialog` component opens and closes the dialog from the application's state 
 ## Custom properties \{#custom-properties\}
 
 <ContractTable name="dialog" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['popover', 'panel', 'command', 'lightbox']} />
+
+<ComponentLinks kind="blocks" slugs={['share']} />
 
 ## Source \{#source\}
 

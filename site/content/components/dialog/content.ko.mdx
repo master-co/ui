@@ -5,6 +5,7 @@ description: "스크립트 없이 열고 닫는 오버레이 시트 형태의 �
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -12,10 +13,10 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 <ComponentPreview name="default" height={304} title="대화 상자" bodyClass="flex items-center justify-center p-lg min-h(300)" html={`<button type="button" class="btn" commandfor="delete-project" command="show-modal">Delete project</button>
 
-<dialog id="delete-project" class="dialog" closedby="any" aria-labelledby="delete-project-title">
+<dialog id="delete-project" class="dialog" role="alertdialog" aria-labelledby="delete-project-title" aria-describedby="delete-project-description">
   <header class="dialog-header">
     <h2 class="dialog-title" id="delete-project-title">Delete this project?</h2>
-    <p class="dialog-description">Atlas and its 14 deployments are removed, and its domains stop resolving at once.</p>
+    <p class="dialog-description" id="delete-project-description">Atlas and its 14 deployments are removed, and its domains stop resolving at once.</p>
   </header>
   <footer class="dialog-footer">
     <button type="button" class="btn" commandfor="delete-project" command="close" autofocus>Cancel</button>
@@ -28,7 +29,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 속성 세 개로 모달에 필요했던 스크립트를 대체할 수 있습니다.
 
 - 버튼에 `commandfor="id"`와 `command="show-modal"`을 함께 지정하면 대화 상자가 모달로 열립니다. `command="close"`는 대화 상자를 닫고 처음 열었던 버튼으로 포커스를 돌려보냅니다.
-- 대화 상자에 `closedby="any"`를 지정하면 배경막을 클릭해 닫을 수 있습니다. <kbd>Esc</kbd> 키로는 이 속성과 관계없이 항상 닫을 수 있습니다. 실수로 클릭했을 때 작업 내용이 사라지면 안 되는 경우에는 이 속성을 생략하세요. 이 속성을 지원하지 않는 브라우저에서도 <kbd>Esc</kbd> 키와 닫기 버튼은 동작합니다.
+- 대화 상자에 `closedby="any"`를 지정하면 배경막을 클릭해 닫을 수 있습니다. <kbd>Esc</kbd> 키로는 이 속성과 관계없이 항상 닫을 수 있습니다. 실수로 클릭했을 때 작업 내용이 사라지면 안 되는 경우와, 위 예제처럼 모든 [경고 대화 상자](#alert-dialog)에서는 이 속성을 생략하세요. 이 속성을 지원하지 않는 브라우저에서도 <kbd>Esc</kbd> 키와 닫기 버튼은 동작합니다.
 - 대화 상자 안의 `<form method="dialog">` 폼을 제출하면 대화 상자가 닫힙니다. 어느 버튼으로 제출했는지는 대화 상자의 `returnValue`로 확인할 수 있습니다.
 
 모달 대화 상자가 열려 있는 동안에는 뒤쪽 페이지와 상호작용하거나 페이지를 스크롤할 수 없습니다.
@@ -66,6 +67,80 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
     <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
   </button>
 </dialog>`} />
+
+## 경고 대화 상자 \{#alert-dialog\}
+
+프로젝트 삭제나 변경 사항 취소처럼 되돌릴 수 없는 일을 계속할지 사용자를 멈춰 세우고 묻는 대화 상자는 경고 대화 상자입니다. 마크업은 같으며 `role="alertdialog"`를 지정합니다. 작업을 담는 대화 상자와는 네 가지가 다릅니다.
+
+- **묻는 내용과 함께 안내됩니다.** `aria-describedby`가 `dialog-description`을 가리키게 하세요. 그러면 대화 상자가 열릴 때 스크린 리더가 제목과 설명을 함께 읽습니다. 일반 대화 상자는 제목만 알리고 나머지는 사용자가 찾아 읽게 둡니다.
+- **포커스는 아무것도 잃지 않는 동작에서 시작합니다.** 그 버튼에 `autofocus`를 지정하면 서둘러 누른 <kbd>Enter</kbd>가 작업을 지킵니다. 파괴적인 동작은 `btn-primary btn-danger`로 맨 마지막에 두고, “OK”가 아니라 “Discard changes”처럼 무엇을 하는지 적습니다.
+- **배경막을 눌러 닫지 않습니다.** `closedby`를 생략하세요. 그러면 모달 대화 상자는 닫기 요청으로만 닫히므로, 페이지를 누르려다 배경막을 누른 것이 대답으로 받아들여지지 않습니다.
+- **<kbd>Esc</kbd>로는 여전히 취소할 수 있습니다.** 안전한 동작과 마찬가지로 대화 상자를 닫습니다. 실제 처리는 파괴적인 버튼의 클릭이나 폼 제출에서 하고, `close`만으로 처리하지 마세요. 대화 상자는 마지막으로 대답했을 때의 `returnValue`를 유지하므로, 앞서 “Discard”를 누른 뒤 누른 <kbd>Esc</kbd>가 또 한 번의 “Discard”로 읽힐 수 있습니다.
+
+<ComponentPreview name="alert-dialog" height={304} title="경고 대화 상자" bodyClass="flex items-center justify-center p-lg min-h(300)" html={`<button type="button" class="btn" commandfor="discard-changes" command="show-modal">Close editor</button>
+
+<dialog id="discard-changes" class="dialog dialog-sm" role="alertdialog" aria-labelledby="discard-changes-title" aria-describedby="discard-changes-description">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="discard-changes-title">Discard unsaved changes?</h2>
+    <p class="dialog-description" id="discard-changes-description">The edits made to the build settings of Atlas since 14:02 are lost.</p>
+  </header>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="discard-changes" command="close" autofocus>Keep editing</button>
+    <button type="button" class="btn btn-primary btn-danger" commandfor="discard-changes" command="close">Discard changes</button>
+  </footer>
+</dialog>`} caption="대화 상자를 열고 배경막을 눌러 보세요. 아무 일도 일어나지 않습니다. Esc 키와 Keep editing 모두 작업으로 돌아갑니다." />
+
+경고 대화 상자에는 `dialog-close`를 두지 않습니다. 모서리의 X 버튼은 작업이 어떻게 되는지 아무것도 말하지 않는 세 번째 대답이 되기 때문입니다. 경고 대화 상자는 이름 그대로의 용도에만 쓰세요. 대화 상자 안의 폼, 설정 목록, 미뤄도 되는 메시지는 일반 대화 상자로 두고, 아무것도 막지 않는 경고는 페이지 안의 [알림](/components/alert)으로 표시합니다.
+
+### 이름을 입력해 확인 \{#type-to-confirm\}
+
+프로젝트 전체나 팀처럼 잃는 것이 크고 다른 사람에게까지 영향을 준다면 사용자에게 그 이름을 입력하게 하세요. 필드에 이름이 입력될 때까지 파괴적인 버튼이 비활성화되므로, 습관적으로 두 번째 버튼을 눌러 대답할 수 없습니다.
+
+<ComponentPreview name="type-to-confirm" height={416} title="이름을 입력해 확인" bodyClass="flex items-center justify-center p-lg min-h(416)" html={`<button type="button" class="btn btn-danger" commandfor="delete-atlas" command="show-modal">Delete project</button>
+
+<dialog id="delete-atlas" class="dialog" role="alertdialog" aria-labelledby="delete-atlas-title" aria-describedby="delete-atlas-description">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="delete-atlas-title">Delete Atlas?</h2>
+    <p class="dialog-description" id="delete-atlas-description">Its 14 deployments, its environment variables and its two domains are removed for all 6 members. This cannot be undone.</p>
+  </header>
+  <form class="dialog-body" method="dialog" id="delete-atlas-form">
+    <div class="field">
+      <label for="delete-atlas-name">Project name</label>
+      <input class="input" id="delete-atlas-name" aria-describedby="delete-atlas-hint" required pattern=" *atlas *" autocomplete="off" autocapitalize="none" spellcheck="false" autofocus>
+      <span class="field-hint" id="delete-atlas-hint">Type <strong id="delete-atlas-word">atlas</strong> to confirm.</span>
+    </div>
+  </form>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="delete-atlas" command="close">Cancel</button>
+    <button type="submit" class="btn btn-primary btn-danger" form="delete-atlas-form" id="delete-atlas-submit">Delete project</button>
+  </footer>
+</dialog>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var dialog = document.getElementById('delete-atlas')
+  var field = document.getElementById('delete-atlas-name')
+  var submit = document.getElementById('delete-atlas-submit')
+  var name = document.getElementById('delete-atlas-word').textContent
+
+  // Spaces around the name are forgiven, which a paste brings; its letters and their case are not.
+  function match() {
+    submit.disabled = field.value.trim() !== name
+  }
+
+  field.addEventListener('input', match)
+  // Closed either way, it forgets what was typed: the next time starts from nothing.
+  dialog.addEventListener('close', function () {
+    field.value = ''
+    match()
+  })
+  match()
+})
+</script>`} caption="필드에 atlas가 입력될 때까지 Delete project는 비활성화되어 있습니다. 앞뒤 공백은 있어도 되고 없어도 됩니다." />
+
+- **필드는 안내 문구로 설명합니다.** 레이블에는 “Project name”처럼 필드에 담을 내용을 적고, `aria-describedby`가 힌트를 가리키게 하면 스크린 리더가 필드와 함께 “Type atlas to confirm”을 읽습니다. 이름은 힌트 안에 텍스트로 두어 읽고, 선택하고, 복사할 수 있게 합니다.
+- **붙여넣기를 허용합니다.** 막아도 지켜지는 것은 없습니다. 비밀번호 관리자와 이름을 직접 입력하기 어려운 사용자만 막힐 뿐, 다른 사람은 그냥 입력합니다. 이름을 바꾸거나 제안할 수 있는 `autocomplete`, `autocapitalize`, `spellcheck`는 끄세요.
+- **일치 여부는 이름 앞뒤의 공백만 너그럽게 봅니다.** 붙여넣거나 두 번 탭하면 공백이 딸려 오는 경우가 많지만, 글자가 다르거나 대소문자가 다르면 다른 이름입니다. 스크립트는 `value.trim()`을 이름과 비교하고, `pattern`은 브라우저에 같은 조건을 알립니다.
+- **스크립트보다 먼저 동작합니다.** `required`와 `pattern` 덕분에 필드가 일치할 때까지 브라우저가 폼 제출을 거부하며, 스크립트는 버튼 비활성화만 더합니다. 따라서 버튼은 스크립트가 직접 비활성화하고, 처음부터 비활성화된 상태로 내보내지 않습니다. 여기서는 포커스가 필드에서 시작합니다. 일치하지 않는 필드에서 <kbd>Enter</kbd>를 눌러도 아무것도 제출되지 않습니다.
 
 ## 크기 \{#sizes\}
 
@@ -164,11 +239,107 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
   </footer>
 </dialog>`} />
 
+## 전체 화면 \{#fullscreen\}
+
+필드가 많은 폼이나 작성 중인 메시지처럼 휴대폰 화면 전체가 필요한 작업에는 `dialog-fullscreen`을 지정하세요. 너비가 40rem 미만이거나 높이가 30rem 미만인 뷰포트에서는 대화 상자가 뷰포트 전체를 차지하며, 여백도, 둥근 모서리도, 그림자도 없습니다. 헤더는 그대로 남고, `dialog-body`가 그 사이의 높이를 차지해 스크롤되며, 푸터가 끝을 맺습니다. 모든 변은 상태 표시줄, 홈 인디케이터, 가로 모드의 노치처럼 기기가 페이지 위에 겹쳐 놓는 요소를 피합니다.
+
+<ComponentPreview name="fullscreen" height={560} title="전체 화면" responsive bodyClass="flex items-center justify-center p-lg min-h(560)" html={`<button type="button" class="btn btn-primary" commandfor="new-issue" command="show-modal">New issue</button>
+
+<dialog id="new-issue" class="dialog dialog-fullscreen" aria-labelledby="new-issue-title">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="new-issue-title">New issue</h2>
+    <p class="dialog-description">In Atlas, on the web dashboard.</p>
+  </header>
+  <form class="dialog-body flex flex-col gap-md" method="dialog" id="new-issue-form">
+    <label class="field">
+      Title
+      <input class="input" value="Build log stops at 4 MB" required autofocus>
+    </label>
+    <label class="field">
+      What happened
+      <textarea class="input" rows="5">The log of deployment 9f2c41a ends in the middle of a line, and the rest never loads.</textarea>
+    </label>
+    <label class="field">
+      Assignee
+      <select class="select">
+        <option class="select-option">Grace Hopper</option>
+        <option class="select-option">Linus Torvalds</option>
+        <option class="select-option">Margaret Hamilton</option>
+      </select>
+    </label>
+    <label class="field">
+      Priority
+      <select class="select">
+        <option class="select-option">Normal</option>
+        <option class="select-option">High</option>
+        <option class="select-option">Urgent</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" class="checkbox" checked> Email me when it is answered</label>
+  </form>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="new-issue" command="close">Cancel</button>
+    <button type="submit" class="btn btn-primary" form="new-issue-form">Create issue</button>
+  </footer>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="new-issue" command="close" aria-label="Close">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+  </button>
+</dialog>`} caption="대화 상자를 연 다음 미리 보기를 좁혀 보세요. 40rem 미만에서는 대화 상자가 미리 보기 전체를 차지합니다." />
+
+- **작은 화면에서만 전체 화면이 됩니다.** 너비가 40rem 이상이고 높이가 30rem 이상인 뷰포트에서는 `dialog-sm`과 `dialog-lg`를 포함해 해당 크기의 가운데 정렬 대화 상자입니다. 큰 화면 전체를 덮는 대화 상자는 자신이 속한 페이지를 가리고 읽기에 너무 긴 줄을 만듭니다. 큰 화면에서 그만큼의 공간이 필요한 작업은 별도의 페이지로 만드세요.
+- **나가는 방법이 보여야 합니다.** 옆으로 보이는 배경막이 없으므로 `closedby="any"`가 있어도 누를 곳이 없습니다. `dialog-close`를 두거나 푸터에 취소 버튼을 두세요. <kbd>Esc</kbd>와 휴대폰의 뒤로 가기 제스처는 다른 대화 상자와 마찬가지로 이 대화 상자도 닫습니다.
+- **시트처럼 올라옵니다.** 아래쪽 가장자리에서 올라오고 같은 방향으로 사라집니다. [시트](#sheet)는 콘텐츠만큼의 높이여서 그 위로 페이지가 보이지만, 이 대화 상자는 담은 내용과 관계없이 화면 전체를 차지합니다.
+- **드로어나 시트가 아닙니다.** `dialog-drawer`, `dialog-sheet`, `dialog-swipe` 없이 사용하세요.
+
+## 작은 화면의 시트 \{#sheet-small\}
+
+`dialog-sheet-small`은 너비가 40rem 미만이거나 높이가 30rem 미만인 작은 화면에서 대화 상자를 [시트](#sheet)로 만들고, 그보다 큰 화면에서는 그대로 둡니다. 가운데 정렬 대화 상자는 휴대폰에서 시트가 됩니다. `dialog-drawer`와 함께 쓰면 같은 마크업으로 태블릿에서는 드로어, 휴대폰에서는 시트가 되며, 클래스를 바꿔 끼우는 스크립트도 필요 없습니다.
+
+<ComponentPreview name="sheet-small" height={512} title="휴대폰에서 시트가 되는 드로어" responsive bodyClass="flex items-center justify-center p-lg min-h(512)" html={`<button type="button" class="btn" commandfor="file-details" command="show-modal">Details</button>
+
+<dialog id="file-details" class="dialog dialog-drawer dialog-sheet-small" closedby="any" aria-labelledby="file-details-title">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="file-details-title">Launch plan.pdf</h2>
+    <p class="dialog-description">PDF, 2.4 MB, in Marketing</p>
+  </header>
+  <div class="dialog-body">
+    <dl class="data-list">
+      <div class="data-list-item">
+        <dt class="data-list-term">Owner</dt>
+        <dd class="data-list-value">Ada Lovelace</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Modified</dt>
+        <dd class="data-list-value">12 Dec 2026 by Grace Hopper</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Shared with</dt>
+        <dd class="data-list-value">The design team</dd>
+      </div>
+    </dl>
+  </div>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="file-details" command="close">Close</button>
+    <button type="button" class="btn btn-primary" commandfor="file-details" command="close">Share</button>
+  </footer>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="file-details" command="close" aria-label="Close details">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+  </button>
+</dialog>`} caption="드로어를 연 다음 미리 보기를 좁혀 보세요. 40rem 미만에서는 드로어가 아래쪽 가장자리의 시트가 됩니다." />
+
+- **담은 내용만큼의 높이입니다.** 최대 높이는 뷰포트보다 3rem 작으며, 그보다 길면 헤더와 푸터 사이의 `dialog-body`가 스크롤됩니다. 드로어처럼 화면 높이를 그대로 쓰면, 내용이 짧은 세부 정보 시트가 휴대폰 위쪽부터 늘어져 보입니다.
+- **휴대폰 너비 전체에 걸칩니다.** 자체 `--dialog-width`와 28rem 중 더 넓은 값까지 뷰포트 너비만큼 넓어지므로, 너비가 18rem인 시작 위치 드로어도 화면 가운데의 좁은 띠가 아니라 화면을 가로지르는 시트가 됩니다.
+- **나가는 방법이 보이게 둡니다.** `closedby="any"`가 있으면 시트 위쪽의 페이지를 눌러 닫을 수 있고, <kbd>Esc</kbd>로는 언제나 닫을 수 있습니다. `dialog-close`도 함께 두세요. 휴대폰에서는 엄지가 시트 위의 좁은 페이지 영역보다 X 버튼에 먼저 닿으며, 사용자는 그 영역을 누르면 닫힌다는 것을 모를 수도 있습니다.
+- **손가락을 따라 움직이지 않습니다.** 스와이프로 닫는 시트는 모든 크기에서 `dialog-sheet`와 `dialog-swipe`를 함께 씁니다. 이 클래스는 `dialog-sheet`, `dialog-fullscreen`, `dialog-swipe` 없이 사용하세요.
+- **페이지가 정하는 것은 없습니다.** 이 클래스는 `dialog-fullscreen`과 마찬가지로 사이드바나 영역의 너비가 아니라 뷰포트를 읽습니다. 자체 기준 너비에서 드로어를 시트로 바꾸는 레이아웃은 여전히 스크립트로 두 클래스를 전환해야 하지만, 휴대폰에서 시트만 필요한 레이아웃은 그 스크립트를 없앨 수 있습니다.
+
+적용 버튼이 있는 필터처럼 자체 작업을 담은 [팝오버](/components/popover#sheet-small)에도 같은 수정자 `popover-sheet-small`이 있으며, 아래쪽 가장자리에 놓인 팝오버로 남습니다.
+
 ## 스와이프 \{#swipe\}
 
 드로어나 시트에 `dialog-swipe`를 추가하면 손가락, 트랙패드, 마우스 입력을 따라 움직이며, 패널을 가장자리 밖으로 밀어 닫을 수 있습니다. 대화 상자는 패널이 움직이는 트랙이 되며, 투명하고 뷰포트만큼 커집니다. 대화 상자에 있던 모든 내용은 표면 스타일이 적용되는 `dialog-panel` 안에 넣으세요. 시트에는 `dialog-handle`을 추가합니다. 이 요소는 위쪽 가장자리에 놓이는 짧은 홈으로, 잡을 위치를 알려 줍니다. `drawer` 동작을 연결하세요. `attach()`는 모든 `dialog-swipe`를 찾아 연결합니다.
 
-<ComponentPreview name="swipe" height={420} title="스와이프로 닫는 시트" behaviors bodyClass="flex items-center justify-center p-lg min-h(416)" caption="시트를 연 뒤 홈이나 제목을 잡고 아래로 드래그하거나 튕기듯 밀어서 놓아 보세요. 절반이 안 되게 끌다가 놓으면 제자리로 돌아갑니다. 휴대전화에서는 스와이프하세요." html={`<button type="button" class="btn" commandfor="share-swipe" command="show-modal">Share</button>
+<ComponentPreview name="swipe" height={420} title="스와이프로 닫는 시트" behaviors bodyClass="flex items-center justify-center p-lg min-h(416)" caption="시트를 연 뒤 홈이나 제목을 잡고 아래로 드래그하거나 튕기듯 밀어서 놓아 보세요. 절반이 안 되게 끌다가 놓으면 제자리로 돌아갑니다. 휴대폰에서는 스와이프하세요." html={`<button type="button" class="btn" commandfor="share-swipe" command="show-modal">Share</button>
 
 <dialog id="share-swipe" class="dialog dialog-sheet dialog-swipe" closedby="any" aria-labelledby="share-swipe-title">
   <div class="dialog-panel">
@@ -260,19 +431,25 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 ## 모션 \{#motion\}
 
-대화 상자는 원래 크기의 97%로, 제자리보다 0.5rem 아래에서 시작해 280ms 동안 서서히 나타납니다. 사라지는 데는 160ms가 걸립니다. 스타일시트는 열기와 닫기 전환을 모두 CSS로 정의합니다. `@starting-style`은 처음 렌더링되는 프레임의 상태를 지정하고, `display`와 `overlay`는 `allow-discrete`로 전환되므로 대화 상자가 최상위 레이어를 벗어나기 전에 닫기 애니메이션이 재생됩니다. 동작 줄이기가 활성화되면 페이드 효과만 남습니다.
+대화 상자는 원래 크기의 97%로, 제자리보다 0.5rem 아래에서 시작해 280ms 동안 서서히 나타납니다. 사라지는 데는 160ms가 걸립니다. 스타일시트는 열기와 닫기 전환을 모두 CSS로 정의합니다. `@starting-style`은 처음 렌더링되는 프레임의 상태를 지정하고, `display`와 `overlay`는 `allow-discrete`로 전환되므로 대화 상자가 최상위 레이어를 벗어나기 전에 닫기 애니메이션이 재생됩니다. 드로어는 자신의 가장자리에서 미끄러져 들어오고, 시트, 작은 화면의 시트, 전체 화면 대화 상자는 아래쪽 가장자리에서 올라옵니다. 동작 줄이기가 활성화되면 페이드 효과만 남습니다.
+
+## 키보드 \{#keyboard\}
+
+<ContractTable name="dialog" show="keyboard" />
 
 ## 접근성 \{#accessibility\}
 
 - `aria-labelledby` 속성이 대화 상자의 `dialog-title`을 가리키도록 지정해 대화 상자에 접근 가능한 이름을 부여하세요.
-- `show-modal`로 열면 포커스가 대화 상자 안으로 이동하고, 닫으면 대화 상자를 열었던 버튼으로 돌아갑니다. 사용자가 처음 사용할 필드에 `autofocus` 속성을 지정하세요. 데이터를 삭제하는 등 되돌리기 어려운 동작을 확인하는 대화 상자에서는 안전한 동작에 지정하세요.
+- `show-modal`로 열면 포커스가 대화 상자 안으로 이동하고, 닫으면 대화 상자를 열었던 버튼으로 돌아갑니다. 사용자가 처음 사용할 필드에 `autofocus` 속성을 지정하세요. 데이터를 삭제하는 등 되돌리기 어려운 동작을 확인하는 대화 상자에서는 안전한 동작에 지정하고, 대화 상자를 [경고 대화 상자](#alert-dialog)로 만드세요. `role="alertdialog"`를 지정하고 `aria-describedby`가 설명을 가리키게 합니다.
+- [메뉴](/components/menu#behavior) 항목에서 연 대화 상자는 그 아래의 메뉴를 닫습니다. 대화 상자가 닫힐 때는 대화 상자를 연 항목이 이미 숨겨져 있으므로, 메뉴 동작이 메뉴 버튼으로 포커스를 돌려줍니다.
+- 스크롤되면서 컨트롤이 없는 `dialog-body`는 <kbd>Tab</kbd>이 멈추는 곳이 되어 방향키로 스크롤할 수 있으며, 그 앞에 포커스를 받는 요소가 없으면 Chromium은 대화 상자의 첫 포커스를 이 영역에 줍니다. 대화 상자가 가장자리를 넘는 부분을 잘라 내므로 포커스 링은 영역 안쪽에 그려집니다. 사용자가 시작할 컨트롤이 중요하다면 그 컨트롤에 `autofocus`를 지정하세요.
 - 탭한 뒤에는 Safari가 대화 상자 안에서 브라우저가 포커스를 준 컨트롤에 키보드 포커스 링을 그립니다. `drawer` 동작을 연결하면 스와이프로 닫는 대화 상자든 아니든, 누르기로 대화 상자를 열었을 때 그 컨트롤에 포커스 링 없이 포커스를 다시 줍니다. 키로 열었을 때는 포커스 링이 포커스가 이동한 위치를 보여 주며, 텍스트 필드는 입력할 위치를 알려 주는 포커스 링을 유지합니다.
 - `command`와 `commandfor`는 최신 Chrome, Edge, Firefox, Safari에서 지원됩니다. 이전 브라우저에서는 클릭 핸들러에서 `dialog.showModal()` 메서드를 호출하세요. 스타일시트는 그대로 사용합니다.
 - 스와이프만으로 닫을 수 있게 하지 마세요. 닫기 버튼이나 대화 상자를 닫는 동작을 남겨 두세요. <kbd>Esc</kbd> 키로도 여전히 닫을 수 있습니다. 디텐트가 있는 시트에서 손잡이는 "시트 높이"처럼 접근 가능한 이름이 있는 버튼입니다. 드래그할 때와 마찬가지로 버튼을 누르거나 키를 사용해 높이를 바꿀 수 있습니다. 디텐트가 없으면 손잡이는 보조 기술에서 숨겨진 홈입니다. 손잡이의 조작 영역은 64×24px이며, 터치 화면에서는 높이가 44px입니다.
 
-## React, Svelte, Vue \{#frameworks\}
+## React, Svelte 및 Vue \{#frameworks\}
 
-`dialog` 컴포넌트는 애플리케이션 상태에 따라 대화 상자를 열고 닫으며, 브라우저에서 대화 상자가 열리거나 닫히면 이를 알립니다. 대화 상자를 여는 요소와 내부 요소는 페이지의 마크업에서 직접 정의합니다. 컴포넌트는 모든 대화 상자에 `drawer` 동작을 연결하므로, `dialog-swipe`와 `dialog-panel`을 갖춘 드로어나 시트는 스와이프로 닫을 수 있으며, 다른 방식으로 닫힐 때와 마찬가지로 컴포넌트가 이를 알립니다. `dialog-swipe`가 없는 대화 상자에서는 이 동작이 탭한 뒤 브라우저가 포커스를 준 컨트롤에 포커스 링이 그려지지 않게 하는 일만 합니다. `npx master-ui add dialog`로 컴포넌트를 프로젝트에 복사하세요. 컴포넌트의 구성과 사용법은 [React, Svelte, Vue](/guide/frameworks)에서 확인할 수 있습니다.
+`dialog` 컴포넌트는 애플리케이션 상태에 따라 대화 상자를 열고 닫으며, 브라우저에서 대화 상자가 열리거나 닫히면 이를 알립니다. 대화 상자를 여는 요소와 내부 요소는 페이지의 마크업에서 직접 정의합니다. 컴포넌트는 모든 대화 상자에 `drawer` 동작을 연결하므로, `dialog-swipe`와 `dialog-panel`을 갖춘 드로어나 시트는 스와이프로 닫을 수 있으며, 다른 방식으로 닫힐 때와 마찬가지로 컴포넌트가 이를 알립니다. `dialog-swipe`가 없는 대화 상자에서는 이 동작이 탭한 뒤 브라우저가 포커스를 준 컨트롤에 포커스 링이 그려지지 않게 하는 일만 합니다. 컴포넌트는 대화 상자에 `closedby="any"`를 지정하며, `role="alertdialog"`를 전달하면 `closedby="closerequest"`를 지정합니다. 다르게 하려면 `closedby`를 전달하세요. `npx master-ui add dialog`로 컴포넌트를 프로젝트에 복사하세요. 컴포넌트의 구성과 사용법은 [React, Svelte 및 Vue](/guide/frameworks)에서 확인할 수 있습니다.
 
 <FrameworkSource name="dialog" />
 
@@ -283,6 +460,12 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 ## 사용자 지정 속성 \{#custom-properties\}
 
 <ContractTable name="dialog" show="properties" />
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['popover', 'panel', 'command', 'lightbox']} />
+
+<ComponentLinks kind="blocks" slugs={['share']} />
 
 ## 소스 \{#source\}
 
