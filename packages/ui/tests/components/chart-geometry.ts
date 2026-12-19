@@ -74,9 +74,22 @@ export async function verifyChartGeometry(browser: Browser, css: string, { schem
     for (const width of [320, 360, 375, 560, 708, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 })
       const read = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-axis]')].map((chart) => {
+        // No named function in here: the bundler's helper for a function's name does not exist in the page.
+        const read = {
+        // Where letters stand is the run of their characters. Each engine's box around SVG text is its own: on Linux
+        // Chromium's takes in the ink of a glyph that reaches past its origin, the hook of a J, and Firefox's adds a
+        // pixel on every side, so a name that begins at the plot's edge would read as a pixel past it.
+        glyphs(element: Element) {
+          const text = element as SVGTextElement, count = text.getNumberOfChars(), matrix = text.getScreenCTM()
+          if (!count || !matrix) { const { left, right, top, bottom } = element.getBoundingClientRect(); return { left, right, top, bottom } }
+          const first = text.getExtentOfChar(0), last = text.getExtentOfChar(count - 1)
+          const corners = [first, last].flatMap(cell => [new DOMPoint(cell.x, cell.y), new DOMPoint(cell.x + cell.width, cell.y + cell.height)].map(point => point.matrixTransform(matrix)))
+          return { left: Math.min(...corners.map(point => point.x)), right: Math.max(...corners.map(point => point.x)), top: Math.min(...corners.map(point => point.y)), bottom: Math.max(...corners.map(point => point.y)) }
+        },
+        }
         const plot = chart.querySelector('.chart-plot')!.getBoundingClientRect()
         // A name that gave way is clipped away whole, from its end: one that is shown is clipped by nothing.
-        const names = [...chart.querySelectorAll('.chart-tick-x')].map(tick => ({ text: tick.textContent ?? '', place: tick.getAttribute('x'), box: tick.getBoundingClientRect(), clip: parseFloat(getComputedStyle(tick).clipPath.split(' ')[1] ?? '0') })).filter(name => name.clip <= 0)
+        const names = [...chart.querySelectorAll('.chart-tick-x')].map(tick => ({ text: tick.textContent ?? '', place: tick.getAttribute('x'), box: read.glyphs(tick), clip: parseFloat(getComputedStyle(tick).clipPath.split(' ')[1] ?? '0') })).filter(name => name.clip <= 0)
         return { plot: { left: plot.left, right: plot.right }, names: names.map(name => ({ text: name.text, place: name.place, left: name.box.left, right: name.box.right })).sort((a, b) => a.left - b.left) }
       }))
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, `no chart widens a page ${width}px wide`)
@@ -114,6 +127,16 @@ export async function verifyChartGeometry(browser: Browser, css: string, { schem
         // No named function in here: the bundler's helper for a function's name does not exist in the page.
         const read = {
           box(element: Element) { const { left, right, top, bottom } = element.getBoundingClientRect(); return { left, right, top, bottom } },
+        // Where letters stand is the run of their characters. Each engine's box around SVG text is its own: on Linux
+        // Chromium's takes in the ink of a glyph that reaches past its origin, the hook of a J, and Firefox's adds a
+        // pixel on every side, so a name that begins at the plot's edge would read as a pixel past it.
+        glyphs(element: Element) {
+          const text = element as SVGTextElement, count = text.getNumberOfChars(), matrix = text.getScreenCTM()
+          if (!count || !matrix) { const { left, right, top, bottom } = element.getBoundingClientRect(); return { left, right, top, bottom } }
+          const first = text.getExtentOfChar(0), last = text.getExtentOfChar(count - 1)
+          const corners = [first, last].flatMap(cell => [new DOMPoint(cell.x, cell.y), new DOMPoint(cell.x + cell.width, cell.y + cell.height)].map(point => point.matrixTransform(matrix)))
+          return { left: Math.min(...corners.map(point => point.x)), right: Math.max(...corners.map(point => point.x)), top: Math.min(...corners.map(point => point.y)), bottom: Math.max(...corners.map(point => point.y)) }
+        },
           // A name that gave way is clipped away whole, or not displayed.
           shown(tick: Element) { const style = getComputedStyle(tick); return style.display !== 'none' && style.visibility !== 'hidden' && parseFloat(style.clipPath.split(' ')[1] ?? '0') <= 0 },
         }
@@ -130,11 +153,11 @@ export async function verifyChartGeometry(browser: Browser, css: string, { schem
           }).filter(box => box.right >= box.left && box.bottom >= box.top),
           samples: [...chart.querySelectorAll('.chart-rule-key')].filter(rule => parseFloat(getComputedStyle(rule).strokeWidth) > 0).map(read.box),
           labels: [...chart.querySelectorAll('.chart-note')].map(note => note.textContent),
-          notes: [...chart.querySelectorAll('.chart-note')].filter(read.shown).map(note => ({ text: note.textContent, over: note.classList.contains('chart-note-over'), key: note.classList.contains('chart-note-key'), need: parseFloat(getComputedStyle(note).getPropertyValue('--chart-need')) || 0, until: parseFloat(getComputedStyle(note).getPropertyValue('--chart-until')) || 0, ...read.box(note) })),
+          notes: [...chart.querySelectorAll('.chart-note')].filter(read.shown).map(note => ({ text: note.textContent, over: note.classList.contains('chart-note-over'), key: note.classList.contains('chart-note-key'), need: parseFloat(getComputedStyle(note).getPropertyValue('--chart-need')) || 0, until: parseFloat(getComputedStyle(note).getPropertyValue('--chart-until')) || 0, ...read.glyphs(note) })),
           em: parseFloat(getComputedStyle(chart.querySelector('.chart-body')!).fontSize),
           bars: [...chart.querySelectorAll('.chart-bar, .chart-stem, .chart-dot:not(.chart-dot-quiet)')].map(read.box),
-          values: [...chart.querySelectorAll('.chart-value')].map(value => ({ text: value.textContent, ...read.box(value) })),
-          ticks: [...chart.querySelectorAll('.chart-tick')].filter(read.shown).map(tick => ({ text: tick.textContent, ...read.box(tick) })),
+          values: [...chart.querySelectorAll('.chart-value')].map(value => ({ text: value.textContent, ...read.glyphs(value) })),
+          ticks: [...chart.querySelectorAll('.chart-tick')].filter(read.shown).map(tick => ({ text: tick.textContent, ...read.glyphs(tick) })),
         }
       }))
       type Box = { left: number, right: number, top: number, bottom: number }

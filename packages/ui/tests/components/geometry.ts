@@ -231,7 +231,8 @@ export async function verifyComponentGeometry(browser: Browser, { theme, scheme,
     }
     assert.equal(values.hang.width, values.hang.height, 'a hanging square button alone in a holder that fits it keeps its width')
     for (const { name, plain, into, chosen, marker } of values.intoRows) {
-      assert.equal(into.height, plain.height, `${name}: the ring around a row that takes a drop takes no room`)
+      // Firefox reads the two rows' heights a float's noise apart, 45.29999 and 45.30000.
+      assert.ok(Math.abs(into.height - plain.height) < .01, `${name}: the ring around a row that takes a drop takes no room: ${into.height}, ${plain.height}`)
       assert.equal(into.style, 'solid', `${name}: and it is an outline, inside the row`)
       assert.ok(into.width >= 1 && into.offset === -into.width, `${name}: ${JSON.stringify(into)}`)
       assert.deepEqual([chosen.style, chosen.width, chosen.color], [into.style, into.width, into.color], `${name}: a selected row is ringed the same`)
