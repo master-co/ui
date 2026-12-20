@@ -1,6 +1,6 @@
 // Holds the release workflow to its contract: npm publishes through trusted publishing alone, and the
-// site is delivered through the pages-stable Git ref only after a completed release, without any
-// Cloudflare credential. Run with `bun run check:release`.
+// site is delivered to its Worker only after a completed release, from the exact output it verified,
+// with the Cloudflare token confined to the one step that uploads it. Run with `bun run check:release`.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { YAML } from 'bun'
@@ -9,7 +9,7 @@ const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'
 const releaseWorkflow = YAML.parse(read('.github/workflows/release.yml'))
 const ciWorkflow = YAML.parse(read('.github/workflows/ci.yml'))
 
-assert.equal(releaseWorkflow.concurrency['cancel-in-progress'], false, 'Keep the release serialized while Pages builds')
+assert.equal(releaseWorkflow.concurrency['cancel-in-progress'], false, 'Keep the release serialized while the site delivers')
 
 const release = releaseWorkflow.jobs.release
 assert.equal(release.permissions['id-token'], 'write', 'npm trusted publishing requires GitHub OIDC permission')
@@ -28,47 +28,54 @@ for (const condition of [`needs.release.result == 'success'`, `needs.verify-regi
   `needs.release.outputs.released == 'false'`, `needs.verify-registry.result == 'skipped'`]) {
   assert.ok(site.if.includes(condition), `Site delivery is missing a release gate: ${condition}`)
 }
-assert.deepEqual(site.permissions, { contents: 'write', checks: 'read' })
+assert.deepEqual(site.permissions, { contents: 'write' })
+assert.deepEqual(site.environment, { name: 'site', url: 'https://ui.master.co' }, 'The Cloudflare token belongs to the site environment')
 assert.equal(site.env.PUBLIC_VERSION, undefined, 'The delivery plan sets the documented version, with or without a release')
 assert.equal(site.env.PUBLIC_URL, 'https://ui.master.co', 'Only the canonical site is delivered')
-// One Pages project serves the site; the same repository variables as Master CSS name it.
-for (const [name, variable] of [['PAGES_PROJECT', 'CLOUDFLARE_PAGES_PROJECT'], ['PAGES_SUBDOMAIN', 'CLOUDFLARE_PAGES_SUBDOMAIN'], ['PAGES_RELEASE_MODE', 'CLOUDFLARE_PAGES_MODE']]) {
+for (const [name, variable] of [['WORKER', 'CLOUDFLARE_WORKER'], ['WORKERS_SUBDOMAIN', 'CLOUDFLARE_WORKERS_SUBDOMAIN'], ['DELIVERY_MODE', 'CLOUDFLARE_DELIVERY_MODE']]) {
   assert.equal(site.env[name], `\${{ vars.${variable} }}`)
 }
 const planStep = site.steps.find(step => step.id === 'plan')
-assert.equal(planStep?.run, 'node scripts/pages-site-release.mjs plan')
+assert.equal(planStep?.run, 'node scripts/site-release.mjs plan')
 assert.equal(planStep.env.RELEASED, '${{ needs.release.outputs.released }}')
 assert.equal(planStep.env.RELEASE_VERSION, '${{ needs.release.outputs.version }}')
 for (const step of site.steps.slice(site.steps.indexOf(planStep) + 1)) {
   assert.match(step.if ?? '', /steps\.plan\.outputs\.deliver == 'true'/, `Only a planned delivery may run: ${step.name}`)
 }
-for (const [file, workflow] of [['release.yml', releaseWorkflow], ['ci.yml', ciWorkflow]]) {
-  assert.doesNotMatch(JSON.stringify(workflow), /CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID|wrangler pages deploy/, `${file}: Git delivery must not use Cloudflare credentials or upload commands`)
+// Only the delivery step holds the token, and only through the script that checks what it uploads.
+assert.doesNotMatch(JSON.stringify(ciWorkflow), /CLOUDFLARE_API_TOKEN|wrangler (?:pages )?deploy|versions (?:upload|deploy)/, 'ci.yml: validation must not hold a Cloudflare token or deploy')
+assert.doesNotMatch(read('.github/workflows/release.yml'), /wrangler|pages deploy/, 'release.yml: deploy only through scripts/site-release.mjs')
+for (const [name, job] of Object.entries(releaseWorkflow.jobs)) {
+  for (const env of [job.env, ...(job.steps ?? []).filter(step => step.run !== 'node scripts/site-release.mjs deliver').map(step => step.env)]) {
+    assert.equal(env?.CLOUDFLARE_API_TOKEN, undefined, `${name}: only the delivery step holds the Cloudflare token`)
+  }
 }
 const siteRuns = site.steps.map(step => step.run ?? '').join('\n')
 let position = -1
-for (const command of ['pages-site-release.mjs plan', 'pages-site-release.mjs preflight', 'bun run build', 'pages-site-release.mjs identity',
-  'bun run test:site-hosting', 'bun run test:site\n', 'pages-site-release.mjs manifest', 'pages-site-release.mjs deliver']) {
+for (const command of ['site-release.mjs plan', 'site-release.mjs preflight', 'bun run build', 'site-release.mjs identity',
+  'bun run test:site-hosting', 'bun run test:site\n', 'site-release.mjs manifest', 'site-release.mjs deliver']) {
   const next = siteRuns.indexOf(command, position + 1)
   assert.ok(next > position, `Site release command must follow its prerequisites: ${command.trim()}`)
   position = next
 }
-const delivery = site.steps.find(step => step.run === 'node scripts/pages-site-release.mjs deliver')
+const delivery = site.steps.find(step => step.run === 'node scripts/site-release.mjs deliver')
 assert.equal(delivery.env.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}')
+assert.equal(delivery.env.CLOUDFLARE_API_TOKEN, '${{ secrets.CLOUDFLARE_API_TOKEN }}')
+assert.equal(delivery.env.CLOUDFLARE_ACCOUNT_ID, '${{ vars.CLOUDFLARE_ACCOUNT_ID }}')
 assert.equal(site.steps.filter(step => step.env?.GITHUB_TOKEN).length, 1, 'Do not expose the repository write token while building the site')
 const receipt = site.steps.find(step => step.uses === 'actions/upload-artifact@v7' && step.with.path === 'release-artifacts/site-delivery.json')
 assert.equal(receipt?.if, '${{ always() && steps.plan.outputs.deliver == \'true\' }}', 'Keep the receipt when a delivery step fails after an external write')
 assert.equal(receipt.with.name, 'site-delivery-${{ github.sha }}-${{ github.run_attempt }}', 'Retain each workflow attempt independently')
 
-const hosted = read('scripts/build-site-hosted.sh')
-assert.ok(hosted.indexOf('hosted-prepare') < hosted.indexOf('bun install --frozen-lockfile'), 'Prove the release before installing')
-assert.ok(hosted.indexOf('hosted-verify') > hosted.indexOf('bun run build'), 'Verify the output after building it')
-assert.doesNotMatch(hosted, /^\s*eval\b/m, 'Never evaluate downloaded release metadata as shell code')
-assert.equal(JSON.parse(read('package.json')).scripts['build:site:cloudflare-pages'], 'bash scripts/build-site-hosted.sh')
-assert.equal(JSON.parse(read('wrangler.jsonc')).pages_build_output_dir, 'site/out', 'Pages reads the root Wrangler configuration')
-assert.ok(!existsSync(new URL('../site/wrangler.jsonc', import.meta.url)), 'Keep one Wrangler configuration, at the Pages root')
+const worker = JSON.parse(read('wrangler.jsonc'))
+assert.equal(worker.assets?.directory, 'site/out', 'The Worker serves the verified output')
+assert.deepEqual(worker.routes, [{ pattern: 'ui.master.co', custom_domain: true }], 'The Worker serves the canonical hostname')
+assert.equal(worker.workers_dev, false, 'The canonical hostname is the only production host')
+assert.equal(worker.preview_urls, true, 'Every version is verified at its Version URL before it serves')
+assert.ok(!existsSync(new URL('../site/wrangler.jsonc', import.meta.url)), 'Keep one Wrangler configuration, at the repository root')
+for (const file of ['_worker.js', '_routes.json']) assert.ok(!existsSync(new URL(`../site/public/${file}`, import.meta.url)), `A Worker would serve site/public/${file} as an asset`)
 
 const validation = ciWorkflow.jobs.validate.steps.map(step => step.run ?? '').join('\n')
 for (const command of ['bun run check:release', 'bun run test:release']) assert.ok(validation.includes(command), `CI must run ${command}`)
 
-process.stdout.write('Validated OIDC-only npm publication and gated, exact-output Pages Git delivery without Cloudflare credentials.\n')
+process.stdout.write('Validated OIDC-only npm publication and gated, exact-output Worker delivery with a confined Cloudflare token.\n')

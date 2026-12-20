@@ -88,18 +88,20 @@ jobs:
     # A release delivers only once the registry serves it with provenance.
     if: ${{ always() && needs.release.result == 'success' && (needs.verify-registry.result == 'success' || (needs.release.outputs.released == 'false' && needs.verify-registry.result == 'skipped')) }}
     runs-on: ubuntu-latest
-    # Includes the wait for the Cloudflare Pages build of pages-stable and for ui.master.co to serve it.
+    # Includes the build, the site checks and the waits for the Version URL and for ui.master.co to serve it.
     timeout-minutes: 75
+    # The Cloudflare token is a secret of this environment, which only main may deploy from. See site/README.md.
+    environment:
+      name: site
+      url: https://ui.master.co
     permissions:
-      contents: write # attach the site manifest to the release and move pages-stable
-      checks: read # read the Cloudflare Pages check of the delivered commit
-    # Cloudflare Pages builds pages-stable with its Git integration (scripts/build-site-hosted.sh);
-    # this job holds no Cloudflare credential and uploads nothing to Cloudflare. See site/README.md.
+      contents: write # attach the site manifest to the release
+    # The job uploads the exact output it verified to the Worker: Cloudflare builds nothing.
     env:
       PUBLIC_URL: https://ui.master.co
-      PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
-      PAGES_SUBDOMAIN: ${{ vars.CLOUDFLARE_PAGES_SUBDOMAIN }}
-      PAGES_RELEASE_MODE: ${{ vars.CLOUDFLARE_PAGES_MODE }}
+      WORKER: ${{ vars.CLOUDFLARE_WORKER }}
+      WORKERS_SUBDOMAIN: ${{ vars.CLOUDFLARE_WORKERS_SUBDOMAIN }}
+      DELIVERY_MODE: ${{ vars.CLOUDFLARE_DELIVERY_MODE }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -110,24 +112,24 @@ jobs:
       # Sets PUBLIC_VERSION and SITE_DELIVERY for the following steps when the site delivers.
       - name: Plan the site delivery for this push
         id: plan
-        run: node scripts/pages-site-release.mjs plan
+        run: node scripts/site-release.mjs plan
         env:
           RELEASED: ${{ needs.release.outputs.released }}
           RELEASE_VERSION: ${{ needs.release.outputs.version }}
       - name: Require the release tag and the version the registry serves
         if: ${{ steps.plan.outputs.deliver == 'true' }}
-        run: node scripts/pages-site-release.mjs preflight
-      # Cloudflare must reproduce these final, verified bytes.
+        run: node scripts/site-release.mjs preflight
+      # The Worker serves these final, verified bytes.
       - name: Build the exact site revision with its identity
         if: ${{ steps.plan.outputs.deliver == 'true' }}
         run: |
           bun run build
-          node scripts/pages-site-release.mjs identity
+          node scripts/site-release.mjs identity
       - name: Install browser
         if: ${{ steps.plan.outputs.deliver == 'true' }}
         run: bun x playwright install --with-deps chromium
         working-directory: packages/ui
-      - name: Verify the final output on the Pages runtime and in a browser
+      - name: Verify the final output on the Workers runtime and in a browser
         if: ${{ steps.plan.outputs.deliver == 'true' }}
         run: |
           bun run test:site-hosting
@@ -136,7 +138,7 @@ jobs:
           MASTER_UI_BROWSER: chromium
       - name: Create the output manifest
         if: ${{ steps.plan.outputs.deliver == 'true' }}
-        run: node scripts/pages-site-release.mjs manifest
+        run: node scripts/site-release.mjs manifest
       - name: Retain the verified site output
         if: ${{ steps.plan.outputs.deliver == 'true' }}
         uses: actions/upload-artifact@v7
@@ -148,11 +150,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
-      - name: Publish the manifest, advance pages-stable and wait for the deployment
+      - name: Publish the manifest, upload the Worker version, verify it and deploy it
         if: ${{ steps.plan.outputs.deliver == 'true' }}
-        run: node scripts/pages-site-release.mjs deliver
+        run: node scripts/site-release.mjs deliver
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       - name: Retain the delivery receipt
         if: ${{ always() && steps.plan.outputs.deliver == 'true' }}
         uses: actions/upload-artifact@v7

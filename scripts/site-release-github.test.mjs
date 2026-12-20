@@ -1,19 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { advancePointer, completedPagesCheck, downloadManifest, downloadPublicBytes, publishManifest, verifyLiveIdentity, waitForLiveIdentity, waitForPages } from './pages-release-github.mjs'
-import { identityPath, inventoryDigest, jsonBytes, manifestName, manifestUrl, sha256 } from './pages-site-manifest.mjs'
+import { downloadManifest, downloadPublicBytes, publishManifest, userAgent, verifyLiveIdentity, versionOrigin, waitForLiveIdentity } from './site-release-github.mjs'
+import { identityPath, inventoryDigest, jsonBytes, manifestName, manifestUrl, sha256 } from './site-manifest.mjs'
 
 const metadata = { repository: 'master-co/ui', revision: 'a'.repeat(40), releaseRevision: 'a'.repeat(40), version: '0.0.7', tag: 'v0.0.7',
-  channel: 'main', deliveryBranch: 'pages-stable', project: 'fixture', subdomain: 'fixture-suffix.pages.dev', origin: 'https://ui.master.co' }
-const files = [{ path: '_routes.json', size: 13, sha256: 'c'.repeat(64) }, { path: '_worker.js', size: 17, sha256: 'd'.repeat(64) },
-  { path: 'index.html', size: 10, sha256: 'a'.repeat(64) }, { path: identityPath, size: 20, sha256: 'b'.repeat(64) }]
-const manifest = { schemaVersion: 1, ...metadata, files, buildDigest: inventoryDigest(files),
+  channel: 'main', worker: 'fixture', subdomain: 'fixture-account.workers.dev', origin: 'https://ui.master.co' }
+const files = [{ path: '404.html', size: 12, sha256: 'e'.repeat(64) }, { path: '_headers', size: 13, sha256: 'c'.repeat(64) },
+  { path: '_redirects', size: 17, sha256: 'd'.repeat(64) }, { path: 'index.html', size: 10, sha256: 'a'.repeat(64) },
+  { path: identityPath, size: 20, sha256: 'b'.repeat(64) }]
+const manifest = { schemaVersion: 2, ...metadata, files, buildDigest: inventoryDigest(files),
   registry: { url: 'https://registry.npmjs.org/', channel: 'latest', packages: [
     { name: '@master/ui', version: '0.0.7', integrity: 'sha512-YQ==', provenance: true }
   ] } }
 const token = 'fixture-token', data = jsonBytes(manifest), assetName = manifestName(metadata)
 const createdAt = '2026-11-05T00:00:00Z'
-const identity = { schemaVersion: 1, ...metadata, payloadDigest: inventoryDigest(files.filter(file => file.path !== identityPath)) }
+const identity = { schemaVersion: 2, ...metadata, payloadDigest: inventoryDigest(files.filter(file => file.path !== identityPath)) }
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status })
 
 function releaseApi({ existing, conflict, race = false, immutable = false } = {}) {
@@ -42,7 +43,7 @@ function releaseApi({ existing, conflict, race = false, immutable = false } = {}
   return { fetchApi, calls }
 }
 
-test('a manifest is created once and the public downloaded bytes are checked before ref advancement', async () => {
+test('a manifest is created once and the public downloaded bytes are checked before a version uploads', async () => {
   const server = releaseApi()
   const proof = await publishManifest(metadata, data, { token, fetchApi: server.fetchApi })
   assert.equal(proof.sha256, sha256(data))
@@ -110,74 +111,31 @@ function pointerApi({ initial = 'b'.repeat(40), reject = false, concurrent = fal
   } }
 }
 
-test('an existing delivery ref advances without force and without creating a commit', async () => {
-  const server = pointerApi()
-  assert.deepEqual(await advancePointer(metadata, { token, fetchApi: server.fetchApi }), { advanced: true })
-  assert.deepEqual(server.mutations.map(call => [call.method, call.body]), [['PATCH', { sha: metadata.revision, force: false }]])
-  assert.ok(server.mutations[0].url.endsWith('/git/refs/heads/pages-stable'))
-  await assert.rejects(advancePointer({ ...metadata, deliveryBranch: 'main' }, { token, fetchApi: async () => { throw new Error('must not request') } }))
-})
-
-test('initial creation and already-selected source remain distinct from force or synthetic commits', async () => {
-  const initial = pointerApi({ initial: null })
-  await advancePointer(metadata, { token, fetchApi: initial.fetchApi })
-  assert.deepEqual(initial.mutations.map(call => [call.method, call.body]), [['POST', { ref: 'refs/heads/pages-stable', sha: metadata.revision }]])
-  const same = pointerApi({ initial: metadata.revision })
-  assert.deepEqual(await advancePointer(metadata, { token, fetchApi: same.fetchApi }), { advanced: false })
-  assert.equal(same.mutations.length, 0)
-  await assert.rejects(advancePointer(metadata, { token, fetchApi: pointerApi({ reject: true }).fetchApi }), /fast-forward/)
-  await assert.rejects(advancePointer(metadata, { token, fetchApi: pointerApi({ concurrent: true }).fetchApi }), /concurrently/)
-})
-
-const deploymentId = '12345678-1234-1234-1234-123456789abc'
-const check = { id: 42, head_sha: metadata.revision, app: { slug: 'cloudflare-workers-and-pages' }, name: `Cloudflare Pages: ${metadata.project}`,
-  started_at: createdAt, status: 'completed', conclusion: 'success', external_id: deploymentId,
-  details_url: `https://dash.cloudflare.com/?to=/fixture-account/pages/view/${metadata.project}/${deploymentId}` }
-
-test('the watcher identifies the actual Cloudflare App, project route and exact source rather than another same-named check', () => {
-  const proof = completedPagesCheck([check], { metadata, startedAt: createdAt })
-  assert.equal(proof.deploymentUrl, `https://12345678.${metadata.subdomain}`)
-  assert.ok(!JSON.stringify(proof).includes(deploymentId))
-  assert.equal(completedPagesCheck([{ ...check, name: 'Cloudflare Pages' }], { metadata, startedAt: createdAt }).checkRunId, 42)
-  for (const wrong of [
-    { ...check, head_sha: 'f'.repeat(40) }, { ...check, app: { slug: 'github-actions' } },
-    { ...check, name: 'Workers Builds: fixture' }, { ...check, name: 'Cloudflare Pages: other-project' }, { ...check, started_at: '2025-01-01T00:00:00Z' },
-    { ...check, details_url: check.details_url.replace('/fixture/', '/other-project/') },
-    { ...check, details_url: check.details_url.replace('dash.cloudflare.com', 'untrusted.example') }
-  ]) assert.equal(completedPagesCheck([wrong], { metadata, startedAt: createdAt }), null)
-  assert.equal(completedPagesCheck([{ ...check, status: 'in_progress' }], { metadata, startedAt: createdAt }), null)
-  assert.throws(() => completedPagesCheck([{ ...check, conclusion: 'failure' }], { metadata, startedAt: createdAt }))
-})
-
-test('all-check selection separates projects and accepts a newer official retry only after it finishes', () => {
-  const other = { ...check, id: 100, details_url: check.details_url.replace('/fixture/', '/other-project/') }
-  assert.equal(completedPagesCheck([other, check], { metadata, startedAt: createdAt }).checkRunId, 42)
-  assert.equal(completedPagesCheck([check, { ...check, id: 43, status: 'in_progress' }], { metadata, startedAt: createdAt }), null)
-})
-
-test('an App success is followed by an unauthenticated immutable identity check', async () => {
+test('a version answers at its Version URL, and only there or at the canonical origin is a delivery read', async () => {
+  const id = '12345678-90ab-4cde-8f01-23456789abcd'
+  const version = versionOrigin(metadata, id)
+  assert.equal(version, `https://12345678-fixture.${metadata.subdomain}`)
+  assert.throws(() => versionOrigin(metadata, 'not-a-version'))
   const calls = []
   const fetchApi = async (url, options) => {
     calls.push(url)
-    if (url.startsWith('https://api.github.com/')) {
-      assert.ok(url.includes('filter=all'))
-      assert.equal(options.headers.Authorization, `Bearer ${token}`)
-      return json({ check_runs: [check] })
-    }
-    assert.equal(url, `https://12345678.${metadata.subdomain}/${identityPath}`)
-    assert.equal(options.headers, undefined)
+    assert.equal(options.headers['User-Agent'], userAgent, 'Name the client for the Browser Integrity Check')
+    assert.ok(!options.headers.Authorization, 'Never send a credential to a public origin')
     return new Response(JSON.stringify(identity), { headers: { 'X-Robots-Tag': 'noindex' } })
   }
-  const proof = await waitForPages(metadata, { token, startedAt: createdAt, manifest, fetchApi })
-  assert.equal(proof.checkRunId, 42)
-  assert.equal(calls.length, 2)
+  await verifyLiveIdentity(version, metadata, manifest, fetchApi, { requireNoindex: true })
+  assert.deepEqual(calls, [`${version}/${identityPath}`])
+  for (const origin of [`https://12345678-other.${metadata.subdomain}`, `https://fixture.${metadata.subdomain}`, 'https://12345678.fixture-suffix.pages.dev', 'https://ui.master.co.example.com']) {
+    await assert.rejects(verifyLiveIdentity(origin, metadata, manifest, fetchApi), /canonical origin or a Version URL/)
+  }
   await verifyLiveIdentity(metadata.origin, metadata, manifest, async () => json(identity))
   await assert.rejects(verifyLiveIdentity(metadata.origin, metadata, manifest, async () => json({ ...identity, revision: 'f'.repeat(40) })))
+  await assert.rejects(verifyLiveIdentity(metadata.origin, metadata, manifest, async () => json({ ...identity, schemaVersion: 1 })))
   await assert.rejects(verifyLiveIdentity(metadata.origin, metadata, manifest, async () => json({}, 404)))
 })
 
-test('immutable Pages identity requires its real noindex response header while canonical identity does not', async () => {
-  const immutable = `https://12345678.${metadata.subdomain}`
+test('a Version URL requires its real noindex response header while canonical identity does not', async () => {
+  const immutable = `https://12345678-fixture.${metadata.subdomain}`
   await assert.rejects(verifyLiveIdentity(immutable, metadata, manifest, async () => json(identity), { requireNoindex: true }), /X-Robots-Tag/)
   await assert.rejects(verifyLiveIdentity(immutable, metadata, manifest, async () => new Response(JSON.stringify(identity), {
     headers: { 'X-Robots-Tag': 'noarchive, notnoindex' }
@@ -200,9 +158,12 @@ test('the canonical identity is polled until the custom domain serves the exact 
   await assert.rejects(waitForLiveIdentity(metadata.origin, metadata, manifest, {
     fetchApi: async () => json({ ...identity, revision: 'f'.repeat(40) }), wait: async () => {}, timeout: 0
   }), /identity differs/)
-})
-
-test('a skipped or missing Pages check cannot turn the aggregate delivery green', async () => {
-  await assert.rejects(waitForPages(metadata, { token, startedAt: createdAt, manifest,
-    fetchApi: async () => json({ check_runs: [] }), wait: async () => {}, timeout: 2 }), /Timed out/)
+  // A new Version URL can answer 404 before it serves; a Version URL needs its noindex header throughout.
+  let polls = 0
+  const version = `https://12345678-fixture.${metadata.subdomain}`
+  await waitForLiveIdentity(version, metadata, manifest, { requireNoindex: true, wait: async () => {},
+    fetchApi: async () => ++polls < 2 ? json({}, 404) : new Response(JSON.stringify(identity), { headers: { 'X-Robots-Tag': 'noindex' } }) })
+  assert.equal(polls, 2)
+  await assert.rejects(waitForLiveIdentity(version, metadata, manifest, { requireNoindex: true, wait: async () => {}, timeout: 0,
+    fetchApi: async () => json(identity) }), /X-Robots-Tag/)
 })

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { createServer } from 'node:net'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
-import worker from '../public/_worker.js'
+import worker from '../worker.js'
 
 const site = fileURLToPath(new URL('../', import.meta.url))
 const retired = '/r/layout-arrangements.json'
@@ -29,26 +29,29 @@ test('only the retired item bypasses assets, including HEAD and query variants',
         const response = new Response('asset response', { status: 404 })
         assert.equal(await worker.fetch(request, { ASSETS: { fetch(value) { assert.equal(value, request); return response } } }), response)
     }
-    const routes = JSON.parse(await readFile(path.join(site, 'public/_routes.json'), 'utf8'))
-    assert.deepEqual(routes, { version: 1, include: [retired], exclude: [] })
+    const config = JSON.parse(await readFile(path.join(site, '../wrangler.jsonc'), 'utf8'))
+    assert.deepEqual(config.assets.run_worker_first, [retired], 'Only the retired item runs the Worker before the asset lookup')
 })
 
-test('actual Pages dispatch retires a stale asset while preserving static redirects and content', { timeout: 90_000 }, async () => {
+test('the actual Workers dispatch retires a stale asset while preserving static redirects and content', { timeout: 90_000 }, async () => {
     const scratch = await mkdtemp(path.join(tmpdir(), 'master-ui-retirement-'))
     let serverProcess
     let logs = ''
     try {
         const output = path.join(scratch, 'out')
         await cp(path.resolve(site, processEnvOutput()), output, { recursive: true })
-        assert.deepEqual(await readFile(path.join(output, '_worker.js')), await readFile(path.join(site, 'public/_worker.js')))
-        assert.deepEqual(await readFile(path.join(output, '_routes.json')), await readFile(path.join(site, 'public/_routes.json')))
+        for (const file of ['_worker.js', '_routes.json']) await assert.rejects(readFile(path.join(output, file)), `A Worker would serve ${file} as an asset`)
         // Reproduce the removed asset still existing in a serving layer: the worker must win.
         await writeFile(path.join(output, retired), JSON.stringify({ name: 'layout-arrangements', files: [{ content: 'stale' }] }))
+        // The repository's Worker, serving this copy of the output. Wrangler 4.129's bundled local runtime supports
+        // dates through 2026-09-10; this tests standard asset routing and Request/Response APIs, and production keeps its date.
+        const config = JSON.parse(await readFile(path.join(site, '../wrangler.jsonc'), 'utf8'))
+        const local = path.join(scratch, 'wrangler.json')
+        await writeFile(local, JSON.stringify({ ...config, $schema: undefined, routes: undefined, main: path.join(site, 'worker.js'),
+            compatibility_date: '2026-09-10', assets: { ...config.assets, directory: output } }))
         const port = await freePort()
         const origin = `http://127.0.0.1:${port}`
-        // Wrangler 4.129's bundled local runtime supports dates through 2026-09-10.
-        // This tests standard Pages routing/Request/Response APIs; production keeps its configured date.
-        serverProcess = spawn(path.join(site, '../node_modules/.bin/wrangler'), ['pages', 'dev', output, '--compatibility-date', '2026-09-10', '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', '0', '--persist-to', path.join(scratch, 'state')], {
+        serverProcess = spawn(path.join(site, '../node_modules/.bin/wrangler'), ['dev', '--config', local, '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', '0', '--persist-to', path.join(scratch, 'state')], {
             cwd: site, env: { ...globalThis.process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false' }, stdio: ['ignore', 'pipe', 'pipe']
         })
         serverProcess.stdout.on('data', chunk => { logs += chunk })
@@ -59,7 +62,7 @@ test('actual Pages dispatch retires a stale asset while preserving static redire
             try { if ((await fetch(origin + '/guide/design')).status === 200) { ready = true; break } } catch {}
             await new Promise(resolve => setTimeout(resolve, 100))
         }
-        assert.ok(ready, `Pages did not start: ${logs}`)
+        assert.ok(ready, `The Worker did not start: ${logs}`)
         for (const method of ['GET', 'HEAD']) {
             const response = await fetch(origin + retired, { method, redirect: 'manual' })
             assert.equal(response.status, 410)
@@ -76,6 +79,13 @@ test('actual Pages dispatch retires a stale asset while preserving static redire
             assert.ok((await target.json()).files.length > 0, name)
         }
         assert.equal((await fetch(origin + '/r/layout-does-not-exist.json', { redirect: 'manual' })).status, 404)
+        // Each matching `_headers` rule adds its value: a second rule for the registry answered `*, *`, which a browser refuses.
+        assert.equal((await fetch(origin + '/r/button.json')).headers.get('access-control-allow-origin'), '*')
+        assert.equal((await fetch(origin + '/_astro/' + (await readdir(path.join(output, '_astro')))[0])).headers.get('cache-control'), 'public, max-age=31536000, immutable')
+        const html = await fetch(origin + '/guide/design.html', { redirect: 'manual' })
+        assert.ok([307, 308].includes(html.status), 'A page answers at its address without .html')
+        assert.equal(new URL(html.headers.get('location'), origin).pathname, '/guide/design')
+        for (const file of ['/_headers', '/_redirects']) assert.equal((await fetch(origin + file)).status, 404, `${file} configures the Worker and is not served`)
         assert.equal(await (await fetch(origin + '/guide/design.md')).text(), await readFile(path.join(output, 'guide/design.md'), 'utf8'))
         for (const [pathname, type] of [
             ['/robots.txt', 'text/plain'], ['/sitemap.xml', 'application/xml'],

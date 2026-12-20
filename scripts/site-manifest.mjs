@@ -5,15 +5,20 @@ import path from 'node:path'
 
 export const repository = 'master-co/ui'
 export const identityPath = 'site-release.json'
-// The only site channel: releases from main, delivered through pages-stable to the canonical origin.
+// The only site channel: releases from main, delivered to the canonical origin.
 export const channels = {
-  main: { deliveryBranch: 'pages-stable', origin: 'https://ui.master.co' }
+  main: { origin: 'https://ui.master.co' }
 }
-// The Pages worker retires a removed registry item; a build without it would serve that stale item again.
-export const requiredOutput = ['_worker.js', '_routes.json']
+// Workers static assets read the headers and redirects from the output, and serve a missing page the nearest 404.
+export const requiredOutput = ['index.html', '404.html', '_headers', '_redirects']
+// Pages' routing files are plain assets to a Worker, which would serve them; the Worker's script is site/worker.js.
+export const forbiddenOutput = ['_worker.js', '_routes.json']
+// Workers Free holds 20,000 files in a version and 25 MiB in a file.
+export const maximumFiles = 20_000
+export const maximumFileBytes = 25 * 1024 ** 2
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 export const jsonBytes = value => Buffer.from(JSON.stringify(value, null, 2) + '\n')
-const metadataKeys = ['repository', 'revision', 'releaseRevision', 'version', 'tag', 'channel', 'deliveryBranch', 'project', 'subdomain', 'origin']
+const metadataKeys = ['repository', 'revision', 'releaseRevision', 'version', 'tag', 'channel', 'worker', 'subdomain', 'origin']
 
 export function releaseMetadata(input) {
   const result = Object.fromEntries(metadataKeys.map(key => [key, input[key]]))
@@ -26,10 +31,9 @@ export function releaseMetadata(input) {
   assert.match(result.version ?? '', /^\d+\.\d+\.\d+$/, 'The site documents a released version')
   assert.ok(!['0.0.0', '1.2.0'].includes(result.version), `v${result.version} is an unpublished baseline, not a release`)
   assert.equal(result.tag, `v${result.version}`, 'The exact published version tag is required')
-  assert.equal(result.deliveryBranch, channels[result.channel].deliveryBranch)
   assert.equal(result.origin, channels[result.channel].origin)
-  assert.match(result.project ?? '', /^[a-z0-9][a-z0-9-]{0,62}$/, 'A Pages project name is required')
-  assert.match(result.subdomain ?? '', /^[a-z0-9][a-z0-9-]{0,62}\.pages\.dev$/, 'Use the actual Pages subdomain, independently of the project name')
+  assert.match(result.worker ?? '', /^[a-z0-9][a-z0-9-]{0,62}$/, 'A Worker name is required')
+  assert.match(result.subdomain ?? '', /^[a-z0-9][a-z0-9-]{0,62}\.workers\.dev$/, "Use the account's actual workers.dev subdomain")
   return result
 }
 
@@ -63,25 +67,25 @@ export async function outputInventory(directory, excluded = new Set()) {
       assert.ok(stat.isFile(), `Output must contain regular files: ${relative}`)
       assertFilePath(relative)
       if (excluded.has(relative)) return
-      assert.ok(stat.size <= 25 * 1024 ** 2, `Pages file exceeds 25 MiB: ${relative}`)
+      assert.ok(stat.size <= maximumFileBytes, `A Worker asset exceeds 25 MiB: ${relative}`)
       files.push({ path: relative, size: stat.size, sha256: sha256(await readFile(file)) })
     }
   }
   await visit('')
   files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
-  assert.ok(files.length > 0 && files.length <= 100_000, 'A bounded, nonempty output inventory is required')
+  assert.ok(files.length > 0 && files.length <= maximumFiles, 'A bounded, nonempty output inventory is required')
   return files
 }
 
 function assertRequiredOutput(files) {
   const paths = new Set(files.map(file => file.path))
-  assert.ok(paths.has('index.html'), 'Production HTML is required')
   for (const file of requiredOutput) assert.ok(paths.has(file), `The site output must contain ${file}`)
+  for (const file of forbiddenOutput) assert.ok(!paths.has(file), `The site output must not contain ${file}`)
 }
 
 function identityBytes(metadata, payloadDigest) {
   // This descriptor does not contain its own hash or the enclosing manifest hash.
-  return jsonBytes({ schemaVersion: 1, ...metadata, payloadDigest })
+  return jsonBytes({ schemaVersion: 2, ...metadata, payloadDigest })
 }
 
 /** Writes the public identity of this delivery into the output; its digest covers every other file. */
@@ -113,16 +117,16 @@ export function validateRegistryEvidence(registry, metadata) {
 }
 
 export function validateManifest(value, expected) {
-  assert.equal(value?.schemaVersion, 1, 'Unsupported site manifest schema')
+  assert.equal(value?.schemaVersion, 2, 'Unsupported site manifest schema')
   const metadata = releaseMetadata(value)
   if (expected) assert.deepEqual(metadata, releaseMetadata(expected), 'Site manifest release identity differs')
   assert.deepEqual(Object.keys(value).sort(), ['schemaVersion', ...metadataKeys, 'files', 'buildDigest', 'registry'].sort())
   validateRegistryEvidence(value.registry, metadata)
-  assert.ok(Array.isArray(value.files) && value.files.length > 0 && value.files.length <= 100_000)
+  assert.ok(Array.isArray(value.files) && value.files.length > 0 && value.files.length <= maximumFiles)
   for (const file of value.files) {
     assert.deepEqual(Object.keys(file).sort(), ['path', 'sha256', 'size'])
     assertFilePath(file.path)
-    assert.ok(Number.isSafeInteger(file.size) && file.size >= 0 && file.size <= 25 * 1024 ** 2)
+    assert.ok(Number.isSafeInteger(file.size) && file.size >= 0 && file.size <= maximumFileBytes)
     assert.match(file.sha256 ?? '', /^[a-f0-9]{64}$/)
   }
   const paths = value.files.map(file => file.path)
@@ -137,7 +141,7 @@ export function validateManifest(value, expected) {
 export async function verifyOutput(directory, manifest, expected) {
   const metadata = validateManifest(manifest, expected)
   const files = await outputInventory(directory)
-  assert.deepEqual(files, manifest.files, 'Cloudflare output differs from the verified release output')
+  assert.deepEqual(files, manifest.files, 'The output differs from the verified release output')
   const payload = files.filter(file => file.path !== identityPath)
   assert.ok((await readFile(path.join(directory, identityPath))).equals(identityBytes(metadata, inventoryDigest(payload))), 'Public site identity differs')
   return { revision: metadata.revision, version: metadata.version, files: files.length, buildDigest: inventoryDigest(files) }
@@ -153,7 +157,7 @@ export async function createManifest(directory, input, registry) {
   const payload = files.filter(file => file.path !== identityPath)
   assert.ok((await readFile(path.join(directory, identityPath))).equals(identityBytes(metadata, inventoryDigest(payload))),
     'Public site identity differs from this delivery; write it before verifying the output')
-  const manifest = { schemaVersion: 1, ...metadata, registry, files, buildDigest: inventoryDigest(files) }
+  const manifest = { schemaVersion: 2, ...metadata, registry, files, buildDigest: inventoryDigest(files) }
   await verifyOutput(directory, manifest, metadata)
   return manifest
 }

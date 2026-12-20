@@ -1,5 +1,6 @@
-// This retired registry item must not fall through to a stale Pages asset.
-// All current content and the nine valid registry redirects remain static.
+// The site's Worker. Static assets answer every path but one: this retired registry item, which `run_worker_first`
+// sends here before the asset lookup, so a stale copy of it can never be served. The nine valid registry redirects
+// and all current content stay static.
 export default {
     fetch(request, env) {
         if (new URL(request.url).pathname !== '/r/layout-arrangements.json') {
