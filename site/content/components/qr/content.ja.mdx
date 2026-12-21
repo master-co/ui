@@ -1,0 +1,261 @@
+---
+title: "QR コード"
+description: "スマートフォンのカメラで読み取るコードです。どちらのテーマでも、明るいプレートに暗いモジュールで描きます。"
+---
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
+
+QR コードは、この画面にあるものをスマートフォンに渡します。認証アプリに登録するセットアップキー、スマートフォンをサインインさせるリンク、入口で見せるチケットなどです。`qr` クラスはコードを載せるプレートで、どちらのテーマでも明るい色です。コードは 1 つのインライン `<svg>` で、`qr` [ビヘイビア](/guide/behaviors)がプレートの `data-value` から書き出します。カメラがいつも手元にあるとは限らず、スマートフォンは自分の画面を読み取れません。そのため、同じ行き先を必ずテキストでもコードの横に示します。たどれるリンクか、[コピー](/components/copy)ボタンを添えたキーです。
+
+<ComponentPreview name="default" height={208} narrowHeight={351} title="QR コード" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-lg">
+  <div class="qr" data-value="otpauth://totp/Atlas:mina%40atlas.dev?secret=JBSWY3DPEHPK3PXP&issuer=Atlas">
+    <svg class="qr-code" role="img" aria-label="QR code to add Atlas to an authenticator app"></svg>
+  </div>
+  <div class="grid gap-sm max-w(240)">
+    <p class="m(0) fg-text-strong font-medium">Scan with your authenticator app</p>
+    <p class="m(0) text-sm fg-text-muted">No camera at hand? Enter this setup key instead.</p>
+    <div class="flex items-center gap(6)">
+      <code class="code" id="qr-setup-key">JBSW Y3DP EHPK 3PXP</code>
+      <button type="button" class="btn btn-quiet btn-square btn-sm copy" commandfor="qr-setup-key" command="--copy" value="JBSWY3DPEHPK3PXP" aria-label="Copy the setup key">
+        <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+        <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      </button>
+      <output class="copy-status"></output>
+    </div>
+  </div>
+</div>`} caption="2 要素認証の設定。コードには otpauth アドレスが入り、その中のキーを、入力やコピーができるようにコードの横に示します。" />
+
+## 仕組み \{#how-it-works\}
+
+- `qr` はプレートです。`--color-surface-scan` で塗った、一辺が `--qr-size` の正方形で、0.5px の輪郭線があり、影はありません。プレートの `data-value` がコードの内容で、`data-level` が[誤り訂正](#levels)のレベルです。
+- `qr-code` は図で、`role="img"` と、読み取ると何が起きるかを伝える `aria-label` を持つインライン `<svg>` です。ページは空のまま書き出し、ビヘイビアがその `viewBox` と、`qr-modules` クラスを持つ 1 つの `<path>` を書き込みます。暗いモジュールはすべてこのパスに入ります。
+- 図はモジュール単位で寸法を取り、カメラが必要とする 4 モジュール分のクワイエットゾーンを、上下左右すべてについて `viewBox` にあらかじめ含めています。そのため、プレートにパディングは不要で、コードはプレートとともに拡大縮小し、サイズが変わってもスクリプトは実行されません。この余白には、ほかに何も置いてはいけません。
+- モジュールはエッジをぼかさずに `--color-on-scan` で描き、その上には何も重ねません。影も、ぼかしも、着色もありません。プレートはどの面にも置けます。面はコンポーネントの一部ではありません。
+
+QR コードが保持するのはテキストです。スマートフォンがそれをどう扱うかはテキストで決まります。`https://` のアドレスは開かれ、`otpauth://` のアドレスは認証アプリへの登録が提案され、`WIFI:` はネットワークに接続し、それ以外はテキストとして表示されます。
+
+## ビヘイビア \{#behavior\}
+
+`attach()` はすべての `qr` を見つけてコードを書き出します。1 つだけに適用する場合や、スクリプトから値を渡す場合は次のようにします。
+
+```js name=app.js
+import { qr } from '@master/ui/behaviors/qr.js'
+
+const code = qr(document.querySelector('.qr'))
+
+code.value                                  // 'https://atlas.dev/signin/9f2c1a7e04'
+code.value = 'https://atlas.dev/signin/41c7' // writes another code
+```
+
+- **値。** ビヘイビアは `data-value` を読み取り、ページがこの属性か `data-level` を変更するたびに、コードを書き直します。返される関数の `value` は、スクリプトから扱う同じ値です。設定してもイベントは発行されず、属性もそのままです。オプションの `value` と `level` は、この 2 つの属性の代わりになります。
+- **書き出すもの。** どのスマートフォンでも読み取れる種類の、QR コード モデル 2 のシンボルです。40 あるバージョンのうち、そのレベルで値を収められる最小のものを選び、値全体が使えるモードのうち最も密度の高いもの（数字、英大文字と数字からなる英数字、または UTF-8 のバイト）で符号化します。リード・ソロモン符号のコード語を付け、規格の 4 つのペナルティ規則で失点が最も少ないマスクを適用します。
+- **すでにある図。** [サーバーが描いた](#server)コードは照合し、正しければそのままにします。属性は書き込みません。`data-value` のないプレートには一切触れません。
+- **長すぎる値。** 最大のコードに収まるのは、レベル L で 2,953 バイト、H で 1,273 バイトです。それより長い値は `RangeError` になります。スクリプトが `value` を設定した場合はその場で例外が投げられ、図は元のコードのままです。属性から来た場合は捕捉されないエラーとして報告されるため、ページのほかの部分には引き続きビヘイビアが適用されます。それほど長いコードは、どのみち画面からは読み取れません。コードには短いアドレスを入れ、データはその先に置きます。
+
+ビヘイビアが返す関数を呼ぶと、属性の追跡を止めます。図はそのまま残ります。
+
+## サイズ \{#sizes\}
+
+`--qr-size` はプレートの一辺で、指定しなければ 10rem です。`qr-sm` は 7.5rem、`qr-lg` は 13rem です。どのサイズにするかは、使える幅ではなく、コードの内容で決まります。値が長いほどコードのモジュール数は増え、カメラは 1 モジュールあたりおよそ 3 CSS ピクセルの幅を必要とします。
+
+<ComponentPreview name="sizes" height={293} mediumHeight={477} narrowHeight={621} title="サイズ" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-col items-center gap-md">
+  <div class="flex flex-col flex-row@media(min-width:30rem) flex-wrap items-center items-end@media(min-width:30rem) justify-center gap-lg">
+    <div class="qr qr-sm" data-value="https://atlas.dev/t/8F2K">
+      <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    </div>
+    <div class="qr" data-value="https://atlas.dev/t/8F2K">
+      <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    </div>
+    <div class="qr qr-lg" data-value="https://atlas.dev/t/8F2K">
+      <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    </div>
+  </div>
+  <a class="link" href="https://atlas.dev/t/8F2K">atlas.dev/t/8F2K</a>
+</div>`} caption="同じ短いアドレスを qr-sm、既定のサイズ、qr-lg で表示しています。" />
+
+つまり、プレートには下限があります。クワイエットゾーンを含めた図の `viewBox` の幅に、3 ピクセルを掛けた値です。スタイルシートにはコードの内容がわからないため、この下限を強制しません。モジュール数は [`qrLayout()`](#server) の `size + 8` でわかります。
+
+| プレート | 一辺 | 最大のコード | L、M、Q、H で収まる量 |
+| --- | --- | --- | --- |
+| `qr-sm` | 120px | バージョン 3、29 モジュール | 53、42、32、24 バイト |
+| `qr` | 160px | バージョン 7、45 モジュール | 154、122、86、64 バイト |
+| `qr-lg` | 208px | バージョン 11、61 モジュール | 321、251、177、137 バイト |
+
+1 バイトはアドレスの 1 文字にあたります。数字だけなら 2 倍以上、英大文字と数字ならおよそ 1.5 倍の文字数が収まります。紙の場合、コードは一辺のおよそ 10 倍の距離から読み取られます。手に持って読むものは 2cm 以上に、壁に貼るものは読み取る距離の 10 分の 1 の幅にします。プレートは与えられた幅を超えて大きくならないため、ページが許す最も狭い幅で下限を確かめてください。
+
+## 誤り訂正 \{#levels\}
+
+コードには予備のコード語が含まれ、カメラは見えない部分をそれを使って復元します。`data-level` はその量を決めます。量を増やすと、同じ値でもモジュール数の多いコードになり、1 つひとつのモジュールは小さくなります。そのため、レベルを上げることはトレードオフであり、単純に安全になるわけではありません。
+
+<ComponentPreview name="levels" height={247} mediumHeight={425} narrowHeight={425} title="誤り訂正" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-col items-center gap-md">
+  <div class="grid grid-cols(2) grid-cols(4)@media(min-width:40rem) gap-md">
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="L">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level L"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">L</span> · 29 modules</figcaption>
+    </figure>
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="M">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level M"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">M</span> · 29 modules</figcaption>
+    </figure>
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="Q">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level Q"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">Q</span> · 33 modules</figcaption>
+    </figure>
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="H">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level H"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">H</span> · 37 modules</figcaption>
+    </figure>
+  </div>
+  <a class="link" href="https://atlas.dev/invite/mina-okafor">atlas.dev/invite/mina-okafor</a>
+</div>`} caption="同じアドレスを各レベルで表示しています。L と M では一辺 29 モジュール、Q では 33、H では 37 です。" />
+
+| レベル | 復元できる量の目安 | 用途 |
+| --- | --- | --- |
+| `L` | 7% | きれいな画面に表示する長い値。損傷よりもモジュールの大きさが重要な場合 |
+| `M` | 15% | 画面と、ほとんどの用途。既定 |
+| `Q` | 25% | 手で扱う、折り曲げる、ガラス越しに見る印刷物。[マーク](#mark)を入れるときの最低レベル |
+| `H` | 30% | マーク入りのコード、ステッカー、ラベルなど、傷が付いたり一部が隠れたりするもの |
+
+## マーク \{#mark\}
+
+`qr-mark` は、コードの中央にマークを置きます。`alt` を空にした `<img>` か、[アイコン](/components/icon)を 1 つ入れたボックスです。マークはモジュールを覆い、カメラは覆われたモジュールをすべて誤り訂正から復元しなければなりません。そのため、コンポーネントがマークを入れるのは、それが正当に成り立つ場合に限ります。
+
+- マークの幅はプレートの 5 分の 1 で、それより大きくはしません。周囲の空白の正方形を含めて、コードのモジュールの 5〜8% を占めます。
+- プレート内に `qr-mark` があると、ビヘイビアはコードをレベル H で書き出します。`data-level` で Q を指定した場合は Q で書き出し、それより低くはしません。マークの下にあるモジュールは、上下左右に半モジュールずつ広い範囲で図から除くため、マークは空白の正方形の上に載ります。
+- そのうえで、コードのどのブロックでも、失われる量が誤り訂正で復元できる量の半分を超えない最小のバージョンを選びます。残りの半分はカメラのために取っておきます。そのため、短いアドレスは一辺 41 モジュールのバージョン 6 のコードになります。レベル M だけならバージョン 3 で済む値です。`qr-lg` を指定するか、少なくとも既定のサイズにします。
+
+<ComponentPreview name="mark" height={256} narrowHeight={391} title="マーク" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-md">
+  <div class="qr qr-lg" data-value="https://atlas.dev/t/8F2K-QX41">
+    <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    <span class="qr-mark"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5H20Q21.5 5 21.5 6.5V9A3 3 0 0 0 21.5 15V17.5Q21.5 19 20 19H4Q2.5 19 2.5 17.5V15A3 3 0 0 0 2.5 9V6.5Q2.5 5 4 5Z"/><path d="M15 7.5L15 16.5" stroke-linecap="butt" stroke-dasharray="1.5 2.25"/></svg></span>
+  </div>
+  <div class="grid gap-sm max-w(208)">
+    <p class="m(0) fg-text-strong font-medium">Show this at the door</p>
+    <p class="m(0) text-sm fg-text-muted">Or open the ticket on the phone you will bring.</p>
+    <div class="flex items-center gap(6)">
+      <a class="link" id="qr-ticket-link" href="https://atlas.dev/t/8F2K-QX41">atlas.dev/t/8F2K-QX41</a>
+      <button type="button" class="btn btn-quiet btn-square btn-sm copy" commandfor="qr-ticket-link" command="--copy" value="https://atlas.dev/t/8F2K-QX41" aria-label="Copy the ticket link">
+        <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+        <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      </button>
+      <output class="copy-status"></output>
+    </div>
+  </div>
+</div>`} caption="製品のマークを入れたチケット。レベル H で、中央を空けています。" />
+
+マークは、プレート上で無地の暗い色に保ちます。色には `--color-on-scan` を使います。ビヘイビアはコードを書き出すたびにマークを探すため、後から追加したマークは、次に値が変わったときから反映されます。マークを想定せずに書き出したコードの上に重ねたマーク、これより大きなマーク、角に置いた 2 つ目のマークは、コンポーネントが保証する範囲の外です。角は 3 つの位置検出パターンの場所で、カメラはそのうち 1 つでも見失うと、コードをまったく見つけられません。
+
+## 期限切れ、使用済み、読み込み中 \{#states\}
+
+スマートフォンをサインインさせるコードは、短い時間、1 回だけ有効です。もう読み取らせないときは、`qr-veil` をプレートの上に重ねます。モジュールはカメラが読み取れない淡い跡まで後退し、マークは消え、覆いが何が起きたかを伝えて次の操作を示します。これがプレートの状態ではなくパーツなのは、中に入るのがページの内容、つまり短い言葉と[ボタン](/components/button)だからです。表示と非表示は `hidden` 属性で切り替えます。
+
+<ComponentPreview name="expired" height={208} narrowHeight={361} title="期限切れ" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-lg">
+  <div class="qr" data-value="https://atlas.dev/signin/9f2c1a7e04">
+    <svg class="qr-code" role="img" aria-label="QR code that signs your phone in to Atlas"></svg>
+    <div class="qr-veil">
+      <span>This code expired</span>
+      <button type="button" class="btn btn-sm">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.1767 6.5674A5.9666 5.9666 0 0 1 12.3585 3.6514L13.7126 5.0075A0.5 0.5 0 0 1 13.8253 5.2444A0.7044 0.7044 0 0 1 13.2444 5.8253A0.5008 0.5008 0 0 1 12.9797 5.6869L11.6364 4.3432Q10.6813 3.3314 9.3396 2.9629Q7.9979 2.5945 6.66 2.9768Q5.3222 3.359 4.3776 4.3807Q3.4331 5.4023 3.1567 6.766A0.5 0.5 0 0 1 2.1667 6.6649A0.4988 0.4988 0 0 1 2.1767 6.5674Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M13.3333 2.3333L13.3333 5.1333A0.2 0.2 0 0 1 13.1333 5.3333L10.3333 5.3333"/><path d="M2.1747 10.7556A0.5008 0.5008 0 0 0 2.3131 11.0203L3.6415 12.3486A5.9659 5.9659 0 0 0 13.8276 9.4084A0.5 0.5 0 0 0 12.8631 9.1632L12.8433 9.234Q12.5669 10.5977 11.6224 11.6193Q10.6778 12.641 9.34 13.0232Q8.0021 13.4055 6.6604 13.0371Q5.3187 12.6686 4.3636 11.6568L2.9925 10.2874A0.5 0.5 0 0 0 2.7556 10.1747A0.7044 0.7044 0 0 0 2.1747 10.7556Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.6667 13.6667L2.6667 10.8667A0.2 0.2 0 0 1 2.8667 10.6667L5.6667 10.6667"/></svg>
+        New code
+      </button>
+    </div>
+  </div>
+  <div class="grid gap-sm max-w(240)">
+    <p class="m(0) fg-text-strong font-medium">Sign in on your phone</p>
+    <p class="m(0) text-sm fg-text-muted">A code is good for two minutes. On the phone itself, open the link and sign in there.</p>
+    <a class="link w-fit" href="https://atlas.dev/signin">atlas.dev/signin</a>
+  </div>
+</div>`} caption="期限切れのコード。覆いがそのことを伝え、新しいコードを提案します。" />
+
+覆いは利用者に見せるためのものです。期限切れのコードを拒否するのはサーバーです。新しいコードが届いたら、それを `data-value` に書き込み、覆いを非表示にします。覆いを非表示にすると、そのボタンもなくなります。フォーカスがボタンにあった場合は、コードの横のリンクかキーにフォーカスを移します。
+
+新しいコードを作っている間は、覆いに[スピナー](/components/spinner)と状況を示す文を入れます。言葉が読み上げられるように、その覆いに `role="status"` を指定し、言葉ですでに伝わるため、スピナーは支援技術から隠します。まだ一度も表示していないコードの場合は、同じサイズの[スケルトン](/components/skeleton)でプレートの場所を確保します。
+
+<ComponentPreview name="loading" height={208} narrowHeight={361} title="新しいコードの作成中" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-lg">
+  <div class="qr" data-value="https://atlas.dev/signin/9f2c1a7e04">
+    <svg class="qr-code" role="img" aria-label="QR code that signs your phone in to Atlas"></svg>
+    <div class="qr-veil" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Making a new code</span>
+    </div>
+  </div>
+  <div class="grid gap-sm max-w(240)">
+    <p class="m(0) fg-text-strong font-medium">Sign in on your phone</p>
+    <p class="m(0) text-sm fg-text-muted">A code is good for two minutes. On the phone itself, open the link and sign in there.</p>
+    <a class="link w-fit" href="https://atlas.dev/signin">atlas.dev/signin</a>
+  </div>
+</div>`} caption="サーバーが別のコードを作っている間の、同じプレート。" />
+
+覆いは、どちらのテーマでもライトテーマのトークンで描きます。その下のプレートがどちらのテーマでも明るいからです。中に入れるボタンやスピナーに、追加の指定は必要ありません。
+
+## サーバーでの生成 \{#server\}
+
+`qrLayout(value, { level, mark })` は図をデータとして返し、要素を読み取りません。そのため、サーバー、テンプレート、ビルドの処理でも、ビヘイビアと同じコードを書き出せます。この場合、ページにそのためのスクリプトは不要で、コードは最初の HTML に含まれます。
+
+```js name=ticket.js
+import { qrLayout } from '@master/ui/behaviors/qr.js'
+
+const { viewBox, d, version, size } = qrLayout('https://atlas.dev/t/8F2K-QX41')
+
+const html = `<div class="qr">
+  <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone" viewBox="${viewBox}"><path class="qr-modules" d="${d}"/></svg>
+</div>`
+```
+
+| 戻り値 | 内容 |
+| --- | --- |
+| `viewBox` | 図のボックス。コードと、上下左右 4 モジュール分のクワイエットゾーン |
+| `d` | すべての暗いモジュール。1 つのパスの `d` として |
+| `size` | クワイエットゾーンを除いた、コードの一辺のモジュール数 |
+| `version`、`level`、`mask`、`mode` | 1〜40 のバージョン、書き出したレベル、選んだマスク、そして `numeric`、`alphanumeric`、`byte` のいずれか |
+| `modules` | 行ごとのコード。暗いモジュールは `true`。ページ独自のレンダラー向け |
+| `mark` | マークのために空けた正方形。`viewBox` の単位で示し、ない場合は `null` |
+
+マークアップに `qr-mark` がある場合は、`mark: true` を渡します。サーバーが描いたプレートに `data-value` を付けなければ、どのスクリプトもそのプレートに触れません。付けておけば、ビヘイビアは図が正しいことを確かめ、以後は属性の変化を追跡します。
+
+## ダークモードとテーマ \{#dark-mode\}
+
+プレートはテーマに従いません。読み取り機は明るい地の上の暗いモジュールを探し、その逆を読み取れないものも多いため、`--color-surface-scan` は明るく、`--color-on-scan` は暗い色です。これは moonstone でも obsidian でも同じです。obsidian のプレートは白より一段控えめなパール色で、暗い面の横でまぶしくなりません。それでも 2 色のコントラスト比は 15:1 を超えます。テーマは、ほかのトークンと同じように 2 つのトークンを設定できますが、それぞれの `light-dark()` の両方の値で、プレートを明るく、モジュールを暗く保つ必要があります。色付きや半透明のプレートにコードを置かないでください。モジュールにブランドの色相を使う場合は、テーマが `--color-on-scan` で設定し、本文の文字と同じかそれより暗くします。
+
+## アクセシビリティ \{#accessibility\}
+
+- コードは画像です。読み取ると何が起きるかで名前を付けます。「QR code to add Atlas to an authenticator app」（Atlas を認証アプリに追加する QR コード）のようにし、中の文字列で名付けてはいけません。アドレスを 1 文字ずつ読み上げられても、利用者が使える情報は何もありません。
+- 同じ行き先を、必ずテキストでもコードの横に示します。アドレスには[リンク](/components/link)、シークレットには[コピー](/components/copy)ボタン付きのキーを使います。コードが見えない人、2 台目のデバイスを持っていない人、すでにスマートフォンで見ている人は、これを使って先に進めます。このページの例はすべてそうしています。
+- セットアップキーは 4 文字ずつ区切って読み、まとめてコピーします。区切って表示し、コピーボタンの `value` には区切りのないキーを渡します。
+- プレートはフォーカスを受け取らず、独自のロールも持ちません。そのため、覆いの中のボタンはボタンのままです。
+- コードの変化は言葉で伝えます。「This code expired」と読み上げる覆いや、新しいコードの準備ができたことを伝えるステータスは、画面を見ている利用者に見えているものを、スクリーンリーダーの利用者にも伝えます。
+- 強制カラーモードでも、プレートとモジュールは自身の色を保ちます。システムカラーでは、暗い地に明るいコードになるおそれがあり、多くのカメラはそれを読み取れません。ここでの 2 色は固定で、どちらの配色でもコントラストを保ちます。プレートには `CanvasText` のアウトラインが付き、覆いは `Canvas` で塗りつぶした面に `CanvasText` の文字で表示します。
+- 覆いの下のモジュールは移動を伴わずに薄れます。動きを抑える設定をしている利用者には、徐々に薄れることもなく、すぐに切り替わります。
+
+## React、Svelte、Vue \{#frameworks\}
+
+`qr` コンポーネントは、レンダリング時に `qrLayout()` からプレートと図を書き出します。そのため、サーバーは最初の HTML でコードを送り、ビヘイビアは適用されません。`value` はコードの内容、`label` は画像の名前、`level` は誤り訂正のレベルです。`mark` はマークを受け取り、React ではプロップ、Svelte ではスニペット、Vue ではスロットです。マークを渡すと、コンポーネントはマーク付きのコードを書き出します。子要素はプレートの上に置かれます。`qr-veil` がそれにあたります。コードに収まらないほど長い値は、レンダリング時に例外を投げます。`npx master-ui add qr` でプロジェクトにコピーできます。構成と使い方は [React、Svelte、Vue](/guide/frameworks) を参照してください。
+
+<FrameworkSource name="qr" />
+
+## クラス \{#classes\}
+
+<ContractTable name="qr" />
+
+## カスタムプロパティ \{#custom-properties\}
+
+<ContractTable name="qr" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['copy', 'otp', 'ticket', 'link']} />
+
+## ソース \{#source\}
+
+<ComponentSource name="qr" />

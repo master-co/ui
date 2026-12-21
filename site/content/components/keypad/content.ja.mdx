@@ -4,11 +4,12 @@ description: "コードや金額を親指で入力できる、電話機のよう
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 キーパッドは、コードや金額を親指で入力するための、電話機と同じ3列12ボタンの配列です。各キーは立体的で、押すとすぐに沈み込みます。大きな数字の下には、電話機と同じ小さな英字が並びます。キー自体は入力処理を行いません。各キーはボタンで、数字の入力先はページ側で指定します。
 
-<ComponentPreview name="default" height={344} title="キーパッド" bodyClass="flex flex-col items-center justify-center gap-md p-lg" caption="キーを押すと、スクリプトが対応する数字をフィールドに入力します。" html={`<input class="input input-lg text-center w-full max-w(272)" id="pad-amount" type="text" inputmode="none" value="" placeholder="0" aria-label="Amount">
+<ComponentPreview name="default" height={344} title="キーパッド" bodyClass="flex flex-col items-center justify-center gap-md p-lg" caption="キーを押すと、スクリプトが対応する数字をフィールドに入力します。小数点とその後の2桁を入力すると、それ以上何も追加できないキーは無効になります。" html={`<input class="input input-lg text-center w-full max-w(272)" id="pad-amount" type="text" inputmode="none" value="" placeholder="0" aria-label="Amount">
 <div class="keypad" id="pad" role="group" aria-label="Keypad">
   <button class="keypad-key" type="button" value="1">1</button>
   <button class="keypad-key" type="button" value="2">2<span class="keypad-letters">abc</span></button>
@@ -27,11 +28,28 @@ import ContractTable from '~/site/components/ContractTable.astro'
 </div>
 <script>
   var amount = document.getElementById('pad-amount')
-  document.getElementById('pad').addEventListener('click', function (event) {
+  var pad = document.getElementById('pad')
+  // An amount has one decimal point and two places after it: a key with nothing left to type is disabled.
+  function sync() {
+    var held = document.activeElement
+    var point = amount.value.indexOf('.')
+    var full = point > -1 && amount.value.length - point > 2
+    pad.querySelectorAll('button').forEach(function (key) {
+      if (key.value === '.') key.disabled = point > -1
+      else if (key.value !== 'delete') key.disabled = full
+    })
+    // A disabled key takes no focus: the keys go on from the next one that still answers.
+    var next = held
+    while (next && next.disabled) next = next.nextElementSibling
+    if (next && next !== held) next.focus()
+  }
+  pad.addEventListener('click', function (event) {
     var key = event.target.closest('button')
     if (!key) return
     amount.value = key.value === 'delete' ? amount.value.slice(0, -1) : amount.value + key.value
+    sync()
   })
+  amount.addEventListener('input', sync)
 </script>`} />
 
 ## キー \{#a-key\}
@@ -41,6 +59,8 @@ import ContractTable from '~/site/components/ContractTable.astro'
 `keypad-letters`は数字の下に表示する英字の行です。コードを単語として覚えるときに役立ちます。金額の入力には不要です。
 
 `keypad-key-quiet`は、削除、小数点、符号など、数字以外のキーに使います。押すまでは背景が付かないため、10個の数字キーがひとまとまりに見え、ほかのキーは補助操作として区別できます。キーパッドの角にキーがない場合は、空の`<span>`を置いてグリッドを保ちます。
+
+何も追加できないキーには`disabled`を指定します。キーは位置を保つため、親指が覚えた配置は変わりません。数字キーは平らなくぼみに沈み、数字も英字も無効状態のインク色になります。控えめなキーにはもともと背景がないため、無効状態のインク色になるだけです。どちらもポインター操作や押下に反応しません。上の例では、金額に小数点が含まれると小数点キーが無効になり、小数点の後に2桁続くと数字キーが無効になります。Deleteで削除すると、再び使えるようになります。
 
 ## キーパッドの配置 \{#the-pad\}
 
@@ -54,6 +74,8 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## ページ側のキー処理 \{#script\}
 
 キーパッド自体にビヘイビアはありません。金額に数字を追加する、[OTPフィールド](/components/otp)の1桁を埋める、発信するといったキーの処理は、ページ側で定義します。例のように、キーパッドにリスナーを1つ置くだけで十分です。押されたボタンの`value`を読み取り、対応する入力先に書き込みます。
+
+どのキーを無効にするかも、ページ側で決めます。例では、キーを押すたびと、フィールドに直接入力するたびに、フィールドの値から判断するため、両者が食い違うことはありません。無効なボタンはフォーカスを受け取れず、フォーカスがある間に無効になったボタンでは、キーボード操作の居場所がなくなります。そのため例では、まだ反応する次のキーにフォーカスを移しています。
 
 ページには実際の入力フィールドを用意してください。ハードウェアキーボードから入力でき、パスワードマネージャーも値を入力でき、スクリーンリーダーは値の変化を読み上げられます。そのフィールドに`inputmode="none"`を設定すると、スマートフォンでシステムキーボードが開いてキーパッドを覆うのを防げます。
 
@@ -71,6 +93,10 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="keypad" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['otp', 'input', 'stepper']} />
 
 ## ソース \{#source\}
 

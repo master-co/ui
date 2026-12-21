@@ -31,25 +31,67 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
-若每項目標的單位不同，請為每個數列各設 `max`。運動 30 分鐘、目標 60 分鐘，與走了 4,000 步、目標 8,000 步，都會填滿半圈。請移除範例的百分比格式函式，並在數列名稱中標明單位，讓讀者能正確解讀原始數值。也請移除固定的 `center`，並將圖表標籤改為說明運動分鐘數與步數。
+若每項目標的單位不同，請為每個資料序列各設 `max`。運動 30 分鐘、目標 60 分鐘，與走了 4,000 步、目標 8,000 步，都會填滿半圈。也請為每個資料序列各設 `format`，取代範例的百分比格式：在第一個資料序列設定 `format: function (value) { return value + ' min' }`，圖例就會寫出「30 min」，環的名稱則是「Exercise: 30 min / 60 min」，若沿用圖表的格式，這些地方都會寫成百分比；表格也會以相同的方式寫出。也請移除固定的 `center`，並將圖表標籤改為說明運動分鐘數與步數。
 
-[儀表圖](/components/gauge)只顯示單一數值，以及它有多接近上限。
+## 各自的總量 \{#max\}
+
+以不同事物計算的目標，有不同的總量：四十則議題、二十四次審查、十二次部署。為每個資料序列指定 `max`，每個環就會朝各自的總量填滿。圖例和中央說的是環的數值，而不是它的總量，因此請在圖表周圍的文字中說明各個總量，就像這裡的說明文字一樣；每個環的名稱會向螢幕閱讀器同時說出兩者。
+
+<ComponentPreview name="max" height={310} narrowHeight={422} title="各自的總量" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Sprint 42</h3>
+    <p class="card-description">Of 40 issues, 24 reviews and 12 deployments</p>
+  </div>
+  <figure class="chart chart-split" id="sprint" style="--chart-size: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('sprint'), {
+    type: 'rings',
+    label: 'Sprint 42: issues closed, reviews done and deployments made, each against its goal',
+    center: { value: '2', label: 'days left' },
+    series: [
+      { name: 'Issues', value: 34, max: 40 },
+      { name: 'Reviews', value: 15, max: 24 },
+      { name: 'Deployments', value: 15, max: 12 }
+    ]
+  })
+})
+</script>`} />
+
+環在達到 `max` 時填滿。超過之後，環保持閉合，並以一個帶有表面色外圈的圓點標示它又繞了多遠：以十二次為目標的十五次部署，位於第二圈的四分之一處。閉合的環無論超出多少看起來都一樣，因此這時無論在哪裡讀取，數值都會以相對於總量的方式說出：圖例和中央寫成 `15 / 12`，環的名稱再加上比例，例如「Deployments: 15 / 12 (125%)」。達到總量的兩倍時，第二圈就已繞滿，之後無論數值再大，圓點都停在頂端。數值為零時，只留下軌道。
+
+## 環的數量 \{#count\}
+
+這種形式適合兩到三個環。每個環都位於前一個環的內側，因此每多一個環，就會從中央占去寬度：三個環時，中央仍有空間放兩三個字元的數字和數值提示，四個環時就沒有了。四個以上的讀值請改用[橫向長條圖](/charts/bar#across)，或每一列一個[量表](/components/meter)。環是從外往內讀的，因此請把最重要的讀值放在第一個。
+
+## 多環圖、儀表或圓環圖 \{#choosing\}
+
+[儀表](/components/gauge)只顯示單一數值，以及它有多接近上限，旁邊沒有其他數值。加總成一個整體的各個部分，則適合[圓環圖](/charts/donut)：多環圖的各環不會加總，每個環都有自己的總量。
+
+## 無障礙 \{#accessibility\}
+
+- 每個環都是一個清單項目，說出它的名稱、數值和總量，例如「Issues: 34 / 40」。方向鍵從最外側的環往內移動，取得焦點的環會沿著它的軌道畫出外框。
+- 數值提示會取代 `center` 占據中央：先是數值，下方是環的名稱和它的色彩。
+- 環的軌道是它自身色彩的淡色，因此尚未達成的部分會被讀成同一個目標。圖例為每種色彩命名；請保留圖例，或在周圍的文字中為各環命名。
+
+[使用圖表](/guide/charts#accessibility)說明所有圖表形式共通的事項。
 
 ## 選項 \{#options\}
 
 | 選項 | 預設值 | |
 | --- | --- | --- |
 | `label` | 無 | 繪圖區的無障礙名稱，說明圖表呈現的內容與使用的單位 |
-| `series` | `[]` | 每個資料序列都有 `name`，並依圖表類型提供 `values`、扇區或圓環用的 `value`，或散佈圖用的 `points`。也可選擇提供 `category`、`type`，以及環的 `max` |
+| `series` | `[]` | 每個資料序列都有 `name`，並依圖表類型提供 `values`、扇形或圓環用的 `value`，或散佈圖用的 `points`。也可選擇提供 `category`、`type`，以及環的 `max` |
 | `max` | `100` | 一整圈代表的數值；資料序列本身的 `max` 優先 |
 | `format` | 依地區設定 | 數值的顯示格式 |
-| `hole`, `center` | `.7`、無 | 圓環圖的中空區域，以及圓環圖或多環圖中央顯示的內容 |
+| `hole`, `center` | `.7`、無 | 圓環圖中央的孔洞，以及圓環圖、多環圖或旭日圖中央顯示的內容：一個 `value` 和一個 `label`。`value` 為函式時，會接收目前顯示的數值總和並傳回要顯示的數字，讓總數跟著圖例變化 |
 | `legend`, `toggle` | 有兩個資料序列時顯示、`true` | 是否顯示圖例，以及圖例項目是否為核取方塊 |
 
 所有圖表類型共用數值提示、鍵盤操作、圖例、色彩和刻度。[圖表](/components/chart)列出這些共用功能，以及所有選項、類別和自訂屬性。
 
-## 相關項目 \{#related\}
+## 相關內容 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['donut', 'pie']} />
+<ComponentLinks kind="charts" slugs={['donut', 'pie', 'bar', 'bullet']} />
 
-<ComponentLinks slugs={['gauge', 'progress']} />
+<ComponentLinks slugs={['gauge', 'progress', 'meter']} />

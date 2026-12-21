@@ -6,6 +6,7 @@
  */
 
 /** @typedef {import('./chart-core.js').ChartKit} ChartKit */
+/** @typedef {import('./chart-core.js').ChartData} ChartData */
 
 /**
  * Tiles in a box, by the squarified layout: rows are filled along the box's shorter side for as long as adding
@@ -57,16 +58,17 @@ function form({ config, layout, shown, format, percent, real, width, numbers }) 
     const x = tile.x / aspect
     const wide = tile.width / aspect
     const value = /** @type {number} */ (series.value)
-    const text = `${format(value)} (${share.format(value / total)})`
+    const text = `${format(value, series)} (${share.format(value / total)})`
     // A name is written only on a tile that holds it in a plot 20rem wide and 10rem tall, the least a card gives it.
     const fits = wide * 320 >= width(series.name) * 7 + 22 && tile.height * 160 >= 26
     if (fits) layout.values.push({ text: series.name, classes: 'chart-value chart-value-tile', x: percent(x), y: percent(tile.y) })
-    if (fits && tile.height * 160 >= 46 && wide * 320 >= width(format(value)) * 7 + 22) layout.values.push({ text: format(value), classes: 'chart-value chart-value-tile chart-value-quiet', x: percent(x), y: percent(tile.y) })
+    if (fits && tile.height * 160 >= 46 && wide * 320 >= width(format(value, series)) * 7 + 22) layout.values.push({ text: format(value, series), classes: 'chart-value chart-value-tile chart-value-quiet', x: percent(x), y: percent(tile.y) })
     layout.points.push({
-      index,
+      index: series.index,
+      series: series.index,
       label: '',
       text: `${series.name}: ${text}`,
-      current: config.current === index,
+      current: config.current === series.index,
       x: x + wide / 2,
       y: tile.y,
       reach: wide / 2,
@@ -77,4 +79,16 @@ function form({ config, layout, shown, format, percent, real, width, numbers }) 
   })
 }
 
-export const chartTreemap = Object.assign(form, { types: ['treemap'], palette: /** @type {const} */ ('never') })
+/**
+ * The table: a row to a tile, with its value and its share of the whole.
+ * @param {ChartData} data
+ */
+function rows({ series, format, word, name, figure, share, real }) {
+  const total = series.reduce((sum, each) => sum + (real(each.value) && each.value > 0 ? each.value : 0), 0)
+  return {
+    columns: [{ name: word('name', 'Name'), numeric: false }, { name: word('value', 'Value'), numeric: true }, { name: word('share', 'Share'), numeric: true }],
+    rows: series.map((each) => [name(each.name), figure(each.value, (value) => format(value, each)), share(real(each.value) && each.value >= 0 && total ? each.value / total : NaN)]),
+  }
+}
+
+export const chartTreemap = Object.assign(form, { types: ['treemap'], palette: /** @type {const} */ ('never'), rows })

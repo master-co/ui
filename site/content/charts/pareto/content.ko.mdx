@@ -1,0 +1,89 @@
+---
+title: "파레토 차트"
+description: "한 집계를 이루는 원인들을 큰 것부터 늘어놓고, 그 원인들이 차지하는 누적 비율을 함께 그립니다."
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+파레토 차트는 하나의 집계를 이루는 원인들을 가장 큰 것부터 가장 작은 것까지 정렬하고, 그 위에 전체 대비 누적 비율을 잇는 선을 그립니다. 그래서 건수의 대부분을 차지하는 몇 가지 원인은 선이 평평해지는 곳에서 읽힙니다. 원인 일곱 개 중 세 개가 티켓의 4분의 3을 차지하는 식입니다. 파레토 차트는 어디서부터 시작할지에 답하며, 같은 건수를 그린 [막대 차트](/charts/bar)라면 그 합산은 사용자의 몫으로 남습니다.
+
+<ComponentPreview name="pareto" height={348} narrowHeight={368} title="파레토 차트" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Support tickets</h3>
+    <p class="card-description">This quarter by cause, as a share of all 900</p>
+  </div>
+  <figure class="chart" id="tickets" style="--chart-height: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('tickets'), {
+    type: 'pareto',
+    label: 'Support tickets this quarter by cause, as a share of all 900 tickets',
+    labels: ['Cache', 'DNS', 'Other', 'Quotas', 'Timeouts', 'Tokens', 'Webhooks'],
+    series: [{ name: 'Tickets', values: [96, 204, 31, 61, 312, 158, 38] }]
+  })
+})
+</script>`} />
+
+원인은 순서와 관계없이 `labels`로, 각 원인의 건수는 계열 하나의 `values`로 지정하세요. 정렬은 차트가 합니다. 건수가 같은 두 원인은 지정한 순서를 유지합니다. 건수가 없는 원인은 플롯에서 빠지고, 표에서는 다른 원인들 뒤에 이어집니다.
+
+가장 작은 원인들을 Other(기타) 하나로 합치는 것은 그것이 가장 작은 막대로 남을 때만 하세요. Other도 다른 원인과 함께 정렬되며, 중간에 놓인 Other는 하나의 원인으로 읽힙니다.
+
+## 눈금 하나 \{#scale\}
+
+파레토 차트에는 전체 대비 비율이라는 눈금 하나가 있으며, 다른 모든 눈금처럼 왼쪽에 놓입니다. 막대는 그 원인이 건수에서 차지하는 비율만큼 높고, 선은 자기 위치까지의 모든 막대의 비율 합에 닿으므로, 두 표시 요소는 한 측정값을 두 가지 방식으로 쓴 것이며 플롯에 두 번째 눈금이 필요 없습니다. 건수 자체는 각 막대의 값 표시, 이름, 표에 있습니다. 예: “Timeouts: 312 (34.7%), Cumulative 34.7%”.
+
+이는 흔한 방식과 다른 선택입니다. 흔한 방식은 막대를 한쪽의 건수 눈금 위에, 선을 다른 쪽의 백분율 눈금 위에 세웁니다. 한 플롯에 눈금이 두 개 있으면 막대를 엉뚱한 눈금에 비추어 읽기 쉬우며, 눈금 하나로 얻을 수 없는 정보도 주지 않습니다. 여기 카드처럼 설명에서 합계를 밝혀, 비율을 다시 건수로 바꿀 수 있게 하세요.
+
+## 몇 가지 원인이 끝나는 곳 \{#few\}
+
+비율에 둔 참조선은 선이 그 비율을 지나는 곳을 표시하며, 모든 데이터 점은 누적 비율이 그 참조선의 어느 쪽에 있는지 알립니다. 관례는 80%이지만, 페이지에 이유가 있다면 어떤 비율이든 괜찮습니다.
+
+<ComponentPreview name="few" height={348} narrowHeight={368} title="몇 가지 원인이 끝나는 곳" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Failed deployments</h3>
+    <p class="card-description">This month by cause, as a share of all 330</p>
+  </div>
+  <figure class="chart" id="failures" style="--chart-height: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('failures'), {
+    type: 'pareto',
+    label: 'Failed deployments this month by cause, as a share of all 330',
+    labels: ['Tests', 'Build', 'Config', 'Timeout', 'Network', 'Disk'],
+    references: [{ value: 80, label: '80%' }],
+    series: [{ name: 'Failures', values: [148, 96, 41, 22, 14, 9] }]
+  })
+})
+</script>`} />
+
+테스트와 빌드를 합쳐도 80%에 못 미치며, 설정을 더해 원인 여섯 개 중 세 개가 되면 80%를 넘습니다. 참조선의 `value`는 눈금의 숫자처럼 백분율로 된 비율인 `80`입니다.
+
+파레토 차트는 계열 하나를 읽습니다. 원인은 기간이 아니므로 `partial`은 읽지 않으며, 맥락으로 지정한 계열(`quiet`)은 나란히 놓일 대상이 없습니다. 두 기간의 원인을 비교하려면 같은 `labels`로 기간마다 차트를 하나씩 그리세요.
+
+## 접근성 \{#accessibility\}
+
+- 각 원인은 가장 큰 것부터 놓인 목록 항목이며, “DNS: 204 (22.7%), Cumulative 57.3%”처럼 이름, 비율이 붙은 건수, 누적 비율을 알립니다. 참조선이 있으면 누적 비율이 참조선의 어느 쪽에 있는지도 덧붙입니다.
+- 값 표시는 건수와 누적 비율을 두 행으로 알립니다. 방향키는 그려진 순서대로 원인에서 원인으로 이동하며, 데이터 점은 지정한 순서에서의 레이블 인덱스를 유지하고, `chartselect` 핸들러는 그 인덱스를 읽습니다.
+- 표는 같은 순서로 원인을 쓰며, 건수, 비율, 누적 비율을 함께 씁니다.
+
+모든 형태에 공통인 내용은 [차트 활용](/guide/charts#accessibility)에 있습니다.
+
+## 옵션 \{#options\}
+
+| 옵션 | 기본값 | |
+| --- | --- | --- |
+| `label` | 없음 | 차트가 보여 주는 내용과 단위를 설명하는 플롯의 접근성 이름 |
+| `labels` | `[]` | 순서와 관계없는 원인 목록 |
+| `series` | `[]` | 계열 하나이며, 그 `values`가 원인별 건수입니다. |
+| `format` | 로캘 기본 형식 | 건수의 표시 형식입니다. |
+| `current` | 없음 | `aria-current`가 지정된 원인의 인덱스로, `labels` 순서로 셉니다. |
+| `references` | `[]` | [플롯에 이름과 함께 표시할 비율](/components/chart#references)입니다. 각 항목에는 `label`과 함께 백분율로 된 `value` 또는 원인 위치인 `at`을 지정합니다. |
+
+값 표시, 키보드 조작, 범례, 색상, 눈금은 모든 차트 유형에 공통으로 적용됩니다. [차트](/components/chart)에서 공통 동작과 모든 옵션, 클래스, 사용자 지정 속성을 확인할 수 있습니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['bar', 'histogram', 'waterfall']} />

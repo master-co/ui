@@ -1,0 +1,88 @@
+---
+title: "パレート図"
+description: "件数の原因を多い順に並べ、累積の割合を線で重ねます。"
+---
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+パレート図は、1 つの件数の原因を多い順に並べ、その上に全体に対する累積の割合を通る線を描きます。そのため、件数の大部分を占める少数の原因は、線が平らになるところで読み取れます。7 つの原因のうち 3 つでチケットの 4 分の 3 を占める、といった具合です。パレート図はどこから手を付けるべきかに答えます。同じ件数の[棒グラフ](/charts/bar)では、その合計は利用者が計算することになります。
+
+<ComponentPreview name="pareto" height={348} narrowHeight={368} title="パレート図" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Support tickets</h3>
+    <p class="card-description">This quarter by cause, as a share of all 900</p>
+  </div>
+  <figure class="chart" id="tickets" style="--chart-height: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('tickets'), {
+    type: 'pareto',
+    label: 'Support tickets this quarter by cause, as a share of all 900 tickets',
+    labels: ['Cache', 'DNS', 'Other', 'Quotas', 'Timeouts', 'Tokens', 'Webhooks'],
+    series: [{ name: 'Tickets', values: [96, 204, 31, 61, 312, 158, 38] }]
+  })
+})
+</script>`} />
+
+原因は `labels` に任意の順序で、各原因の件数は 1 つの系列の `values` に指定します。並べ替えはグラフが行います。件数が同じ 2 つの原因は、指定した順序を保ちます。件数のない原因はプロットから除かれ、表ではほかの原因の後に続きます。
+
+件数の少ない原因をまとめて「Other」という 1 つの原因にするのは、それが最も小さい棒のままである場合に限ってください。Other もほかの原因と一緒に並べ替えられるため、途中に来た Other は 1 つの原因として読まれてしまいます。
+
+## 1 つのスケール \{#scale\}
+
+パレート図のスケールは全体に対する割合の 1 つだけで、ほかのスケールと同じく左側に置かれます。棒の高さはその原因が件数に占める割合で、線はその棒までのすべての棒の割合の合計に達します。つまり、2 つのマークは 1 つの尺度を 2 通りに表したものなので、プロットに 2 つ目のスケールは必要ありません。件数そのものは、各棒の値表示、名前、表にあります（「Timeouts: 312 (34.7%), Cumulative 34.7%」）。
+
+これは一般的な描き方とは異なる選択です。一般には、棒を片側の件数のスケールに、線をもう片側のパーセントのスケールに置きます。1 つのプロットに 2 つのスケールがあると、棒を誤ったスケールで読むおそれがあり、しかも 1 つのスケールから得られる以上のことは何も伝えません。この例のカードのように、合計は説明文で伝えてください。そうすれば、割合を件数に戻せます。
+
+## 少数の原因の境目 \{#few\}
+
+割合の位置に置いた参照線は、線がそこを横切る位置を示し、各データ点は累積の割合が参照線のどちら側にあるかを伝えます。80% が慣例ですが、ページに理由があればどの割合でも構いません。
+
+<ComponentPreview name="few" height={348} narrowHeight={368} title="少数の原因の境目" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Failed deployments</h3>
+    <p class="card-description">This month by cause, as a share of all 330</p>
+  </div>
+  <figure class="chart" id="failures" style="--chart-height: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('failures'), {
+    type: 'pareto',
+    label: 'Failed deployments this month by cause, as a share of all 330',
+    labels: ['Tests', 'Build', 'Config', 'Timeout', 'Network', 'Disk'],
+    references: [{ value: 80, label: '80%' }],
+    series: [{ name: 'Failures', values: [148, 96, 41, 22, 14, 9] }]
+  })
+})
+</script>`} />
+
+Tests と Build を合わせても 80% に届かず、Config を加えると、6 つの原因のうち 3 つで 80% を超えます。参照線の `value` は、スケールの数値と同じくパーセントで表した割合で、`80` のように指定します。
+
+パレート図が読むのは 1 つの系列です。原因は期間ではないため `partial` は読まれず、背景として示す `quiet` の系列には、並べて比べる相手がありません。2 つの期間の原因を比べるには、同じ `labels` でそれぞれのチャートを描きます。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各原因は多い順に並ぶリスト項目で、「DNS: 204 (22.7%), Cumulative 57.3%」のように、名前、割合を添えた件数、累積の割合を伝えます。参照線がある場合は、累積の割合がそのどちら側にあるかも加えます。
+- 値表示は、件数と累積の割合を 2 行で伝えます。矢印キーは描かれている順に原因から原因へ移動し、各データ点は指定したとおりのラベルのインデックスを保ちます。`chartselect` のハンドラーはそれを読み取ります。
+- 表は同じ順序で原因を並べ、件数、割合、累積の割合を示します。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
+
+## オプション \{#options\}
+
+| オプション | 既定 | |
+| --- | --- | --- |
+| `label` | なし | グラフが示す内容と単位。プロットのアクセシブルな名前になります |
+| `labels` | `[]` | 原因。順序は任意です |
+| `series` | `[]` | 1 つの系列。その `values` が各原因の件数です |
+| `format` | ロケールに従う | 件数の表示形式 |
+| `current` | なし | `aria-current` を付ける原因のインデックス。`labels` と同じ数え方です |
+| `references` | `[]` | [プロット上に示す割合](/components/chart#references)。それぞれ `label` と、パーセントで表す `value`、または原因の位置を示す `at` を持ちます |
+
+値表示、キー操作、凡例、色、スケールは、すべての形式で共通です。すべてのオプション、クラス、カスタムプロパティは[チャート](/components/chart)に記載しています。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['bar', 'histogram', 'waterfall']} />

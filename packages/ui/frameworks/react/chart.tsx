@@ -37,6 +37,22 @@ const hit = (area: NonNullable<ChartPoint['hit']>) => 'd' in area
     ? <circle className="chart-hit" cx={area.cx} cy={area.cy} r={area.r} />
     : <rect className="chart-hit" x={area.x} y={area.y} width={area.width} height={area.height} />
 
+/** What a tick carries for the stylesheet: its place, and the widths of plot a name under it is written between. */
+const placed = (tick: ChartLayout['ticks'][number]) => !tick.at && tick.need === undefined ? undefined : style({
+  ...(tick.at ? { '--chart-x': tick.at[0], '--chart-y': tick.at[1] } : null),
+  ...(tick.need === undefined ? null : { '--chart-need': tick.need }),
+  ...(tick.until === undefined ? null : { '--chart-until': tick.until }),
+})
+
+/** What a value, a label or a reference's line carries for the stylesheet: widths of plot and lengths, in em, and a share of the plot. */
+const carried = (item: { rule?: number, room?: number, need?: number, until?: number, tone?: number }) => item.rule === undefined && item.room === undefined && item.need === undefined && item.until === undefined && item.tone === undefined ? undefined : style({
+  ...(item.tone === undefined ? null : { '--chart-tone': `${item.tone}%` }),
+  ...(item.rule === undefined ? null : { '--chart-rule': item.rule }),
+  ...(item.room === undefined ? null : { '--chart-room': item.room }),
+  ...(item.need === undefined ? null : { '--chart-need': item.need }),
+  ...(item.until === undefined ? null : { '--chart-until': item.until }),
+})
+
 const entry = (key: ChartLayout['legend'][number]) => (
   <><span className={key.mark} />{key.name}{key.value === undefined ? null : <span className="chart-key-value">{key.value}</span>}</>
 )
@@ -46,12 +62,12 @@ const entry = (key: ChartLayout['legend'][number]) => (
  * `chartLayout()`, the same layout the behavior writes, so it is in the first HTML; the behavior shows the
  * readout of the point under the pointer or the keys, and says which series the legend hides.
  */
-export function Chart({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, value, defaultValue, onValueChange, select, selected, onSelectedChange, className, ...root }: ChartProps) {
+export function Chart({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, subtotals, good, share, change, grades, unit, highlight, bins, ascending, words, references, times, timeZone, scale, xScale, empty, midpoint, locale, value, defaultValue, onValueChange, select, selected, onSelectedChange, className, ...root }: ChartProps) {
   const [first] = useState(() => value ?? defaultValue ?? [])
   const [hidden, setHidden] = useState(first)
   const layout = useMemo(
-    () => chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, hidden }),
-    [type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, hidden],
+    () => chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, subtotals, good, share, change, grades, unit, highlight, bins, ascending, words, references, times, timeZone, scale, xScale, empty, midpoint, locale, hidden }),
+    [type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, subtotals, good, share, change, grades, unit, highlight, bins, ascending, words, references, times, timeZone, scale, xScale, empty, midpoint, locale, hidden],
   )
   const handle = useRef<ReturnType<typeof chart> | null>(null)
   /** The last chosen point the owner gave or was told. */
@@ -76,7 +92,7 @@ export function Chart({ type, label, labels, series, stacked, horizontal, mark, 
 
   // The first point is the stop in the tab order of the first render; the behavior moves it from there.
   const points = layout.points.map((point, index) => (
-    <g className="chart-point" role="listitem" aria-label={point.text} aria-current={point.current ? 'true' : undefined} data-label={point.label} tabIndex={index ? -1 : 0} style={style({ '--chart-x': point.x, '--chart-y': point.y, '--chart-reach': point.reach, '--chart-index': point.index })} key={point.index}>
+    <g className="chart-point" role="listitem" aria-label={point.text} aria-current={point.current ? 'true' : undefined} data-label={point.label} data-series={point.series} data-child={point.child} tabIndex={index ? -1 : 0} style={style({ '--chart-x': point.x, '--chart-y': point.y, '--chart-reach': point.reach, '--chart-index': point.index })} key={point.index}>
       {point.hit ? hit(point.hit) : null}
       {point.cursor ? <line className="chart-cursor" x1={point.cursor.x1} y1={point.cursor.y1} x2={point.cursor.x2} y2={point.cursor.y2} /> : null}
       {point.marks.map(drawn)}
@@ -87,14 +103,27 @@ export function Chart({ type, label, labels, series, stacked, horizontal, mark, 
   return (
     <figure className={className ? `chart ${className}` : 'chart'} ref={ref} {...root}>
       <div className="chart-body" style={style({ '--chart-gutter': layout.gutter, '--chart-tail': layout.tail })}>
-        <svg className={layout.classes} role="list" aria-label={layout.label || undefined}>
+        {/* A list of nothing is no list: with no point to read, the plot is a picture with the chart's name. */}
+        <svg className={layout.classes} role={layout.points.length ? 'list' : 'img'} aria-label={layout.label || undefined}>
           <g aria-hidden="true">
             {layout.grid.map((line, index) => <line className={line.base ? 'chart-grid chart-grid-base' : 'chart-grid'} x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} key={index} />)}
-            {layout.ticks.map((tick, index) => <text className={tick.classes} x={tick.x} y={tick.y} style={tick.at ? style({ '--chart-x': tick.at[0], '--chart-y': tick.at[1] }) : undefined} key={index}>{tick.text}</text>)}
+            {layout.ticks.map((tick, index) => <text className={tick.classes} x={tick.x} y={tick.y} style={placed(tick)} key={index}>{tick.text}</text>)}
           </g>
           <svg className="chart-canvas" viewBox={layout.viewBox} preserveAspectRatio={layout.stretch ? 'none' : undefined} role={layout.radial ? 'presentation' : undefined} aria-hidden={layout.radial ? undefined : 'true'}>{paths}{layout.radial ? points : null}</svg>
           {layout.radial ? null : points}
-          {layout.values.length ? <g aria-hidden="true">{layout.values.map((written, index) => <text className={written.classes} x={written.x} y={written.y} key={index}>{written.text}</text>)}</g> : null}
+          {/* A reference's line stands over the marks, and under what is written. */}
+          {layout.rules.length || layout.values.length ? (
+            <g aria-hidden="true">
+              {layout.rules.filter(rule => !rule.frame).map((rule, index) => <line className={rule.classes} x1={rule.x1} y1={rule.y1} x2={rule.x2} y2={rule.y2} style={carried(rule)} key={`rule-${index}`} />)}
+              {/* A part of a line that is moved past a value is drawn in the plot's own box, which cuts what leaves the plot. */}
+              {layout.rules.some(rule => rule.frame) ? (
+                <svg className="chart-rule-frame" width="100%" height="100%">
+                  {layout.rules.filter(rule => rule.frame).map((rule, index) => <line className={rule.classes} x1={rule.x1} y1={rule.y1} x2={rule.x2} y2={rule.y2} style={carried(rule)} key={index} />)}
+                </svg>
+              ) : null}
+              {layout.values.map((written, index) => <text className={written.classes} x={written.x} y={written.y} style={carried(written)} key={index}>{written.text}</text>)}
+            </g>
+          ) : null}
         </svg>
         {layout.center ? (
           <div className="chart-center">
@@ -102,9 +131,21 @@ export function Chart({ type, label, labels, series, stacked, horizontal, mark, 
             {layout.center.label ? <p className="chart-center-label">{layout.center.label}</p> : null}
           </div>
         ) : null}
+        {layout.empty ? <p className="chart-empty">{layout.empty}</p> : null}
         <div className="chart-tip" aria-hidden="true" hidden />
       </div>
-      {!layout.legend.length ? null : layout.toggle ? (
+      {layout.scale ? (
+        <div className="chart-legend" role="img" aria-label={layout.scale.label}>
+          <span className={layout.scale.category ? `chart-key category-${layout.scale.category}` : 'chart-key'}>
+            {layout.scale.low}
+            <span className="chart-scale">
+              {layout.scale.under?.steps.map(tone => <span className={`chart-scale-step category-${layout.scale!.under!.category}`} style={style({ '--chart-tone': `${tone}%` })} key={`under-${tone}`} />)}
+              {layout.scale.steps.map(tone => <span className="chart-scale-step" style={style({ '--chart-tone': `${tone}%` })} key={tone} />)}
+            </span>
+            {layout.scale.low === layout.scale.high ? null : layout.scale.high}
+          </span>
+        </div>
+      ) : !layout.legend.length ? null : layout.toggle ? (
         <div className="chart-legend" role="group" aria-label={layout.legendLabel}>
           {layout.legend.map(key => (
             <label className={key.category ? `chart-key category-${key.category}` : 'chart-key'} key={key.name}>

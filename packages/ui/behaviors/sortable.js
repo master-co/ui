@@ -34,6 +34,12 @@
  * a `value`, the order of the items: each one's `data-value`, or its text. Set it to put them in that order;
  * that dispatches nothing.
  *
+ * A locked item: an item whose handle is `disabled` keeps its place. Nothing picks it up, and no move crosses
+ * it, so what stands before it stays before it. An arrow key that would pass it moves nothing, Home and End go
+ * as far as it, a press on a handle beyond it sets the carried item down beside it, and a drag stops against it:
+ * the carried item goes no further than the last place it may take, however far the pointer goes on. Each time
+ * the status region says which item is locked. Setting `value` is the page's own order, and no lock holds it.
+ *
  * Items may be written by something else, such as a framework that renders them from its own list. Give
  * `move`, and the script moves no node: it calls `move(from, to)` with the two places, and waits for the
  * promise it returns, if any, before the view transition takes its second picture.
@@ -51,6 +57,8 @@ const attached = new WeakMap()
  * @property {(name: string, position: number, count: number) => string} [move]
  * @property {(name: string, position: number, count: number) => string} [drop]
  * @property {(name: string, position: number, count: number) => string} [cancel]
+ * @property {(name: string, position: number, count: number) => string} [locked] Said after a move or a drop
+ *   that a locked item stopped, given the locked item's name and its place.
  */
 
 /** @type {Required<SortableMessages>} */
@@ -60,6 +68,7 @@ const english = {
   move: (name, position, count) => `${name}, position ${position} of ${count}.`,
   drop: (name, position, count) => `${name}, dropped at position ${position} of ${count}.`,
   cancel: (name, position, count) => `${name}, move cancelled. Back at position ${position} of ${count}.`,
+  locked: (name) => `${name} is locked: nothing moves past it.`,
 }
 
 /** How far a press moves before it is a drag, in pixels. */
@@ -238,19 +247,38 @@ export function sortable(root, { messages = {}, move } = {}) {
   /** @returns {[number, number]} */
   const position = (/** @type {HTMLElement} */ item) => [items().indexOf(item) + 1, items().length]
 
+  /** An item the reader may not move, its handle disabled: it keeps its place, and no move crosses it. */
+  const locked = (/** @type {Element} */ item) => Boolean(/** @type {HTMLButtonElement | null} */ (handleOf(item))?.disabled)
+  /**
+   * How far an item may go: the places between the locked items on either side of it, or the ends of the list.
+   * @param {HTMLElement} item
+   * @returns {{ least: number, most: number, before: HTMLElement | null, after: HTMLElement | null }} The first
+   *   and the last place it may take, and the locked item that ends each side, if one does.
+   */
+  const reach = (item) => {
+    const list = items()
+    let least = list.indexOf(item)
+    let most = least
+    while (least > 0 && !locked(list[least - 1])) least--
+    while (most < list.length - 1 && !locked(list[most + 1])) most++
+    return { least, most, before: list[least - 1] ?? null, after: list[most + 1] ?? null }
+  }
+  /** What is added to a message when a locked item stopped the move: which one, read before anything moves. */
+  const stoppedBy = (/** @type {HTMLElement | null} */ wall) => (wall ? ` ${say.locked(nameOf(wall), ...position(wall))}` : '')
+
   const pick = (/** @type {HTMLElement} */ item, pointed = false) => {
     grabbed = { item, from: items().indexOf(item) }
     handleOf(item)?.setAttribute('aria-pressed', 'true')
     announce((pointed ? say.point : say.grab)(nameOf(item), ...position(item)))
   }
 
-  const drop = (/** @type {HTMLElement} */ item) => {
+  const drop = (/** @type {HTMLElement} */ item, stopped = '') => {
     const from = grabbed?.from ?? -1
     grabbed = null
     // The handle stays pressed through the move's transition and lets go after it.
     handleOf(item)?.setAttribute('aria-pressed', 'false')
     const now = items().indexOf(item)
-    announce(say.drop(nameOf(item), ...position(item)))
+    announce(say.drop(nameOf(item), ...position(item)) + stopped)
     if (now !== from) changed()
   }
 
@@ -301,8 +329,12 @@ export function sortable(root, { messages = {}, move } = {}) {
       drop(item)
       return
     }
-    // A press on another item's handle: the item picked up takes that place, and is dropped there.
-    const to = items().indexOf(item)
+    // A press on another item's handle: the item picked up takes that place, and is dropped there. A handle
+    // beyond a locked item sets it down beside that item, the last place it may take.
+    const wanted = items().indexOf(item)
+    const { least, most, before, after } = reach(grabbed.item)
+    const to = Math.min(most, Math.max(least, wanted))
+    const stopped = stoppedBy(wanted < least ? before : wanted > most ? after : null)
     moving = true
     // A `move` that throws or rejects leaves the list as it was and still able to move.
     try {
@@ -313,7 +345,7 @@ export function sortable(root, { messages = {}, move } = {}) {
     const current = move ? items()[to] : grabbed?.item
     if (grabbed && current) {
       grabbed.item = current
-      drop(current)
+      drop(current, stopped)
     }
   }, { signal })
 
@@ -333,10 +365,19 @@ export function sortable(root, { messages = {}, move } = {}) {
     }
     if (!(event.key in steps) && event.key !== 'Home' && event.key !== 'End') return
     event.preventDefault()
+    if (moving) return
     const list = items()
     const from = list.indexOf(item)
-    const to = event.key === 'Home' ? 0 : event.key === 'End' ? list.length - 1 : Math.min(list.length - 1, Math.max(0, from + steps[event.key]))
-    if (to === from || moving) return
+    const wanted = event.key === 'Home' ? 0 : event.key === 'End' ? list.length - 1 : from + steps[event.key]
+    // No further than a locked item: the step that would cross it moves nothing, and Home and End stop beside it.
+    const { least, most, before, after } = reach(item)
+    const to = Math.min(most, Math.max(least, wanted))
+    const stopped = stoppedBy(wanted < least ? before : wanted > most ? after : null)
+    if (to === from) {
+      // At an end of the list there is nothing to say. At a locked item, the reader hears why nothing moved.
+      if (stopped) announce(say.move(nameOf(item), ...position(item)) + stopped)
+      return
+    }
     moving = true
     // A `move` that throws or rejects leaves the list as it was and still able to move. The next key waits for
     // the item to be in its place, not for the glide to end: three presses of an arrow are three places.
@@ -348,7 +389,7 @@ export function sortable(root, { messages = {}, move } = {}) {
     const current = move ? items()[to] : item
     if (grabbed && current) {
       grabbed.item = current
-      announce(say.move(nameOf(current), ...position(current)))
+      announce(say.move(nameOf(current), ...position(current)) + stopped)
     }
   }, { signal })
 
@@ -365,7 +406,10 @@ export function sortable(root, { messages = {}, move } = {}) {
    * scrolled content, and `middle` the carried item's own, all measured once as it is picked up. `origin` and
    * `scroll` are where the root stood on the screen and how far it was scrolled at the press, and `area` is what
    * scrolls the list while the pointer is near one of its ends, `carry` the part of a pixel it has yet to scroll.
-   * @type {{ item: HTMLElement, handle: HTMLElement, id: number, start: number, origin: number, scroll: number, last: number, dragging: boolean, from: number, to: number, frame: number, others: HTMLElement[], middles: number[], middle: number, rtl: boolean, area: Element | null, carry: number } | null}
+   * `least` and `most` are the first and the last place it may take, between the locked items `before` and
+   * `after` it, and `min` and `max` how far it may be carried along the screen to stand in them: past either the
+   * carried item stays, `wall` says which one holds it (-1, 1 or 0) and `past` that the pointer has gone on.
+   * @type {{ item: HTMLElement, handle: HTMLElement, id: number, start: number, origin: number, scroll: number, last: number, dragging: boolean, from: number, to: number, frame: number, others: HTMLElement[], middles: number[], middle: number, rtl: boolean, area: Element | null, carry: number, least: number, most: number, before: HTMLElement | null, after: HTMLElement | null, min: number, max: number, wall: number, past: boolean } | null}
    */
   let drag = null
   const axis = (/** @type {PointerEvent | MouseEvent} */ event) => (row() ? event.clientX : event.clientY)
@@ -437,6 +481,32 @@ export function sortable(root, { messages = {}, move } = {}) {
     drag.middles = drag.others.map((each) => settled(each, origin))
     drag.middle = settled(drag.item, origin)
     drag.rtl = row() && getComputedStyle(root)?.direction === 'rtl'
+    // Between locked items: the places it may take, and how far along the screen the last of them is on each
+    // side. From right to left the list's start is at the right, so the sides trade their locked items.
+    const { least, most, before, after } = reach(drag.item)
+    Object.assign(drag, { least, most, before, after })
+    const own = laid(drag.item)
+    const ends = [laid(list[least]), laid(list[most])]
+    const [low, high] = drag.rtl ? [after, before] : [before, after]
+    drag.min = low ? Math.min(...ends.map((each) => each.start)) - own.start : -Infinity
+    drag.max = high ? Math.max(...ends.map((each) => each.start + each.size)) - (own.start + own.size) : Infinity
+    drag.wall = 0
+    drag.past = false
+  }
+
+  /**
+   * How far the item is carried from its place: as far as the pointer has gone, and no further than the last
+   * place it may take beside a locked item. There it stays while the pointer goes on, and it leaves again only
+   * once the pointer is back by a few pixels, so a pointer resting on that line holds it still.
+   */
+  const travel = () => {
+    if (!drag) return 0
+    const asked = drag.last - drag.start + drift()
+    if (asked >= drag.max) drag.wall = 1
+    else if (asked <= drag.min) drag.wall = -1
+    else if ((drag.wall > 0 && asked < drag.max - hysteresis) || (drag.wall < 0 && asked > drag.min + hysteresis)) drag.wall = 0
+    drag.past = asked > drag.max || asked < drag.min
+    return Math.min(drag.max, Math.max(drag.min, asked))
   }
 
   /**
@@ -450,12 +520,16 @@ export function sortable(root, { messages = {}, move } = {}) {
     if (!drag) return
     const { from, others, middles, rtl } = drag
     // Both sides are read in the root's content, so a scroll of the root, of a box around it or of the page moves neither.
-    const carried = drag.middle + drag.last - drag.start + drift()
+    const carried = drag.middle + travel()
     // Along the list: right to left, a place further on is further left.
     const along = (/** @type {number} */ middle) => (rtl ? -middle : middle)
     const current = drag.to
     let to = others.findIndex((_, index) => along(carried) < along(middles[index]) + (index < current ? -hysteresis : hysteresis))
     if (to < 0) to = others.length
+    // Held against a locked item, it takes the last place before it, which its middle may never reach past its
+    // neighbor's; and wherever its middle is, it takes no place beyond one.
+    if (drag.wall) to = (drag.wall > 0) === !rtl ? drag.most : drag.least
+    to = Math.min(drag.most, Math.max(drag.least, to))
     drag.to = to
     others.forEach((each, index) => {
       // `index` is the place the item would take with the carried one gone from the list.
@@ -466,7 +540,7 @@ export function sortable(root, { messages = {}, move } = {}) {
 
   const follow = () => {
     if (!drag) return
-    drag.item.style.setProperty('--sortable-offset', `${drag.last - drag.start + drift()}px`)
+    drag.item.style.setProperty('--sortable-offset', `${travel()}px`)
   }
 
   /**
@@ -520,6 +594,8 @@ export function sortable(root, { messages = {}, move } = {}) {
   const end = (/** @type {boolean} */ keep) => {
     if (!drag) return
     const { item, handle, dragging, to, frame } = drag
+    // Let go while a locked item held it back: the status says which one, read before anything moves.
+    const stopped = keep && drag.past ? stoppedBy((drag.wall > 0) === !drag.rtl ? drag.after : drag.before) : ''
     cancelAnimationFrame(frame)
     drag = null
     if (!dragging) return
@@ -532,6 +608,8 @@ export function sortable(root, { messages = {}, move } = {}) {
       handle.setAttribute('aria-pressed', 'false')
       root.style.removeProperty('--sortable-size')
       if (!keep) announce(say.cancel(nameOf(item), ...position(item)))
+      // It never left its place, and the reader hears what kept it there.
+      else if (stopped) announce(say.move(nameOf(item), ...position(item)) + stopped)
       return
     }
     // The items that made room already stand where they land: the move takes the room away and puts the node
@@ -550,7 +628,7 @@ export function sortable(root, { messages = {}, move } = {}) {
       changed()
     }).then(() => {
       const current = settle()
-      if (current) announce(say.drop(nameOf(current), ...position(current)))
+      if (current) announce(say.drop(nameOf(current), ...position(current)) + stopped)
     }, () => {
       // The owner did not move it: the items that made room and the carried one go back, and the handle lets go.
       unmark()
@@ -580,7 +658,7 @@ export function sortable(root, { messages = {}, move } = {}) {
       // A pointer the browser no longer knows cannot be captured; the document still hears it.
     }
     const at = items().indexOf(item)
-    drag = { item, handle, id: event.pointerId, start: axis(event), origin: originOf(), scroll: scrollOf(), last: axis(event), dragging: false, from: at, to: at, frame: 0, others: [], middles: [], middle: 0, rtl: false, area: null, carry: 0 }
+    drag = { item, handle, id: event.pointerId, start: axis(event), origin: originOf(), scroll: scrollOf(), last: axis(event), dragging: false, from: at, to: at, frame: 0, others: [], middles: [], middle: 0, rtl: false, area: null, carry: 0, least: at, most: at, before: null, after: null, min: -Infinity, max: Infinity, wall: 0, past: false }
   }, { signal })
 
   document.addEventListener('pointermove', (event) => {

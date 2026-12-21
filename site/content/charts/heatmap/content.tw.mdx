@@ -6,9 +6,9 @@ description: "每個系列一列、每個標籤一欄，以儲存格的深淺繪
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
-熱圖同時呈現兩個維度上的分布，例如一週中各天的時段，或不同年份的月份。每個資料序列占一列，每個標籤占一欄，交會處的儲存格依數值在最小值與最大值之間的相對位置填上深淺不同的顏色。熱圖僅以色調深淺來編碼，因此適合看出高低值落在哪裡，無法直接讀出確切數值。
+熱圖同時呈現兩個維度上的分布，例如一週中各天的時段，或不同年份的月份。每個資料序列占一列，每個標籤占一欄，交會處的儲存格依數值在最小值與最大值之間的相對位置填上深淺不同的顏色。熱圖僅以色調深淺來編碼，因此適合看出高低值落在哪裡，無法直接讀出確切數值；下方的色階說明最淺與最深的色調各代表什麼，每個儲存格也會說出自己的數值。
 
-<ComponentPreview name="heatmap" height={396} title="熱圖" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+<ComponentPreview name="heatmap" height={434} title="熱圖" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
   <div class="card-header">
     <h3 class="card-title">Commits</h3>
     <p class="card-description">By day and hour</p>
@@ -32,13 +32,198 @@ addEventListener('DOMContentLoaded', function () {
     ]
   })
 })
-</script>`} caption="每個儲存格都是一個資料點，可將指標移到儲存格上，也可用方向鍵逐格移動。" />
+</script>`} caption="每個儲存格都是一個資料點，可將指標移到儲存格上，也可用方向鍵逐格移動。繪圖區下方的色階說明各色調代表什麼。" />
 
 要查星期三中午，找到 Wed 列與 12 欄，交叉處是 24 次提交。星期三 03 時記錄到 0 次，仍有一格。若當時收集失敗，請填 `null`，讓讀者看得出漏收資料與確實沒有提交的差別。
 
-最低值仍會填上淡色，以區分有值和缺值的儲存格。值為 `null` 時，該儲存格不會繪製。用 `min` 和 `max` 固定範圍的兩端，即可讓並排的兩張熱圖採用相同的範圍。資料序列若指定 `category`，該列儲存格就採用對應的類別色，否則採用墨色。
+最低值仍會填上淡色，以區分有值和[缺值](#missing)的儲存格。用 `min` 和 `max` 固定範圍的兩端，即可讓並排的兩張熱圖採用相同的範圍。資料序列若指定 `category`，該列儲存格就採用對應的類別色，否則採用墨色。
 
-這種熱圖的兩個維度都有刻度標籤。若要呈現由大量小格組成、四周沒有刻度的版面，例如一整年的每一天，可使用[熱圖](/components/heatmap)元件。該元件以樣式表將清單繪製成熱圖，無需腳本。
+## 一週的每個小時 \{#week\}
+
+以小時呈現一週是 168 個儲存格，七列各 24 格。請讓每個小時各占一欄，並讓繪圖區下方的名稱自行讓位：圖表最多寫出十二個名稱，這裡是每隔一小時一個，在窄卡片中則每四小時一個，而每個儲存格仍會說出自己的小時。色階從最清閒的小時延伸到最忙碌的小時，因此一週的模式一眼就能看出：工作日在中午過後達到高峰，星期五下午比其他日子清閒，週末顏色很淡，而 02 時的夜間建置自成一欄，連週末也不例外。
+
+<ComponentPreview name="week" height={385} narrowHeight={405} title="一週的每個小時" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Builds</h3>
+    <p class="card-description">Started per hour this week, in Tokyo time</p>
+  </div>
+  <figure class="chart" id="builds" style="--chart-height: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds'), {
+    type: 'heatmap',
+    label: 'Builds started by day of the week and hour, in Tokyo time',
+    labels: ['00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23'],
+    series: [
+      { name: 'Mon', values: [2, 2, 29, 0, 1, 3, 6, 11, 17, 26, 33, 40, 43, 41, 43, 43, 33, 23, 11, 4, 1, 4, 2, 3] },
+      { name: 'Tue', values: [2, 1, 29, 3, 0, 1, 8, 10, 17, 25, 34, 39, 41, 42, 43, 44, 36, 24, 12, 7, 3, 1, 3, 4] },
+      { name: 'Wed', values: [2, 1, 29, 1, 3, 0, 7, 10, 15, 25, 35, 41, 40, 42, 40, 43, 35, 24, 13, 5, 5, 1, 0, 2] },
+      { name: 'Thu', values: [1, 2, 27, 3, 3, 1, 6, 10, 17, 26, 34, 40, 43, 41, 42, 43, 34, 22, 13, 5, 3, 0, 2, 2] },
+      { name: 'Fri', values: [2, 0, 29, 2, 2, 0, 3, 9, 16, 20, 28, 33, 34, 34, 34, 34, 30, 18, 9, 5, 1, 2, 3, 1] },
+      { name: 'Sat', values: [2, 1, 27, 0, 1, 1, 2, 1, 2, 4, 5, 5, 5, 4, 5, 5, 5, 4, 1, 1, 2, 1, 2, 1] },
+      { name: 'Sun', values: [1, 1, 27, 1, 3, 0, 2, 3, 4, 3, 5, 6, 5, 6, 6, 6, 5, 3, 2, 1, 0, 1, 1, 2] }
+    ]
+  })
+})
+</script>`} caption="一週中的每個小時各有一種色調。將指標移到儲存格上，或用方向鍵逐格移動：每個儲存格都會說出它的星期、小時和次數。" />
+
+## 色調的色階 \{#scale\}
+
+在其他圖表放置圖例的繪圖區下方，熱圖會寫出它的色階：在兩端所代表的兩個數值之間，由儲存格本身的色調組成的五個色階，數值以 `format` 的寫法寫出。沒有另外指定時，色階從最低值延伸到最高值，因此最深的儲存格就是本週最高的那個。當兩端具有意義時，例如以 100% 為上限的占比、預算或上限，請指定 `min` 和 `max`：色調就會說明儲存格離端點有多近，並排的兩張熱圖也可以互相比較。
+
+<ComponentPreview name="range" height={354} narrowHeight={374} title="自訂的範圍" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Occupancy</h3>
+    <p class="card-description">Share of seats taken, by room and hour</p>
+  </div>
+  <figure class="chart" id="occupancy" style="--chart-height: 9rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('occupancy'), {
+    type: 'heatmap',
+    label: 'Share of seats taken by room and hour, in percent',
+    labels: ['09', '10', '11', '12', '13', '14', '15', '16', '17'],
+    series: [
+      { name: 'Atrium', category: 'violet', values: [12, 34, 58, 41, 22, 49, 63, 44, 18] },
+      { name: 'Library', category: 'violet', values: [8, 21, 37, 30, 15, 33, 46, 52, 27] },
+      { name: 'Studio', category: 'violet', values: [0, 14, 26, 19, null, 38, 71, 64, 35] }
+    ],
+    min: 0,
+    max: 100,
+    format: function (value) { return value + '%' }
+  })
+})
+</script>`} caption="這裡沒有任何房間曾經坐滿，因此沒有任何儲存格使用最深的色階：色階的終點是 100%，而不是最忙碌的那個小時。" />
+
+各個色階呈現色調的變化方向；它們不是用來對照儲存格讀數的量尺。螢幕閱讀器會把色階當成一張以兩端命名的圖片讀出，例如「Scale: 0%–100%」，每個儲存格仍會說出自己的數值。`legendLabel` 可以為它取另一個名稱，`legend: false` 則會省略它，適用於周圍文字已經說明範圍的熱圖。色階的各階和儲存格以相同方式混色，因此類別、主題和深色配置會同時改變兩者；在強制色彩模式下，兩者都會以系統文字色所占的比例保留色調。
+
+## 以中間值為中心 \{#midpoint\}
+
+有些數值要從某個不代表任何一方的數值兩側來讀：變化為零、沒有相關性、剛好達成預算。請把那個數值指定為 `midpoint`。這樣一來，儲存格的深淺就取決於它的數值與中間值的距離，高於中間值為藍色，低於則為橘色，這兩種顏色在各種常見的色覺障礙下都分得出來。色階在兩側延伸的距離相同，以延伸較遠的一側為準，因此下降 12% 和上升 12% 一樣深；繪圖區下方的色階則從最深的橘色經過最淺的一階，延伸到最深的藍色。螢幕閱讀器會聽到它的兩端「Scale: −18% – +18%」，兩端之間以前後留有空格的連接號分隔，讓減號不會被誤認為連接號。
+
+<ComponentPreview name="midpoint" height={369} narrowHeight={389} title="以中間值為中心" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Sign-ups</h3>
+    <p class="card-description">Change from the week before, by region</p>
+  </div>
+  <figure class="chart" id="change" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('change'), {
+    type: 'heatmap',
+    label: 'Change in sign-ups from the week before, by region, in percent',
+    labels: ['6 Oct', '13 Oct', '20 Oct', '27 Oct', '3 Nov', '10 Nov', '17 Nov', '24 Nov'],
+    series: [
+      { name: 'Tokyo', values: [4, 9, -3, 12, 18, -6, 2, 7] },
+      { name: 'Frankfurt', values: [-8, -2, 5, 1, 3, -1, 11, 14] },
+      { name: 'Virginia', values: [0, 3, -12, -18, -4, 6, 9, 1] },
+      { name: 'São Paulo', values: [6, 2, 4, -5, -9, -2, 3, 5] },
+      { name: 'Sydney', values: [-3, 1, 7, 9, 2, -4, -7, 0] }
+    ],
+    midpoint: 0,
+    format: function (value) { return (value > 0 ? '+' : value < 0 ? '−' : '') + Math.abs(value) + '%' }
+  })
+})
+</script>`} caption="每一欄是一週，以該週的星期一命名。Virginia 在十月底的下降以橘色呈現，深度和 Tokyo 在十一月以藍色呈現的上升相同。" />
+
+指定了 `category` 的列，會在高於中間值的一側使用該類別色，低於的一側使用橘色；如果該列是橘色，低於的一側則使用藍色。請在各列之間讓每一側維持同一種顏色：讀者只需要學一次這兩種顏色。`min` 和 `max` 仍會固定兩端，兩者中離中間值較遠的那一個決定兩側延伸的距離。
+
+## 缺值與零 \{#missing\}
+
+零是一個讀值：那個小時很清閒，那次檢查通過了。它的儲存格保留一點墨色，也就是最淺的色調，並說出「0」。`null` 則是沒有人取得的讀值：代理程式停擺、匯出失敗。它的儲存格是沒有色調的外框，因此絕不會被誤認為最低值，並說出「No data」，或 `words.missing` 在其他語言中的寫法。比其他列短的列會直接結束，結尾之後沒有儲存格：那裡本來就沒有預期的讀值。
+
+<ComponentPreview name="missing" height={337} narrowHeight={357} title="缺值與零" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Failed checks</h3>
+    <p class="card-description">Health checks that failed, by region and day</p>
+  </div>
+  <figure class="chart category-orange" id="checks" style="--chart-height: 8rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('checks'), {
+    type: 'heatmap',
+    label: 'Failed health checks by region and day this week',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [
+      { name: 'Tokyo', values: [0, 0, 1, 0, 0, 0, 0] },
+      { name: 'Frankfurt', values: [2, 0, 0, null, null, 0, 1] },
+      { name: 'Virginia', values: [0, 3, 7, 2, 0, 0, 0] },
+      { name: 'Sydney', values: [0, 0, 0, 0, 1, 0, 0] }
+    ]
+  })
+})
+</script>`} caption="Frankfurt 的代理程式在星期四和星期五離線：那些儲存格是外框，並說出「No data」，周圍的零則是最淡的色調，並說出「0」。" />
+
+外框使用分隔線的線條色，在強制色彩模式下則是系統的灰色文字色：沒有人取得的讀值比任何讀值都低調，但仍是網格中方向鍵會停留的一個位置。
+
+## 儲存格上的數值 \{#values\}
+
+色調說明高低值落在哪裡。對於要逐格讀取的網格，`values: true` 也會在每個儲存格上寫出它的數字，並使用在該儲存格上清楚可讀的顏色：淺色儲存格上使用文字墨色，深色儲存格上使用反白文字色，在兩者可讀性相當處切換，大約是墨色色調的一半。在類別色上，淺色配置中的文字墨色在每種色調上都可讀。數值需要儲存格和其中最寬的數值一樣寬，因此圖表會為整個繪圖區計算這個寬度，樣式表再依此寫出所有數值：在較窄的卡片中，一個數值都不會寫出，絕不會只寫出一部分，而每個儲存格仍會向指標、按鍵和螢幕閱讀器說出它的數值。沒有讀值的儲存格上不會寫任何東西。
+
+<ComponentPreview name="values" height={353} title="儲存格上的數值" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Incidents</h3>
+    <p class="card-description">By service and month this year</p>
+  </div>
+  <figure class="chart" id="incidents" style="--chart-height: 9rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('incidents'), {
+    type: 'heatmap',
+    values: true,
+    label: 'Incidents by service and month this year',
+    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    series: [
+      { name: 'API', values: [3, 1, 4, 2, 6, 9, 12, 5, 3, 2, 4, 1] },
+      { name: 'Dashboard', values: [1, 0, 2, 1, 1, 3, 4, 2, 0, 1, 2, 0] },
+      { name: 'Billing', values: [0, 2, 1, 0, 0, 1, 2, 8, 3, 1, 0, 1] },
+      { name: 'Search', values: [2, 2, 3, 5, 4, 2, 1, 1, 2, 6, 7, 3] }
+    ]
+  })
+})
+</script>`} caption="在寬卡片中，每個儲存格都會說出它的次數。在窄卡片中，數字會一起讓位，色調則保留。" />
+
+## 一年的每一天 \{#calendar\}
+
+以日呈現一年，就是一份由月份組成的日曆：讓每個月各占一列，每月的每一天各占一欄。較短的月份會較早結束，仍在進行中的月份也是，結尾之後沒有儲存格。每個儲存格都會說出它的月份和日期，例如「Mar, 18: 8」，繪圖區下方的名稱則像小時一樣讓位。週末會顯示為成對的淡色日子，每個月落在不同的日期。
+
+<ComponentPreview name="calendar" height={433} title="一年的每一天" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Deployments</h3>
+    <p class="card-description">Per day this year</p>
+  </div>
+  <figure class="chart category-teal" id="year" style="--chart-height: 14rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('year'), {
+    type: 'heatmap',
+    label: 'Deployments per day this year, by month and day of the month',
+    labels: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31'],
+    series: [
+      { name: 'Jan', values: [0, 0, 0, 0, 5, 4, 2, 3, 4, 1, 0, 6, 5, 7, 7, 4, 0, 2, 7, 4, 1, 8, 6, 1, 1, 6, 6, 6, 4, 6, 0] },
+      { name: 'Feb', values: [0, 3, 4, 4, 7, 4, 0, 1, 6, 5, 4, 5, 5, 1, 1, 5, 9, 5, 4, 3, 1, 1, 5, 4, 11, 7, 5, 1] },
+      { name: 'Mar', values: [0, 7, 5, 6, 6, 2, 1, 1, 5, 5, 3, 4, 3, 0, 1, 3, 6, 8, 7, 2, 1, 1, 1, 5, 2, 3, 7, 1, 0, 4, 5] },
+      { name: 'Apr', values: [6, 7, 4, 1, 0, 4, 7, 8, 6, 5, 1, 2, 6, 8, 4, 9, 5, 0, 0, 6, 6, 8, 4, 5, 1, 1, 8, 6, 5, 8] },
+      { name: 'May', values: [6, 2, 2, 6, 5, 4, 3, 5, 2, 1, 5, 8, 5, 7, 6, 1, 0, 11, 8, 8, 8, 6, 2, 0, 9, 6, 8, 7, 3, 1, 2] },
+      { name: 'Jun', values: [8, 6, 7, 10, 1, 1, 1, 6, 7, 8, 8, 5, 0, 2, 10, 11, 7, 6, 5, 2, 0, 7, 5, 6, 6, 6, 0, 1, 5, 7] },
+      { name: 'Jul', values: [5, 7, 4, 0, 2, 9, 2, 9, 4, 6, 0, 0, 4, 5, 7, 8, 5, 1, 1, 7, 10, 9, 7, 9, 1, 0, 5, 8, 9, 8, 6] },
+      { name: 'Aug', values: [2, 2, 8, 6, 6, 5, 7, 1, 0, 1, 1, 0, 1, 1, 1, 0, 7, 6, 8, 8, 7, 0, 2, 6, 10, 3, 7, 4, 2, 2, 8] },
+      { name: 'Sep', values: [8, 10, 7, 2, 1, 0, 7, 8, 7, 8, 6, 0, 2, 7, 10, 8, 7, 5, 2, 2, 4, 4, 10, 6, 6, 2, 2, 10, 8, 8] },
+      { name: 'Oct', values: [8, 6, 1, 2, 7, 8, 6, 7, 7, 2, 1, 8, 7, 7, 8, 5, 2, 1, 11, 5, 7, 10, 5, 2, 2, 7, 8, 8, 10, 6, 0] },
+      { name: 'Nov', values: [2, 6, 11, 5, 8, 7, 0, 1, 9, 9, 8, 9, 6, 1, 0, 9, 9, 8, 8, 4, 0, 1, 12, 5, 9, 13, 5, 0, 0, 10] },
+      { name: 'Dec', values: [7, 3, 7, 7, 1, 1, 10, 10, 8, 10, 6, 2, 2, 4, 5, 10, 9, 5, 0] }
+    ]
+  })
+})
+</script>`} caption="每一列是一個月，每一欄是那個月的一天。8 月 10 日那一週是版本凍結期；十二月則到今天為止。" />
+
+貢獻圖的各列則改為一週中的各天，每一欄是一週，每個儲存格是一個日期。那種由日子組成的區域，旁邊沒有刻度，每個儲存格都代表自己的日期，就是[熱圖](/components/heatmap)元件：一份由樣式表繪製、不需要腳本的清單。如果兩個維度都有名稱，而讀者要依列和欄查找數值，請使用圖表。
 
 ## 選項 \{#options\}
 
@@ -47,8 +232,14 @@ addEventListener('DOMContentLoaded', function () {
 | `label` | 無 | 說明圖表呈現的內容和單位，作為繪圖區的無障礙名稱 |
 | `labels` | `[]` | 沿著刻度、環繞雷達圖或位於熱圖各欄上方的名稱 |
 | `series` | `[]` | 每個資料序列都有 `name`，並依圖表形式提供 `values`、`value`、`points`、`ranges` 或 `children`。可另設 `category`、`type`、`low` 和 `high`，以及圓環的 `max` |
-| `min`, `max` | 自動配合資料範圍 | 最淺與最深的儲存格各自代表的數值 |
-| `format` | 依語系 | 數值的顯示格式 |
+| `min`, `max` | 自動配合資料範圍 | 最淺與最深的儲存格各自代表的數值，也就是色階的兩端 |
+| `midpoint` | 無 | [代表不高也不低的數值](#midpoint)：高於它的儲存格使用一種顏色，低於它的使用另一種，離它越遠顏色越深 |
+| `values` | `false` | 在繪圖區寬到足以容納所有數值時，[在每個儲存格上寫出它的數值](#values) |
+| `format` | 依語系 | 數值的寫法，用於儲存格的文字、數值提示和色階的兩端 |
+| `legend` | `true` | 是否在繪圖區下方寫出色階 |
+| `legendLabel` | `'Scale'` | 色階的無障礙名稱，在兩端之前讀出 |
+| `empty` | `'No data'` | 沒有任何儲存格有數值時，繪圖區顯示的文字 |
+| `words` | 英文 | `missing`：[沒有讀值的儲存格](#missing)所說的文字，`'No data'` |
 
 所有圖表形式共用數值顯示、鍵盤操作、圖例、配色與刻度設定。完整的選項、CSS 類別和自訂屬性請參閱 [圖表](/components/chart)。
 

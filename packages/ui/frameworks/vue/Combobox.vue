@@ -32,8 +32,15 @@ const { options, filter = true, multiple, removeLabel = (label: string) => `Remo
   listLabel: string
   /** The name of the button that opens the list. */
   toggleLabel: string
-  /** What the list says when no option matches. */
+  /** What the list says when no option matches: words. What can be done about it goes in the `action` slot. */
   empty?: string
+  /**
+   * True while the options are on their way from a server: the list says `aria-busy`, shows `loading` where
+   * it would say it is empty, and Enter waits for the answer instead of choosing an option of an older one.
+   */
+  busy?: boolean
+  /** What the list says while it is busy and has no option to show, such as "Searching people…". */
+  loading?: string
 }>()
 /**
  * The value of the chosen option; null while the field holds text no option was chosen for. With
@@ -50,7 +57,14 @@ const query = defineModel<string>('query')
  * A combobox. Name the field with `aria-label`, or give it an `id` a label points at; every attribute but
  * the class goes to the field, so `@input` hears what is typed. With `multiple`, the chosen values are chips in
  * the field, which Vue writes from the list the behavior asks for.
+ *
+ * The `action` slot holds an action of the list, written after `empty`: "Create “atlas-edge”", "Retry". It
+ * is an option the keys land on, so bind the attributes the slot is given on a `div` and listen for its click;
+ * Enter in the field clicks it. It is never filtered out or chosen: render nothing when it does not apply.
  */
+defineSlots<{
+  action?: (attributes: { class: 'listbox-option listbox-action', role: 'option' }) => unknown
+}>()
 const id = useId()
 const attrs = useAttrs()
 const field = () => {
@@ -110,9 +124,9 @@ Row.props = ['option']
         <button type="button" class="chip-remove" tabindex="-1" :aria-label="removeLabel(labelOf(each))"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12" /><path d="M4 12L12 4" /></svg></button>
       </span>
       <input class="input-group-field" role="combobox" aria-expanded="false" :aria-controls="`${id}-list`" aria-autocomplete="list" autocomplete="off" :value.attr="firstLabel" v-bind="field()">
-      <button type="button" class="combobox-toggle" tabindex="-1" :aria-label="toggleLabel"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)" /></svg></button>
+      <button type="button" class="combobox-toggle" tabindex="-1" :aria-label="toggleLabel"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)" /></svg><span v-if="loading !== undefined" class="spinner" aria-hidden="true" /></button>
     </div>
-    <div :id="`${id}-list`" popover="manual" class="listbox" role="listbox" :aria-label="listLabel" :aria-multiselectable="several || undefined">
+    <div :id="`${id}-list`" popover="manual" class="listbox" role="listbox" :aria-label="listLabel" :aria-multiselectable="several || undefined" :aria-busy="busy || undefined">
       <template v-for="(group, index) in groups" :key="group ?? ''">
         <template v-if="group === undefined">
           <template v-for="option in options" :key="option.value"><Row v-if="option.group === undefined" :option="option" /></template>
@@ -122,7 +136,11 @@ Row.props = ['option']
           <template v-for="option in options" :key="option.value"><Row v-if="option.group === group" :option="option" /></template>
         </div>
       </template>
+      <div v-if="loading !== undefined" class="listbox-busy">{{ loading }}</div>
       <div v-if="empty !== undefined" class="listbox-empty">{{ empty }}</div>
+      <slot name="action" v-bind="{ class: 'listbox-option listbox-action' as const, role: 'option' as const }" />
     </div>
+    <!-- The behavior writes what the list shows in place of options. -->
+    <p v-if="loading !== undefined || empty !== undefined" class="combobox-status" role="status" />
   </div>
 </template>

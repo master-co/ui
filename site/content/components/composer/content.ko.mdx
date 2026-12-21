@@ -5,7 +5,9 @@ description: "자동으로 높이가 늘어나는 텍스트 영역과 도구 모
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 메시지 입력창은 메시지나 프롬프트를 입력하는 곳입니다. 살짝 떠 있는 표면에는 별도의 테두리 없이 텍스트에 따라 높이가 늘어나는 입력란이 있고, 그 아래에는 눈에 덜 띄는 도구들이 한 줄로 배치되며 맨 끝에 전송 버튼이 놓입니다. [입력 컴포넌트](/components/input)와 마찬가지로 입력란에 포커스가 오면 표면에 잉크색 윤곽선 하나와 은은한 빛 테두리가 나타납니다.
 
@@ -44,11 +46,29 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </div>
 </form>`} />
 
-## 비활성 상태 \{#disabled\}
+## 유효하지 않은 메시지 \{#invalid\}
+
+글자 수 제한을 넘은 메시지처럼 쓴 그대로는 보낼 수 없는 메시지라면 입력란에 `aria-invalid="true"`를 지정하세요. 표면에 위험 색상 윤곽선이 그려지고, 입력란에 포커스가 있는 동안에도 유지되며 빛 테두리는 위험 톤으로 바뀝니다. 비워 둔 `required` 입력란도 사용자가 보내려고 한 뒤에는 `:user-invalid`를 통해 같은 모양으로 그려집니다. 무엇이 잘못되었는지는 메시지 입력창 옆에 텍스트로 알리고, `aria-describedby`로 입력란이 그 텍스트를 가리키게 하세요.
+
+<ComponentPreview name="invalid" height={216} mediumHeight={232} narrowHeight={296} title="유효하지 않은 메시지" background="plain" bodyClass="p-lg" html={`<div class="field max-w(480) mx-auto">
+  <label for="composer-update">Status banner</label>
+  <form class="composer">
+    <textarea class="composer-field" id="composer-update" name="update" aria-invalid="true" aria-describedby="composer-update-error">Slow payments in Frankfurt since 14:10: cards and transfers confirm after two minutes. Next update at 15:00.</textarea>
+    <div class="composer-toolbar">
+      <div class="composer-end">
+        <span class="composer-hint">108 / 100</span>
+        <button class="btn btn-primary btn-sm">Post</button>
+      </div>
+    </div>
+  </form>
+  <span class="field-error" id="composer-update-error">A banner holds 100 characters. Shorten this one by 8.</span>
+</div>`} />
+
+## 비활성화 \{#disabled\}
 
 입력란을 비활성화하면 표면이 오목하게 들어가고 더 이상 떠오르지 않습니다. 전송 버튼도 함께 비활성화하고, 그 이유를 플레이스홀더나 메시지 입력창 옆에 표시하세요.
 
-<ComponentPreview name="disabled" height={152} narrowHeight={176} title="비활성 상태" bodyClass="p-lg" html={`<form class="composer max-w(480) mx-auto">
+<ComponentPreview name="disabled" height={152} narrowHeight={176} title="비활성화" bodyClass="p-lg" html={`<form class="composer max-w(480) mx-auto">
   <textarea class="composer-field" name="message" aria-label="Message" placeholder="Replies are closed for this thread" disabled></textarea>
   <div class="composer-toolbar">
     <div class="composer-end">
@@ -63,14 +83,78 @@ textarea에서 Enter를 누르면 줄바꿈이 입력됩니다. Enter로 전송�
 
 ```js
 field.addEventListener('keydown', event => {
-  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+  if (event.key === 'Enter' && !event.shiftKey && !event.defaultPrevented && !event.isComposing && event.keyCode !== 229) {
     event.preventDefault()
     field.form.requestSubmit()
   }
 })
 ```
 
-제품마다 키 동작이 다르므로 도구 옆에 `composer-hint`를 넣어 Enter로 전송하고 Shift+Enter로 줄을 바꾼다고 안내하세요.
+제품마다 키 동작이 다르므로 도구 옆에 `composer-hint`를 넣어 Enter로 전송하고 Shift+Enter로 줄을 바꾼다고 안내하세요. 이 리스너는 기본 동작이 이미 막힌 키는 그대로 둡니다. [제안](#suggestions) 목록이 열려 있는 동안 Enter는 제안 하나를 선택하며, 메시지까지 보내서는 안 되기 때문입니다.
+
+## 멘션과 명령 \{#suggestions\}
+
+채팅에서 `@`를 입력하면 멘션할 수 있는 사람 목록이 열리고, 이어서 입력하는 글자로 목록이 좁혀집니다. 캐럿에 연결한 [콤보박스](/components/combobox) 패턴으로, 입력 중인 단어에 맞춰 입력란이 여는 떠 있는 [목록 상자](/components/listbox)입니다. `suggest` [동작](/guide/behaviors)은 그 단어를 읽어 일치하지 않는 옵션을 숨기고, 방향키로 활성 옵션을 옮기며, 선택된 옵션을 입력한 텍스트 자리에 작성합니다.
+
+<ComponentPreview name="mentions" height={416} title="멘션" bodyClass="content-end p-lg" behaviors html={`<form class="composer max-w(480) mx-auto" style="--composer-max-rows: 3">
+  <div id="mention-people" popover="manual" class="listbox" role="listbox" aria-label="People" data-trigger="@">
+    <div class="listbox-option" role="option" data-value="@misaki"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/misaki-sato.webp" alt=""></span>Misaki Sato<span class="listbox-end">@misaki</span></div>
+    <div class="listbox-option" role="option" data-value="@kenta"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt=""></span>Kenta Nakamura<span class="listbox-end">@kenta</span></div>
+    <div class="listbox-option" role="option" data-value="@meiling"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/meiling-wang.webp" alt=""></span>Mei-Ling Wang<span class="listbox-end">@meiling</span></div>
+    <div class="listbox-option" role="option" data-value="@pohan"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt=""></span>Po-Han Chen<span class="listbox-end">@pohan</span></div>
+    <div class="listbox-option" role="option" data-value="@seoyeon"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/seoyeon-kim.webp" alt=""></span>Seo-yeon Kim<span class="listbox-end">@seoyeon</span></div>
+    <div class="listbox-empty">Nobody on the team matches.</div>
+  </div>
+  <textarea class="composer-field" name="message" aria-label="Reply" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="mention-people" placeholder="Reply, and type @ to mention someone"></textarea>
+  <div class="composer-status" role="status"></div>
+  <div class="composer-toolbar">
+    <div class="composer-end">
+      <span class="composer-hint">@ to mention</span>
+      <button class="btn btn-primary btn-square btn-sm" aria-label="Send"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(-90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(-90 8 8)"/></svg></button>
+    </div>
+  </div>
+</form>`} caption="@와 이름의 몇 글자를 입력한 뒤 Enter 키나 Tab 키를 누르세요." />
+
+각 목록은 메시지 입력창 안에 둔 `popover="manual"` 목록 상자이며, 어떤 기호로 열리는지 `data-trigger`에 적습니다. 입력란은 `aria-controls`로 자신의 목록을 가리키고 `aria-autocomplete="list"`와 `aria-haspopup="listbox"`를 지정합니다. 옵션은 기호까지 포함해 온전히 적은 `data-value`, 즉 `@misaki`를 나타냅니다. 이 텍스트가 기호와 검색어를 대신하며, 그 뒤에 공백이 붙습니다. 선택된 값은 입력란 값 안의 일반 텍스트이므로 폼이 그대로 보내고 스크린 리더도 메시지의 나머지 부분처럼 읽습니다. 메시지를 표시할 때는 각 이름을 [멘션](/components/mention)으로 그리세요.
+
+- **기호는 단어가 시작되는 곳에서만 목록을 엽니다.** `misaki@atlas.dev` 같은 주소는 아무것도 열지 않습니다. 공백을 입력하면 단어가 끝나고 목록이 닫힙니다.
+- **Enter나 Tab으로 선택하고, Escape로 닫습니다.** 방향키로 활성 옵션을 옮기며, 옵션을 누르면 캐럿이 입력란에 머문 채 그 옵션이 선택됩니다. Escape는 목록을 닫고 입력한 텍스트를 그대로 두며, 같은 단어로는 목록이 다시 열리지 않습니다.
+- **텍스트는 입력할 때와 같은 방식으로 작성됩니다.** 실행 취소하면 입력했던 텍스트로 돌아가며, 입력란이 `input`을 발생시키므로 프레임워크는 키 입력과 똑같이 변경을 감지합니다.
+- **목록은 메시지 입력창 위에 표면과 같은 너비로 놓입니다.** textarea는 캐럿 위치를 알려 주지 않습니다. 이를 알아내려면 입력란의 숨은 사본을 그려 측정해야 하는데, 예상하지 못한 글꼴, 확대 비율, 스크롤 위치마다 어긋납니다. 한 자리에 머무는 목록은 측정할 필요가 없고, 자신이 속한 표면과 나란히 정렬되며, 휴대폰에서는 엄지가 예상하는 자리인 키보드 위에 놓입니다. 위쪽에 공간이 없으면 메시지 입력창 아래에 놓입니다.
+
+`data-trigger-at="line"`이 지정된 목록은 줄 맨 앞에 입력한 기호에만 열립니다. 명령은 줄 맨 앞에서 입력하기 때문입니다.
+
+<ComponentPreview name="commands" height={384} title="명령" bodyClass="content-end p-lg" behaviors html={`<form class="composer max-w(480) mx-auto" style="--composer-max-rows: 3">
+  <div id="slash-commands" popover="manual" class="listbox" role="listbox" aria-label="Commands" data-trigger="/" data-trigger-at="line">
+    <div class="listbox-option" role="option" data-value="/deploy"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.3333C4 4.6667 3.6667 8.6667 5.6667 12.3333H10.3333C12.3333 8.6667 12 4.6667 8 1.3333Z"/><circle cx="8" cy="6.6667" r="0.85" fill="currentColor" stroke="none"/><path d="M10.016 12.3333Q10.1079 12.4463 10.2446 12.5147L12.5342 13.6594A0.6999 0.6999 0 0 0 13.5377 13.1484L14.1443 9.5091Q14.1989 9.1824 13.9807 8.9328L11.9808 6.6473A0.7011 0.7011 0 0 0 11.3582 6.4146C11.5022 7.0678 11.5536 7.7269 11.5195 8.3865L11.635 7.7707L13.1346 9.4845L12.6181 12.5833L10.8942 11.7215L11.1203 10.5157C10.924 11.1275 10.6597 11.7349 10.3333 12.3333H10.016ZM4.6418 6.4146A0.6958 0.6958 0 0 0 4.0192 6.6473L2.0193 8.9328Q1.8012 9.1824 1.8557 9.5091L2.4623 13.1484A0.6999 0.6999 0 0 0 3.4658 13.6594L5.7554 12.5147Q5.8921 12.4463 5.984 12.3333H5.6667C5.3403 11.7349 5.076 11.1275 4.8797 10.5157L5.1058 11.7215L3.3819 12.5833L2.8654 9.4845L4.365 7.7707L4.4805 8.3865C4.4464 7.7269 4.4978 7.0678 4.6418 6.4146Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6.6667 15L9.3333 15"/></svg><span class="listbox-body"><span>Deploy</span><span class="listbox-description">Ship this branch to production</span></span><span class="listbox-end">/deploy</span></div>
+    <div class="listbox-option" role="option" data-value="/rollback"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3L3.1414 5.8586A0.2 0.2 0 0 0 3.1414 6.1414L6 9"/><path d="M2.715 6.4108A0.4996 0.4996 0 0 0 3 6.5H9.5A2.9999 2.9999 0 0 1 10.6043 12.2894Q10.0722 12.5 9.5 12.5L5.9755 12.5006A0.5 0.5 0 0 0 5.9266 13.4946L6 13.5H9.5A3.9999 3.9999 0 0 0 10.9724 5.7808Q10.263 5.5 9.5 5.5L2.9621 5.5014A0.5007 0.5007 0 0 0 2.715 5.5892A0.7044 0.7044 0 0 0 2.715 6.4108Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg><span class="listbox-body"><span>Roll back</span><span class="listbox-description">Return to the last deployment</span></span><span class="listbox-end">/rollback</span></div>
+    <div class="listbox-option" role="option" data-value="/snooze"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.25 6C4.25 4.25 6 2.5 8 2.5C10 2.5 11.75 4.25 11.75 6V8.25C11.75 9.75 12.75 10.75 13.25 11.25Q13.5 11.75 12.75 11.75H3.25Q2.5 11.75 2.75 11.25C3.25 10.75 4.25 9.75 4.25 8.25Z"/><path d="M6.85 14Q8 15 9.15 14"/><path d="M6.5 5.75L9.1739 5.75A0.15 0.15 0 0 1 9.2878 5.9976L6.7122 9.0024A0.15 0.15 0 0 0 6.8261 9.25L9.5 9.25"/></svg><span class="listbox-body"><span>Snooze alerts</span><span class="listbox-description">Quiet this channel for an hour</span></span><span class="listbox-end">/snooze</span></div>
+    <div class="listbox-option" role="option" data-value="/assign"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.25" cy="4.5" r="2"/><path d="M2.25 13.75V12.5C2.25 10.7 3.85 9.5 5.35 9.5H7.15C8.65 9.5 10.25 10.7 10.25 12.5V13.75"/><path d="M11 6.3333L14.3333 6.3333"/><path d="M12.6667 4.6667L12.6667 8"/></svg><span class="listbox-body"><span>Assign</span><span class="listbox-description">Hand the incident to someone</span></span><span class="listbox-end">/assign</span></div>
+    <div class="listbox-empty">No command by that name.</div>
+  </div>
+  <textarea class="composer-field" name="message" aria-label="Message to #deploys" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="slash-commands" placeholder="Message #deploys, or type / for a command"></textarea>
+  <div class="composer-status" role="status"></div>
+  <div class="composer-toolbar">
+    <div class="composer-end">
+      <span class="composer-hint">/ for commands</span>
+      <button class="btn btn-primary btn-square btn-sm" aria-label="Send"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(-90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(-90 8 8)"/></svg></button>
+    </div>
+  </div>
+</form>`} caption="/를 입력하고 명령을 선택하세요. 줄 중간에 입력한 슬래시는 그냥 슬래시입니다." />
+
+동작을 메시지 입력창에 연결하거나, 페이지의 모든 패턴에 대해 `attach()`를 한 번 호출하세요.
+
+```js
+import { suggest } from '@master/ui/behaviors/suggest.js'
+
+const detach = suggest(document.querySelector('.composer'))
+```
+
+동작에는 데이터가 포함되어 있지 않습니다. 목록에 이미 있는 옵션을 텍스트로 필터링할 뿐입니다. 사람 목록을 서버에서 가져온다면 `{ filter: false }`로 동작을 연결하고, 입력란이 발생시키는 `suggest` 이벤트에 응답하세요. 이 이벤트의 `detail`에는 `trigger`와 `query`가 담깁니다. 응답이 오는 동안 목록에 `aria-busy="true"`를 설정하고, 옵션을 작성한 뒤 `aria-busy`를 제거합니다. 목록은 다른 [목록 상자](/components/listbox#loading)와 마찬가지로 기다리는 상태를 그립니다. 아직은 일치 항목이 없다는 줄을 표시하지 않고, 이전 응답의 옵션은 흐려집니다. 처리 중인 목록에는 동작이 정한 활성 옵션이 없으므로 Enter는 이전 옵션을 선택하지 않고 응답을 기다리며, 표시할 것이 없는 목록은 아예 열리지 않습니다. 입력란은 텍스트를 작성하기 전에 `value`, `option`, 그리고 기호와 검색어가 차지한 범위를 담아 취소할 수 있는 `accept` 이벤트를 발생시킵니다. 명령의 이름을 작성하는 대신 다른 일을 하려면 `preventDefault()`를 호출하세요.
+
+스크립트가 없으면 입력란은 일반 textarea입니다. 기호는 텍스트로 입력되고 목록은 열리지 않습니다.
+
+도구 사이에 둔 [이모지 선택기](/components/emoji#composer)는 선택한 이모지를 캐럿이 있던 자리에 작성하고, 기호가 `:`인 목록은 입력하는 이름에 따라 이모지를 제안합니다.
 
 ## 접근성 \{#accessibility\}
 
@@ -78,8 +162,21 @@ field.addEventListener('keydown', event => {
 - 메시지 입력창은 `<form>`이므로 전송 버튼을 누르면 폼이 제출되며, 비밀번호 관리자나 브라우저 확장 프로그램도 이 폼을 찾을 수 있습니다.
 - 아이콘 버튼에는 `aria-label`이 지정됩니다. Tab 키로 이동하면 입력란 다음에 도구가 읽는 순서대로 포커스를 받습니다.
 - 표면의 패딩 영역을 클릭하는 것만으로는 입력란에 포커스가 가지 않습니다. 표면 전체를 클릭해 입력란에 포커스를 주려면 입력란을 `<label>` 요소로 감싸세요.
+- 제안이 있는 입력란도 텍스트 상자 역할을 유지합니다. textarea는 다른 역할을 가질 수 없고, 텍스트 상자에는 `aria-expanded`가 없습니다. 활성 옵션은 입력란의 `aria-activedescendant`가 가리키며, 공간을 차지하지 않는 `role="status"` 영역인 `composer-status`는 사용자가 입력을 멈추면 열린 목록에 제안이 몇 개 있는지 전달받습니다. 페이지의 언어로 알리려면 `announce`를 전달하세요.
+- 입력기가 문자를 조합하는 동안 동작은 아무것도 읽지 않고 어떤 키도 가로채지 않습니다. Enter와 방향키는 조합에 쓰입니다.
+- 터치 화면에서 목록의 행 높이는 44px이며, 행을 눌러도 입력란에서 포커스가 옮겨 가지 않으므로 키보드가 내려가지 않습니다.
 - 터치 화면에서도 입력란의 글자 크기는 그대로이며, 포커스를 받을 때 iOS가 페이지를 확대하지 않도록 페이지의 [뷰포트](/guide/installation#set-the-viewport)에서 막습니다.
 - 어시스턴트의 답변처럼 답변이 작성되는 동안에도 사용자가 다음 메시지를 쓸 수 있도록 입력란을 활성 상태로 두고, 전송 버튼 자리에 텍스트로 이름을 붙인 ‘중지’ 버튼을 두세요. 메시지 입력창 전체를 비활성화하면 중지 버튼과 초안도 함께 사용할 수 없게 됩니다. 답변을 중지했다면 완전한 답변이 아니라 일부라는 점을 알리세요.
+
+## 키보드 \{#keyboard\}
+
+<ContractTable name="composer" show="keyboard" />
+
+## React, Svelte 및 Vue \{#frameworks\}
+
+`composer` 컴포넌트는 폼, 입력란, 그리고 `suggestions`의 항목마다 목록을 렌더링하고 동작을 연결하며, 기호 뒤에 입력한 텍스트는 `onSuggest`로, 선택된 값은 `onAccept`로 전달합니다. 도구는 자식 요소로, 첨부 항목은 그 옆에 전달합니다. `npx master-ui add composer`로 프로젝트에 복사하세요. 컴포넌트의 구성과 사용법은 [React, Svelte 및 Vue](/guide/frameworks)에서 확인할 수 있습니다.
+
+<FrameworkSource name="composer" />
 
 ## 클래스 \{#classes\}
 
@@ -88,6 +185,10 @@ field.addEventListener('keydown', event => {
 ## 사용자 지정 속성 \{#custom-properties\}
 
 <ContractTable name="composer" show="properties" />
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['message', 'combobox', 'mention', 'emoji', 'editor']} />
 
 ## 소스 \{#source\}
 

@@ -4,6 +4,7 @@ description: "細くくぼんだトラックに、真珠調のつまみを備え
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 スライダーは、音量、不透明度、ズームなど、正確な数値よりも範囲内の位置が重要な値を選ぶために使います。ネイティブの`<input type="range">`に`.slider`を指定します。キーボード操作、フォームでの値の扱い、タッチでのドラッグはブラウザーが担います。クラスは、細くくぼんだトラックと、[スイッチ](/components/switch)と同じ真珠調のつまみを描画します。
@@ -12,6 +13,42 @@ import ContractTable from '~/site/components/ContractTable.astro'
   Volume
   <input type="range" class="slider" value="60">
 </label>`} />
+
+## 値の表示 \{#value\}
+
+スライダー自体は数値を表示しません。利用者が数値を必要とする場合は、トラックの上の1行にラベルと値を並べます。先頭にラベルを、末尾に等幅数字の`<output>`を置くと、値が変わっても数字の位置がずれません。この行は`flex items-baseline justify-between`による組み合わせで、`<div>`にした`field`の中に置きます。出力要素はフィールドと同じ文字色、標準の太さで表示され、スライダーが無効になるとラベルとともに控えめになります。表示を正しく保つスクリプトは2行で済みます。`input`イベントのたびに、単位を付けて値を書き込みます。
+
+単純な数値ではない値は、支援技術にも同じ文言で伝えます。`aria-valuetext`に、ページに表示する文言を指定します。「90」ではなく「1 h 30 min」のようにします。
+
+<ComponentPreview name="value" height={176} title="値の表示" background="plain" bodyClass="p-lg" html={`<div class="flex flex-col gap-lg w-full max-w(360) mx-auto">
+  <div class="field">
+    <div class="flex items-baseline justify-between gap-sm">
+      <label for="slider-volume">Volume</label>
+      <output class="font-regular (font-variant-numeric:tabular-nums)" id="slider-volume-value" for="slider-volume">60%</output>
+    </div>
+    <input type="range" class="slider" id="slider-volume" name="volume" value="60">
+  </div>
+  <div class="field">
+    <div class="flex items-baseline justify-between gap-sm">
+      <label for="slider-break">Remind me to take a break after</label>
+      <output class="font-regular (font-variant-numeric:tabular-nums)" id="slider-break-value" for="slider-break">1 h 30 min</output>
+    </div>
+    <input type="range" class="slider" id="slider-break" name="break" min="15" max="180" step="15" value="90" aria-valuetext="1 hour 30 minutes">
+  </div>
+</div>
+<script>
+  var volume = document.getElementById('slider-volume')
+  volume.addEventListener('input', function () {
+    document.getElementById('slider-volume-value').value = volume.value + '%'
+  })
+
+  var rest = document.getElementById('slider-break')
+  rest.addEventListener('input', function () {
+    var hours = Math.floor(rest.value / 60), minutes = rest.value % 60
+    document.getElementById('slider-break-value').value = (hours ? hours + ' h ' : '') + (minutes ? minutes + ' min' : '')
+    rest.setAttribute('aria-valuetext', (hours ? hours + (hours > 1 ? ' hours ' : ' hour ') : '') + (minutes ? minutes + ' minutes' : ''))
+  })
+</script>`} caption="つまみをドラッグするか、つまみにフォーカスして矢印キーを使ってみてください。" />
 
 ## トラックの塗りつぶし \{#the-fill\}
 
@@ -23,8 +60,69 @@ import ContractTable from '~/site/components/ContractTable.astro'
 </label>
 <label class="field">
   Opacity
-  <input type="range" class="slider" value="35" disabled>
+  <input type="range" class="slider" value="35">
 </label>`} />
+
+## 目盛り \{#scale\}
+
+`step`を指定するとつまみは特定の値にしか止まりませんが、範囲入力のスタイルを変更すると、ブラウザーはそれらの値の目盛りを描画しません。そのため、目盛りはページ側で記述します。スライダーの後に`slider-scale`を置き、最小値から最大値まで、止まる位置ごとに`slider-mark`を1つずつ入れます。目盛りは目盛り線とその下の文言で構成され、空の目盛りは目盛り線だけになります。
+
+目盛りは等間隔に並び、それぞれの幅はつまみと同じです。つまみはトラックの両端からつまみの幅の半分だけ手前で止まるため、左から右に書く場合も右から左に書く場合も、各目盛り線はその位置で止まったつまみの中心の真下に来ます。最初と最後の目盛りは文言をトラックの端の内側に収めます。ずれるのは文言だけで、目盛り線は止まる位置から動きません。
+
+<ComponentPreview name="scale" height={216} title="目盛り" background="plain" bodyClass="p-lg" html={`<div class="flex flex-col gap-lg w-full max-w(360) mx-auto">
+  <div class="field">
+    <label for="slider-zoom">Zoom</label>
+    <input type="range" class="slider" id="slider-zoom" name="zoom" min="50" max="200" step="50" value="100" aria-valuetext="100%">
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">50%</span>
+      <span class="slider-mark">100%</span>
+      <span class="slider-mark">150%</span>
+      <span class="slider-mark">200%</span>
+    </div>
+  </div>
+  <div class="field">
+    <label for="slider-brightness">Brightness</label>
+    <input type="range" class="slider" id="slider-brightness" name="brightness" value="50" list="slider-brightness-stops">
+    <datalist id="slider-brightness-stops"><option value="0"></option><option value="25"></option><option value="50"></option><option value="75"></option><option value="100"></option></datalist>
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">0</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">50</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">100</span>
+    </div>
+  </div>
+</div>
+<script>
+  var zoom = document.getElementById('slider-zoom')
+  zoom.addEventListener('input', function () {
+    zoom.setAttribute('aria-valuetext', zoom.value + '%')
+  })
+</script>`} caption="Zoom（ズーム）は4つの値にだけ止まります。Brightness（明るさ）は任意の値を取り、目盛り線は4分の1ごとの位置を示します。" />
+
+目盛りは装飾なので、`aria-hidden="true"`を指定します。値はスライダー自身が伝え、目盛りは値を操作する2つ目のコントロールではありません。目盛りを押すと、その下にあるものに操作が届きます。タッチスクリーンでは、それはスライダー自身の44pxの操作領域です。
+
+任意の値を取るスライダーでも、止まる位置の候補を、スライダーの`list`で参照する`<datalist>`に列挙できます。Chromiumでは、一覧にある値の近くまでドラッグしたつまみがその値に吸い寄せられ、その間の値も引き続き選べます。ほかのブラウザーはこの一覧を無視しますが、目盛りは同じように描画されます。目盛り自体は値を持たないため、各目盛りが`min`、`max`、`step`から決まる値と一致するように記述します。
+
+## 両端のラベル \{#ends\}
+
+両端を表す文言は、目盛りが2つだけの`slider-scale`として記述します。最初の目盛りはトラックの始端から始まり、最後の目盛りはトラックの終端で終わります。両端にアイコンを置く場合は、代わりに組み合わせで作ります。`flex items-center gap-sm`の行で、控えめな色の2つの[アイコン](/components/icon)の間にスライダーを置き、スライダーはアイコンが残した幅を使います。
+
+<ComponentPreview name="ends" height={176} title="両端のラベル" background="plain" bodyClass="p-lg" html={`<div class="flex flex-col gap-lg w-full max-w(360) mx-auto">
+  <div class="field">
+    <label for="slider-reply">Reply length</label>
+    <input type="range" class="slider" id="slider-reply" name="reply" value="30">
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">Brief</span>
+      <span class="slider-mark">Thorough</span>
+    </div>
+  </div>
+  <div class="flex items-center gap-sm fg-text-muted">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6L4.4365 6A0.6 0.6 0 0 0 4.8378 5.846L6.9986 3.9013A0.6 0.6 0 0 1 8 4.3472L8 11.6528A0.6 0.6 0 0 1 6.9986 12.0987L4.8378 10.154A0.6 0.6 0 0 0 4.4365 10L2.6 10A0.6 0.6 0 0 1 2 9.4L2 6.6A0.6 0.6 0 0 1 2.6 6Z"/><path d="M10.3333 6C11.3333 7 11.3333 9 10.3333 10"/></svg>
+    <input type="range" class="slider" name="volume" value="60" aria-label="Volume">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6L4.4365 6A0.6 0.6 0 0 0 4.8378 5.846L6.9986 3.9013A0.6 0.6 0 0 1 8 4.3472L8 11.6528A0.6 0.6 0 0 1 6.9986 12.0987L4.8378 10.154A0.6 0.6 0 0 0 4.4365 10L2.6 10A0.6 0.6 0 0 1 2 9.4L2 6.6A0.6 0.6 0 0 1 2.6 6Z"/><path d="M10.3333 6C11.3333 7 11.3333 9 10.3333 10"/><path d="M12.3333 3.6667C14.6667 6 14.6667 10 12.3333 12.3333"/></svg>
+  </div>
+</div>`} />
 
 ## 縦向き \{#vertical\}
 
@@ -51,10 +149,62 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 範囲入力の縦向き表示に対応していないブラウザーでは、指定した長さのまま横向きに表示され、そのまま操作できます。Chromium、Safari 17.4、Firefoxは縦向き表示に対応しています。
 
+縦向きのスライダーの後に、同じ行に並べて`slider-scale`を記述すると、目盛りはトラックの横を下から上へ並びます。最初の目盛りは最小値のある下端に置かれ、各目盛り線はその位置で止まったつまみの中心と同じ高さに来ます。
+
+<ComponentPreview name="vertical-scale" height={248} title="目盛り付きの縦向き" background="plain" bodyClass="flex items-end justify-center gap-xl p-lg" html={`<div class="field (justify-items:center)">
+  <div class="flex">
+    <input type="range" class="slider slider-vertical h(160)" id="slider-low" min="-12" max="12" step="6" value="6" aria-valuetext="+6 dB">
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">−12</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">0</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">+12</span>
+    </div>
+  </div>
+  <label for="slider-low">Low shelf</label>
+</div>
+<script>
+  var shelf = document.getElementById('slider-low')
+  shelf.addEventListener('input', function () {
+    shelf.setAttribute('aria-valuetext', (shelf.value > 0 ? '+' : '') + shelf.value + ' dB')
+  })
+</script>`} />
+
+## 無効 \{#disabled\}
+
+無効なスライダーは、塗りとつまみを含めて全体が薄く表示され、後に置いた目盛りも一緒に薄くなります。`field`の中では、ラベルとその横の値が無効状態の文字色になります。スライダーはタブ移動の順序から外れ、値はフォームで送信されません。変更できない理由が明らかでない場合は、近くにその理由を示してください。
+
+<ComponentPreview name="disabled" height={144} title="無効" background="plain" bodyClass="p-lg" html={`<div class="field w-full max-w(360) mx-auto">
+  <div class="flex items-baseline justify-between gap-sm">
+    <label for="slider-quality">Export quality</label>
+    <output class="font-regular (font-variant-numeric:tabular-nums)" for="slider-quality">80%</output>
+  </div>
+  <input type="range" class="slider" id="slider-quality" name="quality" step="20" value="80" disabled aria-describedby="slider-quality-hint">
+  <div class="slider-scale" aria-hidden="true">
+    <span class="slider-mark">0</span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark">100</span>
+  </div>
+  <span class="field-hint" id="slider-quality-hint">PNG is lossless, so it has no quality to set.</span>
+</div>`} />
+
+## キーボード操作 \{#keyboard\}
+
+キー操作は、ネイティブの範囲入力のものをそのまま使います。
+
+<ContractTable name="slider" show="keyboard" />
+
 ## アクセシビリティ \{#accessibility\}
 
-- スライダーには、`field`によるラベルまたは`aria-label`で名前を付けます。
-- スライダー自体には数値が表示されません。正確な値が重要な場合は、スライダーの横に値を表示するか、`type="number"`を指定した[入力欄](/components/input)を使います。
+- スライダーには、`field`によるラベル、`<label for>`、または`aria-label`で名前を付けます。
+- スライダーが伝えるのは数値だけです。値に単位がある場合や、利用者にとって数値ではない場合は、ページに表示する文言を`aria-valuetext`に指定し、値が変わるたびに更新します。
+- `<output>`はステータスなので、スクリーンリーダーが新しい値を、まずスライダーから、続いて出力要素から、と2回読み上げることがあります。両方が同じ内容を伝える場合は、出力要素に`aria-hidden="true"`を指定すると1回になります。
+- 位置よりも正確な値が重要な場合は、スライダーに[ステッパー](/components/stepper)を組み合わせるか、代わりに`type="number"`を指定した[入力フィールド](/components/input)を使います。
+- 目盛りは支援技術から隠されるため、スライダーの値がすでに伝えている以外の情報を目盛りに載せないでください。
 - タッチスクリーンでもつまみのサイズは変わりません。トラックを横切る方向に44pxの操作領域を確保するため、スライダーの見た目を変えずに指で操作しやすくなります。
 
 ## クラス \{#classes\}
@@ -64,6 +214,10 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="slider" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['range', 'stepper', 'dial', 'color-picker', 'player']} />
 
 ## ソース \{#source\}
 

@@ -5,13 +5,20 @@
  * the highest temperature of a day, the first and the last quartile of a pay band. A `dumbbell` chart reads the
  * `values` of two or more series at each label and joins them with a stem, so the gap between them is the mark.
  * Neither starts at zero: the scale fits the spans. With `horizontal`, the labels run down and the scale across.
+ *
+ * With `change`, a dumbbell writes the signed change from its first series to its last beyond the end further
+ * along the scale, past the right dot or over the top one, and its readout says it last, as `words.change` names
+ * it. The table has a column of it. A function given as `change` writes it in place of `format`.
  */
 
 /** @typedef {import('./chart-core.js').ChartKit} ChartKit */
+/** @typedef {import('./chart-core.js').ChartData} ChartData */
 /** @typedef {import('./chart-core.js').ChartMark} ChartMark */
+/** @typedef {import('./chart-core.js').ChartEntry} ChartEntry */
+/** @typedef {import('./chart-core.js').ChartConfig} ChartConfig */
 
 /** @param {ChartKit} kit */
-function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis, scale, percent, clamp, real }) {
+function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis, scale, percent, clamp, real, width }) {
   const labels = config.labels ?? []
   const dumbbell = type === 'dumbbell'
   const across = !!config.horizontal
@@ -34,6 +41,7 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
   const slots = dumbbell ? 1 : Math.max(1, shown.length)
   const space = slots > 1 ? group * 0.08 : 0
   const thick = (group - space * (slots - 1)) / slots
+  const called = config.words?.change ?? 'Change'
   valueAxis(axis, { across })
   nameAxis(Array.from({ length: count }, (_, index) => labels[index] ?? ''), middle, { across })
   // A scale that does not start at zero has no baseline: its first hairline is a hairline like the others.
@@ -54,7 +62,7 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
       const to = at(ends[1])
       lowest = Math.min(lowest, from)
       highest = Math.max(highest, to)
-      const text = dumbbell ? format(ends[0]) : `${format(ends[0])}–${format(ends[1])}`
+      const text = dumbbell ? format(ends[0], series) : `${format(ends[0], series)}–${format(ends[1], series)}`
       said.push(shown.length > 1 ? `${series.name} ${text}` : text)
       if (dumbbell) return marks.push({ kind: 'dot', classes: 'chart-dot', category: series.category, name: series.name, value: text, cx: percent(across ? from : center), cy: percent(across ? center : 1 - from), r: 4 })
       const start = center - group / 2 + slot * (thick + space)
@@ -67,6 +75,15 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
       marks.unshift(across
         ? { kind: 'line', classes: 'chart-stem', x1: percent(lowest), y1: percent(center), x2: percent(highest), y2: percent(center) }
         : { kind: 'line', classes: 'chart-stem', x1: percent(center), y1: percent(1 - lowest), x2: percent(center), y2: percent(1 - highest) })
+    }
+    // The change from the first end to the last, where both are read: beyond the end further along, as a value
+    // stands at a bar's end, and last in the readout, which a mark of no length orders there.
+    const delta = dumbbell && config.change ? change(shown, index, format, real, config.change) : null
+    if (delta !== null) {
+      said.push(`${called} ${delta}`)
+      marks.push({ kind: 'line', classes: 'chart-whisker', x1: '0', y1: '0', x2: '0', y2: '0', name: called, value: delta })
+      if (across) layout.tail = Math.max(layout.tail, width(delta) + 1)
+      layout.values.push(across ? { text: delta, classes: 'chart-value chart-value-across', x: percent(highest), y: percent(center) } : { text: delta, classes: 'chart-value', x: percent(center), y: percent(1 - highest) })
     }
     const label = labels[index] ?? ''
     layout.points.push({
@@ -85,4 +102,55 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
   legend(() => (dumbbell ? { mark: 'chart-key-mark chart-key-dot' } : {}))
 }
 
-export const chartRange = Object.assign(form, { types: ['range', 'dumbbell'] })
+/**
+ * A dumbbell's change at a label, from its first series' value to its last's, signed and written as the first
+ * series writes its values; null where either end is missing or there is one series.
+ * @param {ChartEntry[]} series @param {number} index @param {ChartKit['format']} format @param {ChartKit['real']} real
+ * @param {ChartConfig['change']} [write] The chart's `change`: a function writes the change itself.
+ */
+const change = (series, index, format, real, write = /** @type {ChartConfig['change']} */ (true)) => {
+  const first = series[0]
+  const last = series[series.length - 1]
+  const from = first?.values?.[index]
+  const to = last?.values?.[index]
+  if (series.length < 2 || !real(from) || !real(to)) return null
+  const delta = to - from
+  return `${delta > 0 ? '+' : ''}${typeof write === 'function' ? write(delta) : format(delta, first)}`
+}
+
+/**
+ * The table: a row to a label, with where each series' span begins and where it ends. A dumbbell's two series are
+ * its two ends already: a column to each, and with `change` one more of the change between them.
+ * @param {ChartData} data
+ */
+function rows({ type, config, series, format, word, name, figure, matrix, real }) {
+  if (type === 'dumbbell') {
+    const table = matrix()
+    if (!config.change || series.length < 2) return table
+    const first = series[0]
+    const last = series[series.length - 1]
+    return {
+      columns: [...table.columns, { name: word('change', 'Change'), numeric: true }],
+      rows: table.rows.map((row, index) => {
+        const from = first.values?.[index]
+        const to = last.values?.[index]
+        return [...row, real(from) && real(to) ? { value: to - from, text: /** @type {string} */ (change(series, index, format, real, config.change)) } : figure(null)]
+      }),
+    }
+  }
+  const labels = config.labels ?? []
+  const count = Math.max(labels.length, ...series.map((each) => each.ranges?.length ?? 0), 0)
+  const [from, to] = [word('from', 'From'), word('to', 'To')]
+  // One series needs no name over its two columns; several say whose each is.
+  const heading = (/** @type {string} */ whose, /** @type {string} */ end) => (series.length > 1 ? `${whose} ${end.toLowerCase()}` : end)
+  return {
+    columns: [{ name: word('label', 'Label'), numeric: false }, ...series.flatMap((each) => [{ name: heading(each.name, from), numeric: true }, { name: heading(each.name, to), numeric: true }])],
+    rows: Array.from({ length: count }, (_, index) => [name(labels[index] ?? ''), ...series.flatMap((each) => {
+      const range = each.ranges?.[index]
+      const own = (/** @type {number} */ value) => format(value, each)
+      return range ? [figure(Math.min(range[0], range[1]), own), figure(Math.max(range[0], range[1]), own)] : [figure(null), figure(null)]
+    })]),
+  }
+}
+
+export const chartRange = Object.assign(form, { types: ['range', 'dumbbell'], rows })

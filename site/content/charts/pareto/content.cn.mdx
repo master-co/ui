@@ -1,0 +1,89 @@
+---
+title: "帕累托图"
+description: "把构成一项计数的各个原因从大到小排列，并画出它们的累计占比。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+帕累托图把构成同一项计数的各个原因从大到小排列，并在柱子上方画一条经过整体累计占比的折线，因此在折线变平缓的位置，就能读出构成大部分计数的那几个原因：七个原因中的三个，占了四分之三的工单。它回答的是从哪里着手，而同样计数的[柱状图](/charts/bar)则要读者自己去累加。
+
+<ComponentPreview name="pareto" height={348} narrowHeight={368} title="帕累托图" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Support tickets</h3>
+    <p class="card-description">This quarter by cause, as a share of all 900</p>
+  </div>
+  <figure class="chart" id="tickets" style="--chart-height: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('tickets'), {
+    type: 'pareto',
+    label: 'Support tickets this quarter by cause, as a share of all 900 tickets',
+    labels: ['Cache', 'DNS', 'Other', 'Quotas', 'Timeouts', 'Tokens', 'Webhooks'],
+    series: [{ name: 'Tickets', values: [96, 204, 31, 61, 312, 158, 38] }]
+  })
+})
+</script>`} />
+
+以 `labels` 给出各个原因，顺序不限，并将每个原因的计数作为一个数据系列的 `values`：图表会对它们排序。计数相同的两个原因保持给出时的顺序。没有计数的原因不会出现在绘图区中，在表格中排在其他原因之后。
+
+只有在名为“Other”（其他）的合并项仍是最矮的柱子时，才把最小的几个原因合并进去：它会和其他原因一起排序，排在中间的“Other”会被读作一个原因。
+
+## 一套刻度 \{#scale\}
+
+帕累托图只有一套刻度，即占整体的比例，和所有刻度一样位于左侧。柱子的高度等于该原因占计数的比例，折线则到达截至该柱为止所有柱子的累计占比，因此两种图形标记是同一个量的两种写法，绘图区不需要第二套刻度。计数本身写在每根柱子的数值提示、名称和表格中：“Timeouts: 312 (34.7%), Cumulative 34.7%”。
+
+这是有意不采用常见画法的选择：常见画法让柱子立在一侧的计数刻度上，折线则使用另一侧的百分比刻度。同一个绘图区上的两套刻度会诱使读者拿柱子去对照错误的刻度，而且并不能提供一套刻度给不了的信息。请像这里的卡片一样在描述中写出总数，以便把占比换算回计数。
+
+## 少数原因到哪里为止 \{#few\}
+
+设在某个占比处的参考线会标出折线穿过它的位置，每个数据点都会说明累计占比位于它的哪一侧。惯例是 80%；只要页面有理由，任何占比都可以。
+
+<ComponentPreview name="few" height={348} narrowHeight={368} title="少数原因到哪里为止" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Failed deployments</h3>
+    <p class="card-description">This month by cause, as a share of all 330</p>
+  </div>
+  <figure class="chart" id="failures" style="--chart-height: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('failures'), {
+    type: 'pareto',
+    label: 'Failed deployments this month by cause, as a share of all 330',
+    labels: ['Tests', 'Build', 'Config', 'Timeout', 'Network', 'Disk'],
+    references: [{ value: 80, label: '80%' }],
+    series: [{ name: 'Failures', values: [148, 96, 41, 22, 14, 9] }]
+  })
+})
+</script>`} />
+
+“Tests”（测试）和“Build”（构建）合计不到 80%；加上“Config”（配置）后，六个原因中的三个就超过了它。参考线的 `value` 是以百分数表示的占比，即 `80`，与刻度上的数字一致。
+
+帕累托图只读取一个数据系列。原因不是时段，因此不会读取 `partial`；用作参照的数据系列 `quiet` 也没有可以并列对照的对象。要比较两个时段的原因，请为每个时段各绘制一张图表，并使用相同的 `labels`。
+
+## 无障碍 \{#accessibility\}
+
+- 每个原因都是一个列表项，从最大的开始，会说出自己的名称、计数及其占比，以及累计占比：“DNS: 204 (22.7%), Cumulative 57.3%”。有参考线时，还会说明累计占比位于它的哪一侧。
+- 数值提示以两行说出计数和累计占比。方向键按绘制顺序在原因之间移动，每个数据点保留其标签在所给数据中的索引，`chartselect` 处理函数读取的就是这个索引。
+- 表格按相同顺序写出各个原因，以及它们的计数、占比和累计占比。
+
+[使用图表](/guide/charts#accessibility)介绍了所有图表形式共有的无障碍要点。
+
+## 选项 \{#options\}
+
+| 选项 | 默认值 | |
+| --- | --- | --- |
+| `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
+| `labels` | `[]` | 各个原因，顺序不限 |
+| `series` | `[]` | 一个数据系列，其 `values` 是各个原因的计数 |
+| `format` | 由区域设置决定 | 计数的显示格式 |
+| `current` | 无 | 标记为 `aria-current` 的原因的索引，按 `labels` 的顺序计数 |
+| `references` | `[]` | [标注在绘图区上的占比](/components/chart#references)：每项包含一个 `label`，以及以百分数表示的 `value`，或位于某个原因处的 `at` |
+
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['bar', 'histogram', 'waterfall']} />

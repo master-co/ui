@@ -19,7 +19,8 @@
 import { avatar } from './avatar.js'
 import { calendar, calendarMonth, calendarPeriods } from './calendar.js'
 import { carousel } from './carousel.js'
-import { chart, chartForms, chartLayout, chartMarkup } from './chart.js'
+import { cascader } from './cascader.js'
+import { chart, chartCsv, chartForms, chartLayout, chartMarkup, chartRows, chartSync } from './chart.js'
 import { chartCore } from './chart-core.js'
 import { chartCartesian } from './chart-cartesian.js'
 import { chartScatter } from './chart-scatter.js'
@@ -38,12 +39,15 @@ import { chartFunnel } from './chart-funnel.js'
 import { chartWaffle } from './chart-waffle.js'
 import { chartTreemap } from './chart-treemap.js'
 import { chartSunburst } from './chart-sunburst.js'
+import { chartBullet } from './chart-bullet.js'
+import { chartPareto } from './chart-pareto.js'
 import { colorPicker, colorPickerFormat, colorPickerState } from './color-picker.js'
 import { combobox } from './combobox.js'
 import { command } from './command.js'
 import { compare } from './compare.js'
 import { copy } from './copy.js'
 import { editable } from './editable.js'
+import { emoji, emojiTone } from './emoji.js'
 import { gradient, gradientCss } from './gradient.js'
 import { dial } from './dial.js'
 import { follow } from './follow.js'
@@ -58,22 +62,27 @@ import { schedule, scheduleLayout } from './schedule.js'
 import { otp } from './otp.js'
 import { signature, signaturePath, signatureSvg } from './signature.js'
 import { panel } from './panel.js'
+import { password } from './password.js'
 import { player } from './player.js'
+import { qr, qrLayout } from './qr.js'
 import { sortable } from './sortable.js'
 import { range } from './range.js'
 import { splitter } from './splitter.js'
 import { stepper } from './stepper.js'
+import { suggest } from './suggest.js'
+import { table } from './table.js'
 import { tabs } from './tabs.js'
 import { tags } from './tags.js'
 import { toast } from './toast.js'
 import { toolbar } from './toolbar.js'
 import { tour } from './tour.js'
 import { transcript } from './transcript.js'
+import { transfer } from './transfer.js'
 import { tree } from './tree.js'
 import { vote } from './vote.js'
 import { wheel } from './wheel.js'
 
-export { avatar, calendar, calendarMonth, calendarPeriods, carousel, chart, chartCore, chartForms, chartLayout, chartMarkup, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, drawer, editable, follow, gradient, gradientCss, gantt, kanban, listbox, menu, navbar, otp, panel, player, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, tabs, tags, toast, toolbar, tour, transcript, tree, vote, wheel }
+export { avatar, calendar, calendarMonth, calendarPeriods, carousel, cascader, chart, chartCore, chartForms, chartLayout, chartMarkup, chartRows, chartCsv, chartSync, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, drawer, editable, emoji, emojiTone, follow, gradient, gradientCss, gantt, kanban, listbox, menu, navbar, otp, panel, password, player, qr, qrLayout, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, suggest, table, tabs, tags, toast, toolbar, tour, transcript, transfer, tree, vote, wheel }
 
 /**
  * Each pattern's root class and the behavior that drives it.
@@ -85,6 +94,7 @@ const patterns = [
   ['.calendar', calendar],
   ['.otp', otp],
   ['.splitter', splitter],
+  ['.table', table],
   ['.tree', tree],
   ['.tabs[role="tablist"]', tabs],
   ['.menu', menu],
@@ -96,6 +106,8 @@ const patterns = [
   ['.signature', signature],
   ['.cropper', cropper],
   ['.scroll-area[role="log"]', follow],
+  ['.transfer', transfer],
+  ['.cascader', cascader],
   ['.listbox', listbox],
   ['.tags', tags],
   ['.editable', editable],
@@ -117,6 +129,10 @@ const patterns = [
   ['.range', range],
   ['.vote', vote],
   ['.copy', copy],
+  ['.input-group-reveal', password],
+  ['.qr', qr],
+  ['.composer', suggest],
+  ['.emoji', emoji],
 ]
 
 /**
@@ -131,8 +147,9 @@ export function attach(root = document) {
     const found = [...root.querySelectorAll(selector)]
     if ('matches' in root && root.matches(selector)) found.unshift(root)
     for (const element of found) {
-      // A combobox and a command palette drive their own list.
-      if (behavior === listbox && element.closest('.combobox, .command')) continue
+      // A combobox, a command palette, a transfer and a cascader drive their own lists, and so does a field that opens
+      // one for a sign.
+      if (behavior === listbox && (element.closest('.combobox, .command, .transfer, .cascader') || element.hasAttribute('data-trigger'))) continue
       // A gradient drives the color picker of its stop in hand and the dial of its angle.
       if ((behavior === colorPicker || behavior === dial) && element.closest('.gradient')) continue
       detach.push(behavior(element))

@@ -1,6 +1,7 @@
 <script lang="ts">
 export type MenuItem =
-  | { label: string, shortcut?: string, href?: string, onSelect?: () => void, danger?: boolean, disabled?: boolean }
+  /** `current`, on an item with `href`: the link to the page the reader is on, marked `aria-current="page"`. */
+  | { label: string, shortcut?: string, href?: string, current?: boolean, onSelect?: () => void, danger?: boolean, disabled?: boolean }
   | { separator: true }
 </script>
 
@@ -52,7 +53,7 @@ watchEffect((onCleanup) => {
     <!-- A link that is disabled goes nowhere: it keeps its place and its words, without the address. -->
     <template v-for="(item, index) in items" :key="index">
       <hr v-if="'separator' in item" class="menu-separator">
-      <a v-else-if="item.href" class="menu-item" :class="{ 'menu-item-danger': item.danger }" role="menuitem" :href="item.disabled ? undefined : item.href" :aria-disabled="item.disabled || undefined">{{ item.label }}<span v-if="item.shortcut !== undefined" class="menu-shortcut">{{ item.shortcut }}</span></a>
+      <a v-else-if="item.href" class="menu-item" :class="{ 'menu-item-danger': item.danger }" role="menuitem" :href="item.disabled ? undefined : item.href" :aria-current="item.current ? 'page' : undefined" :aria-disabled="item.disabled || undefined">{{ item.label }}<span v-if="item.shortcut !== undefined" class="menu-shortcut">{{ item.shortcut }}</span></a>
       <button v-else type="button" class="menu-item" :class="{ 'menu-item-danger': item.danger }" role="menuitem" :popovertarget="name" popovertargetaction="hide" :disabled="item.disabled" @click="item.onSelect?.()">{{ item.label }}<span v-if="item.shortcut !== undefined" class="menu-shortcut">{{ item.shortcut }}</span></button>
     </template>
   </div>

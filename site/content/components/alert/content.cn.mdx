@@ -5,6 +5,7 @@ description: "文档流中的提示消息，可标注状态。"
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 行内提示是页面文档流中的一条消息，内容与所在页面有关。它采用平坦的表面，带有半像素细线轮廓。状态会给表面添一层浅色，并为图标着色。文字保留墨色，含义始终由文字明确传达。
@@ -72,11 +73,92 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 操作换行时，起始边缘与消息的第一个字对齐，图标保留自己的列。省略图标后，文字和操作都能使用这块空间。
 
+## 可关闭 \{#dismissible\}
+
+允许读者关闭的行内提示，在最后放一个视觉权重较低的方形按钮 `btn btn-quiet btn-square btn-xs alert-close`，并用 `aria-label` 为它命名。按钮位于末端的角落，与末端的距离等于与顶部的距离，因此指针悬停时显示的底色与行内提示的圆角同心；它与文字的第一行居中对齐。行内提示为它留出空间：文字在它前方 12px 处结束，操作按钮与它相距 4px，在较窄的行内提示中仍会换行到文字下方，叉号则始终不换行。
+
+<ComponentPreview name="dismissible" height={304} narrowHeight={400} title="可关闭" bodyClass="content-start p-lg" html={`<div class="flex flex-col gap-sm" id="notices">
+  <div class="alert alert-info">
+    <svg class="icon alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="5" r="0.5" fill="currentColor" stroke="none"/><path d="M8 8L8 11"/></svg>
+    <div class="alert-body">
+      <p class="alert-description">Scheduled maintenance on Sunday from 02:00 to 03:00 UTC.</p>
+    </div>
+    <button type="button" class="btn btn-quiet btn-square btn-xs alert-close" aria-label="Dismiss">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+    </button>
+  </div>
+  <div class="alert alert-success">
+    <svg class="icon alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5 8L7.1041 9.8703A0.2 0.2 0 0 0 7.3832 9.8573L10.75 6.25"/></svg>
+    <div class="alert-body">
+      <p class="alert-title">atlas.dev is verified</p>
+      <p class="alert-description">The domain serves traffic from 14 regions.</p>
+    </div>
+    <button type="button" class="btn btn-quiet btn-square btn-xs alert-close" aria-label="Dismiss">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+    </button>
+  </div>
+  <div class="alert">
+    <svg class="icon alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="5" r="0.5" fill="currentColor" stroke="none"/><path d="M8 8L8 11"/></svg>
+    <div class="alert-body">
+      <p class="alert-title">A new version is available</p>
+      <p class="alert-description">Reload to use the latest build of the dashboard.</p>
+    </div>
+    <button type="button" class="btn btn-xs">Reload</button>
+    <button type="button" class="btn btn-quiet btn-square btn-xs alert-close" aria-label="Dismiss">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+    </button>
+  </div>
+</div>
+<button type="button" class="btn btn-sm mt-md" id="notices-restore">Restore</button>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var notices = document.getElementById('notices')
+  var restore = document.getElementById('notices-restore')
+
+  // The notice after the one that left, or the one before it, among those still shown.
+  function neighbor(alert) {
+    for (var next = alert.nextElementSibling; next; next = next.nextElementSibling) if (!next.hidden) return next
+    for (var before = alert.previousElementSibling; before; before = before.previousElementSibling) if (!before.hidden) return before
+    return null
+  }
+
+  notices.addEventListener('click', function (event) {
+    var close = event.target.closest('.alert-close')
+    if (!close) return
+    var alert = close.closest('.alert')
+    // A page removes the alert; this one hides it, so Restore can bring it back.
+    alert.hidden = true
+    var beside = neighbor(alert)
+    ;(beside ? beside.querySelector('.alert-close') : restore).focus()
+  })
+
+  restore.addEventListener('click', function () {
+    notices.querySelectorAll('.alert').forEach(function (alert) { alert.hidden = false })
+  })
+})
+</script>`} caption="用每条通知的按钮或 Enter 键关闭它。焦点会移到下一条通知，关闭最后一条后移到 Restore。" />
+
+行内提示位于页面文档流中，有自己的角色，因此不像[横幅](/components/banner)或[轻提示](/components/toast)那样是能自行关闭的 `<dialog>`：由页面脚本响应这个按钮。脚本移除行内提示，并指定焦点的去向，因为焦点所在的按钮已随提示一起消失。
+
+```js name=app.js
+document.addEventListener('click', (event) => {
+  const alert = event.target.closest('.alert-close')?.closest('.alert')
+  if (!alert) return
+  alert.remove()
+  document.getElementById('billing-title').focus()
+})
+```
+
+- **焦点去向。** 移到读者接下来会遇到的内容：多条提示堆叠时，移到下一条提示的关闭按钮；否则像这里一样，移到提示所在分区的标题，并给标题加上 `tabindex="-1"`，让脚本可以聚焦它。如果不处理，焦点会退回文档本身，在某些浏览器中，下一次按 <kbd>Tab</kbd> 会从页面顶部开始。
+- **保持关闭。** 服务器在下一个页面重新渲染的提示会再次出现。请把关闭记录在账户或 `localStorage` 中，所用的键随消息内容一起变化。
+- **何时不提供关闭。** 说明某种情况仍然存在的提示，不该由读者收起：付款失败、达到上限、连接中断。关闭之后，页面看起来一切正常，实际上什么都没有改变。这类提示在情况解除时才消失，而它的操作正是读者解除情况的途径。关闭只适用于读过之后便不再重要的内容：一则通知、一条小贴士、一件已完成的事。
+
 ## 无障碍 \{#accessibility\}
 
 - 页面加载后出现的提示需要实时区域。`role="status"` 会等到当前播报暂停时再播报，`role="alert"` 会打断当前播报。仅在发生需要立即处理的故障时使用 `role="alert"`。
 - 随页面一同加载的提示无需设置角色。
 - 将图标标记为 `aria-hidden="true"`，由文字传达消息。
+- 用 `aria-label` 为关闭按钮命名，并在移除提示时移动焦点。[可关闭](#dismissible)的提示消失时不会被播报，播报的是下一个获得焦点的内容。
 
 ## 类名 \{#classes\}
 
@@ -85,6 +167,10 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 自定义属性 \{#custom-properties\}
 
 <ContractTable name="alert" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['toast', 'banner', 'dialog', 'empty', 'badge']} />
 
 ## 源码 \{#source\}
 

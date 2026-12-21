@@ -3,6 +3,9 @@
  * Only the current step is marked, with aria-current="step": the steps before it are complete and take ink
  * and a check, and the steps after it wait in a well. A line joins each marker to the next. When the whole
  * sequence is done, steps-complete on the list completes every step.
+ * A step that failed, or that has to be corrected before the sequence can go on, is steps-item-danger: a class,
+ * because a list item has no state for it. Its marker takes the danger tone and an exclamation mark, a shape
+ * neither a number nor the check has, and the words of the step say what went wrong.
  */
 @layer components.ui {
   .steps {
@@ -39,6 +42,14 @@
     gap: .5rem;
     min-width: 0;
     counter-increment: steps;
+
+    /*
+     * On paper the marker and the line are the drawing itself, and a browser leaves backgrounds out unless the
+     * reader asks for them: both print as they are, and nothing else in the step is asked to.
+     */
+    &::before, &::after {
+      print-color-adjust: exact;
+    }
 
     /* The marker: a number in a well while the step waits. */
     &::before {
@@ -92,10 +103,42 @@
           url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 8.4 2.6 2.6 5.4-6'/%3E%3C/svg%3E") center / .875rem no-repeat,
           linear-gradient(black, black);
         mask-composite: exclude;
+
+        /*
+         * A printer's page drops the second layer and the disc comes out solid, the check gone. There the mask
+         * is one picture, the disc with the check already cut out of it, at the same 14px in a 24px marker.
+         */
+        @media print {
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cmask id='c'%3E%3Crect width='24' height='24' fill='white'/%3E%3Cpath d='m4 8.4 2.6 2.6 5.4-6' transform='translate(5 5) scale(.875)' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/mask%3E%3Crect width='24' height='24' mask='url(%23c)'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+        }
       }
 
       &::after {
         background: var(--color-text-strong);
+      }
+    }
+
+    /*
+     * Failed, or to be corrected: wherever the step stands, before the current one, on it or in a list marked
+     * complete. The marker is a wash of the danger tone inside a contour of it, as the current step's is of ink,
+     * and holds an exclamation mark in place of its number or its check: a drawing with no text alternative,
+     * since what failed is said by the step's own words. As heavy as the complete rule, which a step before the
+     * current one also matches, so the disc, the check cut out of it and the body ink give way.
+     */
+    &.steps-item-danger, &.steps-item-danger:is(:has(~ .steps-item[aria-current="step"]), .steps-complete .steps-item) {
+      color: var(--color-text-strong);
+
+      &::before {
+        content: '!' / '';
+        background: color-mix(in oklab, var(--color-danger) 9%, var(--color-surface-raised));
+        color: var(--color-danger);
+        box-shadow: 0 0 0 var(--contour-width) var(--color-danger), 0 0 0 calc(var(--contour-width) * 2) color-mix(in oklab, var(--color-danger) 22%, transparent), 0 1px 2px -1px var(--color-shade-1), 0 2px 4px -2px var(--color-shade-2);
+        font-weight: 600;
+        mask: none;
+      }
+
+      .steps-description {
+        color: var(--color-danger);
       }
     }
 
@@ -115,6 +158,25 @@
         background: CanvasText;
       }
 
+      /*
+       * A failed step is told by its mark and its words, in the system's text color inside a firmer ring; where it
+       * is also the current step, the ring keeps the highlight. As heavy as the rule above, whose disc it takes back.
+       */
+      &.steps-item-danger::before, &.steps-item-danger:is(:has(~ .steps-item[aria-current="step"]), .steps-complete .steps-item)::before {
+        outline: 2px solid CanvasText;
+        background: Canvas;
+        color: CanvasText;
+        forced-color-adjust: none;
+      }
+
+      &.steps-item-danger[aria-current="step"]::before {
+        outline-color: Highlight;
+      }
+
+      &.steps-item-danger .steps-description {
+        color: CanvasText;
+      }
+
       /* As heavy as the line's own rules, the waiting one and the completed one, so neither keeps a theme color. */
       &:not(:last-child)::after, &:is(:has(~ .steps-item[aria-current="step"]), .steps-complete .steps-item)::after {
         background: CanvasText;
@@ -130,10 +192,17 @@
   }
 
   /* One line, cut with an ellipsis where the step's room ends, so it never runs over the line to the next one. */
+  /* A heading's or a paragraph's margins go with no weight; the type is the part's own, below. */
+  :where(.steps-title, .steps-description) {
+    margin: 0;
+  }
+
   .steps-title {
     min-width: 0;
-    margin: 0;
     overflow: hidden;
+    /* On a heading element it keeps the steps' type, not the size and the line a page gives its headings. */
+    font-size: inherit;
+    line-height: inherit;
     font-weight: var(--font-weight-title, var(--font-weight-control));
     font-family: var(--font-family-title, inherit);
     text-overflow: ellipsis;
@@ -141,7 +210,6 @@
   }
 
   .steps-description {
-    margin: 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-caption);
     font-weight: 400;

@@ -12,11 +12,10 @@ A histogram shows how readings are spread: where most of them lie, how far they 
 </div>
 <script>
 addEventListener('DOMContentLoaded', function () {
-  var readings = Array.from({ length: 240 }, function (_, index) { return Math.round(180 + 60 * Math.sin(index * 1.7) + 40 * Math.cos(index * 0.37) + (index % 23) * 3 + (index % 5 === 0 ? 90 : 0)) })
   MasterUI.chart(document.getElementById('spread'), {
     type: 'histogram',
     label: 'Response time of 240 requests, in milliseconds',
-    series: [{ name: 'Requests', values: readings }]
+    series: [{ name: 'Requests', values: Array.from({ length: 240 }, function (_, index) { return Math.round(180 + 60 * Math.sin(index * 1.7) + 40 * Math.cos(index * 0.37) + (index % 23) * 3 + (index % 5 === 0 ? 90 : 0)) }) }]
   })
 })
 </script>`} />
@@ -25,7 +24,159 @@ For a small test, set `xMin: 0`, `xMax: 100` and `bins: 2`, then pass readings o
 
 Give the raw readings as the series' `values`, not counts: the chart counts them. `bins` asks for about that many bins; left out, their number follows the count of readings, between five and twenty. The edges are round numbers, so a bin reads as "200 to 250". A reading on an edge belongs to the bin that begins there.
 
+No reading is left out and no bin is drawn short. Every bin is one whole step wide, so `xMin` and `xMax` hold the scale to the steps that contain them: asked to end at 14 with bins of five, the scale runs to 15. The scale also grows past either end to hold a reading beyond it, and past `max` to hold a count above it. To leave a long tail out, filter the readings yourself and say how many in the words around the chart.
+
+## How many bins \{#bins\}
+
+The number of bins decides what shape a reader sees, so try more than one before settling. Too few and two groups of readings merge into one slope; too many and the shape breaks into teeth that are only chance. These are the same 240 builds: in three bins they read as one group that tails off, and in fifteen as two, the builds that found the cache and the builds that did not.
+
+<ComponentPreview name="bins" height={364} mediumHeight={604} narrowHeight={604} title="Three bins and fifteen" bodyClass="p-lg" behaviors html={`<div class="card max-w(640) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">The same 240 builds, in minutes</p>
+  </div>
+  <div class="grid gap-lg grid-cols(2)@2xs">
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-coarse-title">
+      <h4 class="heading heading-xs" id="builds-coarse-title">Three bins of five minutes</h4>
+      <figure class="chart" id="builds-coarse" style="--chart-height: 10rem"></figure>
+    </section>
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-fine-title">
+      <h4 class="heading heading-xs" id="builds-fine-title">Fifteen bins of one minute</h4>
+      <figure class="chart" id="builds-fine" style="--chart-height: 10rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-coarse'), {
+    type: 'histogram',
+    bins: 3,
+    xMin: 0,
+    xMax: 15,
+    label: 'Build time of 240 builds, in minutes, in about 3 bins',
+    series: [{ name: 'Builds', values: Array.from({ length: 240 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((index % 3 === 0 ? 9.4 + 3.4 * bell : 3.4 + 2.6 * bell) * 10) / 10
+    }) }]
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-fine'), {
+    type: 'histogram',
+    bins: 15,
+    xMin: 0,
+    xMax: 15,
+    label: 'Build time of 240 builds, in minutes, in about 15 bins',
+    series: [{ name: 'Builds', values: Array.from({ length: 240 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((index % 3 === 0 ? 9.4 + 3.4 * bell : 3.4 + 2.6 * bell) * 10) / 10
+    }) }]
+  })
+})
+</script>`} />
+
+`bins` asks, and the edges stay on round numbers: asked for fifteen bins between 0 and 15, the chart draws fifteen of one minute, and asked for twenty it would draw the same fifteen, since a bin of three quarters of a minute is no round step. Every edge is written under the plot where there is room for it. As the card narrows the edges give way as [names under the plot](/components/chart#names) do, those on the finest step first and all of them together: fifteen bins of a minute are marked at every minute, then at every other one, then at 0 and 10, so the figures never crowd and what is left is still a scale of round numbers.
+
+## Two spreads on one scale \{#same-scale\}
+
+To compare two sets of readings, before and after a change, draw one histogram over the other and hold both to the same scale: the same `xMin` and `xMax`, the same `bins`, and the same `max` for the counts. The eye then reads the shift along the scale. Left to fit, each chart would stretch its own readings across the plot and the two would look alike.
+
+<ComponentPreview name="same-scale" height={540} narrowHeight={560} title="Before and after, on one scale" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">180 builds before the remote cache and 180 after, in minutes</p>
+  </div>
+  <div class="flex flex-col gap-lg">
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-before-title">
+      <h4 class="heading heading-xs" id="builds-before-title">Before: a median of 10.8 minutes</h4>
+      <figure class="chart" id="builds-before" style="--chart-height: 8rem"></figure>
+    </section>
+    <section class="flex flex-col gap-sm" aria-labelledby="builds-after-title">
+      <h4 class="heading heading-xs" id="builds-after-title">After: a median of 5.7 minutes</h4>
+      <figure class="chart" id="builds-after" style="--chart-height: 8rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-before'), {
+    type: 'histogram',
+    bins: 10,
+    xMin: 0,
+    xMax: 20,
+    max: 100,
+    ticks: 2,
+    label: 'Build time of 180 builds before the remote cache, in minutes',
+    series: [{ name: 'Builds', values: Array.from({ length: 180 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((10.5 + 5 * bell + (index % 9 === 0 ? 2.5 : 0)) * 10) / 10
+    }) }]
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-after'), {
+    type: 'histogram',
+    bins: 10,
+    xMin: 0,
+    xMax: 20,
+    max: 100,
+    ticks: 2,
+    label: 'Build time of 180 builds after the remote cache, in minutes',
+    series: [{ name: 'Builds', values: Array.from({ length: 180 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((5.5 + 3.2 * bell + (index % 9 === 0 ? 1.5 : 0)) * 10) / 10
+    }) }]
+  })
+})
+</script>`} />
+
+Take both ends from the readings of both sets, so neither scale has to grow past them, and hold `max` above the tallest bin of either: a scale that grew to hold a reading on one side no longer matches the other.
+
+## A median or a limit \{#median\}
+
+A figure the spread is read against, a median, a target, a limit, is a [reference](/components/chart#references) `at` its place among the readings: a dashed line down the plot with its name beside it. Work the figure out from the readings yourself and write it in the label; the chart draws what it is given. The scale grows to hold a reference past every reading, and the bin that holds one says so: "4–5 (Median 4.1): 38".
+
+<ComponentPreview name="median" height={412} title="A median" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">240 builds, in minutes</p>
+  </div>
+  <figure class="chart" id="builds-median"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds-median'), {
+    type: 'histogram',
+    bins: 15,
+    xMin: 0,
+    xMax: 15,
+    label: 'Build time of 240 builds, in minutes, with a median of 4.1',
+    series: [{ name: 'Builds', values: Array.from({ length: 240 }, function (_, index) {
+      var bell = (Math.sin(index * 1.7) + Math.sin(index * 0.37 + 1) + Math.sin(index * 2.9 + 2)) / 3
+      return Math.round((index % 3 === 0 ? 9.4 + 3.4 * bell : 3.4 + 2.6 * bell) * 10) / 10
+    }) }],
+    references: [{ at: 4.1, label: 'Median 4.1' }]
+  })
+})
+</script>`} caption="Two humps and one median between them: half the builds are faster than the line." />
+
+## Histogram, bars or a box plot \{#choosing\}
+
 A histogram is not a bar chart of names: its bars are ranges of one measure, in order. Amounts by name are [bars](/charts/bar), and five figures that sum a spread up are a [box plot](/charts/box).
+
+Several groups side by side, a spread for each region or each week, are a [box plot](/charts/box): past two histograms the shapes are hard to hold against each other.
+
+## Accessibility \{#accessibility\}
+
+- Each bin is a list item, in order along the scale, that says its two edges and its count: "4–5: 38". The arrow keys go from bin to bin, and the bin with the focus is outlined.
+- The list says the counts, not what they add up to. Say the shape in the words around the chart, where most readings lie and how far the tail runs, and any figure the reader should leave with, a median or a share over a limit.
+- The bins are ink and touch, parted by a hairline of the surface, so nothing in a histogram is told by color.
+
+[Working with charts](/guide/charts#accessibility) has what every form shares.
 
 ## Options \{#options\}
 
@@ -36,10 +187,11 @@ A histogram is not a bar chart of names: its bars are ranges of one measure, in 
 | `bins` | from the count | About how many bins a histogram sorts its readings into |
 | `min`, `max`, `ticks` | fit, `4` | The ends of the scale and about how many steps mark it; `xMin`, `xMax` and `xTicks` for a scatter's scale across |
 | `format`, `tickFormat` | the locale's | How a value and a tick are written; `xFormat` for a scatter's scale across |
+| `references` | `[]` | [Values and moments named on the plot](/components/chart#references): each a `label` with a `value` of the scale, a place `at` a label, or a band `from` a value `to` another; optionally a `tone` |
 | `current` | none | The index of the point marked `aria-current` |
 
 The readout, the keys, the legend, the colors and the scale are the same in every form: [Chart](/components/chart) holds them, with every option, class and custom property.
 
 ## Related \{#related\}
 
-<ComponentLinks kind="charts" slugs={['box', 'bar', 'heatmap']} />
+<ComponentLinks kind="charts" slugs={['box', 'bar', 'heatmap', 'pareto']} />

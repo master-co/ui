@@ -5,6 +5,7 @@ description: "僅用 CSS 實作、可捲動並自動貼齊的一排或一欄投�
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -93,7 +94,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 ## 露出下一張 \{#peek\}
 
-將 `--carousel-slide` 設得比軌道窄，下一張投影片就會露出一部分。下一張露出的邊緣比圓點更早讓使用者看出後面還有內容。瀏覽器未呈現圓點時，這也是唯一的提示。圖片採用[圖像元件](/components/figure)。在軌道上設定 `--figure-ratio`，就能在載入前為每張圖片保留同一比例的空間，避免橫列跳動。
+將 `--carousel-slide` 設得比軌道窄，下一張投影片就會露出一部分。下一張露出的邊緣比圓點更早讓使用者看出後面還有內容。瀏覽器未呈現圓點時，這也是唯一的提示。圖片採用[圖文](/components/figure)元件。在軌道上設定 `--figure-ratio`，就能在載入前為每張圖片保留同一比例的空間，避免橫列跳動。
 
 <ComponentPreview name="peek" height={536} mediumHeight={416} narrowHeight={336} title="露出下一張" bodyClass="p-lg" html={`<div class="carousel" style="--carousel-slide: 84%; --figure-ratio: 16 / 10" role="region" aria-label="Field notes" tabindex="0">
   <figure class="carousel-slide figure">
@@ -328,18 +329,275 @@ releases.value // 'borealis'
 
 如果同時也掛載了 `carousel` 行為，它會把這些連結交給瀏覽器處理，並從連結造成的捲動讀出目前投影片。執行行為的頁面則改用按鈕：按鈕只移動軌道，而且一組按鈕就能服務每一張投影片。
 
+## 縮圖 \{#thumbnails\}
+
+圖庫是以圖片選擇投影片的輪播：一張大圖，也就是舞台，以及一排用來選擇舞台上顯示哪張圖的小圖。在 `carousel-view` 中寫一個 `carousel-thumbnails` 縮圖列，並為每張投影片寫一個 `carousel-thumbnail`：它是連往該投影片 `id` 的連結，裡面放著小圖 `carousel-thumbnail-image`。
+
+<ComponentPreview name="thumbnails" height={444} narrowHeight={380} title="縮圖" bodyClass="p-lg" behaviors html={`<div class="carousel-view w-full max-w(480) mx-auto" style="--figure-ratio: 3 / 2">
+  <div class="carousel" role="region" aria-label="Pictures of the flat" tabindex="0">
+    <figure class="carousel-slide figure" id="flat-armchair">
+      <img class="figure-media" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A wooden armchair with a leaf-print cushion beside a curtained window">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-desk">
+      <img class="figure-media" src="/demo/scenes/interior-desk-window-3x2.webp" alt="A wooden desk with a pleated lamp and a screen, against a pale pink wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-wall">
+      <img class="figure-media" src="/demo/scenes/interior-sunlit-wall-3x2.webp" alt="Bars of sunlight falling across a white painted wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-rings">
+      <img class="figure-media" src="/demo/scenes/still-ceramic-linen-3x2.webp" alt="Unglazed ceramic rings and a sprig of dried flowers on a linen cloth" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-carafe">
+      <img class="figure-media" src="/demo/scenes/still-stoneware-bottle-3x2.webp" alt="A speckled white stoneware carafe and two cups against a dark wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-kitchen">
+      <img class="figure-media" src="/demo/scenes/kitchen-oak-table-3x2.webp" alt="A round oak table in a kitchen, laid with a small white bottle, a bowl and a black plate" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-bowls">
+      <img class="figure-media" src="/demo/scenes/dining-bowls-oak-3x2.webp" alt="A speckled white bowl on stacked white plates, beside a wooden bowl" loading="lazy">
+    </figure>
+  </div>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-previous" aria-label="Previous picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-next" aria-label="Next picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+  <output class="badge carousel-status">1 of 7</output>
+  <nav class="carousel-thumbnails" aria-label="Choose a picture">
+    <a class="carousel-thumbnail" href="#flat-armchair" aria-label="Show picture 1 of 7: the armchair by the window"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-desk" aria-label="Show picture 2 of 7: the desk and its lamp"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-desk-window-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-wall" aria-label="Show picture 3 of 7: sunlight on the wall"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-rings" aria-label="Show picture 4 of 7: ceramic rings on linen"><img class="carousel-thumbnail-image" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-carafe" aria-label="Show picture 5 of 7: the carafe and two cups"><img class="carousel-thumbnail-image" src="/demo/scenes/still-stoneware-bottle-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-kitchen" aria-label="Show picture 6 of 7: the kitchen table"><img class="carousel-thumbnail-image" src="/demo/scenes/kitchen-oak-table-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-bowls" aria-label="Show picture 7 of 7: bowls on the oak table"><img class="carousel-thumbnail-image" src="/demo/scenes/dining-bowls-oak-4x3.webp" alt=""></a>
+  </nav>
+</div>`} />
+
+縮圖寫在標記中，而一般輪播的圓點則是以 `::scroll-marker` 產生。連往投影片的連結在每個瀏覽器中都能前往，而且帶有自己的名稱，這正是圖片所需要的：共幾張中的第幾張，以及它呈現什麼。
+
+- **目前的縮圖**帶有選取標記：一圈比輪廓線寬一像素的墨色外框，再加上高一層的深度；只改變顏色的細線，在一排圖片中是找不出來的。其他縮圖平時只有自己圖片的細線外框，指標停留時浮起一層。
+- **縮圖列**的起點和終點都對齊舞台本身的邊緣。這組圖片比一列長時，縮圖列會捲動，但不顯示自己的捲軸；還有縮圖延伸出去的那一側邊緣會淡出，依縮圖列的捲動位置判斷。`carousel` 行為會讓目前的縮圖保持在可見範圍內，不被淡出區域遮住。
+- **單一狀態。** 滑動、滾輪、在舞台上按方向鍵、上一張和下一張，以及縮圖，移動的都是同一個捲動位置，行為再從這個位置讀出目前投影片。因此不會有任何不一致：無論使用哪一種方式，標記、兩端的按鈕和計數器都會跟著變化。
+- **計數器**是放在一個以 `<output>` 寫成的[徽章](/components/badge)上的 `carousel-status`。它位於舞台頂端的起始角落；行為會改寫它的內容，`<output>` 則會以禮貌模式播報新的內容。請把最初的文字寫在標記中，讓頁面載入時不會播報任何內容。若要使用「3 of 8」以外的文字，請將 `status` 傳給行為。它的數字使用等寬數字，行為也會讓它維持最後一張投影片文字的寬度，因此從「1 of 12」到「12 of 12」，徽章都是同一個大小。
+- **每個縮圖**寬 4rem 且為正方形，比手指的 44px 操作目標大；在檢視容器上設定 `--carousel-thumbnail-size` 和 `--carousel-thumbnail-ratio` 可以改變它。縮圖中的圖片會填滿它，並裁切成它的形狀。
+
+### 每張圖片都是同一種形狀 \{#one-shape\}
+
+投影片是[圖文](/components/figure)，而檢視容器上的 `--figure-ratio` 會在圖片載入前，就讓每張圖片都有同一種形狀。夾在橫幅圖片中的直幅圖片會被裁切成這個形狀，因此逐張瀏覽時，舞台的高度永遠不會改變，下方的內容也不會移動。對舞台來說，裁切是正確的預設：它就像每個縮圖一樣，是一扇以同一尺寸看向這組圖片的窗，而完整的圖片只要再按一下，就能在[燈箱](#gallery)中以不裁切的方式看到。若圖片的邊緣在舞台上本身就很重要，例如白底的去背商品，請為該圖片設定 `object-fit: contain`：它會完整地放在圖文自己的表面上，舞台也保持原本的形狀。
+
+### 在舞台旁 \{#split\}
+
+檢視容器寬度至少 32rem 時，`carousel-view-split` 會把縮圖列改為舞台起始邊旁的一欄，與舞台等高，並沿著舞台向下捲動。較窄時，它仍是舞台下方的一列，在手機上這正是拇指搆得到的位置。這個門檻是檢視容器本身的寬度，也就是容器查詢，因此放在半個頁面中的圖庫，會依那一半的寬度排版。查詢容器的寬度取決於它所在的位置：請為檢視容器指定寬度，或把它放進網格或欄位中。縮小預覽的寬度，即可看到縮圖列移到下方。
+
+<ComponentPreview name="split" height={400} mediumHeight={464} narrowHeight={380} title="在舞台旁" responsive bodyClass="p-lg" behaviors html={`<div class="carousel-view carousel-view-split w-full" style="--figure-ratio: 3 / 2">
+  <div class="carousel" role="region" aria-label="Pictures of the rooms" tabindex="0">
+    <figure class="carousel-slide figure" id="rooms-armchair">
+      <img class="figure-media" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A wooden armchair with a leaf-print cushion beside a curtained window">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-desk">
+      <img class="figure-media" src="/demo/scenes/interior-desk-window-3x2.webp" alt="A wooden desk with a pleated lamp and a screen, against a pale pink wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-wall">
+      <img class="figure-media" src="/demo/scenes/interior-sunlit-wall-3x2.webp" alt="Bars of sunlight falling across a white painted wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-rings">
+      <img class="figure-media" src="/demo/scenes/still-ceramic-linen-3x2.webp" alt="Unglazed ceramic rings and a sprig of dried flowers on a linen cloth" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-carafe">
+      <img class="figure-media" src="/demo/scenes/still-stoneware-bottle-3x2.webp" alt="A speckled white stoneware carafe and two cups against a dark wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-kitchen">
+      <img class="figure-media" src="/demo/scenes/kitchen-oak-table-3x2.webp" alt="A round oak table in a kitchen, laid with a small white bottle, a bowl and a black plate" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-bowls">
+      <img class="figure-media" src="/demo/scenes/dining-bowls-oak-3x2.webp" alt="A speckled white bowl on stacked white plates, beside a wooden bowl" loading="lazy">
+    </figure>
+  </div>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-previous" aria-label="Previous picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-next" aria-label="Next picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+  <output class="badge carousel-status">1 of 7</output>
+  <nav class="carousel-thumbnails" aria-label="Choose a picture">
+    <a class="carousel-thumbnail" href="#rooms-armchair" aria-label="Show picture 1 of 7: the armchair by the window"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-desk" aria-label="Show picture 2 of 7: the desk and its lamp"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-desk-window-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-wall" aria-label="Show picture 3 of 7: sunlight on the wall"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-rings" aria-label="Show picture 4 of 7: ceramic rings on linen"><img class="carousel-thumbnail-image" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-carafe" aria-label="Show picture 5 of 7: the carafe and two cups"><img class="carousel-thumbnail-image" src="/demo/scenes/still-stoneware-bottle-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-kitchen" aria-label="Show picture 6 of 7: the kitchen table"><img class="carousel-thumbnail-image" src="/demo/scenes/kitchen-oak-table-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-bowls" aria-label="Show picture 7 of 7: bowls on the oak table"><img class="carousel-thumbnail-image" src="/demo/scenes/dining-bowls-oak-4x3.webp" alt=""></a>
+  </nav>
+</div>`} />
+
+在由右至左的頁面中，這一欄位於右側，縮圖列從右側開始排列，方向鍵也會跟著反轉。
+
+### 不用腳本 \{#thumbnails-without-a-script\}
+
+縮圖是連結，因此在不執行腳本的地方，縮圖列也能選擇圖片。這個預覽沒有掛載任何行為。
+
+<ComponentPreview name="thumbnails-links" height={444} narrowHeight={380} title="不用腳本的縮圖" bodyClass="p-lg" html={`<div class="carousel-view w-full max-w(480) mx-auto" style="--figure-ratio: 3 / 2">
+  <div class="carousel" role="region" aria-label="Pictures of the flat" tabindex="0">
+    <figure class="carousel-slide figure" id="plain-armchair">
+      <img class="figure-media" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A wooden armchair with a leaf-print cushion beside a curtained window">
+    </figure>
+    <figure class="carousel-slide figure" id="plain-desk">
+      <img class="figure-media" src="/demo/scenes/interior-desk-window-3x2.webp" alt="A wooden desk with a pleated lamp and a screen, against a pale pink wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="plain-wall">
+      <img class="figure-media" src="/demo/scenes/interior-sunlit-wall-3x2.webp" alt="Bars of sunlight falling across a white painted wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="plain-rings">
+      <img class="figure-media" src="/demo/scenes/still-ceramic-linen-3x2.webp" alt="Unglazed ceramic rings and a sprig of dried flowers on a linen cloth" loading="lazy">
+    </figure>
+  </div>
+  <nav class="carousel-thumbnails" aria-label="Choose a picture">
+    <a class="carousel-thumbnail" href="#plain-armchair" aria-label="Show picture 1 of 4: the armchair by the window"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#plain-desk" aria-label="Show picture 2 of 4: the desk and its lamp"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-desk-window-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#plain-wall" aria-label="Show picture 3 of 4: sunlight on the wall"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#plain-rings" aria-label="Show picture 4 of 4: ceramic rings on linen"><img class="carousel-thumbnail-image" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt=""></a>
+  </nav>
+</div>`} />
+
+它的代價和[不用腳本的上一張與下一張](#links)相同，還多一些：
+
+- 瀏覽器會前往連結：舞台會貼齊那張圖片，頁面也會移動，把它帶到視窗頂端，而每一次選擇都是一筆瀏覽記錄。
+- 只有在瀏覽器支援 `scroll-target-group` 時，目前的縮圖才會被標記：縮圖列是一組連往頁面中各處的連結，其投影片位於可見範圍內的連結會符合 `:target-current`，並繪製同樣的標記。目前 Chromium 已支援。在其他瀏覽器中，縮圖列仍可用來選擇，只是不會標記任何縮圖。
+- 每個縮圖都是 <kbd>Tab</kbd> 各自的一個停駐點，縮圖列不會跟著舞台捲動，也不會有任何內容播報圖片的計數。
+
+掛載行為後，按下縮圖只會移動舞台，網址和瀏覽記錄都維持原樣。此時縮圖可以是在 `aria-controls` 中指出其投影片的 `<button>`，就像圓點一樣；但連結仍是較好的選擇，因為在腳本載入前它就能運作。
+
+## 圖庫 \{#gallery\}
+
+圖庫的終點是放大檢視的圖片。請把同一組圖片放進[燈箱](/components/lightbox#set)中，每張圖片一張投影片，並在舞台上放一個開啟燈箱的按鈕。兩者都是掛載了行為的輪播，而且在兩者中，投影片都以它的 `data-value` 代表自己，因此只要兩行就能把它們串接起來：這組圖片在開啟時取用舞台的值，舞台則在這組圖片的值變更時取用它的值。如此一來，關閉燈箱後回到的舞台，會顯示讀者最後停留的那張圖片，對應的縮圖也已標記並位於可見範圍內，焦點則會回到開啟燈箱的按鈕。
+
+<ComponentPreview name="gallery" height={400} mediumHeight={464} narrowHeight={380} title="圖庫" bodyClass="p-lg" behaviors caption="選擇一張圖片，再按下舞台角落的按鈕。在燈箱中逐張瀏覽這組圖片後關閉：舞台已經跟著切換。" html={`<div class="carousel-view carousel-view-split w-full" style="--figure-ratio: 3 / 2" id="home">
+  <div class="carousel" role="region" aria-label="Pictures of the flat" tabindex="0">
+    <figure class="carousel-slide figure" id="home-armchair" data-value="armchair">
+      <img class="figure-media" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A wooden armchair with a leaf-print cushion beside a curtained window">
+    </figure>
+    <figure class="carousel-slide figure" id="home-desk" data-value="desk">
+      <img class="figure-media" src="/demo/scenes/interior-desk-window-3x2.webp" alt="A wooden desk with a pleated lamp and a screen, against a pale pink wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="home-wall" data-value="wall">
+      <img class="figure-media" src="/demo/scenes/interior-sunlit-wall-3x2.webp" alt="Bars of sunlight falling across a white painted wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="home-rings" data-value="rings">
+      <img class="figure-media" src="/demo/scenes/still-ceramic-linen-3x2.webp" alt="Unglazed ceramic rings and a sprig of dried flowers on a linen cloth" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="home-carafe" data-value="carafe">
+      <img class="figure-media" src="/demo/scenes/still-stoneware-bottle-3x2.webp" alt="A speckled white stoneware carafe and two cups against a dark wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="home-kitchen" data-value="kitchen">
+      <img class="figure-media" src="/demo/scenes/kitchen-oak-table-3x2.webp" alt="A round oak table in a kitchen, laid with a small white bottle, a bowl and a black plate" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="home-bowls" data-value="bowls">
+      <img class="figure-media" src="/demo/scenes/dining-bowls-oak-3x2.webp" alt="A speckled white bowl on stacked white plates, beside a wooden bowl" loading="lazy">
+    </figure>
+  </div>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-previous" aria-label="Previous picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-next" aria-label="Next picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+  <button type="button" class="btn btn-square btn-sm (grid-area:track) (align-self:end) (justify-self:end) m-xs" id="home-open" commandfor="home-large" command="show-modal" aria-label="View the pictures large"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6667 6L2.6667 3.6667A1 1 0 0 1 3.6667 2.6667L6 2.6667"/><path d="M10 2.6667L12.3333 2.6667A1 1 0 0 1 13.3333 3.6667L13.3333 6"/><path d="M13.3333 10L13.3333 12.3333A1 1 0 0 1 12.3333 13.3333L10 13.3333"/><path d="M6 13.3333L3.6667 13.3333A1 1 0 0 1 2.6667 12.3333L2.6667 10"/></svg></button>
+  <output class="badge carousel-status">1 of 7</output>
+  <nav class="carousel-thumbnails" aria-label="Choose a picture">
+    <a class="carousel-thumbnail" href="#home-armchair" aria-label="Show picture 1 of 7: the armchair by the window"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-desk" aria-label="Show picture 2 of 7: the desk and its lamp"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-desk-window-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-wall" aria-label="Show picture 3 of 7: sunlight on the wall"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-rings" aria-label="Show picture 4 of 7: ceramic rings on linen"><img class="carousel-thumbnail-image" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-carafe" aria-label="Show picture 5 of 7: the carafe and two cups"><img class="carousel-thumbnail-image" src="/demo/scenes/still-stoneware-bottle-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-kitchen" aria-label="Show picture 6 of 7: the kitchen table"><img class="carousel-thumbnail-image" src="/demo/scenes/kitchen-oak-table-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-bowls" aria-label="Show picture 7 of 7: bowls on the oak table"><img class="carousel-thumbnail-image" src="/demo/scenes/dining-bowls-oak-4x3.webp" alt=""></a>
+  </nav>
+</div>
+
+<dialog class="lightbox" id="home-large" closedby="any" aria-label="Pictures of the flat, large">
+  <div class="carousel-view">
+    <div class="carousel" role="region" aria-label="Pictures of the flat, large" tabindex="0" autofocus>
+      <figure class="carousel-slide" id="home-large-armchair" data-value="armchair">
+        <img class="lightbox-media" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A wooden armchair with a leaf-print cushion beside a curtained window" loading="lazy">
+        <figcaption class="lightbox-caption">The reading chair, by the east window</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-desk" data-value="desk">
+        <img class="lightbox-media" src="/demo/scenes/interior-desk-window-3x2.webp" alt="A wooden desk with a pleated lamp and a screen, against a pale pink wall" loading="lazy">
+        <figcaption class="lightbox-caption">The desk, late in the morning</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-wall" data-value="wall">
+        <img class="lightbox-media" src="/demo/scenes/interior-sunlit-wall-3x2.webp" alt="Bars of sunlight falling across a white painted wall" loading="lazy">
+        <figcaption class="lightbox-caption">Light through the blinds</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-rings" data-value="rings">
+        <img class="lightbox-media" src="/demo/scenes/still-ceramic-linen-3x2.webp" alt="Unglazed ceramic rings and a sprig of dried flowers on a linen cloth" loading="lazy">
+        <figcaption class="lightbox-caption">Rings from the first firing</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-carafe" data-value="carafe">
+        <img class="lightbox-media" src="/demo/scenes/still-stoneware-bottle-3x2.webp" alt="A speckled white stoneware carafe and two cups against a dark wall" loading="lazy">
+        <figcaption class="lightbox-caption">The carafe and its cups</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-kitchen" data-value="kitchen">
+        <img class="lightbox-media" src="/demo/scenes/kitchen-oak-table-3x2.webp" alt="A round oak table in a kitchen, laid with a small white bottle, a bowl and a black plate" loading="lazy">
+        <figcaption class="lightbox-caption">The kitchen, laid for one</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-bowls" data-value="bowls">
+        <img class="lightbox-media" src="/demo/scenes/dining-bowls-oak-3x2.webp" alt="A speckled white bowl on stacked white plates, beside a wooden bowl" loading="lazy">
+        <figcaption class="lightbox-caption">Bowls and plates on the oak table</figcaption>
+      </figure>
+    </div>
+    <button type="button" class="btn btn-square btn-sm btn-pill carousel-previous" aria-label="Previous picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-square btn-sm btn-pill carousel-next" aria-label="Next picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <output class="badge carousel-status">1 of 7</output>
+  </div>
+  <button type="button" class="btn btn-sm btn-square lightbox-close" commandfor="home-large" command="close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+</dialog>
+
+<script>
+  window.addEventListener('DOMContentLoaded', function () {
+    var large = document.getElementById('home-large')
+    var stage = MasterUI.carousel(document.getElementById('home'))
+    var set = MasterUI.carousel(large.querySelector('.carousel-view'))
+    // The set opens at the picture on the stage, and the stage follows the set.
+    document.getElementById('home-open').addEventListener('click', function () { set.value = stage.value })
+    large.addEventListener('change', function () { stage.value = set.value })
+  })
+</script>`} />
+
+```js name=gallery.js
+import { carousel } from '@master/ui/behaviors/carousel.js'
+
+const large = document.querySelector('#home-large')
+const stage = carousel(document.querySelector('#home'))
+const set = carousel(large.querySelector('.carousel-view'))
+
+document.querySelector('#home-open').addEventListener('click', () => { set.value = stage.value })
+large.addEventListener('change', () => { stage.value = set.value })
+```
+
+按鈕的點按事件會在它的 `command` 開啟對話框之前被接收到。對話框關閉期間選擇的投影片無法捲動過去，因此軌道一出現，行為就會在繪製第一個畫面之前立即顯示它。只有目前圖片旁邊的圖片會預先載入：除了第一張之外，請為每張圖片加上 `loading="lazy"`，行為會讓目前投影片及其前後兩張的圖片載入。
+
+單純的圖片網格不需要這些串接。每張圖片自己的按鈕就會指出它在燈箱中的投影片；請參閱[一組圖片](/components/lightbox#set)。
+
+## 鍵盤操作 \{#keyboard\}
+
+<ContractTable name="carousel" show="keyboard" />
+
+表格無法說明的部分：
+
+- **一般輪播沒有自己的按鍵。** 軌道是帶有 `tabindex="0"` 的捲動容器，方向鍵會像捲動任何區域一樣捲動它；軌道會貼齊時，瀏覽器會停在一張投影片上。自動產生的按鈕和圓點是瀏覽器的控制項，接受 <kbd>Enter</kbd> 和 <kbd>Space</kbd>。
+- **在掛載行為的檢視容器中，按一次方向鍵就是一張投影片。** 在軌道上，以及檢視容器自己的按鈕和圓點上，指向投影片排列方向的按鍵會前進，另一個則會後退，因此在由右至左的頁面中，左方向鍵是前進。垂直的軌道則改用上、下方向鍵。在任一端，按鍵都不會有作用，但它仍屬於輪播，因此頁面不會代替它捲動。
+- **縮圖列是一個停駐點。** 只有目前的縮圖在 Tab 順序中；方向鍵、<kbd>Home</kbd> 和 <kbd>End</kbd> 會在縮圖列中移動，移到的每個縮圖都會顯示在舞台上，就像分頁標籤清單中的分頁標籤一樣。由於縮圖列可能排成一欄，上、下方向鍵也能在其中移動。
+- **焦點永遠不會在端點遺失。** 焦點所在的上一張或下一張按鈕被停用時，焦點會移到另一個按鈕。
+- **投影片中的內容保有自己的按鍵。** 投影片中的連結、欄位或播放器，不由輪播回應。
+
 ## 無障礙 \{#accessibility\}
 
 - 在軌道上設定 `role="region"`、標籤和 `tabindex="0"`，讓使用者能以方向鍵捲動。
 - 樣式表將產生的按鈕命名為 "Previous slide" 和 "Next slide"。請用 `--carousel-previous-label` 和 `--carousel-next-label` 以頁面的語言為它們命名，這兩個值是加上引號的字串，可設在輪播或根元素等祖先元素上。每個圓點都以對應投影片的內容命名。
 - 輪播本身不會自行捲動。若用計時器自動切換內容，必須透過腳本提供暫停控制項。
-- 啟用減少動態效果時，軌道會直接跳到另一張投影片，省略平滑捲動。
-- 在強制色彩模式下，按鈕會以系統按鈕色繪製外框，圓點也會保留系統色彩，其中目前可見投影片的圓點會使用醒目提示色。
+- 啟用減少動態效果時，軌道會直接跳到另一張投影片，省略平滑捲動；縮圖列跟著移動時也一樣。
+- 在強制色彩模式下，按鈕會以系統按鈕色繪製外框，圓點也會保留系統色彩，其中目前可見投影片的圓點會使用醒目提示色。目前的縮圖會以醒目提示色圍上一圈外框，縮圖列的淡出效果則會移除。
 - 在 `carousel-view` 中，請用頁面的語言為按鈕和圓點命名；圓點應說明它前往的是共幾張中的第幾張。寫在投影片中的連結也以相同方式命名，每一個都要。
+- 請依縮圖前往的位置和呈現的內容為它命名，例如「Show picture 3 of 7: sunlight on the wall」。這樣縮圖中的圖片就要使用空的 `alt`，否則同樣的文字會被讀兩次。舞台上的大圖則保留描述它的真正 `alt`。
+- 請把縮圖放在帶有標籤的 `<nav>` 或 `role="group"` 中，例如「Choose a picture」，讓使用者能找到縮圖列，並與舞台區分。
+- 目前縮圖的標記是一圈外框，既是形狀也是顏色。掛載行為時，縮圖也會帶有 `aria-current="true"`；瀏覽器依 `:target-current` 自行繪製的標記則不會被播報。
+- `carousel-status` 變更時會以禮貌模式播報；若最初的文字已寫在標記中，頁面載入時就不會播報任何內容。一個計數器就夠了：縮圖的名稱也帶有同樣的計數。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
-`carousel` 元件依項目產生投影片（每個項目帶有一個在項目變動時保持不變的 `value`），並在旁邊產生檢視容器的按鈕與圓點；它的值就是目前投影片。使用 `npx master-ui add carousel` 將它複製到專案中；[React、Svelte 和 Vue](/guide/frameworks) 說明了這些元件的建構與使用方式。不需要讀取目前投影片的輪播不需要元件，上方的標記就足夠了。
+`carousel` 元件依項目產生投影片（每個項目帶有一個在項目變動時保持不變的 `value`），並在旁邊產生檢視容器的按鈕與圓點；它的值就是目前投影片。設定 `thumbnails` 時，它會以[縮圖列](#thumbnails)取代圓點：依元件給予的 id 連往每張投影片，並取用每個項目的 `thumbnail`（小圖的網址）和 `label`（作為縮圖名稱結尾的幾個字）；`thumbnailLabel` 和 `thumbnailsLabel` 則以頁面的語言提供這些名稱。`split` 會把縮圖列放在投影片旁，`status` 則加上計數器：`true` 代表「3 of 8」，也可以是一個函式，接收投影片的位置（從 1 起算）和總數。最初的 HTML 就已標記目前的縮圖並寫出計數，其中的縮圖也是連結，因此在元件完成 hydration 之前，縮圖列就能運作。投影片就是交給元件繪製的內容：用於圖庫時，是一張 `figure-media` 圖片，並將 `slideClass`（React 中為 `slideClassName`）設為 `figure`。使用 `npx master-ui add carousel` 將它複製到專案中；[React、Svelte 和 Vue](/guide/frameworks) 說明了這些元件的建構與使用方式。不需要讀取目前投影片的輪播不需要元件，上方的標記就足夠了。
 
 <FrameworkSource name="carousel" />
 
@@ -350,6 +608,12 @@ releases.value // 'borealis'
 ## 自訂屬性 \{#custom-properties\}
 
 <ContractTable name="carousel" show="properties" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['marquee', 'scroll-area', 'lightbox', 'figure']} />
+
+<ComponentLinks kind="blocks" slugs={['product-list']} />
 
 ## 原始碼 \{#source\}
 

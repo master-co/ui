@@ -104,6 +104,8 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
+只有一條線仍在進行中時，例如本週對照上週，請改為對那個資料序列指定 `partial`：只有它的線是虛線，數值提示也會在資料序列名稱後面註明，寫成「This week (so far)」，而不是在資料點名稱後面。設定 `partial: false` 的資料序列，即使整張圖表另有指定，也保持完整。[作為對照的資料序列](/components/chart#quiet)同時示範了這兩者。
+
 ## 數值的可能範圍 \{#band\}
 
 在資料序列中為每個標籤指定一組 `low` 和 `high`，就能呈現數值的可能範圍，例如預測區間或兩次執行結果之間的範圍。圖表會在折線後方以同色的淡色區間帶呈現，數值提示則會在數值後列出這個範圍。
@@ -131,6 +133,40 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
+## 時刻與數量級 \{#scales\}
+
+資料點是間隔不均勻的時刻時，例如每次推出部署的時間，請以 [`times`](/components/chart#time) 取代 `labels`：每個資料點就會位於其時刻所在的位置，下方的刻度則依小時、日或月標示。橫跨好幾個數量級的數值則使用 [`scale: 'log'`](/components/chart#log)，以 10 的次方標示刻度；折線最適合用來讀這種刻度，因為資料點只靠高度傳達數值。
+
+## 目標值 \{#objective\}
+
+折線要對照它必須維持的數值來讀：服務水準、預算、上限。[`references`](/components/chart#references) 會把這個數值畫成一條橫越繪圖區、標有名稱的虛線，並把時刻畫成在其標籤處縱貫繪圖區的線。無論折線是否到達那個數值，刻度都會容納它，每個資料點也會說明自己位於它的哪一側。
+
+<ComponentPreview name="objective" height={412} title="目標值" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Availability</h3>
+    <p class="card-description">Requests answered, per month</p>
+  </div>
+  <figure class="chart" id="availability"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('availability'), {
+    type: 'line',
+    label: 'Availability per month, against the objective of 99.9%',
+    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    min: 99.5,
+    max: 100,
+    format: function (value) { return value + '%' },
+    tickFormat: function (value) { return value + '%' },
+    series: [{ name: 'Availability', values: [99.96, 99.98, 99.93, 99.97, 99.99, 99.95, 99.72, 99.91, 99.97, 99.98, 99.96, 99.99] }],
+    references: [
+      { value: 99.9, label: 'SLO 99.9%' },
+      { at: 'Jul', label: 'Region outage' }
+    ]
+  })
+})
+</script>`} caption="七月會讀成「Jul (Region outage): 99.72%, below SLO 99.9%」。" />
+
 ## 在長條上疊加折線 \{#over-bars\}
 
 在[長條圖](/charts/bar#many)中，設為 `type: 'line'` 的資料序列會以折線疊加在長條上，並共用同一個刻度，適合呈現目標值或移動平均。
@@ -141,17 +177,21 @@ addEventListener('DOMContentLoaded', function () {
 | --- | --- | --- |
 | `label` | 無 | 說明圖表呈現的內容與單位，作為繪圖區的無障礙名稱 |
 | `labels` | `[]` | 沿刻度、雷達圖周圍或熱圖各欄上方顯示的名稱 |
-| `series` | `[]` | 每個資料序列都有 `name`，並依圖表類型提供 `values`、`value`、`points`、`ranges` 或 `children`。可選填 `category`、`type`、`low` 和 `high`，以及圓環的 `max` |
+| `times`, `timeZone` | 無、讀者的時區 | 取代 `labels`，[指定每個資料點的時間](/components/chart#time)：每個資料點各一個 `Date`、時間戳記或日期字串，讓資料點位於其時刻所在的位置；以及圖表用來表示這些時間的 IANA 時區，它決定一天從何時開始，以及一個時刻寫成什麼時間 |
+| `series` | `[]` | 每個資料序列都有 `name`，並依圖表類型提供 `values`、`value`、`points`、`ranges` 或 `children`。可選填 `category`、`type`、`low` 和 `high`、圓環的 `max`、用於[作為對照的資料序列](/components/chart#quiet)的 `quiet`，以及資料序列自己的 `partial` |
 | `curve` | `'smooth'` | `smooth`、`linear` 或 `step` |
 | `min`, `max`, `ticks` | 依資料調整、`4` | 刻度範圍的兩端與大致的刻度數量。散佈圖的橫軸使用 `xMin`、`xMax` 和 `xTicks` |
+| `scale` | `'linear'` | `'log'` 以 [10 的次方](/components/chart#log)標示刻度。散佈圖的橫軸刻度使用 `xScale`，它也接受 `'time'` |
 | `format`, `tickFormat` | 依地區設定 | 數值與刻度標籤的顯示格式。散佈圖的橫軸使用 `xFormat` |
 | `dots`, `values` | `false` | 標示折線上的每個點，以及顯示每根長條的數值 |
-| `partial` | 無 | 仍在進行中的期間索引：通往它的線段為虛線，名稱也會註明 |
+| `highlight` | 無 | 一個資料序列的名稱或名稱清單，讓它們[凸顯在前方](/components/chart#highlight)：其他資料序列退到後方，但保留各自的色彩和位置 |
+| `partial` | 無 | 仍在進行中的期間索引：通往它的線段為虛線，名稱也會註明。資料序列自己的 `partial` 只適用於該資料序列，`partial: false` 則讓它保持完整 |
+| `references` | `[]` | [在繪圖區上標出名稱的數值和時刻](/components/chart#references)：每一項都是一個 `label`，加上刻度上的 `value`、位於某個標籤的 `at`，或從一個數值 `from` 到另一個數值 `to` 的帶狀區域；也可選填 `tone` |
 | `legend`, `toggle` | 有兩個資料序列時顯示、`true` | 是否顯示圖例，以及是否將圖例項目呈現為核取方塊 |
 
 各種圖表共用數值提示、鍵盤操作、圖例、色彩與刻度。[圖表](/components/chart) 元件提供這些功能，並列出所有選項、CSS 類別與自訂屬性。
 
-## 相關項目 \{#related\}
+## 相關內容 \{#related\}
 
 <ComponentLinks kind="charts" slugs={['area', 'bar', 'scatter']} />
 

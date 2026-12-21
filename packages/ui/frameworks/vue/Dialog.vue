@@ -23,6 +23,9 @@ defineSlots<{
  *
  * A drawer or a sheet with `dialog-swipe` in its `class` holds a `dialog-panel` and is let go of to close;
  * the drawer behavior, attached to every dialog, closes it and says so here like any other close.
+ *
+ * A press on the scrim closes it, `closedby="any"`, unless it is given `role="alertdialog"`: a question
+ * that cannot be taken back is answered by its buttons or by Esc, not by a stray press. `closedby` says otherwise.
  */
 const generated = useId()
 const name = computed(() => id ?? generated)
@@ -55,5 +58,5 @@ watch(open, sync, { flush: 'post' })
 
 <template>
   <slot name="trigger" v-bind="{ commandfor: name, command: 'show-modal' as const }" />
-  <dialog :id="name" class="dialog" closedby="any" ref="root" v-bind="$attrs" @toggle="report" @close="report"><slot /></dialog>
+  <dialog :id="name" class="dialog" :closedby="$attrs.role === 'alertdialog' ? 'closerequest' : 'any'" ref="root" v-bind="$attrs" @toggle="report" @close="report"><slot /></dialog>
 </template>

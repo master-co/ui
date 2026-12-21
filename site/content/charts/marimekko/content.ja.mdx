@@ -2,11 +2,10 @@
 title: "マリメッコチャート"
 description: "各列の幅で合計を、列内の区分で内訳を表します。"
 ---
-
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
-マリメッコチャートは2種類の割合を同時に示します。各ラベルに対応する列の幅は総計に占める割合を表し、列内の各系列の高さはその列の合計に占める割合を表します。幅が同じ積み上げ棒グラフでは表せない各グループの大きさと内訳を、1つの図で確認できます。
+マリメッコチャートは 2 種類の割合を同時に示します。各ラベルに対応する列の幅は総計に占める割合を表し、列内の各系列の高さはその列の合計に占める割合を表します。幅が同じ積み上げ棒グラフでは表せない各グループの大きさと内訳を、1 つの図で確認できます。
 
 <ComponentPreview name="marimekko" height={434} narrowHeight={480} title="マリメッコチャート" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
   <div class="card-header">
@@ -32,7 +31,68 @@ addEventListener('DOMContentLoaded', function () {
 
 欧州の売上は合計 5 億 2 千万で、そのうちソフトウェアが 2 億 2 千万なので、列の高さの約 42% を占めます。米州はソフトウェア売上が 2 億 8 千万と大きいものの、地域の合計も 7 億 6 千万と大きいため、ブロックは低くなります。売上額は面積、地域内の構成比は高さで比較します。
 
-縦軸は列内の割合を0%から100%まで示します。幅には目盛りがないため、値表示の見出しに各列の合計と全体に占める割合を表示します。面積は長さより比較しにくいため、全体像にはマリメッコチャートを使い、特定の系列をグループ間で比較する場合は[積み上げ棒グラフ](/charts/bar#stacked)を使います。
+縦軸は列内の割合を 0% から 100% まで示します。幅には目盛りがないため、値表示の見出しに各列の合計と全体に占める割合を表示します。面積は長さより比較しにくいため、全体像にはマリメッコチャートを使い、特定の系列をグループ間で比較する場合は[積み上げ棒グラフ](/charts/bar#stacked)を使います。
+
+## グループ間で 1 つの割合を比べる \{#two-parts\}
+
+最も簡素なマリメッコチャートは 2 つの区分を持ち、大きさの異なるグループにわたって、何かをした割合としなかった割合を示します。割合だけでは大きさが、件数だけでは割合が隠れてしまいますが、ここではブロックの高さが割合を、面積が件数を表します。グラフの主題となる区分に `category` を、残りに `category: 'gray'` を指定し、幅が順に狭くなるよう最大のグループを先頭に置きます。
+
+<ComponentPreview name="two-parts" height={402} narrowHeight={422} title="グループ間で 1 つの割合を比べる" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Seats</h3>
+    <p class="card-description">Used in the last 30 days or idle, by plan</p>
+  </div>
+  <figure class="chart" id="seats-used" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('seats-used'), {
+    type: 'marimekko',
+    label: 'Seats by plan, used in the last 30 days or idle',
+    labels: ['Team', 'Pro', 'Free'],
+    series: [
+      { name: 'Used', category: 'blue', values: [2240, 1260, 510] },
+      { name: 'Idle', category: 'gray', values: [460, 540, 990] }
+    ]
+  })
+})
+</script>`} caption="列にポインターを合わせると、タイトルにそのプランの席数と全体に占める割合が、各行に区分とその列に占める割合が表示されます。" />
+
+Free は最も狭い列で 3 分の 2 が未使用ですが、その未使用のブロックは 3 つの中で最も大きく、990 席に対してほかは 540 席と 460 席です。これこそマリメッコチャートで読み取るべきことですが、面積から読むものなので、判断を下す場所には件数を書いてください。
+
+## 狭い列と長い名前 \{#narrow-columns\}
+
+列の幅はグループの大きさに比例するため、小さなグループは細い帯になり、名前が列より広くなることがあります。プロットがすべての名前を表示するには狭すぎる場合、最も狭い列の名前から先に省かれますが、値表示とデータ点の名前では引き続き伝えられます。細い列が片側にまとまるようグループを大きい順に並べ、最も小さいグループは、その中身を表す名前を付けた 1 つの列にまとめてください。区分の長い名前は問題になりません。凡例が折り返されるからです。
+
+<ComponentPreview name="narrow-columns" height={402} mediumHeight={422} narrowHeight={448} title="狭い列と長い名前" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Support</h3>
+    <p class="card-description">Tickets this quarter by channel and by how soon the first answer came</p>
+  </div>
+  <figure class="chart" id="tickets-mix" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('tickets-mix'), {
+    type: 'marimekko',
+    label: 'Support tickets this quarter by channel and by how soon the first answer came',
+    labels: ['Email', 'In-app chat', 'Community', 'Phone'],
+    series: [
+      { name: 'Within an hour', values: [410, 690, 110, 270] },
+      { name: 'The same day', values: [760, 190, 170, 40] },
+      { name: 'Later', values: [310, 40, 200, 10] }
+    ]
+  })
+})
+</script>`} />
+
+## アクセシビリティ \{#accessibility\}
+
+- 各列はリスト項目で、「Free: Used 510 (34%), Idle 990 (66%)」のように、名前と、各区分の値と列に占める割合を伝えます。矢印キーで列から列へ移動し、フォーカスのある列には輪郭が描かれます。
+- 列自体の合計と全体に占める割合は値表示のタイトルにだけあり、リストにはありません。幅が見えない利用者にとってグループの大きさが重要な場合は、グラフの周りの文章か[テーブル](/components/table)で伝えてください。
+- 区分は、各色に名前を付ける凡例で区別します。凡例の項目は区分を非表示にでき、そのとき列は残った区分で幅を分け合います。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
 
 ## オプション \{#options\}
 
@@ -43,7 +103,7 @@ addEventListener('DOMContentLoaded', function () {
 | `series` | `[]` | 各系列に `name` と、グラフ形式に応じて `values`、単一の `value`、`points`、`ranges`、`children` のいずれかを指定。`category`、`type`、`low` と `high`、リングの `max` は任意 |
 | `format`, `tickFormat` | ロケールに従う | 値と目盛りの表示形式。散布図の横軸には `xFormat` を使用 |
 | `current` | なし | `aria-current` が付く点のインデックス |
-| `legend`, `toggle` | 2系列の場合、`true` | 凡例を表示するか、凡例の各項目をチェックボックスにするか |
+| `legend`, `toggle` | 2 系列の場合、`true` | 凡例を表示するか、凡例の各項目をチェックボックスにするか |
 
 値表示、キー操作、凡例、色、目盛りはすべてのグラフ形式で共通です。[チャート](/components/chart)に、すべてのオプション、クラス、カスタムプロパティとあわせて記載しています。
 
@@ -51,4 +111,4 @@ addEventListener('DOMContentLoaded', function () {
 
 <ComponentLinks kind="charts" slugs={['bar', 'treemap', 'waffle']} />
 
-<ComponentLinks slugs={['breakdown']} />
+<ComponentLinks slugs={['breakdown', 'table']} />

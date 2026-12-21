@@ -52,6 +52,9 @@
 
   A drawer or a sheet with `dialog-swipe` in its `class` holds a `dialog-panel` and is let go of to close;
   the drawer behavior, attached to every dialog, closes it and says so here like any other close.
+
+  A press on the scrim closes it, `closedby="any"`, unless it is given `role="alertdialog"`: a question
+  that cannot be taken back is answered by its buttons or by Esc, not by a stray press. `closedby` says otherwise.
 -->
 {@render trigger?.({ commandfor: name, command: 'show-modal' })}
-<dialog id={name} class={['dialog', className]} closedby="any" {@attach presence} {...dialog}>{@render children?.()}</dialog>
+<dialog id={name} class={['dialog', className]} closedby={dialog.role === 'alertdialog' ? 'closerequest' : 'any'} {@attach presence} {...dialog}>{@render children?.()}</dialog>

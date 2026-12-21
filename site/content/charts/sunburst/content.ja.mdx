@@ -1,12 +1,11 @@
 ---
 title: "サンバーストチャート"
-description: "全体の内訳と、各項目のさらなる内訳を2つのリングで示します。"
+description: "全体の内訳と、各項目のさらなる内訳を 2 つのリングで示します。"
 ---
-
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
-サンバーストチャートは全体の構成を2階層で示します。各系列は全体に占める割合に応じて内側のリングの扇形になり、その `children` は対応する外側のリングの扇形になります。中心から外へたどると、全体の内訳と各項目の内訳が分かります。子項目には親と同じ色を段階的に明るくして使い、中央には詳細を表示します。
+サンバーストチャートは全体の構成を 2 階層で示します。各系列は全体に占める割合に応じて内側のリングの扇形になり、その `children` は対応する外側のリングの扇形になります。中心から外へたどると、全体の内訳と各項目の内訳が分かります。子項目には親と同じ色を段階的に明るくして使い、中央は値表示に使います。
 
 <ComponentPreview name="sunburst" height={326} narrowHeight={420} title="サンバーストチャート" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
   <div class="card-header">
@@ -30,7 +29,111 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
-各項目の値は、独自の `value` を指定した場合を除き、子項目の合計になります。子項目のない項目は内側のリングだけに表示されます。凡例には各親項目の名前を、詳細表示と各データ点の名前には対応する子項目の名前を表示します。3層目のリングは表示されないため、2階層までとし、子項目は親項目ごとに数個に抑えます。項目が多い場合は[ツリーマップ](/charts/treemap)を使います。
+各項目の値は、独自の `value` を指定した場合を除き、子項目の合計になります。子項目のない項目は内側のリングだけに表示されます。凡例には各親項目の名前を、値表示と各データ点の名前には対応する子項目の名前を表示します。3 層目のリングは読み取りにくいため、2 階層までとし、子項目は親項目ごとに数個に抑えます。項目が多い場合は[ツリーマップ](/charts/treemap)を使います。
+
+## 子項目のない項目 \{#uneven\}
+
+実際のデータが、どこでもちょうど 2 階層になっていることはまれです。`children` のない項目は独自の `value` を指定し、内側のリングだけの扇形になり、その上の外側のリングは空いたままになります。そうした項目を最後に置くと、外側のリングが途切れずに続きます。残りの部分には `category: 'gray'` を指定します。
+
+<ComponentPreview name="uneven" height={326} narrowHeight={464} title="子項目のない項目" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Storage</h3>
+    <p class="card-description">248 GB by kind, and by format where it is known</p>
+  </div>
+  <figure class="chart chart-split" id="formats" style="--chart-size: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('formats'), {
+    type: 'sunburst',
+    label: 'Storage used by kind and by format, in gigabytes',
+    format: function (value) { return value + ' GB' },
+    series: [
+      { name: 'Photos', children: [{ name: 'RAW', value: 68 }, { name: 'JPEG', value: 44 }] },
+      { name: 'Video', children: [{ name: '4K', value: 52 }, { name: '1080p', value: 22 }] },
+      { name: 'Documents', value: 38 },
+      { name: 'Other', value: 24, category: 'gray' }
+    ]
+  })
+})
+</script>`} />
+
+`value` と `children` の両方を指定した項目は、その値の大きさで描かれ、子項目は合計にかかわらず、その項目の角度全体を分け合います。そのため、どちらか一方だけを指定してください。名前の付いた子項目以外に項目が含む分は、その内容を表す名前を付けた独自の子項目にします。
+
+## 扇形を選択する \{#select\}
+
+`select: true` を指定すると、どちらのリングの扇形も選択でき、ページはその内容をチャートの横に表示します。`chartselect` は、どの扇形が選ばれたかを `detail` で伝えます。`series` は指定した `series` の中での項目のインデックスで、`child` はその項目の `children` の中での扇形のインデックスです。内側のリングの扇形では `null` になります。この 2 つを使って、自身のデータから扇形を読み取ってください。`name` は扇形の名前で、`index` はデータの並び、つまり項目、その子項目の順に扇形を数えるため、凡例でほかの項目を非表示にしてもどちらも変わりません。この例の凡例は `toggle: false` の通常のリストなので、チャートの下に表示される扇形は常に描かれているものです。
+
+<ComponentPreview name="select" height={510} narrowHeight={690} title="扇形を選択する" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Spend</h3>
+    <p class="card-description">$12,600 this month, by team and service</p>
+  </div>
+  <figure class="chart chart-split" id="spend" style="--chart-size: 11rem"></figure>
+  <section class="flex flex-col gap-xs mt-md" aria-labelledby="spend-slice">
+    <h4 class="heading heading-xs" id="spend-slice">All teams</h4>
+    <dl class="data-list">
+      <div class="data-list-item">
+        <dt class="data-list-term">Spend</dt>
+        <dd class="data-list-value" id="spend-amount">$12,600</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Share of the month</dt>
+        <dd class="data-list-value" id="spend-share">100%</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Against last month</dt>
+        <dd class="data-list-value" id="spend-change">+$840</dd>
+      </div>
+    </dl>
+  </section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var teams = [
+    { name: 'Platform', children: [{ name: 'Compute', value: 4200, change: 310 }, { name: 'Storage', value: 1800, change: 120 }, { name: 'Network', value: 900, change: -40 }] },
+    { name: 'Data', children: [{ name: 'Warehouse', value: 3100, change: 420 }, { name: 'Pipelines', value: 1200, change: 90 }] },
+    { name: 'Web', children: [{ name: 'Hosting', value: 800, change: -80 }, { name: 'CDN', value: 600, change: 20 }] }
+  ]
+  var sum = function (list, key) { return list.reduce(function (total, each) { return total + each[key] }, 0) }
+  var dollars = function (value) { return '$' + value.toLocaleString('en-US') }
+  var signed = function (value) { return (value < 0 ? '−$' : '+$') + Math.abs(value).toLocaleString('en-US') }
+  var total = function (list) { return { value: sum(list, 'value'), change: sum(list, 'change') } }
+  var whole = total(teams.map(function (team) { return total(team.children) }))
+  var root = document.getElementById('spend')
+  // The event says the team and, for a slice of the outer ring, which of its services.
+  function show(detail) {
+    var team = detail.series === null ? null : teams[detail.series]
+    var slice = !team ? whole : detail.child === null ? total(team.children) : team.children[detail.child]
+    document.getElementById('spend-slice').textContent = !team ? 'All teams' : detail.child === null ? team.name : team.name + ', ' + detail.name
+    document.getElementById('spend-amount').textContent = dollars(slice.value)
+    document.getElementById('spend-share').textContent = Math.round(slice.value / whole.value * 1000) / 10 + '%'
+    document.getElementById('spend-change').textContent = signed(slice.change)
+  }
+  root.addEventListener('chartselect', function (event) { show(event.detail) })
+  MasterUI.chart(root, {
+    type: 'sunburst',
+    select: true,
+    toggle: false,
+    label: 'Spend this month by team and service, in dollars',
+    format: dollars,
+    series: teams
+  })
+})
+</script>`} caption="どちらかのリングの扇形を押すか、Tab キーと矢印キーで移動して Enter キーを押すと、チャートの下にその内容が表示されます。もう一度押すと、すべてのチームを表示します。" />
+
+## サンバーストチャート、ドーナツグラフ、ツリーマップ \{#choosing\}
+
+サンバーストチャートは、少数の項目から成る全体で、各項目の大きさと同じくらい、その内訳が重要な場合に使います。階層が 1 つなら[ドーナツグラフ](/charts/donut)を使います。項目ごとに扇形が 1 つだけの外側のリングは、新しいことを何も伝えません。項目が 5 つを超える場合や、外側のリングの扇形が 12 を超える場合は、細い扇形が読み取れないため、[ツリーマップ](/charts/treemap)のほうが適しています。項目同士の内訳を比べるには[100% 積み上げ棒グラフ](/charts/bar#percent)を、項目の大きさも保つには[マリメッコチャート](/charts/marimekko)を使います。2 つの項目の外側の扇形は始まる角度が異なるため、見比べることができません。
+
+## アクセシビリティ \{#accessibility\}
+
+- どちらのリングの扇形もリスト項目です。項目は名前、値、全体に占める割合を「Platform: $6,900 (54.8%)」のように伝え、子項目は「Platform, Compute: $4,200 (33.3%)」のように先に親項目を伝えるため、図がなくても位置がわかります。
+- 矢印キーは、項目とその子項目をたどってから次の項目へ移動します。リストが読まれる順序と同じです。値表示は中央に表示され、フォーカスのある扇形はその縁に沿って輪郭が描かれます。
+- 子項目は親項目の色の段階で兄弟と区別されますが、その色を名前で示す凡例はありません。子項目の名前は値表示とリストにしかないため、子項目が主題である場合は、グラフの周りの文章か[テーブル](/components/table)で名前を示してください。
+- `select` を指定すると、プロットはリストボックスに、各扇形はその選択肢になるため、スクリーンリーダーはどれが選ばれているかを伝えます。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
 
 ## オプション \{#options\}
 
@@ -39,10 +142,13 @@ addEventListener('DOMContentLoaded', function () {
 | `label` | なし | グラフの内容と単位を示す、プロット領域のアクセシブルな名前 |
 | `series` | `[]` | 各系列に `name` と、形式に応じて `values`、`value`、`points`、`ranges`、`children` のいずれかを指定。`category`、`type`、`low` と `high`、リングの `max` は任意 |
 | `format` | ロケールに従う | 値の表示形式 |
-| `legend`, `toggle` | 2系列の場合に表示, `true` | 凡例を表示するか、凡例の項目をチェックボックスにするか |
+| `select`, `selected` | `false`, なし | 押す操作、Enter、Space で[扇形を選択できる](#select)ようにするかどうかと、最初に選択しておく扇形のインデックス |
+| `legend`, `toggle` | 2 系列の場合に表示, `true` | 凡例を表示するか、凡例の項目をチェックボックスにするか |
 
-詳細表示、キーボード操作、凡例、色、スケールはすべてのグラフ形式で共通です。[チャート](/components/chart) では、これらの機能とすべてのオプション、CSS クラス、カスタムプロパティを説明しています。
+値表示、キーボード操作、凡例、色、スケールはすべてのグラフ形式で共通です。[チャート](/components/chart) では、これらの機能とすべてのオプション、CSS クラス、カスタムプロパティを説明しています。
 
 ## 関連項目 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['donut', 'pie', 'treemap']} />
+<ComponentLinks kind="charts" slugs={['donut', 'pie', 'treemap', 'marimekko', 'bar']} />
+
+<ComponentLinks slugs={['table']} />

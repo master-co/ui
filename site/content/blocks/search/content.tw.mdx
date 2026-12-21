@@ -1,0 +1,179 @@
+---
+title: "全域搜尋"
+description: "以指令面板呈現的產品搜尋：最近的搜尋、依種類分組並標出相符部分的結果、稍後才送達的文件，以及沒有結果時的出路。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+以[指令面板](/components/command)呈現的產品搜尋。按下頁首中的欄位，或按 <kbd class="kbd">⌘</kbd><kbd class="kbd">K</kbd>，會開啟一個對話框，裡面才是唯一真正的欄位：還沒輸入任何內容時，顯示最近的搜尋；接著顯示依種類分組的相符項目，並標出相符的部分；底部則說明按 Enter 會對目前以方向鍵選到的那一列做什麼。
+
+<PagePreview name="default" title="全域搜尋" example="search" caption="按下「Search」，或在焦點位於預覽內時按 ⌘K 或 Ctrl K。輸入 billing 會看到各種結果，輸入 kim 會找到一個人和一份提到她的文件，輸入拼錯的 invoce 則什麼都找不到。文件會比其他結果晚一點出現。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。這裡有兩個容器：頁首列決定開啟搜尋的欄位要怎麼繪製；指令面板是對話框，因此本身就是一個容器，由它決定底部要保留什麼。下方的三個狀態預覽以 `open` 讓指令面板在頁面中保持開啟，且不顯示遮罩，因此不必按任何東西就能看到各個狀態；產品中則由按鈕開啟它。
+
+## 組成 \{#anatomy\}
+
+- **頁首中的欄位是一個按鈕。** 它畫成欄位的樣子，並以 `commandfor` 和 `command="show-modal"` 開啟對話框，因此只有一個地方可以輸入，而且無論從哪裡開啟搜尋都一樣。它的名稱是「Search」；兩個[按鍵](/components/kbd)不包含在名稱中，改由 `aria-keyshortcuts` 說明。頁首列寬度小於 28rem 時，它是一個帶有放大鏡圖示的方形按鈕。
+- **指令面板是帶有 `command` 的[對話框](/components/dialog)。** 它包含一列帶有欄位的 `command-search`、一個在對話框內捲動的[清單方塊](/components/listbox)，以及列出按鍵提示的 `command-footer`。它在視窗頂端附近開啟，並在下方清單的長度改變時維持在原處。
+- **還沒輸入任何內容時，顯示最近的搜尋和幾個操作。** 一個空白、只等待查詢的指令面板，什麼也教不了讀者。最近的搜尋和其他選項一樣：按 Enter 會把它放回欄位並搜尋。
+- **結果依種類分組。** 每個種類都是位於其 `listbox-label` 之下的 `listbox-group`，沒有任何項目的群組會自動消失。專案、人員和操作排在前面，因為頁面本身就有這些資料，按下按鍵就能回應；文件排在最後，因為它們較晚送達，這樣它們出現時，上方的內容都不會移動。
+- **每一列在三個地方說明自己是什麼。** 圖示代表它的種類，人員的圖示則是他們的頭像。第二行用來區分兩個結果：環境和它最近一次的部署、所屬團隊，文件則是通往它的 `listbox-path`。`listbox-end` 是唯一值得看一眼的事實：專案是否已上線、人員的角色、文件的修改日期。
+- **相符的部分是一個 [`mark`](/components/mark)，** 標在該列第一個包含輸入內容的地方：標題、標題下方的那一行，或 `listbox-excerpt`；摘錄只有在標題不相符時才顯示，因為標題相符就已經說得夠清楚了。
+- **頁尾跟著按鍵操作變化。** 它的 Enter 提示會依作用中的選項改寫：開啟專案、開啟個人資料、執行、重新搜尋。
+
+## 按 Enter 會做什麼 \{#enter\}
+
+Enter 會按下作用中的選項，用指標按下也是一樣。
+
+| 位於 | Enter | 指令面板 |
+| --- | --- | --- |
+| 專案、人員、文件 | 開啟它。在產品中，這些選項都是連結 `<a class="listbox-option" role="option" href>`，因此由瀏覽器導覽，按住 ⌘ 或 Ctrl 再按則會開啟新分頁 | 關閉，查詢加入最近的搜尋 |
+| 操作 | 執行它，或開啟它需要的對話框 | 關閉 |
+| 最近的搜尋 | 把它放進欄位並重新搜尋 | 保持開啟 |
+| Search help for “…” | 以相同的查詢開啟說明，並如結尾的箭頭所示，在新分頁中開啟 | 關閉 |
+| Clear the search | 清空欄位：最近的搜尋會重新出現 | 保持開啟 |
+
+範例沒有可以導覽的目的地，所以會把開啟的內容寫在頁首列下方的頁面中。
+
+## 文件還在路上時 \{#waiting\}
+
+<PagePreview name="waiting" title="文件還在路上" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={500} tabletHeight={500} phoneHeight={440} html={`<dialog id="search-waiting" class="dialog command mt(16)@max-2xs" open aria-label="Search Atlas">
+  <label class="command-search">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg>
+    <input class="command-input" type="search" role="combobox" aria-expanded="true" aria-controls="search-waiting-list" aria-activedescendant="search-waiting-1" aria-autocomplete="list" aria-label="Search projects, people, docs and actions" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Search or run an action" value="bil">
+    <kbd class="kbd hidden@container(--max-lg)">Esc</kbd>
+    <button type="button" class="btn btn-quiet btn-sm mr(-8) hidden@container(--lg)" commandfor="search-waiting" command="close">Cancel</button>
+  </label>
+  <div class="listbox command-list" id="search-waiting-list" role="listbox" aria-label="Results" aria-busy="true">
+    <div class="listbox-group" role="group" aria-labelledby="search-waiting-projects">
+      <div class="listbox-label" id="search-waiting-projects">Projects</div>
+      <div class="listbox-option" role="option" id="search-waiting-1" aria-selected="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="listbox-body"><span><mark class="mark">Bil</mark>ling service</span><span class="listbox-description">Staging · build failed on 14 Oct</span></span><span class="listbox-end">Failing</span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-waiting-people">
+      <div class="listbox-label" id="search-waiting-people">People</div>
+      <div class="listbox-option" role="option" id="search-waiting-2"><span class="avatar avatar-sm"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="256" height="256"></span><span class="listbox-body"><span>Kenta Nakamura</span><span class="listbox-description"><mark class="mark">Bil</mark>ling and payments</span></span><span class="listbox-end">Member</span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-waiting-actions">
+      <div class="listbox-label" id="search-waiting-actions">Actions</div>
+      <div class="listbox-option" role="option" id="search-waiting-3"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.6667" y="3.3333" width="12.6667" height="9.3333" rx="1"/><path d="M1.6667 6.6667L14.3333 6.6667"/><path d="M4 10L6.6667 10"/></svg><span>Open <mark class="mark">bil</mark>ling</span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-waiting-docs">
+      <div class="listbox-label" id="search-waiting-docs">Docs</div>
+      <div class="listbox-option" role="option" aria-disabled="true"><span class="spinner spinner-inline" aria-hidden="true"></span>Searching docs…</div>
+    </div>
+  </div>
+  <footer class="command-footer hidden@container(--max-lg)">
+    <span class="command-hint"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span>
+    <span class="command-hint"><kbd class="kbd">↵</kbd> to open the project</span>
+    <span class="command-hint"><kbd class="kbd">Esc</kbd> to close</span>
+  </footer>
+</dialog>`} caption="搜尋 bil：專案、人員和操作立即出現，另有一行替文件保留位置。" />
+
+- **頁面已有的內容，不會為了等伺服器的內容而延後。** 清單從第一個按鍵起就有用處，Enter 也從不被擋下：作用中的選項一定是已經出現的列之一。
+- **一行文字替即將送達的內容保留位置。** 它是一個帶有 `aria-disabled="true"` 的選項，內含行內的[旋轉指示器](/components/spinner)，因此方向鍵會略過它；在回應寫入之前，清單帶有 `aria-busy="true"`。回應送達時，它的各列會取代這一行，否則群組就會消失；作用中的選項則留在讀者移到的位置。
+- **較舊的查詢會被捨棄。** 每按一個鍵，都會中止前一個請求，因此 `bi` 遲來的回應絕不會覆蓋 `billing` 的回應。
+
+## 沒有結果 \{#none\}
+
+<PagePreview name="none" title="沒有結果" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={380} tabletHeight={380} phoneHeight={320} html={`<dialog id="search-none" class="dialog command mt(16)@max-2xs" open aria-label="Search Atlas">
+  <label class="command-search">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg>
+    <input class="command-input" type="search" role="combobox" aria-expanded="true" aria-controls="search-none-list" aria-activedescendant="search-none-1" aria-autocomplete="list" aria-label="Search projects, people, docs and actions" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Search or run an action" value="invoce">
+    <kbd class="kbd hidden@container(--max-lg)">Esc</kbd>
+    <button type="button" class="btn btn-quiet btn-sm mr(-8) hidden@container(--lg)" commandfor="search-none" command="close">Cancel</button>
+  </label>
+  <div class="px(14) pt(16) pb(4)">
+    <p class="m(0) fg-text-strong font-medium">No results for “invoce”</p>
+    <p class="m(0) fg-text-muted">Check the spelling, or try a project, a name or the title of a doc.</p>
+  </div>
+  <div class="listbox command-list" id="search-none-list" role="listbox" aria-label="Suggestions">
+    <div class="listbox-group" role="group" aria-labelledby="search-none-out">
+      <div class="listbox-label" id="search-none-out">Try instead</div>
+      <div class="listbox-option" role="option" id="search-none-1" aria-selected="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.3333 5.6667C6.3333 3.8667 10 3.8667 10 5.8667C10 7.3333 8 7.3333 8 8.6667"/><circle cx="8" cy="11" r="0.5" fill="currentColor" stroke="none"/></svg><span>Search help for “invoce”</span><span class="listbox-end"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.0943 2.8333H3.6667A1.4999 1.4999 0 0 0 2.1667 4.3333V12.3333A1.4999 1.4999 0 0 0 3.6667 13.8333H11.6667A1.4999 1.4999 0 0 0 13.1667 12.3333V7.9057A1.2502 1.2502 0 0 1 12.1667 7.1156V12.3333A0.4998 0.4998 0 0 1 11.6667 12.8333H3.6667A0.4998 0.4998 0 0 1 3.1667 12.3333V4.3333A0.5 0.5 0 0 1 3.6667 3.8333H8.8844A1.2502 1.2502 0 0 1 8.0943 2.8333Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M13.2444 2.1747A0.5008 0.5008 0 0 0 12.9797 2.3131L6.2962 8.9975A0.5 0.5 0 0 0 6.9645 9.7349L7.0202 9.6869L13.7126 2.9925A0.5 0.5 0 0 0 13.8253 2.7556A0.7044 0.7044 0 0 0 13.2444 2.1747Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M9.3333 2.6667L13.1333 2.6667A0.2 0.2 0 0 1 13.3333 2.8667L13.3333 6.6667"/></svg></span></div>
+      <div class="listbox-option" role="option" id="search-none-2"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>Clear the search</div>
+    </div>
+  </div>
+  <footer class="command-footer hidden@container(--max-lg)">
+    <span class="command-hint"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span>
+    <span class="command-hint"><kbd class="kbd">↵</kbd> to search help</span>
+    <span class="command-hint"><kbd class="kbd">Esc</kbd> to close</span>
+  </footer>
+</dialog>`} caption="搜尋 invoce。兩條出路都是選項，因此從欄位就能用方向鍵和 Enter 到達。" />
+
+- **它會把查詢複述一遍，** 並加上引號，讓讀者在複述的查詢中看見拼錯的字。下方的句子說明搜尋會查看哪些內容。
+- **出路是選項，而不是按鈕。** 焦點在欄位中並留在那裡；放在清單下方的按鈕，需要按 Tab 離開欄位才能到達。作為選項，它們可以用方向鍵到達，第一個就是作用中的選項，狀態列也會計算它們的數量。
+- **只有在確定時才說沒有結果。** 文件還在路上時，清單保留的是文件的那一行，而不是這則訊息。
+
+## 包含每一種結果 \{#results\}
+
+<PagePreview name="results" title="各種類型的結果" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={600} tabletHeight={600} phoneHeight={520} html={`<dialog id="search-results" class="dialog command mt(16)@max-2xs" open aria-label="Search Atlas">
+  <label class="command-search">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg>
+    <input class="command-input" type="search" role="combobox" aria-expanded="true" aria-controls="search-results-list" aria-activedescendant="search-results-1" aria-autocomplete="list" aria-label="Search projects, people, docs and actions" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Search or run an action" value="billing">
+    <kbd class="kbd hidden@container(--max-lg)">Esc</kbd>
+    <button type="button" class="btn btn-quiet btn-sm mr(-8) hidden@container(--lg)" commandfor="search-results" command="close">Cancel</button>
+  </label>
+  <div class="listbox command-list" id="search-results-list" role="listbox" aria-label="Results">
+    <div class="listbox-group" role="group" aria-labelledby="search-results-projects">
+      <div class="listbox-label" id="search-results-projects">Projects</div>
+      <div class="listbox-option" role="option" id="search-results-1" aria-selected="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="listbox-body"><span><mark class="mark">Billing</mark> service</span><span class="listbox-description">Staging · build failed on 14 Oct</span></span><span class="listbox-end">Failing</span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-results-people">
+      <div class="listbox-label" id="search-results-people">People</div>
+      <div class="listbox-option" role="option" id="search-results-2"><span class="avatar avatar-sm"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="256" height="256"></span><span class="listbox-body"><span>Kenta Nakamura</span><span class="listbox-description"><mark class="mark">Billing</mark> and payments</span></span><span class="listbox-end">Member</span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-results-actions">
+      <div class="listbox-label" id="search-results-actions">Actions</div>
+      <div class="listbox-option" role="option" id="search-results-3"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.6667" y="3.3333" width="12.6667" height="9.3333" rx="1"/><path d="M1.6667 6.6667L14.3333 6.6667"/><path d="M4 10L6.6667 10"/></svg><span>Open <mark class="mark">billing</mark></span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-results-docs">
+      <div class="listbox-label" id="search-results-docs">Docs</div>
+      <div class="listbox-option" role="option" id="search-results-4"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 7.75L8.5 7.75"/><path d="M6 10.75L10 10.75"/></svg><span class="listbox-body"><span><mark class="mark">Billing</mark> FAQ</span><span class="listbox-path"><span class="listbox-crumb">Support</span><span class="listbox-crumb">Answers</span></span></span><span class="listbox-end">29 Sep</span></div>
+      <div class="listbox-option" role="option" id="search-results-5"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 7.75L8.5 7.75"/><path d="M6 10.75L10 10.75"/></svg><span class="listbox-body"><span>Incident review, 12 October</span><span class="listbox-path"><span class="listbox-crumb">Engineering</span><span class="listbox-crumb">Incidents</span></span><span class="listbox-excerpt">The <mark class="mark">billing</mark> service answered slowly for 41 minutes after a deploy changed its connection pool.</span></span><span class="listbox-end">13 Oct</span></div>
+    </div>
+  </div>
+  <footer class="command-footer hidden@container(--max-lg)">
+    <span class="command-hint"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span>
+    <span class="command-hint"><kbd class="kbd">↵</kbd> to open the project</span>
+    <span class="command-hint"><kbd class="kbd">Esc</kbd> to close</span>
+  </footer>
+</dialog>`} caption="搜尋 billing：依名稱找到的專案、依所屬團隊找到的人員、一個操作、依標題找到的文件，以及依段落內容找到的另一份文件。清單在指令面板內捲動。" />
+
+## 在手機上 \{#phone\}
+
+- **指令面板是頂端的一塊面板。** 視窗寬度小於 37.5rem 時，它與頂端邊緣保持 16px 的距離，而不是視窗高度的五分之一，讓清單擁有鍵盤留下的空間。這是對話框上唯一的 utility：`mt(16)@max-2xs`；它的寬度本來就是視窗寬度減去邊距。
+- **按鍵提示消失，「Cancel」出現。** 指令面板寬度小於 32rem 時，頁尾和 Esc 按鍵會隱藏，因為手機上沒有這些按鍵，欄位那一列的結尾則會出現「Cancel」按鈕。
+- **在粗略指標的裝置上，各列高 44px。** 這是清單方塊本身的行為。
+
+## 哪些功能需要腳本 \{#script\}
+
+對話框不需要腳本也能開啟和關閉。[`command`](/components/command#behavior) 行為為指令面板提供快速鍵、方向鍵、Enter，以及按下後關閉的功能；它以 `filter: false` 掛上，因為選項由頁面寫出，行為不能隱藏其中任何一個。
+
+範例的腳本處理其餘的事，每個部分都可以由應用程式保留或取代：
+
+- **寫出清單。** 在 `input` 時，它根據標記中的範本填入每個群組。它在行為掛上之前就開始監聽，因此行為讓第一個選項成為作用中的選項時，清單已經寫好了。
+- **請求。** `data.js` 中的 `docs()` 是一個計時器，應用程式則在這裡發出請求。如果伺服器需要，請加上防抖（debounce），中止前一個請求，並在伺服器上排序：範例依資料原本的順序顯示找到的結果。
+- **保持開啟。** 最近的搜尋和「Clear」不能關閉指令面板，因此它們的按下事件會在捕獲階段處理，並在行為看到之前停止傳遞。
+- **重新開始。** 對話框 `close` 時會清空欄位，因此指令面板開啟時顯示的是最近的搜尋，而不是上一次的查詢。
+- **最近的搜尋**在這裡存放在記憶體中。請把它們存放在產品保存個人設定的地方，並提供清除的方式。
+- **按鍵符號。** 標記中寫的是 ⌘，在非 Apple 平台上，腳本會改寫成 Ctrl。
+
+## 無障礙 \{#accessibility\}
+
+- 欄位是控制清單方塊的組合方塊。焦點從不離開欄位：方向鍵移動 `aria-selected`，`aria-activedescendant` 則向螢幕閱讀器指出該選項。為此每個選項都有 `id`；寫出時沒有 id 的選項，行為會為它補上一個。
+- 每個群組都是以其標題命名的 `role="group"`，因此螢幕閱讀器會在第一個專案之前說「Projects」，到第二個專案時則不再重複。
+- 結果數由對話框中的一行 `role="status"` 說出，時間是清單靜止後 400ms：「4 results.」或「No results for “invoce”. 2 suggestions.」。它不會每按一個鍵就說一次，而且會等文件送達，因此一次搜尋只有一句話。
+- `mark` 不會被播報。沒有任何資訊依賴它：整列會完整讀出。
+- 按 <kbd class="kbd">Esc</kbd> 會關閉指令面板，焦點回到開啟它的按鈕；這是對話框本身的行為。在搜尋欄位按 Esc 會清空內容的瀏覽器中（例如 Chromium），第一次按下會清空輸入的查詢，第二次才會關閉。
+- 輸入法組字期間，Enter 和方向鍵都交給輸入法處理：行為不會攔截它們，因此選擇候選字時不會開啟結果。
+- 寫著「Searching docs…」的停用行會被按鍵操作略過，也不會成為作用中的選項。
+- 指令面板能到達的每個地方，都必須不經過它也能到達：專案可以從專案頁面進入，操作可以從它的選單執行。指令面板是一條捷徑，而不是唯一的途徑。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['command', 'dialog', 'listbox', 'mark', 'kbd', 'navbar', 'button', 'avatar', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['sidebar', 'header', 'empty-state']} />
+
+<ComponentLinks kind="pages" slugs={['results', 'app-shell']} />

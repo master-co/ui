@@ -4,12 +4,13 @@ description: "予定を時間軸上に配置します。日や週は時刻を縦
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 スケジュールは、1 日の時刻を縦軸に並べ、各予定の所要時間を高さで表します。カレンダーの日表示、会議の会場別プログラム、クリニックの予約表などに使えます。予定は順序付きリストで、各項目にタイトルと時刻をテキストで記述します。スタイルシートが予定を時間軸上に配置し、1 時間ごとに極細線と時刻ラベルを表示します。重なる予定は横に並びます。スクリプトや寸法の計測は不要です。
 
-終日続く予定は、時間帯の上の帯に表示します。月表示では各日の予定をレーンに並べ、アジェンダでは日ごとに一覧表示します。[スケジュールビュー](#schedule-view)は、読み手が操作するスケジュールで、日、週、月、アジェンダで表示でき、`schedule` ビヘイビアで動作します。
+終日続く予定は、時間帯の上の帯に表示します。月表示では各日の予定をレーンに並べ、アジェンダでは日ごとに一覧表示します。[スケジュールビュー](#schedule-view)は、利用者が操作するスケジュールで、日、週、月、アジェンダで表示でき、`schedule` ビヘイビアで動作します。ビヘイビアは、期間の移動、空き時間を選んでの予定の作成、予定の別の時刻への移動を受け持ち、そのつど、予定を保持しているページに知らせます。
 
 <ComponentPreview name="default" height={400} title="スケジュール" bodyClass="p-lg" html={`<div class="card max-w(480) mx-auto">
   <div class="schedule schedule-now" style="--schedule-from: 9; --schedule-to: 15; --now: 12.45">
@@ -29,7 +30,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 時間軸の開始時刻`--schedule-from`と終了時刻`--schedule-to`は`schedule`に設定します。1 時間分の高さは`--schedule-hour`で、指定がなければ 48px です。各`schedule-event`には`--start`と`--end`を時間軸と同じ時刻の数値で指定します。たとえば 10 時 30 分は 10.5、午後 1 時 45 分は 13.75 です。予定はその時刻に合わせて配置され、上下の極細線から 1px ずつ離れるため、時刻が連続する予定の間にも線が残ります。
 
-`schedule-rail`には、`--schedule-from`から`--schedule-to`まで、終了時刻も含めて 1 時間ごとのラベルを入れます。各ラベルは、対応する極細線の高さに中央をそろえて配置されます。読者になじみのある時刻表記を使ってください。時刻欄の幅は 48px（`--schedule-rail`）です。
+`schedule-rail`には、`--schedule-from`から`--schedule-to`まで、終了時刻も含めて 1 時間ごとのラベルを入れます。各ラベルは、対応する極細線の高さに中央をそろえて配置されます。利用者になじみのある時刻表記を使ってください。時刻欄の幅は 48px（`--schedule-rail`）です。
 
 1 時間あたり 48px で 1 日全体を表示すると、高さは 1,100px を超えます。必要な時間帯に絞るか、スケジュールを[スクロール領域](/components/scroll-area)に入れてスクロールできるようにします。
 
@@ -84,7 +85,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
   </div>
 </div>`} />
 
-3〜5日分ならカード内でも読みやすく、1週間分にはページ幅が適しています。狭いカラムでも各日の表示幅は均等に保たれ、収まりきらないタイトルの末尾は省略記号で表示されます。
+3〜5 日分ならカード内でも読みやすく、1 週間分にはページ幅が適しています。狭いカラムでも各日の表示幅は均等に保たれ、収まりきらないタイトルの末尾は省略記号で表示されます。
 
 ## 詳細を開く予定 \{#events-that-open-something\}
 
@@ -144,15 +145,17 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 36rem より狭い領域ではレーンを使わず、各日の数字の下に予定ごとのドットを最大 3 つ表示します。数字を押すとその日が開きます。7 つの狭い列にテキストを詰め込むことはしません。
 
-`schedule-agenda` は、同じ予定を日ごとに一覧表示します。各行の先頭に日付を置き、その横の `schedule-list` に予定を並べます。狭い領域では予定を日付の下に並べます。スマートフォンや印刷物、図を見るより文章で読みたい読者に適しています。
+`schedule-agenda` は、同じ予定を日ごとに一覧表示します。各行の先頭に日付を置き、その横の `schedule-list` に予定を並べます。狭い領域では予定を日付の下に並べます。スマートフォンや印刷物、図を見るより文章で読みたい利用者に適しています。
 
 月表示とアジェンダは予定データから書き出すため、下のビューのように、ビヘイビアかフレームワークのコンポーネントで生成します。
 
 ## 操作できるスケジュール \{#schedule-view\}
 
-`schedule-view` は、[`schedule` ビヘイビア](/guide/behaviors)が書き出す本体の上に、コントロールを並べたヘッダーを置きます。ヘッダーには、今日、前へ、次へ、期間の名前、日・週・月・アジェンダの切り替えがあります。前へと次へはビューの期間単位で移動し、日付の数字を押すとその日が開き、期間の名前は変わったときに読み上げられます。狭い領域では、期間の名前が独立した 1 行に表示されます。
+`schedule-view` は、[`schedule` ビヘイビア](/guide/behaviors)が書き出す本体の上に、コントロールを並べたヘッダーを置きます。ヘッダーには、今日、前へ、次へ、期間の名前、日・週・月・アジェンダの切り替えがあります。前へと次へはビューの期間単位で移動し、日付の数字を押すとその日が開き、期間の名前は変わったときに読み上げられます。
 
-<ComponentPreview name="view" height={952} narrowHeight={600} title="操作できるスケジュール" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="team" aria-labelledby="team-title">
+ヘッダーのレイアウトは、表示中の期間ではなく、常にヘッダーの幅で決まります。期間の名前には `--schedule-view-title-width` の幅（16rem）が確保されます。これは英語で最も長い週と日の名前、「Dec 28, 2026 – Jan 3, 2027」と「Wednesday, September 16, 2026」が収まる幅なので、週を進めてもコントロールの位置は変わりません。移動ボタン、この幅、切り替えが 1 行に収まらない場合は、切り替えと、ページが名前の後に追加した要素が、その下の行に移ります。34rem 未満では名前が 1 行目を占め、26rem 未満では切り替えが 1 行全体を占めます。名前が長くなる言語のページでは、`schedule-view` により広い幅を設定します。確保した幅より長い名前は、ヘッダーからはみ出さず、均等な 2 行に折り返されます。
+
+<ComponentPreview name="view" height={988} narrowHeight={690} title="操作できるスケジュール" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="team" aria-labelledby="team-title">
   <div class="schedule-view-header">
     <button type="button" class="btn btn-sm schedule-view-today">Today</button>
     <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
@@ -191,7 +194,281 @@ addEventListener('DOMContentLoaded', function () {
 
 各予定には、`id`、`title`、`start`、`end` を指定します。同じ予定には常に同じ ID を使います。終日の予定には `allDay: true` を指定し、開始と終了を日付 `YYYY-MM-DD` で表します。それ以外の予定はローカル時刻 `YYYY-MM-DDTHH:mm` で表します。`end` はその時点を含みません。13 日だけの終日の予定では終了日に 14 日を指定します。午前 0 時に終わる予定は、その直前の日までの予定として扱います。`category` はパレットの名前で、たとえば `blue` は `category-blue` を表します。`href` を指定すると予定はリンクになります。指定しない場合は、予定の id を `value` に持つボタンになり、ページはその操作を受け取れます。
 
-時刻は、スケジュールを表示するタイムゾーンにすでに変換されている必要があります。繰り返しの予定は、開催回ごとに個別の予定として渡します。タイムゾーンと繰り返しはアプリケーション側で解決します。日数はカレンダーに従って正午を基準に数えるため、夏時間の切り替えで終日の予定が前日にずれることはありません。ビューは予定を編集、移動、保存しません。予定を表示し、どの予定が押されたかを伝えるだけです。
+時刻は、スケジュールを表示するタイムゾーンにすでに変換されている必要があります。繰り返しの予定は、開催回ごとに個別の予定として渡します。タイムゾーンと繰り返しはアプリケーション側で解決します。日数はカレンダーに従って正午を基準に数えるため、夏時間の切り替えで終日の予定が前日にずれることはありません。ビューは何も保存しません。予定を表示し、利用者がそれに対して何をしたかを伝えます。どの予定が押されたか、どの空き時間が求められたか、予定がどこへ移されたかです。
+
+### 日付が並ぶ月表示 \{#month-of-days\}
+
+ビヘイビアが書き出す月表示は、月の名前をアクセシブルな名前に持つ日付のグリッド（`role="grid"`）です。タブ移動の対象になるのは 1 日分の数字だけで、そこから矢印キーで選択中の日を移動します。左右で 1 日、上下で 1 週間、Home キーと End キーで週の端、PageUp キーと PageDown キーで 1 か月、Shift キーと組み合わせると 1 年移動します。月の前後どちらの端を越えても、その側にある隣の月に切り替わります。曜日は、`weekStart` で指定しない限りロケールの週の始まり（`en-US` なら日曜日、`en-GB` なら月曜日）から並び、前後の月の日付は控えめな色で表示されます。
+
+数時間の予定は、ドット、時刻、タイトルを並べた 1 行で表示します。終日続く予定は、該当する日にまたがるバーで表示します。バーは週をまたぐごとに区切られ、次の週へ続く側の端は角丸になりません。1 日に表示する予定は `lanes` 件（指定しなければ 3 件）で、「+2 more」のような「さらに表示」ボタンを押すと、その日の残りの予定が[ポップオーバー](/components/popover)に表示されます。各日のセルはその日に始まる予定を所有するため、スクリーンリーダーは予定をその日と一緒に読み上げ、Tab キーでは日付の数字からその日の予定へ移動します。
+
+### 週の時間帯 \{#hours\}
+
+1 時間 48px で表示した 1 日は、たいていの領域より高くなります。ビューに高さを指定し、本体に `schedule-view-scroll` クラスを指定すると、時間帯はその中でスクロールし、見出しと終日の帯は上端に、時刻欄は先頭側に留まります。時間帯は、勤務開始の 1 時間前が上端に来る位置から表示されます。`scroll-initial-target` に対応したブラウザーではスクリプトの実行前から、どのブラウザーでもビヘイビアによってこの位置になります。ビヘイビアは、ビューを切り替えたときに月表示やアジェンダを先頭に戻し、ほかの予定によって時間帯の開始が早まったり遅くなったりしたときも、上端にある時刻をそのまま保ちます。独自のスクロールコンテナーの中に置く `schedule` では、`schedule-sticky` を指定すると同じように動作します。
+
+`work` で勤務時間を指定すると、勤務時間外の時間帯と、ロケールで週末にあたる曜日に色が付きます。`today` が表示されている場合は、その日に現在時刻の線が引かれ、時間の経過に合わせて位置が更新されます。`timeZone` を指定すると、時刻のタイムゾーンが「GMT+8」のように時刻欄の上に表示され、スクリーンリーダー向けにはタイムゾーンの名前が言葉で示されます。「GMT+5:30」や、言語によっては GMT にあたる長い語のように、時刻欄に収まらないオフセットは、符号と数字だけの「+5:30」として表示されます。
+
+<ComponentPreview name="hours" height={568} title="週の時間帯" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view h(520)" id="week" aria-labelledby="week-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="week-title" aria-live="polite">Nov 9 – 15, 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="week" checked>Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body schedule-view-scroll"></div>
+  <p class="schedule-status" role="status"></p>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('week'), {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'week' },
+    from: 0, to: 24, work: [9, 18], timeZone: 'Asia/Taipei',
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'sync', title: 'Sync with sales', start: '2026-11-09T13:00', end: '2026-11-09T13:30' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'deploy', title: 'Deploy window', start: '2026-11-12T22:00', end: '2026-11-13T02:00', category: 'red' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' },
+      { id: 'retro', title: 'Retro', start: '2026-11-13T17:00', end: '2026-11-13T17:45' }
+    ]
+  })
+})
+</script>`} caption="時間帯をスクロールしてみてください。曜日と時刻欄は動きません。色の付いた部分は勤務時間外です。" />
+
+時間が重なる予定は、その日の幅を分け合います。ビヘイビアが横に並ぶ予定の数を数え、それぞれの `--lane` と `--lanes` を書き込みます。`shortest`（指定しなければ 30 分）より短い予定はその長さで描かれるため、15 分の朝会でもタイトル 1 行分の高さが確保されます。時刻の表記は実際の終了時刻のままです。高さが 2 行に満たない予定は、タイトルと時刻が両方収まる場合は時刻をタイトルの横に表示し、収まらない場合はタイトルだけを表示します。数字の途中で切れた行が表示されることはありません。横に並ぶと予定の幅は狭くなります。幅が 5rem 未満の予定は時刻を表示せず、高さに収まる行数でタイトルを文章として表示します。語は折り返され、1 行より長い語は先頭を残して省略記号で終わるため、次の語は新しい行から始まります。時刻は予定のアクセシブルな名前に残ります。
+
+### 編集 \{#editing\}
+
+`editable` を指定すると、空き時間に新しい予定を作成でき、時間帯の予定を動かせるようになります。マウスやペンで空き時間をドラッグするか押すと、ビヘイビアはその時間の範囲を添えて `create` を発行します。予定は本体をドラッグすると日をまたいでも移動でき、下端をドラッグすると終了時刻を変えられます。このとき `move` または `resize` が発行されます。指を動かすと時間帯がスクロールし、タップすると予定が作成されます。求められた時間の範囲は、ダイアログでその予定の名前を入力している間、`events` を設定するかフォーカスがスケジュールに戻るまで表示されたままなので、利用者は名前を付けている時間を確認できます。キー操作では、各日にスロット（空き時間の範囲を表すスライダー）があり、予定は Alt キーと矢印キーで動かします。詳しくは[キーボード操作](#keyboard)の表を参照してください。
+
+<ComponentPreview name="editable" height={614} mediumHeight={628} narrowHeight={668} title="利用者が編集するスケジュール" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="desk" aria-labelledby="desk-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="desk-title" aria-live="polite">Nov 9 – 15, 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="week" checked>Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+  <p class="m(0) mt-sm text-sm fg-text-muted"><output id="desk-heard">Drag on empty time, or carry an event.</output></p>
+  <p class="schedule-status" role="status"></p>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var root = document.getElementById('desk')
+  var heard = document.getElementById('desk-heard')
+  var made = 0
+  var desk = MasterUI.schedule(root, {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'week' },
+    from: 9, to: 17, work: [9, 17], editable: true, step: 15,
+    events: [
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'review', title: 'Design review', start: '2026-11-12T10:00', end: '2026-11-12T11:30', category: 'violet' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' }
+    ]
+  })
+  var clock = function (text) { return text.slice(11) || 'all day' }
+  // The page keeps the events: a new one is added to them and given back.
+  root.addEventListener('create', function (event) {
+    var detail = event.detail
+    desk.events = desk.events.concat({ id: 'new' + (++made), title: 'New event', start: detail.start, end: detail.end, allDay: detail.allDay, category: 'teal' })
+    heard.textContent = 'create: ' + detail.start.slice(0, 10) + ', ' + clock(detail.start) + ' to ' + clock(detail.end)
+  })
+  // A move the page will not take is cancelled: nothing may start before nine here.
+  root.addEventListener('move', function (event) {
+    var detail = event.detail
+    if (detail.start.slice(11) < '09:00') { event.preventDefault(); heard.textContent = 'move refused: ' + detail.event.title + ' cannot start before 09:00'; return }
+    heard.textContent = 'move: ' + detail.event.title + ' to ' + detail.start.slice(0, 10) + ', ' + clock(detail.start)
+  })
+  root.addEventListener('resize', function (event) {
+    heard.textContent = 'resize: ' + event.detail.event.title + ' now ends at ' + clock(event.detail.end)
+  })
+  root.addEventListener('select', function (event) {
+    heard.textContent = 'select: ' + event.detail.event.title
+  })
+})
+</script>`} caption="空き時間をドラッグして予定を追加したり、予定を別の日に移したり、下端を引っ張ったりしてみてください。9 時より前への移動は拒否されます。" />
+
+| イベント | キャンセル可能 | `detail` |
+| --- | --- | --- |
+| `select` | いいえ | `id`、`event`、`element`。`href` のない予定が押されたとき |
+| `create` | いいえ | `start`、`end`、`allDay`。時間帯で、または月表示の日を押して、空き時間の範囲が求められたとき |
+| `move` | はい | `id`、`event`、移動後の時刻を表す `start` と `end`、現在の時刻を表す `previous` |
+| `resize` | はい | `move` と同じ。新しい終了時刻について |
+
+`move` と `resize` は、[ツリー](/components/tree)の `move` と同じ仕組みです。リスナーが `preventDefault()` を呼ばない限り、ビヘイビアは新しい時刻を自身が持つ予定のコピーに取り込んで描画します。予定を自分で管理するページはイベントをキャンセルし、返された関数の `events` を設定します。変更を拒否するページはイベントをキャンセルして何も設定せず、予定は元の位置に残ります。予定が別の時刻で戻ってくると、その予定に再びフォーカスが移り、ビュー内の `role="status"` である `schedule-status` 領域が、予定の新しい位置を読み上げます。Escape キーを押すと、ポインターで運んでいる予定が元の位置に戻ります。
+
+### 狭い領域 \{#narrow\}
+
+ビューは画面ではなく、与えられた領域に応じて表示を変えます。幅 36rem 未満の月表示では、各日に予定ごとのドットを最大 3 つ表示し、日を押すとその日が選択され、その日の予定が週の下に一覧表示されます。幅 36rem 未満の週表示では、1 日ずつ表示します。見出しは 7 つの数字の行になり、数字を押すとその日の時間帯が表示されます。終日の帯もその日の分を表示します。帯の各予定は帯の幅いっぱいに広がる `schedule-event-day` で、複数日にわたる予定は、「Offsite in Lisbon · day 4 of 4」のように、何日目にあたるかを `messages.dayOf` の文言で示します。終日の予定がない日には帯がありません。
+
+<ComponentPreview name="narrow-month" height={634} mediumHeight={706} narrowHeight={706} title="狭い月表示" background="plain" bodyClass="content-start p-lg" behaviors html={`<div class="max-w(360) mx-auto">
+<section class="schedule-view" id="pocket" aria-labelledby="pocket-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="pocket-title" aria-live="polite">November 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="week">Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="month" checked>Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('pocket'), {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'month' },
+    from: 9, to: 15,
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' }
+    ]
+  })
+})
+</script>`} caption="日を押すと、その日の予定が週の下に一覧表示されます。" />
+
+<ComponentPreview name="narrow-week" height={590} mediumHeight={612} narrowHeight={612} title="狭い週表示" background="plain" bodyClass="content-start p-lg" behaviors html={`<div class="max-w(360) mx-auto">
+<section class="schedule-view" id="hand" aria-labelledby="hand-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="hand-title" aria-live="polite">Nov 9 – 15, 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="week" checked>Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('hand'), {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'week' },
+    from: 9, to: 15,
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' }
+    ]
+  })
+})
+</script>`} caption="数字を押すと、その日が表示されます。" />
+
+スマートフォンで最初に表示する形式には、アジェンダが適しています。予定のある日を順に並べ、各予定の時刻とタイトルを示します。午前 0 時をまたぐ予定は、開始日には「From 10:00 PM」、終了日には「Until 1:00 AM」と表示されます。
+
+<ComponentPreview name="agenda" height={682} mediumHeight={1115} narrowHeight={1155} title="アジェンダ" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="list" aria-labelledby="list-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="list-title" aria-live="polite">November 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="week">Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="agenda" checked>Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('list'), {
+    today: '2026-11-13', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'agenda' },
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'sync', title: 'Sync with sales', start: '2026-11-09T13:00', end: '2026-11-09T13:30' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'deploy', title: 'Deploy window', start: '2026-11-12T22:00', end: '2026-11-13T02:00', category: 'red' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' },
+      { id: 'retro', title: 'Retro', start: '2026-11-13T17:00', end: '2026-11-13T17:45' }
+    ]
+  })
+})
+</script>`} caption="1 か月を日ごとの一覧で表示します。" />
+
+### 読み込み中と空の状態 \{#loading-and-empty\}
+
+期間の予定を読み込んでいる間は、本体に `aria-busy="true"` を指定し、支援技術から隠した[スケルトン](/components/skeleton)の行で場所を確保します。期間の名前はすでにタイトルに表示されています。予定のない期間は、[空の状態](/components/empty)でそのことを伝えます。その文は `messages.empty` で指定します。
+
+<ComponentPreview name="loading" height={342} mediumHeight={446} narrowHeight={446} title="読み込み中" background="plain" bodyClass="content-start p-lg" html={`<section class="schedule-view" aria-labelledby="slow-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="slow-title" aria-live="polite">December 2026</h2>
+  </div>
+  <div class="schedule-view-body" aria-busy="true" aria-label="Loading December 2026" role="group">
+    <ol class="schedule-agenda" aria-hidden="true">
+      <li class="schedule-agenda-day"><span class="skeleton skeleton-text max-w(96)" aria-hidden="true"></span><div class="grid gap(10) py(4)"><span class="skeleton skeleton-text max-w(220)" aria-hidden="true"></span><span class="skeleton skeleton-text max-w(164)" aria-hidden="true"></span></div></li>
+      <li class="schedule-agenda-day"><span class="skeleton skeleton-text max-w(88)" aria-hidden="true"></span><div class="grid gap(10) py(4)"><span class="skeleton skeleton-text max-w(188)" aria-hidden="true"></span></div></li>
+      <li class="schedule-agenda-day"><span class="skeleton skeleton-text max-w(104)" aria-hidden="true"></span><div class="grid gap(10) py(4)"><span class="skeleton skeleton-text max-w(240)" aria-hidden="true"></span><span class="skeleton skeleton-text max-w(148)" aria-hidden="true"></span><span class="skeleton skeleton-text max-w(196)" aria-hidden="true"></span></div></li>
+    </ol>
+  </div>
+</section>`} caption="予定を読み込む間、これから表示される行の場所を確保します。" />
+
+<ComponentPreview name="empty" height={237} mediumHeight={229} narrowHeight={269} title="予定なし" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="quiet" aria-labelledby="quiet-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="quiet-title" aria-live="polite">December 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="week">Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="agenda" checked>Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('quiet'), {
+    today: '2026-11-13', locale: 'en-US', value: { date: '2026-12-13', view: 'agenda' },
+    events: [], messages: { empty: 'Nothing scheduled' }
+  })
+})
+</script>`} caption="予定のない月のアジェンダです。" />
 
 ### ビヘイビア \{#behavior\}
 
@@ -206,39 +483,84 @@ team.value // { date: '2026-11-13', view: 'month' }
 | --- | --- | --- |
 | `events` | `[]` | 上記の形式の予定 |
 | `value` | 今日を含む月 | 最初に表示する日付とビュー。`{ date, view }` の形で、ビューは `day`、`week`、`month`、`agenda` のいずれか |
-| `today` | ブラウザーの日付 | 今日の日付（`YYYY-MM-DD`）。サーバーでスケジュールを描画する場合に指定し、サーバーとブラウザーで結果を一致させます |
+| `today` | ブラウザーの日付 | 今日の日付（`YYYY-MM-DD`）。現在時刻の線を引くには時刻を含めて `YYYY-MM-DDTHH:mm` で指定します。サーバーでスケジュールを描画する場合に指定し、サーバーとブラウザーで結果を一致させます |
 | `locale` | ページの `lang` | 曜日と月の名前に使う BCP 47 タグ |
-| `weekStart` | ロケールの既定 | 週の最初の曜日。0（日曜日）から 6（土曜日） |
+| `weekStart` | ロケールの既定 | 週の最初の曜日。0（日曜日）から 6（土曜日）。ロケールの既定は `Intl.Locale` の週情報から取得し、ブラウザーにその情報がない場合は月曜日です |
 | `lanes` | `3` | 月表示の 1 日に表示する予定の数。残りは「さらに表示」ボタンにまとめます |
 | `from`, `to` | `8`, `18` | 日表示と週表示で最低限表示する時間帯。それより早い予定や遅い予定があれば範囲が広がります |
-| `messages` | 英語 | 帯の名前、「さらに表示」ボタンの表示文言とアクセシブルな名前、アジェンダが空のときの文 |
+| `work` | なし | 勤務時間。`[from, to]` の形で指定します。勤務時間外の時間帯と、ロケールで週末にあたる曜日に色が付きます |
+| `timeZone` | なし | 時刻のタイムゾーンを表す IANA 名（`Asia/Taipei` など）。時刻欄の上に表示され、今日と現在時刻はこのタイムゾーンで判定されます。時刻の変換は行いません |
+| `shortest` | `30` | 時間帯で予定を描く最小の長さ（分）。それより短い予定はこの長さで描かれ、タイトルを表示して時刻は表示せず、アクセシブルな名前には実際の時刻が残ります。1 時間 48px では 1 行のテキストに 24 分必要なため、実際の長さの 15 分で描いた予定は高さ 9px で、文字が入りません。`shortest: 15` にするとそのように描かれます |
+| `editable` | `false` | 空き時間に新しい予定を作成でき、時間帯の予定を動かせるようにします |
+| `step` | `30` | スロット、移動、新しい終了時刻がそろう間隔（分） |
+| `messages` | 英語 | 帯の名前、「さらに表示」ボタンの表示文言とアクセシブルな名前、空のときの文、スロットの名前、移動についてステータス領域が読み上げる内容、`from` と `until`（午前 0 時をまたぐ予定について一覧の時刻を書く関数）、`dayOf`（狭い週表示の帯に複数日の予定を、タイトル、何日目か、日数から書く関数） |
 | `draw` | なし | タイトルと本体の書き出しを引き受けます。自分で書き出すレンダラー向けです |
 
-読み手の操作では、ルートから `input` と `change` が発行されます。ビヘイビアが返す関数には読み書きできる `value` があり、値を設定してもイベントは発行されません。`scheduleLayout(value, options)` は、ビューが表示する内容をデータとして返します。各予定のレーンを含む週、各予定の位置を含む時間帯、帯、アジェンダの日付です。そのため、サーバー、フレームワーク、ビヘイビアのいずれでも、同じ予定が同じように配置されます。
+利用者の操作では、ルートから `input` と `change` が発行されます。ビヘイビアが返す関数には、読み書きできる `value` と、表示中の予定を読み書きできる `events` があります。どちらを設定してもイベントは発行されません。`scheduleLayout(value, options)` は、ビューが表示する内容をデータとして返します。各予定のレーンを含む週、各予定の位置を含む時間帯、帯、アジェンダの日付です。そのため、サーバー、フレームワーク、ビヘイビアのいずれでも、同じ予定が同じように配置されます。
+
+### タイムゾーンと夏時間 \{#time-zones\}
+
+時刻はタイムゾーンを含まない、時計の表示どおりの時刻です。`2026-11-13T09:00` は、スケジュールがどこで読まれても午前 9 時です。各予定は、渡す前にスケジュールを表示するタイムゾーンに変換し、そのタイムゾーンを `timeZone` で示します。`create`、`move`、`resize` が伝える内容を保存するときは、元のタイムゾーンに変換し直します。ビヘイビアは `Date` と `Intl` だけを使い、日付を求めるために時間を足すことはありません。
+
+時間帯の各日には、時計が切り替わる日も含めて 24 時間があります。時計が進む日には存在しない 1 時間もそのまま描かれ、時計が戻る日には 2 回ある 1 時間が 1 回だけ描かれます。どちらの時間の予定も時計の時刻で配置され、2 回のうちどちらを指すかはアプリケーション側で示します。予定を移動しても、時計の上での長さは変わりません。
 
 ### キーボード操作 \{#keyboard\}
 
-ビューは独自のキー操作を追加しません。コントロールはボタン、ラジオボタン、リンクなので、それぞれが本来持つキー操作をそのまま使え、Tab キーで移動する順序は日付の順に従います。
+ヘッダーのコントロールはボタンとラジオボタンなので、それぞれが本来持つキー操作をそのまま使えます。月表示は矢印キーで移動するグリッドです。編集可能なスケジュールでは、各日の時間帯にスロットが加わり、予定の上で Alt キーと矢印キーが使えます。Tab キーでは、これまでどおりすべての要素を日付の順に移動します。
 
 <ContractTable name="schedule" show="keyboard" />
 
+## スクリプトなしの表示 \{#without-a-script\}
+
+ビヘイビアがなくても残るのはリストです。日付を順に並べ、各日に予定を置き、各予定はタイトルと `<time>` を持つリンクにします。これを `schedule-agenda` として、または `schedule` の時間帯として最初の HTML で送れば、利用者はスクリプトが実行される前からスケジュール全体を読めます。月表示、重なる予定のレーン、期間の移動、ポインターによる操作には、ビヘイビアが必要です。ビヘイビアがなくても、失われるのは描画と編集だけです。
+
+<ComponentPreview name="without-script" height={282} mediumHeight={363} narrowHeight={363} title="スクリプトなしのスケジュール" background="plain" bodyClass="p-lg" html={`<div class="max-w(560) mx-auto">
+  <ol class="schedule-agenda" aria-label="This week">
+    <li class="schedule-agenda-day">
+      <h3 class="schedule-agenda-date"><time datetime="2026-11-11">Wed, Nov 11</time></h3>
+      <ol class="schedule-list">
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-blue" href="#planning"><span class="schedule-title">Planning</span><span class="schedule-time"><time datetime="2026-11-11T09:30">9:30 AM</time></span></a></li>
+      </ol>
+    </li>
+    <li class="schedule-agenda-day">
+      <h3 class="schedule-agenda-date"><time datetime="2026-11-12">Thu, Nov 12</time></h3>
+      <ol class="schedule-list">
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-violet" href="#review"><span class="schedule-title">Design review</span><span class="schedule-time"><time datetime="2026-11-12T10:00">10:00 AM</time></span></a></li>
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-red" href="#deploy"><span class="schedule-title">Deploy window</span><span class="schedule-time"><time datetime="2026-11-12T22:00">10:00 PM</time></span></a></li>
+      </ol>
+    </li>
+    <li class="schedule-agenda-day" aria-current="date">
+      <h3 class="schedule-agenda-date"><time datetime="2026-11-13">Fri, Nov 13</time></h3>
+      <ol class="schedule-list">
+        <li><a class="schedule-event schedule-event-lane schedule-event-category category-orange" href="#launch"><span class="schedule-title">Launch day</span></a></li>
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain" href="#standup"><span class="schedule-title">Standup</span><span class="schedule-time"><time datetime="2026-11-13T09:00">9:00 AM</time></span></a></li>
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-green" href="#lunch"><span class="schedule-title">Team lunch</span><span class="schedule-time"><time datetime="2026-11-13T12:00">12:00 PM</time></span></a></li>
+      </ol>
+    </li>
+  </ol>
+</div>`} caption="日付、予定、時刻をマークアップだけで表します。" />
+
 ## スケジュール、ガントチャート、カレンダー \{#schedule-gantt-or-calendar\}
 
-スケジュールは、時間軸上に配置した予定のためのものです。1 日の時間の流れを上から下へ読む場合も、1 か月の日付を見る場合も使えます。計画の各項目を1行ずつ割り当て、共通の時間軸に期間を示すには[ガントチャート](/components/gantt)を使います。月表示から日付や日付の範囲を選ぶには[カレンダー](/components/calendar)、出来事を発生順に並べるには[タイムライン](/components/timeline)を使います。
+スケジュールは、時間軸上に配置した予定のためのものです。1 日の時間の流れを上から下へ読む場合も、1 か月の日付を見る場合も使えます。計画の各項目を 1 行ずつ割り当て、共通の時間軸に期間を示すには[ガントチャート](/components/gantt)を使います。月表示から日付や期間を選ぶには[カレンダー](/components/calendar)、出来事を発生順に並べるには[タイムライン](/components/timeline)を使います。
 
 ## アクセシビリティ \{#accessibility\}
 
-- 予定を時刻順に`<ol>`に並べ、アクセシブルな名前を付けます。1日分なら`aria-label`を使い、複数日なら各日の`schedule-day`に`aria-labelledby`を指定して、その日の見出しを参照します。
-- 各予定にはタイトルと時刻をテキストで記載し、時刻には`<time datetime>`を使います。これにより、図がなくても「デザインレビュー、10:00から11:30まで」と読み上げられます。時刻欄は同じ時間軸を視覚化したものなので、`aria-hidden="true"`で支援技術から隠します。
+- 予定を時刻順に`<ol>`に並べ、アクセシブルな名前を付けます。1 日分なら`aria-label`を使い、複数日なら各日の`schedule-day`に`aria-labelledby`を指定して、その日の見出しを参照します。
+- 各予定にはタイトルと時刻をテキストで記載し、時刻には`<time datetime>`を使います。これにより、図がなくても「デザインレビュー、10:00 から 11:30 まで」と読み上げられます。時刻欄は同じ時間軸を視覚化したものなので、`aria-hidden="true"`で支援技術から隠します。
 - 現在の予定と今日の列には`aria-current`を指定し、スクリーンリーダーがその状態を読み上げられるようにします。現在時刻の線はスタイルシートで描画されるため、時刻を伝える必要がある箇所にはテキストでも記載します。
 - 強制カラーモードでは、各予定に輪郭が付き、現在の予定はハイライト色で塗りつぶされます。細い罫線と現在時刻の線にはシステムカラーが使われます。
-- 月表示は日付グリッドではありません。日付は、その日を開く数字で、各予定はリンクまたはボタンで、その予定のタイトルと日時をアクセシブルな名前に含めます。「さらに表示」ボタンには、何日の何件の予定を一覧にするかを含めます。カテゴリーの色だけで予定を区別させることはしません。
+- ビヘイビアが書き出す月表示はグリッドです。タブ移動の対象になるのは 1 日分の数字だけで、選択中の日には`aria-selected="true"`が指定され、各日の名前は完全な日付とその日の予定の件数です。予定はその日のセルの横に置かれるリンクまたはボタンで、セルがそれらを所有します。各予定には、タイトルと日時を名前として付けます。「さらに表示」ボタンには、何日の何件の予定を一覧にするかを含めます。カテゴリーの色だけで予定を区別させることはなく、どの予定もタイトルを示します。
+- スロットは`role="slider"`で、「New event」とその日付を名前に持ち、値は表す時間の範囲として「2:00 PM – 3:00 PM」のように読み上げられます。フォーカスがあるときか、ポインターで示されているときにだけ描かれ、場所を取りません。
+- ポインターでできることは、すべてキーでもできます。スロットで Enter キーを押すと新しい予定が求められ、Alt キーと矢印キーで予定またはその終了時刻を動かせます。予定自体にフォーカスが戻った後、ステータス領域が予定の新しい位置を読み上げます。
+- タッチスクリーンでは、狭い月表示や週表示の日付の数字は高さ 44px の操作領域を保ちます。アジェンダの各行、狭い月表示で選択した日の各行、「さらに表示」の一覧の各行も同様です。予定の下端のつまみはマウス用です。指で操作する場合は、予定を開いてフォームで時刻を変更します。
 - ビューのコントロールで表示期間を移動しても、操作したコントロールにフォーカスが残ります。日付の数字は月表示とともに消えるため、開いた日の名前にフォーカスを移します。
-- 読者が別のタイムゾーンにいる可能性があるときは、「時刻は台北時間（GMT+8）」のように、時刻がどのタイムゾーンのものかをタイトルの近くに示します。時間軸と予定が示すのは時計の時刻だけです。
+- `schedule-view-title`には`aria-live="polite"`を指定します。利用者が移動するたびにビヘイビアが期間の名前を書き込むため、新しい期間が読み上げられます。
+- 利用者が別のタイムゾーンにいる可能性があるときは、時刻がどのタイムゾーンのものかを示します。`timeZone`を指定すると時刻欄の上に表示されます。時刻欄と予定が示すのは時計の時刻だけです。
 
 ## React、Svelte、Vue \{#frameworks\}
 
-`schedule` コンポーネントは、`scheduleLayout()` から期間を書き出すため、サーバーが最初に送る HTML にスケジュールが含まれます。また、ヘッダーと日付の数字に応答するビヘイビアを適用します。値は `{ date, view }` で、`href` のない予定が押されると `onEventClick`（Vue では `eventClick`）で受け取れます。サーバーで描画する場合は `today` と `locale` を指定します。`npx master-ui add schedule` でプロジェクトにコピーできます。構成と使い方は [React、Svelte、Vue](/guide/frameworks) を参照してください。
+`schedule` コンポーネントは、`scheduleLayout()` から期間を書き出すため、サーバーが最初に送る HTML にスケジュールが含まれます。また、ヘッダーと日付の数字に応答するビヘイビアを適用します。値は `{ date, view }` で、`href` のない予定が押されると `onEventClick`（Vue では `eventClick`）で受け取れます。`editable` を指定すると、空き時間の範囲が求められたことを `onCreate` で、予定の時刻の変更を `onEventMove` と `onEventResize` で受け取れます（Vue では `create`、`eventMove`、`eventResize`）。予定はコンポーネントの `events` なので、新しい時刻を反映した予定を渡し直せば変更が受け入れられ、渡し直さなければ変更は反映されません。`work`、`timeZone`、`shortest`、`step` はビヘイビアのオプションで、`scroll` を指定すると、見出しを固定したまま本体をスクロールできます。サーバーで描画する場合は `today` と `locale` を指定します。`npx master-ui add schedule` でプロジェクトにコピーできます。構成と使い方は [React、Svelte、Vue](/guide/frameworks) を参照してください。
 
 <FrameworkSource name="schedule" />
 
@@ -249,6 +571,14 @@ team.value // { date: '2026-11-13', view: 'month' }
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="schedule" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['gantt', 'calendar', 'timeline']} />
+
+<ComponentLinks kind="blocks" slugs={['schedule-view']} />
+
+<ComponentLinks kind="pages" slugs={['calendar']} />
 
 ## ソース \{#source\}
 

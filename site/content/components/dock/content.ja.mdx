@@ -4,6 +4,7 @@ description: "すりガラスのトレイに並ぶランチャーの列。ポイ
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 ドックは、すりガラス調のトレイにランチャーを並べたものです。各ランチャーは画像やアイコンが入った正方形のタイルで、リンクまたはボタンとして機能します。ポインターの下では、タイルの列がレンズのように膨らみます。ポインターを置いたタイルは50%、その両隣は25%強、さらにその外側は10%拡大し、列はポインターに向かってなだらかな弧を描きます。タイルの上にはラベルが現れ、現在の項目はタイルの下のドットで示します。すべてCSSで実装しており、`:hover`、隣接兄弟結合子、`:has()`で周囲のタイルを特定するため、スクリプトでポインターの位置を計測する必要はありません。
@@ -22,7 +23,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 タイルの一辺は通常40pxです。ポインターの下では60px、その両隣は51px、さらにその外側は44pxになります。最大サイズは`--dock-magnify`で指定し、ほかのサイズはその値に連動します。タイル自体の寸法が変わるため、タイルは互いに重ならず、ポインターの周囲で列が広がり、トレイもそれに合わせて広がります。タイルはトレイの下部を起点に上端を越えて広がり、テーマのイージングに従ってなめらかに動きます。各タイルのポインター判定範囲は隣との隙間の半分まで広がるため、タイル間を移動しても拡大が途切れません。
 
-タイルの拡大はホバー可能なポインターで有効です。タッチ画面では40pxのタイルがそのまま並び、各タイルは隙間とトレイの下端を含めて46×48pxの操作領域になります。動きを減らす設定でもタイルのサイズは変わらず、ラベルは表示されます。タイルを並べる幅が足りない場合は、すべてのタイルが正方形のまま縮みます。
+タイルの拡大はホバー可能なポインターで有効です。タッチスクリーンでは40pxのタイルがそのまま並び、各タイルは隙間とトレイの下端を含めて46×48pxの操作領域になります。動きを抑える設定でもタイルのサイズは変わらず、ラベルは表示されます。タイルを並べる幅が足りない場合は、すべてのタイルが正方形のまま縮みます。
 
 ## タイル \{#tiles\}
 
@@ -47,9 +48,30 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 `dock-divider`はグループを短い細線で区切ります。タイルの拡大は区切り線をまたいで連続します。
 
+## 無効 \{#disabled\}
+
+まだインポート中のスペースのように、今は開けないランチャーは、位置を保ったまま平らになります。表示面はくぼみになってアイコンは無効状態のインク色になり、画像は半分の濃さに薄れます。ボタンには`disabled`を指定します。リンクは無効にできないため、`aria-disabled="true"`を指定して`href`を削除します。どちらも押しても沈みません。
+
+<ComponentPreview name="disabled" height={152} title="無効" bodyClass="flex items-end justify-center p-lg" html={`<nav class="dock" aria-label="Spaces">
+  <a class="dock-item" href="#harbor" aria-current="page"><img class="dock-image" src="/demo/harbor.svg" alt=""><span class="dock-label">Harbor</span></a>
+  <a class="dock-item" href="#dunes"><img class="dock-image" src="/demo/dunes.svg" alt=""><span class="dock-label">Dunes</span></a>
+  <a class="dock-item" aria-disabled="true"><img class="dock-image" src="/demo/pines.svg" alt=""><span class="dock-label">Pines, importing</span></a>
+  <span class="dock-divider" role="separator" aria-orientation="vertical"></span>
+  <button type="button" class="dock-item"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg><span class="dock-label">Search</span></button>
+  <button type="button" class="dock-item" disabled><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.9167" width="15" height="4.1667" rx="1"/><path d="M4.1667 7.0833L4.1667 15.8333A1.25 1.25 0 0 0 5.4167 17.0833L14.5833 17.0833A1.25 1.25 0 0 0 15.8333 15.8333L15.8333 7.0833"/><path d="M7.5 10.4167L12.5 10.4167"/></svg><span class="dock-label">Archive, empty</span></button>
+</nav>`} caption="Pinesはhrefのないリンク、Archiveは無効なボタンです。ポインターをタイルの上で動かしてみてください。どちらも拡大せず、それぞれ使えない理由を示します。" />
+
+- **タイルの拡大**では、無効なタイルはポインターの下でもその隣でも大きさを保ちます。操作対象ではないため、ポインターに向かって持ち上がりません。ポインターが無効なタイルの上にある間も両隣は膨らむため、ポインターがタイルを横切るときに、列が縮んでまた広がることはありません。
+- **ラベル**は、ポインターの下ではこれまでどおり通常のインク色で現れます。タイル全体を薄くするわけではないため、それが何かを伝える唯一の要素であるラベルは、ほかのラベルと同じように読めます。「Pines, importing」のように、タイルが使えない理由はラベルで伝えます。
+- **ポインターがない場合**、ラベルは表示されません。キー操作では無効なボタンと`href`のないリンクが飛ばされ、タッチスクリーンにはホバーする手段がありません。`disabled`の代わりに`aria-disabled="true"`を指定したボタンはタブ移動の対象のままで、キー操作でもラベルが表示されます。その場合、押す操作はページ側で拒否します。タッチスクリーンの利用者にとって理由が重要な場合は、ページ上でも伝えてください。
+
 ## 配置 \{#placing\}
 
 ドックの配置はページ側で決めます。通常は画面下部の中央に専用の領域を設けるか、`fixed`または`sticky`のユーティリティでその位置に配置します。拡大したタイルとラベルのために、ドックの上に約48pxの余白を確保します。
+
+## キーボード操作 \{#keyboard\}
+
+<ContractTable name="dock" show="keyboard" />
 
 ## アクセシビリティ \{#accessibility\}
 
@@ -65,6 +87,10 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="dock" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['tabbar', 'toolbar', 'navbar']} />
 
 ## ソース \{#source\}
 

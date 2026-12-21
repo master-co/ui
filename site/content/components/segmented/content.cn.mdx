@@ -5,6 +5,7 @@ description: "多个选项共用一个凹槽，凸起面板滑向当前选项。
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 分段控件在一个凹槽中容纳少量互斥选项，当前选项以凸起面板呈现。轨道的圆角半径等于选项的圆角半径加上 4px 的内缩距离，使两者的圆角保持同心。各尺寸的高度与对应尺寸的按钮完全一致。
@@ -19,7 +20,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ## 滑块的滑动效果 \{#the-gliding-thumb\}
 
-浏览器支持 CSS 锚点定位时，凸起面板由同一个滑块呈现，选项切换时会平滑移到当前选项。当前选项为自身设置锚点名称，轨道用 `anchor-scope` 将该名称限定在自身范围内，并用一个伪元素贴合锚点的各条边缘。选择变化时，伪元素的边缘位置随之过渡。整个过程无需脚本测量尺寸或位置，同一页面上的多个分段控件也互不干扰。浏览器不支持 CSS 锚点定位或启用减少动态效果时，凸起面板由当前选项自身呈现，切换立即生效。
+浏览器支持 CSS 锚点定位时，凸起面板由同一个滑块呈现，选项切换时会平滑移到当前选项。当前选项为自身设置锚点名称，轨道用 `anchor-scope` 将该名称限定在自身范围内，并用一个伪元素贴合锚点的各条边缘。选择变化时，伪元素的边缘位置随之过渡。整个过程无需脚本测量尺寸或位置，同一页面上的多个分段控件也互不干扰。启用减少动态效果时，滑块不会滑动，而是立即出现在新选项下方。浏览器不支持 CSS 锚点定位时，凸起面板由当前选项自身呈现，切换立即生效。
 
 ## 用作切换按钮 \{#as-toggle-buttons\}
 
@@ -62,6 +63,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </label>
 </div>`} />
 
+再加上跟随系统设置的第三项，它就是用于选择配色方案的控件。[默认主题](/guide/theme#scheme-control)中有它的实际示例，并附有保存选择、在首次绘制之前应用选择的脚本。
 
 ## 空间较窄时 \{#narrow\}
 
@@ -87,11 +89,67 @@ import ContractTable from '~/site/components/ContractTable.astro'
   <label class="segmented-item"><input type="radio" class="segmented-input" name="billing" value="lifetime" disabled>Lifetime</label>
 </div>`} />
 
+### 说明原因 \{#reason\}
+
+变暗的选项会引出一个问题，而控件本身不会回答。答案放在哪里，取决于选项是什么元素。
+
+**按钮**用 `aria-disabled="true"` 代替 `disabled`。禁用的按钮会离开 Tab 键顺序，也不响应指针，因此无法从它打开任何内容；`aria-disabled` 只是表明它不可用，选项仍能获得焦点并响应指针。为它提供一个写明原因的[工具提示](/components/tooltip)，写在轨道中该选项之后：`interestfor` 会在悬停、聚焦和长按时显示它，`popovertarget` 让点击或轻点也能显示它；在两者都不支持的浏览器中，`aria-describedby` 会让它成为该选项的描述。负责切换 `aria-pressed` 的脚本会跳过带有 `aria-disabled="true"` 的选项。
+
+<ComponentPreview name="reason" height={144} title="选项旁的原因说明" html={`<div class="segmented" role="group" aria-label="Group by" id="reason-group">
+  <button type="button" class="segmented-item" aria-pressed="true">Day</button>
+  <button type="button" class="segmented-item" aria-pressed="false">Week</button>
+  <button type="button" class="segmented-item" aria-pressed="false" aria-disabled="true" aria-describedby="reason-month" interestfor="reason-month" popovertarget="reason-month">Month</button>
+  <div id="reason-month" popover="hint" class="tooltip">Needs 60 days of data</div>
+</div>
+
+<script>
+  document.getElementById('reason-group').addEventListener('click', function (event) {
+    var option = event.target.closest('.segmented-item')
+    if (!option || option.getAttribute('aria-disabled') === 'true') return
+    this.querySelectorAll('.segmented-item').forEach(function (each) {
+      each.setAttribute('aria-pressed', String(each === option))
+    })
+  })
+</script>`} caption="将指针悬停在 Month 上，用 Tab 键移到它上面，或轻点它。" />
+
+**单选按钮**保留 `disabled`。`aria-disabled` 无法阻止方向键选中它，工具提示也无法从标签或输入框打开。方向键会跳过该选项，因此原因要直接写在页面上：放在控件下方的 `field-hint`，由选项组通过 `aria-describedby` 引用。屏幕阅读器在进入选项组时会读到它，其他读者无需任何操作就能看到。
+
+<ComponentPreview name="reason-hint" height={128} title="控件下方的原因说明" background="plain" html={`<div class="flex flex-col items-center gap-xs">
+  <div class="segmented" role="radiogroup" aria-label="Group by" aria-describedby="reason-hint">
+    <label class="segmented-item"><input type="radio" class="segmented-input" name="group-by" value="day" checked>Day</label>
+    <label class="segmented-item"><input type="radio" class="segmented-input" name="group-by" value="week">Week</label>
+    <label class="segmented-item"><input type="radio" class="segmented-input" name="group-by" value="month" disabled>Month</label>
+  </div>
+  <p class="field-hint text-center" id="reason-hint">Month needs 60 days of data. This project has 41.</p>
+</div>`} />
+
+提示文字能容纳工具提示放不下的内容：还差多少，或者一个链接，指向读者可以更改相关设置的页面。如果每个选项都需要各自的原因，而控件下方又没有空间，请把选项做成按钮。
+
+## 键盘操作 \{#keyboard\}
+
+<ContractTable name="segmented" show="keyboard" />
+
+## 无障碍 \{#accessibility\}
+
+- **选项的性质决定角色。** 表示值时，使用 `role="radiogroup"`，其中是包裹单选按钮的标签，读作一组其中一项已选中的单选按钮。表示操作时，使用 `role="group"`，其中是带 `aria-pressed` 的按钮，读作切换按钮。同级页面使用链接，当前页面带有 `aria-current="page"`。如果选项自身的角色支持 `aria-selected`，例如标签页，就用 `aria-selected="true"` 将其绘制为当前选项。
+- **为轨道命名**，使用 `aria-label`，或用 `aria-labelledby` 指向一个标题，让读者听到这项选择关于什么。每个选项以其文字命名；只有图标的选项，要在其单选按钮或按钮上设置 `aria-label`。
+- **单选按钮以不可见的方式覆盖整个选项**，因此标签就是操作目标，而单选按钮负责保存状态、键盘操作和表单值。
+- **禁用选项**及其原因应放在何处，参见[说明原因](#reason)：按钮通过 `aria-disabled="true"` 保留焦点，单选按钮则会被方向键跳过。
+- **触摸屏。** 在触摸屏上，选项的触控目标向上下延伸到轨道边缘，覆盖手指原本会错过的内缩区域。它不会超出轨道，因为轨道可以滚动，会裁掉超出其范围的部分。
+- **动效。** 启用减少动态效果时，凸起面板不会[滑动](#the-gliding-thumb)，而是立即出现在新选项下方。
+- **强制颜色模式。** 轨道显示为文字颜色的轮廓，凸起面板和渐隐效果都会消失。当前选项在边缘内侧显示 2px 的系统高亮色轮廓，获得焦点的选项在边缘外侧显示同样的轮廓。禁用选项使用系统的灰色。
+
 ## 类名 \{#classes\}
 
 <ContractTable name="segmented" />
 
 当前选项带有 `aria-pressed="true"`、`aria-selected="true"` 或 `aria-current="page"`，或包含一个已选中的 `segmented-input`。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['radio', 'tabs', 'select', 'chip']} />
+
+<ComponentLinks kind="blocks" slugs={['notification-inbox']} />
 
 ## 源码 \{#source\}
 

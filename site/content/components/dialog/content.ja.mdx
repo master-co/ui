@@ -4,6 +4,7 @@ description: "オーバーレイとして表示され、スクリプトなしで
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -11,10 +12,10 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 <ComponentPreview name="default" height={304} title="ダイアログ" bodyClass="flex items-center justify-center p-lg min-h(300)" html={`<button type="button" class="btn" commandfor="delete-project" command="show-modal">Delete project</button>
 
-<dialog id="delete-project" class="dialog" closedby="any" aria-labelledby="delete-project-title">
+<dialog id="delete-project" class="dialog" role="alertdialog" aria-labelledby="delete-project-title" aria-describedby="delete-project-description">
   <header class="dialog-header">
     <h2 class="dialog-title" id="delete-project-title">Delete this project?</h2>
-    <p class="dialog-description">Atlas and its 14 deployments are removed, and its domains stop resolving at once.</p>
+    <p class="dialog-description" id="delete-project-description">Atlas and its 14 deployments are removed, and its domains stop resolving at once.</p>
   </header>
   <footer class="dialog-footer">
     <button type="button" class="btn" commandfor="delete-project" command="close" autofocus>Cancel</button>
@@ -27,7 +28,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 従来はスクリプトが必要だったモーダルの開閉を、3つの属性で設定できます。
 
 - ボタンに`commandfor="id"`と`command="show-modal"`を指定すると、ダイアログがモーダルとして開きます。`command="close"`で閉じると、開いたボタンにフォーカスが戻ります。
-- ダイアログに`closedby="any"`を指定すると、常に使える<kbd>Esc</kbd>に加えて、背景幕をクリックして閉じられます。誤クリックで作業内容を失ってはいけない場合は、この属性を省略します。属性に未対応のブラウザーでも、<kbd>Esc</kbd>と閉じるボタンは使えます。
+- ダイアログに`closedby="any"`を指定すると、常に使える<kbd>Esc</kbd>に加えて、背景幕をクリックして閉じられます。誤クリックで作業内容を失ってはいけない場合は、この属性を省略します。上の例のような[アラートダイアログ](#alert-dialog)でも、必ず省略します。属性に未対応のブラウザーでも、<kbd>Esc</kbd>と閉じるボタンは使えます。
 - ダイアログ内の`<form method="dialog">`を送信するとダイアログが閉じ、どのボタンで送信したかをダイアログの`returnValue`で取得できます。
 
 モーダルダイアログが開いている間は、背後のページを操作したりスクロールしたりできません。
@@ -65,6 +66,80 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
     <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
   </button>
 </dialog>`} />
+
+## アラートダイアログ \{#alert-dialog\}
+
+プロジェクトの削除や変更の破棄のように、元に戻せない操作を続けるかどうかを尋ねるために利用者を止めるダイアログは、アラートダイアログです。マークアップは同じで、`role="alertdialog"`を指定します。作業を行うためのダイアログとは、次の4点が異なります。
+
+- **尋ねる内容と一緒に読み上げられます。** `aria-describedby`で`dialog-description`を参照します。これで、ダイアログが開いたときにスクリーンリーダーがタイトルと説明文を読み上げます。通常のダイアログが伝えるのはタイトルだけで、残りは利用者が自分で探します。
+- **フォーカスは何も失わない操作から始まります。** その操作に`autofocus`を指定し、慌てて<kbd>Enter</kbd>を押しても作業内容が残るようにします。破壊的な操作は最後に置いて`btn-primary btn-danger`にし、「OK」ではなく「Discard changes」のように、何をするかを示します。
+- **ライトディスミスはありません。** `closedby`を省略します。するとモーダルダイアログは閉じる要求でだけ閉じ、ほかの操作では閉じなくなります。そのため、ページに向けて背景幕を押しても、それが回答として扱われることはありません。
+- **<kbd>Esc</kbd>では引き続きキャンセルできます。** 安全な操作と同じようにダイアログを閉じます。破壊的な処理は、破壊的なボタンのクリックかフォームの送信で実行し、`close`だけで実行してはいけません。ダイアログは最後に回答されたときの`returnValue`を保持するため、以前に破棄を選んだ後に<kbd>Esc</kbd>を押すと、もう一度破棄を選んだように読み取られてしまいます。
+
+<ComponentPreview name="alert-dialog" height={304} title="アラートダイアログ" bodyClass="flex items-center justify-center p-lg min-h(300)" html={`<button type="button" class="btn" commandfor="discard-changes" command="show-modal">Close editor</button>
+
+<dialog id="discard-changes" class="dialog dialog-sm" role="alertdialog" aria-labelledby="discard-changes-title" aria-describedby="discard-changes-description">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="discard-changes-title">Discard unsaved changes?</h2>
+    <p class="dialog-description" id="discard-changes-description">The edits made to the build settings of Atlas since 14:02 are lost.</p>
+  </header>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="discard-changes" command="close" autofocus>Keep editing</button>
+    <button type="button" class="btn btn-primary btn-danger" commandfor="discard-changes" command="close">Discard changes</button>
+  </footer>
+</dialog>`} caption="開いて背景幕を押しても、何も起きません。Esc と Keep editing のどちらでも作業に戻ります。" />
+
+アラートダイアログには`dialog-close`を置きません。隅のバツ印は、作業がどうなるかを何も伝えない3つ目の回答になってしまうからです。アラートダイアログは、その名前どおりの用途にだけ使います。ダイアログ内のフォーム、設定の一覧、急がないメッセージは通常のダイアログで表示し、何も妨げない警告はページ内の[アラート](/components/alert)で表示します。
+
+### 名前の入力による確認 \{#type-to-confirm\}
+
+失うものが大きく、プロジェクト全体やチームのようにほかの人にも影響する場合は、利用者にその名前を入力してもらいます。入力欄に名前が入るまで破壊的なボタンは無効になるため、2つ目のボタンを押す癖で質問に答えてしまうことはありません。
+
+<ComponentPreview name="type-to-confirm" height={416} title="名前の入力による確認" bodyClass="flex items-center justify-center p-lg min-h(416)" html={`<button type="button" class="btn btn-danger" commandfor="delete-atlas" command="show-modal">Delete project</button>
+
+<dialog id="delete-atlas" class="dialog" role="alertdialog" aria-labelledby="delete-atlas-title" aria-describedby="delete-atlas-description">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="delete-atlas-title">Delete Atlas?</h2>
+    <p class="dialog-description" id="delete-atlas-description">Its 14 deployments, its environment variables and its two domains are removed for all 6 members. This cannot be undone.</p>
+  </header>
+  <form class="dialog-body" method="dialog" id="delete-atlas-form">
+    <div class="field">
+      <label for="delete-atlas-name">Project name</label>
+      <input class="input" id="delete-atlas-name" aria-describedby="delete-atlas-hint" required pattern=" *atlas *" autocomplete="off" autocapitalize="none" spellcheck="false" autofocus>
+      <span class="field-hint" id="delete-atlas-hint">Type <strong id="delete-atlas-word">atlas</strong> to confirm.</span>
+    </div>
+  </form>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="delete-atlas" command="close">Cancel</button>
+    <button type="submit" class="btn btn-primary btn-danger" form="delete-atlas-form" id="delete-atlas-submit">Delete project</button>
+  </footer>
+</dialog>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var dialog = document.getElementById('delete-atlas')
+  var field = document.getElementById('delete-atlas-name')
+  var submit = document.getElementById('delete-atlas-submit')
+  var name = document.getElementById('delete-atlas-word').textContent
+
+  // Spaces around the name are forgiven, which a paste brings; its letters and their case are not.
+  function match() {
+    submit.disabled = field.value.trim() !== name
+  }
+
+  field.addEventListener('input', match)
+  // Closed either way, it forgets what was typed: the next time starts from nothing.
+  dialog.addEventListener('close', function () {
+    field.value = ''
+    match()
+  })
+  match()
+})
+</script>`} caption="入力欄の内容が atlas になるまで、前後のスペースの有無にかかわらず Delete project は無効です。" />
+
+- **入力欄は指示文で説明します。** ラベルは入力する内容を「Project name」のように示し、`aria-describedby`でヒントを参照します。これで、スクリーンリーダーは入力欄と一緒に「Type atlas to confirm」を読み上げます。名前はヒントの中にテキストとして置き、読んだり、選択したり、コピーしたりできるようにします。
+- **貼り付けを許可します。** 貼り付けを禁止しても何も守れません。パスワードマネージャーや、名前を入力できない利用者を妨げるだけで、それ以外の人は名前を入力します。名前を変えたり候補を示したりする`autocomplete`、`autocapitalize`、`spellcheck`はオフにします。
+- **名前の前後のスペースだけを許容します。** 貼り付けやダブルタップでは、スペースが入ることがよくあります。文字が1つ違うものや大文字と小文字が違うものは、別の名前です。スクリプトは`value.trim()`を名前と比較し、`pattern`は同じ条件をブラウザーに伝えます。
+- **スクリプトより前から機能します。** `required`と`pattern`により、入力欄が一致するまでブラウザーはフォームの送信を拒否します。スクリプトが加えるのはボタンの無効化だけなので、ボタンはスクリプト自身が無効にし、マークアップでは最初から無効にしておきません。この例ではフォーカスは入力欄から始まります。一致しない入力欄で<kbd>Enter</kbd>を押しても、何も送信されません。
 
 ## サイズ \{#sizes\}
 
@@ -163,6 +238,102 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
   </footer>
 </dialog>`} />
 
+## 全画面 \{#fullscreen\}
+
+多くの入力欄があるフォームや作成中のメッセージのように、スマートフォンの画面全体が必要な作業には`dialog-fullscreen`を使います。幅40rem未満または高さ30rem未満のビューポートでは、ダイアログがビューポートそのものになり、余白も角丸も影もなくなります。ヘッダーはそのまま残り、`dialog-body`がその間の高さを使ってスクロールし、フッターが最後に来ます。どの辺も、ステータスバー、ホームインジケーター、横向きのときのノッチなど、デバイスがページの上に重ねるものを避けます。
+
+<ComponentPreview name="fullscreen" height={560} title="全画面" responsive bodyClass="flex items-center justify-center p-lg min-h(560)" html={`<button type="button" class="btn btn-primary" commandfor="new-issue" command="show-modal">New issue</button>
+
+<dialog id="new-issue" class="dialog dialog-fullscreen" aria-labelledby="new-issue-title">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="new-issue-title">New issue</h2>
+    <p class="dialog-description">In Atlas, on the web dashboard.</p>
+  </header>
+  <form class="dialog-body flex flex-col gap-md" method="dialog" id="new-issue-form">
+    <label class="field">
+      Title
+      <input class="input" value="Build log stops at 4 MB" required autofocus>
+    </label>
+    <label class="field">
+      What happened
+      <textarea class="input" rows="5">The log of deployment 9f2c41a ends in the middle of a line, and the rest never loads.</textarea>
+    </label>
+    <label class="field">
+      Assignee
+      <select class="select">
+        <option class="select-option">Grace Hopper</option>
+        <option class="select-option">Linus Torvalds</option>
+        <option class="select-option">Margaret Hamilton</option>
+      </select>
+    </label>
+    <label class="field">
+      Priority
+      <select class="select">
+        <option class="select-option">Normal</option>
+        <option class="select-option">High</option>
+        <option class="select-option">Urgent</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" class="checkbox" checked> Email me when it is answered</label>
+  </form>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="new-issue" command="close">Cancel</button>
+    <button type="submit" class="btn btn-primary" form="new-issue-form">Create issue</button>
+  </footer>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="new-issue" command="close" aria-label="Close">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+  </button>
+</dialog>`} caption="開いてからプレビューを狭めてください。40rem 未満では、ダイアログがプレビュー全体を占めます。" />
+
+- **全画面になるのは小さな画面だけです。** 幅40rem以上かつ高さ30rem以上のビューポートでは、`dialog-sm`や`dialog-lg`を含め、それぞれのサイズの中央に配置したダイアログになります。大きな画面全体を覆うダイアログは、属するページを隠し、読みにくいほど長い行を作ります。大きな画面でそれだけの広さが必要な作業は、独立したページにします。
+- **見える位置に閉じる手段が必要です。** 横に背景幕が見えないため、`closedby="any"`で押す場所がありません。`dialog-close`か、フッターのキャンセルを残します。<kbd>Esc</kbd>とスマートフォンの戻るジェスチャーでは、ほかのダイアログと同じように閉じます。
+- **シートと同じようにせり上がります。** 下端から現れ、同じように下端へ去ります。[シート](#sheet)は内容と同じ高さで、その上にページが見えたままになりますが、全画面のダイアログは、内容にかかわらず画面全体を占めます。
+- **ドロワーやシートではありません。** `dialog-drawer`、`dialog-sheet`、`dialog-swipe`とは組み合わせずに使います。
+
+## 小さな画面でのシート \{#sheet-small\}
+
+`dialog-sheet-small`は、幅40rem未満または高さ30rem未満のビューポート、つまり小さな画面ではダイアログを[シート](#sheet)にし、それより大きな画面ではそのままにします。中央に配置したダイアログは、スマートフォンではシートになります。`dialog-drawer`と組み合わせると、同じマークアップのまま、クラスを入れ替えるスクリプトなしで、タブレットではドロワーに、スマートフォンではシートになります。
+
+<ComponentPreview name="sheet-small" height={512} title="スマートフォンではシートになるドロワー" responsive bodyClass="flex items-center justify-center p-lg min-h(512)" html={`<button type="button" class="btn" commandfor="file-details" command="show-modal">Details</button>
+
+<dialog id="file-details" class="dialog dialog-drawer dialog-sheet-small" closedby="any" aria-labelledby="file-details-title">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="file-details-title">Launch plan.pdf</h2>
+    <p class="dialog-description">PDF, 2.4 MB, in Marketing</p>
+  </header>
+  <div class="dialog-body">
+    <dl class="data-list">
+      <div class="data-list-item">
+        <dt class="data-list-term">Owner</dt>
+        <dd class="data-list-value">Ada Lovelace</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Modified</dt>
+        <dd class="data-list-value">12 Dec 2026 by Grace Hopper</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Shared with</dt>
+        <dd class="data-list-value">The design team</dd>
+      </div>
+    </dl>
+  </div>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="file-details" command="close">Close</button>
+    <button type="button" class="btn btn-primary" commandfor="file-details" command="close">Share</button>
+  </footer>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="file-details" command="close" aria-label="Close details">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+  </button>
+</dialog>`} caption="開いてからプレビューを狭めてください。40rem 未満では、ドロワーが下端のシートになります。" />
+
+- **内容と同じ高さになります。** 高さはビューポートより3rem低い値までで、それを超える分は、ヘッダーとフッターの間で`dialog-body`がスクロールします。画面と同じ高さのドロワーのままでは、短い詳細のシートがスマートフォンの上端からぶら下がってしまいます。
+- **スマートフォンの幅いっぱいに広がります。** 幅は、自身の`--dialog-width`と28remのうち広いほうを上限として、ビューポートと同じになります。そのため、幅18remの始端のドロワーも、画面の中央の細い帯ではなく、画面を横切るシートになります。
+- **見える位置に閉じる手段を残します。** `closedby="any"`を指定すると、シートの上のページを押して閉じられます。<kbd>Esc</kbd>でもいつもどおり閉じられます。`dialog-close`も置いてください。スマートフォンでは、シートの上の細いページ部分より、バツ印のほうが親指で先に届きます。また、その部分を押すと閉じることを利用者が知らない場合もあります。
+- **指には追従しません。** スワイプで閉じるシートは、どのサイズでも`dialog-swipe`を付けた`dialog-sheet`です。このクラスは、`dialog-sheet`、`dialog-fullscreen`、`dialog-swipe`とは組み合わせずに使います。
+- **ページは何も判断しません。** このクラスは、`dialog-fullscreen`と同じようにビューポートを読み取ります。サイドバーや領域の幅は読み取りません。独自の幅でドロワーをシートに切り替えるレイアウトは、引き続きスクリプトで2つのクラスを切り替えます。スマートフォンでシートにしたいだけのレイアウトなら、そのスクリプトは不要になります。
+
+フィルターとその適用ボタンのように、独立した作業を持つ[ポップオーバー](/components/popover#sheet-small)にも同じ修飾クラス`popover-sheet-small`があり、ポップオーバーのまま下端に表示されます。
+
 ## スワイプ \{#swipe\}
 
 ドロワーやシートに`dialog-swipe`を追加すると、指、トラックパッド、マウスの動きに追従し、手を離すと閉じるようになります。ダイアログはパネルが移動するトラックになり、透明でビューポートと同じ大きさになります。ダイアログの内容はすべて、質感をまとう`dialog-panel`に入れます。シートには、つかむ位置を示す上端の短い溝`dialog-handle`を付けます。`drawer`ビヘイビアを適用してください。`attach()`はすべての`dialog-swipe`を見つけます。
@@ -215,7 +386,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 スワイプの仕組みは次のとおりです。
 
 - **パネルはブラウザーが動かします**。トラックはスナップポイントを持つスクロールコンテナーです。スナップポイントは、開いた状態で止まる位置と、手を離したパネルが端の外側で止まる位置です。端の外側には、ビューポートと同じ大きさのスクロール領域があります。指、トラックパッド、ホイールでスクロールするため、手の動きへの追従、はじいたときの慣性、止まる位置の選択はブラウザー自身が行います。トラックは逆向きのフレックスラインで、パネルはその末尾にあるため、スクリプトなしで開いた状態の位置から始まります。
-- **スクロールでできないことはビヘイビアが行います**。指、ペン、ホイール、マウスのドラッグ、キーのいずれかで読者がパネルをトラックの外へ動かすと、ダイアログを閉じます。フォーカスやクリックを受けたコントロールを表示範囲に入れるためにブラウザー自身が行うスクロールでも、パネルが外へ出ることがあります。その場合、パネルは元の位置に戻り、ダイアログは開いたままです。`closedby="any"`の動作も取り戻します。トラックはブラウザーが反応する背景幕を覆ってしまうため、パネルの横を押したときにビヘイビアがダイアログを閉じます。ドラッグでスクロールできないマウスでも、ハンドル、またはコントロールや本文以外の部分でパネルをつかめるようにし、はじいた方向の位置、または近いほうの位置で離せるようにします。精密なポインターがパネルをつかんでいる間、トラックはスナップしません。残っている背景幕の濃さを`--dialog-scrim`に書き込み、パネルが離れるにつれて背景幕を薄くします。
+- **スクロールでできないことはビヘイビアが行います**。指、ペン、ホイール、マウスのドラッグ、キーのいずれかで利用者がパネルをトラックの外へ動かすと、ダイアログを閉じます。フォーカスやクリックを受けたコントロールを表示範囲に入れるためにブラウザー自身が行うスクロールでも、パネルが外へ出ることがあります。その場合、パネルは元の位置に戻り、ダイアログは開いたままです。`closedby="any"`の動作も取り戻します。トラックはブラウザーが反応する背景幕を覆ってしまうため、パネルの横を押したときにビヘイビアがダイアログを閉じます。ドラッグでスクロールできないマウスでも、ハンドル、またはコントロールや本文以外の部分でパネルをつかめるようにし、はじいた方向の位置、または近いほうの位置で離せるようにします。精密なポインターがパネルをつかんでいる間、トラックはスナップしません。残っている背景幕の濃さを`--dialog-scrim`に書き込み、パネルが離れるにつれて背景幕を薄くします。
 - **ダイアログはダイアログのままです。** <kbd>Esc</kbd>、閉じるボタン、フォーカストラップ、トリガーへのフォーカスの復帰、スライドイン・スライドアウトは、通常のドロワーやシートと同じです。
 - **スクロールする本文は独自のスクロールを保ちます**。`dialog-body`内では、マウスのドラッグやホイール操作は、本文のスクロールやテキストの選択に使われます。タッチスクリーンでは、本文の先頭まで達したドラッグはそのままシートを動かします。
 
@@ -259,19 +430,25 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 ## アニメーション \{#motion\}
 
-ダイアログは、元の大きさの97%で0.5rem下にずれた状態から、280msかけてフェードインします。閉じるときは160msかけて消えます。開閉の両方をスタイルシートのCSSで定義します。`@starting-style`で描画の初期状態を指定し、`display`と`overlay`を`allow-discrete`でトランジションさせることで、閉じるアニメーションが終わってからダイアログがトップレイヤーを離れます。動きを減らす設定では、フェードだけが残ります。
+ダイアログは、元の大きさの97%で0.5rem下にずれた状態から、280msかけてフェードインします。閉じるときは160msかけて消えます。開閉の両方をスタイルシートのCSSで定義します。`@starting-style`で描画の初期状態を指定し、`display`と`overlay`を`allow-discrete`でトランジションさせることで、閉じるアニメーションが終わってからダイアログがトップレイヤーを離れます。ドロワーは自分の端からスライドして現れ、シート、小さな画面でのシート、全画面のダイアログは下端からせり上がります。動きを抑える設定では、フェードだけが残ります。
+
+## キーボード操作 \{#keyboard\}
+
+<ContractTable name="dialog" show="keyboard" />
 
 ## アクセシビリティ \{#accessibility\}
 
 - `aria-labelledby`でダイアログの`dialog-title`を参照し、ダイアログに名前を付けます。
-- `show-modal`で開くと、フォーカスはダイアログ内に移り、閉じると開いたボタンに戻ります。最初にフォーカスを当てるフィールドに`autofocus`を指定します。削除などの破壊的な操作を確認する場合は、安全な選択肢に指定します。
+- `show-modal`で開くと、フォーカスはダイアログ内に移り、閉じると開いたボタンに戻ります。最初にフォーカスを当てるフィールドに`autofocus`を指定します。削除などの破壊的な操作を確認する場合は、安全な選択肢に指定し、ダイアログを[アラートダイアログ](#alert-dialog)にします。`role="alertdialog"`を指定し、`aria-describedby`で説明文を参照します。
+- [メニュー](/components/menu#behavior)の項目から開いたダイアログは、その下のメニューを閉じます。ダイアログが閉じる時点では開いた項目がすでに非表示になっているため、メニューのビヘイビアがメニューのボタンにフォーカスを戻します。
+- スクロールし、コントロールを含まない`dialog-body`は、矢印キーでスクロールできるよう<kbd>Tab</kbd>キーの停止位置になります。その前にフォーカスを受け取る要素がない場合、Chromiumはダイアログを開いたときの最初のフォーカスをこの本文に当てます。ダイアログは端からはみ出すものを切り取るため、フォーカスリングは本文の内側に描画されます。どこから操作を始めるかが重要な場合は、利用者が最初に使うコントロールに`autofocus`を指定します。
 - Safariは、タップの後、ブラウザーがダイアログ内でフォーカスしたコントロールにキーボード用のフォーカスリングを描画します。`drawer`ビヘイビアを適用したダイアログでは、スワイプで閉じるかどうかにかかわらず、押す操作でダイアログが開いた場合に、そのコントロールにフォーカスリングを表示せずにフォーカスを当て直します。キー操作で開いた場合は、フォーカスの移動先にフォーカスリングが表示されます。テキスト入力欄は、入力先を示すフォーカスリングを保ちます。
 - `command`と`commandfor`は、現行のChrome、Edge、Firefox、Safariでサポートされています。古いブラウザーではクリックハンドラーから`dialog.showModal()`を呼び出します。スタイルシートはそのまま使えます。
-- スワイプだけを閉じる手段にしないでください。閉じるボタンか閉じるアクションを残します。<kbd>Esc</kbd>でも引き続き閉じられます。デテント付きのシートでは、ハンドルは「シートの高さ」のような名前を持つボタンで、キー操作や押す操作でドラッグと同じように高さを変えます。デテントがない場合、ハンドルは支援技術から隠された溝です。操作領域は64×24pxで、タッチ画面では高さが44pxになります。
+- スワイプだけを閉じる手段にしないでください。閉じるボタンか閉じるアクションを残します。<kbd>Esc</kbd>でも引き続き閉じられます。デテント付きのシートでは、ハンドルは「シートの高さ」のような名前を持つボタンで、キー操作や押す操作でドラッグと同じように高さを変えます。デテントがない場合、ハンドルは支援技術から隠された溝です。操作領域は64×24pxで、タッチスクリーンでは高さが44pxになります。
 
 ## React、Svelte、Vue \{#frameworks\}
 
-`dialog`コンポーネントは、アプリケーションの状態に応じてダイアログを開閉し、ブラウザーで実際に開閉されたことを通知します。開くための要素とダイアログ内の各部には、ページ側のマークアップをそのまま使います。すべてのダイアログに`drawer`ビヘイビアを適用するため、`dialog-swipe`と`dialog-panel`を持つドロワーやシートは、手を離すと閉じ、ほかの閉じ方と同じように通知されます。`dialog-swipe`のないダイアログでは、ビヘイビアは、タップの後にブラウザーがフォーカスしたコントロールにフォーカスリングを表示しないようにするだけです。`npx master-ui add dialog`でプロジェクトにコピーできます。構成と使い方は[React、Svelte、Vue](/guide/frameworks)を参照してください。
+`dialog`コンポーネントは、アプリケーションの状態に応じてダイアログを開閉し、ブラウザーで実際に開閉されたことを通知します。開くための要素とダイアログ内の各部には、ページ側のマークアップをそのまま使います。すべてのダイアログに`drawer`ビヘイビアを適用するため、`dialog-swipe`と`dialog-panel`を持つドロワーやシートは、手を離すと閉じ、ほかの閉じ方と同じように通知されます。`dialog-swipe`のないダイアログでは、ビヘイビアは、タップの後にブラウザーがフォーカスしたコントロールにフォーカスリングを表示しないようにするだけです。コンポーネントはダイアログに`closedby="any"`を指定し、`role="alertdialog"`を渡した場合は`closedby="closerequest"`を指定します。別の値にするには`closedby`を渡します。`npx master-ui add dialog`でプロジェクトにコピーできます。構成と使い方は[React、Svelte、Vue](/guide/frameworks)を参照してください。
 
 <FrameworkSource name="dialog" />
 
@@ -282,6 +459,12 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="dialog" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['popover', 'panel', 'command', 'lightbox']} />
+
+<ComponentLinks kind="blocks" slugs={['share']} />
 
 ## ソース \{#source\}
 

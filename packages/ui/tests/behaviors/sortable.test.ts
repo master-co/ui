@@ -192,6 +192,193 @@ test('sortable: a disabled handle picks nothing up', async () => {
   assert.deepEqual(pressed(), [])
 })
 
+/** Five items with the middle one locked: its handle is disabled. */
+const lockedMarkup = `<ol class="list sortable" aria-label="Priorities">
+  ${item('onboarding', 'Onboarding')}
+  ${item('billing', 'Billing')}
+  ${item('search', 'Search', ' disabled')}
+  ${item('exports', 'Exports')}
+  ${item('reports', 'Reports')}
+</ol>
+<p class="sortable-status" role="status"></p>
+<button type="button" id="elsewhere">Elsewhere</button>`
+
+test('sortable: a locked item keeps its place: an arrow that would cross it moves nothing and says which item is locked', async () => {
+  const { root, handle, press, key, order, said, heard } = setup(lockedMarkup)
+  sortable(root)
+  handle('billing').focus()
+  await press('billing')
+  assert.equal(await key('billing', 'ArrowDown'), true, 'the key is the behavior\'s, though it moves nothing')
+  assert.deepEqual(order(), ['onboarding', 'billing', 'search', 'exports', 'reports'])
+  assert.equal(await said(), 'Billing, position 2 of 5. Search is locked: nothing moves past it.')
+  await key('billing', 'ArrowUp')
+  assert.deepEqual(order(), ['billing', 'onboarding', 'search', 'exports', 'reports'], 'it still moves among the items on its side')
+  assert.equal(await said(), 'Billing, position 1 of 5.')
+  await key('billing', 'ArrowUp')
+  assert.equal(await said(), 'Billing, position 1 of 5.', 'at an end of the list nothing is said again')
+  await press('billing')
+  assert.deepEqual(heard, ['change'])
+  handle('exports').focus()
+  await press('exports')
+  await key('exports', 'ArrowUp')
+  assert.deepEqual(order(), ['billing', 'onboarding', 'search', 'exports', 'reports'], 'nor is it crossed from the other side')
+  assert.equal(await said(), 'Exports, position 4 of 5. Search is locked: nothing moves past it.')
+})
+
+test('sortable: Home and End go as far as a locked item, and say that it stopped them', async () => {
+  const { root, handle, press, key, order, said } = setup(lockedMarkup)
+  sortable(root)
+  handle('onboarding').focus()
+  await press('onboarding')
+  await key('onboarding', 'End')
+  assert.deepEqual(order(), ['billing', 'onboarding', 'search', 'exports', 'reports'], 'the last place before the locked item')
+  assert.equal(await said(), 'Onboarding, position 2 of 5. Search is locked: nothing moves past it.')
+  await key('onboarding', 'Home')
+  assert.deepEqual(order(), ['onboarding', 'billing', 'search', 'exports', 'reports'])
+  assert.equal(await said(), 'Onboarding, position 1 of 5.', 'the start of the list is no locked item')
+  await press('onboarding')
+  handle('reports').focus()
+  await press('reports')
+  await key('reports', 'Home')
+  assert.deepEqual(order(), ['onboarding', 'billing', 'search', 'reports', 'exports'], 'the first place after it')
+  assert.equal(await said(), 'Reports, position 4 of 5. Search is locked: nothing moves past it.')
+})
+
+test('sortable: a press on a handle beyond a locked item sets the carried item down beside it', async () => {
+  const { root, handle, click, order, pressed, said, heard } = setup(lockedMarkup)
+  sortable(root)
+  click(handle('onboarding'), { detail: 1 })
+  await settle()
+  click(handle('reports'), { detail: 1 })
+  await settle()
+  assert.deepEqual(order(), ['billing', 'onboarding', 'search', 'exports', 'reports'])
+  assert.deepEqual(pressed(), [])
+  assert.deepEqual(heard, ['change'])
+  assert.equal(await said(), 'Onboarding, dropped at position 2 of 5. Search is locked: nothing moves past it.')
+  // Already beside it: the press drops it where it is, changes nothing and still says why.
+  click(handle('onboarding'), { detail: 1 })
+  await settle()
+  click(handle('exports'), { detail: 1 })
+  await settle()
+  assert.deepEqual(order(), ['billing', 'onboarding', 'search', 'exports', 'reports'])
+  assert.deepEqual(heard, ['change'], 'a drop where it was picked up is no change')
+  assert.equal(await said(), 'Onboarding, dropped at position 2 of 5. Search is locked: nothing moves past it.')
+})
+
+test('sortable: a drag stops against a locked item: the carried item goes no further, nothing beyond makes room, and the drop says why', async () => {
+  const { root, handle, order, pressed, pointer, all, said, heard, document, window } = setup(lockedMarkup)
+  const boxes = () => all<HTMLElement>('.sortable-item').forEach((each) => {
+    each.getBoundingClientRect = () => {
+      const index = all('.sortable-item').indexOf(each)
+      return { top: index * 40, bottom: index * 40 + 40, left: 0, right: 200, width: 200, height: 40, x: 0, y: index * 40 } as DOMRect
+    }
+  })
+  boxes()
+  sortable(root)
+  const grip = handle('onboarding')
+  const carried = grip.closest<HTMLElement>('.sortable-item')!
+  const offset = () => carried.style.getPropertyValue('--sortable-offset')
+  const back = () => all('.sortable-item-back').map(each => each.getAttribute('data-value'))
+  const move = (y: number) => document.dispatchEvent(new window.PointerEvent('pointermove', { bubbles: true, pointerId: 1, clientY: y }) as any)
+  pointer(grip, 'pointerdown', { button: 0, isPrimary: true, pointerId: 1, clientY: 20 })
+  move(50)
+  assert.equal(offset(), '30px', 'short of the locked item it follows the pointer')
+  assert.deepEqual(back(), [], 'Billing\'s middle is not passed yet')
+  move(60)
+  assert.equal(offset(), '40px', 'one place on is the last it may take: there it stays')
+  assert.deepEqual(back(), ['billing'], 'held against the locked item, it takes the last place before it')
+  move(170)
+  assert.equal(offset(), '40px', 'however far the pointer goes on')
+  assert.deepEqual(back(), ['billing'], 'and nothing beyond the locked item makes room')
+  assert.deepEqual(all('.sortable-item-forward'), [])
+  move(57)
+  assert.equal(offset(), '37px')
+  assert.deepEqual(back(), ['billing'], 'a pointer resting just off that line does not give the place back')
+  move(50)
+  assert.deepEqual(back(), [], 'a few pixels back, it does')
+  move(170)
+  document.dispatchEvent(new window.PointerEvent('pointerup', { bubbles: true, pointerId: 1, clientY: 170 }) as any)
+  await settle()
+  assert.deepEqual(order(), ['billing', 'onboarding', 'search', 'exports', 'reports'], 'the locked item is third, as it was')
+  assert.deepEqual(pressed(), [])
+  assert.deepEqual(heard, ['change'])
+  assert.equal(await said(), 'Onboarding, dropped at position 2 of 5. Search is locked: nothing moves past it.')
+})
+
+test('sortable: a drag from beside a locked item toward it moves nothing and says why; let go short of it, the drop says only where', async () => {
+  const { root, handle, order, pointer, all, said, heard, document, window } = setup(lockedMarkup)
+  all<HTMLElement>('.sortable-item').forEach((each) => {
+    each.getBoundingClientRect = () => {
+      const index = all('.sortable-item').indexOf(each)
+      return { top: index * 40, bottom: index * 40 + 40, left: 0, right: 200, width: 200, height: 40 } as DOMRect
+    }
+  })
+  sortable(root)
+  const move = (id: number, y: number) => document.dispatchEvent(new window.PointerEvent('pointermove', { bubbles: true, pointerId: id, clientY: y }) as any)
+  // Exports stands right after the locked item: carried toward the start, it has nowhere to go.
+  pointer(handle('exports'), 'pointerdown', { button: 0, isPrimary: true, pointerId: 2, clientY: 140 })
+  move(2, 60)
+  assert.equal(handle('exports').closest<HTMLElement>('.sortable-item')!.style.getPropertyValue('--sortable-offset'), '0px')
+  assert.deepEqual(all('.sortable-item-forward'), [])
+  document.dispatchEvent(new window.PointerEvent('pointerup', { bubbles: true, pointerId: 2, clientY: 60 }) as any)
+  await settle()
+  assert.deepEqual(order(), ['onboarding', 'billing', 'search', 'exports', 'reports'])
+  assert.deepEqual(heard, [])
+  assert.equal(await said(), 'Exports, position 4 of 5. Search is locked: nothing moves past it.')
+  // Carried toward the end, where no item is locked, it goes as far as the pointer, as in any list.
+  pointer(handle('exports'), 'pointerdown', { button: 0, isPrimary: true, pointerId: 3, clientY: 140 })
+  move(3, 260)
+  assert.equal(handle('exports').closest<HTMLElement>('.sortable-item')!.style.getPropertyValue('--sortable-offset'), '120px')
+  document.dispatchEvent(new window.PointerEvent('pointerup', { bubbles: true, pointerId: 3, clientY: 260 }) as any)
+  await settle()
+  assert.deepEqual(order(), ['onboarding', 'billing', 'search', 'reports', 'exports'])
+  assert.equal(await said(), 'Exports, dropped at position 5 of 5.')
+})
+
+test('sortable: across from right to left, a locked item stops the drag on the side the list runs to', async () => {
+  const { root, handle, order, pointer, all, said, document, window } = setup(lockedMarkup.replace('class="list sortable"', 'class="list sortable sortable-row"'))
+  // From right to left the first item is at the right: each is 60px wide, on a line 300px long.
+  all<HTMLElement>('.sortable-item').forEach((each) => {
+    each.getBoundingClientRect = () => {
+      const index = all('.sortable-item').indexOf(each)
+      return { left: 240 - index * 60, right: 300 - index * 60, top: 0, bottom: 40, width: 60, height: 40 } as DOMRect
+    }
+  })
+  const computed = (globalThis as any).getComputedStyle
+  ;(globalThis as any).getComputedStyle = (element: Element) => ({ ...computed(element), translate: 'none', direction: 'rtl' })
+  sortable(root)
+  const carried = handle('onboarding').closest<HTMLElement>('.sortable-item')!
+  const move = (x: number) => document.dispatchEvent(new window.PointerEvent('pointermove', { bubbles: true, pointerId: 6, clientX: x }) as any)
+  pointer(handle('onboarding'), 'pointerdown', { button: 0, isPrimary: true, pointerId: 6, clientX: 270 })
+  move(100)
+  assert.equal(carried.style.getPropertyValue('--sortable-offset'), '-60px', 'one place toward the left, the last before the locked item')
+  assert.deepEqual(all('.sortable-item-back').map(each => each.getAttribute('data-value')), ['billing'])
+  move(400)
+  assert.equal(carried.style.getPropertyValue('--sortable-offset'), '130px', 'toward the start of the list, at the right, nothing holds it')
+  move(100)
+  document.dispatchEvent(new window.PointerEvent('pointerup', { bubbles: true, pointerId: 6, clientX: 100 }) as any)
+  await settle()
+  ;(globalThis as any).getComputedStyle = computed
+  assert.deepEqual(order(), ['billing', 'onboarding', 'search', 'exports', 'reports'])
+  assert.equal(await said(), 'Onboarding, dropped at position 2 of 5. Search is locked: nothing moves past it.')
+})
+
+test('sortable: the locked message is the page\'s to say, given the locked item\'s name and its place', async () => {
+  const { root, handle, press, key, said } = setup(lockedMarkup)
+  sortable(root, { messages: { locked: (name, position, count) => `${name}（第 ${position} 項，共 ${count} 項）已鎖定。` } })
+  handle('billing').focus()
+  await press('billing')
+  await key('billing', 'ArrowDown')
+  assert.equal(await said(), 'Billing, position 2 of 5. Search（第 3 項，共 5 項）已鎖定。')
+})
+
+test('sortable: setting value is the page\'s own order, which no lock holds', () => {
+  const { root, order } = setup(lockedMarkup)
+  const behavior = sortable(root)
+  behavior.value = ['search', 'reports', 'exports', 'billing', 'onboarding']
+  assert.deepEqual(order(), ['search', 'reports', 'exports', 'billing', 'onboarding'])
+})
+
 test('sortable: messages say it in the page\'s language', async () => {
   const { root, handle, press, said } = setup()
   sortable(root, { messages: { grab: (name, position, count) => `${name}：第 ${position} 項，共 ${count} 項` } })

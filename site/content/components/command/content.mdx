@@ -1,5 +1,6 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -16,6 +17,7 @@ A command palette is one search field over a list of commands, opened from anywh
     <input class="command-input" id="palette-input" type="search" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant="cmd-new" aria-autocomplete="list" aria-label="Search commands" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Type a command or search" autofocus>
     <kbd class="kbd">Esc</kbd>
   </label>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="palette" command="close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
   <div class="listbox command-list" id="palette-list" role="listbox" aria-label="Commands">
     <div class="listbox-group" role="group" aria-labelledby="group-suggestions">
     <div class="listbox-label" id="group-suggestions">Suggestions</div>
@@ -60,8 +62,53 @@ A command palette is one search field over a list of commands, opened from anywh
 - `command-input` has no material of its own: the dialog is its surface, and a hairline parts it from the results.
 - `command-list` goes on the listbox. It takes the remaining height and scrolls inside the dialog.
 - `command-footer` holds `command-hint` groups: keys in [`kbd`](/components/kbd), then what they do.
+- A `dialog-close` after the search row is the way out [on a touch screen](#phone), where there is no <kbd>Esc</kbd>. It is not drawn elsewhere.
+- `command-status` is an empty `role="status"` after the list, for a palette whose results [come from a server](#loading).
 
 The palette opens near the top of the viewport and grows downward, so the field stays where it is while the list under it changes length.
+
+## On a phone \{#phone\}
+
+A phone gives the palette a narrow viewport, a keyboard that covers the foot of it, a finger and no <kbd>Esc</kbd>. The stylesheet answers each from what the device says, and the markup stays the one above.
+
+<ComponentPreview name="phone" height={560} title="On a phone" responsive bodyClass="flex items-start justify-center p-lg min-h(560)" behaviors html={`<button type="button" class="btn" commandfor="phone-palette" command="show-modal">Search commands</button>
+
+<dialog id="phone-palette" class="dialog command" closedby="any" aria-label="Command palette">
+  <label class="command-search">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg>
+    <input class="command-input" type="search" role="combobox" aria-expanded="true" aria-controls="phone-list" aria-autocomplete="list" aria-label="Search commands" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Type a command or search" autofocus>
+    <kbd class="kbd">Esc</kbd>
+  </label>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="phone-palette" command="close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+  <div class="listbox command-list" id="phone-list" role="listbox" aria-label="Commands">
+    <div class="listbox-option" role="option" id="phone-new">New project</div>
+    <div class="listbox-option" role="option" id="phone-deploy">Deploy to production</div>
+    <div class="listbox-option" role="option" id="phone-invite">Invite a member</div>
+    <div class="listbox-option" role="option" id="phone-domains">Add a domain</div>
+    <div class="listbox-option" role="option" id="phone-logs">Open the logs</div>
+    <div class="listbox-option" role="option" id="phone-settings">Settings</div>
+    <div class="listbox-option" role="option" id="phone-billing">Billing</div>
+    <div class="listbox-option" role="option" id="phone-usage">Usage</div>
+    <div class="listbox-option" role="option" id="phone-team">Team</div>
+    <div class="listbox-option" role="option" id="phone-sign-out">Sign out</div>
+    <div class="listbox-empty">No commands match.</div>
+  </div>
+  <footer class="command-footer">
+    <span class="command-hint"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span>
+    <span class="command-hint"><kbd class="kbd">↵</kbd> to run</span>
+    <span class="command-hint"><kbd class="kbd">Esc</kbd> to close</span>
+  </footer>
+</dialog>`} caption="Narrow the viewport under 640px and open the palette: it is a sheet on the top edge. On a touch screen the key hints give way to the close button." />
+
+- **A sheet on the top edge.** In a viewport under 40rem wide or 30rem tall the palette is as wide as the viewport and starts at its top edge, with square top corners; it slides down from there, and only fades where reduced motion is preferred. The top is where the field has to be: the keyboard takes the foot.
+- **Clear of the hardware.** The sheet pads its top by `safe-area-inset-top`, and keeps inside the side insets in landscape. The insets are zero unless the page's viewport meta says `viewport-fit=cover`.
+- **Above the keyboard.** The palette is never taller than the viewport, less 1rem at the foot so the page shows under it, and the list scrolls inside. On iOS no CSS unit follows the keyboard, so the [behavior](#behavior) measures the visual viewport and writes it to `--command-viewport-height` while the palette is open. Without the behavior, add `interactive-widget=resizes-content` to the viewport meta: Chrome and Firefox on Android then shrink `100dvh` for the keyboard, which is the property's default.
+- **Rows a finger hits.** Under a coarse pointer the options are 44px tall, as in every [listbox](/components/listbox).
+- **A way out.** <kbd>Esc</kbd> is not on a touch keyboard, and a sheet as wide as the viewport leaves little scrim to tap. Under a coarse pointer the `dialog-close` is drawn at the end of the search row, and what only a keyboard can use is not: a `kbd` in the search row and the `command-footer`. A tablet with a keyboard attached still has a coarse pointer, and loses nothing by the button.
+
+```html name=index.html
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+```
 
 ## The behavior \{#behavior\}
 
@@ -81,6 +128,9 @@ document.getElementById('cmd-new').addEventListener('click', () => {
 - **Filtering.** Typing in `command-input` sets `hidden` on the options that do not match and makes the first match the active option. The [listbox](/components/listbox#filtering) shows its empty state, and hides a group whose commands are all filtered out, by itself.
 - **The active option** has `aria-selected="true"` and is named by `aria-activedescendant` on the field. The arrow keys move it, and the palette has one from the start, so <kbd>Enter</kbd> has something to run.
 - **Running a command.** <kbd>Enter</kbd> clicks the active option, so an option that is a link navigates and a `click` listener on an option runs, as for a pointer. A click on an option, from <kbd>Enter</kbd> or the pointer, closes the palette. The behavior dispatches no event of its own: the `click` is the event.
+- **An action.** An option with [`listbox-action`](/components/listbox#actions) is never filtered out, so "Search the documentation" stays under whatever matches and under the line that says nothing does. It runs and closes the palette as any command.
+- **Waiting.** While the list has `aria-busy="true"` the behavior chooses no active option and <kbd>Enter</kbd> waits, as [results from a server](#loading) need.
+- **The keyboard of a phone.** While the palette is open the behavior writes the height of the visual viewport to `--command-viewport-height` on the dialog, each time it changes, and removes it when the palette closes.
 
 | Option | What it sets |
 | --- | --- |
@@ -130,7 +180,7 @@ A palette that searches documents shows more than a name: where a result is, and
       <span class="listbox-body">
         <span>Theming</span>
         <span class="listbox-path"><span class="listbox-crumb">Guide</span><span class="listbox-crumb">Customizing</span></span>
-        <span class="listbox-excerpt">Override <mark class="mark">token</mark>s, define material recipes and build a theme of your own, with Paper as a working example.</span>
+        <span class="listbox-excerpt">Override <mark class="mark">token</mark>s, define material recipes and build a theme of your own, with Paper and Porcelain as working examples.</span>
       </span>
     </div>
     <div class="listbox-option" role="option" id="hit-customization">
@@ -156,6 +206,106 @@ A palette that searches documents shows more than a name: where a result is, and
 - **`listbox-excerpt` is the passage that matched,** two lines at most. With it the icon stands beside the title, not at the middle of the row.
 - **A match is a [`mark`](/components/mark).** In an option it takes the title's ink, so it is found in a muted line too. Mark what was typed, and nothing else in the row.
 
+## Results from a server \{#loading\}
+
+A palette that searches projects, people or documents asks a server while the reader types. Attach the behavior with `filter: false`, write the options the answer holds, and say `aria-busy="true"` on the `command-list` while a request is out. The list is the [listbox](/components/listbox#loading)'s busy list; the palette adds where the wait shows and who is told.
+
+<ComponentPreview name="remote" height={560} title="Results from a server" responsive bodyClass="flex items-start justify-center p-lg min-h(560)" behaviors html={`<button type="button" class="btn" commandfor="jump" command="show-modal">
+  Search projects
+  <kbd class="kbd">⌘K</kbd>
+</button>
+
+<dialog id="jump" class="dialog command" closedby="any" aria-label="Search projects">
+  <label class="command-search">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg>
+    <span class="spinner" aria-hidden="true"></span>
+    <input class="command-input" id="jump-input" type="search" role="combobox" aria-expanded="true" aria-controls="jump-list" aria-autocomplete="list" aria-label="Search projects" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Search projects" autofocus>
+    <kbd class="kbd">Esc</kbd>
+  </label>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="jump" command="close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+  <div class="listbox command-list" id="jump-list" role="listbox" aria-label="Projects">
+    <div class="listbox-busy">Searching projects…</div>
+    <div class="listbox-empty" id="jump-empty">No projects match.</div>
+    <hr class="listbox-separator">
+    <div class="listbox-option listbox-action" role="option" id="jump-create" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg><span id="jump-create-name">Create project</span></div>
+  </div>
+  <p class="command-status" role="status"></p>
+  <footer class="command-footer">
+    <span class="command-hint"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span>
+    <span class="command-hint"><kbd class="kbd">↵</kbd> to open</span>
+    <span class="command-hint"><kbd class="kbd">Esc</kbd> to close</span>
+  </footer>
+</dialog>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var palette = document.getElementById('jump')
+  var field = document.getElementById('jump-input')
+  var list = document.getElementById('jump-list')
+  var empty = document.getElementById('jump-empty')
+  var create = document.getElementById('jump-create')
+  var name = document.getElementById('jump-create-name')
+  var projects = ['atlas-api', 'atlas-docs', 'atlas-mobile', 'atlas-web', 'billing-worker', 'design-tokens', 'edge-cache', 'status-page']
+  var asked = 0
+  MasterUI.command(palette, { filter: false })
+
+  // Stands for a request to a server: the projects whose name holds the query, most of a second later.
+  // A search for 404 fails, as a request sometimes does.
+  function search(query) {
+    return new Promise(function (resolve, reject) {
+      setTimeout(function () {
+        if (query === '404') reject(new Error('Not found'))
+        else resolve(projects.filter(function (project) { return project.indexOf(query) > -1 }).slice(0, 5))
+      }, 700)
+    })
+  }
+
+  function write(matches) {
+    list.querySelectorAll('.listbox-option:not(.listbox-action)').forEach(function (option) { option.remove() })
+    matches.forEach(function (project) {
+      var option = document.createElement('div')
+      option.className = 'listbox-option'
+      option.setAttribute('role', 'option')
+      option.id = 'jump-' + project
+      option.textContent = project
+      list.insertBefore(option, list.querySelector('.listbox-busy'))
+    })
+  }
+
+  function load() {
+    var ticket = ++asked
+    var query = field.value.trim().toLowerCase()
+    list.setAttribute('aria-busy', 'true')
+    search(query).then(function (matches) {
+      // An answer to an older query that arrives late is dropped.
+      if (ticket !== asked) return
+      empty.textContent = 'No projects match.'
+      // The action offers what the search did not find.
+      create.hidden = !query || matches.indexOf(query) > -1
+      name.textContent = 'Create project “' + query + '”'
+      write(matches)
+      list.removeAttribute('aria-busy')
+    }, function () {
+      if (ticket !== asked) return
+      empty.textContent = 'Could not load projects. Type on to search again.'
+      create.hidden = true
+      write([])
+      list.removeAttribute('aria-busy')
+    })
+  }
+
+  field.addEventListener('input', load)
+  load()
+})
+</script>`} caption="Type a name: the answer takes most of a second. Enter waits for it. A name no project has can be created, and a search for 404 fails." />
+
+- **The spinner is in the search row.** Write a [`spinner`](/components/spinner) after the icon, hidden from assistive technology. While the list is busy it takes the icon's place, where the reader is looking, and the field's text does not move. It is not drawn otherwise.
+- **The list never says it is empty while it waits.** With no result to show it shows its `listbox-busy`, "Searching projects…", written before the `listbox-empty`. Results of an older answer stay, stepped back, so the palette keeps its height.
+- **<kbd>Enter</kbd> waits.** A busy list has no active option of the behavior's choosing, so <kbd>Enter</kbd> cannot run a result of an older answer. When the list is busy no longer, the first result becomes the active one. A result the reader moved to with the arrow keys stays theirs to run.
+- **A screen reader is told.** Focus stays in the field, so nothing reads the line in the list. The behavior writes the words of `listbox-busy`, or those of `listbox-empty` once the answer holds nothing, into the `command-status`, 400ms after the list last changed: a quick answer and each key of a reader still typing say nothing.
+- **What the search did not find** is an [action](/components/listbox#actions): "Create project “edge”" after a `listbox-separator`, shown and hidden by the page with `hidden`. Running it closes the palette, as running any command does. So a failure has no Retry row here: say what happened in `listbox-empty`, and ask again when the reader types on.
+
+Number the requests and drop every answer but the newest one's, as a [combobox that loads its options](/components/combobox#loading) does.
+
 ## Keyboard \{#keyboard\}
 
 <ContractTable name="command" show="keyboard" />
@@ -165,16 +315,28 @@ A palette that searches documents shows more than a name: where a result is, and
 - Name the dialog with `aria-label`. Put `autofocus` on the input so typing starts at once.
 - The input is a combobox that controls the listbox, as in a [combobox](/components/combobox#accessibility); here the list is always expanded.
 - Every command in the palette must be reachable some other way. A palette is a shortcut, not the only door.
+- Give the palette a `dialog-close` with an accessible name. A touch screen has no <kbd>Esc</kbd>, and a screen reader's user on a phone needs a button to leave by.
+- Where results come from a server, say `aria-busy="true"` on the list [while they load](#loading) and give the dialog a `command-status`, so the wait and an empty answer are announced.
 
 ## React, Svelte and Vue \{#frameworks\}
 
-The `command` component renders the palette from a list of commands, attaches the behavior and tells the application when the palette opens and closes. Copy it into the project with `npx master-ui add command`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
+The `command` component renders the palette from a list of commands, attaches the behavior and tells the application when the palette opens and closes. `closeLabel` names the close button a touch screen shows. For results from a server, set `filter` to false, give the matches as `items`, `busy` while a request is out and `loading` with the words of the busy line: the component writes the attribute, the line, the spinner and the status region. An item with `action` is written with `listbox-action`. Copy it into the project with `npx master-ui add command`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
 
 <FrameworkSource name="command" />
 
 ## Classes \{#classes\}
 
 <ContractTable name="command" />
+
+## Custom properties \{#custom-properties\}
+
+<ContractTable name="command" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['dialog', 'listbox', 'combobox', 'menu']} />
+
+<ComponentLinks kind="blocks" slugs={['search']} />
 
 ## Source \{#source\}
 

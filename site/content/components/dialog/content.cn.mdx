@@ -5,6 +5,7 @@ description: "以浮层面板呈现的原生模态对话框，打开和关闭均
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -12,10 +13,10 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 <ComponentPreview name="default" height={304} title="对话框" bodyClass="flex items-center justify-center p-lg min-h(300)" html={`<button type="button" class="btn" commandfor="delete-project" command="show-modal">Delete project</button>
 
-<dialog id="delete-project" class="dialog" closedby="any" aria-labelledby="delete-project-title">
+<dialog id="delete-project" class="dialog" role="alertdialog" aria-labelledby="delete-project-title" aria-describedby="delete-project-description">
   <header class="dialog-header">
     <h2 class="dialog-title" id="delete-project-title">Delete this project?</h2>
-    <p class="dialog-description">Atlas and its 14 deployments are removed, and its domains stop resolving at once.</p>
+    <p class="dialog-description" id="delete-project-description">Atlas and its 14 deployments are removed, and its domains stop resolving at once.</p>
   </header>
   <footer class="dialog-footer">
     <button type="button" class="btn" commandfor="delete-project" command="close" autofocus>Cancel</button>
@@ -28,7 +29,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 三个属性即可实现过去需要脚本处理的模态对话框行为：
 
 - 在按钮上将 `commandfor="id"` 与 `command="show-modal"` 搭配使用，即可将对话框以模态方式打开。`command="close"` 关闭对话框，并将焦点还给打开它的按钮。
-- 在对话框上添加 `closedby="any"` 后，点击遮罩也能关闭对话框。按 <kbd>Esc</kbd> 始终可以关闭。如果误点可能导致工作成果丢失，请省略此属性。在不支持此属性的浏览器中，<kbd>Esc</kbd> 和关闭按钮仍然有效。
+- 在对话框上添加 `closedby="any"` 后即可点击外部关闭：点击遮罩会关闭对话框，与始终有效的 <kbd>Esc</kbd> 一样。如果误点可能导致工作成果丢失，请省略此属性；所有[警告对话框](#alert-dialog)也都要省略，上面的示例就是如此。在不支持此属性的浏览器中，<kbd>Esc</kbd> 和关闭按钮仍然有效。
 - 对话框内的 `<form method="dialog">` 会在提交时关闭对话框，并通过对话框的 `returnValue` 报告使用了哪个按钮。
 
 模态对话框打开时，后方页面无法交互，也不会滚动。
@@ -66,6 +67,80 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
     <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
   </button>
 </dialog>`} />
+
+## 警告对话框 \{#alert-dialog\}
+
+如果对话框要打断读者，询问是否继续一项无法撤销的操作（例如删除项目或放弃更改），它就是警告对话框：标记不变，只需加上 `role="alertdialog"`。它与承载任务的对话框有四点不同。
+
+- **打开时连同所问的问题一起读出。** 让 `aria-describedby` 指向 `dialog-description`。这样对话框打开时，屏幕阅读器会读出标题和说明；普通对话框只读出标题，其余内容留给读者自己去找。
+- **焦点从不会造成损失的操作开始。** 给这个操作加上 `autofocus`，这样即使匆忙中按下 <kbd>Enter</kbd>，工作成果也能保住。破坏性操作排在最后，使用 `btn-primary btn-danger`，并写明它会做什么：写“放弃更改”，而不是“确定”。
+- **不支持点击外部关闭。** 省略 `closedby`。这样模态对话框只会因关闭请求而关闭，其他操作都不会关闭它；原本想点页面却按在遮罩上，也不会被当作回答。
+- **<kbd>Esc</kbd> 仍然表示取消。** 它像安全操作一样关闭对话框。请在破坏性按钮被点击或表单提交时执行操作，绝不要只依据 `close` 事件：对话框会保留上一次作答时的 `returnValue`，因此之前选过一次“放弃”后，再按 <kbd>Esc</kbd> 读到的仍会是“放弃”。
+
+<ComponentPreview name="alert-dialog" height={304} title="警告对话框" bodyClass="flex items-center justify-center p-lg min-h(300)" html={`<button type="button" class="btn" commandfor="discard-changes" command="show-modal">Close editor</button>
+
+<dialog id="discard-changes" class="dialog dialog-sm" role="alertdialog" aria-labelledby="discard-changes-title" aria-describedby="discard-changes-description">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="discard-changes-title">Discard unsaved changes?</h2>
+    <p class="dialog-description" id="discard-changes-description">The edits made to the build settings of Atlas since 14:02 are lost.</p>
+  </header>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="discard-changes" command="close" autofocus>Keep editing</button>
+    <button type="button" class="btn btn-primary btn-danger" commandfor="discard-changes" command="close">Discard changes</button>
+  </footer>
+</dialog>`} caption="打开后按一下遮罩，什么也不会发生。按 Esc 或“Keep editing”（继续编辑）都会回到工作中。" />
+
+警告对话框没有 `dialog-close`：角落里的叉号会成为第三种回答，却没有说明工作成果会怎样。只在名副其实的场合使用警告对话框。对话框中的表单、设置列表或可以稍后处理的消息使用普通对话框；不阻碍任何操作的警告则是页面中的[行内提示](/components/alert)。
+
+### 输入名称以确认 \{#type-to-confirm\}
+
+如果损失很大，还会波及他人（例如整个项目或整个团队），请读者输入它的名称。在字段中填入该名称之前，破坏性按钮保持禁用，因此不会因为习惯性地按下第二个按钮就回答了这个问题。
+
+<ComponentPreview name="type-to-confirm" height={416} title="输入名称以确认" bodyClass="flex items-center justify-center p-lg min-h(416)" html={`<button type="button" class="btn btn-danger" commandfor="delete-atlas" command="show-modal">Delete project</button>
+
+<dialog id="delete-atlas" class="dialog" role="alertdialog" aria-labelledby="delete-atlas-title" aria-describedby="delete-atlas-description">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="delete-atlas-title">Delete Atlas?</h2>
+    <p class="dialog-description" id="delete-atlas-description">Its 14 deployments, its environment variables and its two domains are removed for all 6 members. This cannot be undone.</p>
+  </header>
+  <form class="dialog-body" method="dialog" id="delete-atlas-form">
+    <div class="field">
+      <label for="delete-atlas-name">Project name</label>
+      <input class="input" id="delete-atlas-name" aria-describedby="delete-atlas-hint" required pattern=" *atlas *" autocomplete="off" autocapitalize="none" spellcheck="false" autofocus>
+      <span class="field-hint" id="delete-atlas-hint">Type <strong id="delete-atlas-word">atlas</strong> to confirm.</span>
+    </div>
+  </form>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="delete-atlas" command="close">Cancel</button>
+    <button type="submit" class="btn btn-primary btn-danger" form="delete-atlas-form" id="delete-atlas-submit">Delete project</button>
+  </footer>
+</dialog>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var dialog = document.getElementById('delete-atlas')
+  var field = document.getElementById('delete-atlas-name')
+  var submit = document.getElementById('delete-atlas-submit')
+  var name = document.getElementById('delete-atlas-word').textContent
+
+  // Spaces around the name are forgiven, which a paste brings; its letters and their case are not.
+  function match() {
+    submit.disabled = field.value.trim() !== name
+  }
+
+  field.addEventListener('input', match)
+  // Closed either way, it forgets what was typed: the next time starts from nothing.
+  dialog.addEventListener('close', function () {
+    field.value = ''
+    match()
+  })
+  match()
+})
+</script>`} caption="在字段内容变为 atlas 之前（前后有无空格均可），“Delete project”保持禁用。" />
+
+- **字段由操作说明来描述。** 标签说明字段要填什么（“Project name”），`aria-describedby` 指向提示，因此屏幕阅读器会连同字段一起读出“Type atlas to confirm”。名称以文本形式写在提示中，可以阅读、选中和复制。
+- **允许粘贴。** 禁止粘贴什么也保护不了：它会挡住密码管理器，也会挡住无法自己输入名称的读者，而其他人照样会把名称打出来。关闭 `autocomplete`、`autocapitalize` 和 `spellcheck`，因为它们会改动名称或主动给出名称。
+- **匹配时只容忍名称前后的空格。** 粘贴或双击选词常会带入空格；换了一个字母或大小写不同，就是另一个名称。脚本用 `value.trim()` 与名称比较，`pattern` 则向浏览器表达同样的规则。
+- **脚本运行之前也能正常工作。** 在字段匹配之前，`required` 和 `pattern` 会让浏览器拒绝提交表单；脚本只负责额外禁用按钮，所以按钮由脚本自己禁用，而不是在标记中直接写成禁用。这里焦点从字段开始：字段不匹配时按 <kbd>Enter</kbd>，什么也不会提交。
 
 ## 尺寸 \{#sizes\}
 
@@ -164,6 +239,102 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
   </footer>
 </dialog>`} />
 
+## 全屏 \{#fullscreen\}
+
+需要占满整个手机屏幕的任务，例如字段很多的表单或正在撰写的消息，使用 `dialog-fullscreen`。在宽度小于 40rem 或高度小于 30rem 的视口中，对话框就是整个视口：没有外边距、圆角和阴影。头部保留在顶部，`dialog-body` 占据中间的高度并可滚动，底部位于最下方。四边都会避开设备覆盖在页面上的部分：状态栏、主屏幕指示条，以及横屏时的刘海。
+
+<ComponentPreview name="fullscreen" height={560} title="全屏" responsive bodyClass="flex items-center justify-center p-lg min-h(560)" html={`<button type="button" class="btn btn-primary" commandfor="new-issue" command="show-modal">New issue</button>
+
+<dialog id="new-issue" class="dialog dialog-fullscreen" aria-labelledby="new-issue-title">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="new-issue-title">New issue</h2>
+    <p class="dialog-description">In Atlas, on the web dashboard.</p>
+  </header>
+  <form class="dialog-body flex flex-col gap-md" method="dialog" id="new-issue-form">
+    <label class="field">
+      Title
+      <input class="input" value="Build log stops at 4 MB" required autofocus>
+    </label>
+    <label class="field">
+      What happened
+      <textarea class="input" rows="5">The log of deployment 9f2c41a ends in the middle of a line, and the rest never loads.</textarea>
+    </label>
+    <label class="field">
+      Assignee
+      <select class="select">
+        <option class="select-option">Grace Hopper</option>
+        <option class="select-option">Linus Torvalds</option>
+        <option class="select-option">Margaret Hamilton</option>
+      </select>
+    </label>
+    <label class="field">
+      Priority
+      <select class="select">
+        <option class="select-option">Normal</option>
+        <option class="select-option">High</option>
+        <option class="select-option">Urgent</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" class="checkbox" checked> Email me when it is answered</label>
+  </form>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="new-issue" command="close">Cancel</button>
+    <button type="submit" class="btn btn-primary" form="new-issue-form">Create issue</button>
+  </footer>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="new-issue" command="close" aria-label="Close">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+  </button>
+</dialog>`} caption="打开后把预览调窄：宽度小于 40rem 时，对话框占满整个预览。" />
+
+- **只在小屏幕上全屏。** 在宽度至少 40rem 且高度至少 30rem 的视口中，它是按自身尺寸居中显示的对话框，`dialog-sm` 和 `dialog-lg` 也一样。在大屏幕上铺满整个屏幕的对话框会遮住它所属的页面，文字行也会长得难以阅读；在大屏幕上需要这么多空间的任务，应该做成一个独立的页面。
+- **需要一个看得见的出口。** 它旁边没有露出任何遮罩，因此 `closedby="any"` 无处可点。请保留 `dialog-close`，或在底部放一个“取消”；<kbd>Esc</kbd> 和手机的返回手势会像关闭其他对话框一样关闭它。
+- **像底部面板一样升起。** 它从底边升起，也从底边离开。[底部面板](#sheet)的高度随内容而定，上方仍能看到页面；全屏对话框无论内容多少，都占满整个屏幕。
+- **它不是抽屉，也不是底部面板。** 不要与 `dialog-drawer`、`dialog-sheet` 和 `dialog-swipe` 同时使用。
+
+## 小屏幕上的底部面板 \{#sheet-small\}
+
+`dialog-sheet-small` 让对话框在小屏幕上（宽度小于 40rem 或高度小于 30rem 的视口）变为[底部面板](#sheet)，在更大的视口中保持原样。居中的对话框在手机上变为底部面板；搭配 `dialog-drawer` 时，它在平板上是抽屉，在手机上是底部面板。两者用的是同一份标记，也不需要脚本来切换类名。
+
+<ComponentPreview name="sheet-small" height={512} title="在手机上变为底部面板的抽屉" responsive bodyClass="flex items-center justify-center p-lg min-h(512)" html={`<button type="button" class="btn" commandfor="file-details" command="show-modal">Details</button>
+
+<dialog id="file-details" class="dialog dialog-drawer dialog-sheet-small" closedby="any" aria-labelledby="file-details-title">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="file-details-title">Launch plan.pdf</h2>
+    <p class="dialog-description">PDF, 2.4 MB, in Marketing</p>
+  </header>
+  <div class="dialog-body">
+    <dl class="data-list">
+      <div class="data-list-item">
+        <dt class="data-list-term">Owner</dt>
+        <dd class="data-list-value">Ada Lovelace</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Modified</dt>
+        <dd class="data-list-value">12 Dec 2026 by Grace Hopper</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Shared with</dt>
+        <dd class="data-list-value">The design team</dd>
+      </div>
+    </dl>
+  </div>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="file-details" command="close">Close</button>
+    <button type="button" class="btn btn-primary" commandfor="file-details" command="close">Share</button>
+  </footer>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="file-details" command="close" aria-label="Close details">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+  </button>
+</dialog>`} caption="打开后把预览调窄：宽度小于 40rem 时，抽屉变为贴着底边的底部面板。" />
+
+- **高度随内容而定。** 最高比视口矮 3rem，超过这个高度后，`dialog-body` 在头部和底部之间滚动。如果像抽屉那样与屏幕等高，寥寥几行详情就会悬挂在手机屏幕的顶部。
+- **在手机上横跨整个屏幕。** 它与视口同宽，上限取自身的 `--dialog-width` 与 28rem 中较大的一个，因此宽 18rem 的起始侧抽屉仍会变成横跨屏幕的底部面板，而不是屏幕中间的一窄条。
+- **保留一个看得见的出口。** 有 `closedby="any"` 时，点一下面板上方的页面即可关闭，<kbd>Esc</kbd> 也照常有效。也请加上 `dialog-close`：在手机上，拇指先够到的是叉号，而不是底部面板上方那一条页面，读者也未必知道点那一条能关闭面板。
+- **不跟随手指移动。** 可滑动关闭的底部面板在任何尺寸下都是 `dialog-sheet` 加 `dialog-swipe`；此类不要与 `dialog-sheet`、`dialog-fullscreen` 和 `dialog-swipe` 同时使用。
+- **不由页面决定。** 与 `dialog-fullscreen` 一样，此类读取的是视口，而不是侧边栏或某个区域的宽度。如果布局要在自己设定的宽度把抽屉换成底部面板，仍需由脚本切换这两个类；只需要手机上的底部面板时，就可以去掉那段脚本。
+
+承载独立任务的[弹出层](/components/popover#sheet-small)（例如带“应用”按钮的筛选器）也有同样的修饰类 `popover-sheet-small`，贴到底边后仍然是弹出层。
+
 ## 滑动关闭 \{#swipe\}
 
 为抽屉或底部面板添加 `dialog-swipe` 后，它会跟随手指、触控板或鼠标移动，松手即可关闭。对话框本身变为面板移动的轨道：透明，与视口一样大。将对话框原有的全部内容放进带有材质的 `dialog-panel`，并为底部面板添加 `dialog-handle`，即顶部边缘的一道短凹槽，提示从哪里拖动。挂载 `drawer` 行为脚本；`attach()` 会找到所有 `dialog-swipe`。
@@ -260,19 +431,25 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 ## 动效 \{#motion\}
 
-对话框从正常尺寸的 97%、向下偏移 0.5rem 的位置淡入，入场耗时 280ms，退场耗时 160ms。样式表用 CSS 实现入场和退场。`@starting-style` 定义首个渲染帧，`display` 和 `overlay` 使用 `allow-discrete` 进行过渡，使退场动画在对话框离开顶层前播完。启用减少动态效果时，仅保留淡入淡出。
+对话框从正常尺寸的 97%、向下偏移 0.5rem 的位置淡入，入场耗时 280ms，退场耗时 160ms。样式表用 CSS 实现入场和退场。`@starting-style` 定义首个渲染帧，`display` 和 `overlay` 使用 `allow-discrete` 进行过渡，使退场动画在对话框离开顶层前播完。抽屉从所在边缘滑入；底部面板、小屏幕上的底部面板和全屏对话框从底边升起。启用减少动态效果时，仅保留淡入淡出。
+
+## 键盘操作 \{#keyboard\}
+
+<ContractTable name="dialog" show="keyboard" />
 
 ## 无障碍 \{#accessibility\}
 
 - 让 `aria-labelledby` 指向对话框的 `dialog-title`，为对话框提供无障碍名称。
-- 通过 `show-modal` 打开对话框时，焦点会移入对话框，关闭后则返回触发按钮。将 `autofocus` 加到应首先获得焦点的字段上。确认破坏性操作时，将它加到安全的操作上。
+- 通过 `show-modal` 打开对话框时，焦点会移入对话框，关闭后则返回触发按钮。将 `autofocus` 加到应首先获得焦点的字段上。确认破坏性操作时，将它加到安全的操作上，并把对话框设为[警告对话框](#alert-dialog)：设置 `role="alertdialog"`，并用 `aria-describedby` 指向它的说明。
+- 从[菜单](/components/menu#behavior)项打开的对话框会关闭其下方的菜单；对话框关闭时，菜单行为脚本会把焦点交还给菜单按钮，因为打开对话框的菜单项此时已经隐藏。
+- 可滚动且不含控件的 `dialog-body` 是 <kbd>Tab</kbd> 键的一个停靠点，以便用方向键滚动它；如果它前面没有能获得焦点的元素，Chromium 会把对话框的第一个焦点交给它。它的焦点环画在内侧，因为对话框会裁掉超出边缘的部分。如果读者从哪个控件开始很重要，请在该控件上加 `autofocus`。
 - 轻点之后，Safari 会在浏览器于对话框中聚焦的控件上绘制键盘焦点环。`drawer` 行为脚本可挂载到任何对话框上，无论是否可滑动关闭；对话框由按压打开时，它会让该控件重新获得焦点，但不显示焦点环。由按键打开时，焦点环会标出焦点所在的位置；文本字段则保留焦点环，标示输入的文字会进入哪里。
 - 当前版本的 Chrome、Edge、Firefox 和 Safari 均支持 `command` 和 `commandfor`。在旧版浏览器中，从点击事件处理函数调用 `dialog.showModal()`，继续使用同一份样式表。
 - 滑动绝不能是唯一的关闭方式：保留关闭按钮或能关闭对话框的操作，<kbd>Esc</kbd> 仍然有效。在带停靠高度的底部面板中，手柄是带有无障碍名称（例如“底部面板高度”）的按钮，按键和点击都能像拖动一样改变高度；没有停靠高度时，手柄是对辅助技术隐藏的凹槽。手柄的命中区域宽 64px、高 24px，在触摸屏上高度增至 44px。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
-`dialog` 组件根据应用状态打开和关闭对话框，并在浏览器打开或关闭对话框时发出通知。触发控件和对话框内部各部分的标记由页面自行编写。组件为每个对话框挂载 `drawer` 行为脚本，因此带有 `dialog-swipe` 和 `dialog-panel` 的抽屉或底部面板松手即可关闭，并像其他关闭方式一样发出通知；对没有 `dialog-swipe` 的对话框，该行为脚本只会让浏览器在轻点后聚焦的控件不显示焦点环。使用 `npx master-ui add dialog` 将组件复制到项目中。参见 [React、Svelte 和 Vue](/guide/frameworks) 了解组件的实现和用法。
+`dialog` 组件根据应用状态打开和关闭对话框，并在浏览器打开或关闭对话框时发出通知。触发控件和对话框内部各部分的标记由页面自行编写。组件为每个对话框挂载 `drawer` 行为脚本，因此带有 `dialog-swipe` 和 `dialog-panel` 的抽屉或底部面板松手即可关闭，并像其他关闭方式一样发出通知；对没有 `dialog-swipe` 的对话框，该行为脚本只会让浏览器在轻点后聚焦的控件不显示焦点环。组件默认为对话框设置 `closedby="any"`，传入 `role="alertdialog"` 时则设置 `closedby="closerequest"`；如需其他行为，请传入 `closedby`。使用 `npx master-ui add dialog` 将组件复制到项目中。参见 [React、Svelte 和 Vue](/guide/frameworks) 了解组件的实现和用法。
 
 <FrameworkSource name="dialog" />
 
@@ -283,6 +460,12 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 ## 自定义属性 \{#custom-properties\}
 
 <ContractTable name="dialog" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['popover', 'panel', 'command', 'lightbox']} />
+
+<ComponentLinks kind="blocks" slugs={['share']} />
 
 ## 源码 \{#source\}
 

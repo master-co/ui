@@ -1,0 +1,257 @@
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
+
+A QR code hands something from this screen to a phone: a setup key for an authenticator app, a link that signs the phone in, a ticket to show at a door. The `qr` class is the plate it stands on, light in both themes, and the code is one inline `<svg>` that the `qr` [behavior](/guide/behaviors) writes from the plate's `data-value`. A camera is not always at hand, and a phone cannot scan its own screen, so the same destination always stands beside the code as text: a link to follow, or a key with a [copy](/components/copy) button.
+
+<ComponentPreview name="default" height={208} narrowHeight={351} title="QR" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-lg">
+  <div class="qr" data-value="otpauth://totp/Atlas:mina%40atlas.dev?secret=JBSWY3DPEHPK3PXP&issuer=Atlas">
+    <svg class="qr-code" role="img" aria-label="QR code to add Atlas to an authenticator app"></svg>
+  </div>
+  <div class="grid gap-sm max-w(240)">
+    <p class="m(0) fg-text-strong font-medium">Scan with your authenticator app</p>
+    <p class="m(0) text-sm fg-text-muted">No camera at hand? Enter this setup key instead.</p>
+    <div class="flex items-center gap(6)">
+      <code class="code" id="qr-setup-key">JBSW Y3DP EHPK 3PXP</code>
+      <button type="button" class="btn btn-quiet btn-square btn-sm copy" commandfor="qr-setup-key" command="--copy" value="JBSWY3DPEHPK3PXP" aria-label="Copy the setup key">
+        <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+        <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      </button>
+      <output class="copy-status"></output>
+    </div>
+  </div>
+</div>`} caption="Setting up two-factor authentication: the code holds an otpauth address, and the key in it stands beside it to type or copy." />
+
+## How it works \{#how-it-works\}
+
+- `qr` is the plate: a square `--qr-size` across in `--color-surface-scan`, with a half-pixel contour and no shadow. `data-value` on it is what the code holds, and `data-level` its [error correction](#levels).
+- `qr-code` is the drawing, an inline `<svg>` with `role="img"` and an `aria-label` that says what scanning does. The page writes it empty; the behavior writes its `viewBox` and one `<path>` with the `qr-modules` class, every dark module in it.
+- The drawing is measured in modules, with the four modules of quiet zone a camera needs on every side already in the `viewBox`. So the plate takes no padding, the code scales with the plate and no script runs when the size changes. Nothing else may stand in that margin.
+- The modules are drawn with crisp edges, in `--color-on-scan`, and nothing is laid over them: no shadow, no blur, no tint. Put the plate on any surface; the surface is not the component's.
+
+A QR code holds text. What a phone does with it is decided by the text: an `https://` address opens, an `otpauth://` address is offered to an authenticator app, `WIFI:` joins a network, and anything else is shown as text.
+
+## The behavior \{#behavior\}
+
+`attach()` finds every `qr` and writes its code. To attach one, or to give the value from a script:
+
+```js name=app.js
+import { qr } from '@master/ui/behaviors/qr.js'
+
+const code = qr(document.querySelector('.qr'))
+
+code.value                                  // 'https://atlas.dev/signin/9f2c1a7e04'
+code.value = 'https://atlas.dev/signin/41c7' // writes another code
+```
+
+- **The value.** The behavior reads `data-value` and writes the code again whenever the page changes it, or `data-level`. `value` on what it returns is the same thing from a script; setting it dispatches nothing and leaves the attribute as it was. The options `value` and `level` take the place of the two attributes.
+- **What it writes.** A QR Code Model 2 symbol, the kind every phone reads: the smallest of the forty versions that holds the value at its level, in the densest of three modes the whole value allows (digits, the capitals-and-digits alphanumeric set, or the bytes of its UTF-8), with its Reed–Solomon codewords and the mask the standard's four penalty rules score lowest.
+- **A drawing that is already there.** A code a [server drew](#server) is compared, found right and left alone: no attribute is written. A plate with no `data-value` is not touched at all.
+- **Too long.** The largest code holds 2,953 bytes at level L and 1,273 at H. A longer value is a `RangeError`: thrown where a script set `value`, and the drawing keeps the code it had; reported as an uncaught error when it came from the attribute, so the rest of the page still attaches. A code that long would not scan from a screen anyway: put a short address in the code and the data behind it.
+
+The function the behavior returns stops following the attributes. The drawing stays.
+
+## Sizes \{#sizes\}
+
+`--qr-size` is the side of the plate, 10rem unless set. `qr-sm` is 7.5rem and `qr-lg` 13rem. The size to choose follows from what the code holds, not from the room there is: a longer value makes a code of more modules, and a camera needs every module about 3 CSS pixels wide.
+
+<ComponentPreview name="sizes" height={293} mediumHeight={477} narrowHeight={621} title="Sizes" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-col items-center gap-md">
+  <div class="flex flex-col flex-row@media(min-width:30rem) flex-wrap items-center items-end@media(min-width:30rem) justify-center gap-lg">
+    <div class="qr qr-sm" data-value="https://atlas.dev/t/8F2K">
+      <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    </div>
+    <div class="qr" data-value="https://atlas.dev/t/8F2K">
+      <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    </div>
+    <div class="qr qr-lg" data-value="https://atlas.dev/t/8F2K">
+      <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    </div>
+  </div>
+  <a class="link" href="https://atlas.dev/t/8F2K">atlas.dev/t/8F2K</a>
+</div>`} caption="One short address at qr-sm, the default and qr-lg." />
+
+So the plate has a floor: the width of the drawing's `viewBox`, quiet zone included, times three pixels. The stylesheet cannot know what the code holds, so it does not enforce it; [`qrLayout()`](#server) tells the count, as `size + 8`.
+
+| Plate | Side | Largest code | Holds at L, M, Q, H |
+| --- | --- | --- | --- |
+| `qr-sm` | 120px | Version 3, 29 modules | 53, 42, 32, 24 bytes |
+| `qr` | 160px | Version 7, 45 modules | 154, 122, 86, 64 bytes |
+| `qr-lg` | 208px | Version 11, 61 modules | 321, 251, 177, 137 bytes |
+
+A byte is a character of an address. Digits alone fit more than twice as many, and capitals with digits about half as many again. On paper, a code is read from about ten times its side: keep one that is held in the hand at 2cm or more, and one on a wall as wide as a tenth of the distance it is read from. The plate never grows past the room it is given, so check the floor at the narrowest width the page allows.
+
+## Error correction \{#levels\}
+
+A code carries spare codewords, and a camera restores what it cannot see from them. `data-level` sets how many. More of them makes the same value a larger code with smaller modules, so a higher level is a trade and not simply safer.
+
+<ComponentPreview name="levels" height={247} mediumHeight={425} narrowHeight={425} title="Error correction" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-col items-center gap-md">
+  <div class="grid grid-cols(2) grid-cols(4)@media(min-width:40rem) gap-md">
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="L">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level L"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">L</span> · 29 modules</figcaption>
+    </figure>
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="M">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level M"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">M</span> · 29 modules</figcaption>
+    </figure>
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="Q">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level Q"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">Q</span> · 33 modules</figcaption>
+    </figure>
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="H">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level H"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">H</span> · 37 modules</figcaption>
+    </figure>
+  </div>
+  <a class="link" href="https://atlas.dev/invite/mina-okafor">atlas.dev/invite/mina-okafor</a>
+</div>`} caption="The same address at each level: 29 modules across at L and M, 33 at Q, 37 at H." />
+
+| Level | Restores about | Use it for |
+| --- | --- | --- |
+| `L` | 7% | A long value on a clean screen, where the size of the modules matters more than damage |
+| `M` | 15% | A screen, and most things. The default |
+| `Q` | 25% | Print that is handled, folded or seen through glass. The lowest level a [mark](#mark) is written at |
+| `H` | 30% | A code with a mark, a sticker, a label, anything that will be scratched or partly covered |
+
+## A mark \{#mark\}
+
+`qr-mark` puts a mark on the middle of the code: an `<img>` with an empty `alt`, or a box that holds one [icon](/components/icon). A mark covers modules, and a camera has to restore every one of them from the error correction. So the component does it only where that is honest:
+
+- The mark is a fifth of the plate across, and no larger. With the clear square around it, it takes between 5% and 8% of the code's modules.
+- With a `qr-mark` in the plate, the behavior writes the code at level H, or at Q when `data-level` asks for Q, and never lower. It leaves the modules under the mark out of the drawing, half a module wider on every side, so the mark stands on a clear square.
+- It then takes the smallest version in which no block of the code loses more than half of what its error correction restores. The other half stays for the camera. A short address therefore becomes a version 6 code, 41 modules across, where level M alone would have written version 3: give it `qr-lg`, or at least the default size.
+
+<ComponentPreview name="mark" height={256} narrowHeight={391} title="A mark" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-md">
+  <div class="qr qr-lg" data-value="https://atlas.dev/t/8F2K-QX41">
+    <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    <span class="qr-mark"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5H20Q21.5 5 21.5 6.5V9A3 3 0 0 0 21.5 15V17.5Q21.5 19 20 19H4Q2.5 19 2.5 17.5V15A3 3 0 0 0 2.5 9V6.5Q2.5 5 4 5Z"/><path d="M15 7.5L15 16.5" stroke-linecap="butt" stroke-dasharray="1.5 2.25"/></svg></span>
+  </div>
+  <div class="grid gap-sm max-w(208)">
+    <p class="m(0) fg-text-strong font-medium">Show this at the door</p>
+    <p class="m(0) text-sm fg-text-muted">Or open the ticket on the phone you will bring.</p>
+    <div class="flex items-center gap(6)">
+      <a class="link" id="qr-ticket-link" href="https://atlas.dev/t/8F2K-QX41">atlas.dev/t/8F2K-QX41</a>
+      <button type="button" class="btn btn-quiet btn-square btn-sm copy" commandfor="qr-ticket-link" command="--copy" value="https://atlas.dev/t/8F2K-QX41" aria-label="Copy the ticket link">
+        <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+        <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      </button>
+      <output class="copy-status"></output>
+    </div>
+  </div>
+</div>`} caption="A ticket with the product's mark: level H, with the middle left clear." />
+
+Keep the mark plain and dark on the plate: it takes `--color-on-scan`. The behavior looks for the mark each time it writes the code, so one added later counts from the next change of the value. A mark laid over a code that was not written for one, a larger mark, or a second one in a corner is outside what the component promises. The corners belong to the three finder patterns, and a camera that loses one finds no code at all.
+
+## Expired, used and loading \{#states\}
+
+A code that signs a phone in is good for a short time and for one use. When it is not to be read any more, `qr-veil` lies over the plate: the modules step back to a trace no camera reads, the mark leaves, and the veil says what happened and holds the way on. It is a part and not a state of the plate, because what it holds is the page's: a few words and a [button](/components/button). Show and take it away with the `hidden` attribute.
+
+<ComponentPreview name="expired" height={208} narrowHeight={361} title="Expired" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-lg">
+  <div class="qr" data-value="https://atlas.dev/signin/9f2c1a7e04">
+    <svg class="qr-code" role="img" aria-label="QR code that signs your phone in to Atlas"></svg>
+    <div class="qr-veil">
+      <span>This code expired</span>
+      <button type="button" class="btn btn-sm">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.1767 6.5674A5.9666 5.9666 0 0 1 12.3585 3.6514L13.7126 5.0075A0.5 0.5 0 0 1 13.8253 5.2444A0.7044 0.7044 0 0 1 13.2444 5.8253A0.5008 0.5008 0 0 1 12.9797 5.6869L11.6364 4.3432Q10.6813 3.3314 9.3396 2.9629Q7.9979 2.5945 6.66 2.9768Q5.3222 3.359 4.3776 4.3807Q3.4331 5.4023 3.1567 6.766A0.5 0.5 0 0 1 2.1667 6.6649A0.4988 0.4988 0 0 1 2.1767 6.5674Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M13.3333 2.3333L13.3333 5.1333A0.2 0.2 0 0 1 13.1333 5.3333L10.3333 5.3333"/><path d="M2.1747 10.7556A0.5008 0.5008 0 0 0 2.3131 11.0203L3.6415 12.3486A5.9659 5.9659 0 0 0 13.8276 9.4084A0.5 0.5 0 0 0 12.8631 9.1632L12.8433 9.234Q12.5669 10.5977 11.6224 11.6193Q10.6778 12.641 9.34 13.0232Q8.0021 13.4055 6.6604 13.0371Q5.3187 12.6686 4.3636 11.6568L2.9925 10.2874A0.5 0.5 0 0 0 2.7556 10.1747A0.7044 0.7044 0 0 0 2.1747 10.7556Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.6667 13.6667L2.6667 10.8667A0.2 0.2 0 0 1 2.8667 10.6667L5.6667 10.6667"/></svg>
+        New code
+      </button>
+    </div>
+  </div>
+  <div class="grid gap-sm max-w(240)">
+    <p class="m(0) fg-text-strong font-medium">Sign in on your phone</p>
+    <p class="m(0) text-sm fg-text-muted">A code is good for two minutes. On the phone itself, open the link and sign in there.</p>
+    <a class="link w-fit" href="https://atlas.dev/signin">atlas.dev/signin</a>
+  </div>
+</div>`} caption="An expired code: the veil says so and offers a new one." />
+
+The veil is what the reader sees; the server is what refuses an expired code. When the new one arrives, write it to `data-value` and hide the veil. Hiding the veil takes its button away: if the focus was on it, move the focus to the link or the key beside the code.
+
+While a new code is made, the veil holds a [spinner](/components/spinner) and a status. Give that veil `role="status"`, so the words are announced, and hide the spinner from assistive technology, since the words already say it. For a code that has never been shown, reserve the plate with a [skeleton](/components/skeleton) of the same size.
+
+<ComponentPreview name="loading" height={208} narrowHeight={361} title="While a new code is made" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-lg">
+  <div class="qr" data-value="https://atlas.dev/signin/9f2c1a7e04">
+    <svg class="qr-code" role="img" aria-label="QR code that signs your phone in to Atlas"></svg>
+    <div class="qr-veil" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Making a new code</span>
+    </div>
+  </div>
+  <div class="grid gap-sm max-w(240)">
+    <p class="m(0) fg-text-strong font-medium">Sign in on your phone</p>
+    <p class="m(0) text-sm fg-text-muted">A code is good for two minutes. On the phone itself, open the link and sign in there.</p>
+    <a class="link w-fit" href="https://atlas.dev/signin">atlas.dev/signin</a>
+  </div>
+</div>`} caption="The same plate while the server makes another code." />
+
+The veil is set in the light theme's tokens in both themes, since the plate under it is light in both: a button or a spinner inside it needs nothing more.
+
+## On a server \{#server\}
+
+`qrLayout(value, { level, mark })` returns the drawing as data and reads no element, so a server, a template or a build step writes the same code the behavior would. The page then needs no script for it, and the code is in the first HTML.
+
+```js name=ticket.js
+import { qrLayout } from '@master/ui/behaviors/qr.js'
+
+const { viewBox, d, version, size } = qrLayout('https://atlas.dev/t/8F2K-QX41')
+
+const html = `<div class="qr">
+  <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone" viewBox="${viewBox}"><path class="qr-modules" d="${d}"/></svg>
+</div>`
+```
+
+| It returns | What it is |
+| --- | --- |
+| `viewBox` | The drawing's box: the code and four modules of quiet zone on every side |
+| `d` | Every dark module, as the `d` of the one path |
+| `size` | How many modules the code is across, without the quiet zone |
+| `version`, `level`, `mask`, `mode` | The version from 1 to 40, the level it was written at, the mask chosen, and `numeric`, `alphanumeric` or `byte` |
+| `modules` | The code row by row, `true` for a dark module, for a renderer of the page's own |
+| `mark` | The square left clear for a mark, in the units of the `viewBox`, or `null` |
+
+Pass `mark: true` when the markup holds a `qr-mark`. Leave `data-value` off a plate the server drew and no script touches it; keep it there, and the behavior finds the drawing right and follows the attribute from then on.
+
+## Dark mode and themes \{#dark-mode\}
+
+The plate does not follow the theme. A reader looks for dark modules on a light ground, and many do not read the reverse, so `--color-surface-scan` is light and `--color-on-scan` dark on moonstone and on obsidian alike. On obsidian the plate is a pearl, a step under white, so it does not glare beside dark surfaces; the pair still contrasts more than 15:1. A theme sets the two tokens as it sets any other, and both sides of each `light-dark()` must keep the plate light and the modules dark. Do not put the code on a tinted or a translucent plate. A brand hue for the modules is the theme's to set through `--color-on-scan`, as dark as body text or darker.
+
+## Accessibility \{#accessibility\}
+
+- The code is an image. Name it for what scanning does, "QR code to add Atlas to an authenticator app", never for the string it holds: a reader who hears an address spelled out has learned nothing they can use.
+- Always give the same destination as text beside the code: a [link](/components/link) for an address, a key with a [copy](/components/copy) button for a secret. It is the way through for a reader who cannot see the code, has no second device, or is on the phone already. Every example on this page does.
+- A setup key is read in groups of four and copied whole: show it spaced, and give the copy button the unspaced key as its `value`.
+- The plate takes no focus and no role of its own, so a button inside a veil stays a button.
+- Say a change of the code in words. A veil that announces "This code expired", or a status that says a new code is ready, tells a screen reader what a sighted reader sees.
+- In forced colors the plate and the modules keep their own colors. System colors could turn the code light on dark, which many cameras do not read, and the pair here is fixed and contrasts in either scheme. The plate gains an outline in `CanvasText`, and a veil becomes a whole face in `Canvas` with `CanvasText` words.
+- The modules fade under a veil without travel, and not at all for a reader who asks for reduced motion.
+
+## React, Svelte and Vue \{#frameworks\}
+
+The `qr` component writes the plate and the drawing from `qrLayout()` as it renders, so a server sends the code in its first HTML and no behavior is attached. `value` is what the code holds, `label` the image's name and `level` the error correction. `mark` takes the mark, a prop in React, a snippet in Svelte and a slot in Vue, and the component then writes the code for one. Children go on the plate: a `qr-veil`. A value too long for a code throws as the component renders. Copy it into the project with `npx master-ui add qr`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
+
+<FrameworkSource name="qr" />
+
+## Classes \{#classes\}
+
+<ContractTable name="qr" />
+
+## Custom properties \{#custom-properties\}
+
+<ContractTable name="qr" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['copy', 'otp', 'ticket', 'link']} />
+
+## Source \{#source\}
+
+<ComponentSource name="qr" />

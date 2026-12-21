@@ -5,11 +5,12 @@ description: "仿手機按鍵排列，方便用拇指輸入代碼或金額。"
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 數字鍵盤採用手機的按鍵排列，將十二個按鈕排成三欄，方便用拇指輸入代碼或金額。鍵面平時凸起，按下時立即下沉。每個數字鍵都以大字顯示數字，下方印著手機按鍵常見的小字母。數字鍵盤本身不會輸入任何內容。每個按鍵都是按鈕，由頁面把對應的數字填到指定位置。
 
-<ComponentPreview name="default" height={344} title="數字鍵盤" bodyClass="flex flex-col items-center justify-center gap-md p-lg" caption="按下按鍵，腳本就會將對應數字填入欄位。" html={`<input class="input input-lg text-center w-full max-w(272)" id="pad-amount" type="text" inputmode="none" value="" placeholder="0" aria-label="Amount">
+<ComponentPreview name="default" height={344} title="數字鍵盤" bodyClass="flex flex-col items-center justify-center gap-md p-lg" caption="按下按鍵，腳本就會將對應數字填入欄位。輸入小數點和其後的兩位數字後，再按也無法增加內容的按鍵會停用。" html={`<input class="input input-lg text-center w-full max-w(272)" id="pad-amount" type="text" inputmode="none" value="" placeholder="0" aria-label="Amount">
 <div class="keypad" id="pad" role="group" aria-label="Keypad">
   <button class="keypad-key" type="button" value="1">1</button>
   <button class="keypad-key" type="button" value="2">2<span class="keypad-letters">abc</span></button>
@@ -28,11 +29,28 @@ import ContractTable from '~/site/components/ContractTable.astro'
 </div>
 <script>
   var amount = document.getElementById('pad-amount')
-  document.getElementById('pad').addEventListener('click', function (event) {
+  var pad = document.getElementById('pad')
+  // An amount has one decimal point and two places after it: a key with nothing left to type is disabled.
+  function sync() {
+    var held = document.activeElement
+    var point = amount.value.indexOf('.')
+    var full = point > -1 && amount.value.length - point > 2
+    pad.querySelectorAll('button').forEach(function (key) {
+      if (key.value === '.') key.disabled = point > -1
+      else if (key.value !== 'delete') key.disabled = full
+    })
+    // A disabled key takes no focus: the keys go on from the next one that still answers.
+    var next = held
+    while (next && next.disabled) next = next.nextElementSibling
+    if (next && next !== held) next.focus()
+  }
+  pad.addEventListener('click', function (event) {
     var key = event.target.closest('button')
     if (!key) return
     amount.value = key.value === 'delete' ? amount.value.slice(0, -1) : amount.value + key.value
+    sync()
   })
+  amount.addEventListener('input', sync)
 </script>`} />
 
 ## 按鍵 \{#a-key\}
@@ -42,6 +60,8 @@ import ContractTable from '~/site/components/ContractTable.astro'
 `keypad-letters` 是數字下方的字母列，方便使用者用單字記住代碼。輸入金額時可省略這一列。
 
 `keypad-key-quiet` 用於刪除、小數點或正負號等非數字按鍵。這些按鍵按下時才顯示鍵面，讓十個數字鍵成為視覺主體，其餘按鍵退居邊緣。如果鍵盤一角不需要按鍵，放入空的 `<span>` 即可維持網格排列。
+
+按了也無法增加任何內容的按鍵要加上 `disabled`，並保留原本的位置，讓拇指已經熟悉的鍵盤不會變動。數字鍵會沉入平坦的凹槽，數字和字母都改用停用狀態的墨色；低調按鍵本來就沒有鍵面可以收起，只會改用停用狀態的墨色。兩者都不回應指標或按下動作。在上方的範例中，金額中已有小數點時，小數點鍵就會停用；小數點後已有兩位數時，數字鍵也會停用；按 Delete 則會讓它們恢復。
 
 ## 鍵盤版面 \{#the-pad\}
 
@@ -55,6 +75,8 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 頁面如何處理輸入 \{#script\}
 
 數字鍵盤的按鍵行為由頁面決定，例如在金額後加上一位數字、填入 [OTP 欄位](/components/otp)的一格，或撥出電話。和範例一樣，在鍵盤上掛一個事件監聽器即可。讀取按下的按鈕的 `value`，再將它寫入指定位置。
+
+哪些按鍵停用，同樣由頁面決定。範例在每次按鍵後，以及在欄位中輸入後，都會依欄位的值重新判斷，因此兩者絕不會不一致。停用的按鈕無法取得焦點，而在持有焦點時被停用的按鈕，會讓鍵盤焦點無處可停：範例會把焦點移到下一個仍可使用的按鍵。
 
 在頁面上保留真正的輸入欄位，讓使用者可以用實體鍵盤輸入，讓密碼管理員可以自動填入，也讓螢幕閱讀器可以讀出值的變化。在欄位上設定 `inputmode="none"`，手機就不會彈出系統鍵盤蓋住數字鍵盤。
 
@@ -72,6 +94,10 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 自訂屬性 \{#custom-properties\}
 
 <ContractTable name="keypad" show="properties" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['otp', 'input', 'stepper']} />
 
 ## 原始碼 \{#source\}
 

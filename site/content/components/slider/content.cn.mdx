@@ -5,14 +5,51 @@ description: "原生范围输入控件，细窄的凹槽中有一个带珍珠质
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
-调节音量、不透明度或缩放比例时，位置比精确数值更重要，可用滑块在一定范围内取值。在原生 `<input type="range">` 上使用 `.slider`。浏览器负责键盘操作、表单值和触屏拖动，组件类绘制细长的凹槽，以及与[开关](/components/switch)相同的带珍珠质感的滑钮。
+调节音量、不透明度或缩放比例时，位置比精确数值更重要，可用滑块在一定范围内取值。在原生 `<input type="range">` 上使用 `.slider`。浏览器负责键盘操作、表单值和触摸拖动，组件类绘制细长的凹槽，以及与[开关](/components/switch)相同的带珍珠质感的滑钮。
 
 <ComponentPreview name="default" height={104} title="滑块" background="plain" bodyClass="p-lg" html={`<label class="field">
   Volume
   <input type="range" class="slider" value="60">
 </label>`} />
+
+## 显示数值 \{#value\}
+
+滑块不会显示自身的数值。读者需要看到数值时，把标签和数值放在轨道上方的同一行：标签在起始端，末端是使用等宽数字的 `<output>`，这样数字变化时不会左右跳动。这一行是一个组合，即 `flex items-baseline justify-between`，放在作为 `<div>` 的 `field` 中；输出元素使用字段的墨色和常规字重，滑块禁用时，它会与标签一起变淡。两行脚本就能让它保持准确：在每次 `input` 时写入数值及其单位。
+
+不是单纯数字的值也要告诉辅助技术：将 `aria-valuetext` 设为页面上显示的文字，例如“1 h 30 min”，而不是“90”。
+
+<ComponentPreview name="value" height={176} title="显示数值" background="plain" bodyClass="p-lg" html={`<div class="flex flex-col gap-lg w-full max-w(360) mx-auto">
+  <div class="field">
+    <div class="flex items-baseline justify-between gap-sm">
+      <label for="slider-volume">Volume</label>
+      <output class="font-regular (font-variant-numeric:tabular-nums)" id="slider-volume-value" for="slider-volume">60%</output>
+    </div>
+    <input type="range" class="slider" id="slider-volume" name="volume" value="60">
+  </div>
+  <div class="field">
+    <div class="flex items-baseline justify-between gap-sm">
+      <label for="slider-break">Remind me to take a break after</label>
+      <output class="font-regular (font-variant-numeric:tabular-nums)" id="slider-break-value" for="slider-break">1 h 30 min</output>
+    </div>
+    <input type="range" class="slider" id="slider-break" name="break" min="15" max="180" step="15" value="90" aria-valuetext="1 hour 30 minutes">
+  </div>
+</div>
+<script>
+  var volume = document.getElementById('slider-volume')
+  volume.addEventListener('input', function () {
+    document.getElementById('slider-volume-value').value = volume.value + '%'
+  })
+
+  var rest = document.getElementById('slider-break')
+  rest.addEventListener('input', function () {
+    var hours = Math.floor(rest.value / 60), minutes = rest.value % 60
+    document.getElementById('slider-break-value').value = (hours ? hours + ' h ' : '') + (minutes ? minutes + ' min' : '')
+    rest.setAttribute('aria-valuetext', (hours ? hours + (hours > 1 ? ' hours ' : ' hour ') : '') + (minutes ? minutes + ' minutes' : ''))
+  })
+</script>`} caption="拖动滑钮，或让滑钮获得焦点后使用方向键。" />
 
 ## 轨道填充 \{#the-fill\}
 
@@ -24,8 +61,69 @@ import ContractTable from '~/site/components/ContractTable.astro'
 </label>
 <label class="field">
   Opacity
-  <input type="range" class="slider" value="35" disabled>
+  <input type="range" class="slider" value="35">
 </label>`} />
+
+## 刻度 \{#scale\}
+
+`step` 让滑钮只能停在某些值上，而范围输入控件一旦重新设置样式，浏览器就不会为这些值绘制刻度线。因此由页面写出刻度：在滑块之后放一个 `slider-scale`，每个停靠点对应一个 `slider-mark`，从最小值排到最大值。每个标记是一条刻度线，下方是标记中的文字；空标记只有刻度线。
+
+各标记均匀分布，每个标记与滑钮等宽。滑钮在距轨道两端半个滑钮宽度处停下，因此无论从左到右还是从右到左，每条刻度线都正好位于滑钮停在该处时的中心下方。第一个和最后一个标记的文字保持在轨道两端以内，移动的只是文字：刻度线仍对准各自的停靠点。
+
+<ComponentPreview name="scale" height={216} title="刻度" background="plain" bodyClass="p-lg" html={`<div class="flex flex-col gap-lg w-full max-w(360) mx-auto">
+  <div class="field">
+    <label for="slider-zoom">Zoom</label>
+    <input type="range" class="slider" id="slider-zoom" name="zoom" min="50" max="200" step="50" value="100" aria-valuetext="100%">
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">50%</span>
+      <span class="slider-mark">100%</span>
+      <span class="slider-mark">150%</span>
+      <span class="slider-mark">200%</span>
+    </div>
+  </div>
+  <div class="field">
+    <label for="slider-brightness">Brightness</label>
+    <input type="range" class="slider" id="slider-brightness" name="brightness" value="50" list="slider-brightness-stops">
+    <datalist id="slider-brightness-stops"><option value="0"></option><option value="25"></option><option value="50"></option><option value="75"></option><option value="100"></option></datalist>
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">0</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">50</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">100</span>
+    </div>
+  </div>
+</div>
+<script>
+  var zoom = document.getElementById('slider-zoom')
+  zoom.addEventListener('input', function () {
+    zoom.setAttribute('aria-valuetext', zoom.value + '%')
+  })
+</script>`} caption="Zoom 只能停在四个值上。Brightness 可取任意值，刻度线标出四等分点。" />
+
+刻度只是装饰，因此设置 `aria-hidden="true"`：滑块会自己说出数值，标记也不是操作滑块的第二个控件。在刻度上按下会穿透到下方的元素，在触摸屏上，那正是滑块自身 44px 的触控范围。
+
+可取任意值的滑块，也可以把停靠点列在 `<datalist>` 中，并由滑块的 `list` 引用。这样，在 Chromium 中，拖到所列值附近的滑钮会被吸附到该值上，而中间的值仍可选取；其他浏览器会忽略这个列表，刻度照样绘制。刻度本身没有值：只有当各标记正好对应 `min`、`max` 和 `step` 给出的值时，刻度才是准确的。
+
+## 两端的标签 \{#ends\}
+
+为两端命名的文字，就是只有两个标记的刻度：第一个从轨道起点开始，最后一个在轨道终点结束。两端各放一个图标则是一种组合：一行 `flex items-center gap-sm`，滑块位于两个使用淡墨色的[图标](/components/icon)之间，占据图标留下的空间。
+
+<ComponentPreview name="ends" height={176} title="两端的标签" background="plain" bodyClass="p-lg" html={`<div class="flex flex-col gap-lg w-full max-w(360) mx-auto">
+  <div class="field">
+    <label for="slider-reply">Reply length</label>
+    <input type="range" class="slider" id="slider-reply" name="reply" value="30">
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">Brief</span>
+      <span class="slider-mark">Thorough</span>
+    </div>
+  </div>
+  <div class="flex items-center gap-sm fg-text-muted">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6L4.4365 6A0.6 0.6 0 0 0 4.8378 5.846L6.9986 3.9013A0.6 0.6 0 0 1 8 4.3472L8 11.6528A0.6 0.6 0 0 1 6.9986 12.0987L4.8378 10.154A0.6 0.6 0 0 0 4.4365 10L2.6 10A0.6 0.6 0 0 1 2 9.4L2 6.6A0.6 0.6 0 0 1 2.6 6Z"/><path d="M10.3333 6C11.3333 7 11.3333 9 10.3333 10"/></svg>
+    <input type="range" class="slider" name="volume" value="60" aria-label="Volume">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6L4.4365 6A0.6 0.6 0 0 0 4.8378 5.846L6.9986 3.9013A0.6 0.6 0 0 1 8 4.3472L8 11.6528A0.6 0.6 0 0 1 6.9986 12.0987L4.8378 10.154A0.6 0.6 0 0 0 4.4365 10L2.6 10A0.6 0.6 0 0 1 2 9.4L2 6.6A0.6 0.6 0 0 1 2.6 6Z"/><path d="M10.3333 6C11.3333 7 11.3333 9 10.3333 10"/><path d="M12.3333 3.6667C14.6667 6 14.6667 10 12.3333 12.3333"/></svg>
+  </div>
+</div>`} />
 
 ## 竖向 \{#vertical\}
 
@@ -52,10 +150,62 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 不支持竖向范围输入控件的浏览器会按所设长度横向绘制滑块，滑块仍可正常使用。Chromium、Safari 17.4 和 Firefox 支持竖向显示。
 
+写在竖向滑块之后、与它同处一行的 `slider-scale`，会在轨道旁边自下而上排列：第一个标记位于底部，即最小值所在处，每条刻度线都与滑钮停在该处时的中心齐平。
+
+<ComponentPreview name="vertical-scale" height={248} title="带刻度的竖向滑块" background="plain" bodyClass="flex items-end justify-center gap-xl p-lg" html={`<div class="field (justify-items:center)">
+  <div class="flex">
+    <input type="range" class="slider slider-vertical h(160)" id="slider-low" min="-12" max="12" step="6" value="6" aria-valuetext="+6 dB">
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">−12</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">0</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">+12</span>
+    </div>
+  </div>
+  <label for="slider-low">Low shelf</label>
+</div>
+<script>
+  var shelf = document.getElementById('slider-low')
+  shelf.addEventListener('input', function () {
+    shelf.setAttribute('aria-valuetext', (shelf.value > 0 ? '+' : '') + shelf.value + ' dB')
+  })
+</script>`} />
+
+## 禁用 \{#disabled\}
+
+禁用的滑块整体变淡，填充和滑钮一起变淡，其后的刻度也随之变淡。在 `field` 中，标签以及旁边的数值都会改用禁用状态的墨色。滑块会离开 Tab 键顺序，其值也不会随表单提交，因此原因不明显时，请在附近说明它为什么不能更改。
+
+<ComponentPreview name="disabled" height={144} title="禁用" background="plain" bodyClass="p-lg" html={`<div class="field w-full max-w(360) mx-auto">
+  <div class="flex items-baseline justify-between gap-sm">
+    <label for="slider-quality">Export quality</label>
+    <output class="font-regular (font-variant-numeric:tabular-nums)" for="slider-quality">80%</output>
+  </div>
+  <input type="range" class="slider" id="slider-quality" name="quality" step="20" value="80" disabled aria-describedby="slider-quality-hint">
+  <div class="slider-scale" aria-hidden="true">
+    <span class="slider-mark">0</span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark">100</span>
+  </div>
+  <span class="field-hint" id="slider-quality-hint">PNG is lossless, so it has no quality to set.</span>
+</div>`} />
+
+## 键盘操作 \{#keyboard\}
+
+按键操作与原生范围输入控件相同。
+
+<ContractTable name="slider" show="keyboard" />
+
 ## 无障碍 \{#accessibility\}
 
-- 用 `field` 标签或 `aria-label` 为滑块提供无障碍名称。
-- 滑块本身不显示数值。需要精确数值时，在滑块旁显示数值，或使用带有 `type="number"` 的[输入框](/components/input)。
+- 用 `field` 标签、`<label for>` 或 `aria-label` 为滑块提供无障碍名称。
+- 滑块只会说出数字本身。如果值带有单位，或对读者而言不是一个数字，请将 `aria-valuetext` 设为页面上显示的文字，并在值变化时保持准确。
+- `<output>` 属于状态区域，因此屏幕阅读器可能把新值读两遍：先从滑块读，再从输出元素读。两者内容相同时，在输出元素上设置 `aria-hidden="true"`，就只读一遍。
+- 如果精确数值比位置更重要，可以将滑块与[数字步进器](/components/stepper)搭配使用，或改用带有 `type="number"` 的[输入框](/components/input)。
+- 刻度对辅助技术隐藏，因此不要在其中放入滑块的值尚未表达的任何信息。
 - 在触摸屏上，滑钮保持原有尺寸，输入控件的触控区域在垂直于轨道的方向上扩展至 44px，为手指留出操作空间，滑块外观保持不变。
 
 ## 类名 \{#classes\}
@@ -65,6 +215,10 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 自定义属性 \{#custom-properties\}
 
 <ContractTable name="slider" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['range', 'stepper', 'dial', 'color-picker', 'player']} />
 
 ## 源码 \{#source\}
 

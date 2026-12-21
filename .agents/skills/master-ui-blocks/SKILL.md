@@ -26,7 +26,7 @@ Read [tiers](../master-ui-components/references/tiers.md) first. A block is righ
 | File | Role |
 | --- | --- |
 | `site/content/blocks/<slug>/content.mdx` | The page: the block, its variants and what is in it |
-| `site/content/blocks/<slug>/metadata.ts` | `title`, `description`, `category` (`Marketing blocks` or `Application blocks`) and `order` |
+| `site/content/blocks/<slug>/metadata.ts` | `title`, `description`, `category` (`Marketing blocks`, `Application blocks`, `Account blocks` for signing in and running an account, or `Conversation blocks` for messages, comments and notifications) and `order` |
 | `site/components/catalog.ts` | The `blocks` list, in reading order; the description is the same sentence as the metadata's |
 | `site/components/cover/art/blocks/<slug>.astro` | The cover, drawn with `$master-ui-covers` |
 | `site/components/PagePreview.astro` | The preview: a real viewport at a desktop, tablet or phone width |

@@ -2,11 +2,10 @@
 title: "順位推移グラフ"
 description: "順位変動をバンプチャートで表示します。時系列に沿って線をたどり、どの時点で他の系列を追い越したか、最終順位は何位かを読み取れます。"
 ---
-
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
-順位推移グラフは順位の推移を示します。各ラベルで値をもとに系列の順位を決め、系列ごとに順位を線で結びます。どの系列が首位だったか、いつどの系列が別の系列を追い抜いたかがひと目で分かります。描画領域の横に順位を、各系列の最終順位の位置に系列名を表示します。
+順位推移グラフは順位の推移を示します。各ラベルで値をもとに系列の順位を決め、系列ごとに順位を線で結びます。どの系列が首位だったか、いつどの系列が別の系列を追い抜いたかがひと目で分かります。プロットの横に順位を、各系列の最終順位の位置に系列名を表示します。
 
 <ComponentPreview name="bump" height={396} title="順位推移グラフ" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
   <div class="card-header">
@@ -35,11 +34,106 @@ addEventListener('DOMContentLoaded', function () {
 
 値を渡すと、グラフが順位を計算します。既定では最大値が 1 位です。所要時間や価格のように小さい値を上位にする場合は、`ascending: true` を指定します。順位が変わる区間では、線が両端で水平になるため、順位の移り変わりがはっきり見えます。順位推移グラフからは値の差を読み取れないため、差が重要な場合は値そのものを[折れ線グラフ](/charts/line)で示します。
 
+## 小さい値を上位に \{#ascending\}
+
+`ascending: true` を指定すると、最小値が 1 位になります。応答時間、価格、エラー率のように、小さいほど良い指標に使います。プロットの横の順位はどちら向きかを示さないため、タイトルか説明文で「fastest first」（速い順）のように伝える必要があります。
+
+<ComponentPreview name="ascending" height={396} title="小さい値を上位に" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">Regions ranked by median, fastest first</p>
+  </div>
+  <figure class="chart" id="fastest"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('fastest'), {
+    type: 'bump',
+    ascending: true,
+    label: 'Rank of four regions by median latency each month, fastest first',
+    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+    format: function (value) { return value + ' ms' },
+    series: [
+      { name: 'Tokyo', values: [42, 44, 41, 47, 52, 49] },
+      { name: 'Frankfurt', values: [61, 58, 52, 46, 45, 44] },
+      { name: 'Virginia', values: [78, 74, 71, 62, 56, 51] },
+      { name: 'Singapore', values: [55, 57, 59, 58, 60, 62] }
+    ]
+  })
+})
+</script>`} />
+
+## 多数の中の 1 系列 \{#emphasis\}
+
+線が 5、6 本を超えると、利用者はすべての交差を追えません。たいていはその必要もなく、グラフの主題はそのうちの 1 本です。その系列に独自の `category` を指定し、ほかの系列には `category: 'gray'` を指定します。グレーの線も名前で終わり、ポインターにも反応するため、全体の様子は読み取れますが、視線は主題となる線から始まります。
+
+<ComponentPreview name="emphasis" height={428} narrowHeight={448} title="多数の中の 1 系列" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Atlas among six projects</h3>
+    <p class="card-description">Rank by weekly downloads, each quarter</p>
+  </div>
+  <figure class="chart" id="among" style="--chart-height: 16rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('among'), {
+    type: 'bump',
+    label: 'Rank of six projects by weekly downloads each quarter, in thousands',
+    labels: ['Q1 ’24', 'Q2 ’24', 'Q3 ’24', 'Q4 ’24', 'Q1 ’25', 'Q2 ’25'],
+    format: function (value) { return value + 'k' },
+    series: [
+      { name: 'Beacon', category: 'gray', values: [95, 98, 101, 104, 106, 109] },
+      { name: 'Cairn', category: 'gray', values: [70, 74, 72, 79, 83, 86] },
+      { name: 'Delta', category: 'gray', values: [52, 50, 55, 53, 51, 58] },
+      { name: 'Ember', category: 'gray', values: [30, 36, 39, 45, 64, 71] },
+      { name: 'Atlas', category: 'blue', values: [18, 26, 41, 60, 88, 120] },
+      { name: 'Fathom', category: 'gray', values: [12, 15, 21, 24, 27, 33] }
+    ]
+  })
+})
+</script>`} caption="グレーの線にポインターを合わせると読み取れます。その線は色を保ったまま、Atlas を含むほかの線が控えめになります。" />
+
+## 途中から加わる系列、途中で抜ける系列 \{#late\}
+
+値が `null` の場合、そのラベルでの順位からその系列を外します。線は値を持つ最初のラベルから始まり、最後のラベルで終わります。途中で終わる線はその位置に名前が表示されるため、名前のない系列は残りません。順位は各ラベルで値を持つ系列だけを数えるため、系列が欠けている間は最下位が空いたままになります。
+
+<ComponentPreview name="late" height={396} title="途中から加わり、途中で抜ける" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Plans</h3>
+    <p class="card-description">Rank by revenue, each quarter</p>
+  </div>
+  <figure class="chart" id="plans-rank"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('plans-rank'), {
+    type: 'bump',
+    label: 'Rank of four plans by revenue each quarter, in thousands of dollars',
+    labels: ['Q1 ’24', 'Q2 ’24', 'Q3 ’24', 'Q4 ’24', 'Q1 ’25', 'Q2 ’25'],
+    format: function (value) { return '$' + value + 'k' },
+    series: [
+      { name: 'Pro', values: [210, 230, 250, 262, 270, 281] },
+      { name: 'Team', values: [120, 160, 240, 300, 340, 390] },
+      { name: 'Starter', values: [150, 140, 110, 80, null, null] },
+      { name: 'Enterprise', values: [null, null, 90, 180, 290, 420] }
+    ]
+  })
+})
+</script>`} />
+
+## アクセシビリティ \{#accessibility\}
+
+- 系列がグラフのデータ点になるため、プロットは系列のリストになり、各系列は「Atlas: Q1 ’24 3, Q2 ’24 4, Q3 ’24 1」のように各ラベルでの順位を伝えます。矢印キーはラベルに沿ってではなく、`series` の順に系列から系列へ移動します。
+- 順位のもとになった値は、値表示にしかありません。利用者が値を必要とする場合は、グラフの横に[テーブル](/components/table)を置くか、[折れ線グラフ](/charts/line)を描いてください。
+- どの線も名前で終わるため、色だけで線を区別することはありません。これは[多数の中の 1 系列](#emphasis)のグレーの線にも当てはまります。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
+
 ## オプション \{#options\}
 
 | オプション | 既定 | |
 | --- | --- | --- |
-| `label` | なし | グラフが示す内容と単位。描画領域のアクセシブル名になります |
+| `label` | なし | グラフが示す内容と単位。プロットのアクセシブル名になります |
 | `labels` | `[]` | 軸に沿って、レーダーチャートの周囲に、またはヒートマップの各列の上に表示する名前 |
 | `series` | `[]` | 各系列に `name` と、グラフ形式に応じた `values`、`value`、`points`、`ranges`、`children` のいずれかを指定します。`category`、`type`、`low` と `high`、リングの `max` は任意です |
 | `ascending` | `false` | 順位推移グラフで最小値を 1 位にします |
@@ -51,3 +145,5 @@ addEventListener('DOMContentLoaded', function () {
 ## 関連項目 \{#related\}
 
 <ComponentLinks kind="charts" slugs={['slope', 'line']} />
+
+<ComponentLinks slugs={['table']} />

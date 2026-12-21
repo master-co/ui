@@ -7,6 +7,9 @@
  * A pending toast (aria-busy="true") holds a spinner for its icon and keeps no clock until its work settles;
  * the same toast then says how it ended, in place, without a second entrance. One action button may sit
  * before the dismiss button.
+ * A finger or a pen flicks a toast away sideways: the toast behavior writes how far it has been carried to
+ * --toast-swipe and says aria-busy on the region while it is held; the stylesheet does the following, the fade
+ * and the leaving. Without the script nothing swipes, and the dismiss button and the clock are what they were.
  */
 @layer components.ui {
   /*
@@ -65,6 +68,8 @@
 
   .toast {
     --toast-shift: .75rem;
+    /* How far a finger has carried the toast sideways, in pixels: 0 at rest, and written by the behavior alone. */
+    --toast-swipe: 0;
     --icon-size: 1rem;
     --surface-color: var(--color-surface-floating);
     position: relative;
@@ -85,20 +90,33 @@
     font-size: var(--font-size-control);
     line-height: 1.5;
     pointer-events: auto;
-    /* Closed is where it leaves to: it fades and drops back half as far as it came, faster than it arrived. */
+    /*
+     * A sideways drag on a toast is the reader's to flick it away with, so the browser keeps only the gestures
+     * that are the page's: scrolling up and down, and a pinch.
+     */
+    touch-action: pan-y pinch-zoom;
+    /*
+     * Closed is where it leaves to: it fades and drops back half as far as it came, faster than it arrived. One
+     * that was flicked away keeps its --toast-swipe, and goes on by its own width the way it was carried.
+     */
     opacity: 0;
     scale: .985;
-    translate: 0 calc(var(--toast-shift) / 2);
+    translate: clamp(-100%, var(--toast-swipe) * 100%, 100%) calc(var(--toast-shift) / 2);
     transition-property: opacity, scale, translate, display;
     transition-duration: var(--duration-quick);
     transition-timing-function: var(--easing-glide);
     transition-behavior: allow-discrete;
 
+    /*
+     * Open, it stands --toast-swipe to the side of its place, never farther than its own width, and fades as it
+     * goes, to no less than a third: what is under the finger stays readable until it is let go. The offset is
+     * the pointer's own, in the page's pixels, so right to left needs no counterpart.
+     */
     &[open] {
       display: flex;
-      opacity: 1;
+      opacity: calc(1 - min(.68, max(var(--toast-swipe), -1 * var(--toast-swipe)) / 240));
       scale: 1;
-      translate: 0 0;
+      translate: clamp(-100%, var(--toast-swipe) * 1px, 100%) 0;
       transition-duration: var(--duration-base);
 
       @starting-style {
@@ -109,11 +127,13 @@
     }
 
     /*
-     * Timed: after --toast-duration the toast leaves by itself. The clock stops while the pointer or the
-     * keyboard is on it, so a reader is never raced, and does not run at all while the toast is busy.
+     * Timed: after --toast-duration the toast leaves by itself. The clock stops while the pointer, the keyboard
+     * or a finger is on it, so a reader is never raced, and does not run at all while the toast is busy. Its time
+     * is a wait and then the leaving, the last twenty-fifth of it: until then the animation holds nothing, so a
+     * toast under a finger is still the stylesheet's to move and to fade.
      */
     &.toast-timed[open]:not([aria-busy="true"]) {
-      animation: toast-expire var(--toast-duration, 6s) linear forwards;
+      animation: toast-expire calc(var(--toast-duration, 6s) * .04) linear calc(var(--toast-duration, 6s) * .96) forwards;
 
       /* A hairline along the foot runs out with the clock, and stops when the clock does. */
       &::after {
@@ -156,7 +176,10 @@
     /* Pending: the work it reports is under way. Its spinner stays quiet; how the work ended takes the hue. */
     &[aria-busy="true"] { --toast-hue: var(--color-text-muted); }
 
-    /* Reduced motion keeps the fade: no drop on the way in or out, nor when a timed toast expires. */
+    /*
+     * Reduced motion keeps the fade: no drop on the way in or out, nor when a timed toast expires, and no travel
+     * under a finger. A swiped toast fades where it stands and is dismissed all the same.
+     */
     @media (prefers-reduced-motion: reduce) {
       --toast-shift: 0px;
       scale: none;
@@ -201,6 +224,21 @@
     .toast-region:hover .toast.toast-timed[open]::after {
       animation-play-state: paused;
     }
+  }
+
+  /*
+   * Held: the behavior says aria-busy on the region while a finger or a pen is down on one of its toasts, which
+   * is what a touch screen has for a pointer that hovers. Every clock in the stack stops, and nothing glides:
+   * the toast under the finger keeps up with it, where an eased step would trail behind. Let go, it glides home
+   * or goes on its way out.
+   */
+  .toast-region[aria-busy="true"] .toast.toast-timed[open],
+  .toast-region[aria-busy="true"] .toast.toast-timed[open]::after {
+    animation-play-state: paused;
+  }
+
+  .toast-region[aria-busy="true"] .toast[open] {
+    transition-property: none;
   }
 
   /* From the top the toast arrives downward. */
@@ -253,6 +291,9 @@
   .toast-title {
     margin: 0;
     color: var(--color-text-strong);
+    /* On a heading element it keeps the component's type, not the size and the line a page gives its headings. */
+    font-size: inherit;
+    line-height: inherit;
     font-weight: var(--font-weight-title, var(--font-weight-control));
     font-family: var(--font-family-title, inherit);
     text-wrap: balance;
@@ -302,7 +343,7 @@
    * toast's less the inset, so its chip, or the action's face, is concentric with the toast.
    */
   .toast:has(.toast-action, .toast-close) {
-    padding-inline-end: calc(.75rem + (var(--font-size-control) * 1.5 - 1.75rem) / 2);
+    padding-inline-end: calc(.75rem + (var(--font-size-control) * 1.5 - var(--height-control-xs)) / 2);
   }
 
   :is(.toast-action, .toast-close):nth-last-child(1 of .toast-action, .toast-close) .btn,
@@ -322,9 +363,9 @@
   }
 }
 
-/* The toast rests for most of its time, then leaves the way a closed one does and stops taking space. */
+/* What a timed toast waits most of its time for: it leaves the way a closed one does and stops taking space. */
 @keyframes toast-expire {
-  0%, 96% {
+  0% {
     opacity: 1;
     translate: 0 0;
     visibility: visible;

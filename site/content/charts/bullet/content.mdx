@@ -1,0 +1,127 @@
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+A bullet chart holds each of several measures against its own target: revenue against plan by region, response time against its objective by service. Each row is a bar of the measure over bands of what it reads as, poor to good, with a rule across the bar at its target, so a row says at once whether it reached the target and how good that is. The rows stand in a column on one scale, a dashboard's measures in the room of one chart.
+
+<ComponentPreview name="bullet" height={332} narrowHeight={352} title="Bullet chart" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Revenue against plan</h3>
+    <p class="card-description">This quarter by region, in thousands of dollars</p>
+  </div>
+  <figure class="chart" id="plan" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('plan'), {
+    type: 'bullet',
+    label: 'Revenue this quarter by region against plan, in thousands of dollars',
+    grades: ['Poor', 'Fair', 'Good'],
+    values: true,
+    format: function (value) { return '$' + value + 'k' },
+    series: [
+      { name: 'North America', value: 412, target: 380, bands: [285, 361, 475] },
+      { name: 'Europe', value: 296, target: 320, bands: [240, 304, 400] },
+      { name: 'Asia Pacific', value: 164, target: 240, bands: [180, 228, 300] },
+      { name: 'Latin America', value: 96, target: 90, bands: [68, 86, 113] }
+    ]
+  })
+})
+</script>`} />
+
+North America and Latin America are past their plans and in the good band; Europe is short of its plan by $24k and still fair; Asia Pacific is short of both. Each series is a row with a `name`, its `value`, its `target` and its `bands`. Give the figure a `--chart-height` of about 2.5rem a row.
+
+The rows share one scale from zero, so a small region's row is short beside a large one's: that is the comparison a reader makes between them. `values: true` writes each row's value after the plot, where the eye ends.
+
+## Bands and grades \{#bands\}
+
+`bands` lists where each band ends, in order: `[285, 361, 475]` is three bands, from zero to 285, to 361 and to 475. `grades` names them, and a row's value says the band it stands in, in the readout and in its name: "North America: Value $412k (Good), Target $380k". The bands are steps of the chart's ink, the darkest first, never a hue, so the bar of ink and the rule of the target read on every one of them.
+
+A row's bands are its own: what is good for a large region is poor for a small one. Where lower is better, as with a response time, the first band is the good one: name the grades in that order.
+
+<ComponentPreview name="lower" height={292} narrowHeight={312} title="Where lower is better" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time</h3>
+    <p class="card-description">95th percentile by service this week, in milliseconds</p>
+  </div>
+  <figure class="chart" id="objective" style="--chart-height: 7.5rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('objective'), {
+    type: 'bullet',
+    label: '95th percentile response time by service this week against its objective, in milliseconds',
+    grades: ['Good', 'Slow', 'Too slow'],
+    values: true,
+    format: function (value) { return value + ' ms' },
+    series: [
+      { name: 'Edge', value: 42, target: 60, bands: [60, 120, 240] },
+      { name: 'API', value: 188, target: 150, bands: [150, 220, 400] },
+      { name: 'Builds', value: 312, target: 300, bands: [300, 360, 400] }
+    ]
+  })
+})
+</script>`} />
+
+A bar past its target here is the worse reading, and the band it reaches says how much worse. Where every row has the same bands, a shared objective, give each the same list.
+
+## Measures in different units \{#share\}
+
+A bullet has one scale, so its rows share a unit. To set measures of different units side by side, revenue beside new teams beside deployments, give each as a share of its own target: every target is then 100, the rules line up, and a row reads as how far it has come. Say the figures themselves in the rows' names or in a [table](/components/table) beside the chart.
+
+<ComponentPreview name="share" height={332} title="Measures as a share of their targets" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Quarter so far</h3>
+    <p class="card-description">Each measure as a share of its target</p>
+  </div>
+  <figure class="chart" id="quarter" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('quarter'), {
+    type: 'bullet',
+    label: 'Measures this quarter as a share of their targets, in percent',
+    grades: ['Behind', 'Close', 'On track'],
+    max: 125,
+    format: function (value) { return value + '%' },
+    series: [
+      { name: 'Revenue', value: 103, target: 100, bands: [80, 95, 125] },
+      { name: 'New teams', value: 86, target: 100, bands: [80, 95, 125] },
+      { name: 'Deployments', value: 120, target: 100, bands: [80, 95, 125] },
+      { name: 'Satisfaction', value: 74, target: 100, bands: [80, 95, 125] }
+    ]
+  })
+})
+</script>`} />
+
+`max: 125` ends the scale at the last band, so a row past its target has room to show it. A measure that cannot be a share, an uptime of 99.95% against 99.9%, is a chart of its own, or a [stat](/components/stat).
+
+`horizontal: false` stands the rows up as columns, their names under the plot, for a few measures in a tile that is wider than it is tall.
+
+## Accessibility \{#accessibility\}
+
+- Each row is a list item that says its name, its value with its band, and its target: "Asia Pacific: Value $164k (Poor), Target $240k". A row with no value keeps its place and says `No data`.
+- The readout says the same as two rows, the value and the target; the arrow keys go from row to row, and the row with the focus is outlined on its whole band.
+- The bands are steps of one ink and are never read by their tone alone: the grade is in the words. In forced colors they keep their steps, from a floor, so the lightest still parts from the canvas.
+
+[Working with charts](/guide/charts#accessibility) has what every form shares.
+
+## Options \{#options\}
+
+| Option | Default | |
+| --- | --- | --- |
+| `label` | none | What the chart shows and in what unit: the plot's accessible name |
+| `series` | `[]` | A row each: a `name`, its `value`, its `target` and its `bands`, where each band ends; optionally `quiet` for a benchmark row in the muted ink |
+| `grades` | none | The names of the bands, from the first to the last: `['Poor', 'Fair', 'Good']` |
+| `horizontal` | `true` | `false` stands the rows up as columns |
+| `min`, `max`, `ticks` | fit, `4` | The ends of the scale and about how many steps mark it |
+| `format`, `tickFormat` | the locale's | How a value and a tick are written |
+| `values` | `false` | Write each row's value after the plot |
+| `current` | none | The index of the row marked `aria-current` |
+
+The readout, the keys, the legend, the colors and the scale are the same in every form: [Chart](/components/chart) holds them, with every option, class and custom property.
+
+## Related \{#related\}
+
+<ComponentLinks kind="charts" slugs={['bar', 'rings', 'dumbbell']} />
+
+<ComponentLinks slugs={['meter', 'stat']} />

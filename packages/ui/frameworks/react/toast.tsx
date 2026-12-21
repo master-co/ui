@@ -148,7 +148,8 @@ export interface ToasterProps extends Omit<ComponentProps<'div'>, 'children'> {
 export function Toaster({ label = 'Notifications', dismissLabel = 'Dismiss', className, ...root }: ToasterProps) {
   const toasts = useSyncExternalStore(subscribe, () => shown, () => none)
   const region = useRef<HTMLDivElement>(null)
-  // The list here takes a toast out once it has left; the behavior hands on the Escape a toast was given over a modal dialog.
+  // The list here takes a toast out once it has left; the behavior hands on the Escape a toast was given over a modal dialog,
+  // and closes one a finger flicks away, which the list hears as any dismissal.
   useEffect(() => (region.current ? behavior(region.current, { remove: false }) : undefined), [])
   return (
     <div className={className ? `toast-region ${className}` : 'toast-region'} role="region" aria-label={label} aria-live="polite" ref={region} {...root}>

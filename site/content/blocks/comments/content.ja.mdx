@@ -1,0 +1,232 @@
+---
+title: "コメント"
+description: "ドキュメントの下の議論です。コメントと返信、リアクション、1 行に畳んだ解決済みのスレッド、送信中や未送信のコメントを示します。"
+---
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+コメントブロックは、ドキュメント、デプロイ、プルリクエストなど、何かの下に置く議論です。コメントの[スレッド](/components/thread)で、各コメントは、誰がいつ書いたか、書いた内容、付いた[リアクション](/components/reaction)、できる操作を持ちます。その後に、次のコメントを書く[メッセージ入力欄](/components/composer)を置きます。返信は、返信先のコメントの下に、スレッド自身の線に沿って並びます。
+
+<PagePreview name="default" title="コメント" example="comments" caption="コメントを投稿してみてください。最初のコメントは送信されないため、再試行できます。@ を入力して誰かにメンションしたり、返信、リアクション、スレッドの解決、解決済みのスレッドの再開をしたり、Yi-ching Lin のコメントをメニューから編集・削除したりできます。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **件数を示す見出しと、その横の並び順。** 数は、未解決のスレッドにあるコメントの数です。解決済みのスレッドは、それぞれ自身の行で何件含むかを伝えます。並び順は小さな[セレクト](/components/select)で、「Oldest first」か「Newest first」を選び、スレッドを並べ替えます。返信は常に最初から最後へ読む順序です。
+- **コメントは `thread-item` です。** 列に[アバター](/components/avatar)、ヘッダーに名前と `<time>` を置き、段落ごとに 1 つの `thread-text` を使います。変更されたコメントは、時刻の横に 2 つ目の `thread-meta` として「Edited」と示します。
+- **[メンション](/components/mention)は、その人へのリンクです。** 利用者自身へのメンションは `mention-self` です。コメントの中で、書いた人の言葉そのままでないものはこれだけです。
+- **できる操作は、常に言葉の下に置きます。** リアクションとリアクションを追加するボタン、「Reply」、スレッドの先頭の「Resolve」、そしてそれ以外の操作のメニューです。ポインターがコメントに乗るまで待つものはありません。スマートフォンにも、キーボードで操作する利用者にも、コメントの上に乗るポインターはないからです。
+- **[メニュー](/components/menu)には、まれな操作を入れます。** すべてのコメントに「Copy link」、利用者自身のコメントには「Edit」と「Delete」を置き、その間に区切り線を入れます。そのうち一方は元に戻せないからです。
+- **返信の階層は 1 つです。** 返信のアバターは `avatar-sm` で、線は上のコメントから曲がってアバターにつながります。返信への返信も同じリストに加わり、返信先の人へのメンションで始まります。2 階層目を設けると、スマートフォンでは言葉に必要な幅が失われます。
+- **解決済みのスレッドは 1 行です。** マーカーにチェックマークを入れた `thread-event` で、誰が解決したか、何件のコメントを含むか、いつ解決したかを示し、「Reopen」を置きます。スレッドは `hidden` を付けて、その行の陰でリストに残り、元の状態のまま戻ります。
+- **返信の付いたコメントを削除すると、1 行が残ります。** 「This comment was deleted」と、空のアバターです。そのため、返信は引き続き何かに答えている形になります。返信のなかったコメントは、そのまま消えます。
+- **入力欄は末尾に置きます。** 次のコメントが並ぶ場所です。@ を入力すると、ドキュメントに参加している人の一覧が入力欄の上に開きます。入力欄と同じ幅の[リストボックス](/components/listbox)で、[続けて入力した文字で絞り込まれます](/components/composer#suggestions)。Enter キー、Tab キー、または押す操作で名前を書き込み、@ の後の名前は、コメントを投稿したときにメンションになります。@ ボタンはこの記号を入力します。スマートフォンのキーボードでは、@ が別の画面の奥にあるからです。
+- **人の一覧と絵文字ピッカーは、ブロック全体で 1 つずつです。** 返信のフォームでも編集のフォームでも同じ人を候補に示し、リアクションを追加するどのボタンも、同じ[絵文字ピッカー](/components/emoji)を開きます。
+
+## コメントがまだない状態 \{#empty\}
+
+最初のコメントの前は、一覧の代わりに[空の状態ブロック](/blocks/empty-state)を置きます。ここでのコメントは何のためか、誰が見るのかを伝えます。入力欄はすでにあるため、最初のコメントに余分な手順は要りません。並び順は並べるものがまだないため、省きます。
+
+<PagePreview name="empty" title="コメントがまだない状態" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={408} tabletHeight={408} phoneHeight={408} behaviors html={`<section class="container-inline flex flex-col gap-md w-full max-w(720) mx-auto" aria-labelledby="comments-empty-title">
+  <header class="flex items-center justify-between gap-sm">
+    <h2 class="heading heading-sm" id="comments-empty-title">Comments <span class="fg-text-muted font-regular">0</span></h2>
+  </header>
+
+  <div class="empty">
+    <span class="icon-frame empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.25 3.5L15.75 3.5A1.25 1.25 0 0 1 17 4.75L17 12.25A1.25 1.25 0 0 1 15.75 13.5L9.3379 13.5A1.25 1.25 0 0 0 8.7081 13.6703L4.8798 15.9034A1.25 1.25 0 0 1 3 14.8237L3 4.75A1.25 1.25 0 0 1 4.25 3.5Z"/></svg></span>
+    <h3 class="empty-title">No comments yet</h3>
+    <p class="empty-description">Ask a question or point at what should change. Everyone on Launch checklist sees it.</p>
+  </div>
+
+  <form class="composer" data-composer>
+    <div class="listbox" id="comments-empty-people" popover="manual" role="listbox" aria-label="People on this document" data-trigger="@">
+      <div class="listbox-option" role="option" data-value="@Po-han Chen"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt="" width="256" height="256"></span>Po-han Chen</div>
+      <div class="listbox-option" role="option" data-value="@Misaki Sato"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/misaki-sato.webp" alt="" width="256" height="256"></span>Misaki Sato</div>
+      <div class="listbox-option" role="option" data-value="@Kenta Nakamura"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="256" height="256"></span>Kenta Nakamura</div>
+      <div class="listbox-option" role="option" data-value="@Seo-yeon Kim"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/seoyeon-kim.webp" alt="" width="256" height="256"></span>Seo-yeon Kim</div>
+      <div class="listbox-option" role="option" data-value="@Mei-ling Wang"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/meiling-wang.webp" alt="" width="256" height="256"></span>Mei-ling Wang</div>
+      <div class="listbox-option" role="option" data-value="@Ji-hoon Park"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/jihoon-park.webp" alt="" width="256" height="256"></span>Ji-hoon Park</div>
+      <div class="listbox-empty">Nobody on this document has that name.</div>
+    </div>
+    <textarea class="composer-field" name="comment" aria-label="Add a comment" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="comments-empty-people" placeholder="Add a comment"></textarea>
+    <div class="composer-status" role="status"></div>
+    <div class="composer-toolbar">
+      <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Mention someone" data-sign><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.6667" cy="8" r="2.6667"/><path d="M10.3333 5.3333V8.6667C10.3333 11.3333 14 11 14 8C14 4 11.3333 2 8 2C4.6667 2 2 4.6667 2 8C2 11.3333 4.6667 14 8 14C9.3333 14 10.6667 13.6667 11.6667 13"/></svg></button>
+      <div class="composer-end">
+        <span class="composer-hint hidden@container(--max-md)" data-hint>Ctrl + Enter to post</span>
+        <button class="btn btn-primary btn-sm" disabled>Comment</button>
+      </div>
+    </div>
+  </form>
+</section>`} />
+
+## 送信中と未送信 \{#sending\}
+
+コメントは、投稿した瞬間にスレッドに並びます。サーバーが受け取るまでは、項目に `aria-busy="true"` が付き、時刻の場所に「Sending…」と表示し、操作はまだ置きません。存在しないものには誰も返信できないからです。送信できなかったコメントは、その言葉を残します。時刻の場所に危険を示すインク色で「Not sent」と表示し、1 行で理由を伝え、利用者は再試行するか破棄できます。
+
+<PagePreview name="sending" title="送信中と未送信" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={512} tabletHeight={512} phoneHeight={592} behaviors html={`<section class="container-inline flex flex-col gap-md w-full max-w(720) mx-auto" aria-labelledby="comments-sending-title">
+  <header class="flex items-center justify-between gap-sm">
+    <h2 class="heading heading-sm" id="comments-sending-title">Comments <span class="fg-text-muted font-regular" data-count>1</span></h2>
+    <select class="select select-sm" aria-label="Sort comments" data-sort>
+      <option class="select-option" value="oldest" selected>Oldest first</option>
+      <option class="select-option" value="newest">Newest first</option>
+    </select>
+  </header>
+
+  <ol class="thread">
+    <li class="thread-item" id="comments-sending-c4">
+      <span class="thread-avatar"><span class="avatar"><img class="avatar-image" src="/demo/people/meiling-wang.webp" alt="" width="256" height="256"></span></span>
+      <div class="thread-body">
+        <p class="thread-header"><span class="thread-author">Mei-ling Wang</span> <time class="thread-meta" datetime="2026-10-15T08:30">15 Oct, 08:30</time></p>
+        <p class="thread-text">Can we add a line about turning off the preview password before the announcement goes out? We forgot it last time.</p>
+        <div class="thread-actions" data-actions>
+          <div class="reaction-group" role="group" aria-label="Reactions to Mei-ling Wang’s comment">
+            <label class="reaction" style="--count: 1">
+              <input type="checkbox" class="reaction-input" name="comments-sending-c4-reaction" value="👀" aria-label="Eyes, 1 other">
+              <span class="reaction-emoji" aria-hidden="true">👀</span>
+              <span class="reaction-count" aria-hidden="true"></span>
+            </label>
+            <button type="button" class="reaction-add" popovertarget="comments-sending-picker" aria-label="Add a reaction to Mei-ling Wang’s comment"></button>
+          </div>
+          <button type="button" class="btn btn-quiet btn-sm" data-reply>Reply</button>
+          <button type="button" class="btn btn-quiet btn-sm" data-resolve>Resolve</button>
+          <button type="button" class="btn btn-quiet btn-square btn-sm" popovertarget="comments-sending-c4-menu" aria-label="More for Mei-ling Wang’s comment"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button>
+          <div class="menu menu-end" id="comments-sending-c4-menu" popover>
+            <button type="button" class="menu-item copy" value="https://atlas.dev/docs/launch-checklist#comments-sending-c4"><svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.3333L10 3.3333C11.0125 2.3208 12.6541 2.3208 13.6667 3.3333C14.6792 4.3459 14.6792 5.9875 13.6667 7L11.6667 9C10.6541 10.0125 9.0125 10.0125 8 9"/><path d="M9 4.3333L10 3.3333C11.0125 2.3208 12.6541 2.3208 13.6667 3.3333C14.6792 4.3459 14.6792 5.9875 13.6667 7L11.6667 9C10.6541 10.0125 9.0125 10.0125 8 9" transform="rotate(180 8 8)"/></svg><svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>Copy link</button>
+            <output class="copy-status"></output>
+          </div>
+        </div>
+      </div>
+      <ol class="thread-replies">
+        <li class="thread-item" id="comments-sending-n2" aria-busy="true">
+          <span class="thread-avatar"><span class="avatar avatar-sm"><img class="avatar-image" src="/demo/people/yiching-lin.webp" alt="" width="256" height="256"></span></span>
+          <div class="thread-body">
+            <p class="thread-header"><span class="thread-author">Yi-ching Lin</span> <span class="thread-meta"><span class="spinner spinner-inline" aria-hidden="true"></span> Sending…</span></p>
+            <p class="thread-text">Yes. I will put it right before the announcement step.</p>
+          </div>
+        </li>
+      </ol>
+    </li>
+    <li class="thread-item" id="comments-sending-n1">
+      <span class="thread-avatar"><span class="avatar"><img class="avatar-image" src="/demo/people/yiching-lin.webp" alt="" width="256" height="256"></span></span>
+      <div class="thread-body">
+        <p class="thread-header"><span class="thread-author">Yi-ching Lin</span> <span class="thread-meta">Not sent</span></p>
+        <p class="thread-text">The on-call line is in. <a class="mention" href="#">@Haruto Takahashi</a> is on until 18:00.</p>
+        <p class="thread-error">The connection was lost before this comment was saved.</p>
+        <div class="thread-actions">
+          <button type="button" class="btn btn-sm">Try again</button>
+          <button type="button" class="btn btn-quiet btn-sm">Discard</button>
+        </div>
+      </div>
+    </li>
+  </ol>
+
+  <form class="composer" data-composer>
+    <div class="listbox" id="comments-sending-people" popover="manual" role="listbox" aria-label="People on this document" data-trigger="@">
+      <div class="listbox-option" role="option" data-value="@Po-han Chen"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt="" width="256" height="256"></span>Po-han Chen</div>
+      <div class="listbox-option" role="option" data-value="@Misaki Sato"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/misaki-sato.webp" alt="" width="256" height="256"></span>Misaki Sato</div>
+      <div class="listbox-option" role="option" data-value="@Kenta Nakamura"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="256" height="256"></span>Kenta Nakamura</div>
+      <div class="listbox-option" role="option" data-value="@Seo-yeon Kim"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/seoyeon-kim.webp" alt="" width="256" height="256"></span>Seo-yeon Kim</div>
+      <div class="listbox-option" role="option" data-value="@Mei-ling Wang"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/meiling-wang.webp" alt="" width="256" height="256"></span>Mei-ling Wang</div>
+      <div class="listbox-option" role="option" data-value="@Ji-hoon Park"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/jihoon-park.webp" alt="" width="256" height="256"></span>Ji-hoon Park</div>
+      <div class="listbox-empty">Nobody on this document has that name.</div>
+    </div>
+    <textarea class="composer-field" name="comment" aria-label="Add a comment" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="comments-sending-people" placeholder="Add a comment"></textarea>
+    <div class="composer-status" role="status"></div>
+    <div class="composer-toolbar">
+      <button type="button" class="btn btn-quiet btn-square btn-sm" aria-label="Mention someone" data-sign><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.6667" cy="8" r="2.6667"/><path d="M10.3333 5.3333V8.6667C10.3333 11.3333 14 11 14 8C14 4 11.3333 2 8 2C4.6667 2 2 4.6667 2 8C2 11.3333 4.6667 14 8 14C9.3333 14 10.6667 13.6667 11.6667 13"/></svg></button>
+      <div class="composer-end">
+        <span class="composer-hint hidden@container(--max-md)" data-hint>Ctrl + Enter to post</span>
+        <button class="btn btn-primary btn-sm" disabled>Comment</button>
+      </div>
+    </div>
+  </form>
+
+  <div id="comments-sending-picker" popover class="popover emoji">
+    <label class="input-group input-group-sm emoji-search" hidden>
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.182 10.182L14 14"/></svg>
+      <input class="input-group-field" type="search" aria-label="Search emoji" placeholder="Search emoji" autocomplete="off" spellcheck="false" autofocus>
+    </label>
+    <div class="emoji-grid" aria-label="Emoji">
+      <div class="emoji-group" role="group" aria-labelledby="comments-sending-picker-often">
+        <div class="emoji-label" id="comments-sending-picker-often">Frequently used</div>
+        <button type="button" class="emoji-option" aria-label="thumbs up" data-keywords="yes approve like">👍</button>
+        <button type="button" class="emoji-option" aria-label="red heart" data-keywords="love">❤️</button>
+        <button type="button" class="emoji-option" aria-label="party popper" data-keywords="celebrate congrats tada">🎉</button>
+        <button type="button" class="emoji-option" aria-label="eyes" data-keywords="look see">👀</button>
+        <button type="button" class="emoji-option" aria-label="face with tears of joy" data-keywords="laugh funny lol">😂</button>
+        <button type="button" class="emoji-option" aria-label="folded hands" data-keywords="thanks please">🙏</button>
+        <button type="button" class="emoji-option" aria-label="rocket" data-keywords="ship launch">🚀</button>
+      </div>
+      <div class="emoji-group" role="group" aria-labelledby="comments-sending-picker-smileys">
+        <div class="emoji-label" id="comments-sending-picker-smileys">Smileys</div>
+        <button type="button" class="emoji-option" aria-label="grinning face" data-keywords="happy smile">😀</button>
+        <button type="button" class="emoji-option" aria-label="grinning face with smiling eyes" data-keywords="happy laugh">😄</button>
+        <button type="button" class="emoji-option" aria-label="beaming face with smiling eyes" data-keywords="grin">😁</button>
+        <button type="button" class="emoji-option" aria-label="face with tears of joy" data-keywords="laugh funny lol">😂</button>
+        <button type="button" class="emoji-option" aria-label="grinning face with sweat" data-keywords="relief phew">😅</button>
+        <button type="button" class="emoji-option" aria-label="slightly smiling face" data-keywords="smile">🙂</button>
+        <button type="button" class="emoji-option" aria-label="winking face" data-keywords="wink">😉</button>
+        <button type="button" class="emoji-option" aria-label="smiling face with smiling eyes" data-keywords="blush pleased">😊</button>
+        <button type="button" class="emoji-option" aria-label="smiling face with heart-eyes" data-keywords="love">😍</button>
+        <button type="button" class="emoji-option" aria-label="face blowing a kiss" data-keywords="love">😘</button>
+        <button type="button" class="emoji-option" aria-label="star-struck" data-keywords="wow amazing">🤩</button>
+        <button type="button" class="emoji-option" aria-label="smiling face with sunglasses" data-keywords="cool">😎</button>
+        <button type="button" class="emoji-option" aria-label="partying face" data-keywords="celebrate party">🥳</button>
+        <button type="button" class="emoji-option" aria-label="smiling face with open hands" data-keywords="hug">🤗</button>
+        <button type="button" class="emoji-option" aria-label="thinking face" data-keywords="hmm consider">🤔</button>
+        <button type="button" class="emoji-option" aria-label="neutral face" data-keywords="meh">😐</button>
+      </div>
+      <div class="emoji-group" role="group" aria-labelledby="comments-sending-picker-gestures">
+        <div class="emoji-label" id="comments-sending-picker-gestures">People and gestures</div>
+        <button type="button" class="emoji-option" aria-label="thumbs up" data-keywords="yes approve like">👍</button>
+        <button type="button" class="emoji-option" aria-label="thumbs down" data-keywords="no dislike">👎</button>
+        <button type="button" class="emoji-option" aria-label="clapping hands" data-keywords="applause bravo">👏</button>
+        <button type="button" class="emoji-option" aria-label="raising hands" data-keywords="hooray praise">🙌</button>
+        <button type="button" class="emoji-option" aria-label="folded hands" data-keywords="thanks please">🙏</button>
+        <button type="button" class="emoji-option" aria-label="waving hand" data-keywords="hello bye">👋</button>
+        <button type="button" class="emoji-option" aria-label="handshake" data-keywords="deal agree">🤝</button>
+        <button type="button" class="emoji-option" aria-label="OK hand" data-keywords="fine perfect">👌</button>
+      </div>
+      <p class="emoji-empty">No emoji match.</p>
+    </div>
+    <div class="emoji-status" role="status"></div>
+  </div>
+  </div>
+</section>`} />
+
+## スクリプトが必要な処理 \{#script\}
+
+読むだけならスクリプトは不要です。スレッド、チェックボックスであるリアクション、メニュー、ピッカーのポップオーバーは、どれもマークアップとして機能します。パッケージの 2 つのビヘイビアが、どこで使っても同じ役割を果たします。[`suggest`](/components/composer#suggestions) は @ の後の言葉に合う人の一覧を開き、[`emoji`](/components/emoji) はピッカーに検索と矢印キーでの移動を与えます。`main.js` はそれらを適用し、残りを、マークアップ内の `<template>` 要素を使って行います。書かれた内容は、マークアップとしてではなく、必ずテキストとして設定します。
+
+- **投稿します。** コメントや返信はすぐに追加し、送信中として印を付けます。サーバーの代わりにタイマーを使っています。送信済みとして操作付きで戻るか、未送信として「Try again」と「Discard」付きで戻ります。
+- **フォームは一度に 1 つだけ開きます。** スレッドの末尾の返信フォームか、利用者自身のコメントをその場で編集するフィールドです。Esc キーと「Cancel」で閉じ、開いたボタンにフォーカスを戻します。
+- **削除の前に確認します。** 返信がどうなるかを伝える[アラートダイアログ](/components/dialog)で尋ねます。
+- **解決と再開を行います。** スレッドを並べ替え、件数を最新に保ちます。
+- **ピッカーからリアクションを付けます。** ピッカーは 1 つのポップオーバーで、開くボタンのところへ移動します。ピッカーの `select` イベントがどの絵文字が選ばれたかを伝え、スクリプトはピッカーを開いたコメントにそのリアクションを付けます。まだ誰も付けていないリアクションなら、そのピルを追加します。
+- **人の一覧を共有します。** どのフィールドも `aria-controls` で同じ 1 つの一覧を指定し、`suggest` は入力欄と、開いている間の各フォームに適用します。入力欄は自身の中にある一覧を配置するため、スクリプトは一覧をフォーカスを受け取った入力欄の中に移し、フォームを削除する前に元に戻します。
+- **@ ボタンが押されると記号を入力します。** 文字入力と同じように入力するため、フィールドは自分で一覧を開きます。ボタンを押しても、キャレットとスマートフォンのキーボードはそのままです。
+- **Ctrl+Enter か ⌘ Enter で投稿します。** Enter キーは改行に残し、入力メソッドの変換中は決して投稿しません。候補が処理したキーは候補に任せ、スクリプトはそれを `event.defaultPrevented` で判断します。Enter キーは名前を書き込んで改行を加えず、Escape キーは返信のフォームを閉じる前に一覧を閉じます。
+
+誰が編集、削除、解決できるか、保存、そしてページを開いている間にほかの人が書いた内容の表示は、アプリケーションが担います。
+
+## アクセシビリティ \{#accessibility\}
+
+- ブロックは見出しを名前とする `<section>` で、スレッドは `<ol>` です。返信は返信先のコメントの中のリストなので、構造は線だけでなくマークアップにもあります。
+- 時刻はどれも `datetime` を持つ `<time>` で、「2h」ではなく日付と時刻を表示します。翌週に読んでも、いつのコメントかがわかります。
+- リアクションの各グループには、「Reactions to Po-han Chen's comment」のように、誰のコメントに対するものかで名前を付けます。リアクションを追加するボタンとメニューボタンも同様で、「More for Po-han Chen's comment」のようにします。「More」という名前のボタンが 6 つあっても、スクリーンリーダーのボタンの一覧では何もわかりません。
+- リアクションは、ほかに何人が付けたかを伝え、チェック状態で利用者自身が付けたかどうかを伝えます。
+- ピッカーの絵文字はどれも、絵文字の名前を持つボタンで、その名前が新しいリアクションの名前の先頭になります。「Rocket, no others」のようになります。選んだ後、フォーカスはピッカーを開いたボタンに戻ります。
+- 各フィールドはテキストボックスのロールを保ち、`aria-autocomplete="list"` を持ちます。矢印キーの対象になっている人は `aria-activedescendant` で示され、各入力欄の `composer-status` は、利用者が入力の手を止めたところで、一致する人数を伝えます。確定したメンションはフィールド内のただのテキストで、ほかの部分と同じように読み上げられます。
+- タッチスクリーンでは、人の一覧の行は高さ 44px、絵文字は 44px 四方になり、どちらをタップしても、対象のフィールドからフォーカスが移らないため、キーボードは表示されたままです。
+- 誰にも見えない `role="status"` の行が、「Your comment was posted.」「Your comment was not sent.」「Thread resolved.」「Comment deleted.」のように、起きたことを伝えます。
+- フォーカスは作業に沿って移ります。「Resolve」の後は「Reopen」に、「Reopen」の後は「Resolve」に移ります。返信を投稿すると「Reply」ボタンに戻り、編集の後はそのコメントのメニューボタンに、削除の後は残っている最も近いコメントに移ります。
+- 送信に失敗したコメントは、そのことを言葉で 2 回伝えます。赤い色だけに頼るものは何もありません。
+- 「Copy link」は、自身の[ステータス](/components/copy#accessibility)で「Link copied」と伝え、その間、アイコンがチェックマークに変わります。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['thread', 'avatar', 'mention', 'reaction', 'emoji', 'popover', 'menu', 'copy', 'composer', 'listbox', 'select', 'dialog', 'empty', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['activity-feed', 'support-conversation', 'empty-state']} />

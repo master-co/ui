@@ -2,12 +2,15 @@ import { useRef, type ComponentType } from 'react'
 import { Avatar } from '../../../frameworks/react/avatar.tsx'
 import { Calendar } from '../../../frameworks/react/calendar.tsx'
 import { Carousel, type CarouselProps } from '../../../frameworks/react/carousel.tsx'
+import { Cascader } from '../../../frameworks/react/cascader.tsx'
 import { Chart } from '../../../frameworks/react/chart.tsx'
 import { ColorPicker, type ColorPickerProps } from '../../../frameworks/react/color-picker.tsx'
-import { Combobox } from '../../../frameworks/react/combobox.tsx'
+import { Combobox, type ComboboxProps } from '../../../frameworks/react/combobox.tsx'
 import { Editable } from '../../../frameworks/react/editable.tsx'
 import { Command } from '../../../frameworks/react/command.tsx'
 import { Compare } from '../../../frameworks/react/compare.tsx'
+import { Composer } from '../../../frameworks/react/composer.tsx'
+import { Emoji } from '../../../frameworks/react/emoji.tsx'
 import { Copy } from '../../../frameworks/react/copy.tsx'
 import { Dial } from '../../../frameworks/react/dial.tsx'
 import { Cropper, type CropperProps } from '../../../frameworks/react/cropper.tsx'
@@ -15,14 +18,16 @@ import { Dialog } from '../../../frameworks/react/dialog.tsx'
 import { Field } from '../../../frameworks/react/field.tsx'
 import { Gantt } from '../../../frameworks/react/gantt.tsx'
 import { Kanban, type KanbanProps } from '../../../frameworks/react/kanban.tsx'
-import { Listbox } from '../../../frameworks/react/listbox.tsx'
+import { Listbox, type ListboxProps } from '../../../frameworks/react/listbox.tsx'
 import { Log, type LogProps } from '../../../frameworks/react/log.tsx'
 import { Menu, type MenuProps } from '../../../frameworks/react/menu.tsx'
 import { Gradient } from '../../../frameworks/react/gradient.tsx'
 import { Otp } from '../../../frameworks/react/otp.tsx'
 import { Schedule } from '../../../frameworks/react/schedule.tsx'
 import { Panel, type PanelProps } from '../../../frameworks/react/panel.tsx'
+import { Password } from '../../../frameworks/react/password.tsx'
 import { Player } from '../../../frameworks/react/player.tsx'
+import { Qr, type QrProps } from '../../../frameworks/react/qr.tsx'
 import { Popover, type PopoverProps } from '../../../frameworks/react/popover.tsx'
 import { Signature } from '../../../frameworks/react/signature.tsx'
 import { Sortable, type SortableProps } from '../../../frameworks/react/sortable.tsx'
@@ -35,6 +40,7 @@ import { Toolbar, type ToolbarProps } from '../../../frameworks/react/toolbar.ts
 import { Tooltip } from '../../../frameworks/react/tooltip.tsx'
 import { Tour, type TourProps } from '../../../frameworks/react/tour.tsx'
 import { Transcript, type TranscriptProps } from '../../../frameworks/react/transcript.tsx'
+import { Transfer } from '../../../frameworks/react/transfer.tsx'
 import { Tree } from '../../../frameworks/react/tree.tsx'
 import { Wheel } from '../../../frameworks/react/wheel.tsx'
 import { type CompareProps } from '../../../frameworks/react/compare.tsx'
@@ -97,9 +103,9 @@ function KanbanExample(props: Omit<KanbanProps<typeof stages[number], typeof car
 }
 
 const projects = [
-  { value: 'atlas', name: 'Atlas', line: 'A map of every deployment, live.' },
-  { value: 'borealis', name: 'Borealis', line: 'Edge functions close to the reader.' },
-  { value: 'cirrus', name: 'Cirrus', line: 'Storage that follows the project.' },
+  { value: 'atlas', name: 'Atlas', line: 'A map of every deployment, live.', thumbnail: '/demo/scenes/interior-desk-window-3x2.webp', label: 'the map' },
+  { value: 'borealis', name: 'Borealis', line: 'Edge functions close to the reader.', thumbnail: '/demo/scenes/interior-sunlit-wall-3x2.webp', label: 'the edge' },
+  { value: 'cirrus', name: 'Cirrus', line: 'Storage that follows the project.', thumbnail: '/demo/scenes/still-ceramic-linen-3x2.webp', label: 'the storage' },
 ]
 
 function CarouselExample(props: Omit<CarouselProps<typeof projects[number]>, 'items' | 'children' | 'label'>) {
@@ -187,6 +193,16 @@ function ContextMenuExample(props: MenuProps) {
   )
 }
 
+/** A list with an action: when no region matches, the reader can ask for one. */
+function ComboboxActionExample({ onAction, ...props }: ComboboxProps & { onAction?: () => void }) {
+  return <Combobox {...props} action={attributes => <div {...attributes} onClick={onAction}>Request a region</div>} />
+}
+
+/** A list with an action: when no framework fits, the reader can suggest one. */
+function ListboxActionExample({ onAction, ...props }: ListboxProps & { onAction?: () => void }) {
+  return <Listbox {...props} action={attributes => <div {...attributes} onClick={onAction}>Suggest a framework</div>} />
+}
+
 function DialogExample(props: DialogProps) {
   return (
     <Dialog id="delete-project" aria-labelledby="delete-project-title" trigger={attributes => <button type="button" className="btn" {...attributes}>Delete project</button>} {...props}>
@@ -253,6 +269,20 @@ function FieldExample(props: Omit<FieldProps, 'children'>) {
   return <Field {...props}>{control => <input className="input" type="email" {...control} />}</Field>
 }
 
+/** A ticket's code: its mark in the middle, and the veil it wears once it has expired. */
+function QrExample({ marked, expired, ...props }: Omit<QrProps, 'mark' | 'children'> & { marked?: boolean, expired?: boolean }) {
+  return (
+    <Qr mark={marked ? <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5H20Q21.5 5 21.5 6.5V9A3 3 0 0 0 21.5 15V17.5Q21.5 19 20 19H4Q2.5 19 2.5 17.5V15A3 3 0 0 0 2.5 9V6.5Q2.5 5 4 5Z" /><path d="M15 7.5L15 16.5" strokeLinecap="butt" strokeDasharray="1.5 2.25" /></svg> : undefined} {...props}>
+      {expired ? (
+        <div className="qr-veil">
+          <span>This code expired</span>
+          <button type="button" className="btn btn-sm">New code</button>
+        </div>
+      ) : null}
+    </Qr>
+  )
+}
+
 function TranscriptExample(props: Omit<TranscriptProps, 'media'>) {
   return (
     <>
@@ -266,11 +296,14 @@ export const fixtures = {
   'avatar': Avatar,
   'calendar': Calendar,
   'carousel': CarouselExample,
+  'cascader': Cascader,
   'chart': Chart,
   'color-picker': ColorPicker,
   'color-picker-popover': ColorPickerPopoverExample,
   'combobox': Combobox,
+  'combobox-action': ComboboxActionExample,
   'command': Command,
+  'composer': Composer,
   'compare': CompareExample,
   'copy': Copy,
   'cropper': CropperExample,
@@ -278,17 +311,21 @@ export const fixtures = {
   'dial': Dial,
   'dialog': DialogExample,
   'editable': Editable,
+  'emoji': Emoji,
   'dialog-sheet': DialogSheetExample,
   'field': FieldExample,
   'gantt': Gantt,
   'listbox': Listbox,
+  'listbox-action': ListboxActionExample,
   'log': LogExample,
   'menu': MenuExample,
   'gradient': Gradient,
   'otp': Otp,
   'schedule': Schedule,
   'panel': PanelExample,
+  'password': Password,
   'player': Player,
+  'qr': QrExample,
   'popover': PopoverExample,
   'signature': Signature,
   'sortable': SortableExample,
@@ -302,6 +339,7 @@ export const fixtures = {
   'tooltip': TooltipExample,
   'tour': TourExample,
   'transcript': TranscriptExample,
+  'transfer': Transfer,
   'tree': Tree,
   'wheel': Wheel,
 } as unknown as Record<string, ComponentType<Record<string, unknown>>>

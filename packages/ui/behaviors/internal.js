@@ -80,6 +80,15 @@ export function valued(detach, get, set) {
 }
 
 /**
+ * Whether an option is an action of its list, such as Create or Retry, and not one of its values: the keys
+ * land on it as on any option, but it is never filtered out or chosen, and a press on it is the page's to hear.
+ * @param {Element} option
+ */
+export function isAction(option) {
+  return option.classList.contains('listbox-action')
+}
+
+/**
  * The options of a listbox the keys may land on, in the order of the document.
  * @param {Element} list The element with `role="listbox"`.
  * @returns {HTMLElement[]}
@@ -130,13 +139,15 @@ const filteredOut = new WeakSet()
 
 /**
  * Filter a listbox: set `hidden` on the options whose text does not hold the query, whatever its case. The
- * stylesheet then shows the empty state and hides a group with nothing left in it.
+ * stylesheet then shows the empty state and hides a group with nothing left in it. An action of the list is
+ * not a match and is left as the page wrote it.
  * @param {Element} list The element with `role="listbox"`.
  * @param {string} query
  */
 export function filter(list, query) {
   const text = query.trim().toLowerCase()
   for (const option of /** @type {NodeListOf<HTMLElement>} */ (list.querySelectorAll('[role="option"]'))) {
+    if (isAction(option)) continue
     if (label(option).toLowerCase().includes(text)) {
       if (filteredOut.delete(option)) option.hidden = false
     } else if (!option.hidden) {

@@ -1,0 +1,91 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+An API keys block is where a workspace gives a script the right to act for it, and takes that right back. It lists the keys that exist, each by a name, the last four characters of its secret, what it may do and when it was last used, and it makes a new one in two [dialogs](/components/dialog): a form, then the secret, shown once with a [copy](/components/copy) button. The list is a [table](/components/table) laid out as a grid in a [sheet](/components/surface#sheet), so on a phone each key restacks into a record and nothing scrolls sideways.
+
+<PagePreview name="default" title="API keys" example="api-keys" caption="Create a key to see its secret once: the dialog stays until the box is ticked. A row's menu renames, rolls or revokes it. Nothing is kept past this preview, and no secret here is real." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width: in a wide page, a sidebar's worth of room or a dialog.
+
+## What is in it \{#anatomy\}
+
+- **What a key is, before the list.** The line under the heading says who a key acts for and how to scope one. Create key is the one primary [button](/components/button), at the end of the header, and opens its dialog with `commandfor` and `command="show-modal"`.
+- **A key is named, never shown.** The row's header cell holds the name and, on a line under it, the prefix and the last four characters as a [code](/components/code) chip: `atl_live_…4f2a`. That is enough to match a key against the one in a CI secret, and nothing an onlooker can use. The secret itself is not in the page, because the server does not have it: it keeps a hash.
+- **Scopes are [badges](/components/badge)** in the neutral tone, one per scope, in the words the API uses. They wrap inside their cell.
+- **Created is a date, last used is how long ago**, each in a `<time>`. A key that was never used says "Never", in the same ink as the dates: it is the first one to look at when tidying up, and a muted "Never" would hide it.
+- **A key near its end says so in words.** "Expires in 5 days" is a `badge-warning` beside the name, with the date in its `<time>`. The tone repeats what the words say and is never the only sign.
+- **A revoked key stays, muted, at the end.** Its cells take `fg-text-muted`, a badge says "Revoked", and it has no menu, since nothing can be done to it. The line under the list says how long it stays. A key that vanished on revoking would leave no trace for whoever finds a script failing the next morning.
+- **Rename, roll and revoke are in the row's [menu](/components/menu)**, behind a quiet square button named for its key, "Actions for CI deploys". Revoke is last, after a separator, in the danger ink.
+- **The form asks three things.** A name with a hint on what makes a good one; the scopes as [check boxes](/components/checkbox) in a `fieldset`, each the API's word in a code chip and what it allows in plain ones; and when the key expires, a [select](/components/select) that starts at 90 days. Only `read` is ticked: a key gets what its job needs, and the form should not hand out more by default.
+- **The secret is shown once, in a [code panel](/components/code#panel)**, whole and on one line, with Copy in the panel's header. An [alert](/components/alert) in the warning tone says it will not be shown again and what to do if it is lost.
+
+## On a phone \{#phone\}
+
+`table-stack` turns each row into a record under 45rem of the list's own room. The name, the masked key and the menu keep the first line, the menu at the end of it; scopes, created and last used follow as labelled lines, each with the column's heading in a `table-label`. Nothing is dropped and nothing scrolls sideways. `--table-label-width: 4.5rem` keeps the three short labels from taking a third of the row.
+
+## Seen once \{#reveal\}
+
+The dialog that shows the secret is the only one in the block a stray press cannot close, and the reason is in what it holds.
+
+- **`closedby="none"`** takes away <kbd class="kbd">Esc</kbd> and the press beside the dialog, and the dialog has no close button in its corner. An engine that does not know the attribute still sends <kbd class="kbd">Esc</kbd> as a `cancel` event, which the script refuses.
+- **Done is never disabled.** The way out is a check box, "I have stored this key somewhere safe", `required` in a form with `method="dialog"`. Pressed with the box empty, Done moves focus to the box and the browser says what is missing. A disabled button would say nothing about why.
+- **It opens on Copy**, with `autofocus`, so <kbd class="kbd">Enter</kbd> copies. The panel can be focused and selected by hand where the clipboard is refused.
+- **Closing it empties it.** The script clears the secret from the page the moment the dialog closes; from then on the list holds the last four characters and nothing more.
+
+Rolling a key ends in the same dialog, titled "Copy your new key now".
+
+## Revoking \{#revoke\}
+
+Revoke and roll both break whatever still sends the old secret, so both ask first, in one small dialog whose title names the key: "Revoke CI deploys?". The sentence under it shows the masked key and says what stops working and that it cannot be undone. Cancel has `autofocus`, so <kbd class="kbd">Enter</kbd> on a dialog opened by mistake changes nothing, and the button that acts is `btn-primary btn-danger` and repeats the verb, "Revoke key". This dialog has `closedby="any"`: leaving it is always safe.
+
+## No keys yet \{#empty\}
+
+Before the first key, the list is an [empty state](/components/empty) in the same sheet: what to make a key for in a sentence, and a link to the guide. Create key stays in the header, the one place for it in both states, so the empty state does not add a second primary button under the first.
+
+<PagePreview name="empty" title="No keys yet" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={424} tabletHeight={424} phoneHeight={496} html={`<section class="container-inline flex flex-col gap-lg max-w(880) mx-auto" aria-labelledby="keys-empty-title">
+  <header class="flex flex-wrap items-end justify-between gap-md">
+    <div class="flex flex-col gap-2xs min-w(0)">
+      <h2 class="heading heading-lg" id="keys-empty-title">API keys</h2>
+      <p class="m(0) max-w(520) fg-text-muted">A key lets a script or your CI act for Atlas Labs without signing in as a person. Give each key one job, and only the scopes that job needs.</p>
+    </div>
+    <button type="button" class="btn btn-primary"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>Create key</button>
+  </header>
+  <div class="sheet">
+    <div class="empty">
+      <span class="icon-frame empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.3333" cy="6.25" r="3.75"/><path d="M10.6833 8.9L2.9167 16.6667"/><path d="M5 14.5833L6.6667 16.25"/><path d="M7.5 12.0833L9.1667 13.75"/></svg></span>
+      <h3 class="empty-title">No keys yet</h3>
+      <p class="empty-description">Create one for each place that deploys or reads for you: a CI job, a script, a dashboard.</p>
+      <div class="empty-actions">
+        <a class="btn btn-sm" href="#">Read the API guide</a>
+      </div>
+    </div>
+  </div>
+</section>`} />
+
+## What needs a script \{#script\}
+
+The rows are markup a server writes, and the dialogs open and close by themselves. `main.js` is what happens between them, and it is the page's own:
+
+- A menu item closes its menu, then opens the dialog it names, filled in for its row. Closing the menu first puts focus back on the row's button, which is where the dialog returns it.
+- The form has one rule no attribute can state: at least one scope. The script sets it as the first box's custom validity, so the browser reports it like any other.
+- A new row comes from a `<template>` in the block, so its markup is written once, beside the rows it joins.
+- What each action did is written into a `role="status"` line that is not seen: "CI deploys was revoked."
+- The [copy](/components/copy) behavior is attached to the one button that needs it, with the page's own words for a clipboard that refuses.
+
+The secret in the preview is random characters made in the page. In an application the server makes it, returns it once in the answer to the request that created the key, and stores a hash; the script only shows what came back. Do not put it in a URL, in storage or in an analytics event on the way.
+
+## Accessibility \{#accessibility\}
+
+- The list keeps a table's semantics as a grid and as records: `role="table"`, `role="row"`, `role="columnheader"` and `role="cell"` are written on the elements, because the display the stylesheet gives them would otherwise take those roles away. The name is the row's header, so a cell is read with the key it belongs to.
+- Each menu button is named for its key. The last column's heading is "Actions", in `sr-only`.
+- The masked key is text, read as it is written. Dates are `<time>` elements with the full date in `datetime`.
+- Every dialog is named by its title and described by the sentence under it. The form opens on the name; the confirmation on Cancel; the secret on Copy.
+- When a dialog closes, focus returns to what opened it: Create key, or the row's menu button. After a revoke that button is gone, so focus moves to the next key's menu, or to Create key when no key is left.
+- Copy says "Copied" in a status after the button, and where the clipboard refuses it says so and leaves the key selected.
+- "Revoked" and "Expires in 5 days" are words in the row. The muted ink of a revoked row still meets the contrast of secondary text.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['table', 'dialog', 'copy', 'code', 'badge', 'menu', 'checkbox', 'select', 'alert', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['members', 'domain-verification', 'integrations', 'billing-summary']} />

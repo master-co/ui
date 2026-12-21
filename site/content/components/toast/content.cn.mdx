@@ -5,6 +5,7 @@ description: "浮在页面上方的简短消息，可自动关闭。"
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -30,12 +31,12 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - 带有 `open` 属性的轻提示会在页面加载时显示，适用于表单提交后由服务器渲染的消息。
 - 在脚本中，向该区域追加一个新的 `<dialog open class="toast">`，或为区域内已有的轻提示设置 `open`。两种方式都由 `@starting-style` 定义轻提示入场时的起始帧。不要调用 `show()`：它会把焦点移入轻提示，打断用户正在进行的操作。
 - 用 `<form method="dialog">` 包裹按钮，或为按钮设置 `commandfor` 和 `command="close"`，都能关闭轻提示。`display` 通过 `allow-discrete` 进行过渡，因此退场动画会在轻提示释放布局空间前播放完毕。
-- 离开后的轻提示仍留在文档中。如果页面为每条消息追加一个新的轻提示，`toast` [行为脚本](/guide/behaviors)会在它到期，或被关闭并退场后将其移除：`toast(region)`。`attach()` 不包含它，因为重复打开同一个轻提示的页面需要保留它。
-- 同一个行为脚本还会转交误发给轻提示的关闭请求。轻提示是打开的对话框，而浏览器会把 <kbd class="kbd">Esc</kbd> 发给最后打开的那一个：模态[对话框](/components/dialog)打开期间显示的轻提示位于它的上方，却不对按键作出任何响应，于是这个按键不再关闭对话框。绑定 `toast(region)` 后，按键会交给对话框中打开的弹出层，或交给对话框本身；原先拦下按键的轻提示可能随之离开。自行移除轻提示的所有者可传入 `toast(region, { remove: false })`，只保留这一项功能。没有这个行为脚本时，追加在已打开的模态对话框上方的轻提示会拦下下一次 <kbd class="kbd">Esc</kbd>。
+- 离开后的轻提示仍留在文档中。如果页面为每条消息追加一个新的轻提示，`toast` [行为脚本](/guide/behaviors)会在它到期，或被关闭并退场后将其移除：`toast(region)`。`attach()` 不包含它，因为重复打开同一个轻提示的页面需要保留它。同一个行为脚本还能让手指[滑动关闭轻提示](#swipe)。
+- 同一个行为脚本还会转交误发给轻提示的关闭请求。轻提示是打开的对话框，而浏览器会把 <kbd class="kbd">Esc</kbd> 发给最后打开的那一个：模态[对话框](/components/dialog)打开期间显示的轻提示位于它的上方，却不对按键作出任何响应，于是这个按键不再关闭对话框。绑定 `toast(region)` 后，按键会交给对话框中打开的弹出层，或交给对话框本身；原先拦下按键的轻提示可能随之离开。自行移除轻提示的代码可传入 `toast(region, { remove: false })`，保留这一项功能以及滑动关闭。没有这个行为脚本时，追加在已打开的模态对话框上方的轻提示会拦下下一次 <kbd class="kbd">Esc</kbd>。
 
 ## 定时关闭 \{#timed\}
 
-`toast-timed` 让轻提示在六秒后自动消失。计时由一个以 `display: none` 结束的 CSS 动画实现。指针悬停在轻提示上或键盘焦点位于其中时，计时会暂停，让用户有时间读完。轻提示底部的细线随倒计时逐渐缩短，并随计时一起暂停。设置 `--toast-duration` 可调整时长。处于忙碌状态的轻提示不计时，工作结束后才开始计时。
+`toast-timed` 让轻提示在六秒后自动消失。计时由一个以 `display: none` 结束的 CSS 动画实现。指针悬停在轻提示上、键盘焦点位于其中，或者在绑定行为脚本时手指按在轻提示上，计时都会暂停，让用户有时间读完。轻提示底部的细线随倒计时逐渐缩短，并随计时一起暂停。设置 `--toast-duration` 可调整时长。处于忙碌状态的轻提示不计时，工作结束后才开始计时。
 
 <ComponentPreview name="timed" height={200} title="定时关闭" bodyClass="content-start p-lg min-h(200)" html={`<div class="toast-region" role="region" aria-label="Notifications" aria-live="polite">
   <dialog open class="toast toast-timed" aria-label="Link copied">
@@ -44,6 +45,17 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
     </div>
   </dialog>
 </div>`} caption="这条轻提示会在六秒后消失。重新加载页面即可再次看到。" />
+
+## 滑动关闭 \{#swipe\}
+
+在触摸屏上，读者会用手指把消息轻轻划走。绑定 `toast(region)` 后，横向拖动轻提示的手指或触控笔会带着它移动：轻提示跟随移动，并随之逐渐变淡。拖动超过 80 像素后松开，或者更早地快速一划，轻提示就会沿拖动方向离开；不到这个距离就松开，它会滑回原处。滑动关闭轻提示与用按钮关闭完全相同，会派发同样的 `close` 事件，因此监听该事件的页面不需要另一条处理路径。向左或向右都可以，在两种书写方向中都是如此。
+
+- 行为脚本只传递指针所知道的信息：轻提示被拖动的距离，即轻提示上的 `--toast-swipe`，以及手指按下期间区域上的 `aria-busy="true"`。跟随、变淡和离开都由样式表完成。手指停在轻提示上时，会暂停堆叠中所有轻提示的计时，与指针悬停时一样。
+- 在操作按钮、关闭按钮或文字中的链接上按下，由该控件处理；移动几个像素仍算轻点。上下拖动会滚动页面：轻提示设置了 `touch-action: pan-y pinch-zoom`，因此只有横向拖动由它自己处理。
+- 鼠标不能滑动关闭。在轻提示上拖动鼠标会选中其中的文字，与在其他地方一样；悬停会暂停计时，关闭按钮点击一下即可。使用键盘时，按 <kbd>Tab</kbd> 可以到达操作按钮和关闭按钮，按 <kbd>Enter</kbd> 或 <kbd>Space</kbd> 即可按下它们。
+- 启用减少动态效果时，轻提示不会移动：它在原地淡出，同样会被关闭。
+
+滑动和操作按钮一样，只是一条捷径。每个不定时关闭的轻提示都要保留关闭按钮：没有行为脚本时、使用鼠标时以及使用屏幕阅读器时，它就是关闭的途径。下文[进行中](#pending)的示例绑定了这个行为脚本，因此在触摸屏上可以把其中的轻提示划走。
 
 ## 带操作按钮 \{#with-an-action\}
 
@@ -234,6 +246,10 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 对话框打开时，区域中已在显示的轻提示在浏览器的已打开对话框列表中排在该对话框之下，点击它会关闭设置了 `closedby="any"` 的对话框。绑定 `toast(region)` 后，这样的轻提示会在同一个任务中于对话框上方重新打开，因此既不会再次入场，也不会重新开始计时。只要有轻提示位于对话框上方，点击遮罩就不会关闭对话框：浏览器只询问最后打开的对话框，而轻提示不支持点击外部关闭。
 
+## 键盘操作 \{#keyboard\}
+
+<ContractTable name="toast" show="keyboard" />
+
 ## 无障碍 \{#accessibility\}
 
 - 用 `aria-live="polite"` 将该区域设为实时区域，让轻提示出现时得到播报，并用 `aria-label` 为该区域提供无障碍名称。
@@ -241,13 +257,14 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - 为原地更改文字的轻提示设置 `aria-atomic="true"`，使每次变化作为整条轻提示播报一次，而不是逐段播报。轻提示处于忙碌状态时，屏幕阅读器可能会等到工作结束后再播报。
 - 轻提示用于确认操作结果。用户即使错过轻提示，也应能获取所需信息并执行所需操作，因此应将操作入口保留在轻提示之外。
 - 轻提示出现时不获取焦点。其操作按钮和关闭按钮位于 Tab 键顺序中，任一按钮持有焦点时，定时关闭的轻提示都会等待。
-- 启用减少动态效果时，轻提示会在原地淡入淡出，新图标会以原尺寸淡入。
+- [滑动](#swipe)绝不是关闭轻提示的唯一方式：关闭按钮只需一次轻点、一次点击或一次按键就能做到同样的事。
+- 启用减少动态效果时，轻提示会在原地淡入淡出，被手指拖动时也是如此，新图标会以原尺寸淡入。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
 `toast` 组件维护一个队列。`toast()` 函数可在任意位置调用，轻提示区域只渲染一次，用于显示队列中的消息。使用 `npx master-ui add toast` 将组件复制到项目中。有关这些组件的实现和用法，请参阅 [React、Svelte 和 Vue](/guide/frameworks)。
 
-- 轻提示区域以 `remove: false` 绑定 `toast` 行为脚本：组件自行把轻提示从列表中移除，行为脚本则把 <kbd class="kbd">Esc</kbd> 转交给被轻提示盖住的模态对话框。
+- 轻提示区域以 `remove: false` 绑定 `toast` 行为脚本：组件自行把轻提示从列表中移除，行为脚本则把 <kbd class="kbd">Esc</kbd> 转交给被轻提示盖住的模态对话框，并让手指可以[滑动](#swipe)关闭轻提示，组件会把这视为轻提示被关闭。
 - `toast(message)` 显示一条轻提示并返回一个句柄。`update(message)` 在同一条轻提示中显示其他内容，不会再次入场，并重新开始计时；`dismiss()` 让它像点击自身按钮一样离开。消息包含 `title`、`description`、`status`、以毫秒为单位的 `duration`（`false` 表示一直保留）和 `action`；传入字符串时，作为 `description`。
 - `status: 'pending'` 显示加载指示器并设置 `aria-busy`，轻提示会一直保留，直到被更新。
 - `action: { label, onClick }` 定义轻提示在关闭按钮之外可提供的一个操作按钮。它先运行 `onClick`，然后关闭轻提示，除非处理函数调用了 `event.preventDefault()`。
@@ -272,6 +289,12 @@ await toast.promise(deploy(project), {
 ## 自定义属性 \{#custom-properties\}
 
 <ContractTable name="toast" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['alert', 'banner', 'dialog', 'progress']} />
+
+<ComponentLinks kind="blocks" slugs={['setup-guide']} />
 
 ## 源码 \{#source\}
 

@@ -8,8 +8,22 @@
  * has loaded, with the hidden attribute; without the script the fallback shows until the photo paints over it.
  * One mark at most stands on the lower end corner: a presence dot (avatar-status) or a picture that says what
  * someone is (avatar-badge: verified, a company, a team), never both.
+ *
+ * On an <a> or a <button> the avatar is the control itself: its edge firms under the pointer and the picture
+ * sinks when pressed, in light and depth alone, and the ring of keyboard focus follows its shape.
  */
 @layer components.ui {
+  /*
+   * A <button> brings a border, padding and a face of its own, which the avatar takes away with no weight: a part
+   * that places an avatar by its margins (a stack, a row's media) keeps them, whatever loads first.
+   */
+  :where(.avatar) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    appearance: none;
+  }
+
   .avatar {
     --avatar-size: 2rem;
     --avatar-radius: 999px;
@@ -26,7 +40,8 @@
     corner-shape: round;
     background: var(--color-surface-chip);
     color: var(--color-text-body);
-    font: var(--font-weight-control) calc(var(--avatar-size) * .4)/1 var(--font-family-sans);
+    /* Initials are two fifths of the circle and never under 10px, the smallest size the library sets words in. */
+    font: var(--font-weight-control) max(.625rem, calc(var(--avatar-size) * .4))/1 var(--font-family-sans);
     font-feature-settings: inherit;
     letter-spacing: 0;
     text-decoration: none;
@@ -59,13 +74,60 @@
       corner-shape: var(--corner-shape);
     }
 
+    /*
+     * An avatar that is a link or a button. Its states are drawn by the stroke's layer, which leaves the box's own
+     * shadow to a stack's ring: under the pointer a contour stands around the circle, on the surface, where it
+     * reads beside a pale photo and a dark one alike. Pressed, the contour firms and the picture gives a little,
+     * as a swatch does. The contour stays while the menu or the popover the avatar opens stands right after it,
+     * so the avatar reads as the one that is open.
+     */
+    &:is(:any-link, :enabled) {
+      touch-action: manipulation;
+      cursor: pointer;
+      transition: scale var(--duration-quick) var(--easing-glide);
+
+      &::after {
+        transition: box-shadow var(--duration-quick) var(--easing-glide);
+      }
+
+      @media (hover: hover) {
+        &:hover::after {
+          box-shadow: inset 0 0 0 1px var(--color-line-image-strong), 0 0 0 1px var(--color-line-mark);
+        }
+      }
+
+      &:has(+ .menu:popover-open, + .popover:popover-open)::after {
+        box-shadow: inset 0 0 0 1px var(--color-line-image-strong), 0 0 0 1px var(--color-line-mark);
+      }
+
+      &:active {
+        scale: .96;
+        transition-duration: var(--duration-press);
+
+        &::after {
+          box-shadow: inset 0 0 0 1px var(--color-line-image-strong), 0 0 0 1px var(--color-text-muted);
+          transition-duration: var(--duration-press);
+        }
+      }
+    }
+
+    /* A button that cannot be pressed now: the photo fades to half and the initials take the disabled ink. */
+    &:disabled {
+      color: var(--color-text-disabled);
+      cursor: not-allowed;
+
+      .avatar-image {
+        opacity: .5;
+      }
+    }
+
     &:focus-visible {
       @apply --focus-ring;
     }
 
     /*
-     * An avatar that is a link or a button: on touch its target reaches 44px around it, while the circle keeps its
-     * size. In a stack the targets would cover one another, so there the avatars keep their own (see avatar-group).
+     * On touch the target of a link or a button reaches 44px around it, while the circle keeps its size. In a
+     * stack the targets would cover one another, so there the avatars keep their own (see avatar-group).
      */
     @media (pointer: coarse) {
       &:is(:any-link, :enabled)::before {
@@ -73,9 +135,40 @@
       }
     }
 
+    /* Written with the weight of the press rule above, so it outweighs it. */
+    @media (prefers-reduced-motion: reduce) {
+      &:is(:any-link, :enabled):active {
+        scale: none;
+      }
+    }
+
+    /*
+     * The shadows are gone, and a photo covers the box's own outline. A control's edge is drawn by the stroke's
+     * layer, over the photo, in the color of what it is: a link's or a button's.
+     */
     @media (forced-colors: active) {
       outline: 1px solid CanvasText;
       outline-offset: -1px;
+
+      &:any-link::after {
+        outline: 1px solid LinkText;
+        outline-offset: -1px;
+      }
+
+      &:enabled::after {
+        outline: 1px solid ButtonText;
+        outline-offset: -1px;
+      }
+
+      &:disabled {
+        outline-color: GrayText;
+        color: GrayText;
+      }
+
+      &:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+      }
     }
   }
 
@@ -131,7 +224,8 @@
     @apply --surface-sheet;
     color: var(--color-text-strong);
     box-shadow: 0 0 0 var(--contour-width) var(--color-line-image-strong), 0 0 0 calc(max(1.5px, var(--avatar-size) * .04)) var(--avatar-ring, var(--surface-color, var(--color-surface-base)));
-    font-size: calc(var(--avatar-badge-size) * .5);
+    /* A letter or a figure in it is half the badge and never under 10px: one character, at any size. */
+    font-size: max(.625rem, calc(var(--avatar-badge-size) * .5));
 
     /* On a rounded square the corner point is nearer the box's corner, and the badge is a rounded square too. */
     .avatar-square & {
@@ -173,6 +267,7 @@
   /*
    * A stack: each avatar overlaps the one before it by a quarter of its size and paints in front of it,
    * separated by a 2px ring of the surface color. Order follows the markup in both writing directions.
+   * The tooltip that names a face and the popover a count opens stand among the avatars and take no room.
    */
   .avatar-group {
     display: inline-flex;
@@ -195,6 +290,13 @@
       /* The focused avatar comes in front of the one after it, so its whole ring shows on the covered edge. */
       &:focus-visible {
         z-index: 1;
+      }
+
+      /* So does a link or a button under the pointer, whose contour is the same edge. */
+      @media (hover: hover) {
+        &:is(:any-link, :enabled):hover {
+          z-index: 1;
+        }
       }
 
       /* Overlapping 44px targets would cover one another: a stack keeps each avatar's own circle as its target. */

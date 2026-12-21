@@ -501,3 +501,194 @@ test('combobox: a value set from outside filters the list by the text it writes,
   assert.equal(field.value, 'Singapore')
   assert.deepEqual(shown(), ['region-sin'], 'the checked option is in the list the field opens on')
 })
+
+/**
+ * Options that come from a server: the page writes them and says `aria-busy` on the list while they are on
+ * their way. The list holds a line for that time, and the root a status region.
+ */
+const remote = `<div class="combobox">
+  <div class="input-group">
+    <input class="input-group-field" id="owner" role="combobox" aria-expanded="false" aria-controls="owner-list" aria-autocomplete="list" autocomplete="off" aria-label="Owner">
+    <button type="button" class="combobox-toggle" tabindex="-1" aria-label="Show people"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg><span class="spinner" aria-hidden="true"></span></button>
+  </div>
+  <div id="owner-list" popover="manual" class="listbox" role="listbox" aria-label="People">
+    <div class="listbox-busy">Searching people…</div>
+    <div class="listbox-empty">No people match.</div>
+  </div>
+  <p class="combobox-status" role="status"></p>
+</div>`
+
+/** Stands for the page: it writes the options an answer holds, before the lines that end the list. */
+function answer(list: any, names: string[]) {
+  for (const option of list.querySelectorAll('[role="option"]')) option.remove()
+  for (const name of names) {
+    const option = list.ownerDocument.createElement('div')
+    option.className = 'listbox-option'
+    option.setAttribute('role', 'option')
+    option.setAttribute('aria-checked', 'false')
+    option.id = `owner-${name.toLowerCase().replace(' ', '-')}`
+    option.textContent = name
+    list.querySelector('.listbox-busy').before(option)
+  }
+}
+
+/** Long enough for the observer to have heard, and with `pause` for the status region to have spoken. */
+const settled = (pause = 0) => new Promise(resolve => setTimeout(resolve, pause))
+
+test('combobox: a busy list has no active option, Enter waits, and the answer brings one', async () => {
+  const { root, field, list, type, key, expanded, active } = setup(remote)
+  combobox(root, { filter: false })
+  answer(list, ['Grace Hopper', 'Grace Murray'])
+  type(field, 'gra')
+  assert.equal(active(), 'owner-grace-hopper', 'a list that is not busy has its first option active')
+
+  // The reader types on, and the page asks again: what the list shows answered "gra".
+  type(field, 'grac')
+  list.setAttribute('aria-busy', 'true')
+  await settled()
+  assert.equal(active(), null, 'the option typing made active is let go')
+  assert.equal(key(field, 'Enter'), true, 'Enter is kept from the form')
+  assert.equal(expanded(), true, 'and the list stays open for the answer')
+  assert.equal(field.value, 'grac', 'no older option was chosen')
+
+  // Typing while it is still busy asks for no active option either.
+  type(field, 'grace')
+  assert.equal(active(), null)
+
+  answer(list, ['Grace Hopper'])
+  list.removeAttribute('aria-busy')
+  await settled()
+  assert.equal(active(), 'owner-grace-hopper', 'the first option of the answer is active')
+  assert.equal(key(field, 'Enter'), true)
+  assert.equal(field.value, 'Grace Hopper')
+  assert.equal(expanded(), false)
+})
+
+test('combobox: an option the reader moved to in a busy list stays theirs to choose', async () => {
+  const { root, field, list, type, key, active } = setup(remote)
+  combobox(root, { filter: false })
+  answer(list, ['Grace Hopper', 'Grace Murray'])
+  type(field, 'gra')
+  list.setAttribute('aria-busy', 'true')
+  await settled()
+  assert.equal(active(), null)
+  key(field, 'ArrowDown')
+  assert.equal(active(), 'owner-grace-hopper')
+  key(field, 'ArrowDown')
+  // The list changes under the reader while it is still busy.
+  list.querySelector('.listbox-busy').textContent = 'Still searching people…'
+  await settled()
+  assert.equal(active(), 'owner-grace-murray', 'the option the reader is on is not let go')
+  assert.equal(key(field, 'Enter'), true)
+  assert.equal(field.value, 'Grace Murray')
+})
+
+test('combobox: the status region says what the list shows in place of options, after a pause', async () => {
+  const { root, field, list, one, type, key } = setup(remote)
+  combobox(root, { filter: false })
+  const status = one('.combobox-status')
+
+  type(field, 'gra')
+  list.setAttribute('aria-busy', 'true')
+  await settled()
+  assert.equal(status.textContent, '', 'nothing is said at once')
+  answer(list, ['Grace Hopper'])
+  list.removeAttribute('aria-busy')
+  await settled(450)
+  assert.equal(status.textContent, '', 'an answer that came within the pause was never announced as a wait')
+
+  type(field, 'grax')
+  list.setAttribute('aria-busy', 'true')
+  answer(list, [])
+  await settled(450)
+  assert.equal(status.textContent, 'Searching people…', 'a wait with nothing to show is said')
+  list.removeAttribute('aria-busy')
+  await settled(450)
+  assert.equal(status.textContent, 'No people match.', 'and so is an answer that holds nothing')
+
+  one('.listbox-empty').textContent = 'Could not load people.'
+  await settled(450)
+  assert.equal(status.textContent, 'Could not load people.', 'the empty line may change its words')
+
+  answer(list, ['Grace Hopper'])
+  await settled()
+  assert.equal(status.textContent, '', 'options take the words away: the active option is what is read')
+
+  answer(list, [])
+  await settled()
+  key(field, 'Escape')
+  await settled(450)
+  assert.equal(status.textContent, '', 'a closed list says nothing')
+})
+
+test('combobox: detaching leaves no words on their way to the status region', async () => {
+  const { root, field, list, one, type } = setup(remote)
+  const detach = combobox(root, { filter: false })
+  type(field, 'gra')
+  list.setAttribute('aria-busy', 'true')
+  await settled()
+  detach()
+  await settled(450)
+  assert.equal(one('.combobox-status').textContent, '')
+})
+
+/**
+ * An action of the list: an option that stands for no value. The page shows it when nothing matches, or when
+ * the request failed, and hears its click.
+ */
+const withAction = markup.replace('<div class="listbox-empty">No regions match.</div>', `<div class="listbox-empty">No regions match.</div>
+    <div class="listbox-option listbox-action" role="option" id="region-create">Request a region</div>`)
+  .replace('</div>\n<button type="button" id="elsewhere">', '  <p class="combobox-status" role="status"></p>\n</div>\n<button type="button" id="elsewhere">')
+
+test('combobox: an action is never filtered out, and is the active option when nothing matches', () => {
+  const { root, field, type, key, active, shown } = setup(withAction)
+  combobox(root)
+  type(field, 'sing')
+  assert.deepEqual(shown(), ['region-sin', 'region-create'], 'the action stays under the matches')
+  assert.equal(active(), 'region-sin', 'a match comes first')
+  type(field, 'zz')
+  assert.deepEqual(shown(), ['region-create'], 'and under the line that says nothing matches')
+  assert.equal(active(), 'region-create')
+  key(field, 'ArrowDown')
+  assert.equal(active(), 'region-create', 'the keys land on it as on any option')
+})
+
+test('combobox: Enter and a press click an action; nothing is chosen and the list stays open', () => {
+  const { root, field, one, type, key, click, expanded, checked, heard } = setup(withAction)
+  const handle = combobox(root)
+  const action = one('#region-create')
+  let clicks = 0
+  action.addEventListener('click', () => clicks++)
+  type(field, 'zz')
+  heard.length = 0
+  assert.equal(key(field, 'Enter'), true, 'Enter is kept from the form')
+  assert.equal(clicks, 1, 'the page hears a click')
+  assert.equal(field.value, 'zz', 'the action is not written into the field')
+  assert.deepEqual(checked(), [], 'and not checked')
+  assert.equal(handle.value, null)
+  assert.equal(expanded(), true, 'the list stays open')
+  assert.deepEqual(heard, [], 'no input or change says a value was chosen')
+  assert.equal(key(field, 'Enter', { repeat: true }), true)
+  assert.equal(clicks, 1, 'Enter held down clicks once')
+
+  click(action)
+  assert.equal(clicks, 2)
+  assert.equal(field.value, 'zz')
+  assert.equal(expanded(), true)
+
+  // A value that reads as the action's text names no option.
+  handle.value = 'Request a region'
+  assert.deepEqual(checked(), [])
+  assert.equal(action.hasAttribute('aria-checked'), false, 'the behavior writes no check on an action')
+})
+
+test('combobox: the status region still says nothing matches over an action', async () => {
+  const { root, field, one, type } = setup(withAction)
+  combobox(root)
+  type(field, 'zz')
+  await settled(450)
+  assert.equal(one('.combobox-status').textContent, 'No regions match.')
+  type(field, 'sing')
+  await settled()
+  assert.equal(one('.combobox-status').textContent, '', 'a match takes the words away')
+})

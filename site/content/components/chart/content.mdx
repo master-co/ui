@@ -82,6 +82,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | `chart-pie.js` | `pie`, `donut` |
 | `chart-rings.js`, `chart-radar.js`, `chart-sunburst.js` | `rings`, `radar`, `sunburst` |
 | `chart-waterfall.js`, `chart-range.js` | `waterfall`; `range`, `dumbbell` |
+| `chart-bullet.js`, `chart-pareto.js` | `bullet`, `pareto` |
 | `chart-slope.js`, `chart-bump.js` | `slope`, `bump` |
 | `chart-marimekko.js`, `chart-funnel.js`, `chart-waffle.js`, `chart-treemap.js` | `marimekko`, `funnel`, `waffle`, `treemap` |
 | `chart-histogram.js`, `chart-box.js`, `chart-heatmap.js` | `histogram`, `box`, `heatmap` |
@@ -103,12 +104,14 @@ Each form has a page of its own, with its examples and the options that matter t
 | [Waterfall chart](/charts/waterfall) | `waterfall` | How a figure became another, as steps up and down from the first to the last. |
 | [Range chart](/charts/range) | `range` | Spans between two values: where each begins and where it ends. |
 | [Dumbbell chart](/charts/dumbbell) | `dumbbell` | Two values of each thing joined by a stem, so the gap between them is the mark. |
+| [Bullet chart](/charts/bullet) | `bullet` | Each measure against its own target, over bands of how good it is. |
+| [Pareto chart](/charts/pareto) | `pareto` | The causes of one count from the largest, and the running share they make. |
 | [Pie chart](/charts/pie) | `pie` | What one whole is made of, as slices of a circle. |
 | [Donut chart](/charts/donut) | `donut` | The parts of a whole around one figure that stands in the middle. |
 | [Rings](/charts/rings) | `rings` | A few readings, each filling a ring of its own toward its whole. |
 | [Marimekko chart](/charts/marimekko) | `marimekko` | Columns as wide as their totals, each split into its parts. |
 | [Funnel chart](/charts/funnel) | `funnel` | The stages of one flow, each narrowing to the next. |
-| [Waffle chart](/charts/waffle) | `waffle` | A hundred cells, each one percent of the whole. |
+| [Waffle chart](/charts/waffle) | `waffle` | A hundred cells, each one percent of the whole, or one cell to so many of what is counted. |
 | [Treemap](/charts/treemap) | `treemap` | Many parts of a whole as tiles, each as large as its share. |
 | [Sunburst chart](/charts/sunburst) | `sunburst` | A whole, its parts and the parts of each part, in two rings. |
 | [Histogram](/charts/histogram) | `histogram` | How readings are spread: bins between round numbers, each as tall as its count. |
@@ -132,9 +135,51 @@ A chart of two series or more has a legend: a color is never the only way a seri
 
 `toggle: false` writes the legend as a plain list, and `legend: false` leaves it out, for a chart whose series are named in the words around it. The chart's value is the names of the hidden series: read it from what `chart()` returns, or set it to hide a series from outside.
 
+### A heatmap's scale \{#scale-legend\}
+
+A [heatmap](/charts/heatmap) names its rows beside the plot, so its legend says the one thing the plot cannot: what a tone stands for. `chart-scale` is five steps of the cells' own tones, from the lightest to the darkest, between the values the two ends stand for, each written as `format` writes a value. The ends are `min` and `max` where you give them, and the lowest and the highest value otherwise. Around a `midpoint` the scale has two sides: the steps of the color under it, then the lightest step, then the steps of the color over it, between two ends as far from the midpoint, "Scale: −18% – +18%". `legend: false` leaves it out, and `legendLabel` names it, `Scale` by default.
+
+<ComponentPreview name="heatmap-scale" height={354} title="A heatmap's scale" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time</h3>
+    <p class="card-description">Median by region and hour</p>
+  </div>
+  <figure class="chart category-teal" id="response" style="--chart-height: 9rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('response'), {
+    type: 'heatmap',
+    label: 'Median response time by region and hour',
+    labels: ['00', '03', '06', '09', '12', '15', '18', '21'],
+    series: [
+      { name: 'Tokyo', values: [84, 79, 96, 148, 172, 166, 131, 102] },
+      { name: 'Frankfurt', values: [91, 88, 124, 181, 203, 189, 142, 97] },
+      { name: 'Virginia', values: [142, 118, 93, 87, 121, 176, 214, 188] }
+    ],
+    min: 0,
+    max: 240,
+    format: function (value) { return value + ' ms' }
+  })
+})
+</script>`} caption="The steps are mixed as the cells are, so a theme, a category and the dark scheme change both together." />
+
+The steps are swatches, not a ruler: they show which way the tone runs and where it ends, and the cell under the pointer says the value. A screen reader hears the scale as one picture, "Scale: 0 ms–240 ms", since every cell already says its own value. In forced colors the cells and the steps keep their tones as shares of the system's text color on its canvas, so the scale still reads. The scale follows the page's direction, as a legend does: from the right, its low end stands at the right.
+
 ## Choose a point \{#select\}
 
-A chart that opens what it shows lets the reader choose a point: a month of revenue opens its invoices, a day of deployments opens its runs. Give `select: true`, and a press, <kbd class="kbd">Enter</kbd> or <kbd class="kbd">Space</kbd> chooses a point; the chosen point again lets it go. The behavior makes the plot a listbox and each point an option, marks the chosen one `aria-selected`, and dispatches `chartselect` from the root with the point's `index` and `label`, both `null` once it is let go. The index counts as `current` does: a label's place, a slice's or a dot's.
+A chart that opens what it shows lets the reader choose a point: a month of revenue opens its invoices, a day of deployments opens its runs. Give `select: true`, and a press, <kbd class="kbd">Enter</kbd> or <kbd class="kbd">Space</kbd> chooses a point; the chosen point again lets it go. The behavior makes the plot a listbox and each point an option, marks the chosen one `aria-selected`, and dispatches `chartselect` from the root. Its `detail` says which point was chosen, in every form:
+
+| `detail` | |
+| --- | --- |
+| `index` | The point's place, counted as `current` is: a label's place along the scale, a slice's or a ring's place among the series as given, a dot's or a cell's place in the data. Hiding a series in the legend does not move it |
+| `label` | The readout's title: a step's label, or the series of a box or of a slope's line. Empty where the readout has none: a slice, a ring, a stage, a tile, a dot with no label |
+| `name` | What the point is called, whatever its form: its label, or the name of the series or the part it is |
+| `series` | The index, in `series` as given, of the one series the point belongs to; `null` for a step of a scale, which holds a value of every series |
+| `child` | In a sunburst, the index of the slice among its part's `children`; `null` for any other point |
+| `values` | What the readout says: a `name` and a `value` for each row, the value as it is written |
+
+Once the point is let go, `values` is empty and the rest are `null`. `values` holds text: read the numbers from your own data, by `index` or by `series`.
 
 The chosen point shows as the point under the pointer does, and the others step back until it is let go; the point under the pointer still shows beside it. Show what it opens beside the chart, not in the readout, which follows the pointer. With nothing chosen, show the whole period, so letting go has a meaning.
 
@@ -208,34 +253,698 @@ Give a series its own `category` when the color follows the thing: Tokyo is blue
 
 The scale starts at zero, or under it for a value under zero, and ends at a round number above the highest value, marked in about four steps. Where every value is a whole number, a count of invoices or of visits, no step falls between whole numbers, and a series of nothing but zeros is marked at zero alone, its bars a tick on the baseline: a step above it would read as a value the data never had. `min` and `max` hold either end, and `ticks` asks for another number of steps. A bar's scale should start at zero: a bar's length is its value.
 
-`format` writes a value in the readout and at a bar's end, and `tickFormat` a figure of the scale, which is written in full under 10,000 and compact above it. Both take the number and return a string. `locale` is a BCP 47 tag for the numbers, `en-US` by default; give it when a server writes the chart, so both sides agree.
+`format` writes a value in the readout and at a bar's end, and `tickFormat` a figure of the scale, which is written in full under 10,000 and compact above it. Both take the number and return a string. A series takes a `format` of its own, for series in different units in one chart: a bullet chart's revenue in dollars and its satisfaction in points, rings of minutes and of steps. It writes that series' values wherever they are written, in the readout, at a bar's end, in each point's name and in [the table](#table), and the chart's `format` writes the rest; the scale is still the chart's, so series of different units share one only where their numbers do. `chartCsv` writes the numbers as they are, unformatted. `locale` is a BCP 47 tag for the numbers, `en-US` by default; give it when a server writes the chart, so both sides agree.
+
+The figures of a scale that runs across, under a scatter, a histogram or bars that run across, give way as [names under the plot](#names) do when the plot narrows: those on the finest step first and all of them together, so what is left is still a scale of round numbers evenly apart.
 
 | Option | Default | |
 | --- | --- | --- |
 | `type` | `'bar'` | The form: one of the types in [Forms](#forms) |
 | `label` | none | What the chart shows and in what unit: the plot's accessible name |
 | `labels` | `[]` | The names along the scale, around a radar or over a heatmap's columns |
-| `series` | `[]` | Each with a `name` and what its form reads: `values`, a `value`, `points`, `ranges` or `children`; optionally a `category`, a `type`, `low` and `high`, and a ring's `max` |
+| `times`, `timeZone` | none, the reader's | [When each point is](#time), in place of `labels`: a `Date`, a timestamp or a date string to each, so the points stand where their moments fall; and the IANA zone the chart tells them in, which decides where a day begins and what a moment is called |
+| `series` | `[]` | Each with a `name` and what its form reads: `values`, a `value`, `points`, `ranges` or `children`; optionally a `category`, a `type`, `low` and `high`, a ring's `max`, a bullet's `target` and `bands`, `quiet` for [a series that is context](#quiet), and a `partial` and a `format` of its own |
 | `stacked` | `false` | Bars, or areas, stand on each other; `'percent'` makes every stack a whole, and `'stream'` centers stacked areas on a middle line |
-| `horizontal` | `false` | Bars, ranges, dumbbells and boxes run across |
+| `horizontal` | `false` | Bars, ranges, dumbbells, boxes and a waterfall's steps run across; a bullet chart runs across unless it is `false` |
 | `mark` | `'bar'` | `'lollipop'` draws a bar as a stem with a dot at its end |
 | `curve` | `'smooth'` | `smooth`, `linear` or `step` |
 | `min`, `max`, `ticks` | fit, `4` | The ends of the scale and about how many steps mark it; `xMin`, `xMax` and `xTicks` for a scatter's scale across |
+| `scale` | `'linear'` | `'log'` marks the scale in [powers of ten](#log); `xScale` for a scatter's scale across, which also takes `'time'` |
 | `axis` | `true` | Whether the scale's figures are written; `false` keeps the hairlines alone, for a small chart in a tile |
 | `format`, `tickFormat` | the locale's | How a value and a tick are written; `xFormat` for a scatter's scale across |
-| `dots`, `values` | `false` | Mark every point of a line; write every bar's value |
+| `dots`, `values` | `false` | Mark every point of a line; write every bar's value, or every [heatmap cell's](/charts/heatmap#values) |
 | `current` | none | The index of the point marked `aria-current` |
-| `partial` | none | The index of a period still running, in a line, an area or a bar chart: its bars are hatched, the line into it is dashed and its name says so |
+| `highlight` | none | The name of a series, or a list of them, [in front](#highlight): the others step back and keep their colors and places |
+| `partial` | none | The index of a period still running, in a line, an area or a bar chart: its bars are hatched, the line into it is dashed and its name says so. A series' own `partial` holds for that series alone, and `partial: false` on a series keeps it whole |
+| `midpoint` | none | A heatmap's value that means neither high nor low: cells over it take one color and those under it another, [each as dark as it is far from it](/charts/heatmap#midpoint) |
 | `select`, `selected` | `false`, none | [A point can be chosen](#select) with a press, Enter or Space, and the index of the one chosen to begin with |
-| `legend`, `toggle` | with two series, `true` | Whether a legend is written, and whether its entries are checkboxes |
-| `hole`, `center` | `.7`, none | A donut's hole, and what stands in the middle of a donut or rings |
-| `total` | none | A waterfall's closing bar: its name |
+| `legend`, `toggle` | with two series, `true` | Whether a legend is written, and whether its entries are checkboxes; a heatmap's legend is [its scale](#scale-legend) |
+| `legendLabel` | `'Series'` | The legend's accessible name; `'Scale'` for a heatmap's |
+| `references` | `[]` | [Values and moments named on the plot](#references): each a `label` with a `value` of the scale, a place `at` a label, or a band `from` a value `to` another; optionally a `tone` |
+| `empty` | `'No data'` | What the plot says [with nothing to draw](#nothing); `''` writes nothing |
+| `hole`, `center` | `.7`, none | A donut's hole, and what stands in the middle of a donut, rings or a sunburst: a `value` and a `label`. A `value` that is a function takes the sum of the values shown and returns the figure, so a total follows the legend |
+| `total`, `subtotals`, `good` | none, none, `'up'` | A waterfall's closing bar, its name; the indices of [the labels that are subtotals](/charts/waterfall#subtotals); and `'down'` where a step up is the worse |
+| `share` | `'first'` | What a funnel's stage writes after its value: its share of the first stage, `'previous'` for the stage before, or `false` |
+| `change` | `false` | A dumbbell and a slope write each row's or line's change from its first value to its last: `true`, or a function that writes it |
+| `grades` | none | A bullet chart's names for its bands, from the first: [the grade](/charts/bullet#bands) each value falls in |
+| `unit` | none | A waffle's cell stands for that many of what is counted, in place of one percent |
 | `bins` | from the count | About how many bins a histogram sorts its readings into |
 | `ascending` | `false` | In a bump chart, the lowest value ranks first |
-| `words` | English | The words the chart writes: a box plot's five figures, `min`, `q1`, `median`, `q3` and `max`, and `partial`, what follows the name of a period still running, `Dec (so far)`, or that whole name when it holds `{label}`: `'{label}（至今）'` |
+| `words` | English | The words the chart writes: a box plot's five figures, `min`, `q1`, `median`, `q3` and `max`, `partial`, what follows the name of a period still running, `Dec (so far)`, or that whole name when it holds `{label}`: `'{label}（至今）'`; `above`, `below` and `within`, where a value stands against a [reference](#references); `missing`, what a heatmap's cell with no reading says, `No data`; `value`, `target`, `grade`, `change`, `cumulative` and `conversion`, the names the readout and the table give a bullet's, a dumbbell's, a slope's, a Pareto chart's and a funnel's rows; and the headings of [the table](#table) |
 | `hidden` | `[]` | The names of the series left out |
 | `locale` | `'en-US'` | A BCP 47 tag for the numbers |
 | `draw` | none | Takes over the writing: called with the hidden names, for a renderer that writes the chart itself |
+
+## Log scale \{#log\}
+
+Values that span orders of magnitude, a median of 12 milliseconds beside a slowest percent of 12,000, press all but the largest against the baseline of a linear scale. `scale: 'log'` marks the scale in powers of ten, each as far from the next, so a doubling is the same distance wherever it happens. It applies to a line, an area and a bar chart and to a scatter, where `xScale: 'log'` does the same for the scale across.
+
+<ComponentPreview name="log" height={370} title="Log scale" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time</h3>
+    <p class="card-description">Milliseconds this week, on a log scale</p>
+  </div>
+  <figure class="chart" id="percentiles" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('percentiles'), {
+    type: 'line',
+    scale: 'log',
+    label: 'Response time per day this week, in milliseconds, on a log scale',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [
+      { name: 'Median', values: [12, 14, 13, 18, 15, 11, 12] },
+      { name: '99th percentile', values: [480, 620, 950, 12000, 2200, 540, 510] }
+    ]
+  })
+})
+</script>`} caption="Three orders of magnitude on one plot. On a linear scale the median would be a line along the baseline." />
+
+The scale runs from the power of ten under the smallest value to the one over the largest, with a figure at each, and at 2 and 5 times each where it holds two powers or fewer. `min` and `max` hold either end, where they are above zero. Say that the scale is a log one in the words around the chart and in its `label`: nothing about a line says so.
+
+Zero has no place on a scale of powers, and neither has a value under it. Such a value stands at the foot of the plot, on the lowest power, and its point still says what it is; nothing is drawn at a place that is not a number. So the foot of a log scale is not zero. Where zeros are what the chart is about, errors on a quiet day, keep the linear scale. A chart with no value above zero keeps the linear scale as well, and so do stacked series, since a stack has no meaning in powers. A [reference](#references) at zero or under is not drawn.
+
+Avoid bars on a log scale. A bar's length is read as its value, and here a bar twice as long is not twice as much: it begins at whatever power the scale happens to start on. Draw the values as a line or as a [scatter](/charts/scatter) of dots, which are read by position.
+
+## Names under the plot \{#names\}
+
+A name under the plot is never drawn over another and never leaves the plot, at any width. The behavior writes a dozen names at most, counted from the point marked `partial` or `current` so that point always keeps its name, and each name carries the width of plot it needs. The stylesheet shows a name only where the plot is that wide: as a card narrows, every other name gives way, then every other of those left.
+
+<ComponentPreview name="names" height={332} title="Names under the plot" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Requests</h3>
+    <p class="card-description">Thousands per hour, today</p>
+  </div>
+  <figure class="chart" id="hourly" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('hourly'), {
+    type: 'area',
+    label: 'Requests per hour today, in thousands',
+    labels: ['00:00', '01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00'],
+    series: [{ name: 'Requests', values: [12, 9, 7, 6, 6, 8, 14, 26, 41, 52, 58, 61, 57, 60, 63, 59, 54, 49, 44, 38, 31, 25, 19, 15] }]
+  })
+})
+</script>`} caption="Twenty-four hours, twelve names. Narrow the preview: every other name gives way, and the rest stay evenly apart." />
+
+Along a line that runs from one edge of the plot to the other, each name slides along its own width, as the readout does: the first begins at the plot's start, the last ends at its end, and those between stand evenly apart, each still under its point. Under bars a name is centered on its bar, and the first and the last are held inside the plot.
+
+Long names are cut before any gives way. A name that has no room beside its neighbors is written shorter, with an ellipsis, and only when the short ones meet does every other give way. The cut falls after a word: as many whole words as have room, and a first word that fits is never cut inside, so "Customer success" is written "Customer…". Only a single word too long for its room is cut at a letter. A point always says its whole name, to a screen reader and in the readout, and every point is reached with the pointer, a finger or the arrow keys whether or not its name is written.
+
+<ComponentPreview name="long-names" height={332} title="Long names" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Spend</h3>
+    <p class="card-description">Thousands of dollars, by department</p>
+  </div>
+  <figure class="chart" id="spend" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('spend'), {
+    type: 'bar',
+    label: 'Spend by department, in thousands of dollars',
+    labels: ['Research and development', 'Sales and marketing', 'Customer success', 'General and administrative', 'Infrastructure', 'People operations'],
+    series: [{ name: 'Spend', values: [420, 310, 180, 120, 270, 90] }]
+  })
+})
+</script>`} caption="Six departments. In a wide card they are written whole, here they are cut, and in a phone every other gives way." />
+
+A cut name is a hint, not a label. Where the names are what the chart is read by, departments, pages, countries, give `horizontal: true`: bars that run across write every name beside its bar, at any width. Names are never turned on their side: a turned name is slower to read and takes its height from the plot.
+
+<ComponentPreview name="across" height={364} title="Names beside the bars" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Spend</h3>
+    <p class="card-description">Thousands of dollars, by department</p>
+  </div>
+  <figure class="chart" id="spend-across" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('spend-across'), {
+    type: 'bar',
+    horizontal: true,
+    values: true,
+    label: 'Spend by department, in thousands of dollars',
+    labels: ['Research and development', 'Sales and marketing', 'Customer success', 'General and administrative', 'Infrastructure', 'People operations'],
+    series: [{ name: 'Spend', values: [420, 310, 180, 120, 270, 90] }]
+  })
+})
+</script>`} caption="The same six departments with horizontal: true. Every name is written, and none is cut." />
+
+None of this is measured. The width a name needs is counted from its letters, in em, and the stylesheet compares it with the plot's width, so a chart written by a server thins its names as the one a script wrote does. The count takes each letter as wide as common faces set it, so in a narrow face a name gives way a little earlier than it has to. In markup written by hand, give each name its place as `--chart-x` and it is held inside the plot too; `chart-tick-minor` still gives way under 24rem.
+
+## Time \{#time\}
+
+Names under the plot stand evenly apart, whatever they say. Where the points are moments that are not evenly apart, a deploy whenever one went out, a reading whenever a sensor woke, give `times` in place of `labels`: a `Date`, a timestamp in milliseconds or a date string to each point, in order. In a line or an area chart each point then stands where its moment falls between the first and the last.
+
+<ComponentPreview name="time" height={332} title="Time" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Deploys</h3>
+    <p class="card-description">Minutes each took, over three days</p>
+  </div>
+  <figure class="chart" id="deploys" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('deploys'), {
+    type: 'line',
+    curve: 'linear',
+    dots: true,
+    label: 'Minutes each deploy took, from December 1 to December 3',
+    timeZone: 'UTC',
+    times: ['2026-12-01T09:12:00Z', '2026-12-01T10:05:00Z', '2026-12-01T13:40:00Z', '2026-12-01T22:15:00Z', '2026-12-02T02:05:00Z', '2026-12-02T09:30:00Z', '2026-12-02T09:55:00Z', '2026-12-02T18:30:00Z', '2026-12-03T08:00:00Z', '2026-12-03T16:45:00Z'],
+    series: [{ name: 'Minutes', values: [4.2, 5.1, 3.8, 6.4, 4.9, 9.8, 5.2, 4.4, 4.1, 4.6] }]
+  })
+})
+</script>`} caption="Ten deploys where they happened: two within half an hour stand together, and a quiet night is drawn wide." />
+
+The scale under the plot is marked at the boundaries people count time by, not under the points: by the minute, the hour, the day, the week, the month, the quarter or the year, whichever marks the span a dozen times at most. A mark on a larger boundary is written as that boundary, midnight as its day and January as its year, and it [gives way](#names) last: the hours between go before noon, and noon before the days. Weeks begin on the locale's first day.
+
+Each point is named by its moment, as fine as the finest of them: "Dec 2, 6:30 PM" where they carry a time of day, "Dec 2" where each is a midnight, "Dec 2026" where each is the first of a month. A name given in `labels` is kept for its point. Moments are written by `Intl.DateTimeFormat` in the chart's `locale`, and in the reader's own time zone unless `timeZone` names one, an IANA zone such as `Asia/Tokyo` or `UTC`. Give `timeZone` whenever a server writes the chart, so both sides agree on where a day begins, and with date strings that carry no time of day, which are read as midnight in UTC.
+
+The points are still reached in the order they were given, by the arrow keys and by a screen reader, and each takes the pointer from halfway to the point before it to halfway to the one after. A missing value is a gap, as it is under names. A moment that is no time has no place, and its point is not drawn. A [reference](#references) `at` a moment stands at that moment, on a point or between two.
+
+Under bars `times` only names the bars, which stand evenly apart: a bar is a period, not a moment. A [scatter](/charts/scatter) takes moments as its `x` with `xScale: 'time'`.
+
+## Reference lines \{#references\}
+
+A value is read against another: a target, a limit, a budget, the day an incident began. `references` draws those on the plot of a line, an area or a bar chart, a histogram and a scatter. Each is a `label` and one place on the plot.
+
+| Field | |
+| --- | --- |
+| `label` | What it is, written beside it: "Target 50". Required: a line nothing names is not drawn |
+| `value` | A line across the plot at this value of the scale, or down it where the bars run across |
+| `from`, `to` | A band of the scale between two values: a normal range |
+| `at` | A line down the plot at a label, given by its name or its index: when a release went out. In a histogram and a scatter, a value of the scale across: a median |
+| `tone` | `success`, `warning` or `danger` inks the line, where the label's words say that status |
+
+<ComponentPreview name="references" height={348} title="A target" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Deployments</h3>
+    <p class="card-description">Per day this week, against the target</p>
+  </div>
+  <figure class="chart" id="target" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('target'), {
+    type: 'bar',
+    label: 'Deployments per day this week',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Deployments', values: [42, 58, 36, 71, 64, 22, 18] }],
+    references: [{ value: 50, label: 'Target 50' }]
+  })
+})
+</script>`} caption="One line and its name. Tuesday's bar says 'Tue: 58, above Target 50' to a screen reader." />
+
+A reference is not data, and it is drawn so it is never read as a series: a dashed line of one pixel in a muted ink, over the bars so it is read across them, and a band as a wash behind every mark. Its label keeps the text's ink whatever the line's `tone`, so the words carry the status and the color only repeats it: write "Limit 300 ms", not "300".
+
+The label of a line across the plot stands over the line or under it, in a stretch of it that nothing else stands in: at the line's end, at its start, or along it. It never stands on a mark or across the edge of one. Whether a stretch is long enough turns on the plot's width, so where the plot is too narrow for the label, the line's key is written instead: the label after a short sample of the line, in a row over the plot, at its end. A line that runs down the plot crosses every row of the plot, so no stretch of it is free: its label always stands in the row over the plot, at the top end of the line, beginning at the line or ending at it. It stands a line higher while a value, a key or another label is in its way, and comes down where the plot is wide enough for them to be apart. A key does not keep the label from its line: from the width at which the label would come down, the keys go a line higher instead, so the line is not read up through a key to its words. In a plot so narrow that the label stands over a value anyway, the key keeps the first line. The chart keeps the room for that row whether or not it is used at the present width. Keep a label to a word or two and a figure.
+
+A reference never crosses a figure. With `values`, a value written at a bar's end that a line would cross is written past the line instead, still at its bar, and only where the plot is narrow enough for the two to meet: in a narrow room the budget's line below stands before "4,800" and "4,300", and in a wide one after "4,300". A line at a bar's own place, an `at` on a bar chart, would run through the middle of that bar's value, so it is drawn in two parts with the value between them, and the gap is the value's own room at any width. None of it is set by the page.
+
+<ComponentPreview name="reference-values" height={332} title="A budget beside written values" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Spend</h3>
+    <p class="card-description">By team this quarter, in dollars</p>
+  </div>
+  <figure class="chart" id="budget" style="--chart-height: 9rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('budget'), {
+    type: 'bar',
+    horizontal: true,
+    values: true,
+    label: 'Spend by team this quarter, in dollars',
+    labels: ['Design', 'Build', 'Run', 'Ads'],
+    series: [{ name: 'Spend', values: [4300, 5200, 900, 4800] }],
+    references: [{ value: 5000, label: 'Budget 5,000' }]
+  })
+})
+</script>`} caption="The label stands over the first row, at the top end of its line, and no value stands on the line." />
+
+<ComponentPreview name="reference-band" height={348} title="A range, a limit and a moment" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">Tokyo this week, in milliseconds</p>
+  </div>
+  <figure class="chart" id="limit" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('limit'), {
+    type: 'line',
+    label: 'Median latency in Tokyo per day this week, in milliseconds',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Tokyo', values: [182, 195, 240, 310, 262, 201, 188] }],
+    references: [
+      { from: 150, to: 250, label: 'Normal range' },
+      { value: 300, label: 'Limit 300 ms', tone: 'danger' },
+      { at: 'Wed', label: 'Release' }
+    ]
+  })
+})
+</script>`} caption="A band from 150 to 250, a limit in the danger ink, and the day a release went out." />
+
+The scale grows to hold a reference as it holds a value, so a target above every bar is still on the plot. The plot's accessible name ends with the labels, "Deployments per day this week; Target 50". Where one series is drawn, each point says where it stands, "above Target 50", "within Normal range", and a point at a marked label says it with its name: "Wed (Release)". With several series the points say their values alone, and the readout always writes the value alone, beside the line it is read against. `words.above`, `words.below` and `words.within` are those words in another language, and `{label}` in one puts the label where it reads: `'高於{label}'`.
+
+Keep to one or two. Every line added is one more thing to read before the data, and a chart with [nothing to draw](#nothing) drops them with its scale.
+
+## A series for context \{#quiet\}
+
+Some series are not the subject. The week before, last year, a plan, an industry's median are there so the subject can be read against them. Give such a series `quiet: true`. It is drawn behind the others in a muted ink and takes no color of the palette, so one series beside it is still the chart's ink. A quiet line's dots show only at the point being read. It stands last in the legend, in the readout and in each point's sentence, and the arrow keys begin at a point the subject has. Its name is always in the legend: the muted ink is never the only thing that says what it is.
+
+<ComponentPreview name="quiet" height={369} narrowHeight={389} title="This week against the week before" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Requests</h3>
+    <p class="card-description">This week so far, against the week before</p>
+  </div>
+  <figure class="chart" id="requests-context" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('requests-context'), {
+    type: 'line',
+    label: 'Requests per day, in thousands',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [
+      { name: 'This week', values: [42, 58, 61, 66, 31, null, null], partial: 4 },
+      { name: 'Previous week', quiet: true, values: [38, 51, 49, 60, 64, 41, 37] }
+    ]
+  })
+})
+</script>`} caption="Friday is still running for this week only: its line is dashed there, and the week before is whole." />
+
+The chart above also gives `partial` to one series instead of to the chart. This week is still running on Friday and the week before is not, so only this week's line is dashed, and the readout says "This week (so far)" where it would otherwise say "Fri (so far)". A series takes `partial` as the chart does, as the index of the period, or `false` to stay whole under the chart's own.
+
+Bars keep their places in the order of the data, so the period before stands before the one it is compared with.
+
+<ComponentPreview name="quiet-bars" height={369} narrowHeight={389} title="A quiet series of bars" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Sign-ups</h3>
+    <p class="card-description">Six months, against the same months last year</p>
+  </div>
+  <figure class="chart" id="signups-context" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('signups-context'), {
+    type: 'bar',
+    label: 'Sign-ups by month',
+    labels: ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    series: [
+      { name: 'Last year', quiet: true, values: [310, 342, 365, 401, 388, 452] },
+      { name: 'This year', values: [384, 420, 398, 467, 512, 286], partial: 5 }
+    ]
+  })
+})
+</script>`} />
+
+The muted ink is the chart's own color halfway to the surface under it, so it follows `--chart-color`, the dark scheme and a theme without a second token, and in forced colors it is the system's gray text. Lines, areas and bars take `quiet`. In a form where a series is one mark, a slice, a tile or a slope's line, give the part that is context `category: 'gray'` instead.
+
+## A series in front \{#highlight\}
+
+`highlight` is the other way to say which series matters: give it the name of a series, or a list of names, and the rest step back. Unlike `quiet` it says nothing about what a series is. Every series keeps its color, its key in the legend, its place in the readout and the order of the arrow keys, and what is being read is drawn whole: a series stepped back has its bar or its dot at full strength at the point under the pointer or the focus, and its whole line where a line is the point, as in a slope chart. It is how a page says "this one" of series that are all the subject, the region a report is about or the line a reader picked elsewhere, and it can change while the data stays the same.
+
+<ComponentPreview name="highlight" height={369} title="One region in front" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Requests</h3>
+    <p class="card-description">Per day by region, in thousands</p>
+  </div>
+  <figure class="chart" id="requests-highlight" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('requests-highlight'), {
+    type: 'line',
+    highlight: 'Osaka',
+    label: 'Requests per day by region this week, in thousands, with Osaka in front',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [
+      { name: 'Tokyo', values: [62, 66, 64, 70, 72, 51, 48] },
+      { name: 'Osaka', values: [28, 34, 41, 47, 55, 49, 52] },
+      { name: 'Nagoya', values: [21, 24, 22, 25, 26, 18, 17] }
+    ]
+  })
+})
+</script>`} caption="Point at a day, or reach it with the arrow keys: every line's dot there is drawn whole, and the readout lists all three." />
+
+A series that is both, `quiet` and not highlighted, stays quiet: the muted ink already says it is context. Lines, areas, bars, dots, a pie's or a donut's slices, a radar's shapes and the lines of a slope or a bump chart step back; a name no series shown has, or every series named, steps nothing back. Say the series in front in the `label` too, as above: stepping back is drawn, not read.
+
+## Small multiples \{#multiples\}
+
+Four regions on one plot are four lines crossing. Four small plots side by side are four shapes to compare. This is a composition and not a form: one chart to each series, in an [auto grid](/components/auto-grid), with three things held in common.
+
+- **One scale.** Give every chart the same `min` and `max`, so a height means the same in each. `ticks: 2` marks the scale sparingly, since the charts are read against each other more than against its figures.
+- **One top.** `chart-group` on the grid makes every plot begin at the same height. A chart that writes a reference's label or its bars' values keeps a line of room over its plot, and one beside it that writes none would begin a line higher; in a group they all keep the most that any of them does.
+- **One point.** `chartSync()` takes the charts' elements and moves their readouts together: point at Thursday in one and each of the others says its own Thursday.
+
+<ComponentPreview name="multiples" height={499} narrowHeight={893} title="Small multiples" bodyClass="p-lg" behaviors html={`<div class="card max-w(600) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency by region</h3>
+    <p class="card-description">95th percentile per day, in milliseconds, on one scale</p>
+  </div>
+  <div class="auto-grid chart-group gap-lg" style="--auto-grid-min: 11rem">
+    <section class="flex flex-col gap-xs" aria-labelledby="multiple-tokyo-name">
+      <h4 class="heading heading-xs" id="multiple-tokyo-name">Tokyo</h4>
+      <figure class="chart" id="multiple-tokyo" style="--chart-height: 6rem"></figure>
+    </section>
+    <section class="flex flex-col gap-xs" aria-labelledby="multiple-frankfurt-name">
+      <h4 class="heading heading-xs" id="multiple-frankfurt-name">Frankfurt</h4>
+      <figure class="chart" id="multiple-frankfurt" style="--chart-height: 6rem"></figure>
+    </section>
+    <section class="flex flex-col gap-xs" aria-labelledby="multiple-virginia-name">
+      <h4 class="heading heading-xs" id="multiple-virginia-name">Virginia</h4>
+      <figure class="chart" id="multiple-virginia" style="--chart-height: 6rem"></figure>
+    </section>
+    <section class="flex flex-col gap-xs" aria-labelledby="multiple-sydney-name">
+      <h4 class="heading heading-xs" id="multiple-sydney-name">Sydney</h4>
+      <figure class="chart" id="multiple-sydney" style="--chart-height: 6rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('multiple-tokyo'), {
+    type: 'area',
+    label: 'Latency in Tokyo, 95th percentile per day in milliseconds',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Tokyo', values: [182, 195, 240, 310, 262, 201, 188] }],
+    min: 0,
+    max: 400,
+    ticks: 2
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('multiple-frankfurt'), {
+    type: 'area',
+    label: 'Latency in Frankfurt, 95th percentile per day in milliseconds',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Frankfurt', values: [140, 150, 148, 372, 232, 181, 160] }],
+    references: [{ at: 'Thu', label: 'Failover' }],
+    min: 0,
+    max: 400,
+    ticks: 2
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('multiple-virginia'), {
+    type: 'area',
+    label: 'Latency in Virginia, 95th percentile per day in milliseconds',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Virginia', values: [96, 102, 99, 118, 110, 92, 88] }],
+    min: 0,
+    max: 400,
+    ticks: 2
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('multiple-sydney'), {
+    type: 'area',
+    label: 'Latency in Sydney, 95th percentile per day in milliseconds',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Sydney', values: [228, 241, 236, 255, 290, 274, 263] }],
+    min: 0,
+    max: 400,
+    ticks: 2
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chartSync([document.getElementById('multiple-tokyo'), document.getElementById('multiple-frankfurt'), document.getElementById('multiple-virginia'), document.getElementById('multiple-sydney')])
+})
+</script>`} caption="Point at a day in any of the four, or walk one with the arrow keys: the others follow. Frankfurt names its failover over the plot, and all four plots still begin at one height." />
+
+`chartSync()` is a few lines over two things every chart has. A chart dispatches `chartpoint` from its root when its readout moves to another point or closes, with the point's `index` and `label` as the event's `detail`, and `null` for both when it closes. What `chart()` returns has `point`, the index of the point the readout is open for: set it and the readout opens there, without moving the focus and without the event, so two charts that follow each other never echo. The same two tie a chart to anything else on the page: a table's row, a marker on a timeline. `chartSync()` returns a function that stops it.
+
+```js name=app.js
+import { chart, chartSync } from '@master/ui/behaviors/chart.js'
+
+const figures = [...document.querySelectorAll('.chart-group .chart')]
+figures.forEach((figure, index) => chart(figure, { ...regions[index], min: 0, max: 400, ticks: 2 }))
+const stop = chartSync(figures)
+```
+
+Each chart is still one stop in the tab order. <kbd class="kbd">Tab</kbd> goes from chart to chart and lands on the point they are all on; the arrow keys walk the points of the chart in focus and the others follow, and <kbd class="kbd">Esc</kbd> closes them together. Under a finger, a tap opens the reading in all of them and it stays until the next tap. A screen reader reads each chart as a list of its own, so name the series in each chart's `label`; it hears the point in focus, and reads another chart's value of that day by going to that chart. The readouts open and close without a transition, so reduced motion changes nothing here.
+
+## The data as a table \{#table\}
+
+A chart shows the shape and a table gives the figures. Some readers need the second: to copy a number, to read row by row with a screen reader, or to take the data away. `chartRows()` returns the data a chart is drawn from as a table. Its `caption` is the chart's `label`, its `columns` are the headings, each with whether it is `numeric`, and each of its `rows` is a list of cells that hold the `value` as the data has it and the `text` as the chart writes it, with `format`. It reads the options and not the drawing, so it needs no chart on the page, a server writes the same table, and a series the legend hides is still in it.
+
+<ComponentPreview name="table" height={529} narrowHeight={592} title="A chart, its table and a file" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Requests</h3>
+    <p class="card-description">Per day this week, in thousands</p>
+  </div>
+  <div class="flex flex-wrap items-center justify-between gap-sm mb-md">
+    <div class="segmented segmented-sm" role="radiogroup" aria-label="Show requests as" id="requests-view">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="requests-view" value="chart" checked>Chart</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="requests-view" value="table">Table</label>
+    </div>
+    <a class="btn btn-sm" id="requests-file" download="requests.csv"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 9L8.4994 1.9755A0.5 0.5 0 0 0 7.5054 1.9266L7.5 2L7.5014 9.0379A0.5007 0.5007 0 0 0 7.5892 9.285A0.7044 0.7044 0 0 0 8.4108 9.285A0.4996 0.4996 0 0 0 8.5 9Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 6L7.8586 8.8586A0.2 0.2 0 0 0 8.1414 8.8586L11 6"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg>Download CSV</a>
+  </div>
+  <div id="requests-plot">
+    <figure class="chart" id="requests-data" style="--chart-height: 16rem"></figure>
+  </div>
+  <div id="requests-rows" hidden>
+    <table class="table table-compact"></table>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var options = {
+    type: 'bar',
+    label: 'Requests per day this week, in thousands',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [
+      { name: 'Tokyo', values: [42.1, 58.4, 61, 66.3, 72.8, 48.2, 39.5] },
+      { name: 'Frankfurt', values: [31.6, 40.2, 38.9, 45, 51.7, 29.3, 24.8] }
+    ],
+    format: function (value) { return value.toFixed(1) + 'k' },
+    words: { label: 'Day' }
+  }
+  var plot = document.getElementById('requests-plot')
+  var rows = document.getElementById('requests-rows')
+  MasterUI.chart(document.getElementById('requests-data'), options)
+
+  // The table, from the same options: the caption is the chart's label, and a row's first cell is its heading.
+  var data = MasterUI.chartRows(options)
+  var table = rows.querySelector('table')
+  var caption = table.createCaption()
+  caption.className = 'table-title'
+  caption.textContent = data.caption
+  var head = table.createTHead().insertRow()
+  head.className = 'table-row'
+  data.columns.forEach(function (column) {
+    var heading = document.createElement('th')
+    heading.scope = 'col'
+    heading.className = column.numeric ? 'table-heading table-numeric' : 'table-heading'
+    heading.textContent = column.name
+    head.append(heading)
+  })
+  var body = table.createTBody()
+  data.rows.forEach(function (cells) {
+    var row = body.insertRow()
+    row.className = 'table-row'
+    cells.forEach(function (cell, index) {
+      var written = document.createElement(index ? 'td' : 'th')
+      if (!index) written.scope = 'row'
+      written.className = index ? (data.columns[index].numeric ? 'table-cell table-numeric' : 'table-cell') : 'table-cell table-primary'
+      written.textContent = cell.text
+      row.append(written)
+    })
+  })
+
+  // The file, from the same rows: the figures as the data has them.
+  document.getElementById('requests-file').href = URL.createObjectURL(new Blob([MasterUI.chartCsv(options)], { type: 'text/csv;charset=utf-8' }))
+
+  document.getElementById('requests-view').addEventListener('change', function (event) {
+    plot.hidden = event.target.value !== 'chart'
+    rows.hidden = event.target.value !== 'table'
+  })
+})
+</script>`} caption="Chart and Table are two radio buttons, so the arrow keys switch between them. The table's caption is the chart's label, and the file holds 42.1 where the table writes 42.1k." />
+
+The composition is three components that already exist. The switch is a [segmented](/components/segmented) radio group, so it is one stop in the tab order and a screen reader says which view is on. The table is a [table](/components/table) with `table-title` on its caption, and the link is a button with the `download` attribute whose address is a `Blob` the page makes. The chart and the table are two views of one thing, so only one of them is shown, and the other is `hidden` from everyone.
+
+Each form gives the rows that suit it:
+
+| Form | A row is | Its columns |
+| --- | --- | --- |
+| Line, area, bar, radar, slope, bump, marimekko, dumbbell | A label, or a moment under `times` | One to each series, and its `low` and `high` beside a series that has a band |
+| Pie, donut, waffle, treemap | A part | Its value and its share of the whole |
+| Funnel | A stage | Its value and its share of the first stage, or of the stage before with `share: 'previous'` |
+| Rings | A ring | Its value and its `max` |
+| Sunburst | An outermost part, named by its path: "Compute / Functions" | Its value and its share of the whole |
+| Heatmap | A series, as in the plot | One to each label; a reading that is `null` is an empty cell |
+| Scatter | A dot | Its series, its name if any dot has one, x, y, and its size if any dot has one |
+| Histogram | A bin | Where it begins, where it ends and its count |
+| Box plot | A series | The five figures of its box and how many readings lie beyond the whiskers |
+| Waterfall | A step | Its change and the running total after it; a subtotal and the closing bar have the total alone |
+| Range | A label | Where each series' span begins and ends |
+| Dumbbell with `change` | A label | One to each series, and the change from the first to the last |
+| Bullet | A measure | Its value, its target and, with `grades`, its grade |
+| Pareto | A cause, from the largest | Its count, its share and the running share; causes with no count follow |
+
+`chartCsv()` writes the same rows as comma-separated values for a file a program reads. A figure is written as the data has it and never as `format` writes it, so a spreadsheet reads 1284 and not "1,284 ms". A moment is an ISO 8601 string. A field that holds a comma, a quote or a line break is quoted as RFC 4180 says, and a name that begins with `=`, `+`, `-` or `@` gets an apostrophe before it, so a spreadsheet does not run it as a formula. A period marked `partial` says "so far" in the table's words and stays a plain label in the file. References are not rows: they belong to the drawing. The headings a form adds, such as "Label", "Share" or "Running total", are English, and `words` replaces them, as `label: 'Day'` does above: `label`, `time`, `series`, `name`, `value`, `share`, `max`, `change`, `level`, `from`, `to`, `low`, `high`, `count`, `outliers`, `x`, `y`, `size`, `target`, `grade`, `cumulative` and `conversion`. A table writes each series' figures with its own `format`.
+
+```js name=app.js
+import { chartCsv, chartRows } from '@master/ui/behaviors/chart.js'
+
+const { caption, columns, rows } = chartRows(options)
+link.href = URL.createObjectURL(new Blob([chartCsv(options)], { type: 'text/csv;charset=utf-8' }))
+```
+
+Excel reads a file with no byte order mark in the system's own encoding: put `'\ufeff'` before the text when the names are not all ASCII and the file is meant for it.
+
+## Nothing to show, loading and failed \{#empty\}
+
+A chart with nothing to draw, one that is on its way and one that failed to load all hold the room the chart takes, so nothing moves when the numbers arrive.
+
+### Nothing to show \{#nothing\}
+
+With no series, or no value in any of them, the chart draws no scale: a scale from 0 to 1 over nothing reads as data. It keeps the line it stands on, the baseline or the rim of a pie, and the names along it where it has them, since the period is known though its values are not. In the middle it says so in words: `empty`, `No data` by default. Say what is missing, as an [empty state](/components/empty) does: "No requests in this period".
+
+<ComponentPreview name="empty" height={332} narrowHeight={609} title="Nothing to show" bodyClass="p-lg" behaviors html={`<div class="auto-grid auto-grid-fit max-w(640) mx-auto" style="--auto-grid-min: 12.5rem">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Requests</h3>
+      <p class="card-description">Per day, this week</p>
+    </div>
+    <figure class="chart" id="quiet-week" style="--chart-height: 10rem"></figure>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Storage</h3>
+      <p class="card-description">By kind of file</p>
+    </div>
+    <figure class="chart" id="bare-disk" style="--chart-size: 10rem"></figure>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('quiet-week'), {
+    type: 'bar',
+    label: 'Requests per day this week',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [],
+    empty: 'No requests in this period'
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('bare-disk'), {
+    type: 'donut',
+    label: 'Storage by kind of file',
+    series: [],
+    empty: 'Nothing stored yet'
+  })
+})
+</script>`} caption="A week with no requests, and a disk with no files: no scale, one line and a sentence." />
+
+The plot is then a picture, `role="img"`, named with the chart's `label`, and the sentence after it is read: a screen reader says "Requests per day this week, image. No requests in this period." A list with no items would say nothing. A chart whose series are all unchecked in the legend is not empty: the legend already says why nothing is drawn, so the plot says nothing more. A value of zero is a value, and a chart of zeros is drawn. An `empty` of `''` writes no sentence, for a page that says it elsewhere.
+
+### Loading \{#loading\}
+
+Mark the figure `aria-busy="true"` before it has numbers, and name what is loading: the stylesheet draws the plot's room as a [skeleton](/components/skeleton) does, a chip-toned block a band of light crosses, at rest with reduced motion and an outline in forced colors. It needs no script, so a server writes it. When the numbers arrive, take `aria-busy` and the name away and draw the chart.
+
+<ComponentPreview name="loading" height={332} narrowHeight={368} title="Loading" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">Median per day, in milliseconds</p>
+    <button type="button" class="btn btn-sm card-action" id="latency-reload">Load again</button>
+  </div>
+  <figure class="chart" id="latency" aria-busy="true" aria-label="Latency, loading" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var figure = document.getElementById('latency')
+  var waiting
+  function load() {
+    clearTimeout(waiting)
+    figure.replaceChildren()
+    figure.setAttribute('aria-busy', 'true')
+    figure.setAttribute('aria-label', 'Latency, loading')
+    waiting = setTimeout(function () {
+      figure.removeAttribute('aria-busy')
+      figure.removeAttribute('aria-label')
+      MasterUI.chart(figure, {
+        type: 'line',
+        label: 'Median latency per day, in milliseconds',
+        labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+        series: [{ name: 'Latency', values: [182, 176, 204, 191, 168, 143, 139] }]
+      })
+    }, 1600)
+  }
+  document.getElementById('latency-reload').addEventListener('click', load)
+  load()
+})
+</script>`} caption="The figure is busy for a moment, then the chart is drawn in the room it held. Load again to watch it." />
+
+```html
+<figure class="chart" aria-busy="true" aria-label="Latency, loading"></figure>
+```
+
+A figure with nothing in it holds `--chart-height` and the line of names most charts have under the plot. A pie, a legend or rows of names take other room, so where it matters write the chart itself with no values, with `chartMarkup()` or a framework component, and mark that busy: the plot is the block, a disc for a pie, and the names and the legend already stand where they will.
+
+A screen reader hears the figure by its name, "Latency, loading", so the name carries the news; few say `aria-busy` aloud. The block is drawn by the stylesheet and holds nothing to read. The behavior never sets or clears `aria-busy`: the page that asked for the numbers knows when they have come. A chart that already shows numbers and is fetching newer ones is not a skeleton: leave it drawn and put [`busy`](/components/busy) on the card it stands in.
+
+### Failed \{#failed\}
+
+A load that failed is the same picture with other words and a way out. The chart has no state for it, because only the page knows what failed and what trying again means. Draw the chart with no series and the failure as `empty`, then give the sentence `role="alert"` and put a [button](/components/button) in it: `chart-empty` sets an action under its words.
+
+<ComponentPreview name="failed" height={332} title="Failed" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Errors</h3>
+    <p class="card-description">Per day, this week</p>
+  </div>
+  <figure class="chart" id="errors" tabindex="-1" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var figure = document.getElementById('errors')
+  var chart = { type: 'bar', label: 'Errors per day this week', labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }
+  function failed() {
+    MasterUI.chart(figure, Object.assign({ series: [], empty: 'Could not load the errors.' }, chart))
+    var words = figure.querySelector('.chart-empty')
+    var retry = document.createElement('button')
+    retry.type = 'button'
+    retry.className = 'btn btn-sm'
+    retry.textContent = 'Retry'
+    retry.addEventListener('click', load)
+    words.setAttribute('role', 'alert')
+    words.append(retry)
+  }
+  function load() {
+    figure.setAttribute('aria-busy', 'true')
+    figure.setAttribute('aria-label', 'Errors, loading')
+    figure.focus()
+    setTimeout(function () {
+      figure.removeAttribute('aria-busy')
+      figure.removeAttribute('aria-label')
+      MasterUI.chart(figure, Object.assign({ series: [{ name: 'Errors', values: [14, 9, 22, 17, 8, 3, 5] }] }, chart))
+    }, 1600)
+  }
+  failed()
+})
+</script>`} caption="Retry marks the figure busy and moves the focus to it; the chart is then drawn in the same room." />
+
+```html
+<p class="chart-empty" role="alert">Could not load the errors. <button type="button" class="btn btn-sm">Retry</button></p>
+```
+
+Say what failed in the reader's words, and keep the reason for a log. Retry removes its own button, so move the focus to the figure, which needs `tabindex="-1"` for that, or to whatever started the load.
 
 ## Without a script \{#without-a-script\}
 
@@ -294,7 +1003,9 @@ Marks draw themselves in when they first appear: bars rise from the baseline one
 - **Corners and the rise of a bar** are a `clip-path` on the SVG shape. A browser that does not clip an SVG shape with a CSS shape draws square bars at their full length.
 - **The fade of an area** is a `mask-image` on the path. Without it the area is an even tint.
 - **The radius of a dot** is the CSS `r` property, set by `--chart-dot`. Without it a dot keeps the radius its markup carries.
-- **Thinning labels** is a container query on the plot's body. Without one every label stays.
+- **Names under the plot** are shown, and held inside it, by the plot's width in container units, `cqi`, against what each name carries. Without container units every name stays, centered on its place.
+- **A name's own width** moves it along the foot: `transform-box: fill-box` makes a percentage of an SVG text its own width.
+- **A plot on its way** is found with `:has()`: a chart that holds no point. Without it only a figure with nothing in it is drawn as a block.
 - **Drawing in** is `@starting-style`. Without it marks appear drawn.
 
 ## When a chart is not enough \{#limits\}
@@ -305,16 +1016,24 @@ A chart is drawn for a few hundred marks, each an element a reader can reach. Th
 
 - Give `label` a sentence that says what is measured and in what unit: it is the plot's name, and the plot is a list.
 - Each point is a list item named with its values, such as "Thu: Tokyo 71, Osaka 49", so a screen reader reads the chart as it reads a list, with no script and no table. The hairlines, the ticks and the readout are hidden from it: they repeat what the points say.
+- A [reference](#references) is hidden from a screen reader as a line and said in words instead: the plot's name ends with its label, and a point of a single series says where it stands, "above Target 50". Its tone is never the only sign: the line is dashed, and the label says what it is.
+- Under a [scale of time](#time) a point is named by its moment in full, "Dec 2, 6:30 PM", whichever marks of the scale are written.
 - The readout is a convenience for the eye. It appears on hover, on focus and under a finger, and <kbd class="kbd">Esc</kbd> hides it.
+- [The data as a table](#table) is the row-by-row reading, for a reader who compares figures or copies them: `chartRows()` gives it from the same options, with the chart's `label` as its caption, and the chart and its table are two views of which one is shown.
+- [Small multiples](#multiples) that move together are still one stop each in the tab order, and each reads as its own list: name what differs, the region or the service, in each chart's `label`.
 - With `select`, the plot is a listbox and each point an option, so a screen reader says which point is chosen, and <kbd class="kbd">Enter</kbd> or <kbd class="kbd">Space</kbd> chooses one. In forced colors the chosen point's bars take the highlight color. Without the script the chart stays a list.
 - Color is never alone: a series is named in the legend, and the readout names it beside its value. A category is not a status.
 - A point with the focus is outlined on its band, its dot, its slice or its ring, not around a box.
 - In forced colors the ink and the hairlines take the system's colors, and the focus is drawn in the highlight color. Series keep the colors they were given, so name them in the legend.
 - The scale runs from the left in every language. Names, values and the legend follow the page's direction.
+- A chart with nothing to draw is a picture named with `label`, and what it says in words is read after it. A name that gave way under the plot is still its point's name: nothing a screen reader or the readout says is thinned.
+- `aria-busy="true"` on the figure draws the plot's room; say what is loading in the figure's name, and take both away when the chart is drawn.
 
 ## React, Svelte and Vue \{#frameworks\}
 
 The `chart` component writes the chart from `chartLayout()`, so the first HTML a server sends holds it, and attaches the behavior, which fills the readout and answers the keys. It takes the options above as props, and its value is the names of the hidden series. With `select`, the chosen point's index is a second value: `selected` with `onSelectedChange` in React, `bind:selected` in Svelte and `v-model:selected` in Vue. Copy it into the project with `npx master-ui add chart`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
+
+[A table of the data](#table) and [charts that move together](#multiples) need no prop. Import `chartRows()`, `chartCsv()` and `chartSync()` from `@master/ui/behaviors/chart.js` beside the component: the first two read the same options the component takes, and `chartSync()` takes the figures the components write, found by their `id` or with `querySelectorAll('.chart')` on a ref to the element around them once they are mounted, and returns the function that stops it, to call when they unmount.
 
 <FrameworkSource name="chart" />
 
@@ -339,7 +1058,7 @@ The alias keeps the copied component’s attachment in place. The server renders
 
 ## Related \{#related\}
 
-<ComponentLinks slugs={['sparkline', 'stat', 'gauge', 'breakdown', 'heatmap', 'category']} />
+<ComponentLinks slugs={['sparkline', 'stat', 'breakdown', 'heatmap', 'gantt']} />
 
 ## Source \{#source\}
 

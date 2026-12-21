@@ -5,12 +5,13 @@ description: "하루나 일주일의 일정은 세로 시간축에, 한 달의 �
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 일정표는 하루의 시간을 세로 시간축에 표시하고, 각 일정의 높이로 소요 시간을 나타냅니다. 캘린더의 일간 보기, 콘퍼런스의 회의실별 일정, 병원의 진료 예약에 사용할 수 있습니다. 일정은 순서가 있는 목록으로 작성하고, 각 항목에 제목과 시간을 텍스트로 표시합니다. 스타일시트는 시간 눈금에 맞춰 일정을 배치하고, 한 시간 간격으로 가는 눈금선을 긋고 각 눈금선에 레이블을 붙입니다. 시간이 겹치는 일정은 나란히 놓입니다. 스크립트나 별도의 측정 없이 동작합니다.
 
-하루 종일 이어지는 일정은 시간 영역 위의 띠에 표시합니다. 월간 보기는 날짜마다 일정을 레인에 배치하고, 일정 목록은 일정을 날짜별로 나열합니다. [일정표 보기](#schedule-view)는 독자가 직접 조작하는 일정표로, `schedule` 동작을 바탕으로 일간, 주간, 월간 또는 일정 목록으로 전환할 수 있습니다.
+하루 종일 이어지는 일정은 시간 영역 위의 띠에 표시합니다. 월간 보기는 날짜마다 일정을 레인에 배치하고, 일정 목록은 일정을 날짜별로 나열합니다. [일정표 보기](#schedule-view)는 사용자가 직접 조작하는 일정표로, `schedule` 동작을 바탕으로 일간, 주간, 월간 또는 일정 목록으로 전환할 수 있습니다. 이 동작은 기간 사이를 이동하고, 새 일정을 넣을 빈 시간 구간을 받고, 일정을 다른 시간으로 옮기며, 그 하나하나를 일정을 보관하는 페이지에 알립니다.
 
 <ComponentPreview name="default" height={400} title="일정표" bodyClass="p-lg" html={`<div class="card max-w(480) mx-auto">
   <div class="schedule schedule-now" style="--schedule-from: 9; --schedule-to: 15; --now: 12.45">
@@ -36,7 +37,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 ## 겹치는 일정 \{#events-that-overlap\}
 
-시간이 겹치는 일정은 너비를 나눠 씁니다. 각 일정의 `--lanes`에는 나란히 배치할 일정의 개수를, `--lane`에는 0부터 시작하는 배치 순서를 지정합니다. 위 예시에서 디자인 검토와 인터뷰는 같은 시간대에 두 열로 나란히 배치됩니다. 목록을 렌더링하는 쪽에서 데이터를 바탕으로 각 일정의 열을 결정하고, 스타일시트는 그 값에 따라 배치합니다.
+시간이 겹치는 일정은 너비를 나눠 씁니다. 각 일정의 `--lanes`에는 나란히 배치할 일정의 개수를, `--lane`에는 0부터 시작하는 배치 순서를 지정합니다. 위 예시에서 디자인 검토와 인터뷰는 같은 시간대의 두 레인입니다. 레인은 화면에 그리는 단계가 아니라 데이터에서 정할 문제이므로, 목록을 렌더링하는 쪽에서 레인을 결정하고 스타일시트는 그 값에 따라 배치만 합니다.
 
 ## 짧은 일정 \{#short-events\}
 
@@ -151,9 +152,11 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 ## 직접 조작하는 일정표 \{#schedule-view\}
 
-`schedule-view`는 조작 버튼이 있는 헤더를 본문 위에 배치하고, 본문은 [`schedule` 동작](/guide/behaviors)이 작성합니다. 헤더에는 오늘, 이전, 다음 버튼과 기간 이름, 그리고 일간·주간·월간·일정 목록 전환 스위치가 있습니다. 이전과 다음 버튼은 현재 보기의 기간 단위로 이동하고, 날짜 숫자를 누르면 그날이 열리며, 기간 이름이 바뀌면 이를 알립니다. 좁은 공간에서는 기간 이름이 한 줄을 따로 차지합니다.
+`schedule-view`는 조작 버튼이 있는 헤더를 본문 위에 배치하고, 본문은 [`schedule` 동작](/guide/behaviors)이 작성합니다. 헤더에는 오늘, 이전, 다음 버튼과 기간 이름, 그리고 일간·주간·월간·일정 목록 전환 스위치가 있습니다. 이전과 다음 버튼은 현재 보기의 기간 단위로 이동하고, 날짜 숫자를 누르면 그날이 열리며, 기간 이름이 바뀌면 이를 알립니다.
 
-<ComponentPreview name="view" height={952} narrowHeight={600} title="직접 조작하는 일정표" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="team" aria-labelledby="team-title">
+헤더는 표시 중인 기간이 아니라 너비에 따라 배치됩니다. 기간 이름에는 `--schedule-view-title-width`, 즉 16rem의 공간이 주어집니다. 영어에서 가장 긴 주와 날짜인 “Dec 28, 2026 – Jan 3, 2027”과 “Wednesday, September 16, 2026”이 들어가는 너비이므로, 다음 주로 넘어가도 컨트롤이 움직이지 않습니다. 이동 버튼, 이 공간, 전환 스위치가 한 줄에 들어가지 않으면 스위치와, 페이지가 이름 뒤에 추가한 요소가 그 아래 줄로 내려갑니다. 34rem보다 좁으면 이름이 첫 줄을 차지하고, 26rem보다 좁으면 스위치가 한 줄 전체를 차지합니다. 이름이 더 긴 언어의 페이지에서는 `schedule-view`에 더 넓은 공간을 지정하세요. 공간보다 긴 이름은 헤더 밖으로 넘치지 않고 길이가 고른 두 줄로 나뉩니다.
+
+<ComponentPreview name="view" height={988} narrowHeight={690} title="직접 조작하는 일정표" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="team" aria-labelledby="team-title">
   <div class="schedule-view-header">
     <button type="button" class="btn btn-sm schedule-view-today">Today</button>
     <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
@@ -192,7 +195,281 @@ addEventListener('DOMContentLoaded', function () {
 
 각 일정에는 고정된 `id`, `title`, `start`, `end`가 있습니다. 종일 일정은 `allDay: true`를 지정하고 시작과 끝을 `YYYY-MM-DD` 형식의 날짜로 지정합니다. 그 밖의 일정은 `YYYY-MM-DDTHH:mm` 형식의 현지 시각을 사용합니다. `end`는 해당 시점을 포함하지 않습니다. 13일 하루만 진행되는 종일 일정은 14일에 끝나며, 자정에 끝나는 일정은 전날에 끝나는 것으로 처리됩니다. `category`는 팔레트 이름으로, 예를 들어 `blue`는 `category-blue`에 해당합니다. `href`를 지정하면 일정이 링크가 되고, 지정하지 않으면 일정의 id를 `value`로 갖는 버튼이 되며 페이지에서 이 버튼의 이벤트를 수신합니다.
 
-시간은 일정표를 표시하는 시간대로 이미 변환된 값이어야 하며, 반복 일정은 각 회차를 개별 일정으로 전달해야 합니다. 시간대와 반복 규칙은 애플리케이션에서 처리합니다. 날짜는 달력 기준으로 계산하며 정오 시각으로 유지하므로, 일광 절약 시간이 바뀌어도 종일 일정이 전날로 밀리지 않습니다. 이 보기는 일정을 편집, 이동, 저장하지 않습니다. 일정을 표시하고 어떤 일정을 눌렀는지 알려 줄 뿐입니다.
+시간은 일정표를 표시하는 시간대로 이미 변환된 값이어야 하며, 반복 일정은 각 회차를 개별 일정으로 전달해야 합니다. 시간대와 반복 규칙은 애플리케이션에서 처리합니다. 날짜는 달력 기준으로 계산하며 정오 시각으로 유지하므로, 일광 절약 시간이 바뀌어도 종일 일정이 전날로 밀리지 않습니다. 이 보기는 아무것도 저장하지 않습니다. 일정을 표시하고, 사용자가 일정으로 무엇을 했는지, 즉 어떤 일정을 눌렀는지, 어떤 빈 시간 구간을 요청했는지, 일정을 어디로 옮겼는지 알려 줍니다.
+
+### 날짜로 이루어진 월간 보기 \{#month-of-days\}
+
+동작이 작성하는 월간 보기는 날짜로 이루어진 그리드(`role="grid"`)이며, 해당 월의 이름이 붙습니다. 날짜 숫자 하나만 탭 순서에 포함되고, 그곳에서 방향키로 선택된 날짜를 옮깁니다. 좌우 방향키는 하루씩, 위아래 방향키는 한 주씩 이동하고, Home과 End는 그 주의 처음과 끝으로, PageUp과 PageDown은 한 달씩, Shift와 함께 누르면 한 해씩 이동합니다. 월의 처음이나 끝을 넘어 이동하면 그쪽에 있는 이전 달이나 다음 달로 넘어갑니다. `weekStart`로 따로 지정하지 않으면 요일은 로캘의 첫 요일부터 시작하며(`en-US`는 일요일, `en-GB`는 월요일), 앞뒤 달의 날짜는 흐리게 표시됩니다.
+
+몇 시간짜리 일정은 점, 시간, 제목으로 이루어진 한 행입니다. 하루 종일 이어지는 일정은 그 날짜들을 가로지르는 막대이며, 걸쳐 있는 주마다 한 조각씩 나뉘며, 주 경계를 넘어 이어지는 쪽 가장자리는 각지게 표시됩니다. 하루에는 `lanes`개(따로 지정하지 않으면 3개)의 일정이 표시되며, "+2 more" 같은 더 보기 버튼이 그날의 나머지 일정을 [팝오버](/components/popover)로 엽니다. 각 날짜의 셀은 그날 시작하는 일정을 소유하므로, 스크린 리더는 일정을 날짜와 함께 읽고, Tab 키는 날짜 숫자에서 그날의 일정으로 이어집니다.
+
+### 한 주의 시간 영역 \{#hours\}
+
+시간당 48px인 하루는 대부분의 공간보다 깁니다. 보기에 높이를 지정하고 본문에 `schedule-view-scroll` 클래스를 지정하세요. 시간 영역은 그 안에서 스크롤되고, 날짜 제목과 종일 일정 띠는 위쪽에, 시간축은 시작 쪽에 고정됩니다. 시간 영역은 근무 시작 한 시간 전이 보이는 위치에서 시작합니다. 브라우저가 `scroll-initial-target`을 지원하면 스크립트가 실행되기 전부터 그렇게 되며, 모든 브라우저에서 동작이 이를 처리합니다. 동작은 보기가 바뀔 때 월간 보기나 일정 목록을 맨 위로 되돌리고, 다른 일정 때문에 시간 범위가 더 이르거나 늦게 시작하게 되어도 맨 위에 보이던 시각을 그대로 유지합니다. 직접 만든 스크롤 컨테이너 안에 있는 `schedule`에는 같은 효과를 위해 `schedule-sticky`를 지정합니다.
+
+`work`로 근무 시간을 지정하면 근무 시간 밖의 시간과 로캘에서 주말에 해당하는 요일에 옅은 색이 칠해집니다. `today`가 표시되어 있으면 그날을 가로질러 현재 시각을 나타내는 선이 그려지며, 시간이 흐르는 동안 정확하게 유지됩니다. `timeZone`은 시간축 위에 "GMT+8"처럼 시간이 어느 시간대 기준인지 표시하고, 스크린 리더에는 시간대의 이름을 말로 알려 줍니다. "GMT+5:30"이나 GMT를 더 긴 단어로 쓰는 언어처럼 시간축에 들어가지 않는 오프셋은 "+5:30"처럼 부호와 숫자로 씁니다.
+
+<ComponentPreview name="hours" height={568} title="한 주의 시간 영역" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view h(520)" id="week" aria-labelledby="week-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="week-title" aria-live="polite">Nov 9 – 15, 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="week" checked>Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body schedule-view-scroll"></div>
+  <p class="schedule-status" role="status"></p>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('week'), {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'week' },
+    from: 0, to: 24, work: [9, 18], timeZone: 'Asia/Taipei',
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'sync', title: 'Sync with sales', start: '2026-11-09T13:00', end: '2026-11-09T13:30' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'deploy', title: 'Deploy window', start: '2026-11-12T22:00', end: '2026-11-13T02:00', category: 'red' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' },
+      { id: 'retro', title: 'Retro', start: '2026-11-13T17:00', end: '2026-11-13T17:45' }
+    ]
+  })
+})
+</script>`} caption="시간 영역을 스크롤해 보세요. 날짜와 시간축은 그대로 있습니다. 옅은 색이 칠해진 곳은 근무 시간 밖입니다." />
+
+겹치는 일정은 그날의 너비를 나눠 씁니다. 동작은 몇 개의 일정이 나란히 놓이는지 세어 각 일정의 `--lane`과 `--lanes`를 작성합니다. `shortest`(따로 지정하지 않으면 30분)보다 짧은 일정은 그 길이로 그려지므로, 15분짜리 스탠드업 회의도 제목을 쓸 한 줄을 확보합니다. 일정의 시간은 여전히 실제로 끝나는 시각을 알려 줍니다. 높이가 두 줄이 안 되는 일정은 시간과 제목이 모두 들어가면 제목 옆에 시간을 표시하고, 들어가지 않으면 제목만 표시하며, 숫자 중간이 잘린 줄은 결코 보여 주지 않습니다. 나란히 놓인 일정은 좁아집니다. 너비가 5rem보다 좁은 일정은 시간을 생략하고, 높이에 들어가는 줄 수만큼 제목을 텍스트로 표시합니다. 단어는 줄바꿈되며, 한 줄보다 긴 단어는 앞부분을 남기고 말줄임표로 끝나므로 다음 단어는 여전히 새 줄에서 시작합니다. 시간은 일정의 이름에 계속 포함됩니다.
+
+### 편집 \{#editing\}
+
+`editable`을 지정하면 빈 시간에 새 일정을 만들 수 있고, 시간 영역의 일정을 옮길 수 있습니다. 마우스나 펜으로 빈 시간을 드래그하거나 누르면 동작이 그 구간과 함께 `create`를 발생시킵니다. 일정의 본문을 드래그하면 날짜를 넘어서까지 일정을 옮길 수 있고, 아래쪽 가장자리를 드래그하면 끝나는 시각을 바꿀 수 있으며, 이때 각각 `move`와 `resize`가 발생합니다. 손가락을 움직이면 시간 영역이 스크롤되고, 탭하면 일정이 만들어집니다. 요청한 구간은 대화 상자에 그 구간이 표시되는 동안, 즉 `events`를 설정하거나 포커스가 일정표로 돌아올 때까지 계속 그려져 있으므로, 사용자는 지금 제목을 붙이는 시간이 어디인지 볼 수 있습니다. 키보드에서는 날마다 빈 시간 구간을 나타내는 슬라이더인 슬롯이 하나씩 있으며, [키보드](#keyboard) 표에 나온 대로 Alt와 방향키로 일정을 옮깁니다.
+
+<ComponentPreview name="editable" height={614} mediumHeight={628} narrowHeight={668} title="사용자가 편집하는 일정표" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="desk" aria-labelledby="desk-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="desk-title" aria-live="polite">Nov 9 – 15, 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="week" checked>Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+  <p class="m(0) mt-sm text-sm fg-text-muted"><output id="desk-heard">Drag on empty time, or carry an event.</output></p>
+  <p class="schedule-status" role="status"></p>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var root = document.getElementById('desk')
+  var heard = document.getElementById('desk-heard')
+  var made = 0
+  var desk = MasterUI.schedule(root, {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'week' },
+    from: 9, to: 17, work: [9, 17], editable: true, step: 15,
+    events: [
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'review', title: 'Design review', start: '2026-11-12T10:00', end: '2026-11-12T11:30', category: 'violet' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' }
+    ]
+  })
+  var clock = function (text) { return text.slice(11) || 'all day' }
+  // The page keeps the events: a new one is added to them and given back.
+  root.addEventListener('create', function (event) {
+    var detail = event.detail
+    desk.events = desk.events.concat({ id: 'new' + (++made), title: 'New event', start: detail.start, end: detail.end, allDay: detail.allDay, category: 'teal' })
+    heard.textContent = 'create: ' + detail.start.slice(0, 10) + ', ' + clock(detail.start) + ' to ' + clock(detail.end)
+  })
+  // A move the page will not take is cancelled: nothing may start before nine here.
+  root.addEventListener('move', function (event) {
+    var detail = event.detail
+    if (detail.start.slice(11) < '09:00') { event.preventDefault(); heard.textContent = 'move refused: ' + detail.event.title + ' cannot start before 09:00'; return }
+    heard.textContent = 'move: ' + detail.event.title + ' to ' + detail.start.slice(0, 10) + ', ' + clock(detail.start)
+  })
+  root.addEventListener('resize', function (event) {
+    heard.textContent = 'resize: ' + event.detail.event.title + ' now ends at ' + clock(event.detail.end)
+  })
+  root.addEventListener('select', function (event) {
+    heard.textContent = 'select: ' + event.detail.event.title
+  })
+})
+</script>`} caption="빈 시간을 드래그해 일정을 추가하거나, 일정을 다른 날로 옮기거나, 아래쪽 가장자리를 당겨 보세요. 9시 이전으로 옮기는 것은 거부됩니다." />
+
+| 이벤트 | 취소 가능 | `detail` |
+| --- | --- | --- |
+| `select` | 아니요 | `id`, `event`, `element`: `href`가 없는 일정을 눌렀습니다 |
+| `create` | 아니요 | `start`, `end`, `allDay`: 시간 영역에서, 또는 월간 보기의 날짜를 눌러 빈 시간 구간을 요청했습니다 |
+| `move` | 예 | `id`, `event`, 옮겨 갈 시각을 담은 `start`와 `end`, 현재 시각을 담은 `previous` |
+| `resize` | 예 | 새로 끝나는 시각에 대한 같은 내용 |
+
+`move`와 `resize`는 [트리](/components/tree)의 `move`와 같은 방식을 따릅니다. 리스너가 `preventDefault()`를 호출하지 않으면 동작이 새 시각을 자체 일정 사본에 반영해 그립니다. 일정을 직접 보관하는 페이지는 이벤트를 취소하고 반환된 함수의 `events`를 설정합니다. 변경을 거부하는 페이지는 이벤트를 취소하고 아무것도 설정하지 않으며, 일정은 원래 자리에 남습니다. 일정이 다른 시각으로 도착하면 다시 포커스를 받고, 보기 안의 `role="status"`인 `schedule-status` 영역이 일정의 새 위치를 알립니다. Escape 키는 포인터로 옮기던 일정을 원래대로 되돌립니다.
+
+### 좁은 공간에서 \{#narrow\}
+
+보기는 화면이 아니라 주어진 공간에 맞춰 반응합니다. 너비가 36rem보다 좁은 월간 보기에서는 날마다 일정 하나당 점 하나를 최대 세 개까지 표시하고, 날짜를 누르면 그날이 선택되며, 그날의 일정이 주 아래에 나열됩니다. 너비가 36rem보다 좁은 주간 보기는 한 번에 하루씩 표시합니다. 날짜 제목은 숫자 일곱 개로 된 한 행이 되며, 숫자를 누르면 그날의 시간 영역이 표시됩니다. 종일 일정 띠에도 그날이 표시됩니다. 그날의 각 일정이 띠를 가로지르는 `schedule-event-day`로 표시되며, 여러 날 이어지는 일정은 `messages.dayOf`의 문구로 "Offsite in Lisbon · day 4 of 4"처럼 그중 며칠째인지 알려 줍니다. 종일 일정이 없는 날에는 띠가 없습니다.
+
+<ComponentPreview name="narrow-month" height={634} mediumHeight={706} narrowHeight={706} title="좁은 월간 보기" background="plain" bodyClass="content-start p-lg" behaviors html={`<div class="max-w(360) mx-auto">
+<section class="schedule-view" id="pocket" aria-labelledby="pocket-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="pocket-title" aria-live="polite">November 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="week">Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="month" checked>Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('pocket'), {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'month' },
+    from: 9, to: 15,
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' }
+    ]
+  })
+})
+</script>`} caption="날짜를 눌러 보세요. 그날의 일정이 주 아래에 나열됩니다." />
+
+<ComponentPreview name="narrow-week" height={590} mediumHeight={612} narrowHeight={612} title="좁은 주간 보기" background="plain" bodyClass="content-start p-lg" behaviors html={`<div class="max-w(360) mx-auto">
+<section class="schedule-view" id="hand" aria-labelledby="hand-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="hand-title" aria-live="polite">Nov 9 – 15, 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="week" checked>Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('hand'), {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'week' },
+    from: 9, to: 15,
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' }
+    ]
+  })
+})
+</script>`} caption="숫자를 눌러 그날을 확인해 보세요." />
+
+휴대폰에서는 일정 목록으로 시작하는 것이 좋습니다. 일정이 있는 모든 날을 순서대로 나열하고, 각 일정을 시간과 제목과 함께 표시합니다. 자정을 넘겨 이어지는 일정은 시작하는 날에 "From 10:00 PM", 끝나는 날에 "Until 1:00 AM"으로 표시됩니다.
+
+<ComponentPreview name="agenda" height={682} mediumHeight={1115} narrowHeight={1155} title="일정 목록" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="list" aria-labelledby="list-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="list-title" aria-live="polite">November 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="week">Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="agenda" checked>Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('list'), {
+    today: '2026-11-13', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'agenda' },
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'sync', title: 'Sync with sales', start: '2026-11-09T13:00', end: '2026-11-09T13:30' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'deploy', title: 'Deploy window', start: '2026-11-12T22:00', end: '2026-11-13T02:00', category: 'red' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' },
+      { id: 'retro', title: 'Retro', start: '2026-11-13T17:00', end: '2026-11-13T17:45' }
+    ]
+  })
+})
+</script>`} caption="날짜 목록으로 나타낸 한 달." />
+
+### 불러오는 중과 빈 상태 \{#loading-and-empty\}
+
+기간의 일정을 불러오는 동안에는 본문에 `aria-busy="true"`를 지정하고, 보조 기술에서 숨긴 [스켈레톤](/components/skeleton) 행으로 자리를 채우세요. 기간 이름은 이미 제목에 있습니다. 아무 일정도 없는 기간은 [빈 상태](/components/empty)로 이를 알립니다. 그 문장은 `messages.empty`로 지정하세요.
+
+<ComponentPreview name="loading" height={342} mediumHeight={446} narrowHeight={446} title="불러오는 중" background="plain" bodyClass="content-start p-lg" html={`<section class="schedule-view" aria-labelledby="slow-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="slow-title" aria-live="polite">December 2026</h2>
+  </div>
+  <div class="schedule-view-body" aria-busy="true" aria-label="Loading December 2026" role="group">
+    <ol class="schedule-agenda" aria-hidden="true">
+      <li class="schedule-agenda-day"><span class="skeleton skeleton-text max-w(96)" aria-hidden="true"></span><div class="grid gap(10) py(4)"><span class="skeleton skeleton-text max-w(220)" aria-hidden="true"></span><span class="skeleton skeleton-text max-w(164)" aria-hidden="true"></span></div></li>
+      <li class="schedule-agenda-day"><span class="skeleton skeleton-text max-w(88)" aria-hidden="true"></span><div class="grid gap(10) py(4)"><span class="skeleton skeleton-text max-w(188)" aria-hidden="true"></span></div></li>
+      <li class="schedule-agenda-day"><span class="skeleton skeleton-text max-w(104)" aria-hidden="true"></span><div class="grid gap(10) py(4)"><span class="skeleton skeleton-text max-w(240)" aria-hidden="true"></span><span class="skeleton skeleton-text max-w(148)" aria-hidden="true"></span><span class="skeleton skeleton-text max-w(196)" aria-hidden="true"></span></div></li>
+    </ol>
+  </div>
+</section>`} caption="일정을 불러오는 동안 자리를 채우는 행." />
+
+<ComponentPreview name="empty" height={237} mediumHeight={229} narrowHeight={269} title="일정 없음" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="quiet" aria-labelledby="quiet-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="quiet-title" aria-live="polite">December 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="week">Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="agenda" checked>Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('quiet'), {
+    today: '2026-11-13', locale: 'en-US', value: { date: '2026-12-13', view: 'agenda' },
+    events: [], messages: { empty: 'Nothing scheduled' }
+  })
+})
+</script>`} caption="일정이 없는 달의 일정 목록." />
 
 ### 동작 \{#behavior\}
 
@@ -207,25 +484,66 @@ team.value // { date: '2026-11-13', view: 'month' }
 | --- | --- | --- |
 | `events` | `[]` | 위에서 설명한 일정 데이터 |
 | `value` | 오늘이 속한 달 | 처음 표시할 날짜와 보기를 나타내는 `{ date, view }`. 보기는 `day`, `week`, `month`, `agenda` 중 하나입니다. |
-| `today` | 브라우저의 오늘 날짜 | `YYYY-MM-DD` 형식의 오늘 날짜. 서버에서 일정표를 렌더링할 때 지정하면 서버와 브라우저의 날짜가 일치합니다. |
+| `today` | 브라우저의 오늘 날짜 | `YYYY-MM-DD` 형식의 오늘 날짜, 또는 현재 시각을 나타내는 선을 위해 시각까지 포함한 `YYYY-MM-DDTHH:mm`. 서버에서 일정표를 렌더링할 때 지정하면 서버와 브라우저의 날짜가 일치합니다. |
 | `locale` | 페이지의 `lang` | 요일과 월 이름에 사용할 BCP 47 태그 |
-| `weekStart` | 로캘의 주 시작 요일 | 한 주의 첫날. 일요일은 0, 토요일은 6입니다. |
+| `weekStart` | 로캘의 주 시작 요일 | 한 주의 첫날. 일요일은 0, 토요일은 6입니다. 로캘의 주 시작 요일은 `Intl.Locale`의 주 정보에서 가져오며, 브라우저에 이 정보가 없으면 월요일입니다. |
 | `lanes` | `3` | 월간 보기의 하루에 표시할 일정 수. 나머지는 더 보기 버튼 뒤로 들어갑니다. |
 | `from`, `to` | `8`, `18` | 일간·주간 보기에서 최소한으로 표시할 시간 범위. 더 이르거나 늦은 일정이 있으면 범위가 넓어집니다. |
-| `messages` | 영어 | 띠의 이름, 더 보기 버튼의 텍스트와 이름, 빈 일정 목록에 표시할 문장 |
+| `work` | 없음 | `[from, to]` 형식의 근무 시간. 근무 시간 밖의 시간과 로캘에서 주말에 해당하는 요일에 옅은 색이 칠해집니다. |
+| `timeZone` | 없음 | `Asia/Taipei`처럼 시간이 기준으로 삼는 IANA 시간대. 시간축 위에 표시되며, 오늘 날짜와 현재 시각을 이 시간대로 읽습니다. 시간을 변환하지는 않습니다. |
+| `shortest` | `30` | 시간 영역에서 일정을 그리는 최소 길이(분). 이보다 짧은 일정은 이 길이로 그려지며, 제목은 표시하고 시간은 생략합니다. 일정의 이름에는 실제 시각이 유지됩니다. 시간당 48px에서 텍스트 한 줄에는 24분이 필요하므로, 실제 길이인 15분으로 그린 일정은 높이가 9px이라 단어 하나도 들어가지 않습니다. `shortest: 15`로 지정하면 그렇게 그립니다. |
+| `editable` | `false` | 빈 시간에 새 일정을 만들 수 있고, 시간 영역의 일정을 옮길 수 있습니다. |
+| `step` | `30` | 슬롯, 이동, 새로 끝나는 시각이 맞춰지는 단위(분) |
+| `messages` | 영어 | 띠의 이름, 더 보기 버튼의 텍스트와 이름, 빈 상태의 문장, 슬롯의 이름, 상태 영역이 이동에 대해 알리는 문구, 자정을 넘겨 이어지는 일정의 목록 시간을 작성하는 함수인 `from`과 `until`, 좁은 주간 보기의 띠에 여러 날 이어지는 일정을 제목, 날짜, 날짜 수로 작성하는 함수인 `dayOf` |
 | `draw` | 없음 | 제목과 본문을 직접 작성하는 렌더러가 있을 때 작성 작업을 넘겨받는 함수 |
 
-독자가 조작하면 루트에서 `input` 및 `change` 이벤트가 발행됩니다. 동작이 반환하는 함수의 `value`는 읽고 설정할 수 있으며, 값을 설정할 때는 이벤트가 발행되지 않습니다. `scheduleLayout(value, options)`은 보기에 표시할 내용을 데이터로 반환합니다. 각 일정의 레인이 포함된 주, 각 일정의 위치가 포함된 시간, 띠, 일정 목록의 날짜가 들어 있으므로 서버, 프레임워크, 동작이 같은 일정을 같은 방식으로 배치합니다.
+사용자가 조작하면 루트에서 `input` 및 `change` 이벤트가 발행됩니다. 동작이 반환하는 함수에는 읽고 설정할 수 있는 `value`와, 표시 중인 일정인 `events`가 있으며, `events`도 읽고 설정할 수 있습니다. 둘 중 어느 것을 설정해도 이벤트는 발행되지 않습니다. `scheduleLayout(value, options)`은 보기에 표시할 내용을 데이터로 반환합니다. 각 일정의 레인이 포함된 주, 각 일정의 위치가 포함된 시간, 띠, 일정 목록의 날짜가 들어 있으므로 서버, 프레임워크, 동작이 같은 일정을 같은 방식으로 배치합니다.
+
+### 시간대와 일광 절약 시간 \{#time-zones\}
+
+시간은 시간대 정보가 없는 벽시계 시각입니다. `2026-11-13T09:00`은 일정표를 어디에서 읽든 오전 9시입니다. 각 일정은 전달하기 전에 일정표를 표시하는 시간대로 변환하고, 그 시간대가 무엇인지 `timeZone`으로 알리며, `create`, `move`, `resize`가 알려 준 내용을 저장할 때 다시 변환하세요. 동작은 `Date`와 `Intl`만 사용하며, 날짜를 구하려고 시간을 더하는 일은 결코 없습니다.
+
+시간 영역의 하루는 시계가 바뀌는 날에도 항상 24시간입니다. 시계를 앞당기는 날에는 존재하지 않는 시간도 그대로 그려지고, 시계를 되돌리는 날에는 두 번 오는 시간이 한 번만 그려집니다. 이 시간에 있는 일정은 시계의 시각에 따라 배치되며, 둘 중 어느 쪽을 뜻하는지는 애플리케이션이 정합니다. 일정을 옮겨도 시계상의 길이는 그대로 유지됩니다.
 
 ### 키보드 \{#keyboard\}
 
-뷰는 별도의 키 조작을 추가하지 않습니다. 컨트롤은 버튼, 라디오 버튼, 링크이므로 원래 지닌 키 조작을 그대로 쓰며, Tab 키로 이동하는 순서는 날짜 순서를 따릅니다.
+헤더의 컨트롤은 버튼과 라디오 버튼이므로 원래 지닌 키 조작을 그대로 씁니다. 월간 보기는 방향키로 이동하는 그리드이며, 편집할 수 있는 일정표에는 날마다 시간 영역에 슬롯이 추가되고 일정에서 Alt와 방향키를 쓸 수 있습니다. Tab 키는 여전히 날짜 순서대로 모든 요소를 지나갑니다.
 
 <ContractTable name="schedule" show="keyboard" />
 
-## 일정표, 간트 차트, 캘린더 \{#schedule-gantt-or-calendar\}
+## 스크립트 없이 \{#without-a-script\}
 
-일정표는 일정을 시간 위에 배치하는 컴포넌트로, 하루의 시간대를 위에서 아래로 읽거나 한 달의 날짜를 표시합니다. 계획의 각 항목을 한 행씩 배치하고 공통 시간축에 기간을 표시하려면 [간트 차트](/components/gantt)를 사용합니다. 한 달에서 날짜나 날짜 범위를 고를 때는 [캘린더](/components/calendar)를, 사건을 발생한 순서대로 보여 줄 때는 [타임라인](/components/timeline)을 사용합니다.
+동작 없이 남는 것은 목록입니다. 날짜가 순서대로 놓이고 각 날짜에 일정이 있으며, 모든 일정은 제목과 `<time>`을 담은 링크입니다. 이 목록을 `schedule-agenda`로, 또는 `schedule`의 시간 영역으로 첫 HTML에 담아 보내면 스크립트가 실행되기 전에 사용자가 일정표 전체를 볼 수 있습니다. 월간 보기, 겹치는 일정의 레인, 기간 사이의 이동, 포인터로 옮기는 모든 것에는 동작이 필요합니다. 동작이 없어도 잃는 것은 그리기와 편집뿐입니다.
+
+<ComponentPreview name="without-script" height={282} mediumHeight={363} narrowHeight={363} title="스크립트 없는 일정표" background="plain" bodyClass="p-lg" html={`<div class="max-w(560) mx-auto">
+  <ol class="schedule-agenda" aria-label="This week">
+    <li class="schedule-agenda-day">
+      <h3 class="schedule-agenda-date"><time datetime="2026-11-11">Wed, Nov 11</time></h3>
+      <ol class="schedule-list">
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-blue" href="#planning"><span class="schedule-title">Planning</span><span class="schedule-time"><time datetime="2026-11-11T09:30">9:30 AM</time></span></a></li>
+      </ol>
+    </li>
+    <li class="schedule-agenda-day">
+      <h3 class="schedule-agenda-date"><time datetime="2026-11-12">Thu, Nov 12</time></h3>
+      <ol class="schedule-list">
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-violet" href="#review"><span class="schedule-title">Design review</span><span class="schedule-time"><time datetime="2026-11-12T10:00">10:00 AM</time></span></a></li>
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-red" href="#deploy"><span class="schedule-title">Deploy window</span><span class="schedule-time"><time datetime="2026-11-12T22:00">10:00 PM</time></span></a></li>
+      </ol>
+    </li>
+    <li class="schedule-agenda-day" aria-current="date">
+      <h3 class="schedule-agenda-date"><time datetime="2026-11-13">Fri, Nov 13</time></h3>
+      <ol class="schedule-list">
+        <li><a class="schedule-event schedule-event-lane schedule-event-category category-orange" href="#launch"><span class="schedule-title">Launch day</span></a></li>
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain" href="#standup"><span class="schedule-title">Standup</span><span class="schedule-time"><time datetime="2026-11-13T09:00">9:00 AM</time></span></a></li>
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-green" href="#lunch"><span class="schedule-title">Team lunch</span><span class="schedule-time"><time datetime="2026-11-13T12:00">12:00 PM</time></span></a></li>
+      </ol>
+    </li>
+  </ol>
+</div>`} caption="마크업만으로 나타낸 날짜, 일정, 시간." />
+
+## 일정표, 간트 차트, 달력 \{#schedule-gantt-or-calendar\}
+
+일정표는 일정을 시간 위에 배치하는 컴포넌트로, 하루의 시간대를 위에서 아래로 읽거나 한 달의 날짜를 표시합니다. 계획의 각 항목을 한 행씩 배치하고 공통 시간축에 기간을 표시하려면 [간트 차트](/components/gantt)를 사용합니다. 한 달에서 날짜나 날짜 범위를 고를 때는 [달력](/components/calendar)을, 사건을 발생한 순서대로 보여 줄 때는 [타임라인](/components/timeline)을 사용합니다.
 
 ## 접근성 \{#accessibility\}
 
@@ -233,13 +551,17 @@ team.value // { date: '2026-11-13', view: 'month' }
 - 각 일정의 제목과 시간을 텍스트로 작성하고, 시각은 `<time datetime>` 요소로 표시합니다. 그러면 시각적 배치 없이도 "디자인 검토, 10:00부터 11:30까지"처럼 읽을 수 있습니다. 시간축은 같은 시간 정보를 시각적으로 반복하므로 `aria-hidden="true"`로 보조 기술에서 숨깁니다.
 - 현재 일정과 오늘 날짜는 `aria-current` 속성으로 표시하며, 스크린 리더가 이를 알려 줍니다. 현재 시각을 나타내는 선은 스타일시트가 그리므로, 현재 시각을 알아야 하는 곳에는 텍스트로도 표기합니다.
 - 강제 색상 모드에서는 각 일정에 윤곽선이 표시되고 현재 일정은 강조색으로 채워집니다. 가는 눈금선과 현재 시각을 나타내는 선에는 시스템 색상이 적용됩니다.
-- 월간 보기는 날짜 그리드가 아닙니다. 날짜는 그날을 여는 숫자이고 일정은 링크나 버튼이며, 각각 제목과 시각으로 이름이 지정됩니다. 더 보기 버튼은 몇 개의 일정을 어느 날짜에 나열하는지 알려 줍니다. 카테고리 색상만으로 일정을 구분하지 않습니다.
+- 동작이 작성하는 월간 보기는 그리드입니다. 날짜 숫자 하나만 탭 순서에 포함되고, 선택된 날짜에는 `aria-selected="true"`가 지정되며, 각 날짜의 이름은 전체 날짜와 일정 수입니다. 일정은 날짜 셀 옆에 있는 링크나 버튼으로, 날짜 셀이 소유하며, 각각 제목과 시각으로 이름이 지정됩니다. 더 보기 버튼은 몇 개의 일정을 어느 날짜에 나열하는지 알려 줍니다. 카테고리 색상만으로 일정을 구분하지 않으며, 모든 일정이 제목을 알립니다.
+- 슬롯은 "New event"와 날짜로 이름이 지정된 `role="slider"`이며, 값은 "2:00 PM – 3:00 PM"처럼 슬롯이 나타내는 구간으로 읽힙니다. 포커스를 받고 있거나 포인터가 가리킬 때만 그려지며, 공간을 차지하지 않습니다.
+- 포인터로 하는 모든 일을 키로도 할 수 있습니다. 슬롯에서 Enter 키를 누르면 새 일정을 요청하고, Alt와 방향키로 일정이나 일정의 끝을 옮깁니다. 상태 영역은 일정이 다시 포커스를 받은 뒤에 일정의 새 위치를 알립니다.
+- 터치 화면에서는 좁은 월간 보기나 주간 보기의 날짜 숫자가 높이 44px의 조작 영역을 유지하며, 일정 목록의 각 행, 좁은 월간 보기에서 선택한 날짜의 각 행, 하루의 더 보기 목록의 각 행도 마찬가지입니다. 일정 아래쪽 가장자리의 손잡이는 마우스용입니다. 손가락으로는 일정을 열고 폼에서 시각을 바꾸세요.
 - 보기의 조작 버튼은 화면이 바뀌어도 포커스를 유지합니다. 날짜 숫자로 하루를 열면 월간 보기와 함께 해당 버튼이 사라지고, 포커스는 열린 날짜의 이름으로 이동합니다.
-- 사용자가 다른 시간대에 있을 수 있다면, “시간은 타이베이 기준(GMT+8)”처럼 시간이 어느 시간대 기준인지 제목 근처에 밝히세요. 시간축과 일정은 시계의 시각만 보여 줍니다.
+- `schedule-view-title`에 `aria-live="polite"`를 지정하세요. 사용자가 이동하면 동작이 그 안에 기간 이름을 작성하므로 새 기간이 안내됩니다.
+- 사용자가 다른 시간대에 있을 수 있다면 시간이 어느 시간대 기준인지 밝히세요. `timeZone`이 이를 시간축 위에 작성합니다. 시간축과 일정은 시계의 시각만 보여 줍니다.
 
 ## React, Svelte 및 Vue \{#frameworks\}
 
-`schedule` 컴포넌트는 `scheduleLayout()`으로 기간을 작성하므로 서버가 보내는 첫 HTML에 그 내용이 포함됩니다. 또한 헤더와 날짜 숫자에 반응하는 동작을 연결합니다. 값은 `{ date, view }`이며, `href`가 없는 일정을 누르면 `onEventClick`(Vue에서는 `eventClick`)으로 전달됩니다. 서버에서 렌더링할 때는 `today`와 `locale`을 지정합니다. `npx master-ui add schedule`로 프로젝트에 복사합니다. 컴포넌트의 구성과 사용법은 [React, Svelte 및 Vue](/guide/frameworks)에서 확인할 수 있습니다.
+`schedule` 컴포넌트는 `scheduleLayout()`으로 기간을 작성하므로 서버가 보내는 첫 HTML에 그 내용이 포함됩니다. 또한 헤더와 날짜 숫자에 반응하는 동작을 연결합니다. 값은 `{ date, view }`이며, `href`가 없는 일정을 누르면 `onEventClick`(Vue에서는 `eventClick`)으로 전달됩니다. `editable`을 지정하면 `onCreate`가 요청된 빈 시간 구간을, `onEventMove`와 `onEventResize`가 일정 시각의 변경을 받습니다(Vue에서는 `create`, `eventMove`, `eventResize`). 일정은 컴포넌트의 `events`이므로, 새 시각으로 바꾼 일정을 다시 전달하면 변경을 받아들이고, 전달하지 않으면 변경하지 않은 채로 둡니다. `work`, `timeZone`, `shortest`, `step`은 동작의 옵션이며, `scroll`을 지정하면 고정된 제목 아래에서 본문이 스크롤됩니다. 서버에서 렌더링할 때는 `today`와 `locale`을 지정합니다. `npx master-ui add schedule`로 프로젝트에 복사합니다. 컴포넌트의 구성과 사용법은 [React, Svelte 및 Vue](/guide/frameworks)에서 확인할 수 있습니다.
 
 <FrameworkSource name="schedule" />
 
@@ -250,6 +572,14 @@ team.value // { date: '2026-11-13', view: 'month' }
 ## 사용자 지정 속성 \{#custom-properties\}
 
 <ContractTable name="schedule" show="properties" />
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['gantt', 'calendar', 'timeline']} />
+
+<ComponentLinks kind="blocks" slugs={['schedule-view']} />
+
+<ComponentLinks kind="pages" slugs={['calendar']} />
 
 ## 소스 \{#source\}
 

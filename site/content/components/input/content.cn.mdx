@@ -5,6 +5,7 @@ description: "嵌入表面的输入框，支持标签、提示、错误信息和
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -57,6 +58,64 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
   </div>
   <button type="submit" class="btn btn-primary self-start">Continue</button>
 </form>`} />
+
+## 一组字段共用一条消息 \{#group-message\}
+
+有些错误不属于任何单个字段：结束早于开始的时间段、两次输入不一致的密码、超出套餐上限的范围。`field-error` 与所属字段同宽，因此放在同一行两个窄字段之一的下方时，这样一句话会折成细长的一列，而旁边那个字段与这条消息同样相关。
+
+这时改为给整组字段一条消息。把字段放进为整组命名的 [`fieldset`](#fieldset)，再在字段集外面包一个 `field`。写在字段集之后的 `field-error` 就属于整组：它与整组同宽，组内任何一个控件无效时都会显示，并替换旁边的 `field-hint`。组内各字段保留各自的标签和提示。
+
+<ComponentPreview name="group-message" height={208} title="一组字段共用一条消息" background="plain" bodyClass="p-lg" html={`<form class="max-w(420) mx-auto" novalidate>
+  <div class="field">
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">Report period</legend>
+      <div class="grid grid-cols(2) gap-sm">
+        <div class="field">
+          <label for="period-from">From</label>
+          <input class="input" type="date" id="period-from" name="from" value="2025-06-01" required aria-invalid="true" aria-describedby="period-hint period-error">
+        </div>
+        <div class="field">
+          <label for="period-to">To</label>
+          <input class="input" type="date" id="period-to" name="to" value="2026-11-30" required aria-invalid="true" aria-describedby="period-hint period-error">
+        </div>
+      </div>
+    </fieldset>
+    <p class="field-hint" id="period-hint">A report covers up to 12 months.</p>
+    <p class="field-error" id="period-error">A report covers 12 months at most. Bring the two dates within a year of each other.</p>
+  </div>
+</form>
+<script>
+(function () {
+  var from = document.getElementById('period-from')
+  var to = document.getElementById('period-to')
+  var error = document.getElementById('period-error')
+  function check() {
+    var start = from.valueAsDate
+    var end = to.valueAsDate
+    var words = ''
+    if (!start || !end) words = 'Enter both dates.'
+    else if (end < start) words = 'The period ends before it starts. Move one of the two dates.'
+    else {
+      var limit = new Date(start)
+      limit.setUTCFullYear(limit.getUTCFullYear() + 1)
+      if (end > limit) words = 'A report covers 12 months at most. Bring the two dates within a year of each other.'
+    }
+    // One sentence for the pair, and both dates marked: either one can mend the period.
+    error.textContent = words
+    from.setAttribute('aria-invalid', String(words !== ''))
+    to.setAttribute('aria-invalid', String(words !== ''))
+  }
+  from.addEventListener('input', check)
+  to.addEventListener('input', check)
+})()
+</script>`} caption="把两个日期调整到相隔一年以内：错误消息随即消失，提示重新出现。" />
+
+- **用 `aria-invalid="true"` 标记每个需要修改的控件。** 这里两个日期都要标记，因为改动其中任何一个都能修正时间段；只有一个出错时，只标记那一个。
+- **在每个控件的 `aria-describedby` 中引用这条消息**，这样读者无论停在哪个日期上，都会听到它。字段集的 legend 为整组命名，每个字段保留自己的标签。
+- **整组只用一条消息。** 组内任何内容无效时都显示这一行，因此留空的日期也在同一位置说明（“Enter both dates.”），而不是在该字段下方另起一条消息。
+- **整组有效时让这一行保持为空。** 被 `aria-describedby` 引用的消息即使没有显示也会被读出；脚本在设置状态的同时写入句子，并把两者一起移除。
+
+这里没有专门的类：字段容纳标签、控件及其说明，而共同回答一个问题的一组控件，就是那个控件。一组[单选按钮](/components/radio#required)也以同样的方式承载它的消息。
 
 ## 尺寸 \{#sizes\}
 
@@ -167,6 +226,198 @@ document.getElementById('search-clear').addEventListener('click', () => {
 })
 </script>`} caption="清空字段：按钮让出位置，由占位文字占用这段空间，输入时按钮重新出现。" />
 
+## 密码 \{#password\}
+
+密码字段是一个[输入框组](#input-group)，末端有一个用于显示已输入内容的按钮。字段会隐藏字符，因此输错往往要到表单被拒绝时才会发现；按一下，读者就能检查，再按一下则重新隐藏。
+
+`input-group-reveal` 就是这个按钮：一个低调的方形[按钮](/components/button)，带有 `aria-pressed`，用 `aria-controls` 指向字段，内含 `input-group-reveal-off` 和 `input-group-reveal-on` 两个图标，样式表按状态显示其中一个。它的名称在两种状态下都是同一句“Show password”：是否开启由属性表达；如果名称变成“Hide password”，它会与“已按下”一起读出，两者的意思恰好相反。
+
+<ComponentPreview name="password" height={152} title="密码" background="plain" bodyClass="p-lg" behaviors html={`<div class="field max-w(360) mx-auto">
+  <label for="password-current">Password</label>
+  <div class="input-group">
+    <input class="input-group-field" id="password-current" type="password" name="password" autocomplete="current-password" spellcheck="false" autocapitalize="none" value="quiet harbor 1987" required>
+    <button type="button" class="btn btn-quiet btn-square input-group-reveal" aria-label="Show password" aria-pressed="false" aria-controls="password-current">
+      <svg class="icon input-group-reveal-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.6667 8C3.3333 5 5.3333 3.6667 8 3.6667C10.6667 3.6667 12.6667 5 14.3333 8C12.6667 11 10.6667 12.3333 8 12.3333C5.3333 12.3333 3.3333 11 1.6667 8Z"/><circle cx="8" cy="8" r="2"/></svg>
+      <svg class="icon input-group-reveal-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.7343 10.9665Q13.8402 9.9172 14.7704 8.2428A0.5001 0.5001 0 0 0 14.7704 7.7572Q13.4687 5.4141 11.8228 4.2949Q10.1637 3.1667 8 3.1667Q6.5981 3.1667 5.408 3.6403L6.1925 4.4248Q7.0353 4.1667 8 4.1667Q9.8559 4.1667 11.2605 5.1218Q12.6262 6.0505 13.7583 8Q12.9519 9.3886 12.0271 10.2593L12.7343 10.9665ZM9.8075 11.5752L10.592 12.3597Q9.4019 12.8333 8 12.8333Q5.8363 12.8333 4.1772 11.7051Q2.5313 10.5859 1.2296 8.2428A0.5001 0.5001 0 0 1 1.2296 7.7572Q2.1598 6.0828 3.2657 5.0335L3.9729 5.7407Q3.0481 6.6114 2.2417 8Q3.3738 9.9495 4.7395 10.8782Q6.1441 11.8333 8 11.8333Q8.9647 11.8333 9.8075 11.5752ZM10.415 8.6473A2.5004 2.5004 0 0 0 7.3527 5.585L8.2973 6.5295A1.5012 1.5012 0 0 1 9.4705 7.7027L10.415 8.6473ZM7.7027 9.4705L8.6473 10.415A2.5004 2.5004 0 0 1 5.585 7.3527L6.5295 8.2973A1.5012 1.5012 0 0 0 7.7027 9.4705Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.3333 2.3333L13.6667 13.6667"/></svg>
+    </button>
+  </div>
+  <p class="field-caps" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.1414 2.6414L13.4025 7.9025A0.35 0.35 0 0 1 13.155 8.5L10.85 8.5A0.35 0.35 0 0 0 10.5 8.85L10.5 13A0.5 0.5 0 0 1 10 13.5L6 13.5A0.5 0.5 0 0 1 5.5 13L5.5 8.85A0.35 0.35 0 0 0 5.15 8.5L2.845 8.5A0.35 0.35 0 0 1 2.5975 7.9025L7.8586 2.6414A0.2 0.2 0 0 1 8.1414 2.6414Z"/></svg> Caps Lock is on.</p>
+</div>`} caption="按下眼睛图标，然后在开启 Caps Lock 的状态下输入。" />
+
+`password` [行为脚本](/guide/behaviors)在 `password` 和 `text` 之间切换字段的 `type`，除此之外不改动任何东西：
+
+- **光标、选区和焦点保持不变。** 用指针按下按钮不会从字段夺走焦点，读者可以继续输入；用键盘时，按 <kbd class="kbd">Tab</kbd> 到达按钮，焦点留在按钮上。
+- **显示出来的密码会重新隐藏**：表单提交或重置时，以及离开页面时都会如此，因此浏览器既不会把它当作文本字段的内容保存，也不会在读者按返回按钮时把它重新显示在屏幕上。
+- **不剥夺浏览器的任何功能。** 粘贴照常可用，`autocomplete="current-password"` 或 `new-password` 也保留在标记中，因此密码管理器会填充字段，并提示保存密码。`spellcheck="false"` 和 `autocapitalize="none"` 避免显示出来的密码被拼写检查或自动改为大写；字段没有这两个属性时，行为脚本会补上。
+- **提示 Caps Lock 已开启。** 标记中带 `hidden` 的 `field-caps` 行，会在字段中按下的按键报告大写锁定时显示，也只有这时才成为字段描述的一部分。它的排版与提示相同，出现错误时仍保留在旁边。
+
+没有脚本时，这个按钮不起作用，因此不会绘制：字段就是浏览器默认绘制的密码字段，有些浏览器也提供自己的显示方式。
+
+### 设置新密码 \{#new-password\}
+
+在设置密码的地方，要在服务器拒绝之前，先说明它会拒绝什么。规则写成字段下方的[项目列表](/components/bullets#markers)：未满足的规则是 `bullets-off`，显示短横线和较淡的文字；已满足的规则显示对勾。每一项开头都有只有屏幕阅读器能听到的“Met”或“Not met”，列表也在字段的 `aria-describedby` 中，因此字段获得焦点时会读出这些规则。列表用工具类设置为提示的字号和墨色；它不是 `field-hint`，因为 `field-error` 恰好会在需要这些规则时把提示替换掉。一个不可见的 `role="status"` 行会在停止输入一秒后说明满足的规则数和强度，而不是每按一个键都播报。
+
+强度用[计量条](/components/meter#segmented)表示，旁边配上文字，因为对许多读者来说，单靠颜色什么也说明不了：条形的色调遵循计量条自身的 `low` 和 `high`，文字就是它的 `aria-valuetext`。
+
+<ComponentPreview name="new-password" height={248} title="新密码" background="plain" bodyClass="p-lg" behaviors html={`<form class="max-w(360) mx-auto" id="password-new-form">
+  <div class="field">
+    <label for="password-new">New password</label>
+    <div class="input-group">
+      <input class="input-group-field" id="password-new" type="password" name="password" autocomplete="new-password" spellcheck="false" autocapitalize="none" minlength="12" required aria-describedby="password-new-rules">
+      <button type="button" class="btn btn-quiet btn-square input-group-reveal" aria-label="Show password" aria-pressed="false" aria-controls="password-new">
+      <svg class="icon input-group-reveal-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.6667 8C3.3333 5 5.3333 3.6667 8 3.6667C10.6667 3.6667 12.6667 5 14.3333 8C12.6667 11 10.6667 12.3333 8 12.3333C5.3333 12.3333 3.3333 11 1.6667 8Z"/><circle cx="8" cy="8" r="2"/></svg>
+      <svg class="icon input-group-reveal-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.7343 10.9665Q13.8402 9.9172 14.7704 8.2428A0.5001 0.5001 0 0 0 14.7704 7.7572Q13.4687 5.4141 11.8228 4.2949Q10.1637 3.1667 8 3.1667Q6.5981 3.1667 5.408 3.6403L6.1925 4.4248Q7.0353 4.1667 8 4.1667Q9.8559 4.1667 11.2605 5.1218Q12.6262 6.0505 13.7583 8Q12.9519 9.3886 12.0271 10.2593L12.7343 10.9665ZM9.8075 11.5752L10.592 12.3597Q9.4019 12.8333 8 12.8333Q5.8363 12.8333 4.1772 11.7051Q2.5313 10.5859 1.2296 8.2428A0.5001 0.5001 0 0 1 1.2296 7.7572Q2.1598 6.0828 3.2657 5.0335L3.9729 5.7407Q3.0481 6.6114 2.2417 8Q3.3738 9.9495 4.7395 10.8782Q6.1441 11.8333 8 11.8333Q8.9647 11.8333 9.8075 11.5752ZM10.415 8.6473A2.5004 2.5004 0 0 0 7.3527 5.585L8.2973 6.5295A1.5012 1.5012 0 0 1 9.4705 7.7027L10.415 8.6473ZM7.7027 9.4705L8.6473 10.415A2.5004 2.5004 0 0 1 5.585 7.3527L6.5295 8.2973A1.5012 1.5012 0 0 0 7.7027 9.4705Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.3333 2.3333L13.6667 13.6667"/></svg>
+    </button>
+    </div>
+    <p class="field-caps" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.1414 2.6414L13.4025 7.9025A0.35 0.35 0 0 1 13.155 8.5L10.85 8.5A0.35 0.35 0 0 0 10.5 8.85L10.5 13A0.5 0.5 0 0 1 10 13.5L6 13.5A0.5 0.5 0 0 1 5.5 13L5.5 8.85A0.35 0.35 0 0 0 5.15 8.5L2.845 8.5A0.35 0.35 0 0 1 2.5975 7.9025L7.8586 2.6414A0.2 0.2 0 0 1 8.1414 2.6414Z"/></svg> Caps Lock is on.</p>
+    <div class="flex flex-col gap(6) text-xs font-regular">
+      <div class="flex items-baseline justify-between gap-sm">
+        <span class="fg-text-muted" id="password-new-strength">Strength</span>
+        <span class="fg-text-strong" id="password-new-word"></span>
+      </div>
+      <meter class="meter meter-segmented" id="password-new-meter" min="0" max="4" low="2" high="3" optimum="4" value="0" aria-labelledby="password-new-strength" aria-valuetext="Nothing typed">0 of 4</meter>
+    </div>
+    <div class="text-xs font-regular fg-text-muted" id="password-new-rules">
+      <ul class="bullets bullets-check" style="--bullets-gap: .25rem; --bullets-off-ink: currentColor; --bullets-mark-fill: var(--color-success)">
+        <li class="bullets-item bullets-off" id="password-new-length"><span class="sr-only">Not met: </span>At least 12 characters</li>
+        <li class="bullets-item bullets-off" id="password-new-own"><span class="sr-only">Not met: </span>Without your name or your email address</li>
+      </ul>
+    </div>
+    <p class="sr-only" role="status" id="password-new-status"></p>
+  </div>
+</form>
+<script>
+(function () {
+  var field = document.getElementById('password-new')
+  var meter = document.getElementById('password-new-meter')
+  var word = document.getElementById('password-new-word')
+  var status = document.getElementById('password-new-status')
+  var words = ['', 'Weak', 'Fair', 'Good', 'Strong']
+  var rules = [
+    { item: document.getElementById('password-new-length'), met: function (value) { return Array.from(value).length >= 12 } },
+    { item: document.getElementById('password-new-own'), met: function (value) { return value !== '' && !/yiching|atlaslabs/i.test(value) } }
+  ]
+  var timer = 0
+
+  // Length alone: a password a rule refuses is weak, and 12, 16 and 20 characters are a step each.
+  function strength(value, allowed) {
+    var length = Array.from(value).length
+    if (!length) return 0
+    if (!allowed) return 1
+    return 2 + (length >= 16 ? 1 : 0) + (length >= 20 ? 1 : 0)
+  }
+
+  function read() {
+    var value = field.value
+    var met = rules.filter(function (rule) {
+      var ok = rule.met(value)
+      rule.item.classList.toggle('bullets-off', !ok)
+      rule.item.firstElementChild.textContent = ok ? 'Met: ' : 'Not met: '
+      return ok
+    }).length
+    var level = strength(value, met === rules.length)
+    meter.value = level
+    meter.setAttribute('aria-valuetext', words[level] || 'Nothing typed')
+    word.textContent = words[level]
+    field.setCustomValidity(met === rules.length || !value ? '' : 'Meet both rules under the field.')
+    clearTimeout(timer)
+    timer = setTimeout(function () {
+      status.textContent = value ? met + ' of ' + rules.length + ' rules met. Strength: ' + words[level].toLowerCase() + '.' : ''
+    }, 1000)
+  }
+
+  field.addEventListener('input', read)
+  document.getElementById('password-new-form').addEventListener('submit', function (event) { event.preventDefault() })
+  read()
+})()
+</script>`} caption="先输入一个短密码，再输入一个长密码，然后输入一个包含 yiching 的密码。" />
+
+这里的评分只有寥寥几行，也不讳言这一点：只看长度，12 个字符为“Fair”，16 个为“Good”，20 个为“Strong”，任何被规则拒绝的密码都是“Weak”。它不要求大写字母或符号，因为让密码难以猜中的是长度。这足以演示各个部件如何协作，但不足以评判密码。实际产品应显示服务器执行的规则，规则只写一次，同时提供给服务器和页面；强度则取自服务器自身的策略或 zxcvbn 这类经过验证的估算工具。只有服务器才能检查的规则，例如密码是否出现在泄露的数据中，会作为字段的[错误](#hint-and-error)返回。
+
+不要让读者输入两次密码。第二个字段原本是为了在谁都看不见内容的字段里发现输错；有了显示按钮，读者就能看到内容，密码管理器也会在两个字段中填入相同的值，而多一个需要重新输入的字段，就多一个让人放弃的地方。
+
+## 电话号码 \{#phone-number\}
+
+面向多个国家的电话号码，是同一行中的两个答案：从列表中选择的国际区号，以及手动输入的国内号码。[输入框组](#input-group)可以同时容纳两者。把[下拉选择框](/components/select)放在组的开头，输入框组会把它与字段连成一体：下拉选择框不再绘制自己的凹槽，而是延伸到凹槽边缘、采用凹槽的圆角，并由一条细线与号码隔开。它们仍是两个控件。号码字段的焦点与其他字段一样显示在整个组上；下拉选择框在自己那部分凹槽内有单独的焦点环；任一控件出错，都显示在组的边缘上。
+
+<ComponentPreview name="phone" height={408} title="电话号码" background="plain" bodyClass="content-start p-lg" html={`<form class="flex flex-col gap-md max-w(360) mx-auto" id="phone-form">
+  <div class="field">
+    <label for="phone-national" id="phone-label">Phone number</label>
+    <div class="input-group" role="group" aria-labelledby="phone-label" dir="ltr">
+      <select class="select" id="phone-country" name="phone-country" autocomplete="tel-country-code" aria-label="Country calling code">
+        <button type="button"><selectedcontent></selectedcontent></button>
+        <option class="select-option" value="+49" data-example="01512 3456789" data-trunk="0" data-min="7" data-max="11"><span class="select-detail">Germany</span> +49</option>
+        <option class="select-option" value="+81" data-example="090 1234 5678" data-trunk="0" data-min="9" data-max="10"><span class="select-detail">Japan</span> +81</option>
+        <option class="select-option" value="+65" data-example="8123 4567" data-min="8" data-max="8"><span class="select-detail">Singapore</span> +65</option>
+        <option class="select-option" value="+886" data-example="0912 345 678" data-trunk="0" data-min="8" data-max="9" selected><span class="select-detail">Taiwan</span> +886</option>
+        <option class="select-option" value="+44" data-example="07400 123456" data-trunk="0" data-min="9" data-max="10"><span class="select-detail">United Kingdom</span> +44</option>
+        <option class="select-option" value="+1" data-example="(415) 555 0132" data-min="10" data-max="10"><span class="select-detail">United States</span> +1</option>
+      </select>
+      <input class="input-group-field" id="phone-national" name="phone-national" type="tel" inputmode="tel" autocomplete="tel-national" required aria-describedby="phone-hint phone-error">
+      <input type="hidden" name="phone" id="phone-whole">
+    </div>
+    <span class="field-hint" id="phone-hint">For example 0912 345 678.</span>
+    <span class="field-error" id="phone-error">Enter a phone number.</span>
+  </div>
+  <button class="btn btn-primary self-start">Send a code</button>
+  <output class="text-xs fg-text-muted" id="phone-sent" for="phone-country phone-national"></output>
+</form>
+<script>
+(function () {
+  var form = document.getElementById('phone-form')
+  var country = document.getElementById('phone-country')
+  var field = document.getElementById('phone-national')
+  var whole = document.getElementById('phone-whole')
+  var hint = document.getElementById('phone-hint')
+  var error = document.getElementById('phone-error')
+  var sent = document.getElementById('phone-sent')
+
+  function check() {
+    var option = country.options[country.selectedIndex]
+    var name = option.textContent.replace(option.value, '').trim()
+    var example = option.getAttribute('data-example')
+    var typed = field.value.trim()
+    // Spaces, dashes, dots and brackets are how people write a number. They are dropped, not refused.
+    var digits = typed.replace(/[ ().-]/g, '')
+    var message = ''
+    // A number pasted whole, with this country's code, loses the code; with another's it is not guessed at.
+    if (digits.indexOf(option.value) === 0) digits = digits.slice(option.value.length)
+    if (!typed) message = 'Enter a phone number.'
+    else if (digits.charAt(0) === '+') message = 'That number has another calling code. Choose its country, or leave the code out.'
+    else if (/[^0-9]/.test(digits)) message = 'Use digits only. Spaces and dashes are fine.'
+    else {
+      // The zero a country dials before a national number is not part of the number abroad.
+      if (option.getAttribute('data-trunk') === '0') digits = digits.replace(/^0/, '')
+      if (digits.length < Number(option.getAttribute('data-min'))) message = 'That is too short for ' + name + '. A number there looks like ' + example + '.'
+      else if (digits.length > Number(option.getAttribute('data-max'))) message = 'That is too long for ' + name + '. A number there looks like ' + example + '.'
+    }
+    hint.textContent = 'For example ' + example + '.'
+    error.textContent = message
+    field.setCustomValidity(message)
+    whole.value = message ? '' : option.value + digits
+    sent.textContent = ''
+  }
+
+  field.addEventListener('input', check)
+  country.addEventListener('change', check)
+  form.addEventListener('submit', function (event) {
+    event.preventDefault()
+    sent.textContent = 'The server receives ' + whole.value + '.'
+  })
+  check()
+})()
+</script>`} caption="选择一个国家，按当地的书写习惯输入号码，然后发送。" />
+
+- **下拉选择框收起时显示简短形式。** 选项写作“Taiwan +886”：名称在前，这样键入字母就能找到国家；也不放国旗，因为国旗并不等于国家，Windows 也不绘制国旗。名称写在下拉选择框自己的 [`select-detail`](/components/select#short-form) 中，可自定义的选择框的 `<selectedcontent>` 会省略它，因此收起的下拉选择框只显示 `+886`，宽度也与之相当；在列表中，名称使用选项的墨色，区号使用弱化墨色。浏览器保留平台原生列表时，收起的下拉选择框显示完整的选项，宽度与最长的选项相同，最多为组宽的一半。
+- **每个控件都有自己的名称**，整组则由标签命名：组上是 `role="group"` 加 `aria-labelledby`，下拉选择框上是“Country calling code”，号码字段则由标签的 `for` 命名。`autocomplete="tel-country-code"` 和 `tel-national` 让浏览器分别填充每个部分。
+- **号码字段使用 `type="tel"` 和 `inputmode="tel"`**，这会调出手机的拨号键盘，且不拒绝任何输入。验证由页面负责：它接受空格、短横线、括号，以及拨打国内号码时前加的 0；出错时，在 `field-error` 中说明问题所在。提示中的示例随国家变化，代替一输入第一个数字就会消失的占位文字。
+- **服务器收到一个值。** 脚本把完整号码 `+886912345678` 写入一个隐藏字段。没有脚本时，两个部分以各自的名称提交。
+- **输入框组设置 `dir="ltr"`。** 在任何文字中，电话号码都从左向右书写，区号在前。否则在从右向左的页面中，区号会排在号码之后，`+886` 也会被绘制成 `886+`。
+
+这里不做边输入边格式化：在光标移动时给数字分组，需要 libphonenumber 这类了解各国编号方案的库来完成，超出位数检查的验证也是如此。把下拉选择框的值作为国家传给它，在同一个字段中显示它返回的结果，并把它的 E.164 结果写入同一个隐藏字段。
+
+只面向一个市场时，不需要下拉选择框：一个 `<input type="tel" autocomplete="tel">`，再在提示中说明格式，读起来更简单，浏览器也能一步填好。
+
 ## 文件 \{#file\}
 
 在 `<input type="file">` 上，浏览器自带的按钮呈现为小型凸起控件，嵌在凹槽中，如同分段控件轨道中的一个选项。
@@ -180,7 +431,7 @@ document.getElementById('search-clear').addEventListener('click', () => {
 
 `.input` 为浏览器原生的日期、时间、数字和颜色字段绘制相同的凹槽。字段继续使用用户熟悉的设备原生选择器。颜色字段呈正方形，色样向内缩进 4px，圆角与外框同心。
 
-浏览器在这些字段中显示的小标记按图标的线宽和墨色重新绘制。日历或时钟图标用于打开选择器，数字字段用一对折角符号逐步调整数值，上方的增大数值，下方的减小数值。Chromium 和 Safari 开放这些部件供样式定制，Firefox 保留原生样式。如果用户需要频繁逐步调整数值，请使用[数字步进器](/components/stepper)。
+浏览器在这些字段中显示的小标记按图标的线宽和墨色重新绘制。日历或时钟图标用于打开选择器，数字字段用一对折角箭头逐步调整数值，上方的增大数值，下方的减小数值。Chromium 和 Safari 开放这些部件供样式定制，Firefox 保留原生样式。如果用户需要频繁逐步调整数值，请使用[数字步进器](/components/stepper)。
 
 <ComponentPreview name="native" height={208} narrowHeight={232} title="日期、时间、数字和颜色" background="plain" bodyClass="grid grid-cols(2) gap-md p-lg" html={`<label class="field">
   Starts
@@ -201,7 +452,7 @@ document.getElementById('search-clear').addEventListener('click', () => {
 
 ## 字段集 \{#fieldset\}
 
-在 `<fieldset>` 上使用 `fieldset`，可将相关控件归到同一个组标题下，并去掉浏览器默认的凹纹边框。`fieldset-legend` 让 `<legend>` 采用字段标签的样式。用它包住一组[复选框](/components/checkbox)、[单选按钮](/components/radio)或[选项卡片](/components/choice)，为这组控件命名。
+在 `<fieldset>` 上使用 `fieldset`，可将相关控件归到同一个组标题下，并去掉浏览器默认的凹纹边框。`fieldset-legend` 让 `<legend>` 采用字段标签的样式。用它包住一组[复选框](/components/checkbox)、[单选按钮](/components/radio)或[选项卡片](/components/choice)，为这组控件命名；也用它包住共同回答一个问题的几个字段，它们共用[一条整组消息](#group-message)。
 
 <ComponentPreview name="fieldset" height={168} title="字段集" background="plain" bodyClass="p-lg" html={`<fieldset class="fieldset">
   <legend class="fieldset-legend">Notify me about</legend>
@@ -243,7 +494,7 @@ document.getElementById('spend-limit-on').addEventListener('change', function (e
   <input class="input" id="workspace-created" type="date" value="2026-03-14" readonly>
 </div>`} />
 
-在[输入框组](#input-group)中，只读字段保持平放的轮廓：输入框组包含作用于该值的控件，如上文分享链接中的“复制”按钮，轮廓让它们成为一个整体控件。如果值当前不适用、也不应提交，请改用 `disabled`。
+在[输入框组](#input-group)中，只读字段保持平放的轮廓：输入框组包含作用于该值的控件，如上文分享链接中的“Copy”按钮，轮廓让它们成为一个整体控件。如果值当前不适用、也不应提交，请改用 `disabled`。
 
 ### 可滚动的值 \{#read-only-scroll\}
 
@@ -269,9 +520,24 @@ Done in 48 seconds</textarea>
   <span class="field-hint" id="custom-domain-reason">Custom domains come with the Team plan.</span>
 </div>`} />
 
+## 键盘操作 \{#keyboard\}
+
+字段保留浏览器赋予的按键操作。下表列出本页为字段添加的唯一一个控件，也就是[显示密码](#password)按钮的按键。
+
+<ContractTable name="input" show="keyboard" />
+
+## 无障碍 \{#accessibility\}
+
+- **每个字段都有名称**：包住字段或通过 `for` 指向字段的 `field` 标签；组内没有空间放标签时，使用 `aria-label`。`npx master-ui check` 会报告没有名称的 `input` 或 `input-group-field`。占位文字不是名称：输入第一个字母后它就消失了。
+- **说明用于描述，而不是命名。** 提示和错误信息通过 `aria-describedby` 关联到字段，因此会在字段名称之后读出。所以带说明的 `field` 是包住 `<label for>` 的 `div`：如果标签包含提示，提示就会被当作名称的一部分读出。
+- **错误信息隐藏时也会被读出。** 被 `aria-describedby` 引用的 `field-error`，即使尚未显示，也会随字段一起读出。请把它写成指引，让它在出错前后都成立；或者只在设置状态时才写入，就像[一组字段共用一条消息](#group-message)那样。危险色轮廓完全不会被读出：表明值被拒绝的是错误文字和 `aria-invalid="true"`。
+- **<kbd>Tab</kbd> 会跳过禁用的字段。** 它的标签随之退为次要，`field-hint` 则保留原有墨色，因此不可用的原因仍清晰可读，见[禁用](#disabled)。值已固定、但仍应能被访问和复制时，请使用[只读](#read-only)。
+- **触控。** 在触摸屏上，字段保持原有高度，见[尺寸](#sizes)。`field-help` 的点击区域扩展到 44px，但朝向下方控件的一侧只延伸到间隙的一半，因此轻触字段顶部时，聚焦的是字段。
+- **强制颜色模式。** 凹槽及其阴影都会消失，因此字段或输入框组显示为 `FieldText` 颜色的轮廓。焦点是系统高亮色的 2px 轮廓。无效状态是 2px 的虚线轮廓，因为没有任何系统颜色表示危险；获得焦点的无效字段保留虚线，并改用高亮色。禁用时，轮廓和标签使用系统的灰色。
+
 ## React、Svelte 和 Vue \{#frameworks\}
 
-`field` 组件通过 ID 将标签、控件、提示和错误信息关联起来。控件仍由页面提供自己的标记，本页其余示例也都直接使用标记。用 `npx master-ui add field` 将组件复制到项目中。组件的构建和用法见 [React、Svelte 和 Vue](/guide/frameworks)。
+`field` 组件通过 ID 将标签、控件、提示和错误信息关联起来。控件仍由页面提供自己的标记。`password` 组件渲染一个[密码字段](#password)：由 ID 关联的输入框组、字段和显示密码的按钮，并在组件挂载期间绑定行为脚本；为它传入 `revealLabel`，其余所有属性都会传给字段。本页其余示例都直接使用标记。用 `npx master-ui add field` 和 `npx master-ui add password` 将组件复制到项目中。组件的构建和用法见 [React、Svelte 和 Vue](/guide/frameworks)。
 
 <FrameworkSource name="input" />
 
@@ -282,6 +548,10 @@ Done in 48 seconds</textarea>
 ## 自定义属性 \{#custom-properties\}
 
 <ContractTable name="input" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['form', 'select', 'combobox', 'tags', 'stepper']} />
 
 ## 源码 \{#source\}
 

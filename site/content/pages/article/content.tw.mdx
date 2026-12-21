@@ -1,0 +1,232 @@
+---
+title: "文章"
+description: "以頁面呈現的貼文、指南或版本發布：一欄閱讀內容，旁邊是目錄，以及最後一段之後的內容。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+文章是一欄文字，加上網站放在它周圍的一切：上方的導覽列、旁邊的目錄、最後一段下方的註解，以及讀者讀完後會看到的內容。這一欄就是[長篇內容](/guide/long-form)所設定的那一欄：在 `text-md` 下寬 50ch，區塊之間相隔 `gap-md`，每個標題、段落、清單和圖文都使用相同的類別。本頁補上的，是承載這一欄的[頁面](/pages/page)。
+
+<PagePreview name="default" title="文章" example="article" caption="捲動頁面：目錄留在欄位旁邊，並標示正在閱讀的章節；導覽列下方的一條線顯示文章已經讀到哪裡。把指標移到標題上可以看到它的連結；複製檔案；點一則註解，再返回原處。" />
+
+## 建構方式 \{#how-it-is-built\}
+
+- **一個 `page`，文章是它的 `<main>`。** 導覽列留在頂端，頁尾作為文件的結尾，捲動的是視窗。除了比手機還寬的表格之外，頁面上沒有任何東西會自行捲動。
+- **一種寬度，只寫一次。** 指南把 `(max-width:50ch)` 放在文章上。這裡則改以文章的網格欄 `minmax(0, 50ch)` 作為寬度，並置中，讓之後可以有東西放在它旁邊。標頭、圖片和文字都在那一欄中，標題、第一段和表格都從同一條邊緣開始。空間小於 64rem 時，整個網格就只有這一欄。
+- **從 64rem 起，網格是三欄**，`1fr minmax(0, 50ch) 1fr`，閱讀寬度是中間那一欄。目錄出現時，這一欄不會移動：目錄占用的是第三欄，那裡原本是空白的邊距。
+- **標頭說明作者、日期和閱讀時間。** 分類是[前導標籤](/components/heading)中的連結，標題是頁面唯一的 `<h1>`，導言則是 `lead`。作者是[頭像](/components/avatar)旁的連結，日期是日在前的 `<time>`，閱讀時間則是一個單純的數字。
+- **圖片是最先下載的東西。** 它設有 `width` 和 `height`，因此下方的文字不會跳動；它也設有 `fetchpriority="high"`，因為它是第一個畫面中最大的元素。它絕不使用 `loading="lazy"`。它的[圖說](/components/figure)說明圖片補充了什麼。
+- **標題是指向自己的連結。** 每個 `<h2>` 和 `<h3>` 的文字都是一個 [`heading-anchor`](/components/heading#anchor)，也就是連往該標題 id 的連結，因此連結的名稱就是章節的名稱。文字後的 `#` 不會被讀出，只在指標移到上面、按下時和取得鍵盤焦點時顯示，也不會被列印。標題是[定位提示](/components/flash)的目標，因此會停在導覽列下方不被遮住，連結跳到它時，也會短暫顯示外框。
+- **註解是一個[引註](/components/citation)，加上編號清單中的一個項目。** 句子中的標記是名為「Note 1」的連結；註解的結尾是一個返回的連結，以它所來自的句子命名。兩端都是定位提示的目標，因此讀者無論往哪個方向跳，都看得到自己停在哪裡。
+- **檔案是一個[程式碼面板](/components/code)**，附有檔名和一個[複製](/components/copy)按鈕，按鈕會複製它所指名的 `<pre>`。分享列沿用[共用](/blocks/share)區塊的複製連結，值為文章的網址。
+- **表格放在[捲動區域](/components/scroll-area)中。** 在手機上，它在欄位內捲動，還有更多內容的那一側邊緣會淡出，頁面則維持原本的寬度。
+- **最後一段之後，在欄位中：** 註解、以[徽章](/components/badge)連結呈現的標籤、分享列、放在[面板](/components/surface)上的作者介紹，以及[前後頁導覽](/components/pager)。**欄位之後，以頁面的 1040px 寬度：** 以[卡片](/components/card)呈現的另外三篇文章、一個訂閱電子報的欄位，以及[頁尾](/blocks/footer)。閱讀在哪裡結束，寬度就在哪裡改變。
+
+## 目錄 \{#contents\}
+
+[目錄](/components/toc)是一個連往各標題的 `<nav>`，它在頁面中出現兩次：從 64rem 起放在欄位旁邊，在那以下則放在第一段上方，收合在一個 `<details>` 中。兩者一次只會顯示一個，因此螢幕閱讀器只會遇到一個名為「On this page」的導覽。
+
+放在欄位旁邊時，它是 `sticky`，距離頂端 88px：導覽列加上 32px 的留白。它從第一段的那一行開始，而不是從標題開始，因為它是內文的目錄。
+
+正在閱讀的章節上的標示由瀏覽器負責。元件設定 `scroll-target-group: auto` 並為 `:target-current` 設定樣式，沒有任何腳本監看捲動。
+
+| 瀏覽器 | 目錄的行為 |
+| --- | --- |
+| Chrome 和 Edge 140 以上 | 頁面捲動時，畫面中章節的連結會被標示，標示也會在連結之間平滑移動。 |
+| Firefox 和 Safari | 一份連結清單。點選其中一個會移到對應的標題，標題會短暫顯示外框。捲動時不會標示任何連結。 |
+
+第二列是基準，而它本身就是一份完整的目錄。範例就停在這裡。如果你的讀者在所有瀏覽器中都需要這個標示，元件也為 `aria-current` 設定了樣式，因此只要在標題上使用 `IntersectionObserver`，把 `aria-current="true"` 移到對應的連結，就是完整的替代方案；請只在 `CSS.supports('scroll-target-group', 'auto')` 為 false 時執行它。
+
+## 閱讀進度 \{#progress\}
+
+導覽列下方的那一條線，是導覽列本身的[閱讀進度](/components/navbar#progress)：一個空元素，由捲動時間軸繪製，而且只在瀏覽器支援捲動時間軸時繪製。長篇文章值得有它，因為手機的捲軸大多數時候都是隱藏的。兩個畫面長的頁面就不需要。
+
+只要能繪製，元件就會繪製這條線。本頁為它加上 `hidden@motion-reduce`，因此偏好減少動態效果的讀者完全不會看到它：隨捲動增長的線，就是與捲動連動的動態效果。
+
+## 變更紀錄項目 \{#changelog-entry\}
+
+版本發布是一篇短文章。它保留欄位和標頭，改變的是其中的內容：日期旁邊以墨色[徽章](/components/badge)標示版本，變更則依變更紀錄讀者熟悉的分組排列，Added、Changed 和 Fixed，每一組都是[條列清單](/components/bullets)上方的一個標題。沒有目錄，因為三個標題同時都在畫面中，前後頁導覽則連往前一個版本。
+
+<PagePreview name="changelog-entry" title="變更紀錄項目" bodyClass="p(0)" height={720} tabletHeight={720} phoneHeight={720} html={`<div class="page bg-surface-base fg-text-body text-sm">
+  <a class="skip" href="#release-main">Skip to the release</a>
+  <header class="navbar" style="--navbar-padding-x: max(1.5rem, calc(50% - 32.5rem))">
+    <a class="navbar-brand" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.3333A3.6667 3.6667 0 0 1 8 11.6667Z" fill="currentColor" stroke="none"/></svg>Atlas</a>
+    <nav class="navbar-nav" aria-label="Main">
+      <a class="navbar-link" href="#">Product</a>
+      <a class="navbar-link" href="#">Pricing</a>
+      <a class="navbar-link" href="#">Docs</a>
+      <a class="navbar-link" href="#">Blog</a>
+      <a class="navbar-link" href="#" aria-current="page">Changelog</a>
+    </nav>
+    <div class="navbar-end">
+      <a class="btn btn-sm" href="#">Sign in</a>
+      <button type="button" class="btn btn-quiet btn-square btn-sm navbar-toggle" popovertarget="release-menu" aria-label="Open the menu"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5L13 5.5"/><path d="M3 10.5L13 10.5"/></svg></button>
+      <div class="menu menu-end" id="release-menu" popover>
+        <a class="menu-item" href="#">Product</a>
+        <a class="menu-item" href="#">Pricing</a>
+        <a class="menu-item" href="#">Docs</a>
+        <a class="menu-item" href="#">Blog</a>
+        <a class="menu-item" href="#" aria-current="page">Changelog</a>
+      </div>
+    </div>
+  </header>
+  <main class="container-inline grow(1) w-full px-lg pt-2xl pb-3xl" id="release-main" tabindex="-1">
+    <article class="flex flex-col gap-md (max-width:50ch) mx-auto text-md">
+      <header class="flex flex-col gap-sm">
+        <p class="eyebrow"><a class="link link-quiet" href="#">Changelog</a></p>
+        <p class="flex flex-wrap items-center gap-xs m(0) text-sm fg-text-muted">
+          <span class="badge badge-ink">4.2</span>
+          <time datetime="2026-11-10">10 Nov 2026</time>
+        </p>
+        <h1 class="heading heading-2xl">Cold builds finish in under a minute</h1>
+        <p class="lead">Caches are restored before the install step, so a build with nothing on disk starts where the last one ended.</p>
+      </header>
+      <h2 class="heading flash mt-sm" id="release-added">Added</h2>
+      <ul class="bullets">
+        <li class="bullets-item">Dependency caches are restored before the install step, keyed by the lockfile.</li>
+        <li class="bullets-item">The command line prints the preview address as soon as it exists.</li>
+      </ul>
+      <h2 class="heading flash mt-sm" id="release-changed">Changed</h2>
+      <ul class="bullets">
+        <li class="bullets-item">Build logs arrive line by line instead of step by step.</li>
+        <li class="bullets-item">A canceled build no longer uses build minutes.</li>
+      </ul>
+      <h2 class="heading flash mt-sm" id="release-fixed">Fixed</h2>
+      <ul class="bullets">
+        <li class="bullets-item">A redirect with a query string kept only its first parameter.</li>
+      </ul>
+      <p class="m(0)">The longer story is on the blog: <a class="link" href="#">How cold builds got under a minute</a>.</p>
+      <nav class="pager mt-lg" aria-label="Releases">
+        <a class="pager-link" rel="prev" href="#"><span class="pager-label"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(180 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(180 8 8)"/></svg>Previous</span><span class="pager-title">4.1: comments on previews</span></a>
+      </nav>
+    </article>
+  </main>
+</div>`} />
+
+## 沒有圖片時 \{#no-picture\}
+
+大多數文章都沒有值得占用第一個畫面的圖片。省略 `<figure>`，其他一切都不變：標頭的最後一行是作者，內文在它下方隔一個間距開始，目錄也跟著往上移一列。
+
+<PagePreview name="no-picture" title="沒有圖片" bodyClass="p(0)" height={720} tabletHeight={720} phoneHeight={720} html={`<div class="page bg-surface-base fg-text-body text-sm">
+  <a class="skip" href="#plain-main">Skip to the article</a>
+  <header class="navbar" style="--navbar-padding-x: max(1.5rem, calc(50% - 32.5rem))">
+    <a class="navbar-brand" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.3333A3.6667 3.6667 0 0 1 8 11.6667Z" fill="currentColor" stroke="none"/></svg>Atlas</a>
+    <nav class="navbar-nav" aria-label="Main">
+      <a class="navbar-link" href="#">Product</a>
+      <a class="navbar-link" href="#">Pricing</a>
+      <a class="navbar-link" href="#">Docs</a>
+      <a class="navbar-link" href="#" aria-current="page">Blog</a>
+      <a class="navbar-link" href="#">Changelog</a>
+    </nav>
+    <div class="navbar-end">
+      <a class="btn btn-sm" href="#">Sign in</a>
+      <button type="button" class="btn btn-quiet btn-square btn-sm navbar-toggle" popovertarget="plain-menu" aria-label="Open the menu"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5L13 5.5"/><path d="M3 10.5L13 10.5"/></svg></button>
+      <div class="menu menu-end" id="plain-menu" popover>
+        <a class="menu-item" href="#">Product</a>
+        <a class="menu-item" href="#">Pricing</a>
+        <a class="menu-item" href="#">Docs</a>
+        <a class="menu-item" href="#" aria-current="page">Blog</a>
+        <a class="menu-item" href="#">Changelog</a>
+      </div>
+    </div>
+  </header>
+  <main class="container-inline grow(1) w-full px-lg pt-2xl pb-3xl" id="plain-main" tabindex="-1">
+    <article class="grid justify-center (grid-template-columns:minmax(0,50ch)) (grid-template-columns:1fr_minmax(0,50ch)_1fr)@container(--5xl) row-gap-lg col-gap-2xl text-md">
+      <header class="flex flex-col gap-sm (grid-column:2)@container(--5xl)">
+        <p class="eyebrow"><a class="link link-quiet" href="#">Guide</a></p>
+        <h1 class="heading heading-2xl">Rolling back without a meeting</h1>
+        <p class="lead">A deployment never changes, so going back is choosing an earlier one. This is the first minute of an incident.</p>
+        <div class="flex items-center gap-sm mt-xs text-sm fg-text-muted">
+          <span class="avatar avatar-lg"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="256" height="256"></span>
+          <p class="m(0) flex flex-col">
+            <a class="link link-quiet self-start font-medium fg-text-strong" href="#">Kenta Nakamura</a>
+            <span><time datetime="2026-10-27">27 Oct 2026</time> · 3 minutes</span>
+          </p>
+        </div>
+      </header>
+      <nav class="toc hidden grid@container(--5xl) (grid-column:3)@container(--5xl) (grid-row:2)@container(--5xl) self-start sticky top(88) max-w(240)" aria-label="On this page">
+        <p class="toc-title">On this page</p>
+        <ul class="toc-list">
+          <li><a class="toc-link" href="#plain-why">Why a deployment is kept</a></li>
+          <li><a class="toc-link" href="#plain-how">What a rollback does</a></li>
+          <li><a class="toc-link" href="#plain-when">When to roll forward instead</a></li>
+        </ul>
+      </nav>
+      <div class="flex flex-col gap-md min-w(0) (grid-column:2)@container(--5xl)">
+        <div class="accordion bt(1) bt-solid bb(1) bb-solid b-line-hair hidden@container(--5xl)">
+          <details class="accordion-item">
+            <summary class="accordion-trigger">On this page<svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+            <div class="accordion-content">
+              <nav class="toc" aria-label="On this page">
+                <ul class="toc-list">
+                  <li><a class="toc-link" href="#plain-why">Why a deployment is kept</a></li>
+                  <li><a class="toc-link" href="#plain-how">What a rollback does</a></li>
+                  <li><a class="toc-link" href="#plain-when">When to roll forward instead</a></li>
+                </ul>
+              </nav>
+            </div>
+          </details>
+        </div>
+        <p class="m(0)">The page that went out at four is wrong, and the person who wrote it is on a train. On most platforms the next step is a call. On Atlas it is a list: every deployment that ever served production is still there, at its own address, exactly as it was built.</p>
+        <h2 class="heading heading-lg flash mt-lg" id="plain-why">Why a deployment is kept</h2>
+        <p class="m(0)">A build writes its output once and nothing edits it afterwards. That makes a deployment safe to keep and cheap to serve again: there is no state to restore and nothing to rebuild.</p>
+        <h2 class="heading heading-lg flash mt-lg" id="plain-how">What a rollback does</h2>
+        <p class="m(0)">Production is a pointer to one deployment. Rolling back moves the pointer, and the fourteen regions follow it within seconds. The newer deployment stays in the list, marked as rolled back, for whoever picks the work up in the morning.</p>
+        <h2 class="heading heading-lg flash mt-lg" id="plain-when">When to roll forward instead</h2>
+        <p class="m(0)">When the mistake is in data and not in the page. A rollback changes what is served; it does not undo a migration that has already run.</p>
+      </div>
+    </article>
+  </main>
+</div>`} />
+
+## 在手機上 \{#phone\}
+
+- **欄位就是整個螢幕**，兩側各減去 24px。在 `text-md` 下，一行大約可以放四十個字元，短到容易閱讀，又長到不會讓每個詞組都斷開。
+- **目錄是一列**「On this page」，一個位於圖片下方、夾在兩條細分隔線之間的[折疊面板](/components/accordion)項目。展開後，在觸控螢幕上每個連結高 44px。它一開始是收合的：讀者是為了文章而來。
+- **導覽列保留品牌、「Sign in」和一個選單按鈕**；連結都放在它開啟的[選單](/components/menu)中。
+- **表格可以捲動，程式碼可以捲動，頁面不會。** 兩者都在欄位中保有自己的寬度。
+- **前後頁導覽改為堆疊**，上一篇在下一篇上方，文章下方的三張卡片也變成一欄。
+
+## 列印時 \{#print\}
+
+文章被列印、存成 PDF 的次數，比其他任何頁面都多。這裡的一切都是帶有 `@media(print)` 的 utility：
+
+- **不屬於文章的內容會被隱藏**：導覽列、略過連結、兩份目錄、複製按鈕、標籤、分享列、前後頁導覽、卡片、電子報和頁尾都加上 `hidden@media(print)`。導覽列不見後，就沒有任何東西是固定的。
+- **內容保持完整。** 程式碼面板、表格、重點提示、引文和圖文都加上 `(break-inside:avoid)@media(print)`，每個標題則加上 `(break-after:avoid)@media(print)`，讓標題不會成為一張紙的最後一行。
+- **繪製出來的部分也會印出。** 清單的項目符號和[占比分布](/components/breakdown)的長條都是背景，除非另外指定，瀏覽器列印時會省略背景。文章加上 `(print-color-adjust:exact)@media(print)`；少了它，清單印出來會沒有圓點，圖表也會沒有長條。
+- **離開網站的連結會印出它的網址。** 連結帶有 `(content:'('attr(href)')')::after@media(print)`，讓紙本說明它連到哪裡。文章內部的連結保留底線，不需要網址；從註解返回的連結則會隱藏，因為紙本沒有返回這回事。
+
+utility 做不到的事：紙張的邊界和頁首屬於 `@page`，它是一條規則而不是類別，因此仍由瀏覽器決定。這些都在 Chromium 的列印中測試過；Firefox 和 Safari 則沒有。
+
+## 未涵蓋的部分 \{#leaves-out\}
+
+- **留言。** 留言是有自己各種狀態的應用程式；對應的區塊是[留言](/blocks/comments)。
+- **導覽列中的色彩配置控制項。** 文章跟隨讀者系統的設定。如果你的網站有這個控制項，請放在導覽列的結尾。
+- **放著其他東西的側邊欄。** 內文旁邊只有目錄，而且只放在原本空白的邊距中。
+
+## 哪些功能需要腳本 \{#script\}
+
+讀者閱讀所需的一切都不需要腳本。這個範例的模組做三件事：
+
+- 它以元件庫提供的行為，讓兩個[複製](/components/copy)按鈕可以使用剪貼簿。
+- 它只在 `navigator.share` 存在時顯示「Share」按鈕，並以標題和網址開啟系統的分享面板。在其他地方，這個按鈕保持 `hidden`，整列就只有「Copy link」。
+- 它處理電子報表單的回應。瀏覽器會檢查地址；錯誤訊息只在顯示期間以 `aria-describedby` 與欄位連結；地址有效時，表單會換成一行 `role="status"`，其中包含這個地址和一個會取得焦點的「Change」按鈕。
+
+## 無障礙 \{#accessibility\}
+
+- 地標包括導覽列的導覽、目錄、`<main>`、文章之後兩個具名的區域，以及頁尾。「Skip to the article」是第一個停駐點。
+- 只有一個 `<h1>`；章節是 `<h2>`，其中的小節是 `<h3>`。註解和作者卡片都有自己的標題，因此會出現在螢幕閱讀器提供的標題清單中。
+- 目錄在文件中位於內文之前，和畫面上一樣，因此鍵盤會先到達目錄，按一次就能到達標題連結。
+- 圖片的 `alt` 說明圖中有什麼；名稱旁邊的肖像則是 `alt=""`，因為名稱已經寫在那裡了。
+- 表格是一個有名稱且帶有 `tabindex="0"` 的區域，因此可以用鍵盤捲動；它的列標題是 `<th scope="row">`。
+- 每則註解下方的「Back」都以它所返回的句子命名。兩個都寫著「Back」的連結，在連結清單中無法區分。
+- 標籤是名為「Filed under」的清單，分享按鈕則是名為「Share this article」的群組。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['toc', 'navbar', 'heading', 'figure', 'citation', 'flash', 'code', 'copy', 'scroll-area', 'table', 'quote', 'alert', 'pager', 'card', 'breakdown']} />
+
+<ComponentLinks kind="blocks" slugs={['article-list', 'changelog', 'share', 'footer']} />
+
+<ComponentLinks kind="pages" slugs={['page', 'docs', 'landing']} />

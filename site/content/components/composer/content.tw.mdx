@@ -5,7 +5,9 @@ description: "用一個 HTML 表單製作聊天訊息或 AI 提示詞輸入框�
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 訊息編輯器用來撰寫訊息或提示詞。略微浮起的面板上有一個無框欄位，會隨文字增高。下方是一排低調的工具，最末端是傳送按鈕。欄位取得焦點時，面板會像[輸入欄位](/components/input)一樣，以一道深色輪廓和柔和的光暈顯示焦點。
 
@@ -44,9 +46,27 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </div>
 </form>`} />
 
+## 無效狀態 \{#invalid\}
+
+訊息依目前的內容無法送出時，例如超出字數上限，請將欄位標上 `aria-invalid="true"`：面板會帶上危險色的輪廓，欄位取得焦點時也會保留，外圍的光暈則改為危險色調。設為 `required` 卻留空的欄位，在讀者嘗試送出後，也會透過 `:user-invalid` 呈現相同的狀態。請在編輯器旁以文字說明問題所在，並以 `aria-describedby` 將欄位指向這段文字。
+
+<ComponentPreview name="invalid" height={216} mediumHeight={232} narrowHeight={296} title="無效狀態" background="plain" bodyClass="p-lg" html={`<div class="field max-w(480) mx-auto">
+  <label for="composer-update">Status banner</label>
+  <form class="composer">
+    <textarea class="composer-field" id="composer-update" name="update" aria-invalid="true" aria-describedby="composer-update-error">Slow payments in Frankfurt since 14:10: cards and transfers confirm after two minutes. Next update at 15:00.</textarea>
+    <div class="composer-toolbar">
+      <div class="composer-end">
+        <span class="composer-hint">108 / 100</span>
+        <button class="btn btn-primary btn-sm">Post</button>
+      </div>
+    </div>
+  </form>
+  <span class="field-error" id="composer-update-error">A banner holds 100 characters. Shorten this one by 8.</span>
+</div>`} />
+
 ## 停用 \{#disabled\}
 
-欄位停用時，面板會呈現內嵌的外觀，也不再浮起。請一併停用傳送按鈕，並在預留文字或編輯器旁說明原因。
+欄位停用時，面板會呈現內嵌的外觀，也不再浮起。請一併停用傳送按鈕，並在預留位置文字或編輯器旁說明原因。
 
 <ComponentPreview name="disabled" height={152} narrowHeight={176} title="停用" bodyClass="p-lg" html={`<form class="composer max-w(480) mx-auto">
   <textarea class="composer-field" name="message" aria-label="Message" placeholder="Replies are closed for this thread" disabled></textarea>
@@ -63,23 +83,100 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ```js
 field.addEventListener('keydown', event => {
-  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+  if (event.key === 'Enter' && !event.shiftKey && !event.defaultPrevented && !event.isComposing && event.keyCode !== 229) {
     event.preventDefault()
     field.form.requestSubmit()
   }
 })
 ```
 
-各產品的按鍵慣例不同，請在工具列旁用 `composer-hint` 說明操作方式。
+各產品的按鍵慣例不同，請在工具列旁用 `composer-hint` 說明操作方式。監聽器會略過預設行為已被阻止的按鍵：[建議清單](#suggestions)開啟期間，Enter 會接受其中一個建議，不能同時送出訊息。
+
+## 提及與指令 \{#suggestions\}
+
+在聊天中輸入 `@`，會開啟可以提及的人員，接著輸入的文字會縮小範圍。這是附著在文字游標上的[組合方塊](/components/combobox)模式：欄位為正在輸入的字詞開啟一個浮動的[清單方塊](/components/listbox)。`suggest` [行為](/guide/behaviors)會讀取這個字詞、隱藏不相符的選項、以方向鍵移動作用中選項，並以接受的選項取代原本輸入的內容。
+
+<ComponentPreview name="mentions" height={416} title="提及" bodyClass="content-end p-lg" behaviors html={`<form class="composer max-w(480) mx-auto" style="--composer-max-rows: 3">
+  <div id="mention-people" popover="manual" class="listbox" role="listbox" aria-label="People" data-trigger="@">
+    <div class="listbox-option" role="option" data-value="@misaki"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/misaki-sato.webp" alt=""></span>Misaki Sato<span class="listbox-end">@misaki</span></div>
+    <div class="listbox-option" role="option" data-value="@kenta"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt=""></span>Kenta Nakamura<span class="listbox-end">@kenta</span></div>
+    <div class="listbox-option" role="option" data-value="@meiling"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/meiling-wang.webp" alt=""></span>Mei-Ling Wang<span class="listbox-end">@meiling</span></div>
+    <div class="listbox-option" role="option" data-value="@pohan"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt=""></span>Po-Han Chen<span class="listbox-end">@pohan</span></div>
+    <div class="listbox-option" role="option" data-value="@seoyeon"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/seoyeon-kim.webp" alt=""></span>Seo-yeon Kim<span class="listbox-end">@seoyeon</span></div>
+    <div class="listbox-empty">Nobody on the team matches.</div>
+  </div>
+  <textarea class="composer-field" name="message" aria-label="Reply" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="mention-people" placeholder="Reply, and type @ to mention someone"></textarea>
+  <div class="composer-status" role="status"></div>
+  <div class="composer-toolbar">
+    <div class="composer-end">
+      <span class="composer-hint">@ to mention</span>
+      <button class="btn btn-primary btn-square btn-sm" aria-label="Send"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(-90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(-90 8 8)"/></svg></button>
+    </div>
+  </div>
+</form>`} caption="輸入 @ 和名字的幾個字母，再按 Enter 或 Tab。" />
+
+每份清單都是編輯器內一個 `popover="manual"` 的清單方塊，並以 `data-trigger` 說明由哪個符號開啟。欄位以 `aria-controls` 列出它的清單，並帶有 `aria-autocomplete="list"` 和 `aria-haspopup="listbox"`。選項代表它的 `data-value`，這個值連同符號完整寫出，例如 `@misaki`：它就是取代符號和查詢文字的內容，後面再接一個空格。接受的內容是欄位值中的純文字，因此表單會送出它，螢幕閱讀器也會像讀訊息的其他部分一樣讀出它；顯示訊息時，請把每個名稱繪製成[提及](/components/mention)。
+
+- **符號只在字詞開頭才會開啟清單。** 像 `misaki@atlas.dev` 這樣的地址不會開啟任何清單。空格會結束字詞並關閉清單。
+- **Enter 或 Tab 接受，Escape 取消。** 方向鍵移動作用中選項，按下選項會接受它，文字游標則留在欄位中。Escape 會關閉清單，並保留輸入的文字；同一個字詞不會再次開啟清單。
+- **文字的寫入方式與打字相同。** 復原會退回原本輸入的內容，欄位也會派送 `input`，因此框架會像接收按鍵一樣接收這項變更。
+- **清單位於編輯器上方，與面板同寬。** 文字區不會告知文字游標的位置，要找出位置，就得繪製一份隱藏的欄位副本再加以測量，而每遇到一種沒有預料到的字型、縮放或捲動位置，這種做法就會出錯。位置固定的清單不需要測量，會與所屬的面板對齊，在手機上也正好位於拇指預期的位置，也就是鍵盤上方。上方沒有空間時，清單會出現在編輯器下方。
+
+帶有 `data-trigger-at="line"` 的清單，只有符號位於行首時才會開啟，而行首正是輸入指令的位置。
+
+<ComponentPreview name="commands" height={384} title="指令" bodyClass="content-end p-lg" behaviors html={`<form class="composer max-w(480) mx-auto" style="--composer-max-rows: 3">
+  <div id="slash-commands" popover="manual" class="listbox" role="listbox" aria-label="Commands" data-trigger="/" data-trigger-at="line">
+    <div class="listbox-option" role="option" data-value="/deploy"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.3333C4 4.6667 3.6667 8.6667 5.6667 12.3333H10.3333C12.3333 8.6667 12 4.6667 8 1.3333Z"/><circle cx="8" cy="6.6667" r="0.85" fill="currentColor" stroke="none"/><path d="M10.016 12.3333Q10.1079 12.4463 10.2446 12.5147L12.5342 13.6594A0.6999 0.6999 0 0 0 13.5377 13.1484L14.1443 9.5091Q14.1989 9.1824 13.9807 8.9328L11.9808 6.6473A0.7011 0.7011 0 0 0 11.3582 6.4146C11.5022 7.0678 11.5536 7.7269 11.5195 8.3865L11.635 7.7707L13.1346 9.4845L12.6181 12.5833L10.8942 11.7215L11.1203 10.5157C10.924 11.1275 10.6597 11.7349 10.3333 12.3333H10.016ZM4.6418 6.4146A0.6958 0.6958 0 0 0 4.0192 6.6473L2.0193 8.9328Q1.8012 9.1824 1.8557 9.5091L2.4623 13.1484A0.6999 0.6999 0 0 0 3.4658 13.6594L5.7554 12.5147Q5.8921 12.4463 5.984 12.3333H5.6667C5.3403 11.7349 5.076 11.1275 4.8797 10.5157L5.1058 11.7215L3.3819 12.5833L2.8654 9.4845L4.365 7.7707L4.4805 8.3865C4.4464 7.7269 4.4978 7.0678 4.6418 6.4146Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6.6667 15L9.3333 15"/></svg><span class="listbox-body"><span>Deploy</span><span class="listbox-description">Ship this branch to production</span></span><span class="listbox-end">/deploy</span></div>
+    <div class="listbox-option" role="option" data-value="/rollback"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3L3.1414 5.8586A0.2 0.2 0 0 0 3.1414 6.1414L6 9"/><path d="M2.715 6.4108A0.4996 0.4996 0 0 0 3 6.5H9.5A2.9999 2.9999 0 0 1 10.6043 12.2894Q10.0722 12.5 9.5 12.5L5.9755 12.5006A0.5 0.5 0 0 0 5.9266 13.4946L6 13.5H9.5A3.9999 3.9999 0 0 0 10.9724 5.7808Q10.263 5.5 9.5 5.5L2.9621 5.5014A0.5007 0.5007 0 0 0 2.715 5.5892A0.7044 0.7044 0 0 0 2.715 6.4108Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg><span class="listbox-body"><span>Roll back</span><span class="listbox-description">Return to the last deployment</span></span><span class="listbox-end">/rollback</span></div>
+    <div class="listbox-option" role="option" data-value="/snooze"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.25 6C4.25 4.25 6 2.5 8 2.5C10 2.5 11.75 4.25 11.75 6V8.25C11.75 9.75 12.75 10.75 13.25 11.25Q13.5 11.75 12.75 11.75H3.25Q2.5 11.75 2.75 11.25C3.25 10.75 4.25 9.75 4.25 8.25Z"/><path d="M6.85 14Q8 15 9.15 14"/><path d="M6.5 5.75L9.1739 5.75A0.15 0.15 0 0 1 9.2878 5.9976L6.7122 9.0024A0.15 0.15 0 0 0 6.8261 9.25L9.5 9.25"/></svg><span class="listbox-body"><span>Snooze alerts</span><span class="listbox-description">Quiet this channel for an hour</span></span><span class="listbox-end">/snooze</span></div>
+    <div class="listbox-option" role="option" data-value="/assign"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.25" cy="4.5" r="2"/><path d="M2.25 13.75V12.5C2.25 10.7 3.85 9.5 5.35 9.5H7.15C8.65 9.5 10.25 10.7 10.25 12.5V13.75"/><path d="M11 6.3333L14.3333 6.3333"/><path d="M12.6667 4.6667L12.6667 8"/></svg><span class="listbox-body"><span>Assign</span><span class="listbox-description">Hand the incident to someone</span></span><span class="listbox-end">/assign</span></div>
+    <div class="listbox-empty">No command by that name.</div>
+  </div>
+  <textarea class="composer-field" name="message" aria-label="Message to #deploys" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="slash-commands" placeholder="Message #deploys, or type / for a command"></textarea>
+  <div class="composer-status" role="status"></div>
+  <div class="composer-toolbar">
+    <div class="composer-end">
+      <span class="composer-hint">/ for commands</span>
+      <button class="btn btn-primary btn-square btn-sm" aria-label="Send"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(-90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(-90 8 8)"/></svg></button>
+    </div>
+  </div>
+</form>`} caption="輸入 / 並選擇一個指令。在行中輸入時，斜線就只是斜線。" />
+
+將行為掛載到編輯器上，或呼叫一次 `attach()`，套用到頁面上的每個元件：
+
+```js
+import { suggest } from '@master/ui/behaviors/suggest.js'
+
+const detach = suggest(document.querySelector('.composer'))
+```
+
+行為本身不附帶任何資料，它依文字篩選清單中已有的選項。人員資料來自伺服器時，請以 `{ filter: false }` 掛載行為，並回應欄位派送的 `suggest` 事件，其 `detail` 包含 `trigger` 和 `query`：在回應送達前於清單上設定 `aria-busy="true"`，寫入選項，再移除 `aria-busy`。清單會像任何[清單方塊](/components/listbox#loading)一樣呈現等待狀態：還不會出現沒有相符項目的那行文字，舊回應的選項則會淡化。忙碌中的清單不會保留由行為選定的作用中選項，因此 Enter 會等待回應，而不會接受舊的選項；沒有任何內容可顯示的清單則完全不會開啟。寫入之前，欄位會派送可取消的 `accept` 事件，帶有 `value`、`option`，以及符號和查詢文字所占的範圍；若要對指令做寫出名稱以外的處理，請呼叫 `preventDefault()`。
+
+沒有腳本時，欄位就是一般的文字區：符號會當作文字輸入，也不會開啟任何清單。
+
+放在工具列中的[表情符號選擇器](/components/emoji#composer)會把選取的表情符號寫到文字游標原本的位置，而以 `:` 為符號的清單，則會在輸入時依名稱建議表情符號。
 
 ## 無障礙 \{#accessibility\}
 
-- 請用 `aria-label` 或編輯器上方可見的 `<label for>` 為欄位提供可存取名稱。預留文字無法提供這個名稱。
+- 請用 `aria-label` 或編輯器上方可見的 `<label for>` 為欄位提供無障礙名稱。預留位置文字無法提供這個名稱。
 - 編輯器是 `<form>`，因此傳送按鈕可以送出表單，密碼管理工具或擴充功能也能辨識它。
 - 圖示按鈕應提供 `aria-label`。按 Tab 會先到欄位，再依閱讀順序移到各項工具。
 - 點擊面板的內距區域時，欄位不會自動取得焦點。若要讓使用者點擊面板任一處時，欄位都能取得焦點，請用 `<label>` 包住欄位。
+- 帶有建議的欄位仍保留文字方塊的角色：文字區不接受其他角色，文字方塊也沒有 `aria-expanded`。作用中選項由欄位上的 `aria-activedescendant` 指出；`composer-status` 是一個不占空間的 `role="status"` 區域，會在讀者停頓時得知開啟的清單中有幾個建議。傳入 `announce`，即可用頁面的語言播報。
+- 輸入法組字期間，行為不會讀取任何內容，也不處理任何按鍵：Enter 和方向鍵都交給組字使用。
+- 在觸控螢幕上，清單的每一列高 44px，點一下也不會從欄位奪走焦點，因此鍵盤會保持開啟。
 - 在觸控螢幕上，欄位維持原本的字級；由頁面的[檢視區設定](/guide/installation#set-the-viewport)避免 iOS 在欄位取得焦點時放大頁面。
 - 當回覆正在產生時（例如 AI 助理的回覆），請讓欄位保持可用，讓使用者能先擬好下一則訊息，並在原本傳送按鈕的位置放一個以文字命名的「停止」按鈕：停用整個編輯器會連同「停止」和草稿一起拿走。回覆被停止時，請說明它只是部分內容，而非完整回覆。
+
+## 鍵盤操作 \{#keyboard\}
+
+<ContractTable name="composer" show="keyboard" />
+
+## React、Svelte 和 Vue \{#frameworks\}
+
+`composer` 元件會產生表單、欄位，並為 `suggestions` 的每個項目產生一份清單，同時掛上行為，把符號之後輸入的內容交給 `onSuggest`，把接受的內容交給 `onAccept`。工具是它的子元素，附件則與工具並列傳入。用 `npx master-ui add composer` 將它複製到專案中；[React、Svelte 和 Vue](/guide/frameworks) 說明了這些元件的建構與使用方式。
+
+<FrameworkSource name="composer" />
 
 ## 類別 \{#classes\}
 
@@ -88,6 +185,10 @@ field.addEventListener('keydown', event => {
 ## 自訂屬性 \{#custom-properties\}
 
 <ContractTable name="composer" show="properties" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['message', 'combobox', 'mention', 'emoji', 'editor']} />
 
 ## 原始碼 \{#source\}
 

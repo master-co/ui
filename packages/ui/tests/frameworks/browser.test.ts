@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { chromium, firefox, webkit, type Browser, type Locator, type Page } from 'playwright'
 import { createServer, type ViteDevServer } from 'vite'
 import { verifyComponentGeometry } from '../components/geometry.ts'
+import { verifyChartGeometry } from '../components/chart-geometry.ts'
 import { compile, contracts } from '../support.ts'
 import { demoDocument } from '@master/internal-site/demo/reference/document.ts'
 import { uiSource } from '../../../../site/utils/ui-source.ts'
@@ -73,6 +74,13 @@ test(`${engine}: native defaults and composed surface geometry`, async (t) => {
   await t.test('forced colors', async () => {
     await verifyComponentGeometry(browser, { theme: 'default', scheme: 'light', forcedColors: true })
   })
+})
+
+test(`${engine}: a chart's names never meet or leave the plot, a chart on its way holds its room, and a heatmap's scale is its cells' tones`, async (t) => {
+  const css = await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8')
+  await t.test('light', () => verifyChartGeometry(browser, css))
+  await t.test('dark, from the right', () => verifyChartGeometry(browser, css, { scheme: 'dark', direction: 'rtl' }))
+  await t.test('forced colors', () => verifyChartGeometry(browser, css, { forcedColors: true }))
 })
 
 test(`${engine}: a linked card owns its hover and focus inside a linked card`, async () => {
@@ -884,6 +892,8 @@ for (const framework of ['react', 'svelte', 'vue']) {
 
     await t.test('a chart shows the readout of the point under the pointer, and its legend hides a series', async () => {
       const view = example('chart')
+      // The pointer is left where the test before let it go, and a scroll can bring the chart under it.
+      await page.mouse.move(0, 0)
       await view.scrollIntoViewIfNeeded()
       const readout = view.locator('.chart-tip')
       assert.equal(await readout.isVisible(), false, 'the readout waits for a point')
@@ -1033,6 +1043,15 @@ for (const framework of ['react', 'svelte', 'vue']) {
         const at = await box(locator)
         return { x: at.x + at.width / 2, y: at.y + at.height / 2 }
       }
+      // A view transition holds the board under its pictures until it is over: its animations end, and the
+      // browser takes the pictures away in a later frame. A press before then reaches the pictures, not a handle.
+      const glided = async () => {
+        await page.waitForFunction(() => {
+          if (document.getAnimations().some(animation => (animation.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition'))) return false
+          try { return !document.querySelector(':active-view-transition') } catch { return true }
+        })
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      }
       await root.scrollIntoViewIfNeeded()
       assert.deepEqual(await board(), ['brief,copy', 'site', '', 'name'])
       assert.equal(await root.evaluate(element => element.scrollWidth > element.clientWidth), true, 'four columns are wider than the board, which scrolls across')
@@ -1055,8 +1074,8 @@ for (const framework of ['react', 'svelte', 'vue']) {
       assert.ok(carried.x < site.x + 40 && carried.x + carried.width > site.x + 40, 'and stands under the pointer')
       assert.equal(await root.locator('.kanban-column[data-value="doing"] .kanban-items-target').count(), 1, 'the end of the column under the pointer is marked')
       assert.deepEqual(await board(), ['brief,copy', 'site', '', 'name'], 'and no node has moved')
-      const dimmed = await item('brief').evaluate(element => getComputedStyle(element).opacity)
-      assert.ok(Number(dimmed) < 1, 'the carried item fades in its place')
+      // The board answers the pointer in its next frame, so what a move shows is waited for, not read at once.
+      await until(() => item('brief').evaluate(element => Number(getComputedStyle(element).opacity)), value => value < 1, 'the carried item fades in its place')
       await page.mouse.up()
       await until(board, value => value[1] === 'site,brief', 'the release moves it')
       assert.deepEqual(await board(), ['copy', 'site,brief', '', 'name'])
@@ -1068,12 +1087,12 @@ for (const framework of ['react', 'svelte', 'vue']) {
 
       // Escape during a drag leaves the board as it was. The handle lets go on the release, while the item still glides
       // to its place, and the board takes no press until it is there.
-      await page.waitForFunction(() => !document.getAnimations().some(animation => (animation.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition')))
+      await glided()
       const again = await middle(handle('brief'))
       await page.mouse.move(again.x, again.y)
       await page.mouse.down()
       await page.mouse.move(again.x - 300, again.y + 10, { steps: 6 })
-      assert.ok(await marks() > 0)
+      await until(marks, value => value > 0, 'the place under the pointer is marked')
       await page.keyboard.press('Escape')
       await page.mouse.up()
       await until(pressed, value => value === 0, 'Escape ends the drag')
@@ -1117,7 +1136,7 @@ for (const framework of ['react', 'svelte', 'vue']) {
       // Its list may have scrolled to show the item the keys moved under it.
       await handle('copy').evaluate(element => element.closest('.kanban-items')!.scrollTo(0, 0))
       // The board takes no press while the items of the last move glide to their places: the glide is quick, and over first.
-      await page.waitForFunction(() => !document.getAnimations().some(animation => (animation.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition')))
+      await glided()
       const grip = await middle(handle('copy'))
       const edge = await box(root)
       await page.mouse.move(grip.x, grip.y)
@@ -1589,6 +1608,86 @@ test('a scope works the theme\'s shadows out again from the tokens a region sets
       else assert.match(face, /rgb\(0, 128, 0\)/, `${sheet}: ${face}`)
     }
   } finally { await page.close() }
+})
+
+/**
+ * More contrast, however the theme is compiled. Master CSS writes the @theme tokens as a :root rule of their own,
+ * both where a documentation preview is compiled and where a project's stylesheet is (the same pipeline its Vite
+ * plugin runs): from 2.2.1 in theme.tokens, which the theme layer's own rules outrank, before that in the theme
+ * layer after the stylesheet's own rules; dist/ writes them first. The contrast block sets no
+ * token, only the -more-contrast property each token reads first, so the block of the theme and of each theme file
+ * gives what dist/ gives in all three, and a project's own value for a token holds in both modes: as it is, or with
+ * a value for more contrast that the project writes the same way.
+ */
+test(`${engine}: more contrast firms the lines and the quiet inks, and a project's own value holds in both modes`, async (t) => {
+  const { compileRenderedStylesheet } = await import('@master/css-compiler/stylesheet')
+  const { default: preset } = await import('@master/css-preset/default-manifest.json', { with: { type: 'json' } })
+  const { themes } = await import('../support.ts')
+  const root = fileURLToPath(new URL('../../', import.meta.url))
+  // One probe per scheme: light-dark() in a token resolves by the scheme of the element that reads it.
+  const markup = ['light', 'dark'].map(scheme => `<i id="${scheme}" style="color-scheme: ${scheme}; color: var(--color-line-contour); background-color: var(--color-text-muted)"></i>`).join('')
+  const documentWith = (css: string) => `<!doctype html><html><head><style>${css.replaceAll('</style', '<\\/style')}</style></head><body>${markup}</body></html>`
+  // What a project writes after the library: with Master CSS, @theme and the theme layer; after dist/, plain CSS.
+  const ordinary = { contour: 'rgb(0, 128, 0)', muted: 'rgb(0, 0, 255)' }
+  const firmer = { contour: 'rgb(0, 64, 0)', muted: 'rgb(0, 0, 128)' }
+  const own = (masterCSS: boolean, withContrast: boolean) => {
+    const value = (token: string, color: string) => withContrast ? `var(${token}-more-contrast, ${color})` : color
+    const tokens = `--color-line-contour: ${value('--color-line-contour', ordinary.contour)}; --color-text-muted: ${value('--color-text-muted', ordinary.muted)}`
+    const more = withContrast ? `@media (prefers-contrast: more) { :root, :host { --color-line-contour-more-contrast: ${firmer.contour}; --color-text-muted-more-contrast: ${firmer.muted} } }` : ''
+    return masterCSS ? `@theme { ${tokens} }\n@layer theme { ${more} }` : `@layer theme { :root { ${tokens} } ${more} }`
+  }
+  const ways = {
+    dist: async (theme?: string, project = '') => documentWith(`${await readFile(new URL(`../../dist/${theme ? `themes/${theme}.css` : 'standalone.css'}`, import.meta.url), 'utf8')}\n${project}`),
+    preview: async (theme?: string, project = '') => demoDocument({ page: 'components', id: 'contrast', title: 'Contrast', html: [markup], css: `${uiSource(theme)}\n${project}`, classes: [], classLists: [], highlighted: [] } as never, { html: markup, caption: '', bodyClass: '' } as never),
+    // `@import '@master/ui'` resolves to master.css; the entry is named inside the package so it resolves the same way.
+    project: async (theme?: string, project = '') => documentWith((await compileRenderedStylesheet(`${root}contrast.css`, `@import '@master/css';\n@import './master.css';\n${theme ? `@import './themes/${theme}.css';\n` : ''}${project}\n`, {
+      baseManifest: preset as never,
+      projectDir: root,
+      delivery: { entryURL: '/contrast.css', stylesheetURL: (file: string) => `/${file.slice(root.length).replace(/[^\w.-]+/g, '-')}`, resourceURL: (file: string) => `/${file}`, inlineImports: true },
+    })).css),
+  }
+  const read = async (html: string, contrast: 'more' | 'no-preference') => {
+    const page = await browser.newPage({ contrast })
+    try {
+      await page.setContent(html)
+      return await page.evaluate(() => ({
+        matches: matchMedia('(prefers-contrast: more)').matches,
+        ...Object.fromEntries(['light', 'dark'].map(scheme => {
+          const style = getComputedStyle(document.getElementById(scheme)!)
+          return [scheme, { contour: style.color, muted: style.backgroundColor }]
+        })),
+      })) as { matches: boolean } & Record<'light' | 'dark', { contour: string, muted: string }>
+    } finally { await page.close() }
+  }
+  // An engine can report the emulated preference to matchMedia and still not restyle the page for it, as Firefox
+  // did in Master CSS's own runs, so the check is whether a rule under the query applies.
+  const probe = await read(documentWith('@media (prefers-contrast: more) { :root { --color-line-contour: rgb(1, 2, 3) } }'), 'more')
+  if (!probe.matches || probe.light.contour !== 'rgb(1, 2, 3)') return t.skip(`${engine} does not restyle a page for an emulated prefers-contrast`)
+  for (const theme of [undefined, ...themes.map(file => file.replace(/^themes\/|\.css$/g, ''))]) {
+    const dist = await ways.dist(theme)
+    const reference = { more: await read(dist, 'more'), ordinary: await read(dist, 'no-preference') }
+    for (const [way, write] of Object.entries(ways)) {
+      const html = await write(theme)
+      const more = way === 'dist' ? reference.more : await read(html, 'more')
+      const plain = way === 'dist' ? reference.ordinary : await read(html, 'no-preference')
+      for (const scheme of ['light', 'dark'] as const) {
+        const where = `${way}, ${theme ?? 'default'} theme, ${scheme}`
+        assert.notEqual(more[scheme].contour, plain[scheme].contour, `${where}: the contour keeps its ordinary value`)
+        assert.notEqual(more[scheme].muted, plain[scheme].muted, `${where}: the muted ink keeps its ordinary value`)
+        assert.deepEqual(more[scheme], reference.more[scheme], `${where}: more contrast is not what dist/ gives`)
+        assert.deepEqual(plain[scheme], reference.ordinary[scheme], `${where}: the ordinary values are not what dist/ gives`)
+      }
+      for (const withContrast of [false, true]) {
+        const project = await write(theme, own(way !== 'dist', withContrast))
+        const values = { 'no-preference': await read(project, 'no-preference'), more: await read(project, 'more') }
+        for (const scheme of ['light', 'dark'] as const) {
+          const where = `${way}, ${theme ?? 'default'} theme, ${scheme}, a project's own value${withContrast ? ' with one for more contrast' : ''}`
+          assert.deepEqual(values['no-preference'][scheme], ordinary, `${where}: the project's value is lost`)
+          assert.deepEqual(values.more[scheme], withContrast ? firmer : ordinary, `${where}: more contrast does not give the project's value`)
+        }
+      }
+    }
+  }
 })
 
 test('a row and a card say which one is open, and a row\'s main link leaves its controls their own', async () => {

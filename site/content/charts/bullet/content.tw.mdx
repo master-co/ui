@@ -1,0 +1,132 @@
+---
+title: "子彈圖"
+description: "將每項指標與其目標相比，並以背景色帶標示表現好壞的區間。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+子彈圖把多項指標各自與自己的目標相比：例如各地區的營收對照計畫，或各服務的回應時間對照目標值。每一列都是一根代表指標的長條，疊在表示判讀結果（從差到好）的帶狀區間上，並以一道橫越長條的標線標出目標，因此每一列都能立刻說明是否達到目標，以及表現有多好。各列以同一個刻度排成一欄，讓儀表板上的多項指標只占一張圖表的空間。
+
+<ComponentPreview name="bullet" height={332} narrowHeight={352} title="子彈圖" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Revenue against plan</h3>
+    <p class="card-description">This quarter by region, in thousands of dollars</p>
+  </div>
+  <figure class="chart" id="plan" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('plan'), {
+    type: 'bullet',
+    label: 'Revenue this quarter by region against plan, in thousands of dollars',
+    grades: ['Poor', 'Fair', 'Good'],
+    values: true,
+    format: function (value) { return '$' + value + 'k' },
+    series: [
+      { name: 'North America', value: 412, target: 380, bands: [285, 361, 475] },
+      { name: 'Europe', value: 296, target: 320, bands: [240, 304, 400] },
+      { name: 'Asia Pacific', value: 164, target: 240, bands: [180, 228, 300] },
+      { name: 'Latin America', value: 96, target: 90, bands: [68, 86, 113] }
+    ]
+  })
+})
+</script>`} />
+
+North America 和 Latin America 都已超過計畫，位於「Good」（好）區間；Europe 比計畫少了 $24k，仍在「Fair」（尚可）區間；Asia Pacific 則既未達到計畫，也未達到「Fair」。每個資料序列都是一列，包含 `name`、`value`、`target` 和 `bands`。請把圖表的 `--chart-height` 設為每列約 2.5rem。
+
+各列共用從零開始的同一個刻度，因此小地區的列在大地區的列旁會顯得較短：這正是讀者會在兩者之間做的比較。`values: true` 會在繪圖區之後寫出每一列的數值，也就是視線最後停留的地方。
+
+## 區間與等級 \{#bands\}
+
+`bands` 依序列出每個區間的終點：`[285, 361, 475]` 是三個區間，分別從零到 285、到 361、到 475。`grades` 為它們命名，每一列的數值會在數值提示和它的名稱中說出所在的區間，例如「North America: Value $412k (Good), Target $380k」。各區間是圖表墨色的不同色階，最深的排在第一個，絕不使用色相，因此墨色的長條和目標的標線在每個區間上都清楚可讀。
+
+每一列都有自己的區間：對大地區來說是好的數字，對小地區卻是差的。越低越好時，例如回應時間，第一個區間就是好的區間：請依這個順序為等級命名。
+
+<ComponentPreview name="lower" height={292} narrowHeight={312} title="越低越好時" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time</h3>
+    <p class="card-description">95th percentile by service this week, in milliseconds</p>
+  </div>
+  <figure class="chart" id="objective" style="--chart-height: 7.5rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('objective'), {
+    type: 'bullet',
+    label: '95th percentile response time by service this week against its objective, in milliseconds',
+    grades: ['Good', 'Slow', 'Too slow'],
+    values: true,
+    format: function (value) { return value + ' ms' },
+    series: [
+      { name: 'Edge', value: 42, target: 60, bands: [60, 120, 240] },
+      { name: 'API', value: 188, target: 150, bands: [150, 220, 400] },
+      { name: 'Builds', value: 312, target: 300, bands: [300, 360, 400] }
+    ]
+  })
+})
+</script>`} />
+
+在這裡，超過目標的長條是較差的讀數，它延伸到的區間則說明差了多少。如果每一列的區間都相同，例如共同的目標值，請為每一列提供同一份清單。
+
+## 單位不同的指標 \{#share\}
+
+子彈圖只有一個刻度，因此它的各列共用同一個單位。若要並排單位不同的指標，例如營收、新團隊數和部署次數，請把每一項都換算成占自身目標的比例：這樣每個目標都是 100，標線會對齊，每一列讀起來就是它達成了多少。請在各列的名稱中，或在圖表旁的[表格](/components/table)中寫出實際數字。
+
+<ComponentPreview name="share" height={332} title="以占目標的比例呈現指標" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Quarter so far</h3>
+    <p class="card-description">Each measure as a share of its target</p>
+  </div>
+  <figure class="chart" id="quarter" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('quarter'), {
+    type: 'bullet',
+    label: 'Measures this quarter as a share of their targets, in percent',
+    grades: ['Behind', 'Close', 'On track'],
+    max: 125,
+    format: function (value) { return value + '%' },
+    series: [
+      { name: 'Revenue', value: 103, target: 100, bands: [80, 95, 125] },
+      { name: 'New teams', value: 86, target: 100, bands: [80, 95, 125] },
+      { name: 'Deployments', value: 120, target: 100, bands: [80, 95, 125] },
+      { name: 'Satisfaction', value: 74, target: 100, bands: [80, 95, 125] }
+    ]
+  })
+})
+</script>`} />
+
+`max: 125` 讓刻度止於最後一個區間，超過目標的列因此有空間呈現。無法換算成比例的指標，例如 99.95% 對照 99.9% 的可用率，應該自成一張圖表，或使用[統計數值](/components/stat)。
+
+`horizontal: false` 會把各列豎成直欄，名稱位於繪圖區下方，適用於放在寬大於高的區塊中的少數幾項指標。
+
+## 無障礙 \{#accessibility\}
+
+- 每一列都是一個清單項目，說出它的名稱、帶有所在區間的數值，以及目標，例如「Asia Pacific: Value $164k (Poor), Target $240k」。沒有數值的列會保留位置，並說出 `No data`。
+- 數值提示以兩列說出同樣的內容，也就是數值和目標；方向鍵逐列移動，取得焦點的列會在整個帶狀區域上畫出外框。
+- 各區間是同一種墨色的不同色階，絕不只靠色調判讀：等級寫在文字中。在強制色彩模式下，它們會保留色階，並從一個最低深度起算，因此最淺的一階仍能和背景區分。
+
+[使用圖表](/guide/charts#accessibility)說明所有圖表形式共通的事項。
+
+## 選項 \{#options\}
+
+| 選項 | 預設 | |
+| --- | --- | --- |
+| `label` | 無 | 說明圖表呈現的內容與單位，作為繪圖區的無障礙名稱 |
+| `series` | `[]` | 每一列一個：`name`、`value`、`target` 和 `bands`（各區間的終點）；也可選填 `quiet`，以淡化色繪製作為基準的列 |
+| `grades` | 無 | 各區間的名稱，從第一個到最後一個：`['Poor', 'Fair', 'Good']` |
+| `horizontal` | `true` | `false` 會把各列豎成直欄 |
+| `min`, `max`, `ticks` | 依資料調整、`4` | 刻度的兩端與大致的刻度數量 |
+| `format`, `tickFormat` | 依語系 | 數值與刻度標籤的顯示格式 |
+| `values` | `false` | 在繪圖區之後寫出每一列的數值 |
+| `current` | 無 | 標有 `aria-current` 的列索引 |
+
+各種圖表共用數值提示、鍵盤操作、圖例、色彩與刻度。[圖表](/components/chart)說明這些功能，並列出所有選項、類別與自訂屬性。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['bar', 'rings', 'dumbbell']} />
+
+<ComponentLinks slugs={['meter', 'stat']} />

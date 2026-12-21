@@ -1,0 +1,113 @@
+---
+title: "商品评价"
+description: "买家对一件商品的评价：平均分、各评分的分布，以及可排序、可筛选、也可以自己写一条的评价列表。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+商品评价区块呈现买家对一件商品的看法：平均分、各评分的分布，以及评价本身，还可以排序、缩小范围，或者写一条新的评价。读者用它来快速找到坏消息，因此两星评价和卖家的回复，与好评一样容易找到。
+
+<PagePreview name="default" title="商品评价" example="reviews" caption="按下某个评分，只看该评分的评价；更改排序，打开第二页，然后写一条评价。不会发送任何内容：写下的评价会显示给你看，列表保持原样。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排。
+
+## 区块组成 \{#anatomy\}
+
+- **平均分首先是一个数字。** [统计指标](/components/stat)用文字写出“4.3 out of 5”（满分 5 分，得 4.3 分），评价数量旁的星级则是由同一个数字绘制的[评分](/components/rating#read-only)。七条评价的平均分是 4.29，因此两处都写 4.3。
+- **分布用按行排列的[占比分布](/components/breakdown#rows)呈现**：一根按各评分所占份额切分的横条，下方是五个评分及其数量的列表。同一个总数分成五个部分，正是占比分布的用途。[计量条](/components/meter)表示某个范围内的一个数量，叠放五个计量条，每个都得说明同一个总数；[图表](/components/chart)回答的是哪根柱子最长，而且需要脚本才能说出来。
+- **有评价的评分是一个按钮**，带有 `aria-pressed`，这正是占比分布[选择某一部分](/components/breakdown#choose)的方式。没有评价的评分使用 `breakdown-none`：它保留自己的行和数字零，不绘制色段，也没有可按的东西。
+- **当前应用的筛选用文字说两遍**：列表上方的一行文字统计显示了多少条（“4 of 7 reviews”，即 7 条评价中的 4 条），一个[胶囊标签](/components/chip)写出所选的评分，也可以用它取消筛选。
+- **列表是一个[讨论串](/components/thread)**，因为评价是一个人写下的东西，带有头像、名字和日期，卖家的回复则沿讨论串的连线接在后面。每条评价是一个以自身标题命名的 `<article>`。
+- **先星级，后标题。** 评价自己的评分放在标题之前，视线可以沿着星级往下找到想看的评价。区块宽度达到 36rem 时两者并排，更窄时星级在上、标题在下。
+- **“Verified purchase”（已验证购买）是一个带文字的[徽标](/components/badge)。** 只有标记的话，就成了谁也读不懂的声明。没有这个徽标的评价不带徽标，也不做任何解释。
+- **较长的评价使用三行的[展开区域](/components/expand)。** 全文都在页面中，因此页面内查找会把它展开。
+- **“Helpful”（有帮助）是一个[赞踩投票](/components/vote)**：两个单选按钮，中间是一个数字，即赞成票减去反对票。它放在表单中，无需脚本即可使用。
+- **每页四条评价**，[分页](/components/pagination)旁用文字写出当前范围（“1–4 of 7”，即共 7 条中的第 1–4 条）。
+- **写评价使用一个[对话框](/components/dialog)**，包含三个字段：以[单选按钮](/components/rating)表示的评分、标题和正文。它说明评价将以谁的身份发布，提交之后，还会说明何时显示。
+- **区块宽度达到 56rem 时分为两列。** `grid-cols(3)@container(--4xl)` 让摘要占三分之一，列表占三分之二；更窄时，摘要排在前面。
+
+## 哪些操作需要脚本 \{#script\}
+
+没有脚本时，区块已经完整：数字、分布、每一条评价、投票，以及通过 `commandfor` 打开和关闭的对话框。样式表根据 `:user-invalid` 把字段绘制为无效状态，因此在读者尝试提交之前，不会有任何地方变红。
+
+`main.js` 做的是原本由服务器完成的事。它从 `data-rating`、`data-date` 和 `data-helpful` 读取每条评价的评分、日期和票数，按照[下拉选择框](/components/select)所选的顺序排列列表，隐藏所按评分之外的评价，每次显示四条。它切换 `aria-pressed`，填写胶囊标签，并重写两行计数文字。翻到新的一页后，焦点移到列表上。它还绑定了[赞踩投票](/components/vote#taking-back)行为脚本，因此第二次按下会撤回投票。
+
+在对话框中，字段显示错误期间，脚本会把该错误加入 `aria-describedby`。提交有效时，它在表单的位置显示所写的内容，并把焦点移到表示感谢的标题上。它不发送任何内容，也不把这条评价加入列表或平均分：评价发布之前要经过审核，如果区块立刻把它计算在内，显示的就是商店从未有过的数字。
+
+如果背后有服务器，就在服务器上筛选。把占比分布放进 `<form method="get">`，让每个标签都成为带有 `name="rating"` 及其取值的提交按钮：返回的页面中，该按钮带有 `aria-pressed="true"`，胶囊标签是一个指向未筛选页面的链接，每个页码也都是链接。
+
+## 单独的摘要 \{#summary\}
+
+评价很多时，用占比表示分布更清楚。有 1,284 条评价时，“1%”比“13”更能说明问题，平均分就放在旁边。这种形式适合放在评价页的顶部，列表则在别处筛选：标签是纯文本。
+
+<PagePreview name="summary" title="单独的摘要" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={488} phoneHeight={616} html={`<section class="container-inline px-lg py-4xl" aria-labelledby="reviews-summary-title">
+  <div class="flex flex-col gap-xl max-w(760) mx-auto">
+    <header class="flex flex-wrap items-end justify-between gap-md">
+      <div class="flex flex-col gap-xs">
+        <p class="eyebrow">Oak dining table</p>
+        <h2 class="heading heading-2xl" id="reviews-summary-title">Reviews</h2>
+      </div>
+      <a class="btn" href="#reviews-summary-title">Write a review</a>
+    </header>
+    <div class="grid gap-xl items-start grid-cols(2)@container(--2xl)">
+      <div class="stat" style="--stat-size: 3rem">
+        <span class="stat-label">Average rating</span>
+        <span class="stat-row"><span class="stat-value">4.6<span class="stat-unit">out of 5</span></span></span>
+        <span class="stat-description flex items-center gap-xs">
+          <span class="rating rating-sm rating-display" role="img" aria-label="Rated 4.6 out of 5" style="--rating-value: 4.6"></span>
+          from 1,284 reviews
+        </span>
+      </div>
+      <ul class="breakdown breakdown-rows" aria-label="Share of reviews by rating">
+        <li class="breakdown-item" style="--value: 924"><span class="breakdown-label">5 stars <span class="breakdown-value">72%</span></span></li>
+        <li class="breakdown-item" style="--value: 257"><span class="breakdown-label">4 stars <span class="breakdown-value">20%</span></span></li>
+        <li class="breakdown-item" style="--value: 64"><span class="breakdown-label">3 stars <span class="breakdown-value">5%</span></span></li>
+        <li class="breakdown-item" style="--value: 13"><span class="breakdown-label">2 stars <span class="breakdown-value">1%</span></span></li>
+        <li class="breakdown-item" style="--value: 26"><span class="breakdown-label">1 star <span class="breakdown-value">2%</span></span></li>
+      </ul>
+    </div>
+  </div>
+</section>`} />
+
+对占比取整时，让它们加起来正好是 100；对平均分取整时，按星级的绘制方式取整：4.59 在两处都是“4.6”。[占比分布](/components/breakdown)会为小到看不见的份额保留 2px 的刻度，因此占百分之一的两星评价仍然出现在横条上。
+
+## 还没有评价 \{#empty\}
+
+没有评价的商品不显示平均分，也不显示星级。五颗空星会被读成零分。说明还没有评价、商品自何时开始销售，并提供唯一可做的操作。它是放在[凹槽](/components/surface#well)中的[空状态](/components/empty)，位于将来评价所在的同一个标题之下。
+
+<PagePreview name="empty" title="还没有评价" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={632} phoneHeight={648} html={`<section class="container-inline px-lg py-4xl" aria-labelledby="reviews-empty-title">
+  <div class="flex flex-col gap-xl max-w(760) mx-auto">
+    <header class="flex flex-col gap-xs">
+      <p class="eyebrow">Ceramic napkin rings</p>
+      <h2 class="heading heading-2xl" id="reviews-empty-title">Reviews</h2>
+    </header>
+    <div class="well p-xl">
+      <div class="empty">
+        <div class="icon-frame icon-frame-raised empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.25 3.5L15.75 3.5A1.25 1.25 0 0 1 17 4.75L17 12.25A1.25 1.25 0 0 1 15.75 13.5L9.3379 13.5A1.25 1.25 0 0 0 8.7081 13.6703L4.8798 15.9034A1.25 1.25 0 0 1 3 14.8237L3 4.75A1.25 1.25 0 0 1 4.25 3.5Z"/><path d="M7.7083 8.3333L12.2917 8.3333"/><path d="M10 6.0417L10 10.625"/></svg></div>
+        <h3 class="empty-title">No reviews yet</h3>
+        <p class="empty-description">These went on sale on <time datetime="2026-12-09">9 Dec 2026</time>. If you have a set at home, yours would be the first review.</p>
+        <div class="empty-actions">
+          <a class="btn btn-sm btn-primary" href="#reviews-empty-title">Write a review</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>`} />
+
+## 无障碍 \{#accessibility\}
+
+- 分数从不只用星级表示。平均分是文字“4.3 out of 5”；每条评价的星级是一张名为“Rated 4 out of 5”（评分 4 分，满分 5 分）的图像，而不是五张图片；表单中的星级是五个单选按钮，分别命名为“1 star”到“5 stars”，放在名为“Your rating”（你的评分）的分组中。
+- 分布是一个列表。每一项朗读为评分及其数量，如“5 stars 4 reviews”，可用于筛选的评分会说明自己是否处于按下状态。横条由样式表绘制，不包含列表之外的任何信息。
+- 统计评价数量的那一行带有 `role="status"`，因此按下某个评分后，会听到“4 of 7 reviews”。胶囊标签的按钮名为“Remove the filter: 5 stars”（移除筛选：5 星），它消失时，焦点回到之前按下的评分上。
+- 在第一页和最后一页，箭头使用 `aria-disabled` 而不是 `disabled`：它留在焦点所在的位置，并说明自己哪儿也去不了。
+- 列表是一个以区块标题命名的 `<ol>`，每条评价是一个以自身标题命名的 `<article>`，因此屏幕阅读器可以逐条在评价之间移动。卖家的回复是其所回复的评价内部的一个列表。
+- 每组投票是一个名为“Helpful?”（有帮助吗？）的分组，其中的单选按钮分别名为“Yes, helpful”和“No, not helpful”；两者之间的数字是一个 `<output>`。
+- 对话框以标题命名。提交失败时保留浏览器的默认行为：焦点移到第一个出错的字段，每条错误都说明该怎么做。感谢标题取代表单时获得焦点。
+- 日期是 `<time>` 元素，按日、月、年的顺序书写。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['rating', 'breakdown', 'stat', 'thread', 'badge', 'expand', 'vote', 'chip', 'select', 'pagination', 'dialog', 'input', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['testimonials', 'product-list', 'faq']} />

@@ -5,6 +5,7 @@ description: "얇은 오목한 영역에 진주빛 손잡이를 배치한 네이
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 슬라이더는 볼륨, 불투명도, 확대·축소 배율처럼 정확한 숫자보다 범위 안에서의 위치가 중요할 때 값을 선택하는 데 사용합니다. 네이티브 `<input type="range">`에 `.slider`를 적용하세요. 키보드 조작, 폼 값 처리, 터치 드래그는 브라우저가 담당하며, 클래스는 얇은 오목한 영역과 [스위치](/components/switch)에 쓰이는 것과 같은 진주빛 손잡이를 그립니다.
@@ -13,6 +14,42 @@ import ContractTable from '~/site/components/ContractTable.astro'
   Volume
   <input type="range" class="slider" value="60">
 </label>`} />
+
+## 값 표시 \{#value\}
+
+슬라이더는 숫자를 표시하지 않습니다. 사용자에게 숫자가 필요하다면 트랙 위의 한 행에 레이블과 값을 배치하세요. 레이블은 시작 쪽에, 값은 끝 쪽에 고정폭 숫자를 쓰는 `<output>`으로 두면 값이 바뀌어도 숫자가 흔들리지 않습니다. 이 행은 `<div>`로 만든 `field` 안에서 `flex items-baseline justify-between`으로 구성합니다. 출력 요소는 필드의 잉크색을 보통 굵기로 쓰며, 슬라이더가 비활성화되면 레이블과 함께 흐려집니다. 값을 정확하게 유지하는 데는 스크립트 두 줄이면 됩니다. `input` 이벤트가 발생할 때마다 단위와 함께 값을 적으세요.
+
+단순한 숫자가 아닌 값은 보조 기술에도 그대로 알려야 합니다. `aria-valuetext`에 페이지가 표시하는 문구를 지정하세요. "90"이 아니라 "1 h 30 min"처럼 지정합니다.
+
+<ComponentPreview name="value" height={176} title="값 표시" background="plain" bodyClass="p-lg" html={`<div class="flex flex-col gap-lg w-full max-w(360) mx-auto">
+  <div class="field">
+    <div class="flex items-baseline justify-between gap-sm">
+      <label for="slider-volume">Volume</label>
+      <output class="font-regular (font-variant-numeric:tabular-nums)" id="slider-volume-value" for="slider-volume">60%</output>
+    </div>
+    <input type="range" class="slider" id="slider-volume" name="volume" value="60">
+  </div>
+  <div class="field">
+    <div class="flex items-baseline justify-between gap-sm">
+      <label for="slider-break">Remind me to take a break after</label>
+      <output class="font-regular (font-variant-numeric:tabular-nums)" id="slider-break-value" for="slider-break">1 h 30 min</output>
+    </div>
+    <input type="range" class="slider" id="slider-break" name="break" min="15" max="180" step="15" value="90" aria-valuetext="1 hour 30 minutes">
+  </div>
+</div>
+<script>
+  var volume = document.getElementById('slider-volume')
+  volume.addEventListener('input', function () {
+    document.getElementById('slider-volume-value').value = volume.value + '%'
+  })
+
+  var rest = document.getElementById('slider-break')
+  rest.addEventListener('input', function () {
+    var hours = Math.floor(rest.value / 60), minutes = rest.value % 60
+    document.getElementById('slider-break-value').value = (hours ? hours + ' h ' : '') + (minutes ? minutes + ' min' : '')
+    rest.setAttribute('aria-valuetext', (hours ? hours + (hours > 1 ? ' hours ' : ' hour ') : '') + (minutes ? minutes + ' minutes' : ''))
+  })
+</script>`} caption="손잡이를 드래그하거나, 손잡이에 포커스를 두고 방향키를 사용해 보세요." />
 
 ## 트랙 채우기 \{#the-fill\}
 
@@ -24,8 +61,69 @@ import ContractTable from '~/site/components/ContractTable.astro'
 </label>
 <label class="field">
   Opacity
-  <input type="range" class="slider" value="35" disabled>
+  <input type="range" class="slider" value="35">
 </label>`} />
+
+## 눈금 \{#scale\}
+
+`step`을 지정하면 손잡이가 일부 값에만 멈추지만, 범위 입력 요소의 스타일을 바꾸면 브라우저는 그 값들에 눈금을 그리지 않습니다. 따라서 눈금은 페이지에 직접 작성합니다. 슬라이더 뒤에 `slider-scale`을 두고, 가장 작은 값부터 가장 큰 값까지 멈추는 지점마다 `slider-mark`를 하나씩 넣으세요. 표시는 눈금 하나와 그 아래에 담긴 텍스트로 이루어지며, 비어 있는 표시는 눈금만 그립니다.
+
+표시는 균등한 간격으로 놓이며, 각 표시의 너비는 손잡이와 같습니다. 손잡이는 트랙의 양 끝에서 자기 너비의 절반만큼 안쪽에서 멈추므로, 왼쪽에서 오른쪽으로 쓰든 오른쪽에서 왼쪽으로 쓰든 모든 눈금은 그 지점에 멈춘 손잡이의 중심 아래에 놓입니다. 첫 번째와 마지막 표시는 텍스트를 트랙의 양 끝 안쪽에 두며, 이때 움직이는 것은 텍스트뿐이고 눈금은 멈추는 지점에 그대로 남습니다.
+
+<ComponentPreview name="scale" height={216} title="눈금" background="plain" bodyClass="p-lg" html={`<div class="flex flex-col gap-lg w-full max-w(360) mx-auto">
+  <div class="field">
+    <label for="slider-zoom">Zoom</label>
+    <input type="range" class="slider" id="slider-zoom" name="zoom" min="50" max="200" step="50" value="100" aria-valuetext="100%">
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">50%</span>
+      <span class="slider-mark">100%</span>
+      <span class="slider-mark">150%</span>
+      <span class="slider-mark">200%</span>
+    </div>
+  </div>
+  <div class="field">
+    <label for="slider-brightness">Brightness</label>
+    <input type="range" class="slider" id="slider-brightness" name="brightness" value="50" list="slider-brightness-stops">
+    <datalist id="slider-brightness-stops"><option value="0"></option><option value="25"></option><option value="50"></option><option value="75"></option><option value="100"></option></datalist>
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">0</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">50</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">100</span>
+    </div>
+  </div>
+</div>
+<script>
+  var zoom = document.getElementById('slider-zoom')
+  zoom.addEventListener('input', function () {
+    zoom.setAttribute('aria-valuetext', zoom.value + '%')
+  })
+</script>`} caption="Zoom은 네 값에만 멈춥니다. Brightness는 어떤 값이든 받으며, 눈금은 4분의 1 지점마다 표시됩니다." />
+
+눈금은 장식이므로 `aria-hidden="true"`를 지정합니다. 값은 슬라이더가 직접 알리며, 표시는 값을 바꾸는 두 번째 컨트롤이 아닙니다. 눈금을 누르면 그 아래에 있는 요소에 입력이 전달되며, 터치 화면에서는 그 요소가 44px까지 넓어진 슬라이더 자신의 조작 영역입니다.
+
+모든 값을 받는 슬라이더도 슬라이더의 `list`가 가리키는 `<datalist>`에 멈출 지점을 나열할 수 있습니다. 그러면 Chromium은 목록의 값 가까이 드래그한 손잡이를 그 값으로 끌어당기며, 그 사이의 값도 계속 선택할 수 있습니다. 다른 브라우저는 이 목록을 무시하며, 눈금은 똑같이 그려집니다. 눈금에는 자체 값이 없습니다. 표시가 `min`, `max`, `step`으로 정해지는 값과 일치해야 올바른 눈금이 됩니다.
+
+## 양 끝의 레이블 \{#ends\}
+
+양 끝을 가리키는 단어는 표시가 두 개인 눈금으로 작성합니다. 첫 번째 표시는 트랙의 시작에서 시작하고, 마지막 표시는 트랙의 끝에서 끝납니다. 양 끝에 아이콘을 두려면 대신 직접 구성합니다. `flex items-center gap-sm` 행 안에서 흐린 잉크색의 [아이콘](/components/icon) 두 개 사이에 슬라이더를 두면, 슬라이더가 아이콘이 남긴 공간을 차지합니다.
+
+<ComponentPreview name="ends" height={176} title="양 끝의 레이블" background="plain" bodyClass="p-lg" html={`<div class="flex flex-col gap-lg w-full max-w(360) mx-auto">
+  <div class="field">
+    <label for="slider-reply">Reply length</label>
+    <input type="range" class="slider" id="slider-reply" name="reply" value="30">
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">Brief</span>
+      <span class="slider-mark">Thorough</span>
+    </div>
+  </div>
+  <div class="flex items-center gap-sm fg-text-muted">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6L4.4365 6A0.6 0.6 0 0 0 4.8378 5.846L6.9986 3.9013A0.6 0.6 0 0 1 8 4.3472L8 11.6528A0.6 0.6 0 0 1 6.9986 12.0987L4.8378 10.154A0.6 0.6 0 0 0 4.4365 10L2.6 10A0.6 0.6 0 0 1 2 9.4L2 6.6A0.6 0.6 0 0 1 2.6 6Z"/><path d="M10.3333 6C11.3333 7 11.3333 9 10.3333 10"/></svg>
+    <input type="range" class="slider" name="volume" value="60" aria-label="Volume">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6L4.4365 6A0.6 0.6 0 0 0 4.8378 5.846L6.9986 3.9013A0.6 0.6 0 0 1 8 4.3472L8 11.6528A0.6 0.6 0 0 1 6.9986 12.0987L4.8378 10.154A0.6 0.6 0 0 0 4.4365 10L2.6 10A0.6 0.6 0 0 1 2 9.4L2 6.6A0.6 0.6 0 0 1 2.6 6Z"/><path d="M10.3333 6C11.3333 7 11.3333 9 10.3333 10"/><path d="M12.3333 3.6667C14.6667 6 14.6667 10 12.3333 12.3333"/></svg>
+  </div>
+</div>`} />
 
 ## 세로 방향 \{#vertical\}
 
@@ -52,10 +150,62 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 범위 입력 요소를 회전할 수 없는 브라우저에서는 지정된 길이의 가로 슬라이더로 그려지며, 여전히 작동합니다. Chromium, Safari 17.4, Firefox는 회전을 지원합니다.
 
+세로 슬라이더 뒤에 `slider-scale`을 작성해 한 행에 함께 두면 눈금이 트랙 옆을 따라 위로 이어집니다. 첫 번째 표시는 가장 작은 값이 있는 아래쪽 끝에 놓이며, 각 눈금은 그 지점에 멈춘 손잡이의 중심과 같은 높이에 놓입니다.
+
+<ComponentPreview name="vertical-scale" height={248} title="눈금이 있는 세로 슬라이더" background="plain" bodyClass="flex items-end justify-center gap-xl p-lg" html={`<div class="field (justify-items:center)">
+  <div class="flex">
+    <input type="range" class="slider slider-vertical h(160)" id="slider-low" min="-12" max="12" step="6" value="6" aria-valuetext="+6 dB">
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">−12</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">0</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">+12</span>
+    </div>
+  </div>
+  <label for="slider-low">Low shelf</label>
+</div>
+<script>
+  var shelf = document.getElementById('slider-low')
+  shelf.addEventListener('input', function () {
+    shelf.setAttribute('aria-valuetext', (shelf.value > 0 ? '+' : '') + shelf.value + ' dB')
+  })
+</script>`} />
+
+## 비활성화 \{#disabled\}
+
+비활성화된 슬라이더는 채우기와 손잡이를 포함해 전체가 흐려지며, 뒤에 있는 눈금도 함께 흐려집니다. `field` 안에서는 레이블과 그 옆의 값이 비활성 잉크색으로 바뀝니다. 슬라이더는 탭 순서에서 빠지고 그 값은 폼과 함께 전송되지 않으므로, 바꿀 수 없는 이유가 분명하지 않다면 가까운 곳에 그 이유를 적으세요.
+
+<ComponentPreview name="disabled" height={144} title="비활성화" background="plain" bodyClass="p-lg" html={`<div class="field w-full max-w(360) mx-auto">
+  <div class="flex items-baseline justify-between gap-sm">
+    <label for="slider-quality">Export quality</label>
+    <output class="font-regular (font-variant-numeric:tabular-nums)" for="slider-quality">80%</output>
+  </div>
+  <input type="range" class="slider" id="slider-quality" name="quality" step="20" value="80" disabled aria-describedby="slider-quality-hint">
+  <div class="slider-scale" aria-hidden="true">
+    <span class="slider-mark">0</span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark">100</span>
+  </div>
+  <span class="field-hint" id="slider-quality-hint">PNG is lossless, so it has no quality to set.</span>
+</div>`} />
+
+## 키보드 \{#keyboard\}
+
+키 조작은 네이티브 범위 입력 요소의 동작을 따릅니다.
+
+<ContractTable name="slider" show="keyboard" />
+
 ## 접근성 \{#accessibility\}
 
-- `field` 레이블이나 `aria-label`로 슬라이더에 이름을 지정하세요.
-- 슬라이더에는 숫자가 표시되지 않습니다. 정확한 값이 중요하다면 슬라이더 옆에 값을 표시하거나 [입력 필드](/components/input)에 `type="number"`를 사용하세요.
+- `field` 레이블, `<label for>`, `aria-label` 중 하나로 슬라이더에 이름을 지정하세요.
+- 슬라이더는 숫자만 알립니다. 값에 단위가 있거나 사용자에게 숫자로 읽히지 않는 값이라면 `aria-valuetext`에 페이지가 표시하는 문구를 지정하고, 값이 바뀔 때마다 갱신하세요.
+- `<output>`은 상태 영역이므로 스크린 리더가 새 값을 슬라이더에서 한 번, 출력 요소에서 또 한 번 읽을 수 있습니다. 둘이 같은 내용을 말한다면 출력 요소에 `aria-hidden="true"`를 지정해 한 번만 읽히게 하세요.
+- 위치보다 정확한 값이 중요하다면 슬라이더에 [스테퍼](/components/stepper)를 함께 두거나, 대신 [입력 필드](/components/input)에 `type="number"`를 사용하세요.
+- 눈금은 보조 기술에서 숨겨지므로, 슬라이더의 값이 이미 알려 주지 않는 내용을 눈금에 담지 마세요.
 - 터치 화면에서도 손잡이는 크기를 유지하며, 입력 요소의 터치 조작 영역은 트랙을 가로지르는 방향으로 총 44px입니다. 따라서 슬라이더의 모양은 바뀌지 않으면서도 손가락으로 조작할 공간이 충분합니다.
 
 ## 클래스 \{#classes\}
@@ -65,6 +215,10 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 사용자 지정 속성 \{#custom-properties\}
 
 <ContractTable name="slider" show="properties" />
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['range', 'stepper', 'dial', 'color-picker', 'player']} />
 
 ## 소스 \{#source\}
 

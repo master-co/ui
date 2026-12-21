@@ -5,9 +5,10 @@ description: "每条回复都用连线指向它所回复的评论。"
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
-讨论串由评论及其回复组成，常见于文档、评审或议题下方。每条评论的 [头像](/components/avatar) 位于一列，正文排在旁边。回复排在正文下方，一条细线从评论头像向下延伸，再转向每条回复。读者顺着连线就能看出每条回复对应哪条评论，无需根据缩进判断。
+讨论串由评论及其回复组成，常见于文档、评审或议题下方。每条评论的[头像](/components/avatar)位于一列，正文排在旁边。回复排在正文下方，一条细线从评论头像向下延伸，再转向每条回复。读者顺着连线就能看出每条回复对应哪条评论，无需根据缩进判断。
 
 <ComponentPreview name="default" height={376} narrowHeight={656} title="讨论串" bodyClass="p-lg" html={`<div class="card max-w(480) mx-auto">
   <ol class="thread">
@@ -49,16 +50,18 @@ import ContractTable from '~/site/components/ContractTable.astro'
 `thread` 是一个列表，每个 `thread-item` 是一条评论，依次包含以下三个子元素：
 
 1. `thread-avatar` 包裹头像，构成连线向下延伸的一列。
-2. `thread-body` 容纳正文内容：先放一个 `thread-header`，其中包含 `thread-author`，并在姓名旁放一个 `thread-meta`，然后为每段文字各放一个 `thread-text`。无论页面如何设置段落的外边距，标题行和正文段落的外边距都为零。后面还可以放其他内容，例如 [引用](/components/quote) 或一排视觉上不抢眼的按钮。
+2. `thread-body` 容纳正文内容：先放一个 `thread-header`，其中包含 `thread-author`，并在姓名旁放一个 `thread-meta`，然后为每段文字各放一个 `thread-text`。无论页面如何设置段落的外边距，标题行和正文段落的外边距都为零。后面还可以放其他内容，例如[引用块](/components/quote)，最后是 `thread-actions`，即读者对这条评论可执行的操作所在的一行：它的[表情回应](/components/reaction)、Reply 和一个菜单。
 3. 有回复时，`thread-replies` 包含回复当前评论的 `thread-item` 列表。
 
 评论下方有回复时，连线会自动出现。每条回复通过一段折线接入连线，折线在头像前止住。连线各段互不重叠，因为线条的墨色是半透明的，两段叠加会使局部变深。
 
 ## 嵌套 \{#nesting\}
 
-回复也可以有回复。在回复内放入一个 `thread-replies`，连线就会向内延伸一层。评论头像使用 [头像](/components/avatar) 的默认尺寸 32px；回复头像无论嵌套多深，都使用 24px 的 `avatar-sm`。
+回复也可以有回复。在回复内放入一个 `thread-replies`，连线就会向内延伸一层。评论头像使用[头像](/components/avatar)的默认尺寸 32px；回复头像无论嵌套多深，都使用 24px 的 `avatar-sm`。
 
-嵌套两三层就够了。每多一层就占用 36px 的宽度，手机上的讨论串嵌套太深，正文就没有足够的空间。达到这个层级后，如需继续回复，就在回复开头写上被回复者的姓名，并将回复留在同一层。
+嵌套两三层就够了。每多一层，正文就少 36px 的宽度，手机上的讨论串嵌套太深，正文就没有足够的空间。达到这个层级后，如需继续回复，就在回复开头写上被回复者的姓名，并将回复留在同一层。
+
+讨论串是一个尺寸容器，宽度小于 24rem 时会还回一部分宽度，回复的起点更靠近它所连接的连线：第一层回复从所回复评论的正文起向内缩进 24px，更深的每一层从上一层的正文起向内缩进 28px，而原本每一层都要缩进 36px。头像保持原有尺寸，正文与头像的距离也不变，只有折线变短。如果讨论串需要不同的设置，可用 `--thread-avatar` 和 `--thread-gap` 设置头像列的宽度和间隙。
 
 <ComponentPreview name="nesting" height={284} narrowHeight={472} title="嵌套" bodyClass="p-lg" html={`<div class="card max-w(480) mx-auto">
   <ol class="thread">
@@ -95,9 +98,9 @@ import ContractTable from '~/site/components/ContractTable.astro'
 外部人员也会阅读的讨论串，例如客户与客服的对话，或客户对提案的评论，还包含另外两类条目。
 
 - **仅团队可见的备注**是带 `thread-note` 的 `thread-item`。备注文字位于[凹槽](/components/surface)中，凹槽这种下凹的表面表示内容不对外公开。凹槽向头像一侧延伸进间隙，因此文字仍与其他评论的文字从同一位置开始。还要用文字说明：姓名旁的 `thread-meta` 在锁形图标后写着“内部备注”。备注内的回复也是备注，同样显示在凹槽中。
-- **评论之间发生的事**用 `thread-event` 表示，例如谁分配了这段对话、对话的状态变成了什么。它的 `thread-event-marker` 是一个包住图标的小凹槽，为空时显示为小圆点，位于头像列的正中；`thread-event-text` 使用弱化颜色，字号比评论小一档，其中用 `thread-author` 表示操作者，用 `thread-meta` 表示时间。相邻的事件间隔 8px，作为一段连续的记录。
+- **评论之间发生的事**用 `thread-event` 表示，例如谁分配了这段对话、对话的状态变成了什么。它的 `thread-event-marker` 是一个包住图标的小凹槽，为空时显示为小圆点，位于头像列的正中；`thread-event-text` 使用弱化墨色，字号比评论小一档，其中用 `thread-author` 表示操作者，用 `thread-meta` 表示时间。相邻的事件间隔 8px，作为一段连续的记录。
 
-<ComponentPreview name="notes-and-events" height={464} mediumHeight={488} narrowHeight={904} title="备注和事件" bodyClass="p-lg" html={`<div class="card max-w(520) mx-auto">
+<ComponentPreview name="notes-and-events" height={464} mediumHeight={488} narrowHeight={903} title="备注和事件" bodyClass="p-lg" html={`<div class="card max-w(520) mx-auto">
   <ol class="thread">
     <li class="thread-item">
       <span class="thread-avatar"><span class="avatar">SK</span></span>
@@ -137,9 +140,50 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 只为改变所讨论对象的事情记录事件，例如分配、状态或截止日期，不要记录每次查看和每次编辑：每两条评论之间都夹着事件的讨论串，会把对话本身淹没。备注是否会发送给客户，由你的应用决定，与类名无关：`thread-note` 只改变它的外观。
 
+## 发送中与发送失败 \{#sending\}
+
+评论一经发布就会立即出现在讨论串中，此时服务器尚未收到它。发送期间，为它的 `thread-item` 设置 `aria-busy="true"`：正文以弱化的墨色等待，姓名旁的 `thread-meta` 显示 Sending，前面带一个 [`spinner-inline`](/components/spinner)。保存成功后，移除该属性，并在原来显示这个词的位置写上时间。
+
+未能保存时，要用文字说明两次。`thread-meta` 显示 Not sent，正文下方的 `thread-error` 说明原因；这一行存在期间，元信息使用危险墨色。它下方的 `thread-actions` 提供解决办法：Try again 和 Discard。正文保持原样，仍使用正文墨色，因此无需重新输入任何内容。
+
+<ComponentPreview name="sending" height={352} narrowHeight={464} title="发送中与发送失败" bodyClass="p-lg" html={`<div class="card max-w(480) mx-auto">
+  <ol class="thread">
+    <li class="thread-item">
+      <span class="thread-avatar"><span class="avatar">GH</span></span>
+      <div class="thread-body">
+        <p class="thread-header"><span class="thread-author">Grace Hopper</span> <time class="thread-meta" datetime="2026-11-12T08:02Z">3h</time></p>
+        <p class="thread-text">Can we ship the contracts before the framework components?</p>
+      </div>
+      <ol class="thread-replies">
+        <li class="thread-item" aria-busy="true">
+          <span class="thread-avatar"><span class="avatar avatar-sm">AL</span></span>
+          <div class="thread-body">
+            <p class="thread-header"><span class="thread-author">Ada Lovelace</span> <span class="thread-meta"><span class="spinner spinner-inline" aria-hidden="true"></span> Sending…</span></p>
+            <p class="thread-text">Yes, they do not depend on each other.</p>
+          </div>
+        </li>
+        <li class="thread-item">
+          <span class="thread-avatar"><span class="avatar avatar-sm">AL</span></span>
+          <div class="thread-body">
+            <p class="thread-header"><span class="thread-author">Ada Lovelace</span> <span class="thread-meta">Not sent</span></p>
+            <p class="thread-text">I can have them reviewed by Tuesday.</p>
+            <p class="thread-error">The connection was lost before this comment was saved.</p>
+            <div class="thread-actions">
+              <button type="button" class="btn btn-sm">Try again</button>
+              <button type="button" class="btn btn-quiet btn-sm">Discard</button>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </li>
+  </ol>
+</div>`} />
+
+样式表只绘制这两种状态，不发送任何内容：发布、重试和放弃都由应用负责。[评论](/blocks/comments)区块用本地数据实现了这三项操作。
+
 ## 讨论串还是消息 \{#thread-or-message\}
 
-讨论串围绕一个主题展开，各条评论地位平等，都可以被回复。一条 [消息](/components/message) 是双方对话中的一次发言，以指向发言者的气泡呈现。没有人回复的事件用 [时间线](/components/timeline) 呈现。
+讨论串围绕一个主题展开，各条评论地位平等，都可以被回复。一条[消息](/components/message)是双方对话中的一次发言，以指向发言者的气泡呈现。没有人回复的事件用[时间线](/components/timeline)呈现。
 
 ## 无障碍 \{#accessibility\}
 
@@ -149,6 +193,8 @@ import ContractTable from '~/site/components/ContractTable.astro'
 - 作者姓名旁显示姓名首字母或照片的头像仅作装饰，因为旁边已有姓名文本。
 - 备注在 `thread-meta` 中用文字“内部备注”说明自己的身份，因为凹槽不会被朗读。文字旁的锁形图标带有 `aria-hidden`。
 - 事件是同一列表中的条目，因此会被计数，并在评论之间按其位置朗读。事件标记仅作装饰，由文字说明发生了什么。
+- 未发送的评论要用文字说明这一点，即 Not sent 和原因：危险墨色不会被朗读，在强制颜色模式下也会变成文本颜色。失败发生时，也要在带 `role="status"` 的实时区域中播报，因为这一行出现在远离焦点的位置。Try again 和 Discard 是真正的按钮。
+- `aria-busy="true"` 告诉辅助技术这条评论仍在变化。无论发送成功还是失败，结束时都要移除它，否则这条评论可能永远不会被朗读。
 
 ## 类名 \{#classes\}
 
@@ -157,6 +203,12 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 自定义属性 \{#custom-properties\}
 
 <ContractTable name="thread" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['message', 'reaction', 'avatar', 'timeline']} />
+
+<ComponentLinks kind="blocks" slugs={['comments']} />
 
 ## 源码 \{#source\}
 

@@ -13,8 +13,28 @@
  * With `filter: false` the script hides nothing: the page, or a server, decides which options the list
  * holds, and writes them while the reader types. Whenever the options change, the first of them becomes the
  * active one unless one still is.
+ *
+ * While the options are on their way the page says so with `aria-busy="true"` on the list, and takes it
+ * away when they are written, or when they could not be loaded. A busy list has no active option of the
+ * script's choosing: the options it still shows answered an older query, so Enter waits for the answer
+ * instead of running one of them. An option the reader moved to with the arrows stays theirs to run. When
+ * the list is busy no longer, the first option becomes the active one.
+ *
+ * A `command-status` in the dialog, a `role="status"` that takes no room, is told what the list shows in
+ * place of options: the words of its `listbox-busy` line while it is busy, those of its `listbox-empty`
+ * once it holds no option. It is told after a pause, so an answer that comes at once, and each key of a
+ * reader still typing, say nothing.
+ *
+ * A phone's keyboard takes the foot of the viewport, and on most phones no CSS unit says so. While the
+ * palette is open the script writes the height of the visual viewport to `--command-viewport-height` on the
+ * dialog, each time it changes, and the stylesheet ends the palette above the keys. It takes the property
+ * away when the palette closes.
+ *
+ * An option with `listbox-action` is never filtered out: a row such as "Search the documentation for…"
+ * stays under whatever matches, and under the line that says nothing does. It is a command as the others
+ * are: running it closes the palette.
  */
-import { activate, enabled, filter, options, step } from './internal.js'
+import { activate, enabled, filter, isAction, label, options, step } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -42,22 +62,71 @@ export function command(root, { shortcut = 'k', filter: filtering = true } = {})
   // An option the markup already marks active is announced from the start, not after the first key.
   if (active() && enabled(/** @type {Element} */ (active()))) activate(field, list, /** @type {HTMLElement} */ (active()))
 
+  /** The page says its options are on their way: the ones the list shows answered an older query. */
+  const busy = () => list.getAttribute('aria-busy') === 'true'
+  /** True once the reader has moved the active option with the keys, until they type again. */
+  let moved = false
+
+  const status = root.querySelector('.command-status')
+  /** What the status region was last told. */
+  let said = ''
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let saying
+  /**
+   * Tell the status region what the open palette shows in place of options, after a pause: that they are on
+   * their way, or that there are none. The same words are not said twice in a row, and nothing is said of a
+   * list that holds a match, whose name the active option already gives.
+   */
+  const say = () => {
+    if (!status) return
+    const line = !root.open || options(list).some((option) => !isAction(option)) ? null : list.querySelector(busy() ? '.listbox-busy' : '.listbox-empty')
+    const words = line ? label(line) : ''
+    if (words === said) return
+    clearTimeout(saying)
+    said = words
+    if (!words) status.textContent = ''
+    else saying = setTimeout(() => { status.textContent = words }, 400)
+  }
+  signal.addEventListener('abort', () => clearTimeout(saying))
+
   field.addEventListener('input', () => {
     if (filtering) filter(list, field.value)
-    activate(field, list, options(list)[0])
+    moved = false
+    activate(field, list, busy() ? null : options(list)[0])
+    say()
   }, { signal })
 
   // Options written later, by a framework or from a server, leave the palette without an active option, or
-  // with one that has left: the first of them becomes it.
+  // with one that has left: the first of them becomes it. While the page says the list is busy, what it
+  // shows is an older answer: an active option the reader did not move to is let go, and the first of the
+  // new ones becomes it once the list is busy no longer.
   if (typeof MutationObserver === 'function') {
     const observer = new MutationObserver(() => {
       if (filtering) filter(list, field.value)
       const current = active()
-      if (!current || !options(list).includes(current)) activate(field, list, options(list)[0])
+      if (busy()) {
+        if (!moved && current) activate(field, list, null)
+      } else if (!current || !options(list).includes(current)) activate(field, list, options(list)[0])
+      say()
     })
-    observer.observe(list, { childList: true, characterData: true, subtree: true })
+    observer.observe(list, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] })
     signal.addEventListener('abort', () => observer.disconnect())
   }
+
+  // What is left of the viewport over a keyboard is something only the visual viewport's event knows: the
+  // stylesheet takes it as a custom property and does the fitting. Pinched closer, the palette keeps the
+  // height it has at rest.
+  const view = root.ownerDocument.defaultView?.visualViewport
+  const fit = () => {
+    if (view && root.open) root.style.setProperty('--command-viewport-height', `${Math.floor(view.height * view.scale)}px`)
+    else root.style.removeProperty('--command-viewport-height')
+  }
+  view?.addEventListener('resize', fit, { signal })
+  signal.addEventListener('abort', () => root.style.removeProperty('--command-viewport-height'))
+
+  // The palette says what it shows when it opens, and nothing once it has closed. Where a dialog says no
+  // toggle, the focus its field takes as it opens says it is open.
+  for (const type of ['toggle', 'close', 'focusin']) root.addEventListener(type, () => { say(); fit() }, { signal })
 
   field.addEventListener('keydown', (event) => {
     // While an input method composes, Enter and the arrows belong to it. Safari ends the composition before the
@@ -72,14 +141,20 @@ export function command(root, { shortcut = 'k', filter: filtering = true } = {})
       // With Shift held, Home and End stay the field's own: they select its text.
       case 'Home': if (event.shiftKey) return; to = items[0]; break
       case 'End': if (event.shiftKey) return; to = items.at(-1); break
+      // In a busy list with no active option Enter waits: the answer to what was typed is on its way, and
+      // neither an older command nor a form around the palette is what the reader meant.
       case 'Enter':
-        if (!current || !items.includes(current)) return
+        if (!current || !items.includes(current)) {
+          if (busy()) event.preventDefault()
+          return
+        }
         event.preventDefault()
         current.click()
         return
       default: return
     }
     event.preventDefault()
+    moved = true
     activate(field, list, to)
   }, { signal })
 
@@ -110,9 +185,12 @@ export function command(root, { shortcut = 'k', filter: filtering = true } = {})
     root.ownerDocument.addEventListener('keydown', toggle, { signal })
   }
 
-  // The palette opens with an active option, so Enter has something to run.
+  // The palette opens with an active option, so Enter has something to run, unless its options are still on
+  // their way.
   if (filtering && field.value) filter(list, field.value)
   const marked = active()
-  if (!marked || !options(list).includes(marked)) activate(field, list, options(list)[0])
+  if (!busy() && (!marked || !options(list).includes(marked))) activate(field, list, options(list)[0])
+  say()
+  fit()
   return detach
 }

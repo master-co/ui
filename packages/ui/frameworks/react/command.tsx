@@ -13,6 +13,11 @@ export interface CommandItem {
   href?: string
   onSelect?: () => void
   disabled?: boolean
+  /**
+   * An action of the list and not one of its matches, such as "Search the documentation": typing never
+   * filters it out, so it stays under whatever matches and under the line that says nothing does.
+   */
+  action?: boolean
 }
 
 export interface CommandProps extends Omit<ComponentProps<'dialog'>, 'open' | 'onSelect' | 'children' | 'ref'> {
@@ -29,11 +34,21 @@ export interface CommandProps extends Omit<ComponentProps<'dialog'>, 'open' | 'o
   placeholder?: string
   /** The name of the list of commands. */
   listLabel: string
+  /** What the list says when no command matches. */
   empty?: ReactNode
+  /**
+   * True while the results are on their way from a server: the list says `aria-busy`, shows `loading` where
+   * it would say nothing matches, and Enter waits for the answer instead of running a result of an older one.
+   */
+  busy?: boolean
+  /** What the list says while it is busy and has no result to show, such as "Searching…". */
+  loading?: ReactNode
+  /** The name of the button that closes the palette on a touch screen, where there is no Esc. Without it, none is written. */
+  closeLabel?: string
 }
 
 /** A command palette: a native dialog over a search field and a list. Name the dialog with `aria-label`. */
-export function Command({ items, open, onOpenChange, shortcut = 'k', filter = true, onSearch, searchLabel, placeholder, listLabel, empty, className, ...dialog }: CommandProps) {
+export function Command({ items, open, onOpenChange, shortcut = 'k', filter = true, onSearch, searchLabel, placeholder, listLabel, empty, busy, loading, closeLabel, className, ...dialog }: CommandProps) {
   const id = useId()
   const element = useRef<HTMLDialogElement | null>(null)
   const attach = useBehavior(command, { shortcut, filter })
@@ -71,8 +86,8 @@ export function Command({ items, open, onOpenChange, shortcut = 'k', filter = tr
   const groups = [...new Set(items.map(item => item.group))]
   // A command that is disabled goes nowhere and runs nothing, whatever presses it.
   const option = (item: CommandItem, at: number) => item.href
-    ? <a className="listbox-option" role="option" key={at} href={item.disabled ? undefined : item.href} aria-disabled={item.disabled || undefined}>{item.label}{item.hint !== undefined && <span className="listbox-end">{item.hint}</span>}</a>
-    : <div className="listbox-option" role="option" key={at} onClick={item.disabled ? undefined : item.onSelect} aria-disabled={item.disabled || undefined}>{item.label}{item.hint !== undefined && <span className="listbox-end">{item.hint}</span>}</div>
+    ? <a className={item.action ? 'listbox-option listbox-action' : 'listbox-option'} role="option" key={at} href={item.disabled ? undefined : item.href} aria-disabled={item.disabled || undefined}>{item.label}{item.hint !== undefined && <span className="listbox-end">{item.hint}</span>}</a>
+    : <div className={item.action ? 'listbox-option listbox-action' : 'listbox-option'} role="option" key={at} onClick={item.disabled ? undefined : item.onSelect} aria-disabled={item.disabled || undefined}>{item.label}{item.hint !== undefined && <span className="listbox-end">{item.hint}</span>}</div>
 
   return (
     <dialog
@@ -82,9 +97,12 @@ export function Command({ items, open, onOpenChange, shortcut = 'k', filter = tr
       {...dialog}
     >
       <label className="command-search">
+        <svg className="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75" /><path d="M12.8159 12.8159L17.5 17.5" /></svg>
+        {loading !== undefined && <span className="spinner" aria-hidden="true" />}
         <input className="command-input" type="search" role="combobox" aria-expanded="true" aria-controls={`${id}list`} aria-autocomplete="list" aria-label={searchLabel} autoComplete="off" placeholder={placeholder} autoFocus onInput={event => onSearch?.(event.currentTarget.value)} />
       </label>
-      <div className="listbox command-list" id={`${id}list`} role="listbox" aria-label={listLabel}>
+      {closeLabel !== undefined && <button type="button" className="btn btn-quiet btn-sm btn-square dialog-close" aria-label={closeLabel} onClick={() => element.current?.close()}><svg className="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4L12 12" /><path d="M4 12L12 4" /></svg></button>}
+      <div className="listbox command-list" id={`${id}list`} role="listbox" aria-label={listLabel} aria-busy={busy || undefined}>
         {groups.map((group, index) => group === undefined
           ? items.map((item, at) => item.group === undefined && option(item, at))
           : (
@@ -93,8 +111,11 @@ export function Command({ items, open, onOpenChange, shortcut = 'k', filter = tr
                 {items.map((item, at) => item.group === group && option(item, at))}
               </div>
             ))}
+        {loading !== undefined && <div className="listbox-busy">{loading}</div>}
         {empty !== undefined && <div className="listbox-empty">{empty}</div>}
       </div>
+      {/* The behavior writes what the list shows in place of commands; React gives it no children to write over. */}
+      {(loading !== undefined || empty !== undefined) && <p className="command-status" role="status" />}
     </dialog>
   )
 }

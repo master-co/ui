@@ -2,6 +2,8 @@
  * Alert: a message in the flow of the page, about the page it sits in.
  * A flat face with a half-pixel contour; a status tints the face faintly and colors the icon, and the words
  * stay in ink, so the hue never carries the meaning alone. When there is no room, the action wraps under the text.
+ * An alert the reader may dismiss holds a quiet square button in its corner at the end, which a script of the
+ * page's answers: the alert is in the flow and has a role of its own, so it is not a dialog that closes itself.
  */
 @layer components.ui {
   .alert {
@@ -73,9 +75,38 @@
    * alert's less that inset, so its face is concentric with the alert's. Wrapped under the words it starts on
    * their edge, and the end it reaches into is room it does not use.
    */
-  .alert-body ~ .btn:nth-last-child(1 of .btn) {
+  .alert-body ~ .btn:nth-last-child(1 of .btn:not(.alert-close)) {
     --btn-radius: calc(var(--alert-radius) - (.75rem + (var(--font-size-control) * 1.5 - var(--btn-height)) / 2) / var(--corner-scale));
     margin-inline-end: calc(.75rem + (var(--font-size-control) * 1.5 - var(--btn-height)) / 2 - .875rem);
+  }
+
+  /*
+   * The button that dismisses the alert: a quiet square (btn-quiet btn-square btn-xs) in the corner at the end,
+   * as far from the end as it stands from the top, with the alert's corner less that inset, so the chip it shows
+   * under the pointer is concentric with the alert. It centers on the first line of the words as every button
+   * the alert holds does, by the block margins above. It is out of the row: the words and the action keep the
+   * line, the action still wraps under the words in a narrow alert, and the cross never does.
+   */
+  .alert .alert-close {
+    --btn-radius: calc(var(--alert-radius) - (.75rem + (var(--font-size-control) * 1.5 - var(--btn-height)) / 2) / var(--corner-scale));
+    position: absolute;
+    inset-block-start: .75rem;
+    inset-inline-end: calc(.75rem + (var(--font-size-control) * 1.5 - var(--btn-height)) / 2);
+    margin-inline: 0;
+  }
+
+  /*
+   * The alert keeps the cross's room at its end, and 12px between it and the words, as between any two parts.
+   * An action before it stands 4px away, not 12: a quiet button draws only its glyph, 10px inside its box, so
+   * across the whole gap the two would read as strangers, and at 4px the cross's chip still clears the action's face.
+   */
+  .alert:has(.alert-close) {
+    position: relative;
+    padding-inline-end: calc(.75rem + (var(--font-size-control) * 1.5 - var(--height-control-xs)) / 2 + var(--height-control-xs) + .75rem);
+  }
+
+  .alert:has(.alert-close) .alert-body ~ .btn:nth-last-child(1 of .btn:not(.alert-close)) {
+    margin-inline-end: -.5rem;
   }
 
   /* The words take the remaining width and never shrink below a readable measure before the action wraps. */
@@ -87,19 +118,23 @@
   }
 
   /* Reserve an icon-width inset for an action on either line. On the first line the body's
-   * end margin gives that inset back. Its maximum keeps a wrapped paragraph inside the alert. */
-  .alert-icon:not([hidden]) ~ .alert-body:has(+ :is(.btn, :any-link)) {
+   * end margin gives that inset back. Its maximum keeps a wrapped paragraph inside the alert.
+   * The button that dismisses is no action of the row: it is out of it, and the words stop before its room. */
+  .alert-icon:not([hidden]) ~ .alert-body:has(+ :is(.btn:not(.alert-close), :any-link)) {
     margin-inline-end: calc(-1 * var(--alert-text-inset));
     max-inline-size: calc(100% - var(--alert-text-inset));
   }
 
-  .alert-icon:not([hidden]) ~ .alert-body + :is(.btn, :any-link) {
+  .alert-icon:not([hidden]) ~ .alert-body + :is(.btn:not(.alert-close), :any-link) {
     margin-inline-start: var(--alert-text-inset);
   }
 
   .alert-title {
     margin: 0;
     color: var(--color-text-strong);
+    /* On a heading element it keeps the component's type, not the size and the line a page gives its headings. */
+    font-size: inherit;
+    line-height: inherit;
     font-weight: var(--font-weight-title, var(--font-weight-control));
     font-family: var(--font-family-title, inherit);
     text-wrap: balance;

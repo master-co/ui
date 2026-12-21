@@ -2,7 +2,6 @@
 title: "棒グラフ"
 description: "基準線から伸びる棒で値を比較します。棒は並列、積み上げ、横向きにできます。"
 ---
-
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
@@ -48,7 +47,7 @@ addEventListener('DOMContentLoaded', function () {
 
 ## 1 本の棒を強調 \{#quiet\}
 
-グラフに CSS クラス `chart-quiet` を付けると、棒が淡い色になり、`aria-current` が付いたデータ点だけが前景色で描画されます。たとえば、1 週間のうちの今日や、閲覧者が利用中のプランを強調できます。強調する点のインデックスを `current` に指定します。`values: true` を設定すると、各棒の先端に値が表示されます。少数の棒の正確な値を示したい場合や、ホバー操作のないタッチ画面に適しています。
+グラフに CSS クラス `chart-quiet` を付けると、棒が淡い色になり、`aria-current` が付いたデータ点だけが前景色で描画されます。たとえば、1 週間のうちの今日や、利用者が加入中のプランを強調できます。強調する点のインデックスを `current` に指定します。これは各系列の棒を 1 本ずつ強調します。複数の系列のうち 1 つを前面に出すには、その名前を [`highlight`](/components/chart#highlight) に指定します。`values: true` を設定すると、各棒の先端に値が表示されます。少数の棒の正確な値を示したい場合や、ホバー操作のないタッチスクリーンに適しています。
 
 <ComponentPreview name="quiet" height={348} title="強調と値ラベル" bodyClass="p-lg" behaviors html={`<div class="card max-w(440) mx-auto">
   <div class="card-header">
@@ -69,6 +68,31 @@ addEventListener('DOMContentLoaded', function () {
   })
 })
 </script>`} />
+
+## 目標 \{#target\}
+
+棒を比べる基準となる目標は、系列ではなく[参照線](/components/chart#references)です。目標値の位置でプロットを横切る破線として、名前を添えて棒の上に描きます。棒も、凡例の項目も、値表示での位置も持たず、各棒は目標のどちら側にあるかを伝えます。
+
+<ComponentPreview name="target" height={364} title="目標" bodyClass="p-lg" behaviors html={`<div class="card max-w(440) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Tickets closed</h3>
+    <p class="card-description">Per week, against the team's target</p>
+  </div>
+  <figure class="chart" id="closed" style="--chart-height: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('closed'), {
+    type: 'bar',
+    label: 'Tickets closed per week',
+    labels: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'],
+    series: [{ name: 'Closed', values: [96, 104, 88, 131, 142, 118, 127, 109] }],
+    references: [{ value: 120, label: 'Target 120' }]
+  })
+})
+</script>`} />
+
+棒ごとに変わる目標は系列です。`type: 'line'` を指定すると、[棒に重ねた折れ線](#many)として描かれます。各棒がそれぞれ独立した指標で、それぞれの目標と比べて良し悪しを読む場合は、[ブレットグラフ](/charts/bullet)を使います。棒が 1 つの件数を原因別に分けたもので、どの少数の原因が大部分を占めるかを知りたい場合は、[パレート図](/charts/pareto)を使います。原因を並べ替え、その割合を累積していきます。
 
 ## 集計中の期間 \{#partial\}
 
@@ -93,6 +117,8 @@ addEventListener('DOMContentLoaded', function () {
   })
 })
 </script>`} />
+
+今年の 12 月を昨年の 12 月全体と比べる場合のように、一部の系列だけが集計中のときは、代わりにそれらの系列それぞれに `partial` を指定します。斜線が引かれるのはその系列の棒だけで、「so far」は月の名前ではなく各系列の名前の後に付きます。`partial: false` を指定した系列は、グラフ自体の指定があっても集計中として扱われません。[背景として示す系列](/components/chart#quiet)に、これを棒で示した例があります。
 
 ## 並列と積み上げ \{#stacked\}
 
@@ -171,7 +197,7 @@ addEventListener('DOMContentLoaded', function () {
 
 ### ゼロを境に上下へ \{#diverging\}
 
-負の値は基準線から下へ、正の値は上へ積み上がります。賛成と反対、収入と支出のように符号が反対の 2 系列は、中央の線から上下に分かれます。表示位置が変わっても両側それぞれの色を保つには、各系列のカテゴリを明示的に指定します。
+負の値は基準線から下へ、正の値は上へ積み上がります。賛成と反対、収入と支出のように符号が反対の 2 系列は、中央の線から上下に分かれます。表示位置が変わっても両側それぞれの色を保つには、各系列のカテゴリーを明示的に指定します。
 
 <ComponentPreview name="diverging" height={386} narrowHeight={408} title="ゼロを境に上下へ" bodyClass="p-lg" behaviors html={`<div class="card max-w(520) mx-auto">
   <div class="card-header">
@@ -267,7 +293,7 @@ addEventListener('DOMContentLoaded', function () {
 
 ## 多数の棒と折れ線の重ね表示 \{#many\}
 
-各帯で描画幅を分け合うため、1 週間分と同じ幅に 1 か月分を収められます。描画領域の下に表示する名前は最大 12 個で、描画領域の幅が 24rem 未満になると 1 つおきに省略します。日付のように名前が長い場合は、幅が 32rem 未満になると 1 つおきに省略し、それでも横に並ばないほど長い名前は、並べて表示できるまで間引きます。`type: 'line'` を指定した系列は、棒と同じ目盛りで折れ線として重ねて描画されます。目標値や移動平均を示すのに使えます。目盛りの異なる 2 つの指標は、左右に軸を置く二軸グラフではなく、別々のグラフに表示します。
+各帯で描画幅を分け合うため、1 週間分と同じ幅に 1 か月分を収められます。プロットの下に表示する名前は最大 12 個で、各名前は、隣の名前と並べて表示できる幅がプロットにある場合にだけ表示されます。カードが狭くなると、まず収まらない長い名前が単語の区切りで短縮され、次に名前が 1 つおきに省かれ、さらに残った名前も 1 つおきに省かれるため、どの幅でも名前同士が重なることはありません。どの棒も、引き続き完全な名前を持つデータ点です。方針の詳細は[プロットの下の名前](/components/chart#names)を参照してください。`type: 'line'` を指定した系列は、棒と同じ目盛りで折れ線として重ねて描画されます。目標値や移動平均を示すのに使えます。目盛りの異なる 2 つの指標は、左右に軸を置く二軸グラフではなく、別々のグラフに表示します。
 
 <ComponentPreview name="many" height={434} narrowHeight={504} title="30 日間" bodyClass="p-lg" responsive behaviors html={`<div class="card max-w(600) mx-auto">
   <div class="card-header">
@@ -278,19 +304,13 @@ addEventListener('DOMContentLoaded', function () {
 </div>
 <script>
 addEventListener('DOMContentLoaded', function () {
-  var requests = [49, 52, 58, 61, 44, 37, 56, 60, 64, 72, 75, 68, 45, 42, 69, 73, 81, 76, 78, 49, 48, 72, 80, 85, 83, 86, 58, 52, 82, 88]
-  var days = requests.map(function (value, index) { return 'Nov ' + (index + 1) })
-  var average = requests.map(function (value, index) {
-    var week = requests.slice(Math.max(0, index - 6), index + 1)
-    return Math.round(week.reduce(function (sum, next) { return sum + next }, 0) / week.length)
-  })
   MasterUI.chart(document.getElementById('november'), {
     type: 'bar',
     label: 'Requests per day in November, in thousands',
-    labels: days,
+    labels: Array.from({ length: 30 }, function (_, index) { return 'Nov ' + (index + 1) }),
     series: [
-      { name: 'Requests', values: requests },
-      { name: 'Weekly average', type: 'line', values: average, category: 'orange' }
+      { name: 'Requests', values: [49, 52, 58, 61, 44, 37, 56, 60, 64, 72, 75, 68, 45, 42, 69, 73, 81, 76, 78, 49, 48, 72, 80, 85, 83, 86, 58, 52, 82, 88] },
+      { name: 'Weekly average', type: 'line', category: 'orange', values: [49, 51, 53, 55, 53, 50, 51, 53, 54, 56, 58, 62, 63, 61, 62, 63, 65, 65, 66, 67, 68, 68, 69, 70, 71, 72, 73, 74, 75, 76] }
     ]
   })
 })
@@ -300,9 +320,9 @@ addEventListener('DOMContentLoaded', function () {
 
 | オプション | 既定 | |
 | --- | --- | --- |
-| `label` | なし | グラフが示す内容と単位。描画領域のアクセシブル名になります |
+| `label` | なし | グラフが示す内容と単位。プロットのアクセシブル名になります |
 | `labels` | `[]` | 軸に沿って、レーダーチャートの周囲に、またはヒートマップの各列の上に表示する名前 |
-| `series` | `[]` | 各系列に `name` と、グラフ形式に応じた `values`、`value`、`points`、`ranges`、`children` のいずれかを指定します。`category`、`type`、`low` と `high`、リングの `max` は任意です |
+| `series` | `[]` | 各系列に `name` と、グラフ形式に応じた `values`、`value`、`points`、`ranges`、`children` のいずれかを指定します。`category`、`type`、`low` と `high`、リングの `max`、[背景として示す系列](/components/chart#quiet)の `quiet`、系列独自の `partial` は任意です |
 | `stacked` | `false` | 棒や面を積み上げます。`'percent'` は各積み上げの合計を 100% にし、`'stream'` は積み上げた面を中央線の周りに配置します |
 | `horizontal` | `false` | 棒、範囲、ダンベル、箱ひげを横向きに描画します |
 | `mark` | `'bar'` | `'lollipop'` は棒を先端に点のある線で描きます |
@@ -311,13 +331,15 @@ addEventListener('DOMContentLoaded', function () {
 | `format`, `tickFormat` | ロケールに従う | 値と目盛りの表示形式。散布図の横軸には `xFormat` を使います |
 | `dots`, `values` | `false` | 折れ線のすべての点に印を付けるか、すべての棒に値を表示するか |
 | `current` | なし | `aria-current` が付くデータ点のインデックス |
-| `partial` | なし | 集計中の期間のインデックス。その期間の棒には斜線が引かれ、その期間へ向かう線は破線になり、名前にもそのことが示されます |
+| `highlight` | なし | [前面に出す](/components/chart#highlight)系列の名前、またはその配列。ほかの系列は色と位置を保ったまま控えめになります |
+| `partial` | なし | 集計中の期間のインデックス。その期間の棒には斜線が引かれ、その期間へ向かう線は破線になり、名前にもそのことが示されます。系列に指定した `partial` はその系列だけに適用され、`partial: false` を指定した系列は集計中として扱われません |
+| `references` | `[]` | [プロット上に示す値や時点](/components/chart#references)。それぞれ `label` と、目盛り上の `value`、ラベルの位置を示す `at`、または `from` から `to` までの帯のいずれかを持ちます。`tone` は任意です |
 | `legend`, `toggle` | 2 系列の場合に表示、`true` | 凡例を表示するか、凡例の項目をチェックボックスにするか |
 
 値表示、キー操作、凡例、色、目盛りは、どのグラフ形式でも共通です。すべてのオプション、CSS クラス、カスタムプロパティは [チャート](/components/chart) を参照してください。
 
 ## 関連項目 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['line', 'area', 'radar']} />
+<ComponentLinks kind="charts" slugs={['line', 'area', 'radar', 'bullet', 'pareto']} />
 
 <ComponentLinks slugs={['breakdown', 'meter']} />

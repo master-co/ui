@@ -1,5 +1,6 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -323,18 +324,275 @@ They are links, and they behave as links. That is what running no script costs:
 
 Where the `carousel` behavior is attached as well, it leaves these links to the browser and reads the current slide from the scroll they make. A page that runs the behavior writes buttons instead: they move the track alone, and one pair serves every slide.
 
+## Thumbnails \{#thumbnails\}
+
+A gallery is a carousel whose slides are chosen by their pictures: one large picture, the stage, and a strip of small ones that choose what stands on it. In a `carousel-view`, write a `carousel-thumbnails` strip with one `carousel-thumbnail` for each slide: a link to the slide's `id` with the small picture, a `carousel-thumbnail-image`, inside it.
+
+<ComponentPreview name="thumbnails" height={444} narrowHeight={380} title="Thumbnails" bodyClass="p-lg" behaviors html={`<div class="carousel-view w-full max-w(480) mx-auto" style="--figure-ratio: 3 / 2">
+  <div class="carousel" role="region" aria-label="Pictures of the flat" tabindex="0">
+    <figure class="carousel-slide figure" id="flat-armchair">
+      <img class="figure-media" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A wooden armchair with a leaf-print cushion beside a curtained window">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-desk">
+      <img class="figure-media" src="/demo/scenes/interior-desk-window-3x2.webp" alt="A wooden desk with a pleated lamp and a screen, against a pale pink wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-wall">
+      <img class="figure-media" src="/demo/scenes/interior-sunlit-wall-3x2.webp" alt="Bars of sunlight falling across a white painted wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-rings">
+      <img class="figure-media" src="/demo/scenes/still-ceramic-linen-3x2.webp" alt="Unglazed ceramic rings and a sprig of dried flowers on a linen cloth" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-carafe">
+      <img class="figure-media" src="/demo/scenes/still-stoneware-bottle-3x2.webp" alt="A speckled white stoneware carafe and two cups against a dark wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-kitchen">
+      <img class="figure-media" src="/demo/scenes/kitchen-oak-table-3x2.webp" alt="A round oak table in a kitchen, laid with a small white bottle, a bowl and a black plate" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-bowls">
+      <img class="figure-media" src="/demo/scenes/dining-bowls-oak-3x2.webp" alt="A speckled white bowl on stacked white plates, beside a wooden bowl" loading="lazy">
+    </figure>
+  </div>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-previous" aria-label="Previous picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-next" aria-label="Next picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+  <output class="badge carousel-status">1 of 7</output>
+  <nav class="carousel-thumbnails" aria-label="Choose a picture">
+    <a class="carousel-thumbnail" href="#flat-armchair" aria-label="Show picture 1 of 7: the armchair by the window"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-desk" aria-label="Show picture 2 of 7: the desk and its lamp"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-desk-window-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-wall" aria-label="Show picture 3 of 7: sunlight on the wall"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-rings" aria-label="Show picture 4 of 7: ceramic rings on linen"><img class="carousel-thumbnail-image" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-carafe" aria-label="Show picture 5 of 7: the carafe and two cups"><img class="carousel-thumbnail-image" src="/demo/scenes/still-stoneware-bottle-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-kitchen" aria-label="Show picture 6 of 7: the kitchen table"><img class="carousel-thumbnail-image" src="/demo/scenes/kitchen-oak-table-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-bowls" aria-label="Show picture 7 of 7: bowls on the oak table"><img class="carousel-thumbnail-image" src="/demo/scenes/dining-bowls-oak-4x3.webp" alt=""></a>
+  </nav>
+</div>`} />
+
+The thumbnails are written in the markup, where the dots of a plain carousel are generated as `::scroll-marker`. A link to a slide is followed in every browser, and it carries a name of its own, which a picture needs: which one of how many, and what it shows.
+
+- **The current thumbnail** carries the selected mark: a ring of ink a pixel wider than a contour, since a hairline that only changed its color would not be found among pictures, and one step of depth. The others rest on the hairline of their own picture and lift a step under the pointer.
+- **The strip** starts and ends on the stage's own edges. When the set is longer than the row it scrolls, with no scrollbar of its own, and the edge it goes on past fades, read from the strip's scroll position. The `carousel` behavior keeps the current thumbnail in view, clear of the fade.
+- **One state.** A swipe, the wheel, the arrow keys on the stage, previous and next and a thumbnail all move the same scroll position, and the behavior reads the current slide from it. So nothing can disagree: the mark, the buttons at the ends and the counter follow whichever was used.
+- **The counter** is a `carousel-status` on a [badge](/components/badge) that is an `<output>`. It stands over the stage's top start corner; the behavior rewrites it, and an `<output>` announces what it now says politely. Write the first words in the markup, so nothing is announced as the page loads. Pass `status` to the behavior for other words than "3 of 8". Its figures are tabular and the behavior holds it at the width of the last slide's words, so the badge is one size from "1 of 12" to "12 of 12".
+- **A thumbnail** is 4rem wide and square, larger than a finger's 44px target; `--carousel-thumbnail-size` and `--carousel-thumbnail-ratio` on the view change it. Its picture covers it, cropped to the shape.
+
+### One shape for every picture \{#one-shape\}
+
+The slides are [figures](/components/figure), and `--figure-ratio` on the view gives every picture one shape before it loads. A portrait among landscapes is cropped to that shape, so the stage never changes height as the set is stepped through and nothing under it moves. Cropping is the right default for a stage: it is a window of one size onto the set, as each thumbnail is, and the whole picture is one press away in the [lightbox](#gallery), which shows it uncropped. Where the edges of a picture matter on the stage itself, a product cut out on white, give that picture `object-fit: contain`: it stands whole on the figure's own surface, and the stage keeps its shape.
+
+### Beside the stage \{#split\}
+
+`carousel-view-split` stands the strip in a column beside the stage's start edge where the view is at least 32rem wide, as tall as the stage and scrolling down it. Narrower, it stays the row under the stage, which is where a thumb reaches it on a phone. The threshold is the view's own width, a container query, so a gallery in half of a page is laid out by the half. A query container takes its width from where it stands: give the view a width, or a place in a grid or a column. Narrow the preview to see the strip move under.
+
+<ComponentPreview name="split" height={400} mediumHeight={464} narrowHeight={380} title="Beside the stage" responsive bodyClass="p-lg" behaviors html={`<div class="carousel-view carousel-view-split w-full" style="--figure-ratio: 3 / 2">
+  <div class="carousel" role="region" aria-label="Pictures of the rooms" tabindex="0">
+    <figure class="carousel-slide figure" id="rooms-armchair">
+      <img class="figure-media" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A wooden armchair with a leaf-print cushion beside a curtained window">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-desk">
+      <img class="figure-media" src="/demo/scenes/interior-desk-window-3x2.webp" alt="A wooden desk with a pleated lamp and a screen, against a pale pink wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-wall">
+      <img class="figure-media" src="/demo/scenes/interior-sunlit-wall-3x2.webp" alt="Bars of sunlight falling across a white painted wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-rings">
+      <img class="figure-media" src="/demo/scenes/still-ceramic-linen-3x2.webp" alt="Unglazed ceramic rings and a sprig of dried flowers on a linen cloth" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-carafe">
+      <img class="figure-media" src="/demo/scenes/still-stoneware-bottle-3x2.webp" alt="A speckled white stoneware carafe and two cups against a dark wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-kitchen">
+      <img class="figure-media" src="/demo/scenes/kitchen-oak-table-3x2.webp" alt="A round oak table in a kitchen, laid with a small white bottle, a bowl and a black plate" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-bowls">
+      <img class="figure-media" src="/demo/scenes/dining-bowls-oak-3x2.webp" alt="A speckled white bowl on stacked white plates, beside a wooden bowl" loading="lazy">
+    </figure>
+  </div>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-previous" aria-label="Previous picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-next" aria-label="Next picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+  <output class="badge carousel-status">1 of 7</output>
+  <nav class="carousel-thumbnails" aria-label="Choose a picture">
+    <a class="carousel-thumbnail" href="#rooms-armchair" aria-label="Show picture 1 of 7: the armchair by the window"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-desk" aria-label="Show picture 2 of 7: the desk and its lamp"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-desk-window-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-wall" aria-label="Show picture 3 of 7: sunlight on the wall"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-rings" aria-label="Show picture 4 of 7: ceramic rings on linen"><img class="carousel-thumbnail-image" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-carafe" aria-label="Show picture 5 of 7: the carafe and two cups"><img class="carousel-thumbnail-image" src="/demo/scenes/still-stoneware-bottle-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-kitchen" aria-label="Show picture 6 of 7: the kitchen table"><img class="carousel-thumbnail-image" src="/demo/scenes/kitchen-oak-table-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-bowls" aria-label="Show picture 7 of 7: bowls on the oak table"><img class="carousel-thumbnail-image" src="/demo/scenes/dining-bowls-oak-4x3.webp" alt=""></a>
+  </nav>
+</div>`} />
+
+Right to left, the column stands on the right, the strip runs from the right and the arrow keys turn round with it.
+
+### Without a script \{#thumbnails-without-a-script\}
+
+A thumbnail is a link, so the strip chooses pictures where no script runs. This preview attaches no behavior.
+
+<ComponentPreview name="thumbnails-links" height={444} narrowHeight={380} title="Thumbnails without a script" bodyClass="p-lg" html={`<div class="carousel-view w-full max-w(480) mx-auto" style="--figure-ratio: 3 / 2">
+  <div class="carousel" role="region" aria-label="Pictures of the flat" tabindex="0">
+    <figure class="carousel-slide figure" id="plain-armchair">
+      <img class="figure-media" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A wooden armchair with a leaf-print cushion beside a curtained window">
+    </figure>
+    <figure class="carousel-slide figure" id="plain-desk">
+      <img class="figure-media" src="/demo/scenes/interior-desk-window-3x2.webp" alt="A wooden desk with a pleated lamp and a screen, against a pale pink wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="plain-wall">
+      <img class="figure-media" src="/demo/scenes/interior-sunlit-wall-3x2.webp" alt="Bars of sunlight falling across a white painted wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="plain-rings">
+      <img class="figure-media" src="/demo/scenes/still-ceramic-linen-3x2.webp" alt="Unglazed ceramic rings and a sprig of dried flowers on a linen cloth" loading="lazy">
+    </figure>
+  </div>
+  <nav class="carousel-thumbnails" aria-label="Choose a picture">
+    <a class="carousel-thumbnail" href="#plain-armchair" aria-label="Show picture 1 of 4: the armchair by the window"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#plain-desk" aria-label="Show picture 2 of 4: the desk and its lamp"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-desk-window-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#plain-wall" aria-label="Show picture 3 of 4: sunlight on the wall"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#plain-rings" aria-label="Show picture 4 of 4: ceramic rings on linen"><img class="carousel-thumbnail-image" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt=""></a>
+  </nav>
+</div>`} />
+
+What that costs is what [links for previous and next](#links) cost, and a little more:
+
+- The browser follows the link: the stage snaps to the picture, the page also moves to bring it to the top of the window, and each choice is an entry in the history.
+- The current thumbnail is marked only where the browser has `scroll-target-group`: the strip is a group of links to places on the page, and the link whose slide is in view matches `:target-current`, which draws the same mark. Chromium has it today. Elsewhere the strip still chooses and no thumbnail is marked.
+- Every thumbnail is a stop of its own for <kbd>Tab</kbd>, the strip does not scroll to follow the stage, and nothing counts the pictures aloud.
+
+With the behavior a press moves the stage alone, and the address and the history stay as they were. A thumbnail may then be a `<button>` that names its slide in `aria-controls`, as a dot does; a link stays the better choice, since it still works before the script has loaded.
+
+## Gallery \{#gallery\}
+
+A gallery ends in the picture seen large. Put the same set in a [lightbox](/components/lightbox#set), one slide for each picture, and give the stage a button that opens it. Each of the two is a carousel with the behavior attached, and a slide stands for its `data-value` in both, so joining them is two lines: the set takes the stage's value as it opens, and the stage takes the set's whenever it changes. Closing the lightbox then returns to a stage that shows the picture the reader stopped on, with its thumbnail marked and in view, and focus goes back to the button that opened it.
+
+<ComponentPreview name="gallery" height={400} mediumHeight={464} narrowHeight={380} title="Gallery" bodyClass="p-lg" behaviors caption="Choose a picture, then press the button in the corner of the stage. Step through the set there and close it: the stage has followed." html={`<div class="carousel-view carousel-view-split w-full" style="--figure-ratio: 3 / 2" id="home">
+  <div class="carousel" role="region" aria-label="Pictures of the flat" tabindex="0">
+    <figure class="carousel-slide figure" id="home-armchair" data-value="armchair">
+      <img class="figure-media" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A wooden armchair with a leaf-print cushion beside a curtained window">
+    </figure>
+    <figure class="carousel-slide figure" id="home-desk" data-value="desk">
+      <img class="figure-media" src="/demo/scenes/interior-desk-window-3x2.webp" alt="A wooden desk with a pleated lamp and a screen, against a pale pink wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="home-wall" data-value="wall">
+      <img class="figure-media" src="/demo/scenes/interior-sunlit-wall-3x2.webp" alt="Bars of sunlight falling across a white painted wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="home-rings" data-value="rings">
+      <img class="figure-media" src="/demo/scenes/still-ceramic-linen-3x2.webp" alt="Unglazed ceramic rings and a sprig of dried flowers on a linen cloth" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="home-carafe" data-value="carafe">
+      <img class="figure-media" src="/demo/scenes/still-stoneware-bottle-3x2.webp" alt="A speckled white stoneware carafe and two cups against a dark wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="home-kitchen" data-value="kitchen">
+      <img class="figure-media" src="/demo/scenes/kitchen-oak-table-3x2.webp" alt="A round oak table in a kitchen, laid with a small white bottle, a bowl and a black plate" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="home-bowls" data-value="bowls">
+      <img class="figure-media" src="/demo/scenes/dining-bowls-oak-3x2.webp" alt="A speckled white bowl on stacked white plates, beside a wooden bowl" loading="lazy">
+    </figure>
+  </div>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-previous" aria-label="Previous picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-next" aria-label="Next picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+  <button type="button" class="btn btn-square btn-sm (grid-area:track) (align-self:end) (justify-self:end) m-xs" id="home-open" commandfor="home-large" command="show-modal" aria-label="View the pictures large"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6667 6L2.6667 3.6667A1 1 0 0 1 3.6667 2.6667L6 2.6667"/><path d="M10 2.6667L12.3333 2.6667A1 1 0 0 1 13.3333 3.6667L13.3333 6"/><path d="M13.3333 10L13.3333 12.3333A1 1 0 0 1 12.3333 13.3333L10 13.3333"/><path d="M6 13.3333L3.6667 13.3333A1 1 0 0 1 2.6667 12.3333L2.6667 10"/></svg></button>
+  <output class="badge carousel-status">1 of 7</output>
+  <nav class="carousel-thumbnails" aria-label="Choose a picture">
+    <a class="carousel-thumbnail" href="#home-armchair" aria-label="Show picture 1 of 7: the armchair by the window"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-desk" aria-label="Show picture 2 of 7: the desk and its lamp"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-desk-window-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-wall" aria-label="Show picture 3 of 7: sunlight on the wall"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-rings" aria-label="Show picture 4 of 7: ceramic rings on linen"><img class="carousel-thumbnail-image" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-carafe" aria-label="Show picture 5 of 7: the carafe and two cups"><img class="carousel-thumbnail-image" src="/demo/scenes/still-stoneware-bottle-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-kitchen" aria-label="Show picture 6 of 7: the kitchen table"><img class="carousel-thumbnail-image" src="/demo/scenes/kitchen-oak-table-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-bowls" aria-label="Show picture 7 of 7: bowls on the oak table"><img class="carousel-thumbnail-image" src="/demo/scenes/dining-bowls-oak-4x3.webp" alt=""></a>
+  </nav>
+</div>
+
+<dialog class="lightbox" id="home-large" closedby="any" aria-label="Pictures of the flat, large">
+  <div class="carousel-view">
+    <div class="carousel" role="region" aria-label="Pictures of the flat, large" tabindex="0" autofocus>
+      <figure class="carousel-slide" id="home-large-armchair" data-value="armchair">
+        <img class="lightbox-media" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A wooden armchair with a leaf-print cushion beside a curtained window" loading="lazy">
+        <figcaption class="lightbox-caption">The reading chair, by the east window</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-desk" data-value="desk">
+        <img class="lightbox-media" src="/demo/scenes/interior-desk-window-3x2.webp" alt="A wooden desk with a pleated lamp and a screen, against a pale pink wall" loading="lazy">
+        <figcaption class="lightbox-caption">The desk, late in the morning</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-wall" data-value="wall">
+        <img class="lightbox-media" src="/demo/scenes/interior-sunlit-wall-3x2.webp" alt="Bars of sunlight falling across a white painted wall" loading="lazy">
+        <figcaption class="lightbox-caption">Light through the blinds</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-rings" data-value="rings">
+        <img class="lightbox-media" src="/demo/scenes/still-ceramic-linen-3x2.webp" alt="Unglazed ceramic rings and a sprig of dried flowers on a linen cloth" loading="lazy">
+        <figcaption class="lightbox-caption">Rings from the first firing</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-carafe" data-value="carafe">
+        <img class="lightbox-media" src="/demo/scenes/still-stoneware-bottle-3x2.webp" alt="A speckled white stoneware carafe and two cups against a dark wall" loading="lazy">
+        <figcaption class="lightbox-caption">The carafe and its cups</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-kitchen" data-value="kitchen">
+        <img class="lightbox-media" src="/demo/scenes/kitchen-oak-table-3x2.webp" alt="A round oak table in a kitchen, laid with a small white bottle, a bowl and a black plate" loading="lazy">
+        <figcaption class="lightbox-caption">The kitchen, laid for one</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-bowls" data-value="bowls">
+        <img class="lightbox-media" src="/demo/scenes/dining-bowls-oak-3x2.webp" alt="A speckled white bowl on stacked white plates, beside a wooden bowl" loading="lazy">
+        <figcaption class="lightbox-caption">Bowls and plates on the oak table</figcaption>
+      </figure>
+    </div>
+    <button type="button" class="btn btn-square btn-sm btn-pill carousel-previous" aria-label="Previous picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-square btn-sm btn-pill carousel-next" aria-label="Next picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <output class="badge carousel-status">1 of 7</output>
+  </div>
+  <button type="button" class="btn btn-sm btn-square lightbox-close" commandfor="home-large" command="close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+</dialog>
+
+<script>
+  window.addEventListener('DOMContentLoaded', function () {
+    var large = document.getElementById('home-large')
+    var stage = MasterUI.carousel(document.getElementById('home'))
+    var set = MasterUI.carousel(large.querySelector('.carousel-view'))
+    // The set opens at the picture on the stage, and the stage follows the set.
+    document.getElementById('home-open').addEventListener('click', function () { set.value = stage.value })
+    large.addEventListener('change', function () { stage.value = set.value })
+  })
+</script>`} />
+
+```js name=gallery.js
+import { carousel } from '@master/ui/behaviors/carousel.js'
+
+const large = document.querySelector('#home-large')
+const stage = carousel(document.querySelector('#home'))
+const set = carousel(large.querySelector('.carousel-view'))
+
+document.querySelector('#home-open').addEventListener('click', () => { set.value = stage.value })
+large.addEventListener('change', () => { stage.value = set.value })
+```
+
+The button's click is heard before its `command` opens the dialog. A slide chosen while the dialog is closed cannot be scrolled to, so the behavior shows it at once when the track appears, before the first frame is painted. Only the pictures beside the current one are fetched ahead: write `loading="lazy"` on every picture but the first, and the behavior lets the current slide's and its two neighbors' load.
+
+A plain grid of pictures needs none of this joining. Each picture's own button names its slide in the lightbox; see [a set of pictures](/components/lightbox#set).
+
+## Keyboard \{#keyboard\}
+
+<ContractTable name="carousel" show="keyboard" />
+
+What the table cannot say:
+
+- **A plain carousel has no keys of its own.** The track is a scroll container with `tabindex="0"`, and the arrow keys scroll it as they scroll any region; where the track snaps, the browser comes to rest on a slide. The generated buttons and dots are the browser's controls and take <kbd>Enter</kbd> and <kbd>Space</kbd>.
+- **In a view with the behavior, an arrow key is one slide.** From the track, and from the view's own buttons and dots, the key that points the way the slides run goes on and the other goes back, so in a page that runs from the right the left arrow goes on. A vertical track takes the up and down arrows instead. At either end the key does nothing, and it is still the carousel's, so the page does not scroll in its place.
+- **A strip of thumbnails is one stop.** The current thumbnail is the one in the tab order; the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> walk the strip, and each thumbnail they reach is shown on the stage, as the tabs of a tablist are. Up and down walk it too, since the strip may stand in a column.
+- **Focus is never lost at an end.** When previous or next is disabled under the focus, the focus moves to the other one.
+- **What a slide holds keeps its own keys.** A link, a field or a player inside a slide is not answered for by the carousel.
+
 ## Accessibility \{#accessibility\}
 
 - Give the track `role="region"`, a label and `tabindex="0"`, so the arrow keys can scroll it.
 - The generated buttons are named "Previous slide" and "Next slide" by the stylesheet. Name them in the page's language with `--carousel-previous-label` and `--carousel-next-label`, quoted strings set on the carousel or an ancestor such as the root. Each dot takes the name of its slide's content.
 - A carousel does not move by itself. Content that advances on a timer needs a pause control, which is a script's job.
-- With reduced motion the track jumps between slides instead of gliding.
-- In forced colors the buttons are drawn with an outline in the button color, and the dots keep their system colors, the one in view in the highlight.
+- With reduced motion the track jumps between slides instead of gliding, and so does a strip of thumbnails as it follows.
+- In forced colors the buttons are drawn with an outline in the button color, and the dots keep their system colors, the one in view in the highlight. The current thumbnail is ringed in the highlight, and the strip's fade is taken away.
 - In a `carousel-view`, name the buttons and the dots in the page's language; a dot says which slide of how many it goes to. Links written in the slides are named the same way, each of them.
+- Name a thumbnail for where it goes and what it shows: "Show picture 3 of 7: sunlight on the wall". The picture inside it then takes an empty `alt`, or the same words would be read twice. The large picture on the stage keeps a real `alt` that describes it.
+- Put the thumbnails in a `<nav>` or a `role="group"` with a label, such as "Choose a picture", so the strip is found and told apart from the stage.
+- The mark of the current thumbnail is a ring, a shape as well as a color. With the behavior the thumbnail also carries `aria-current="true"`; the mark a browser draws by itself from `:target-current` is not announced.
+- A `carousel-status` is announced when it changes, politely, and says nothing as the page loads when its first words are already in the markup. One counter is enough: the thumbnails' names carry the same count.
 
 ## React, Svelte and Vue \{#frameworks\}
 
-The `carousel` component writes the slides from items, each with a `value` that stays the same when the items change, and the view's buttons and dots beside them; its value is the current slide. Copy it into the project with `npx master-ui add carousel`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used. A carousel nobody reads needs no component: the markup above is enough.
+The `carousel` component writes the slides from items, each with a `value` that stays the same when the items change, and the view's buttons and dots beside them; its value is the current slide. With `thumbnails` it writes a [strip of thumbnails](#thumbnails) in place of the dots, a link to each slide by the id the component gave it, from each item's `thumbnail`, the address of its small picture, and its `label`, the few words that end the thumbnail's name; `thumbnailLabel` and `thumbnailsLabel` put the names in the page's language. `split` stands the strip beside the slides, and `status` adds the counter: `true` for "3 of 8", or a function of the slide's place, counted from 1, and how many there are. The first HTML already marks the current thumbnail and says the count, and the thumbnails are links in it, so the strip works before the component hydrates. A slide is what the component is given to draw: for a gallery, a `figure-media` picture, with `slideClass`, `slideClassName` in React, set to `figure`. Copy it into the project with `npx master-ui add carousel`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used. A carousel nobody reads needs no component: the markup above is enough.
 
 <FrameworkSource name="carousel" />
 
@@ -345,6 +603,12 @@ The `carousel` component writes the slides from items, each with a `value` that 
 ## Custom properties \{#custom-properties\}
 
 <ContractTable name="carousel" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['marquee', 'scroll-area', 'lightbox', 'figure']} />
+
+<ComponentLinks kind="blocks" slugs={['product-list']} />
 
 ## Source \{#source\}
 

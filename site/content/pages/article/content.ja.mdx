@@ -1,0 +1,231 @@
+---
+title: "記事"
+description: "投稿、ガイド、リリースノートを 1 つのページにします。読むための 1 列と、その横の目次、そして最後の段落の後に続くものです。"
+---
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+記事は、1 列のテキストと、サイトがその周りに置くすべてのものです。上のバー、横の目次、最後の段落の下の注、そして読み終えた読者に示すものです。列は[長文コンテンツ](/guide/long-form)が定める列と同じです。`text-md` で 50ch、ブロック間に `gap-md`、そしてすべての見出し、段落、リスト、図に同じクラスを使います。このページが加えるのは、その列を置く[ページ](/pages/page)です。
+
+<PagePreview name="default" title="記事" example="article" caption="スクロールしてみてください。目次は列の横に留まり、読んでいるセクションに印を付けます。バーの下の線は、記事をどこまで読んだかを示します。見出しにポインターを重ねるとリンクが表示され、ファイルをコピーしたり、注をたどって戻ったりできます。" />
+
+## 構成 \{#how-it-is-built\}
+
+- **フレームは `page` で、記事はその `<main>` です。** バーは上部に留まり、フッターでドキュメントが終わり、ウィンドウがスクロールします。スマートフォンより幅の広いテーブルを除き、ページ上で独自にスクロールするものはありません。
+- **行幅は 1 つで、一度だけ書きます。** ガイドでは記事に `(max-width:50ch)` を指定します。ここでは代わりに、行幅を記事のグリッドの列 `minmax(0, 50ch)` にして中央に置き、後から横に何かを置けるようにしています。ヘッダー、画像、テキストはすべてこの列にあり、タイトル、最初の段落、テーブルは同じ端から始まります。幅が 64rem 未満では、これがグリッドのすべてです。
+- **64rem 以上では、グリッドは 3 列になります。** `1fr minmax(0, 50ch) 1fr` で、行幅は中央の列です。目次が現れても列は動きません。目次は、何もない余白だった 3 列目を使います。
+- **ヘッダーは、誰が、いつ、どのくらいの長さかを伝えます。** カテゴリーは[見出しラベル](/components/heading)の中のリンク、タイトルはページで唯一の `<h1>`、リード文は `lead` です。著者は[アバター](/components/avatar)の横のリンク、日付は日を先に書く `<time>`、読了時間はただの数値です。
+- **画像は最初に取得するものです。** `width` と `height` を指定するため、その下のテキストがずれることはありません。最初の画面で最も大きな要素なので `fetchpriority="high"` を指定し、決して `loading="lazy"` にはしません。その[キャプション](/components/figure)では、画像が何を加えるのかを伝えます。
+- **見出しは自分自身へのリンクです。** 各 `<h2>` と `<h3>` の言葉は [`heading-anchor`](/components/heading#anchor) で、見出し自身の id へのリンクです。そのため、リンクの名前はセクションの名前になります。言葉の後の `#` は読み上げられず、ポインターを重ねたとき、押したとき、キーボードでフォーカスしたときにだけ表示され、印刷されません。見出しは[フラッシュ](/components/flash)の対象なので、バーに隠れない位置で止まり、リンクで移動してきたときに一瞬リングで囲まれます。
+- **注は、[出典参照](/components/citation)と番号付きリストの項目です。** 文中のマークは「Note 1」という名前のリンクで、注は戻るためのリンクで終わります。このリンクは、参照元の文を名前とします。両端がフラッシュの対象なので、読者はどちらに移動しても、どこに着いたかがわかります。
+- **ファイルは[コードパネル](/components/code)です。** ファイル名と[コピー](/components/copy)ボタンを持ち、ボタンは自身が参照する `<pre>` をコピーします。共有の行は、[共有](/blocks/share)ブロックのリンクをコピーする部分を再利用し、その値に記事のアドレスを渡します。
+- **テーブルは[スクロール領域](/components/scroll-area)に入れます。** スマートフォンでは列の中でスクロールし、続きがある側の端がフェードします。ページの幅は保たれます。
+- **最後の段落の後、列の中に置くもの：** 注、[バッジ](/components/badge)のリンクにしたタグ、共有の行、[シート](/components/surface)に載せた著者、[ページャー](/components/pager)です。**列の後、ページの 1040px の幅に置くもの：** [カード](/components/card)にした 3 つの記事、ニュースレター用の 1 つのフィールド、[フッター](/blocks/footer)です。読む部分が終わるところで幅が変わります。
+
+## 目次 \{#contents\}
+
+[目次](/components/toc)は見出しへのリンクを並べた `<nav>` で、ページに 2 回入っています。64rem 以上では列の横に、それ未満では最初の段落の上に `<details>` で折りたたんで置きます。一度に表示されるのは 2 つのうち 1 つだけなので、スクリーンリーダーに伝わるのは「On this page」という名前の 1 つのナビゲーションだけです。
+
+列の横では、上から 88px の位置で `sticky` になります。バーの高さと 32px の余白です。目次はタイトルではなく最初の段落の行から始まります。目次はテキストに関するものだからです。
+
+読んでいるセクションへの印は、ブラウザーが付けます。コンポーネントは `scroll-target-group: auto` を設定して `:target-current` にスタイルを付け、スクロールを監視するスクリプトはありません。
+
+| ブラウザー | 目次の動作 |
+| --- | --- |
+| Chrome と Edge の 140 以降 | ページのスクロールに合わせて、表示中のセクションのリンクに印が付き、印はリンクの間を滑らかに移動します。 |
+| Firefox と Safari | リンクのリストです。リンクをたどるとその見出しに移動し、見出しは一瞬リングで囲まれます。スクロール中は何にも印が付きません。 |
+
+2 行目が基本形で、これだけで完全な目次です。この例はそのままにしています。どのブラウザーでも印が必要な場合のために、コンポーネントは `aria-current` にもスタイルを付けています。そのため、見出しを監視して、一致するリンクに `aria-current="true"` を移す `IntersectionObserver` だけで、フォールバックは完成します。これは `CSS.supports('scroll-target-group', 'auto')` が false の場合にだけ実行します。
+
+## 閲覧の進捗 \{#progress\}
+
+バーの下の線は、ナビゲーションバー自身の[閲覧の進捗](/components/navbar#progress)の表示です。1 つの空の要素で、スクロールタイムラインで描かれ、ブラウザーがスクロールタイムラインに対応している場合にだけ表示されます。スマートフォンのスクロールバーはほとんどの時間隠れているため、長い記事ではこれが役に立ちます。2 画面分のページには不要です。
+
+コンポーネントは、描ける場合は常にこの線を描きます。このページでは線に `hidden@motion-reduce` を加えているため、動きを抑える設定をしている読者には表示されません。スクロールに合わせて伸びる線は、スクロールに連動した動きだからです。
+
+## 変更履歴の項目 \{#changelog-entry\}
+
+リリースは短い記事です。列とヘッダーは保ち、その中身を変えます。日付の横のインク色の[バッジ](/components/badge)にバージョンを入れ、変更は、変更履歴を読む人が期待するグループ、つまり「Added」「Changed」「Fixed」に分け、それぞれ[箇条書き](/components/bullets)の上に見出しを置きます。3 つの見出しが一度に見えるため目次はなく、ページャーは 1 つ前のリリースに移動します。
+
+<PagePreview name="changelog-entry" title="変更履歴の項目" bodyClass="p(0)" height={720} tabletHeight={720} phoneHeight={720} html={`<div class="page bg-surface-base fg-text-body text-sm">
+  <a class="skip" href="#release-main">Skip to the release</a>
+  <header class="navbar" style="--navbar-padding-x: max(1.5rem, calc(50% - 32.5rem))">
+    <a class="navbar-brand" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.3333A3.6667 3.6667 0 0 1 8 11.6667Z" fill="currentColor" stroke="none"/></svg>Atlas</a>
+    <nav class="navbar-nav" aria-label="Main">
+      <a class="navbar-link" href="#">Product</a>
+      <a class="navbar-link" href="#">Pricing</a>
+      <a class="navbar-link" href="#">Docs</a>
+      <a class="navbar-link" href="#">Blog</a>
+      <a class="navbar-link" href="#" aria-current="page">Changelog</a>
+    </nav>
+    <div class="navbar-end">
+      <a class="btn btn-sm" href="#">Sign in</a>
+      <button type="button" class="btn btn-quiet btn-square btn-sm navbar-toggle" popovertarget="release-menu" aria-label="Open the menu"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5L13 5.5"/><path d="M3 10.5L13 10.5"/></svg></button>
+      <div class="menu menu-end" id="release-menu" popover>
+        <a class="menu-item" href="#">Product</a>
+        <a class="menu-item" href="#">Pricing</a>
+        <a class="menu-item" href="#">Docs</a>
+        <a class="menu-item" href="#">Blog</a>
+        <a class="menu-item" href="#" aria-current="page">Changelog</a>
+      </div>
+    </div>
+  </header>
+  <main class="container-inline grow(1) w-full px-lg pt-2xl pb-3xl" id="release-main" tabindex="-1">
+    <article class="flex flex-col gap-md (max-width:50ch) mx-auto text-md">
+      <header class="flex flex-col gap-sm">
+        <p class="eyebrow"><a class="link link-quiet" href="#">Changelog</a></p>
+        <p class="flex flex-wrap items-center gap-xs m(0) text-sm fg-text-muted">
+          <span class="badge badge-ink">4.2</span>
+          <time datetime="2026-11-10">10 Nov 2026</time>
+        </p>
+        <h1 class="heading heading-2xl">Cold builds finish in under a minute</h1>
+        <p class="lead">Caches are restored before the install step, so a build with nothing on disk starts where the last one ended.</p>
+      </header>
+      <h2 class="heading flash mt-sm" id="release-added">Added</h2>
+      <ul class="bullets">
+        <li class="bullets-item">Dependency caches are restored before the install step, keyed by the lockfile.</li>
+        <li class="bullets-item">The command line prints the preview address as soon as it exists.</li>
+      </ul>
+      <h2 class="heading flash mt-sm" id="release-changed">Changed</h2>
+      <ul class="bullets">
+        <li class="bullets-item">Build logs arrive line by line instead of step by step.</li>
+        <li class="bullets-item">A canceled build no longer uses build minutes.</li>
+      </ul>
+      <h2 class="heading flash mt-sm" id="release-fixed">Fixed</h2>
+      <ul class="bullets">
+        <li class="bullets-item">A redirect with a query string kept only its first parameter.</li>
+      </ul>
+      <p class="m(0)">The longer story is on the blog: <a class="link" href="#">How cold builds got under a minute</a>.</p>
+      <nav class="pager mt-lg" aria-label="Releases">
+        <a class="pager-link" rel="prev" href="#"><span class="pager-label"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(180 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(180 8 8)"/></svg>Previous</span><span class="pager-title">4.1: comments on previews</span></a>
+      </nav>
+    </article>
+  </main>
+</div>`} />
+
+## 画像なし \{#no-picture\}
+
+ほとんどの記事には、最初の画面を占めるに値する画像はありません。`<figure>` を省いても、ほかは何も変わりません。ヘッダーの最後の行は著者で、テキストはその下に間隔を 1 つ空けて始まり、目次もそれに合わせて 1 行分上に移ります。
+
+<PagePreview name="no-picture" title="画像なし" bodyClass="p(0)" height={720} tabletHeight={720} phoneHeight={720} html={`<div class="page bg-surface-base fg-text-body text-sm">
+  <a class="skip" href="#plain-main">Skip to the article</a>
+  <header class="navbar" style="--navbar-padding-x: max(1.5rem, calc(50% - 32.5rem))">
+    <a class="navbar-brand" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.3333A3.6667 3.6667 0 0 1 8 11.6667Z" fill="currentColor" stroke="none"/></svg>Atlas</a>
+    <nav class="navbar-nav" aria-label="Main">
+      <a class="navbar-link" href="#">Product</a>
+      <a class="navbar-link" href="#">Pricing</a>
+      <a class="navbar-link" href="#">Docs</a>
+      <a class="navbar-link" href="#" aria-current="page">Blog</a>
+      <a class="navbar-link" href="#">Changelog</a>
+    </nav>
+    <div class="navbar-end">
+      <a class="btn btn-sm" href="#">Sign in</a>
+      <button type="button" class="btn btn-quiet btn-square btn-sm navbar-toggle" popovertarget="plain-menu" aria-label="Open the menu"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5L13 5.5"/><path d="M3 10.5L13 10.5"/></svg></button>
+      <div class="menu menu-end" id="plain-menu" popover>
+        <a class="menu-item" href="#">Product</a>
+        <a class="menu-item" href="#">Pricing</a>
+        <a class="menu-item" href="#">Docs</a>
+        <a class="menu-item" href="#" aria-current="page">Blog</a>
+        <a class="menu-item" href="#">Changelog</a>
+      </div>
+    </div>
+  </header>
+  <main class="container-inline grow(1) w-full px-lg pt-2xl pb-3xl" id="plain-main" tabindex="-1">
+    <article class="grid justify-center (grid-template-columns:minmax(0,50ch)) (grid-template-columns:1fr_minmax(0,50ch)_1fr)@container(--5xl) row-gap-lg col-gap-2xl text-md">
+      <header class="flex flex-col gap-sm (grid-column:2)@container(--5xl)">
+        <p class="eyebrow"><a class="link link-quiet" href="#">Guide</a></p>
+        <h1 class="heading heading-2xl">Rolling back without a meeting</h1>
+        <p class="lead">A deployment never changes, so going back is choosing an earlier one. This is the first minute of an incident.</p>
+        <div class="flex items-center gap-sm mt-xs text-sm fg-text-muted">
+          <span class="avatar avatar-lg"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="256" height="256"></span>
+          <p class="m(0) flex flex-col">
+            <a class="link link-quiet self-start font-medium fg-text-strong" href="#">Kenta Nakamura</a>
+            <span><time datetime="2026-10-27">27 Oct 2026</time> · 3 minutes</span>
+          </p>
+        </div>
+      </header>
+      <nav class="toc hidden grid@container(--5xl) (grid-column:3)@container(--5xl) (grid-row:2)@container(--5xl) self-start sticky top(88) max-w(240)" aria-label="On this page">
+        <p class="toc-title">On this page</p>
+        <ul class="toc-list">
+          <li><a class="toc-link" href="#plain-why">Why a deployment is kept</a></li>
+          <li><a class="toc-link" href="#plain-how">What a rollback does</a></li>
+          <li><a class="toc-link" href="#plain-when">When to roll forward instead</a></li>
+        </ul>
+      </nav>
+      <div class="flex flex-col gap-md min-w(0) (grid-column:2)@container(--5xl)">
+        <div class="accordion bt(1) bt-solid bb(1) bb-solid b-line-hair hidden@container(--5xl)">
+          <details class="accordion-item">
+            <summary class="accordion-trigger">On this page<svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+            <div class="accordion-content">
+              <nav class="toc" aria-label="On this page">
+                <ul class="toc-list">
+                  <li><a class="toc-link" href="#plain-why">Why a deployment is kept</a></li>
+                  <li><a class="toc-link" href="#plain-how">What a rollback does</a></li>
+                  <li><a class="toc-link" href="#plain-when">When to roll forward instead</a></li>
+                </ul>
+              </nav>
+            </div>
+          </details>
+        </div>
+        <p class="m(0)">The page that went out at four is wrong, and the person who wrote it is on a train. On most platforms the next step is a call. On Atlas it is a list: every deployment that ever served production is still there, at its own address, exactly as it was built.</p>
+        <h2 class="heading heading-lg flash mt-lg" id="plain-why">Why a deployment is kept</h2>
+        <p class="m(0)">A build writes its output once and nothing edits it afterwards. That makes a deployment safe to keep and cheap to serve again: there is no state to restore and nothing to rebuild.</p>
+        <h2 class="heading heading-lg flash mt-lg" id="plain-how">What a rollback does</h2>
+        <p class="m(0)">Production is a pointer to one deployment. Rolling back moves the pointer, and the fourteen regions follow it within seconds. The newer deployment stays in the list, marked as rolled back, for whoever picks the work up in the morning.</p>
+        <h2 class="heading heading-lg flash mt-lg" id="plain-when">When to roll forward instead</h2>
+        <p class="m(0)">When the mistake is in data and not in the page. A rollback changes what is served; it does not undo a migration that has already run.</p>
+      </div>
+    </article>
+  </main>
+</div>`} />
+
+## スマートフォンでの表示 \{#phone\}
+
+- **列が画面の幅になります。** 両側から 24px ずつ引いた幅です。`text-md` では 1 行におよそ 40 文字が収まり、読むには十分に短く、フレーズごとに改行されない程度には長い幅です。
+- **目次は「On this page」という 1 行です。** 画像の下の 2 本の細い線の間に置いた[アコーディオン](/components/accordion)の項目です。開くと、タッチスクリーンでは各リンクの高さが 44px になります。読者が読みに来たのは記事なので、最初は閉じています。
+- **バーには、ブランド、「Sign in」、メニューボタンを残します。** リンクは、そのボタンが開く[メニュー](/components/menu)の中にあります。
+- **テーブルもコードもスクロールし、ページはスクロールしません。** どちらも列の中で自身の幅を保ちます。
+- **ページャーは縦に並びます。** 前の記事が次の記事の上に来ます。記事の下の 3 枚のカードは 1 列になります。
+
+## 紙への印刷 \{#print\}
+
+記事は、ほかのどのページよりも印刷され、PDF として保存されます。ここでの対応は、すべて `@media(print)` を付けたユーティリティです。
+
+- **記事以外のものは隠します。** バー、スキップリンク、2 つの目次、コピーボタン、タグ、共有の行、ページャー、カード、ニュースレター、フッターに `hidden@media(print)` を付けます。バーがなくなるため、sticky になるものはありません。
+- **途中で分割しません。** コードパネル、テーブル、コールアウト、引用、図には `(break-inside:avoid)@media(print)` を、各見出しには `(break-after:avoid)@media(print)` を付けます。そのため、見出しが用紙の最後の行になることはありません。
+- **描画した部分も印刷します。** リストのマーカーや[内訳](/components/breakdown)のバーは背景で、ブラウザーは指定がない限り印刷から省きます。記事に `(print-color-adjust:exact)@media(print)` を付けます。これがないと、リストは点なしで、図はバーなしで印刷されます。
+- **サイトの外へのリンクは、アドレスを印刷します。** リンクに `(content:'('attr(href)')')::after@media(print)` を付けるため、紙にもリンク先が残ります。記事内のリンクは下線を保ち、アドレスは不要です。紙には「戻る」がないため、注から戻るリンクは隠します。
+
+ユーティリティでできないこともあります。用紙の余白と柱は、クラスではなく規則である `@page` が担うため、ブラウザーに任せたままです。これは Chromium の印刷で確かめたもので、Firefox と Safari では確かめていません。
+
+## 省いているもの \{#leaves-out\}
+
+- **コメント。** コメントは独自の状態を持つアプリケーションです。[コメント](/blocks/comments)ブロックがそれにあたります。
+- **バーの配色の切り替え。** 記事は読者のシステムの設定に従います。サイトにこの切り替えがある場合は、バーの末尾に置きます。
+- **ほかのものを並べたサイドバー。** テキストの横に置くのは目次だけで、それも何もない余白だった場所に限ります。
+
+## スクリプトが必要な処理 \{#script\}
+
+読むのに必要なものは、どれもスクリプトを必要としません。この例のモジュールは 3 つのことを行います。
+
+- ライブラリーが提供するビヘイビアで、2 つの[コピー](/components/copy)ボタンをクリップボードにつなぎます。
+- `navigator.share` がある環境でだけ「Share」ボタンを表示し、タイトルとアドレスでシステムの共有シートを開きます。それ以外ではボタンは `hidden` のままで、「Copy link」だけが共有の行になります。
+- ニュースレターのフォームに応答します。ブラウザーがアドレスを確かめ、エラーは表示されている間だけ `aria-describedby` でフィールドに関連付けます。有効なアドレスなら、フォームを、そのアドレスと「Change」ボタンを含む `role="status"` の行に入れ替え、「Change」ボタンがフォーカスを受け取ります。
+
+## アクセシビリティ \{#accessibility\}
+
+- ランドマークは、バーのナビゲーション、目次、`<main>`、記事の後の名前付きの 2 つの領域、フッターです。最初の移動先は「Skip to the article」です。
+- `<h1>` は 1 つです。セクションは `<h2>`、その各部分は `<h3>` です。注と著者のカードもそれぞれ見出しを持つため、スクリーンリーダーが示す見出しの一覧に含まれます。
+- 目次は、画面上と同じく、ドキュメントでもテキストより前にあります。そのため、キーボードでは先に目次に届き、見出しのリンクにはひと押しで移動できます。
+- 画像には、写っているものを伝える `alt` を付けます。名前の横の顔写真は、名前がすでにあるため `alt=""` にします。
+- テーブルは、名前と `tabindex="0"` を持つ領域なので、キーボードでスクロールできます。行見出しは `<th scope="row">` です。
+- 各注の下の「Back」は、戻る先の文を名前とします。どちらも「Back」と書かれた 2 つのリンクは、リンクの一覧では区別できません。
+- タグは「Filed under」という名前のリストで、共有のボタンは「Share this article」という名前のグループです。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['toc', 'navbar', 'heading', 'figure', 'citation', 'flash', 'code', 'copy', 'scroll-area', 'table', 'quote', 'alert', 'pager', 'card', 'breakdown']} />
+
+<ComponentLinks kind="blocks" slugs={['article-list', 'changelog', 'share', 'footer']} />
+
+<ComponentLinks kind="pages" slugs={['page', 'docs', 'landing']} />

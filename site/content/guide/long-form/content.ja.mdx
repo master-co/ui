@@ -1,0 +1,357 @@
+---
+title: "長文コンテンツ"
+description: "タイポグラフィのコンポーネントで記事を組み立て、Markdown、MDX、保存済みの HTML には、レンダリング時にクラスを付けます。"
+---
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+
+Master UI には、記事に外側からスタイルを付けるクラスがありません。コンテナーの中に入り込み、見つけた段落、リスト、テーブルを手当たりしだいに装飾するものは何もありません。記事も、ほかのどのページとも同じ方法で組み立てます。各要素に、それが該当するコンポーネントのクラスを付け、コンテナーに付けたいくつかのユーティリティで行幅とリズムを設定します。このガイドでは、その組み立て方を示し、続いて、Markdown、MDX、データベースの HTML のようにクラスなしで届くコンテンツに、レンダリング時にクラスを付ける方法を示します。
+
+<ComponentPreview name="article" height={2248} mediumHeight={2312} narrowHeight={2648} title="記事" background="plain" bodyClass="p-lg" html={`<article class="flex flex-col gap-md (max-width:50ch) mx-auto text-md">
+  <header class="flex flex-col gap-sm">
+    <p class="eyebrow">Engineering</p>
+    <h1 class="heading heading-2xl">How cold builds got under a minute</h1>
+    <p class="lead">A cold build starts with an empty disk. Most of ours was spent fetching what the build before it had already fetched.</p>
+    <p class="m(0) text-sm fg-text-muted">Po-han Chen · <time datetime="2026-11-10">10 Nov 2026</time> · 4 minutes</p>
+  </header>
+  <p class="m(0)">Every project on Atlas builds in a fresh container. That keeps one build from leaking into the next, and it means a build that finds no cache starts from nothing. We call that a cold build, and in September the median one, across the forty projects we measure, took 90 seconds. The <a class="link" href="#article-numbers">numbers</a> are at the end; this is how we found them.</p>
+  <h2 class="heading heading-lg flash mt-lg" id="article-where">Where the time went</h2>
+  <p class="m(0)">We traced every cold build of those forty projects for two weeks. After the six seconds a container takes to start, three steps made up the wait:</p>
+  <ul class="bullets">
+    <li class="bullets-item">Installing dependencies took 50 seconds, nearly all of it on the network.</li>
+    <li class="bullets-item">Compiling took 26 seconds.</li>
+    <li class="bullets-item">Uploading the output took 8 seconds.</li>
+  </ul>
+  <p class="m(0)">The compiler was not the problem. The install step downloaded the same packages build after build, because the cache was restored only after the install had begun.</p>
+  <figure class="figure">
+    <img class="figure-media" src="/demo/scenes/interior-desk-window-16x9.webp" alt="A wooden desk by a window, with a computer, a keyboard and a lamp on it" width="2000" height="1125">
+    <figcaption class="figure-caption">The desk the traces were read at: forty projects, one afternoon of sun.</figcaption>
+  </figure>
+  <h2 class="heading heading-lg flash mt-lg" id="article-changed">What changed</h2>
+  <p class="m(0)">The cache is now restored before the install step, and its key is the hash of the lockfile: a changed dependency misses the cache, and nothing else does. The compiler keeps its own cache in <code class="code">.atlas/cache</code>, restored the same way. Both are on for every project. To change what is kept, name the paths in <code class="code">atlas.json</code>:</p>
+  <pre class="code-block" tabindex="0"><code>{
+  "build": {
+    "command": "npm run build",
+    "cache": {
+      "key": "package-lock.json",
+      "paths": ["node_modules", ".atlas/cache"]
+    }
+  }
+}</code></pre>
+  <p class="m(0)">To run one build without the cache, open the deployment and press <kbd class="kbd">Shift</kbd><kbd class="kbd">R</kbd>.</p>
+  <figure class="quote">
+    <blockquote class="quote-body">
+      <p class="quote-text">Our preview links used to arrive after the review had started. Now they are there before I have finished writing the description.</p>
+    </blockquote>
+    <figcaption class="quote-source">
+      <span><span class="quote-name">Haruto Takahashi</span>Staff engineer, Borealis</span>
+    </figcaption>
+  </figure>
+  <h2 class="heading heading-lg flash mt-lg" id="article-numbers">The numbers</h2>
+  <p class="m(0)">Median times over the two weeks before the change and the two weeks after, in seconds:</p>
+  <div class="scroll-area scroll-area-inline" tabindex="0" role="region" aria-label="Cold build times">
+    <table class="table">
+      <thead>
+        <tr class="table-row">
+          <th class="table-heading" scope="col">Step</th>
+          <th class="table-heading table-numeric" scope="col">Before</th>
+          <th class="table-heading table-numeric" scope="col">After</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Start the container</th>
+          <td class="table-cell table-numeric">6</td>
+          <td class="table-cell table-numeric">6</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Install dependencies</th>
+          <td class="table-cell table-numeric">50</td>
+          <td class="table-cell table-numeric">17</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Compile</th>
+          <td class="table-cell table-numeric">26</td>
+          <td class="table-cell table-numeric">21</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">Upload the output</th>
+          <td class="table-cell table-numeric">8</td>
+          <td class="table-cell table-numeric">8</td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary" scope="row">A cold build</th>
+          <td class="table-cell table-numeric">90</td>
+          <td class="table-cell table-numeric">52</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <hr class="divider">
+  <p class="m(0) text-sm fg-text-muted">A cold build is timed from the moment its container starts to the moment the deployment answers its first request.</p>
+</article>`} caption="見出しラベル、導入文、著者情報を備えたタイトル、3 つのセクション、リスト、図、コードブロック、引用、そして独自にスクロールするテーブル。含まれるクラスはすべて、コンポーネントかユーティリティのものです。" />
+
+## 記事の構成要素 \{#parts\}
+
+| テキスト上の役割 | 要素 | クラス | コンポーネント |
+| --- | --- | --- | --- |
+| 記事 | `<article>` | `flex flex-col gap-md (max-width:50ch) mx-auto text-md` | ユーティリティ |
+| タイトル | `<h1>` | `heading heading-2xl`。上に `eyebrow`、下に `lead` を置きます | [見出し](/components/heading#eyebrow-and-lead) |
+| セクション、サブセクション | `<h2>`、`<h3>` | `heading heading-lg flash mt-lg`、`heading flash mt-sm` | [見出し](/components/heading)、[フラッシュ](/components/flash) |
+| 段落 | `<p>` | `m(0)` | ユーティリティ |
+| リンク | `<a>` | `link` | [リンク](/components/link) |
+| リスト | `<ul>`、`<ol>`、`<li>` | `bullets`、`bullets bullets-numbered`、`bullets-item` | [箇条書き](/components/bullets) |
+| 引用 | `<blockquote>`。出典を示す場合は `<figure>` | `quote` | [引用](/components/quote) |
+| 文中のコード | `<code>` | `code` | [コード](/components/code) |
+| コードブロック | 通常の `<code>` を囲む `<pre>` | `code-block` と `tabindex="0"` | [コード](/components/code) |
+| 実行するコマンド | `<div>` | `snippet` | [スニペット](/components/snippet) |
+| 画像 | `<figure>`、`<img>`、`<figcaption>` | `figure`、`figure-media`、`figure-caption` | [図版](/components/figure) |
+| テーブル | スクロールする `<div>` の中の `<table>` | `table` とその各部分を、`scroll-area scroll-area-inline` の中に | [テーブル](/components/table)、[スクロール領域](/components/scroll-area) |
+| 区切り線 | `<hr>` | `divider` | [区切り線](/components/divider) |
+| キー、印を付けた語句 | `<kbd>`、`<mark>` | `kbd`、`mark` | [Kbd](/components/kbd)、[マーク](/components/mark) |
+
+段落にコンポーネントがないのは、必要ないからです。段落は本文のテキストで、その書式は記事がすでに設定しています。強調も同じで、`<em>` と `<strong>` はブラウザーの既定の表示のままで適切です。
+
+[記事](/pages/article)のページは、これをもとに作ったページ全体です。サイトのバーの下に同じ記事を置き、その横に目次を添え、注、コピーできるコードブロック、最後の段落の後に続く内容を加えています。
+
+## 行幅 \{#measure\}
+
+1 行が 45〜75 文字なら快適に読めます。それより長いと、行頭に戻るときに目が位置を見失います。上限は `ch` で記事に設定します。そうすれば、画面の幅ではなくテキストの大きさに追従します。`(max-width:50ch)` を指定し、列を使える幅の中央に置く場合は `mx-auto` を加えます。
+
+1 `ch` は記事のフォントでの数字の 0 の幅で、0 はほとんどの英字より幅があります。既定の書体では、`text-md` で 50ch は 33rem になり、英語ならおよそ 73 文字が収まります。数値をそのまま使う前に、使う書体で 1 行の文字数を数えてください。幅の狭い書体なら `ch` を少なくします。中国語、日本語、韓国語のテキストは、どの文字も 1 `ch` より幅が広く、1 行 30〜40 文字で読みやすくなります。
+
+記事に付けた `text-md` は、中のすべてのものに文字サイズと 1.6 の行の高さを設定するため、段落ごとに繰り返す必要はありません。それ以外もすべて行幅に収まります。画像は列と同じ幅です。それより幅の広いコードブロックやテーブルは内部でスクロールするため、ページが横にスクロールすることはありません。テーブルを `scroll-area` に入れ、`<pre>` に `tabindex="0"` を付けるのはそのためで、これによりキーボードでスクロールできます。
+
+## 縦のリズム \{#rhythm\}
+
+記事はフレックスの列で、1 つの `gap-md` が、段落とリスト、リストと図のように、隣り合う 2 つのブロックの間隔をすべて決めます。見出しは `mt-lg` で上に余白を加えるため、それまでのセクションの 2.5rem 下、自身が始めるセクションの 1rem 上に置かれ、後に続く内容に属するものとして読まれます。各 `<p>` には `m(0)` を付けます。フレックスの列ではマージンが相殺されないため、ブラウザー既定のマージンが間隔に加わってしまうからです。
+
+仕組みはこれですべてです。コンテナーに 1 つ、各見出しに 1 つ、各段落に 1 つのユーティリティを付けます。よくある代わりの方法は、`.prose p + p`、`.prose h2`、`.prose li > ul` のような子孫セレクターのスタイルシートです。ライブラリーがそれを提供しないのには、3 つの理由があります。
+
+- **記事の段落とコンポーネントの段落を区別できません。** 記事内のすべての `p` に対するルールは、記事の中に置いたカード、ダイアログ、コメントの `p` にも届きます。そうしたスタイルシートはどれも、最後には自身をまた打ち消す手段を加えることになります。
+- **コンポーネントより優先されてしまいます。** `.prose h2` は `.heading-sm` より詳細度が高くなります。コンポーネントと同じレイヤーに置くと、記事の中に置いたすべてのカードのタイトルの大きさを変えてしまい、各コンポーネントは自身の見た目を取り戻すためのルールが必要になります。
+- **間隔には例外がありません。** マージンには、最初の子のためのルール、最後の子のためのルール、そしてより近づけるべき組み合わせごとのルールが必要です。間隔は常に 2 つのものの間にしかありません。
+
+## 見出しとアンカー \{#headings\}
+
+クラスは見た目を、要素はアウトラインを決めます。記事の `<h1>` は 1 つで、`heading-2xl` にし、上の `eyebrow` でテキストの種類を、下の `lead` で要約を示します。セクションは `heading-lg` の `<h2>`、サブセクションは `heading` の `<h3>` にし、レベルを飛ばすことはしません。すでに `<h1>` を持つページの中で記事をレンダリングする場合は、`<h2>` から始め、大きさはそのままにします。
+
+各セクションの見出しに `id` と `flash` クラスを付けます。そうすると、目次や別のページからのリンクで移動したとき、見出しは `--flash-offset` により上部に固定したバーに隠れない位置で止まり、一瞬リングで囲まれるため、読者はどこに着いたかがわかります。`id` は記事を保存するときに一度だけ見出しの言葉から作り、言葉が変わってもそのまま保ちます。その見出しへのリンクは、タイトルより長く残るからです。記事の横に置く[目次](/components/toc)は、[ドキュメント](/pages/docs)のページのように、これらの id へのリンクのリストです。
+
+読者がセクションのアドレスをコピーできるようにするには、見出しの言葉を、自身の `id` へのリンクである [`heading-anchor`](/components/heading#anchor) に入れます。言葉の後の `#` は、ポインターを重ねたときとキーボードでフォーカスしたときに表示され、読み上げられず、印刷もされません。[記事](/pages/article)のページで使っています。
+
+## クラスなしで届くコンテンツ \{#rendering\}
+
+Markdown、MDX、リッチテキストのフィールドの HTML は、要素を知っていてもクラスを知りません。タグからクラスへの 1 つの対応表を使い、レンダリングする場所で各要素にクラスを付けます。以下の 4 つの方法は同じ対応表を共有し、その対応表は上のテーブルです。どの方法でも、スタイルシートのルールは必要ありません。
+
+### MDX \{#mdx\}
+
+MDX は `components` オブジェクトを受け取り、各要素をそれを通してレンダリングします。フェンスで囲んだブロックは `<code>` を囲む `<pre>` として届くため、`pre` の項目がブロックを書き出し、コードのテキストを受け取ります。そうすると、`code` の項目はインラインのコードだけに使われます。
+
+```jsx name=article.jsx
+import Post from './cold-builds.mdx'
+
+const components = {
+  h2: props => <h2 {...props} className="heading heading-lg flash mt-lg" />,
+  h3: props => <h3 {...props} className="heading flash mt-sm" />,
+  p: props => <p {...props} className="m(0)" />,
+  a: props => <a {...props} className="link" />,
+  ul: props => <ul {...props} className="bullets" />,
+  ol: props => <ol {...props} className="bullets bullets-numbered" />,
+  li: props => <li {...props} className="bullets-item" />,
+  blockquote: props => <blockquote {...props} className="quote" />,
+  code: props => <code {...props} className="code" />,
+  pre: ({ children }) => <pre className="code-block" tabIndex={0}><code>{children.props.children}</code></pre>,
+  hr: props => <hr {...props} className="divider" />
+}
+
+export default function Article() {
+  return (
+    <article className="flex flex-col gap-md (max-width:50ch) mx-auto text-md">
+      <Post components={components} />
+    </article>
+  )
+}
+```
+
+MDX は、Markdown に構文のない部分をそのまま書く場所でもあります。キャプション付きの `<figure>`、出典付きの引用、`snippet`、`<kbd>` などです。見出しには `id` が必要です。ソースに書くか、rehype のプラグインで加えます。
+
+### remark と rehype で処理する Markdown \{#rehype\}
+
+unified のパイプラインでは、`remark-rehype` の後のツリーは HTML で、数行のプラグインでそこにクラスを加えます。このツリーでは `className` はリストです。テーブルは `remark-gfm` が生成します。
+
+```js name=article.js
+import rehypeStringify from 'rehype-stringify'
+import remarkGfm from 'remark-gfm'
+import remarkParse from 'remark-parse'
+import remarkRehype from 'remark-rehype'
+import { unified } from 'unified'
+import { visit } from 'unist-util-visit'
+
+const classes = {
+  h2: 'heading heading-lg flash mt-lg',
+  h3: 'heading flash mt-sm',
+  p: 'm(0)',
+  a: 'link',
+  ul: 'bullets',
+  ol: 'bullets bullets-numbered',
+  li: 'bullets-item',
+  blockquote: 'quote',
+  pre: 'code-block',
+  hr: 'divider',
+  table: 'table',
+  tr: 'table-row',
+  th: 'table-heading',
+  td: 'table-cell'
+}
+
+function rehypeArticle() {
+  return function (tree) {
+    visit(tree, 'element', function (node, index, parent) {
+      // Inline code is a chip; the code of a block stays plain inside its well.
+      const name = node.tagName === 'code' && parent.tagName !== 'pre' ? 'code' : classes[node.tagName]
+      if (name) node.properties.className = name.split(' ')
+      // A block of code and a table can be wider than the column: each scrolls by itself, within reach of the keyboard.
+      if (node.tagName === 'pre') node.properties.tabIndex = 0
+      if (node.tagName === 'table') {
+        const properties = { className: ['scroll-area', 'scroll-area-inline'], tabIndex: 0, role: 'region', ariaLabel: 'Table' }
+        parent.children[index] = { type: 'element', tagName: 'div', properties, children: [node] }
+      }
+    })
+  }
+}
+
+export async function render(markdown) {
+  const file = await unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkRehype)
+    .use(rehypeArticle)
+    .use(rehypeStringify)
+    .process(markdown)
+  return String(file)
+}
+```
+
+`remark-rehype` は、残すよう指定しない限り、Markdown の中に書かれた HTML を取り除きます。自分が書いていないテキストに対しては、これが安全な既定です。`allowDangerousHtml` と `rehype-raw` で HTML を残す場合は、その後、このプラグインの前に `rehype-sanitize` を置きます。そうすれば、クラスはすでに安全になったツリーに加えられ、サニタイザーにクラスを教える必要もありません。
+
+### markdown-it \{#markdown-it\}
+
+markdown-it はトークンをレンダリングし、通常のタグを開くトークンはすべて `renderToken` を通ります。これをラップして、トークンにクラスを加えます。インラインのコードとフェンスで囲んだブロックには、それぞれ独自のルールがあります。前者はトークンの属性をレンダリングし、後者は `<pre><code>` を書き出します。ブロックのクラスを付けるのはここです。
+
+```js name=article.js
+import MarkdownIt from 'markdown-it'
+
+const classes = {
+  h2: 'heading heading-lg flash mt-lg',
+  h3: 'heading flash mt-sm',
+  p: 'm(0)',
+  a: 'link',
+  ul: 'bullets',
+  ol: 'bullets bullets-numbered',
+  li: 'bullets-item',
+  blockquote: 'quote',
+  hr: 'divider',
+  table: 'table',
+  tr: 'table-row',
+  th: 'table-heading',
+  td: 'table-cell'
+}
+
+const md = new MarkdownIt()
+const renderToken = md.renderer.renderToken.bind(md.renderer)
+const { code_inline: inline, fence } = md.renderer.rules
+
+md.renderer.renderToken = function (tokens, idx, options) {
+  const token = tokens[idx]
+  // -1 is a closing tag, which takes no attributes.
+  if (token.nesting !== -1 && classes[token.tag]) token.attrJoin('class', classes[token.tag])
+  return renderToken(tokens, idx, options)
+}
+
+md.renderer.rules.code_inline = function (tokens, idx, options, env, self) {
+  tokens[idx].attrJoin('class', 'code')
+  return inline(tokens, idx, options, env, self)
+}
+
+md.renderer.rules.fence = function (tokens, idx, options, env, self) {
+  return fence(tokens, idx, options, env, self).replace('<pre>', '<pre class="code-block" tabindex="0">')
+}
+
+export const render = markdown => md.render(markdown)
+```
+
+インデントしたコードブロックにも独自のルール `code_block` があります。書き手がそれを使う場合は、`fence` と同じようにラップします。markdown-it は、`html` オプションがオンでない限り、入力内の HTML をエスケープします。テーブルは、次のサンプルのように、HTML を受け取るページの側でスクロール領域に入れます。
+
+### 保存済みの HTML \{#stored-html\}
+
+リッチテキストのフィールドやコンテンツ管理システムからの HTML は、他人が書いたマークアップです。まずサニタイズし、それから残ったものにクラスを加えます。ブラウザーの Sanitizer API なら、前者を 1 回の呼び出しで行えます。`Document.parseHTML()` は、不活性ですでにサニタイズ済みのドキュメントを返すため、その中のものは何も実行されていません。そのドキュメントをたどってクラスを加えてから、ページに入れます。
+
+```js name=article.js
+const classes = {
+  h2: 'heading heading-lg flash mt-lg', h3: 'heading flash mt-sm', p: 'm(0)', a: 'link',
+  ul: 'bullets', ol: 'bullets bullets-numbered', li: 'bullets-item', blockquote: 'quote',
+  pre: 'code-block', hr: 'divider', kbd: 'kbd', mark: 'mark',
+  figure: 'figure', img: 'figure-media', figcaption: 'figure-caption',
+  table: 'table', tr: 'table-row', th: 'table-heading', td: 'table-cell'
+}
+// What an article may hold, and nothing else. No class, no style, no id: the stored markup chooses none of them.
+const sanitizer = {
+  elements: ['html', 'head', 'body', 'code', 'em', 'strong', 'thead', 'tbody', ...Object.keys(classes)],
+  attributes: ['href', 'src', 'alt', 'width', 'height']
+}
+
+export function renderArticle(article, html) {
+  // An inert document, already sanitized: nothing in it has run, and nothing in it can.
+  const body = Document.parseHTML(html, { sanitizer }).body
+  for (const element of body.querySelectorAll('*')) {
+    const tag = element.localName
+    // Inline code is a chip; the code of a block stays plain inside its well.
+    const name = tag === 'code' && element.parentElement.localName !== 'pre' ? 'code' : classes[tag]
+    if (name) element.className = name
+    if (tag === 'pre') element.tabIndex = 0
+  }
+  for (const table of body.querySelectorAll('table')) {
+    const area = document.createElement('div')
+    area.className = 'scroll-area scroll-area-inline'
+    area.tabIndex = 0
+    area.setAttribute('role', 'region')
+    area.setAttribute('aria-label', 'Table')
+    table.replaceWith(area)
+    area.append(table)
+  }
+  // Move the nodes. Writing them out as a string and parsing it again would undo the sanitizer's work.
+  article.replaceChildren(...body.childNodes)
+}
+```
+
+- **要素のリストがポリシーです。** 名前を挙げていない要素は、その中身ごと取り除かれます。タグを取り除いて中身を残すには、ラッパーを `replaceWithChildrenElements` に挙げます。どのようなリストでも、スクリプトやイベントハンドラーを許可することはできません。設定にかかわらず、ブラウザーがそれらを取り除きます。
+- **クラスは割り当てるもので、保存されたものは残しません。** `class` は属性に含めないため、保存されたマークアップはクラスなしで届き、リンクをボタンのように装ったり、ユーティリティを持ち込んだりできません。`style` や `id` も残しません。
+- **ノードは書き出すのではなく、移動します。** サニタイズ済みのドキュメント自身の HTML から `innerHTML` を設定すると、2 回目の解析が行われます。サニタイザーが破られるのは、その 2 回目の解析です。
+- **HTML を保存する側でもサニタイズします。** ブラウザーでの処理が守るのはこのページです。同じコンテンツをメール、フィード、サーバーでレンダリングするページで使う場合は、そこでも同じリストを使うサニタイザーが必要です。
+
+Sanitizer API は Chrome と Edge の 146、Firefox の 148 で使えますが、Safari では使えません。`'parseHTML' in Document` が false の環境では、同じ要素と属性を指定した DOMPurify などのライブラリーで `<template>` の中にサニタイズし、同じループで `template.content` をたどります。
+
+コンテンツが自分のもので、サーバーでレンダリングする場合は、ここまでの処理をすべて省き、上のパイプラインを使います。クラスは送信前の HTML にすでに含まれます。
+
+## 独自のスタイルシート \{#your-own\}
+
+ここまでの方法がどれも使えないこともあります。コンテンツ管理システムが HTML をレンダリングし、手を加える手段がない場合や、保存された何千ものドキュメントを明日には正しく表示しなければならない場合です。そのときは、子孫セレクターを、プロジェクト内の独自のレイヤーに書きます。
+
+```css name=app.css
+@layer components {
+  .article { display: flex; flex-direction: column; gap: var(--spacing-md); max-width: 50ch; }
+  .article p { margin: 0; }
+  .article h2 { margin-block-start: var(--spacing-lg); font-size: 1.5rem; line-height: 1.3; color: var(--color-text-strong); }
+  .article a { color: var(--color-text-strong); text-decoration: underline; }
+}
+```
+
+`@layer components` のルールは、ライブラリーの `components.ui` の外にあるため、無理に優先順位を上げなくても優先され、ユーティリティは引き続きこのルールより優先されます。これらのルールをライブラリーに合わせて保守するのはプロジェクト側の責任です。トークンやコンポーネントが変わっても、これらのルールは追従しません。ライブラリーがこのスタイルシートを提供しないのは、[上](#rhythm)の理由に加えて、もう 1 つ理由があります。すでにあるコンポーネントを、もう一度、より弱い形で記述することになるからです。`.article h2` でスタイルを付けた見出しは `heading` ではなく、今はそれに似ているだけです。セレクターは、コンテンツに実際に含まれる要素に限り、可能になったらレンダリング時のクラスに移行してください。
+
+## アクセシビリティ \{#accessibility\}
+
+- アウトラインを決めるのは要素です。`<h1>` が 1 つ、続いて `<h2>` と `<h3>` を順に使います。大きさのクラスがレベルを変えることはありません。
+- 画像の `alt` は何が写っているかを伝え、キャプションはなぜそこにあるかを伝えます。装飾だけの画像には `alt=""` を付けます。
+- コードブロックと横にスクロールする領域には `tabindex="0"` を付け、領域にはさらに `role` と名前を付けます。Markdown から作ったテーブルには名前を借りるキャプションがありません。記事に複数のテーブルがある場合は、それぞれ見出しにちなんだ名前を付けます。
+- リンクの言葉は、周りの文がなくても行き先を伝えるようにします。「The numbers」は行き先の名前になりますが、「こちら」（here）はなりません。
+- 記事の言語がページと異なる場合は、`lang` で記事の言語を設定します。そうすれば、スクリーンリーダーが正しく発音し、ブラウザーが正しく改行します。

@@ -1,0 +1,227 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+An article is one column of text and everything a site puts around it: the bar above, the contents beside, the notes under the last paragraph, and what a reader is offered once they have finished. The column is the one [Long-form content](/guide/long-form) sets: 50ch at `text-md`, a `gap-md` between blocks, and the same classes on every heading, paragraph, list and figure. What this page adds is the [page](/pages/page) the column stands in.
+
+<PagePreview name="default" title="Article" example="article" caption="Scroll: the contents stay beside the column and mark the section being read, and a line under the bar says how far the article has gone. Point at a heading for its link, copy the file, follow a note and come back." />
+
+## How it is built \{#how-it-is-built\}
+
+- **A `page`, and the article is its `<main>`.** The bar stays at the top, the footer ends the document, and the window scrolls. Nothing on the page scrolls by itself except a table that is wider than a phone.
+- **One measure, written once.** The guide puts `(max-width:50ch)` on the article. Here the measure is the article's grid column instead, `minmax(0, 50ch)`, centered, so that something can stand beside it later. The header, the picture and the text are all in that column, and the title, the first paragraph and a table start on the same edge. Under 64rem of room that is the whole grid.
+- **From 64rem the grid is three columns**, `1fr minmax(0, 50ch) 1fr`, and the measure is the middle one. The column does not move when the contents arrive: they take the third column, which was empty margin.
+- **The header says who, when and how long.** The category is a link in the [eyebrow](/components/heading), the title is the page's one `<h1>`, and the standfirst is a `lead`. The author is a link beside an [avatar](/components/avatar), the date is a `<time>` with the day first, and the reading time is a plain figure.
+- **The picture is the first thing fetched.** It has its `width` and `height`, so the text under it does not jump, and `fetchpriority="high"`, since it is the largest thing on the first screen. It is never `loading="lazy"`. Its [caption](/components/figure) says what the picture adds.
+- **A heading is a link to itself.** The words of each `<h2>` and `<h3>` are a [`heading-anchor`](/components/heading#anchor), a link to the heading's own id, so the name of the link is the name of the section. The `#` after the words is not read, shows only under the pointer, on a press and with keyboard focus, and is not printed. The heading is a [flash](/components/flash) target, so it stops clear of the bar and is ringed for a moment when a link lands on it.
+- **A note is a [citation](/components/citation) and an item in a numbered list.** The mark in the sentence is a link named "Note 1"; the note ends in a link back, named by the sentence it came from. Both ends are flash targets, so the reader sees where they landed each way.
+- **The file is a [code panel](/components/code)** with its name and a [copy](/components/copy) button that copies the `<pre>` it names. The share row reuses the copy link of the [Share](/blocks/share) block, with the article's address as its value.
+- **The table is in a [scroll area](/components/scroll-area).** On a phone it scrolls inside the column with a fade at the edge that has more, and the page keeps its width.
+- **After the last paragraph, in the column:** the notes, the tags as [badge](/components/badge) links, the share row, the author on a [sheet](/components/surface) and the [pager](/components/pager). **After the column, at the page's 1040px:** three more articles as [cards](/components/card), one field for the newsletter, and the [footer](/blocks/footer). The width changes where the reading stops.
+
+## The contents \{#contents\}
+
+The [table of contents](/components/toc) is a `<nav>` of links to the headings, and it is in the page twice: beside the column from 64rem, and above the first paragraph under that, folded into a `<details>`. Only one of the two is displayed at a time, so a screen reader meets one navigation named "On this page".
+
+Beside the column it is `sticky`, 88px from the top: the bar and 32px of air. It starts on the line of the first paragraph, not of the title: it is about the text.
+
+The mark on the section being read is the browser's. The component sets `scroll-target-group: auto` and styles `:target-current`, and no script watches the scroll.
+
+| Browser | What the contents do |
+| --- | --- |
+| Chrome and Edge from 140 | The link of the section in view is marked as the page scrolls, and the mark glides between links. |
+| Firefox and Safari | A list of links. Following one moves to its heading, which is ringed for a moment. Nothing is marked while scrolling. |
+
+That second row is the baseline, and it is a complete table of contents. The example leaves it there. If your readers need the mark everywhere, the component also styles `aria-current`, so an `IntersectionObserver` on the headings that moves `aria-current="true"` to the matching link is the whole fallback; run it only where `CSS.supports('scroll-target-group', 'auto')` is false.
+
+## Reading progress \{#progress\}
+
+The line under the bar is the navbar's own [reading progress](/components/navbar#progress): one empty element, drawn by a scroll timeline and only where the browser has one. A long article earns it, because the scrollbar of a phone is hidden most of the time. A page of two screens does not.
+
+The component draws the line whenever it can. This page adds `hidden@motion-reduce` to it, so a reader who asked for less motion gets none: a line that grows as you scroll is motion tied to the scroll.
+
+## A changelog entry \{#changelog-entry\}
+
+A release is a short article. It keeps the column and the header and changes what is in them: the version in an ink [badge](/components/badge) beside the date, and the changes in groups a reader of changelogs expects, Added, Changed and Fixed, each a heading over [bullets](/components/bullets). There are no contents, because three headings are in view at once, and the pager goes to the release before.
+
+<PagePreview name="changelog-entry" title="A changelog entry" bodyClass="p(0)" height={720} tabletHeight={720} phoneHeight={720} html={`<div class="page bg-surface-base fg-text-body text-sm">
+  <a class="skip" href="#release-main">Skip to the release</a>
+  <header class="navbar" style="--navbar-padding-x: max(1.5rem, calc(50% - 32.5rem))">
+    <a class="navbar-brand" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.3333A3.6667 3.6667 0 0 1 8 11.6667Z" fill="currentColor" stroke="none"/></svg>Atlas</a>
+    <nav class="navbar-nav" aria-label="Main">
+      <a class="navbar-link" href="#">Product</a>
+      <a class="navbar-link" href="#">Pricing</a>
+      <a class="navbar-link" href="#">Docs</a>
+      <a class="navbar-link" href="#">Blog</a>
+      <a class="navbar-link" href="#" aria-current="page">Changelog</a>
+    </nav>
+    <div class="navbar-end">
+      <a class="btn btn-sm" href="#">Sign in</a>
+      <button type="button" class="btn btn-quiet btn-square btn-sm navbar-toggle" popovertarget="release-menu" aria-label="Open the menu"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5L13 5.5"/><path d="M3 10.5L13 10.5"/></svg></button>
+      <div class="menu menu-end" id="release-menu" popover>
+        <a class="menu-item" href="#">Product</a>
+        <a class="menu-item" href="#">Pricing</a>
+        <a class="menu-item" href="#">Docs</a>
+        <a class="menu-item" href="#">Blog</a>
+        <a class="menu-item" href="#" aria-current="page">Changelog</a>
+      </div>
+    </div>
+  </header>
+  <main class="container-inline grow(1) w-full px-lg pt-2xl pb-3xl" id="release-main" tabindex="-1">
+    <article class="flex flex-col gap-md (max-width:50ch) mx-auto text-md">
+      <header class="flex flex-col gap-sm">
+        <p class="eyebrow"><a class="link link-quiet" href="#">Changelog</a></p>
+        <p class="flex flex-wrap items-center gap-xs m(0) text-sm fg-text-muted">
+          <span class="badge badge-ink">4.2</span>
+          <time datetime="2026-11-10">10 Nov 2026</time>
+        </p>
+        <h1 class="heading heading-2xl">Cold builds finish in under a minute</h1>
+        <p class="lead">Caches are restored before the install step, so a build with nothing on disk starts where the last one ended.</p>
+      </header>
+      <h2 class="heading flash mt-sm" id="release-added">Added</h2>
+      <ul class="bullets">
+        <li class="bullets-item">Dependency caches are restored before the install step, keyed by the lockfile.</li>
+        <li class="bullets-item">The command line prints the preview address as soon as it exists.</li>
+      </ul>
+      <h2 class="heading flash mt-sm" id="release-changed">Changed</h2>
+      <ul class="bullets">
+        <li class="bullets-item">Build logs arrive line by line instead of step by step.</li>
+        <li class="bullets-item">A canceled build no longer uses build minutes.</li>
+      </ul>
+      <h2 class="heading flash mt-sm" id="release-fixed">Fixed</h2>
+      <ul class="bullets">
+        <li class="bullets-item">A redirect with a query string kept only its first parameter.</li>
+      </ul>
+      <p class="m(0)">The longer story is on the blog: <a class="link" href="#">How cold builds got under a minute</a>.</p>
+      <nav class="pager mt-lg" aria-label="Releases">
+        <a class="pager-link" rel="prev" href="#"><span class="pager-label"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(180 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(180 8 8)"/></svg>Previous</span><span class="pager-title">4.1: comments on previews</span></a>
+      </nav>
+    </article>
+  </main>
+</div>`} />
+
+## Without a picture \{#no-picture\}
+
+Most articles have no picture worth the first screen. Leave the `<figure>` out and nothing else changes: the header's last line is the author, the text starts one gap under it, and the contents move up a row with it.
+
+<PagePreview name="no-picture" title="Without a picture" bodyClass="p(0)" height={720} tabletHeight={720} phoneHeight={720} html={`<div class="page bg-surface-base fg-text-body text-sm">
+  <a class="skip" href="#plain-main">Skip to the article</a>
+  <header class="navbar" style="--navbar-padding-x: max(1.5rem, calc(50% - 32.5rem))">
+    <a class="navbar-brand" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.3333A3.6667 3.6667 0 0 1 8 11.6667Z" fill="currentColor" stroke="none"/></svg>Atlas</a>
+    <nav class="navbar-nav" aria-label="Main">
+      <a class="navbar-link" href="#">Product</a>
+      <a class="navbar-link" href="#">Pricing</a>
+      <a class="navbar-link" href="#">Docs</a>
+      <a class="navbar-link" href="#" aria-current="page">Blog</a>
+      <a class="navbar-link" href="#">Changelog</a>
+    </nav>
+    <div class="navbar-end">
+      <a class="btn btn-sm" href="#">Sign in</a>
+      <button type="button" class="btn btn-quiet btn-square btn-sm navbar-toggle" popovertarget="plain-menu" aria-label="Open the menu"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5L13 5.5"/><path d="M3 10.5L13 10.5"/></svg></button>
+      <div class="menu menu-end" id="plain-menu" popover>
+        <a class="menu-item" href="#">Product</a>
+        <a class="menu-item" href="#">Pricing</a>
+        <a class="menu-item" href="#">Docs</a>
+        <a class="menu-item" href="#" aria-current="page">Blog</a>
+        <a class="menu-item" href="#">Changelog</a>
+      </div>
+    </div>
+  </header>
+  <main class="container-inline grow(1) w-full px-lg pt-2xl pb-3xl" id="plain-main" tabindex="-1">
+    <article class="grid justify-center (grid-template-columns:minmax(0,50ch)) (grid-template-columns:1fr_minmax(0,50ch)_1fr)@container(--5xl) row-gap-lg col-gap-2xl text-md">
+      <header class="flex flex-col gap-sm (grid-column:2)@container(--5xl)">
+        <p class="eyebrow"><a class="link link-quiet" href="#">Guide</a></p>
+        <h1 class="heading heading-2xl">Rolling back without a meeting</h1>
+        <p class="lead">A deployment never changes, so going back is choosing an earlier one. This is the first minute of an incident.</p>
+        <div class="flex items-center gap-sm mt-xs text-sm fg-text-muted">
+          <span class="avatar avatar-lg"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="256" height="256"></span>
+          <p class="m(0) flex flex-col">
+            <a class="link link-quiet self-start font-medium fg-text-strong" href="#">Kenta Nakamura</a>
+            <span><time datetime="2026-10-27">27 Oct 2026</time> · 3 minutes</span>
+          </p>
+        </div>
+      </header>
+      <nav class="toc hidden grid@container(--5xl) (grid-column:3)@container(--5xl) (grid-row:2)@container(--5xl) self-start sticky top(88) max-w(240)" aria-label="On this page">
+        <p class="toc-title">On this page</p>
+        <ul class="toc-list">
+          <li><a class="toc-link" href="#plain-why">Why a deployment is kept</a></li>
+          <li><a class="toc-link" href="#plain-how">What a rollback does</a></li>
+          <li><a class="toc-link" href="#plain-when">When to roll forward instead</a></li>
+        </ul>
+      </nav>
+      <div class="flex flex-col gap-md min-w(0) (grid-column:2)@container(--5xl)">
+        <div class="accordion bt(1) bt-solid bb(1) bb-solid b-line-hair hidden@container(--5xl)">
+          <details class="accordion-item">
+            <summary class="accordion-trigger">On this page<svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+            <div class="accordion-content">
+              <nav class="toc" aria-label="On this page">
+                <ul class="toc-list">
+                  <li><a class="toc-link" href="#plain-why">Why a deployment is kept</a></li>
+                  <li><a class="toc-link" href="#plain-how">What a rollback does</a></li>
+                  <li><a class="toc-link" href="#plain-when">When to roll forward instead</a></li>
+                </ul>
+              </nav>
+            </div>
+          </details>
+        </div>
+        <p class="m(0)">The page that went out at four is wrong, and the person who wrote it is on a train. On most platforms the next step is a call. On Atlas it is a list: every deployment that ever served production is still there, at its own address, exactly as it was built.</p>
+        <h2 class="heading heading-lg flash mt-lg" id="plain-why">Why a deployment is kept</h2>
+        <p class="m(0)">A build writes its output once and nothing edits it afterwards. That makes a deployment safe to keep and cheap to serve again: there is no state to restore and nothing to rebuild.</p>
+        <h2 class="heading heading-lg flash mt-lg" id="plain-how">What a rollback does</h2>
+        <p class="m(0)">Production is a pointer to one deployment. Rolling back moves the pointer, and the fourteen regions follow it within seconds. The newer deployment stays in the list, marked as rolled back, for whoever picks the work up in the morning.</p>
+        <h2 class="heading heading-lg flash mt-lg" id="plain-when">When to roll forward instead</h2>
+        <p class="m(0)">When the mistake is in data and not in the page. A rollback changes what is served; it does not undo a migration that has already run.</p>
+      </div>
+    </article>
+  </main>
+</div>`} />
+
+## On a phone \{#phone\}
+
+- **The column is the screen**, less 24px each side. At `text-md` a line holds about forty characters, which is short enough to read and long enough not to break every phrase.
+- **The contents are one row**, "On this page", an [accordion](/components/accordion) item between two hairlines under the picture. Opened, each link is 44px tall on a touch screen. It is closed at first: the article is what the reader came for.
+- **The bar keeps the brand, Sign in and a menu button**; the links are in the [menu](/components/menu) it opens.
+- **The table scrolls, the code scrolls, the page does not.** Both keep their own width inside the column.
+- **The pager stacks**, previous over next, and the three cards under the article become one column.
+
+## On paper \{#print\}
+
+An article is printed, and saved as a PDF, more than any other page. Everything here is a utility with `@media(print)`:
+
+- **What is not the article is hidden**: the bar, the skip link, both tables of contents, the copy buttons, the tags, the share row, the pager, the cards, the newsletter and the footer take `hidden@media(print)`. With the bar gone nothing is sticky.
+- **Things stay whole.** The code panel, the table, the callout, the quotation and the figures take `(break-inside:avoid)@media(print)`, and each heading takes `(break-after:avoid)@media(print)`, so a heading is not the last line of a sheet.
+- **The drawn parts print.** A list's markers and the bar of the [breakdown](/components/breakdown) are backgrounds, which a browser leaves out of a print unless told otherwise. The article takes `(print-color-adjust:exact)@media(print)`; without it the lists print without their dots and the figure without its bar.
+- **A link that leaves the site prints its address.** The link carries `(content:'('attr(href)')')::after@media(print)`, so the paper says where it went. Links inside the article keep their underline and need no address; the links back from the notes are hidden, since paper has no back.
+
+What utilities cannot do: the sheet's margins and its running header belong to `@page`, which is a rule and not a class, so they stay the browser's. This was tested in Chromium's print; Firefox and Safari were not.
+
+## What it leaves out \{#leaves-out\}
+
+- **Comments.** They are an application with its own states; [Comments](/blocks/comments) is the block.
+- **A scheme control in the bar.** The article follows the reader's system. If your site has the control, it goes at the end of the bar.
+- **A sidebar of other things.** Beside the text there are only the contents, and only where the margin was empty.
+
+## What needs a script \{#script\}
+
+Nothing a reader needs in order to read. The module of this example does three things:
+
+- It gives the two [copy](/components/copy) buttons their clipboard, with the behavior the library ships.
+- It shows the Share button only where `navigator.share` exists, and opens the system's sheet with the title and the address. Elsewhere the button stays `hidden` and Copy link is the whole row.
+- It answers the newsletter form. The browser checks the address; the error is tied to the field with `aria-describedby` only while it shows; a valid address swaps the form for a `role="status"` line with the address in it and a Change button, which takes focus.
+
+## Accessibility \{#accessibility\}
+
+- The landmarks are the bar's navigation, the contents, `<main>`, the two named regions after the article and the footer. "Skip to the article" is the first stop.
+- One `<h1>`; sections are `<h2>`, their parts `<h3>`. The notes and the author card have headings of their own, so they are in the list of headings a screen reader offers.
+- The contents come before the text in the document, as they do on the screen, so a keyboard reaches them first and a heading link is one press away.
+- The picture has an `alt` that says what is in it; the portraits beside names have `alt=""`, since the name is already there.
+- The table is a region with a name and `tabindex="0"`, so a keyboard can scroll it; its row headings are `<th scope="row">`.
+- "Back" under each note is named by the sentence it returns to. Two links that both say "Back" could not be told apart in a list of links.
+- The tags are a list named "Filed under", and the share buttons are a group named "Share this article".
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['toc', 'navbar', 'heading', 'figure', 'citation', 'flash', 'code', 'copy', 'scroll-area', 'table', 'quote', 'alert', 'pager', 'card', 'breakdown']} />
+
+<ComponentLinks kind="blocks" slugs={['article-list', 'changelog', 'share', 'footer']} />
+
+<ComponentLinks kind="pages" slugs={['page', 'docs', 'landing']} />

@@ -5,6 +5,7 @@ description: "以触发按钮为锚点的浮动面板。"
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -24,16 +25,35 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 ## 位置 \{#placement\}
 
-弹出层在按钮下方 6px 处打开，并与按钮的起始边缘对齐。Popover API 将两者关联起来，按钮无需命名即可作为锚点。如果弹出层会超出视口，它就会翻转到按钮的另一侧。如果弹出层比两侧的可用空间都高，例如矮窗口中字段旁的长面板，只要自己这一侧还能留出 10rem，它就占用这一侧的空间，否则改用另一侧，并在其中滚动，因此最后一行绝不会超出窗口边缘。
+弹出层在按钮下方 6px 处打开，并与按钮的起始边缘对齐。Popover API 将两者关联起来，按钮无需命名即可作为锚点。一个类名让弹出层改到按钮的另一侧，另一个类名则改变它对齐的边缘。
 
 | 类名 | 位置 |
 | --- | --- |
-| `popover` | 位于按钮下方，与起始边缘对齐 |
-| `popover-end` | 与结束边缘对齐，适用于行末的按钮 |
-| `popover-center` | 相对于按钮居中 |
-| `popover-top` | 位于按钮上方，可与 `popover-end` 或 `popover-center` 搭配使用 |
+| `popover` | 位于按钮下方，与按钮的起始边缘对齐 |
+| `popover-top` | 位于按钮上方 |
+| `popover-inline-end` | 位于按钮旁边、按钮之后：在按钮右侧，在从右到左排列的页面中则在左侧。与按钮顶部对齐 |
+| `popover-inline-start` | 位于按钮旁边、按钮之前，适用于行末的按钮 |
+| `popover-end` | 与按钮的末端边缘对齐；位于按钮旁边时，与按钮底部对齐 |
+| `popover-center` | 在与放置方向垂直的轴上，相对于按钮居中 |
+| `popover-sheet-small` | 在宽度小于 40rem 或高度小于 30rem 的视口中，作为底部面板停靠在底边；在其他视口中位于按钮处，位置由其他类名决定。参见[小屏幕上的底部面板](#sheet-small) |
 
-<ComponentPreview name="placement" height={280} title="位置" bodyClass="flex flex-wrap items-center justify-center gap-md p-lg min-h(280)" html={`<button type="button" class="btn" popovertarget="place-start">Start</button>
+<ComponentPreview name="sides" height={400} title="方位" bodyClass="flex items-center justify-center p-lg min-h(400)" html={`<div class="flex flex-col gap-lg w-full max-w(420)">
+  <div class="flex justify-center"><button type="button" class="btn" popovertarget="side-top">Top</button></div>
+  <div class="flex justify-start"><button type="button" class="btn" popovertarget="side-end">Inline end</button></div>
+  <div class="flex justify-end"><button type="button" class="btn" popovertarget="side-start">Inline start</button></div>
+  <div class="flex justify-center"><button type="button" class="btn" popovertarget="side-bottom">Bottom</button></div>
+</div>
+
+<div id="side-top" popover class="popover popover-top popover-center">Above the button.</div>
+<div id="side-end" popover class="popover popover-inline-end">Beside it, at the end.</div>
+<div id="side-start" popover class="popover popover-inline-start">Beside it, at the start.</div>
+<div id="side-bottom" popover class="popover popover-center">Below the button.</div>`} />
+
+所在侧是弹出层优先选择的位置，而不是必须遵守的位置。弹出层会超出视口时，就翻转到相反的一侧。位于按钮旁边时，会超出窗口底部的弹出层改为从按钮底部向上延伸；如果左右两侧都没有空间，例如手机上按钮的旁边，它会居中显示在按钮下方或上方。如果弹出层比上下两侧的可用空间都高，例如矮窗口中字段旁的长面板，只要自己这一侧还有至少 10rem 的空间，它就占用这一侧，否则改用另一侧，并在其中滚动，因此最后一行绝不会超出窗口边缘。如果面板本身就是一项任务，在手机上放在按钮旁边会显得过大，可以让它离开按钮、改为停靠在底边：参见[小屏幕上的底部面板](#sheet-small)。
+
+无论位于哪一侧、页面朝哪个方向排列，弹出层都从朝向按钮的那条边展开。请使用逻辑方向的类名：在从右到左的页面中，`popover-inline-end` 本身就是左侧，无需再加第二个类名。
+
+<ComponentPreview name="placement" height={280} title="对齐方式" bodyClass="flex flex-wrap items-center justify-center gap-md p-lg min-h(280)" html={`<button type="button" class="btn" popovertarget="place-start">Start</button>
 <button type="button" class="btn" popovertarget="place-center">Center</button>
 <button type="button" class="btn" popovertarget="place-end">End</button>
 <button type="button" class="btn" popovertarget="place-top">Top</button>
@@ -64,9 +84,38 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
   </div>
 </form>`} />
 
+## 小屏幕上的底部面板 \{#sheet-small\}
+
+承载一项任务的面板，例如带“应用”按钮的筛选器或包含几个字段的表单，在手机上挂在按钮旁边会显得过于沉重。添加 `popover-sheet-small` 后，在宽度小于 40rem 或高度小于 30rem 的视口中，弹出层改为停靠在拇指所在的底边，与[对话框的底部面板](/components/dialog#sheet-small)相同。它横跨视口，最大宽度为 `--popover-max-width` 与 28rem 中较宽的一个，下方两角改为直角，为主屏幕指示条留出空间，并从底边升起。在更大的视口中，它仍像之前一样在按钮处打开。
+
+<ComponentPreview name="sheet-small" height={512} title="在手机上变为底部面板的弹出层" responsive bodyClass="flex items-start justify-center p-lg min-h(512)" html={`<button type="button" class="btn" popovertarget="deploy-filter">Filter</button>
+
+<form id="deploy-filter" popover class="popover popover-sheet-small" method="dialog" aria-label="Filter deployments">
+  <div class="flex flex-col gap-md min-w(240)">
+    <label class="field">
+      Branch
+      <select class="select select-sm">
+        <option class="select-option">All branches</option>
+        <option class="select-option">main</option>
+        <option class="select-option">release/2.1</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" class="checkbox" checked> Production only</label>
+    <label class="check"><input type="checkbox" class="checkbox"> Failed only</label>
+    <div class="flex justify-end gap-xs">
+      <button type="button" class="btn btn-sm" popovertarget="deploy-filter" popovertargetaction="hide">Cancel</button>
+      <button type="button" class="btn btn-sm btn-primary" popovertarget="deploy-filter" popovertargetaction="hide">Apply</button>
+    </div>
+  </div>
+</form>`} caption="先打开弹出层，再缩窄预览：宽度小于 40rem 时，弹出层变为停靠在底边的底部面板。" />
+
+- **它仍然是弹出层。** 页面不会变暗，并可在底部面板下方继续滚动。与任何尺寸下一样，在外部按下会关闭它，这次按下也会作用于所按的位置；在最后一个控件上继续按 <kbd>Tab</kbd>，焦点会移到页面上按钮之后的内容。页面必须等待其完成的任务应使用带 `dialog-sheet-small` 的对话框，它会在得到回应前锁定焦点和页面。
+- **高度随内容而定**，最高比视口矮 3rem，超出部分在其中滚动。将操作按钮放在底部，便于拇指触及。
+- **只有面板改变位置。** 在大屏幕上，位置类名仍然有效，按钮也仍是同一个按钮。
+
 ## 悬停时打开 \{#on-hover\}
 
-链接或按钮也可在被悬停或聚焦时打开弹出层，预览它指向的内容。为弹出层添加 `popover="hint"`，再用 `interestfor` 让触发元素指向它。这种提示型弹出层会让已打开的菜单或其他弹出层保持打开。这里只放预览内容，因为触屏用户只能通过长按查看，所有内容都应能从其他地方获取。
+链接或按钮也可在被悬停或聚焦时打开弹出层，预览它指向的内容。为弹出层添加 `popover="hint"`，再用 `interestfor` 让触发元素指向它。这种提示型弹出层会让已打开的菜单或其他弹出层保持打开。这里只放预览内容，因为触摸屏用户只能通过长按查看，所有内容都应能从其他地方获取。
 
 <ComponentPreview name="hover" height={240} title="悬停时打开" background="plain" bodyClass="flex items-start justify-center p-lg min-h(240)" html={`<p class="m(0) text-sm fg-text-body">Deployed by <a class="link" href="#ada" interestfor="ada-card">Ada Lovelace</a> two hours ago.</p>
 
@@ -80,7 +129,11 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
   </div>
 </div>`} caption="将指针悬停在名称上，或按 Tab 将焦点移到名称上。" />
 
-Chrome 和 Edge 已支持通过 interestfor 在悬停或聚焦时触发预览。在其他浏览器中，链接仍可正常使用，预览不会显示。
+Chrome 和 Edge 已支持通过 `interestfor` 在悬停或聚焦时触发预览。在其他浏览器中，链接仍可正常使用，预览不会显示。
+
+## 键盘操作 \{#keyboard\}
+
+<ContractTable name="popover" show="keyboard" />
 
 ## 无障碍 \{#accessibility\}
 
@@ -108,6 +161,12 @@ Chrome 和 Edge 已支持通过 interestfor 在悬停或聚焦时触发预览。
 ## 自定义属性 \{#custom-properties\}
 
 <ContractTable name="popover" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['dialog', 'menu', 'tooltip', 'panel']} />
+
+<ComponentLinks kind="blocks" slugs={['filter-bar']} />
 
 ## 源码 \{#source\}
 

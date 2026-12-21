@@ -7,6 +7,7 @@ import site from './site.config'
 import { stabilizeIslandIdsIn } from './scripts/stable-island-ids.mjs'
 import { sharePreviewAssetsIn } from './scripts/preview-assets.mjs'
 import { compactCodeMarkupIn } from './scripts/code-markup.mjs'
+import { deliverCodeIn } from './scripts/code-delivery.mjs'
 import { addSpeculationRulesIn } from './scripts/speculation-rules.mjs'
 import { writeSeoIn } from './scripts/seo.mjs'
 
@@ -23,6 +24,17 @@ export default defineConfig({
   server: { port: 3300 },
   devToolbar: { enabled: false },
   integrations: [
+    // Deliver the previews' shared stylesheet and large scripts as files, once, instead of inside every preview.
+    // It comes before the shell, whose own pass over the built site holds every page in memory at once: with the
+    // behaviors bundle still inside each preview's `srcdoc` and `props`, the pages came to 2 GB and the build ran
+    // out of heap. The two passes touch different parts of a page, so their order changes no byte of the output.
+    { name: 'ui-preview-assets', hooks: { 'astro:build:done': ({ dir }) => sharePreviewAssetsIn(fileURLToPath(dir)) } },
+    // Drop the editor marks Master CSS's highlighter writes around every class in a code block; no page reads them.
+    // It comes before the code is delivered, so the highlighting a page loads later is compacted as well.
+    { name: 'ui-code-markup', hooks: { 'astro:build:done': ({ dir }) => compactCodeMarkupIn(fileURLToPath(dir)) } },
+    // Deliver the framework editions of a component's code, and all of a page's, as text that its highlighting
+    // replaces once a reader shows it, so a page of large previews stays under the HTML crawl budget.
+    { name: 'ui-code-delivery', hooks: { 'astro:build:done': ({ dir }) => deliverCodeIn(fileURLToPath(dir)) } },
     masterSite(site),
     {
       name: 'ui-preview-output',
@@ -37,10 +49,6 @@ export default defineConfig({
         }
       }
     },
-    // Deliver the previews' shared stylesheet and large scripts as files, once, instead of inside every preview.
-    { name: 'ui-preview-assets', hooks: { 'astro:build:done': ({ dir }) => sharePreviewAssetsIn(fileURLToPath(dir)) } },
-    // Drop the editor marks Master CSS's highlighter writes around every class in a code block; no page reads them.
-    { name: 'ui-code-markup', hooks: { 'astro:build:done': ({ dir }) => compactCodeMarkupIn(fileURLToPath(dir)) } },
     { name: 'ui-speculation-rules', hooks: { 'astro:build:done': ({ dir }) => addSpeculationRulesIn(fileURLToPath(dir)) } },
     // Draw each page's social card into `/og/` in place of the shell's `/api/og-image` link, which a static site cannot
     // answer; then complete the Open Graph tags and write the sitemap and the robots.txt that names it.

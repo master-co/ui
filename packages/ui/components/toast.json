@@ -17,14 +17,20 @@
   "platform": [
     { "feature": "A dialog with the open attribute, dismissed by a form with method=\"dialog\" or a button with commandfor and command=\"close\"", "fallback": "A toast rendered with open is shown and dismissed without script. To show one after the page has loaded, append a new dialog with open to the region, or set open on one that is there: show() would move focus into the toast" },
     { "feature": "@starting-style and transition-behavior: allow-discrete", "fallback": "The toast appears and leaves at once, without the fade" },
+    { "feature": "Pointer events and touch-action, which the toast behavior reads to let a finger or a pen flick a toast away sideways", "fallback": "Without the behavior nothing swipes: a toast is dismissed by its button, and a timed one leaves by itself. A mouse never swipes, with or without it, so its drag still selects the words" },
     { "feature": "A region inside a modal dialog, and the toggle event the behavior hears when the dialog opens", "fallback": "A region outside an open modal dialog is inert: it stays under the scrim, and one raised into the top layer with popover is drawn but cannot be pressed. Without the toggle event, a toast the region inside the dialog was already showing stands under the dialog, and a click on it closes a dialog with closedby=\"any\"" }
+  ],
+  "keyboard": [
+    { "keys": "Tab", "action": "Reaches a toast's action and its dismiss button where the region stands in the reading order. A toast appended with open, or given open, does not take focus; show() would move it into the toast" },
+    { "keys": "Enter, Space", "action": "Press the focused button. A button in the toast's form method=\"dialog\" closes the toast, and the dialog's returnValue says which one" },
+    { "keys": "Escape", "action": "With no modal dialog open, a toast is left as it is. With the behavior and a modal dialog open, a close request a toast was given passes to the popover open in the dialog, or to the dialog itself" }
   ],
   "classes": [
     { "name": "toast-region", "kind": "root", "description": "The fixed stack at the bottom, at the end edge, with the newest toast last. Make it a live region with aria-live=\"polite\" and name it with aria-label. It takes no pointer events itself, and spans the width on a narrow screen" },
     { "name": "toast-region-top", "kind": "modifier", "of": "toast-region", "description": "The stack at the top; toasts arrive downward and the newest is on top" },
     { "name": "toast-region-center", "kind": "modifier", "of": "toast-region", "description": "The stack centered instead of at the end edge; it combines with toast-region-top" },
     { "name": "toast", "kind": "root", "elements": ["dialog"], "label": true, "description": "A message, on a dialog element inside the region, named with aria-labelledby pointing at its title or with aria-label. Give it aria-atomic=\"true\" when its words change in place, so a change is announced once, as a whole" },
-    { "name": "toast-timed", "kind": "modifier", "of": "toast", "description": "Leaves by itself after --toast-duration. The clock pauses while any toast of its region is hovered or holds focus, does not run while the toast is busy, and a hairline along its foot runs out with the clock" },
+    { "name": "toast-timed", "kind": "modifier", "of": "toast", "description": "Leaves by itself after --toast-duration. The clock pauses while any toast of its region is hovered, holds focus or is held by a finger, does not run while the toast is busy, and a hairline along its foot runs out with the clock" },
     { "name": "toast-info", "kind": "modifier", "of": "toast", "exclusive": "status", "description": "Colors the icon with the info hue; the words stay in ink" },
     { "name": "toast-success", "kind": "modifier", "of": "toast", "exclusive": "status", "description": "Colors the icon with the success hue; the words stay in ink" },
     { "name": "toast-warning", "kind": "modifier", "of": "toast", "exclusive": "status", "description": "Colors the icon with the warning hue; the words stay in ink" },
@@ -38,10 +44,12 @@
   ],
   "states": [
     { "on": "toast", "name": "open", "mark": "open", "description": "The toast is shown. Written in markup it shows the toast when the page loads; close(), or the form or button that dismisses the toast, removes it" },
-    { "on": "toast", "name": "pending", "mark": "aria-busy=\"true\"", "description": "The work the toast reports is under way: it holds a spinner for its icon and its clock does not run. Remove the attribute and say how the work ended in the same toast" }
+    { "on": "toast", "name": "pending", "mark": "aria-busy=\"true\"", "description": "The work the toast reports is under way: it holds a spinner for its icon and its clock does not run. Remove the attribute and say how the work ended in the same toast" },
+    { "on": "toast-region", "name": "held", "mark": "aria-busy=\"true\"", "description": "Set by the behavior while a finger or a pen is down on one of the region's toasts: every clock in the stack stops, and the toast under the finger follows it with no easing" }
   ],
   "properties": [
     { "name": "--toast-duration", "on": "toast", "description": "How long a toast-timed stays; 6s when not set" },
+    { "name": "--toast-swipe", "on": "toast", "default": "0", "description": "How far a finger has carried the toast sideways, in pixels, negative toward the left. The behavior writes it: an open toast stands that far from its place, never farther than its own width, and fades as it goes; a closed one that keeps it leaves that way" },
     { "name": "--toast-inset", "on": "toast-region", "default": "1rem", "description": "Distance of the region from the viewport edge" },
     { "name": "--toast-gap", "on": "toast-region", "default": ".5rem", "description": "Space between toasts" }
   ],

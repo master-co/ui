@@ -19,9 +19,13 @@ const menu = [
 
 export const examples: Record<string, Record<string, unknown>> = {
   'combobox': { options: regions, value: 'sin', listLabel: 'Regions', toggleLabel: 'Show regions', empty: 'No regions match.', 'aria-label': 'Region', placeholder: 'Search regions' },
+  'combobox-action': { options: regions, value: null, listLabel: 'Regions', toggleLabel: 'Show regions', empty: 'No regions match.', 'aria-label': 'Region', placeholder: 'Type a region it does not hold' },
   'listbox': { options: regions.slice(0, 4), value: 'hnd', 'aria-label': 'Region' },
+  'listbox-action': { options: [{ value: 'astro', label: 'Astro' }, { value: 'next', label: 'Next.js' }, { value: 'nuxt', label: 'Nuxt' }], value: 'astro', empty: 'No frameworks match.', 'aria-label': 'Framework' },
   'calendar': { value: '2026-11-13', locale: 'en-GB', weekStart: 1 },
   'command': { items: [{ label: 'New project', group: 'Suggestions' }, { label: 'Deploy to production', group: 'Suggestions' }, { label: 'Settings', group: 'Go to', href: '#settings' }], searchLabel: 'Search commands', placeholder: 'Type a command or search', listLabel: 'Commands', empty: 'No commands match.', 'aria-label': 'Command palette' },
+  'composer': { suggestions: [{ trigger: '@', label: 'People', empty: 'Nobody on the team matches.', options: [{ value: '@misaki', label: 'Misaki Sato', hint: '@misaki' }, { value: '@kenta', label: 'Kenta Nakamura', hint: '@kenta' }] }, { trigger: '/', at: 'line', label: 'Commands', options: [{ value: '/deploy', label: 'Deploy', description: 'Ship this branch to production' }] }], 'aria-label': 'Reply', placeholder: 'Reply, and type @ to mention someone' },
+  'emoji': { groups: [{ name: 'Smileys', emoji: [{ emoji: '😀', name: 'grinning face', keywords: ['happy'] }, { emoji: '😂', name: 'face with tears of joy', keywords: ['laugh'] }] }, { name: 'Gestures', emoji: [{ emoji: '👍', name: 'thumbs up' }, { emoji: '👏', name: 'clapping hands' }, { emoji: '🙏', name: 'folded hands' }] }], label: 'Emoji', searchLabel: 'Search emoji', empty: 'No emoji match.', tones: [{ value: '', label: '✋ Default' }, { value: '🏽', label: '✋🏽 Medium' }], toneLabel: 'Skin tone' },
   'otp': { length: 6, value: '48', 'aria-label': 'Verification code' },
   'splitter': { value: 36, min: 20, max: 80, label: 'Resize the file list', style: 'height: 8rem' },
   'stepper': { value: 4, min: 1, max: 12, decrementLabel: 'Fewer seats', incrementLabel: 'More seats', 'aria-label': 'Seats' },
@@ -48,13 +52,17 @@ export const examples: Record<string, Record<string, unknown>> = {
   'cropper': { value: { x: 64, y: 48, width: 320, height: 240 }, label: 'Crop the photo' },
   'gantt': { rows: [{ id: 'research', label: 'Research', start: 0, end: 3 }, { id: 'design', label: 'Design', start: 2, end: 6 }, { id: 'launch', label: 'Launch', start: 8 }], from: 0, to: 10, value: { design: [2, 6] }, 'aria-label': 'Plan' },
   'panel': { value: { x: 24, y: 24, width: 288, height: null, minimized: false } },
+  'password': { revealLabel: 'Show password', 'aria-label': 'Password', autocomplete: 'current-password' },
   'player': { src: '/demo/recording.m4a', label: 'A short recording' },
+  'qr': { value: 'https://atlas.dev/t/8F2K-QX41', label: 'QR code that opens your ticket on a phone', marked: true },
   'transcript': { cues: [{ start: 0.3, text: 'This is a short recording.' }, { start: 3, text: 'It says a few words.' }] },
   'log': { rows: ['Cloning master-co/ui', 'Installing packages'], latestLabel: 'Jump to latest', 'aria-label': 'Build log' },
   'tour': { spotlight: true },
   'dialog-sheet': {},
   'avatar': { src: 'data:image/png;base64,AAAA', alt: 'Alan Turing', initials: 'AT' },
   'carousel': { value: 'atlas' },
+  'cascader': { options: [{ value: 'asia', label: 'Asia', children: [{ value: 'jp', label: 'Japan', children: [{ value: 'hnd', label: 'Tokyo' }, { value: 'kix', label: 'Osaka' }] }, { value: 'tw', label: 'Taiwan', children: [{ value: 'tpe', label: 'Taipei' }] }] }, { value: 'europe', label: 'Europe', children: [{ value: 'fra', label: 'Frankfurt' }] }], value: 'kix', name: 'region', placeholder: 'Choose a region', clearLabel: 'Clear region', 'aria-label': 'Region' },
+  'transfer': { options: [{ value: 'deploy', label: 'Deploy to production' }, { value: 'domains', label: 'Add domains' }, { value: 'logs', label: 'Read logs' }, { value: 'preview', label: 'Create previews' }], value: ['preview'], name: 'permissions', availableLabel: 'Available', chosenLabel: 'Granted', addLabel: 'Grant the selected permissions', removeLabel: 'Revoke the selected permissions', addAllLabel: 'Grant every permission', removeAllLabel: 'Revoke every permission', upLabel: 'Move up', downLabel: 'Move down', filterLabel: 'Filter the permissions', filterPlaceholder: 'Filter', emptyAvailable: 'Every permission is granted.', emptyChosen: 'Nothing granted yet.', unmatched: 'No permission matches.', 'aria-label': 'Permissions' },
   'schedule': {
     today: '2026-11-13', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'month' },
     events: [
@@ -78,14 +86,15 @@ export const examples: Record<string, Record<string, unknown>> = {
 
 /** What each component gives out, so the playground listens for that and nothing else. */
 export const outputs: Record<string, string[]> = {
-  'combobox': ['onValueChange'], 'listbox': ['onValueChange'], 'calendar': ['onValueChange'], 'command': ['onOpenChange'],
+  'combobox': ['onValueChange'], 'combobox-action': ['onValueChange', 'onAction'], 'listbox': ['onValueChange'], 'listbox-action': ['onValueChange', 'onAction'], 'calendar': ['onValueChange'], 'command': ['onOpenChange'],
   'otp': ['onValueChange', 'onComplete'], 'splitter': ['onValueChange', 'onValueCommit'], 'stepper': ['onValueChange'],
   'compare': ['onValueChange'], 'tree': ['onValueChange'], 'wheel': ['onValueChange'], 'tabs': ['onValueChange'],
   'dialog': ['onOpenChange'], 'popover': ['onOpenChange'],
   'tags': ['onValueChange'], 'editable': ['onValueChange'], 'sortable': ['onValueChange'], 'kanban': ['onValueChange'],
-  'dial': ['onValueChange', 'onValueCommit'], 'color-picker': ['onValueChange'], 'signature': ['onValueChange'],
+  'dial': ['onValueChange', 'onValueCommit'], 'color-picker': ['onValueChange'], 'color-picker-popover': ['onValueChange'], 'signature': ['onValueChange'],
   'cropper': ['onValueChange', 'onValueCommit'], 'gantt': ['onValueChange', 'onValueCommit'], 'panel': ['onValueChange', 'onValueCommit'],
   'tour': ['onValueChange'],
+  'cascader': ['onValueChange'], 'transfer': ['onValueChange'],
   'carousel': ['onValueChange'], 'schedule': ['onValueChange'], 'gradient': ['onValueChange'], 'chart': ['onValueChange'],
 }
 

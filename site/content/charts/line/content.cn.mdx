@@ -104,6 +104,8 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
+如果只有一条折线尚未结束，例如本周对比上周，请改为给该数据系列设置 `partial`：只有它的折线是虚线，数值提示会把“(so far)”加在数据系列名称后，写成“This week (so far)”，而不是加在数据点名称后。设置了 `partial: false` 的数据系列，即使图表本身标出了尚未结束的时段，也保持完整。[作为参照的数据系列](/components/chart#quiet)同时展示了这两种情况。
+
 ## 数值区间 \{#band\}
 
 数据系列可以通过 `low` 和 `high` 为每个标签分别指定下限和上限，用来表示预测范围或两次运行结果之间的区间。图表会在折线后方用同色的浅色带绘制这个区间，数值提示也会在数值后显示该区间。
@@ -131,25 +133,63 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
+## 时刻与数量级 \{#scales\}
+
+如果数据点是间隔不均匀的时刻，例如每次部署发生的时间，可以用 [`times`](/components/chart#time) 代替 `labels`：每个数据点都会位于其时刻所在的位置，刻度按小时、天或月标记。跨越几个数量级的数值可以使用 [`scale: 'log'`](/components/chart#log)，它按 10 的幂标记刻度；折线图正适合按这种刻度阅读，因为数据点只靠高度表达数值。
+
+## 目标水平 \{#objective\}
+
+折线要对照它必须守住的水平来读：服务水平、预算或上限。[`references`](/components/chart#references) 将这个数值绘制为横穿绘图区、带有名称的虚线，并将某个时刻绘制为在对应标签处纵贯绘图区的线。无论折线是否到达这个数值，刻度都会把它包含在内，每个数据点也都会说明自己位于它的哪一侧。
+
+<ComponentPreview name="objective" height={412} title="目标水平" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Availability</h3>
+    <p class="card-description">Requests answered, per month</p>
+  </div>
+  <figure class="chart" id="availability"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('availability'), {
+    type: 'line',
+    label: 'Availability per month, against the objective of 99.9%',
+    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    min: 99.5,
+    max: 100,
+    format: function (value) { return value + '%' },
+    tickFormat: function (value) { return value + '%' },
+    series: [{ name: 'Availability', values: [99.96, 99.98, 99.93, 99.97, 99.99, 99.95, 99.72, 99.91, 99.97, 99.98, 99.96, 99.99] }],
+    references: [
+      { value: 99.9, label: 'SLO 99.9%' },
+      { at: 'Jul', label: 'Region outage' }
+    ]
+  })
+})
+</script>`} caption="七月读作“Jul (Region outage): 99.72%, below SLO 99.9%”。" />
+
 ## 在柱形上叠加折线 \{#over-bars\}
 
-在[柱状图](/charts/bar#many)中，将数据系列设为 `type: 'line'`，即可在柱形上叠加一条与柱形共用同一标度的折线，例如目标线或移动平均线。
+在[柱状图](/charts/bar#many)中，将数据系列设为 `type: 'line'`，即可在柱形上叠加一条与柱形共用同一刻度的折线，例如目标线或移动平均线。
 
 ## 选项 \{#options\}
 
 | 选项 | 默认值 | |
 | --- | --- | --- |
 | `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
-| `labels` | `[]` | 沿刻度轴、环绕雷达图或位于热力图各列上方的标签 |
-| `series` | `[]` | 每个系列包含 `name` 和对应图表类型所需的数据，即 `values`、`value`、`points`、`ranges` 或 `children`；还可指定 `category`、`type`、`low` 和 `high`，以及圆环的 `max` |
+| `labels` | `[]` | 沿坐标轴、环绕雷达图或位于热力图各列上方的名称 |
+| `times`, `timeZone` | 无，读者的时区 | [每个数据点的时刻](/components/chart#time)，用来代替 `labels`：每个数据点对应一个 `Date`、时间戳或日期字符串，使数据点位于各自时刻所在的位置；以及图表用来表示这些时刻的 IANA 时区，它决定一天从何时开始，以及每个时刻叫什么 |
+| `series` | `[]` | 每个数据系列包含 `name` 和对应图表类型所需的数据：`values`、`value`、`points`、`ranges` 或 `children`；还可指定 `category`、`type`、`low` 和 `high`、圆环的 `max`、用于[作为参照的数据系列](/components/chart#quiet)的 `quiet`，以及该系列自己的 `partial` |
 | `curve` | `'smooth'` | `smooth`、`linear` 或 `step` |
-| `min`, `max`, `ticks` | 自动适配, `4` | 刻度范围的两端及大致的刻度数；散点图的横轴使用 `xMin`、`xMax` 和 `xTicks` |
+| `min`, `max`, `ticks` | 自动适配，`4` | 刻度范围的两端及大致的刻度数；散点图的横轴使用 `xMin`、`xMax` 和 `xTicks` |
+| `scale` | `'linear'` | `'log'` 按 [10 的幂](/components/chart#log)标记刻度；散点图的横轴使用 `xScale`，它还接受 `'time'` |
 | `format`, `tickFormat` | 由区域设置决定 | 数值和刻度的显示格式；散点图的横轴使用 `xFormat` |
-| `dots`, `values` | `false` | 分别用于标出折线上的每个数据点和显示每根柱形的数值 |
-| `partial` | 无 | 尚未结束的时段的索引：通往该点的线段画成虚线，名称中也会注明 |
-| `legend`, `toggle` | 有两个数据系列时显示, `true` | 分别控制是否显示图例，以及图例项是否以复选框呈现 |
+| `dots`, `values` | `false` | 标出折线上的每个数据点；写出每根柱子的数值 |
+| `highlight` | 无 | 一个数据系列的名称或名称列表，用于[突出显示](/components/chart#highlight)这些系列：其余系列淡化，但保留各自的颜色和位置 |
+| `partial` | 无 | 尚未结束的时段的索引：通往该点的线段画成虚线，名称中也会注明。数据系列自己的 `partial` 只对该系列生效，`partial: false` 则让它保持完整 |
+| `references` | `[]` | [标注在绘图区上的数值和时刻](/components/chart#references)：每项包含一个 `label`，以及刻度上的一个 `value`、位于某个标签处的 `at`，或从一个值 `from` 到另一个值 `to` 的参考区间；还可设置 `tone` |
+| `legend`, `toggle` | 至少有两个数据系列时显示，`true` | 是否显示图例，以及图例项是否为复选框 |
 
-所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart) 组件文档列出了全部选项、CSS 类和自定义属性。
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
 
 ## 相关内容 \{#related\}
 

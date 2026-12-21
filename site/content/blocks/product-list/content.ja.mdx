@@ -1,0 +1,150 @@
+---
+title: "商品一覧"
+description: "商品カードを並べたショップの棚です。グリッドやリストで表示し、状態を示します。1 つの商品の写真と購入ボックスも並べます。"
+---
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+商品一覧はショップの棚です。どの商品も、写真、名前、価格、そして取れる 1 つの操作を持つ[カード](/components/card)です。訪問者は行に沿って見比べるため、比べる情報はどのカードでも同じ高さに置きます。名前が 1 行でも 2 行でも、価格は揃います。このページでは、棚の下にショップのもう半分として、1 つの商品の写真と購入ボックスを置いています。
+
+<PagePreview name="default" title="商品一覧" example="product-list" caption="リスト表示に切り替え、ブランケットや塗料の色を選び、何かをカートに追加して、ランプの入荷通知を申し込んでみてください。何も購入されません。カートはこのページ上の数字です。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **棚は、[自動グリッド](/components/auto-grid)で配置した `<ul>` です。** ブロックの見出しを名前とします。`--auto-grid-min: max(7.5rem, 22%)` は、棚の 22% 以上、かつ 7.5rem 以上の列を求めます。棚の幅が 33rem 以上（デスクトップやタブレットで得られる幅）では 4 列、24.5rem 以上では 3 列、それ未満では 320px のスマートフォンまで 2 列です。1 行に 2 つが、スマートフォンの棚として期待される形です。1 行に 1 つでは、1 画面に 1 つの商品しか表示されないからです。
+- **商品は、[メインリンク](/components/card#main-link)を持つ[カード](/components/card)です。** 名前がリンクで、`card-link` がリンクをカード全体に広げるため、写真と余白もリンクとして機能します。色とボタンはリンクより手前にあり、それぞれ独立した操作対象のままです。
+- **写真の縦横比は 1 つです。** `--card-media-ratio: 1` により、どんな形で撮った写真も正方形に切り抜きます。`alt` は写真に何が写っているかを伝え、横の名前は何を販売しているかを伝えます。
+- **カードの余白は、通常のカードより詰めています。** `--card-padding: .75rem` により、320px のスマートフォンの列で文言に使える幅が 6.5rem 残り、「Add to cart」が 1 行に収まります。
+- **価格は `price-sm` の[価格](/components/price)です。** 値下がりした価格は、元の価格を `<s>` の `price-was` として前に残し、「Was $85, now $68」と読み上げます。割引額は名前の横の[バッジ](/components/badge)で「Save 20%」と示します。
+- **バッジは 1 つのことを言葉で伝えます。** 「New」「Save 20%」「Only 2 left」「Sold out」です。トーンは中立にします。棚のすべての状態に色があれば、どれにも目が向かなくなります。
+- **評価は小さく示します。** [星 1 つと数値](/components/rating#compact)で、★ 4.3 (7) のようにします。棚に並ぶカードでは、星 5 つでは 4.3 と 4.6 の違いがほとんど伝わらず、数値なら伝わるからです。星は「Rated 4.3 out of 5」という名前の 1 つの画像で、その横に件数を置きます。誰もレビューしていない商品は、空の星ではなく、同じ行で「No reviews yet」と示します。
+- **色は[スウォッチ](/components/swatch)です。** 商品名を含む名前を付けたラジオグループで、各色にも名前を付けます。色の展開がある商品のカードにだけ置きます。
+- **ボタンはカードのフッターに置きます。** グリッドでは列の幅いっぱい、リストでは自身の幅です。売り切れの商品では、`aria-pressed` を持つトグルの「Notify me」になり、カードは価格とともに棚に残ります。
+- **価格は揃います。** カードの本文は、`grow(1)` と `justify-end` により、短い名前が残した余白を埋めます。そのため、同じ行のどのカードでも、評価、価格、ボタンは下端に並びます。バッジや色のように、一部のカードにしかないものは、その上に置きます。
+- **リストも同じカードです。** 表示の切り替えは、2 つのラジオボタンからなる[セグメントコントロール](/components/segmented)です。リストでは各カードが 1 行を占め、それだけの幅がある `card-split` のカードは写真を言葉の横に置きます。グリッドでは場所のない説明文も表示されます。
+
+## スクリプトが必要な処理 \{#script\}
+
+スクリプトがなくても、グリッドとしての棚は完成しています。リンク、価格、バッジはマークアップで、色はフォームが値を送信するラジオボタンです。
+
+`main.js` は 4 つのことを行います。表示の切り替えは、`--auto-grid-min` を `100%` にして 1 列にし、各説明文の `hidden` を外します。クラスは追加しません。色を選ぶと、カードの写真を、その色の `data-picture` が指す写真に切り替えます。「Add to cart」はカートのバッジの数を増やし、ボタンに一瞬「Added」と表示し、スクリーンリーダーが読み上げる文を `role="status"` の行に書き込みます。「Washed linen throw in Graphite added. 1 item in your cart.」のようになります。「Notify me」は `aria-pressed` を切り替え、これから何が起きるかを伝えます。
+
+実際のショップでは、「Add to cart」はカートに送信し、件数はカートから返ってきます。応答を示す場所は、ここと同じくボタンとステータスの行にします。カートが画面に表示されていない場合は、[トースト](/components/toast)が適しています。
+
+## 読み込み中 \{#loading\}
+
+棚の読み込み中は、商品が並ぶ場所に[スケルトン](/components/skeleton)のカードを置きます。写真には正方形、名前と評価にはそれぞれ 1 本の線、価格とボタンにはそれと同じ高さのブロックを使います。カードは実際のカードと同じサイズなので、商品が届いても何も動きません。一覧は `aria-busy="true"` を持ち、何を読み込んでいるかを伝えるラベルを付けます。各スケルトンは支援技術から隠します。
+
+<PagePreview name="loading" title="読み込み中" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={704} tabletHeight={624} phoneHeight={952} html={`<section class="container-inline px-lg py-4xl" aria-labelledby="products-loading-title">
+  <div class="flex flex-col gap-xl max-w(1040) mx-auto">
+    <header class="flex flex-col gap-xs">
+      <p class="eyebrow">Cairn · Autumn</p>
+      <h2 class="heading heading-2xl" id="products-loading-title">For the table</h2>
+    </header>
+    <ul class="auto-grid" style="--auto-grid-min: max(7.5rem, 22%)" aria-busy="true" aria-label="Loading products">
+      <li class="card" style="--card-padding: .75rem; --card-media-ratio: 1">
+        <span aria-hidden="true" class="skeleton card-media"></span>
+        <div class="card-body flex flex-col gap-sm">
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(96)"></span>
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(80)"></span>
+          <span aria-hidden="true" class="skeleton max-w(72) min-h(24)"></span>
+          <span aria-hidden="true" class="skeleton min-h(32)"></span>
+        </div>
+      </li>
+      <li class="card" style="--card-padding: .75rem; --card-media-ratio: 1">
+        <span aria-hidden="true" class="skeleton card-media"></span>
+        <div class="card-body flex flex-col gap-sm">
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(120)"></span>
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(80)"></span>
+          <span aria-hidden="true" class="skeleton max-w(56) min-h(24)"></span>
+          <span aria-hidden="true" class="skeleton min-h(32)"></span>
+        </div>
+      </li>
+      <li class="card" style="--card-padding: .75rem; --card-media-ratio: 1">
+        <span aria-hidden="true" class="skeleton card-media"></span>
+        <div class="card-body flex flex-col gap-sm">
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(88)"></span>
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(80)"></span>
+          <span aria-hidden="true" class="skeleton max-w(64) min-h(24)"></span>
+          <span aria-hidden="true" class="skeleton min-h(32)"></span>
+        </div>
+      </li>
+      <li class="card" style="--card-padding: .75rem; --card-media-ratio: 1">
+        <span aria-hidden="true" class="skeleton card-media"></span>
+        <div class="card-body flex flex-col gap-sm">
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(112)"></span>
+          <span aria-hidden="true" class="skeleton skeleton-text max-w(80)"></span>
+          <span aria-hidden="true" class="skeleton max-w(72) min-h(24)"></span>
+          <span aria-hidden="true" class="skeleton min-h(32)"></span>
+        </div>
+      </li>
+    </ul>
+  </div>
+</section>`} />
+
+表示するのは 4 つか、最初の画面を埋める数だけにし、棚に収まる数にはしません。商品の数はまだわからないからです。
+
+## 結果なし \{#no-results\}
+
+絞り込みの結果が何もない場合は、棚の代わりにそのことを伝えます。絞り込み条件は外せるように[チップ](/components/chip)として表示したままにし、最も近いものを示す[空の状態](/components/empty)を置きます。最も安い商品を添えた「Nothing under $20」は答えになりますが、「No results」は行き止まりです。
+
+<PagePreview name="none" title="結果なし" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={696} phoneHeight={704} html={`<section class="container-inline px-lg py-4xl" aria-labelledby="products-none-title">
+  <div class="flex flex-col gap-xl max-w(1040) mx-auto">
+    <header class="flex flex-col gap-xs">
+      <p class="eyebrow">Cairn · Autumn</p>
+      <h2 class="heading heading-2xl" id="products-none-title">For the table</h2>
+    </header>
+    <div class="flex flex-wrap items-center gap-xs">
+      <p class="m(0) fg-text-muted" role="status">0 of 8 products</p>
+      <span class="chip"><span class="chip-label">Under $20</span><button type="button" class="chip-remove" aria-label="Remove the filter: Under $20"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button></span>
+    </div>
+    <div class="well p-xl">
+      <div class="empty">
+        <div class="icon-frame icon-frame-raised empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg></div>
+        <h3 class="empty-title">Nothing under $20</h3>
+        <p class="empty-description">The least expensive thing on this shelf is the ceramic napkin rings, at $24.</p>
+        <div class="empty-actions">
+          <a class="btn btn-sm btn-primary" href="#products-none-title">Show all 8 products</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>`} />
+
+## 1 つの商品 \{#product\}
+
+カードからつながるページは、商品の写真と、それを購入するボックスを横に並べて始まります。写真は[カルーセル](/components/carousel)で、一度に 1 枚を表示し、スマートフォンではスワイプで、矢印キーや 2 つのボタンでは 1 枚ずつ切り替えます。その下の[サムネイルの列](/components/carousel#thumbnails)は、どの写真が表示されているかを示し、どの写真にも移動できます。写真の角のボタンは、同じ写真を[ライトボックス](/components/lightbox#set)で 1 枚ずつ大きく表示します。
+
+<PagePreview name="product" title="1 つの商品" example="product-gallery" caption="サムネイルを選ぶか、写真の上でスワイプや矢印キーを使い、角のボタンを押して写真を大きく表示します。カップの数と数量を変えると、価格とボタンが追従します。" />
+
+- **写真は `carousel-view` です。** スライドは[図版](/components/figure)で、ビューに `--figure-ratio: 4 / 3` を指定してすべての写真を同じ形にするため、写真の読み込みや切り替えで横のボックスが動くことはありません。
+- **サムネイルは `carousel-thumbnail` です。** 小さな写真を中に入れた、スライドへのリンクで、`<nav>` である `carousel-thumbnails` の列に並べます。表示中の写真のサムネイルには、インク色のリングが付きます。ここでは `--carousel-thumbnail-size: 5.5rem` で 88px にし、スマートフォンに 3 つ収まるようにしています。枚数が多い場合は列の中でスクロールします。[`carousel-view-split`](/components/carousel#split) を使えば、列を写真の横に置けます。
+- **ライトボックスには同じ写真が入ります。** 1 つの `<dialog class="lightbox">` の中の 2 つ目のカルーセルで、角のボタンが `commandfor` で開きます。そこでは各写真を全体で表示し、その下にキャプションを置き、カウンターが 3 枚のうち何枚目かを伝えます。
+- **購入ボックスは `<form>` です。** 名前はブロックの見出しで、その下の評価はレビューへのリンクです。ここでは[価格](/components/price)を通常のサイズで示し、元の価格と割引額を言葉で添えます。
+- **オプションは[セグメントコントロール](/components/segmented)にします。** 選択肢が 2〜3 個で、それぞれ短い名前を持つ場合です。色なら、棚と同じく[スウォッチ](/components/swatch)にします。
+- **数量は[ステッパー](/components/stepper)です。** `min="1"` と、在庫数を `max` に指定し、その下のヒントで在庫数を伝えます。
+- **ボタンは金額を示します。** カップ 4 つのセットを 2 つなら「Add to cart · $184」です。唯一の `btn-primary` で、サイズは `btn-lg` です。
+- **ブロックの幅が 56rem 以上で 2 列になります。** `grid-cols(2)@container(--4xl)` を使います。それより狭い場合は写真が先に来ます。
+
+`main.js` は、写真とライトボックスに[カルーセル](/components/carousel#view)のビヘイビアを、数量に[ステッパー](/components/stepper)のビヘイビアを適用します。カルーセルのビヘイビアは、どのような方法で表示されたかにかかわらず表示中の写真のサムネイルを示し、そのサムネイルを列の中で見える位置に保ち、列で矢印キーを使えるようにします。スクリプトがなくても、サムネイルはその写真を表示させるリンクとして機能します。2 つのカルーセルのスライドは同じ `data-value` で対応しており、2 行のスクリプトで 2 つを連動させます。ボタンを押すとライトボックスは表示中の写真で開き、ライトボックスで写真を切り替えると、元の写真もそれに追従します。価格、割引額、合計は、オプションの `data-price` と `data-was`、そして数量から計算します。送信すると、追加した内容をステータスの行に書き込みます。
+
+## アクセシビリティ \{#accessibility\}
+
+- 棚はリストなので、スクリーンリーダーが商品の数を伝えます。各カードのリンクの名前は商品名だけで、価格、評価、バッジはその後に、見えている順で読み上げられます。
+- 値下がりした価格は「Was $85, now $68」と読み上げられます。取り消し線の付いた価格は、スクリーンリーダー向けに「Was」を前に置いた `<s>` なので、2 つの数値が 1 つにつながって聞こえることはありません。
+- 星だけで示すことはありません。各評価は「Rated 4.3 out of 5」という名前の 1 つの画像で、同じことを示す横の数値は支援技術から隠します。レビューの件数はテキストです。括弧は目で見るためのもので、スクリーンリーダーは「7 reviews」と読み上げます。
+- 状態は言葉で示します。「Sold out」と「Only 2 left」はバッジ内のテキストで、売り切れのカードのボタンは無効な見た目ではなく、別の名前を持ちます。
+- 色のグループは、それぞれ「Color of Washed linen throw」のような名前を付けた `radiogroup` で、各色に名前があります。矢印キーで色の間を移動します。
+- 表示の切り替えは、「View」という名前のラジオグループです。リスト表示は見せ方を変えるだけで、中身は変えません。同じ 8 つのリンクが同じ順序で並びます。
+- 「Add to cart」には、商品、色、件数を伝える `role="status"` の行が応えます。
+- 写真は、商品名を含む名前を持つ領域で、矢印キーで切り替えられるようにフォーカスを受け取ります。各サムネイルの名前は「Show picture 2 of 3: On the table」のようにし、その小さな写真の `alt` は空にし、大きな写真の `alt` で内容を説明します。列は <kbd>Tab</kbd> の 1 つの移動先で、矢印キーで中を移動します。
+- ライトボックスは、商品の写真であることを示す名前を持つモーダルの `<dialog>` です。写真が変わると、カウンターの「2 of 3」が読み上げられます。Escape キー、外側を押す操作、閉じるボタンで閉じ、フォーカスは開いたボタンに戻ります。
+- 数量はネイティブの数値フィールドです。ラベルは「Quantity」で、上限と下限は `min` と `max` です。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['card', 'auto-grid', 'price', 'rating', 'badge', 'swatch', 'segmented', 'skeleton', 'empty', 'chip', 'carousel', 'lightbox', 'stepper', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['reviews', 'article-list', 'pricing', 'filter-bar']} />

@@ -21,6 +21,23 @@ const { options } = defineProps<{
   options: ListboxOption[]
   /** Any number of options may be chosen. */
   multiple?: boolean
+  /**
+   * True while the options are on their way from a server: the list says `aria-busy`, shows `loading` where
+   * it would say it is empty, and is given no active option until they arrive.
+   */
+  busy?: boolean
+  /** What the list says, after a spinner, while it is busy and has no option to show, such as "Loading regions…". */
+  loading?: string
+  /** What the list says when it holds no option: words. What can be done about it goes in the `action` slot. */
+  empty?: string
+}>()
+/*
+ * The `action` slot holds an action of the list, written after `empty`: "Create “atlas-edge”", "Retry". It
+ * is an option the keys land on, so bind the attributes the slot is given on a `div` and listen for its click;
+ * Enter and Space click it. It is never checked or given as a value: render nothing when it does not apply.
+ */
+defineSlots<{
+  action?: (attributes: { class: 'listbox-option listbox-action', role: 'option' }) => unknown
 }>()
 /** The value of the chosen option, null for none; a list of them when `multiple`: `v-model`. */
 const model = defineModel<string | string[] | null>()
@@ -45,7 +62,7 @@ Row.props = ['option']
 </script>
 
 <template>
-  <div class="listbox" role="listbox" tabindex="0" :aria-multiselectable="multiple || undefined" ref="root" v-bind="$attrs">
+  <div class="listbox" role="listbox" tabindex="0" :aria-multiselectable="multiple || undefined" :aria-busy="busy || undefined" ref="root" v-bind="$attrs">
     <template v-for="(group, index) in groups" :key="group ?? ''">
       <template v-if="group === undefined">
         <template v-for="option in options" :key="option.value"><Row v-if="option.group === undefined" :option="option" /></template>
@@ -55,5 +72,8 @@ Row.props = ['option']
         <template v-for="option in options" :key="option.value"><Row v-if="option.group === group" :option="option" /></template>
       </div>
     </template>
+    <div v-if="loading !== undefined" class="listbox-busy"><span class="spinner" aria-hidden="true" />{{ loading }}</div>
+    <div v-if="empty !== undefined" class="listbox-empty">{{ empty }}</div>
+    <slot name="action" v-bind="{ class: 'listbox-option listbox-action' as const, role: 'option' as const }" />
   </div>
 </template>

@@ -36,20 +36,163 @@ addEventListener('DOMContentLoaded', function () {
 
 各部分的占比会取整，确保恰好填满一百格。先将每个占比向下取整，再按小数部分从大到小分配剩余方格。占比低于 0.5% 的部分可能分不到方格，但图例仍会列出该部分及其占比。`--chart-size` 设置正方形的宽度，`chart-split` 将图例放在图表旁边。
 
+## 百格中的一个比例 \{#one-share\}
+
+华夫格图最简单的用法，是把一个比例说成计数：每 100 个试用中有 37 个转为付费方案。为重点比例设置一个 `category`，其余设置 `category: 'gray'`，方格就可以数出来：三整行再加七格。直接给出计数；图表会把它们换算成方格，图例则换算成占比。
+
+<ComponentPreview name="one-share" height={310} narrowHeight={376} title="百格中的一个比例" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Trials</h3>
+    <p class="card-description">Of 1,200 that ended this quarter</p>
+  </div>
+  <figure class="chart chart-split" id="trials" style="--chart-size: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('trials'), {
+    type: 'waffle',
+    toggle: false,
+    label: 'Trials that ended this quarter, by outcome',
+    series: [
+      { name: 'Became paid', value: 444, category: 'blue' },
+      { name: 'Lapsed', value: 756, category: 'gray' }
+    ]
+  })
+})
+</script>`} />
+
+## 并排比较两个整体 \{#compare\}
+
+并排放置的两个华夫格图可以逐格比较两个整体：本季度和上季度、一个区域和另一个区域。在两张图中按相同顺序、使用相同类别给出各部分，使同一种颜色只代表一种含义，并保留每张图表的图例，因为占比就写在图例中。无论整体的数量是多少，方格大小都相同，因此请在标题中写明数量。
+
+<ComponentPreview name="compare" height={416} narrowHeight={396} title="并排比较两个整体" bodyClass="p-lg" behaviors html={`<div class="card max-w(400) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Trials</h3>
+    <p class="card-description">By outcome, last quarter and this one</p>
+  </div>
+  <div class="grid gap-lg grid-cols(2)">
+    <section class="flex flex-col gap-sm" aria-labelledby="trials-before-title">
+      <h4 class="heading heading-xs" id="trials-before-title">Q1, of 980</h4>
+      <figure class="chart" id="trials-before" style="--chart-size: 9rem"></figure>
+    </section>
+    <section class="flex flex-col gap-sm" aria-labelledby="trials-after-title">
+      <h4 class="heading heading-xs" id="trials-after-title">Q2, of 1,200</h4>
+      <figure class="chart" id="trials-after" style="--chart-size: 9rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('trials-before'), {
+    type: 'waffle',
+    toggle: false,
+    label: 'Trials that ended in the first quarter, by outcome',
+    series: [
+      { name: 'Paid', value: 284, category: 'blue' },
+      { name: 'Extended', value: 118, category: 'amber' },
+      { name: 'Lapsed', value: 578, category: 'gray' }
+    ]
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('trials-after'), {
+    type: 'waffle',
+    toggle: false,
+    label: 'Trials that ended in the second quarter, by outcome',
+    series: [
+      { name: 'Paid', value: 444, category: 'blue' },
+      { name: 'Extended', value: 96, category: 'amber' },
+      { name: 'Lapsed', value: 660, category: 'gray' }
+    ]
+  })
+})
+</script>`} />
+
+## 每格代表若干数量 \{#unit\}
+
+`unit` 让每个方格代表若干个计数对象，而不是一个百分点：设置 `unit: 10` 时，1,200 的整体就是 120 个方格，按尽量接近正方形的行数排列，图例则写出每个部分的数值。还要为两个华夫格图设置同一个 `max`，取两个整体中较大的那个，这样两者都有容纳这么多数量的空间：它们的方格大小相同，较小的整体占用的行数较少。请在描述中说明每个方格代表多少，就像说明刻度的单位一样。
+
+<ComponentPreview name="unit" height={416} narrowHeight={396} title="每格代表十个" bodyClass="p-lg" behaviors html={`<div class="card max-w(400) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Trials</h3>
+    <p class="card-description">By outcome, a cell to every ten</p>
+  </div>
+  <div class="grid gap-lg grid-cols(2)">
+    <section class="flex flex-col gap-sm" aria-labelledby="trials-q1-title">
+      <h4 class="heading heading-xs" id="trials-q1-title">Q1, of 980</h4>
+      <figure class="chart" id="trials-q1" style="--chart-size: 9rem"></figure>
+    </section>
+    <section class="flex flex-col gap-sm" aria-labelledby="trials-q2-title">
+      <h4 class="heading heading-xs" id="trials-q2-title">Q2, of 1,200</h4>
+      <figure class="chart" id="trials-q2" style="--chart-size: 9rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('trials-q1'), {
+    type: 'waffle',
+    unit: 10,
+    max: 1200,
+    toggle: false,
+    label: 'Trials that ended in the first quarter, by outcome, a cell to every ten',
+    series: [
+      { name: 'Paid', value: 284, category: 'blue' },
+      { name: 'Extended', value: 118, category: 'amber' },
+      { name: 'Lapsed', value: 578, category: 'gray' }
+    ]
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('trials-q2'), {
+    type: 'waffle',
+    unit: 10,
+    max: 1200,
+    toggle: false,
+    label: 'Trials that ended in the second quarter, by outcome, a cell to every ten',
+    series: [
+      { name: 'Paid', value: 444, category: 'blue' },
+      { name: 'Extended', value: 96, category: 'amber' },
+      { name: 'Lapsed', value: 660, category: 'gray' }
+    ]
+  })
+})
+</script>`} />
+
+方格是整数单位，因此数值会像占比取整到百分点一样取整到方格：284 个付费试用是 28 个方格，剩下的方格分给小数部分最大的几项。请选择让方格数量在大约 50 到 200 之间的单位；超过这个数量，方格就小得无法数清了。
+
+## 华夫格图、饼图还是柱状图 \{#choosing\}
+
+华夫格图回答的是“一百个中有多少个”。如果“大约四分之一”就够了，[饼图](/charts/pie)或[环形图](/charts/donut)可以用更小的空间表达；如果各部分之间的比较比与整体的比较更重要，请使用[柱状图](/charts/bar)。除非设置了 [`unit`](#unit)，华夫格图都是 100 个方格，不到半格的占比不会得到任何方格。超过五个部分时，色条会短到无法数清，这时请使用[矩形树图](/charts/treemap)。
+
+## 无障碍 \{#accessibility\}
+
+- 每个比例都是一个列表项，会说出自己的名称、数值以及精确到 0.1 个百分点的占比：“Became paid: 444 (37%)”。方格以整百分点或整数单位计，因此文字是两者中更精确的那一个。
+- 同一个比例的所有方格是一个数据点：方向键在比例之间移动，获得焦点的比例中的每个方格都会绘制轮廓。
+- 图例为每种颜色标明名称和占比。请保留图例，或在方阵周围的文字中写明各部分的名称。
+
+[使用图表](/guide/charts#accessibility)介绍了所有图表形式共有的无障碍要点。
+
 ## 选项 \{#options\}
 
 | 选项 | 默认值 | |
 | --- | --- | --- |
-| `label` | 无 | 图表展示的内容及其单位，用作绘图区的无障碍名称 |
-| `series` | `[]` | 每个数据系列包含 `name` 和对应图表类型所需的数据：`values`、`value`、`points`、`ranges` 或 `children`。可选字段包括 `category`、`type`、`low` 和 `high`，以及环形图的 `max` |
-| `format` | 使用区域设置 | 数值的显示格式 |
-| `current` | 无 | 标记有 `aria-current` 的数据点索引 |
-| `legend`, `toggle` | 有两个数据系列时显示图例，`true` | 是否显示图例，以及图例项是否为复选框 |
+| `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
+| `series` | `[]` | 每个数据系列包含 `name` 和对应图表类型所需的数据：`values`、`value`、`points`、`ranges` 或 `children`；还可指定 `category`、`type`、`low` 和 `high`，以及圆环的 `max` |
+| `unit` | 无 | 一个方格代表的计数，用来代替一个百分点 |
+| `max` | 无 | 设置 `unit` 时，方阵可以容纳的计数对象总数 |
+| `format` | 由区域设置决定 | 数值的显示格式 |
+| `current` | 无 | 标记了 `aria-current` 的数据点索引 |
+| `legend`, `toggle` | 至少有两个数据系列时显示，`true` | 是否显示图例，以及图例项是否为复选框 |
 
-所有图表类型共用读数面板、键盘操作、图例、配色和刻度机制。[图表](/components/chart) 组件文档列出了所有选项、CSS 类和自定义属性。
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
 
 ## 相关内容 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['pie', 'donut', 'treemap']} />
+<ComponentLinks kind="charts" slugs={['pie', 'donut', 'treemap', 'bar']} />
 
 <ComponentLinks slugs={['breakdown']} />

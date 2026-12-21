@@ -22,10 +22,10 @@
   import { chart, chartLayout, type ChartLayout, type ChartMark } from '@master/ui/behaviors/chart.js'
   import { behavior } from './behavior.svelte.js'
 
-  let { type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, value = $bindable(), onValueChange, select, selected = $bindable(), onSelectedChange, class: className, ...root }: ChartProps = $props()
+  let { type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, subtotals, good, share, change, grades, unit, highlight, bins, ascending, words, references, times, timeZone, scale, xScale, empty, midpoint, locale, value = $bindable(), onValueChange, select, selected = $bindable(), onSelectedChange, class: className, ...root }: ChartProps = $props()
   const first = untrack(() => value ?? [])
   let hidden = $state.raw(first)
-  const layout = $derived(chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, bins, ascending, words, locale, hidden }))
+  const layout = $derived(chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, subtotals, good, share, change, grades, unit, highlight, bins, ascending, words, references, times, timeZone, scale, xScale, empty, midpoint, locale, hidden }))
   let handle = $state.raw<ReturnType<typeof chart> | null>(null)
   /** The last chosen point the owner gave or was told. */
   let given: number | null | undefined
@@ -51,6 +51,10 @@
     if (next === undefined || !handle || next === given) return
     handle.selected = given = next
   })
+  /** What a tick carries for the stylesheet: its place, and the widths of plot a name under it is written between. */
+  const placed = (tick: ChartLayout['ticks'][number]) => [tick.at ? `--chart-x: ${tick.at[0]}; --chart-y: ${tick.at[1]}` : '', tick.need === undefined ? '' : `--chart-need: ${tick.need}`, tick.until === undefined ? '' : `--chart-until: ${tick.until}`].filter(Boolean).join('; ') || undefined
+  /** What a value, a label or a reference's line carries for the stylesheet: widths of plot and lengths, in em, and a share of the plot. */
+  const carried = (item: { rule?: number, room?: number, need?: number, until?: number, tone?: number }) => [item.tone === undefined ? '' : `--chart-tone: ${item.tone}%`, item.rule === undefined ? '' : `--chart-rule: ${item.rule}`, item.room === undefined ? '' : `--chart-room: ${item.room}`, item.need === undefined ? '' : `--chart-need: ${item.need}`, item.until === undefined ? '' : `--chart-until: ${item.until}`].filter(Boolean).join('; ') || undefined
   const classes = (item: ChartMark | ChartLayout['paths'][number]) => (item.category ? `${item.classes} category-${item.category}` : item.classes)
   /** What only a mark knows, a share of its color or a bubble's size, goes on as a custom property. */
   const known = (item: { tone?: number, size?: number }) => [item.tone === undefined ? '' : `--chart-tone: ${item.tone}%`, item.size === undefined ? '' : `--chart-dot: ${item.size}px`].filter(Boolean).join('; ') || undefined
@@ -67,7 +71,7 @@
     <!-- The first point is the stop in the tab order of the first render; the behavior moves it from there. A form
          may pass over a series, so the first point is the first written, whatever its index. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <g class="chart-point" role="listitem" aria-label={point.text} aria-current={point.current ? 'true' : undefined} data-label={point.label} tabindex={at ? -1 : 0} style="--chart-x: {point.x}; --chart-y: {point.y}; --chart-reach: {point.reach}; --chart-index: {point.index}">
+    <g class="chart-point" role="listitem" aria-label={point.text} aria-current={point.current ? 'true' : undefined} data-label={point.label} data-series={point.series} data-child={point.child} tabindex={at ? -1 : 0} style="--chart-x: {point.x}; --chart-y: {point.y}; --chart-reach: {point.reach}; --chart-index: {point.index}">
       {#if point.hit && 'd' in point.hit}
         <path class="chart-hit" d={point.hit.d} />
       {:else if point.hit && 'r' in point.hit}
@@ -97,19 +101,28 @@
 
 <figure class={['chart', className]} {@attach attach} {...root}>
   <div class="chart-body" style="--chart-gutter: {layout.gutter}; --chart-tail: {layout.tail}">
-    <svg class={layout.classes} role="list" aria-label={layout.label || undefined}>
+    <!-- A list of nothing is no list: with no point to read, the plot is a picture with the chart's name. -->
+    <svg class={layout.classes} role={layout.points.length ? 'list' : 'img'} aria-label={layout.label || undefined}>
       <g aria-hidden="true">
         {#each layout.grid as line, index (index)}<line class={['chart-grid', line.base && 'chart-grid-base']} x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} />{/each}
-        {#each layout.ticks as tick, index (index)}<text class={tick.classes} x={tick.x} y={tick.y} style={tick.at ? `--chart-x: ${tick.at[0]}; --chart-y: ${tick.at[1]}` : undefined}>{tick.text}</text>{/each}
+        {#each layout.ticks as tick, index (index)}<text class={tick.classes} x={tick.x} y={tick.y} style={placed(tick)}>{tick.text}</text>{/each}
       </g>
       <svg class="chart-canvas" viewBox={layout.viewBox} preserveAspectRatio={layout.stretch ? 'none' : undefined} role={layout.radial ? 'presentation' : undefined} aria-hidden={layout.radial ? undefined : 'true'}>
         {#each layout.paths as path, index (index)}<path class={classes(path)} d={path.d} style={known(path)} />{/each}
         {#if layout.radial}{@render points()}{/if}
       </svg>
       {#if !layout.radial}{@render points()}{/if}
-      {#if layout.values.length}
+      <!-- A reference's line stands over the marks, and under what is written. -->
+      {#if layout.rules.length || layout.values.length}
         <g aria-hidden="true">
-          {#each layout.values as written, index (index)}<text class={written.classes} x={written.x} y={written.y}>{written.text}</text>{/each}
+          {#each layout.rules.filter((rule) => !rule.frame) as rule, index (index)}<line class={rule.classes} x1={rule.x1} y1={rule.y1} x2={rule.x2} y2={rule.y2} style={carried(rule)} />{/each}
+          <!-- A part of a line that is moved past a value is drawn in the plot's own box, which cuts what leaves the plot. -->
+          {#if layout.rules.some((rule) => rule.frame)}
+            <svg class="chart-rule-frame" width="100%" height="100%">
+              {#each layout.rules.filter((rule) => rule.frame) as rule, index (index)}<line class={rule.classes} x1={rule.x1} y1={rule.y1} x2={rule.x2} y2={rule.y2} style={carried(rule)} />{/each}
+            </svg>
+          {/if}
+          {#each layout.values as written, index (index)}<text class={written.classes} x={written.x} y={written.y} style={carried(written)}>{written.text}</text>{/each}
         </g>
       {/if}
     </svg>
@@ -119,9 +132,14 @@
         {#if layout.center.label}<p class="chart-center-label">{layout.center.label}</p>{/if}
       </div>
     {/if}
+    {#if layout.empty}<p class="chart-empty">{layout.empty}</p>{/if}
     <div class="chart-tip" aria-hidden="true" hidden></div>
   </div>
-  {#if layout.legend.length && layout.toggle}
+  {#if layout.scale}
+    <div class="chart-legend" role="img" aria-label={layout.scale.label}>
+      <span class={['chart-key', layout.scale.category && `category-${layout.scale.category}`]}>{layout.scale.low}<span class="chart-scale">{#each layout.scale.under?.steps ?? [] as tone (tone)}<span class="chart-scale-step category-{layout.scale.under?.category}" style="--chart-tone: {tone}%"></span>{/each}{#each layout.scale.steps as tone (tone)}<span class="chart-scale-step" style="--chart-tone: {tone}%"></span>{/each}</span>{#if layout.scale.low !== layout.scale.high}{layout.scale.high}{/if}</span>
+    </div>
+  {:else if layout.legend.length && layout.toggle}
     <div class="chart-legend" role="group" aria-label={layout.legendLabel}>
       {#each layout.legend as key (key.name)}
         <label class={['chart-key', key.category && `category-${key.category}`]}><input type="checkbox" class="chart-key-input" value={key.name} checked={!key.hidden} />{@render entry(key)}</label>

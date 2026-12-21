@@ -1,0 +1,348 @@
+---
+title: "订单确认"
+description: "付款之后的页面：用文字确认订单、可复制的订单号、接下来会发生什么以及何时发生、商品和金额，还包括下载、仍在确认的付款，以及可以把订单保存到账户中的访客。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+订单确认是[结账页](/pages/checkout)在付款成功后到达的页面。它在顶部用文字说明这一点，给订单一个可以复制的编号，然后回答读者原本要写信来问的问题：接下来会发生什么、何时发生，买了什么、花了多少钱，寄往哪里，以及用什么付的款。这一切都由服务器写出。脚本只负责复制编号、打印，以及在手机上收起一个面板。
+
+<PagePreview name="default" title="订单确认" example="order-confirmation" caption="复制订单号，或切换到手机视图：在那里，摘要到达时是收起的，它的那一行仍然写出总额。在本预览中，“Print”（打印）会打开浏览器自带的对话框。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **标题说明发生了什么。** “Your order is confirmed”（你的订单已确认）是 `h2` 中的一句话，因此没有任何信息依赖于它上方的标记：那是一个带对勾的 `icon-frame-success` [图标框](/components/icon-frame)，仅作装饰。一种色调的一个小标记就足够了。读者刚刚花了钱，想要的是确切的事实。
+- **收据那一行写出邮箱地址。** “A receipt is on its way to yiching@atlaslabs.dev”（收据正在发往 yiching@atlaslabs.dev）让读者在还来得及更正的时候，发现输错的地址。除非服务器知道邮件已被接收，否则就写“on its way”（正在发往）。
+- **订单号可以复制，而且从不断开。** 它是一个 `<code class="code whitespace-nowrap">`，因此在窄屏上，整个编号会移到下一行，而不会把其中的一组数字拆开。[复制](/components/copy)按钮通过 `commandfor` 指向它，编号仍然是读者可以选中的文本。
+- **接下来会发生什么，都带有日期。** 它是 `steps-vertical` 的[步骤条](/components/steps)，当前正在进行的那一步带有 `aria-current="step"`：之前的步骤绘制为已完成。每一步都说明时间，或者说明读者会通过什么得知：“By Monday 21 December”（12 月 21 日星期一之前）、“Expected 23 to 26 December”（预计 12 月 23 日至 26 日）。兑现得了的日期范围，比错过的具体某一天更有价值。每个日期都是一个 `<time>`。
+- **摘要放在旁边，在手机上收起。** 它是一个包裹着单行[折叠面板](/components/accordion)的 `sheet`，折叠面板的标题是“Order summary”（订单摘要）和总额。从 `--4xl` 起，区块使用 `flex-row-reverse`，面板宽 384 像素，位于末尾，也就是[结账页](/pages/checkout)放置订单的位置，因此各项金额就在读者最后看到它们的地方。更窄时，它位于订单号下方，脚本会把它收起一次。结账页在手机上让订单保持展开，因为在那里，读者要同意的正是这些金额。付款之后，它们就成了一份记录：一行写出总额，其余内容可以展开查看。
+- **商品是带图片的列表。** 每件商品是[列表](/components/list)中的一行。它的图片是一个 [`list-thumbnail`](/components/list#thumbnails)，由列表上的 `--list-thumbnail-size` 设为 56 像素见方，`alt` 为空，因为名称就在旁边。名称下方是规格和数量，如“2 at $46.00”（2 件，单价 46.00 美元），行尾是这一行的金额。
+- **各项金额是一个描述列表。** `<dl>` 的每一行是一个名目和一个金额，使用等宽数字，让小数点对齐成一列。折扣是一个负数金额，使用真正的减号 `−`。各行、它们的顺序和措辞都与结账页相同：那里的“Tax, 5%”在这里也是“Tax, 5%”，精确到分。
+- **金额由 `Intl.NumberFormat` 写出。** 服务器按订单的货币格式化每个金额，即 `new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })`，从不把货币符号和数字拼接起来。每个金额都是一个 `<data>`，其 `value` 是纯数字。
+- **付款方式是一个卡组织名称加四位数字。** 写作“Visa ending in 4821”（尾号 4821 的 Visa 卡），绝不显示更多的卡号。地址是一个 `<address>`。
+- **只有一个主操作。** “Track the order”（跟踪订单）使用 `btn-primary`。“View receipt”（查看收据）和“Print”是普通按钮，“Continue shopping”（继续购物）使用 `btn-quiet`。宽度低于 `--md` 时，它们是一列满宽的按钮，达到这个宽度后排成一行。
+
+## 可下载的商品 \{#digital\}
+
+无需发货的订单，在页面上直接提供商品本身：一个许可证密钥和一个下载。没有地址，步骤变成操作说明，收据则放到存放发票的地方。
+
+- **密钥排在最前面。** 它是一个紧挨在订单号下方的 `code-panel`，位于摘要之前，因此在手机上，它是标题下方的第一项内容。它的 `pre` 带有 `tabindex="0"`，并以面板的标题作为名称。
+- **它的复制按钮带有文字。** 密钥正是读者来这里要拿的东西，因此按钮在图标旁边写着“Copy”（复制）。订单号的按钮仍然只有图标，并带有 `aria-label`。
+- **页面不是唯一的副本。** 它说明密钥保存在哪里：邮件中，以及产品的设置中。如果只有这个页面能看到密钥，那么离一次客服请求，就只差关掉一个标签页。
+- **下载按钮写明下载的是什么。** “Download for macOS”（下载 macOS 版）是主按钮，系统根据请求判断，下方写着版本和大小，旁边是“Other systems”（其他系统）。
+- **操作说明是一个编号列表。** 没有任何事情在等待别人完成，因此不需要绘制进度：要做的三件事是 `<ol>` 上的 `bullets bullets-numbered`，而不是步骤条。
+
+<PagePreview name="digital" title="可下载的商品" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={720} tabletHeight={968} phoneHeight={1256} caption="Atlas Runner 的许可证。复制密钥，或切换到手机视图：密钥仍然位于摘要上方。" behaviors html={`<section class="container-inline flex flex-col gap-xl max-w(1040) mx-auto" aria-labelledby="ocd-title">
+  <header class="flex flex-col gap-md">
+    <span class="icon-frame icon-frame-success hidden@media(print)"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5 8L7.1041 9.8703A0.2 0.2 0 0 0 7.3832 9.8573L10.75 6.25"/></svg></span>
+    <div class="flex flex-col gap-xs">
+      <h2 class="heading heading-lg" id="ocd-title" tabindex="-1">Thank you. Your license is ready.</h2>
+      <p class="m(0) max-w(560) fg-text-muted">A receipt is on its way to <span class="fg-text-strong">billing@atlaslabs.dev</span>, with the key and the link to the download.</p>
+    </div>
+    <p class="flex flex-wrap items-center gap-xs m(0)">
+      <span class="fg-text-muted">Order number</span>
+      <code class="code whitespace-nowrap" id="ocd-number">ATL-2612-90314</code>
+      <button type="button" class="btn btn-quiet btn-square btn-sm copy hidden@media(print)" commandfor="ocd-number" command="--copy" aria-label="Copy the order number">
+        <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+        <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      </button>
+      <output class="copy-status"></output>
+    </p>
+  </header>
+  <div class="code-panel max-w(560)">
+    <div class="code-header">
+      <h3 class="code-title" id="ocd-key-title">License key</h3>
+      <button type="button" class="btn btn-quiet btn-sm copy" commandfor="ocd-key" command="--copy"><svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg><svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>Copy</button>
+      <output class="copy-status"></output>
+    </div>
+    <pre class="code-block" id="ocd-key" tabindex="0" aria-labelledby="ocd-key-title"><code>ATLR-7K2M-9QXD-4TPH-W6NB</code></pre>
+  </div>
+  <div class="flex flex-col flex-row-reverse@container(--4xl) items-start@container(--4xl) gap-xl gap-2xl@container(--4xl)">
+    <aside class="sheet w-full w(384)@container(--4xl) shrink(0) px-lg" aria-label="Order summary">
+      <div class="accordion">
+        <details class="accordion-item" open>
+          <summary class="accordion-trigger"><span class="flex items-baseline justify-between gap-md grow(1)"><span>Order summary</span><data class="(font-variant-numeric:tabular-nums)" value="504.00">$504.00</data></span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+          <div class="accordion-content flex flex-col gap-md pr(0)@media(print)">
+            <ul class="list" aria-label="Items" style="--list-rule-width: 0px; --list-padding-y: .375rem">
+              <li class="list-row">
+                <span class="list-body">
+                  <span class="list-title">Atlas Runner, self-hosted</span>
+                  <span class="list-description">Team license · 3 machines · 1 year</span>
+                </span>
+                <data class="list-end fg-text-strong" value="480.00">$480.00</data>
+              </li>
+            </ul>
+            <dl class="flex flex-col gap-xs m(0) pt-md bt(1) bt-solid b-line-hair (font-variant-numeric:tabular-nums)">
+              <div class="flex items-baseline justify-between gap-md">
+                <dt class="fg-text-muted">Tax, 5%</dt>
+                <dd class="m(0)"><data value="24.00">$24.00</data></dd>
+              </div>
+              <div class="flex items-baseline justify-between gap-md pt-xs">
+                <dt class="fg-text-strong font-medium">Total</dt>
+                <dd class="m(0) fg-text-strong text-lg"><data value="504.00">$504.00</data></dd>
+              </div>
+            </dl>
+          </div>
+        </details>
+      </div>
+    </aside>
+    <div class="flex flex-col gap-xl grow(1) min-w(0)">
+      <section class="flex flex-col gap-md" aria-labelledby="ocd-next-title">
+        <h3 class="heading heading-sm" id="ocd-next-title">What happens next</h3>
+        <ol class="bullets bullets-numbered">
+          <li class="bullets-item">Download the runner and install it on the machine that builds.</li>
+          <li class="bullets-item">Paste the key when it asks. The key is kept under Settings, Licenses, and it is in the email.</li>
+          <li class="bullets-item">Start a deployment: it builds on your machine from then on.</li>
+        </ol>
+      </section>
+      <div class="grid grid-cols(2)@container(--md) gap-lg">
+        <section class="flex flex-col gap-2xs (break-inside:avoid)" aria-labelledby="ocd-license-title">
+          <h3 class="heading heading-xs" id="ocd-license-title">Licensed to</h3>
+          <p class="m(0)">Atlas Labs</p>
+          <p class="m(0) fg-text-muted">Updates until <time datetime="2027-12-19">19 December 2027</time></p>
+        </section>
+        <section class="flex flex-col gap-2xs (break-inside:avoid)" aria-labelledby="ocd-payment-title">
+          <h3 class="heading heading-xs" id="ocd-payment-title">Paid with</h3>
+          <p class="m(0)">Visa ending in 4821</p>
+          <p class="m(0) fg-text-muted"><data value="504">$504.00</data> on <time datetime="2026-12-19">19 December 2026</time></p>
+        </section>
+      </div>
+      <div class="flex flex-col gap-xs hidden@media(print)">
+        <div class="flex flex-col flex-row@container(--md) flex-wrap gap-sm">
+          <a class="btn btn-primary" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 9L8.4994 1.9755A0.5 0.5 0 0 0 7.5054 1.9266L7.5 2L7.5014 9.0379A0.5007 0.5007 0 0 0 7.5892 9.285A0.7044 0.7044 0 0 0 8.4108 9.285A0.4996 0.4996 0 0 0 8.5 9Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 6L7.8586 8.8586A0.2 0.2 0 0 0 8.1414 8.8586L11 6"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg>Download for macOS</a>
+          <a class="btn" href="#">View receipt</a>
+          <a class="btn btn-quiet" href="#">Other systems</a>
+        </div>
+        <p class="m(0) text-xs fg-text-muted">Version 2.4.1 for Apple silicon, 84 MB.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.copy').forEach(function (button) { MasterUI.copy(button) })
+})
+</script>
+`} />
+
+## 仍在确认的付款 \{#pending\}
+
+银行转账、发卡行的二次验证或一次审核，都可能让订单已经下单却尚未付款。这时页面就如实说明这一点。它不说“已确认”，也不在任何地方使用成功色调。
+
+- **标题说出实情。** “We are confirming your payment.”（我们正在确认你的付款。）图标框是一个带沙漏的普通 `icon-frame`：没有任何事情成功，也没有任何事情出错，因此它不带色调。
+- **说明要等多久。** 通常的等待时间和最晚的时刻，两者都要写：“Usually within minutes, and by the end of Friday 11 December at the latest.”（通常几分钟内完成，最晚在 12 月 11 日星期五结束前。）没有期限的等待，读起来就像失败。
+- **说明该做什么，也就是什么都不用做。** 还要说明不该做什么：再付一次款。这句话放在标题下方的段落中，焦虑的读者首先会看那里。
+- **说明读者将如何得知结果。** 无论结果如何，都会发一封邮件到所写的地址，因此可以关闭这个页面。
+- **说明这期间产品会怎样。** 在付款确认之前，工作区保持 Free 方案，其中的任何内容都不会改变。
+- **没有任何一行写着已付款。** 总额一行的名目是“To be charged”（待扣款），银行卡一行写着“Not charged yet”（尚未扣款）。[步骤条](/components/steps)的第二步是当前步骤。
+
+<PagePreview name="pending" title="仍在确认的付款" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={688} tabletHeight={912} phoneHeight={1168} caption="结账页中的同一笔订单，在银行答复之前。" behaviors html={`<section class="container-inline flex flex-col gap-xl max-w(1040) mx-auto" aria-labelledby="ocp-title">
+  <header class="flex flex-col gap-md">
+    <span class="icon-frame hidden@media(print)"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.3333 2L12.6667 2"/><path d="M3.3333 14L12.6667 14"/><path d="M4.6667 2L4.6667 4.256A0.2 0.2 0 0 0 4.7187 4.3905L11.2813 11.6095A0.2 0.2 0 0 1 11.3333 11.744L11.3333 14"/><path d="M11.3333 2L11.3333 4.256A0.2 0.2 0 0 1 11.2813 4.3905L4.7187 11.6095A0.2 0.2 0 0 0 4.6667 11.744L4.6667 14"/></svg></span>
+    <div class="flex flex-col gap-xs">
+      <h2 class="heading heading-lg" id="ocp-title" tabindex="-1">We are confirming your payment.</h2>
+      <p class="m(0) max-w(560) fg-text-muted">Your order is in and the bank has not answered yet. That usually takes a few minutes. Nothing more is needed from you, and please do not pay a second time.</p>
+    </div>
+    <p class="flex flex-wrap items-center gap-xs m(0)">
+      <span class="fg-text-muted">Order number</span>
+      <code class="code whitespace-nowrap" id="ocp-number">ATL-2612-90288</code>
+      <button type="button" class="btn btn-quiet btn-square btn-sm copy hidden@media(print)" commandfor="ocp-number" command="--copy" aria-label="Copy the order number">
+        <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+        <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      </button>
+      <output class="copy-status"></output>
+    </p>
+  </header>
+  <div class="flex flex-col flex-row-reverse@container(--4xl) items-start@container(--4xl) gap-xl gap-2xl@container(--4xl)">
+    <aside class="sheet w-full w(384)@container(--4xl) shrink(0) px-lg" aria-label="Order summary">
+      <div class="accordion">
+        <details class="accordion-item" open>
+          <summary class="accordion-trigger"><span class="flex items-baseline justify-between gap-md grow(1)"><span>Order summary</span><data class="(font-variant-numeric:tabular-nums)" value="1008.00">$1,008.00</data></span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+          <div class="accordion-content flex flex-col gap-md pr(0)@media(print)">
+            <ul class="list" aria-label="Items" style="--list-rule-width: 0px; --list-padding-y: .375rem">
+              <li class="list-row">
+                <span class="list-body">
+                  <span class="list-title">Pro, billed yearly</span>
+                  <span class="list-description">5 seats at $16 a month each</span>
+                </span>
+                <data class="list-end fg-text-strong" value="960.00">$960.00</data>
+              </li>
+            </ul>
+            <dl class="flex flex-col gap-xs m(0) pt-md bt(1) bt-solid b-line-hair (font-variant-numeric:tabular-nums)">
+              <div class="flex items-baseline justify-between gap-md">
+                <dt class="fg-text-muted">Tax, 5%</dt>
+                <dd class="m(0)"><data value="48.00">$48.00</data></dd>
+              </div>
+              <div class="flex items-baseline justify-between gap-md pt-xs">
+                <dt class="fg-text-strong font-medium">To be charged</dt>
+                <dd class="m(0) fg-text-strong text-lg"><data value="1008.00">$1,008.00</data></dd>
+              </div>
+            </dl>
+          </div>
+        </details>
+      </div>
+    </aside>
+    <div class="flex flex-col gap-xl grow(1) min-w(0)">
+      <section class="flex flex-col gap-md" aria-labelledby="ocp-next-title">
+        <h3 class="heading heading-sm" id="ocp-next-title">What happens next</h3>
+        <ol class="steps steps-vertical">
+          <li class="steps-item">
+            <span class="steps-body">
+              <span class="steps-title">Order received</span>
+              <span class="steps-description"><time datetime="2026-12-10T14:32+08:00">10 December, 14:32</time>. Pro for Atlas Labs, billed yearly.</span>
+            </span>
+          </li>
+          <li class="steps-item" aria-current="step">
+            <span class="steps-body">
+              <span class="steps-title">Payment confirmed</span>
+              <span class="steps-description">Usually within minutes, and by the end of <time datetime="2026-12-11">Friday 11 December</time> at the latest.</span>
+            </span>
+          </li>
+          <li class="steps-item">
+            <span class="steps-body">
+              <span class="steps-title">Pro turned on</span>
+              <span class="steps-description">The moment the payment is confirmed. Until then the workspace stays on Free, and nothing in it changes.</span>
+            </span>
+          </li>
+        </ol>
+      </section>
+      <div class="grid grid-cols(2)@container(--md) gap-lg">
+        <section class="flex flex-col gap-2xs (break-inside:avoid)" aria-labelledby="ocp-email-title">
+          <h3 class="heading heading-xs" id="ocp-email-title">We write to</h3>
+          <p class="m(0)">billing@atlaslabs.dev</p>
+          <p class="m(0) fg-text-muted">Whether the payment goes through or not, with what to do if it does not.</p>
+        </section>
+        <section class="flex flex-col gap-2xs (break-inside:avoid)" aria-labelledby="ocp-payment-title">
+          <h3 class="heading heading-xs" id="ocp-payment-title">Paying with</h3>
+          <p class="m(0)">Visa ending in 4821</p>
+          <p class="m(0) fg-text-muted">Not charged yet</p>
+        </section>
+      </div>
+      <div class="flex flex-col flex-row@container(--md) flex-wrap gap-sm hidden@media(print)">
+        <a class="btn btn-primary" href="#">Go to the workspace</a>
+        <a class="btn" href="#">Use another card</a>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.copy').forEach(function (button) { MasterUI.copy(button) })
+})
+</script>
+`} />
+
+在打开期间再次询问服务器的页面，可以在答复到达时把自身替换为确认页面。在一个 `role="status"` 元素中播报这一变化，并让焦点保持原位。本预览不会发出任何询问。
+
+## 访客 \{#guest\}
+
+访客没有账户，因此邮件是他们回到这笔订单的唯一途径。确认页面正是提议创建账户的时机：地址已经知道，理由就摆在眼前，而且只需要一个字段。
+
+- **先说明它带来什么，再放字段。** 这张[卡片](/components/card)是一个 `<form>`。其中的 `bullets bullets-check` 列出账户能为这笔订单和下一笔订单做的三件事，从 `--xl` 起位于字段旁边，更窄时位于字段上方。
+- **这个字段是新密码。** `autocomplete="new-password"` 让密码管理器可以建议并保存一个密码，`minlength` 体现服务器的规则，提示中也写明了这条规则。标签写出账户所用的邮箱地址。一个带有 `autocomplete="username"` 的只读邮箱字段，既不可见也不在 Tab 键顺序中，它让密码管理器能够保存这一对账户和密码，与[输入框页面](/components/input#new-password)中的做法相同。
+- **它不是页面的主操作。** “Create account”（创建账户）是一个普通的 `btn`。订单已经完成，“Track the order”仍然是唯一的 `btn-primary`。
+- **拒绝就是什么都不做。** 卡片的描述说明，无论如何订单都已确认，因此没有需要按下的“No, thanks”（不用了，谢谢），也没有需要关闭的东西。
+
+<PagePreview name="guest" title="访客" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={592} tabletHeight={608} phoneHeight={856} caption="不会发送任何内容：表单没有可提交的目标。" behaviors html={`<section class="container-inline flex flex-col gap-xl max-w(1040) mx-auto" aria-labelledby="ocg-title">
+  <header class="flex flex-col gap-md">
+    <span class="icon-frame icon-frame-success hidden@media(print)"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5 8L7.1041 9.8703A0.2 0.2 0 0 0 7.3832 9.8573L10.75 6.25"/></svg></span>
+    <div class="flex flex-col gap-xs">
+      <h2 class="heading heading-lg" id="ocg-title" tabindex="-1">Thank you, Yi-ching. Your order is confirmed.</h2>
+      <p class="m(0) max-w(560) fg-text-muted">A receipt is on its way to <span class="fg-text-strong">yiching@atlaslabs.dev</span>. You checked out as a guest, so the link in that email is the way back to this order.</p>
+    </div>
+    <p class="flex flex-wrap items-center gap-xs m(0)">
+      <span class="fg-text-muted">Order number</span>
+      <code class="code whitespace-nowrap" id="ocg-number">CRN-2612-48217</code>
+      <button type="button" class="btn btn-quiet btn-square btn-sm copy hidden@media(print)" commandfor="ocg-number" command="--copy" aria-label="Copy the order number">
+        <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+        <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      </button>
+      <output class="copy-status"></output>
+    </p>
+  </header>
+  <form class="card" method="post" action="#" aria-labelledby="ocg-account-title">
+    <header class="card-header">
+      <h3 class="card-title" id="ocg-account-title">Keep this order in an account</h3>
+      <p class="card-description">One password makes it. The order is confirmed either way.</p>
+    </header>
+    <div class="card-body grid grid-cols(2)@container(--xl) gap-lg">
+      <ul class="bullets bullets-check self-start">
+        <li class="bullets-item">Follow this parcel, or send something back, without finding the email</li>
+        <li class="bullets-item">Your address is filled in next time</li>
+        <li class="bullets-item">Every receipt in one place</li>
+      </ul>
+      <div class="flex flex-col gap-md">
+        <input class="sr-only" type="email" name="email" autocomplete="username" value="yiching@atlaslabs.dev" readonly tabindex="-1" aria-hidden="true">
+        <div class="field">
+          <label for="ocg-password">Password for yiching@atlaslabs.dev</label>
+          <input class="input" id="ocg-password" type="password" name="password" autocomplete="new-password" minlength="12" required aria-describedby="ocg-password-hint">
+          <span class="field-hint" id="ocg-password-hint">At least 12 characters. A password manager can choose one.</span>
+        </div>
+        <button type="submit" class="btn self-start@container(--xs)">Create account</button>
+      </div>
+    </div>
+  </form>
+  <div class="flex flex-col flex-row@container(--md) flex-wrap gap-sm hidden@media(print)">
+    <a class="btn btn-primary" href="#">Track the order</a>
+    <a class="btn btn-quiet" href="#">Continue shopping</a>
+  </div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.copy').forEach(function (button) { MasterUI.copy(button) })
+})
+</script>
+`} />
+
+预览省略了步骤条和摘要。在产品中，这张卡片放在“接下来会发生什么”和操作按钮之间。
+
+## 打印 \{#print\}
+
+订单确认比大多数页面更常被打印，而区块没有自己的打印样式表。三个工具类和一个组件就能做到：
+
+- **`hidden@media(print)`** 去掉纸上用不了的内容：按钮、复制按钮和标题上方的标记。
+- **折叠面板打印时是展开的。** [折叠面板](/components/accordion)的每一个面板，无论是否展开，都会打印出来，V 形箭头则会省略，因此在手机上收起的摘要仍然连同其中的商品出现在纸上。
+- 面板上的 **`pr(0)@media(print)`** 收回它为 V 形箭头预留的空间，让各项金额一直延伸到总额所在的那条边。
+- 地址和付款方式上的 **`(break-inside:avoid)`** 让它们不会被分页截断。
+
+在 A4 纸上，区块比 `--4xl` 窄，因此打印成一列：订单号、摘要、步骤条，然后是地址和付款方式。
+
+## 哪些操作需要脚本 \{#script\}
+
+阅读的内容都不需要脚本。没有脚本时，摘要是展开的，订单号可以选中，浏览器自带的菜单可以打印。脚本增加了三件事：
+
+```js name=confirmation.js
+import { copy } from '@master/ui/behaviors/copy.js'
+
+copy(root.querySelector('.copy'), { refused: 'Not copied. The number is selected: copy it with the keyboard.' })
+if (root.clientWidth < 56 * 16) summary.open = false
+print.hidden = false
+print.addEventListener('click', () => window.print())
+```
+
+- **复制。** [`copy`](/components/copy) 把订单号放到剪贴板，并在按钮之后的状态文字中说“Copied”（已复制）。剪贴板拒绝访问时，它会选中订单号，并说出作为 `refused` 传入的文字。
+- **摘要，只处理一次。** 页面到达时测量区块的宽度，低于 56rem 时收起摘要。之后不会再次测量：从这时起，面板由读者自己展开和收起，旋转手机也不会撤销他们的选择。
+- **打印。** 按钮在标记中带有 `hidden` 属性，由脚本移除，因此它永远不会是一个按了没反应的按钮。
+
+## 无障碍 \{#accessibility\}
+
+- **页面到达时，标题获得焦点。** 重定向之后，屏幕阅读器从新文档的顶部开始；而在单页应用的结账流程中，路由变化之后，它什么都不会说。标题带有 `tabindex="-1"`。在由服务器写出的页面中，给它加上 `autofocus`，浏览器会在加载时把焦点移到那里；路由变化之后，则对它调用 `focus()`。本页的预览两者都不做，因为示例页面不能抢占焦点。
+- **这就是播报，而且只有这一次。** 移动焦点就会朗读标题。不要再给它加上 `role="status"` 或 `role="alert"`：那样这句话会被朗读两遍。
+- **文档的标题也要说明这一点。** “Order confirmed · Cairn”（订单已确认 · Cairn）是整页加载时最先朗读的内容，也是标签页和历史记录中显示的内容。
+- **成功用一句话表达。** 对勾带有 `aria-hidden`。仍在确认的付款同样由标题说明，而绝不靠没有绿色来暗示。
+- **已完成的步骤由顺序和文字表明。** 步骤的对勾只是绘制出来的。列表是一个 `<ol>`，当前步骤带有 `aria-current="step"`，每一步的描述都说明发生了什么或何时发生。
+- **列表就是列表。** 商品是一个带名称的 `<ul>`，各项金额是一个 `<dl>`，步骤是一个 `<ol>`，地址是一个 `<address>`，每个日期都是一个 `<time>`。
+- **摘要是一个 `<details>`。** 它的展开状态会被播报，名称中包含总额：“Order summary $185.88”。
+- **复制按钮以它复制的内容命名。** `aria-label="Copy the order number"`（复制订单号），它之后的 `<output>` 会说“Copied”。
+- **页面可以放心刷新。** 它响应对一个包含订单信息的地址发出的 GET 请求，因此刷新、按“后退”按钮或点击邮件中的链接，都会再次显示它，而不会重复付款。访客通过邮件中带签名的链接到达这里，而绝不能只凭订单号到达。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['icon-frame', 'copy', 'steps', 'accordion', 'list', 'code', 'bullets', 'card', 'input', 'button', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['invoice', 'billing-summary', 'product-list', 'password-reset']} />
+
+<ComponentLinks kind="pages" slugs={['checkout', 'multi-step']} />

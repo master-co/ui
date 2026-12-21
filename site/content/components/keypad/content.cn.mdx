@@ -5,11 +5,12 @@ description: "仿手机的数字键盘，方便用拇指输入数字码或金额
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 数字键盘采用手机拨号键盘的排布，十二个按钮分为三列，方便用拇指输入数字码或金额。键面凸起，按下时立即下沉。键面上有大号数字，下方印着手机按键上常见的小字母。每个键都是一个按钮，按键本身不会输入内容，由页面将对应数字填到相应位置。
 
-<ComponentPreview name="default" height={344} title="数字键盘" bodyClass="flex flex-col items-center justify-center gap-md p-lg" caption="按下按键，脚本会将对应的数字填入输入框。" html={`<input class="input input-lg text-center w-full max-w(272)" id="pad-amount" type="text" inputmode="none" value="" placeholder="0" aria-label="Amount">
+<ComponentPreview name="default" height={344} title="数字键盘" bodyClass="flex flex-col items-center justify-center gap-md p-lg" caption="按下按键，脚本会将对应的数字填入输入框。输入小数点并在其后输入两位数字后，无法再添加内容的按键会被禁用。" html={`<input class="input input-lg text-center w-full max-w(272)" id="pad-amount" type="text" inputmode="none" value="" placeholder="0" aria-label="Amount">
 <div class="keypad" id="pad" role="group" aria-label="Keypad">
   <button class="keypad-key" type="button" value="1">1</button>
   <button class="keypad-key" type="button" value="2">2<span class="keypad-letters">abc</span></button>
@@ -28,11 +29,28 @@ import ContractTable from '~/site/components/ContractTable.astro'
 </div>
 <script>
   var amount = document.getElementById('pad-amount')
-  document.getElementById('pad').addEventListener('click', function (event) {
+  var pad = document.getElementById('pad')
+  // An amount has one decimal point and two places after it: a key with nothing left to type is disabled.
+  function sync() {
+    var held = document.activeElement
+    var point = amount.value.indexOf('.')
+    var full = point > -1 && amount.value.length - point > 2
+    pad.querySelectorAll('button').forEach(function (key) {
+      if (key.value === '.') key.disabled = point > -1
+      else if (key.value !== 'delete') key.disabled = full
+    })
+    // A disabled key takes no focus: the keys go on from the next one that still answers.
+    var next = held
+    while (next && next.disabled) next = next.nextElementSibling
+    if (next && next !== held) next.focus()
+  }
+  pad.addEventListener('click', function (event) {
     var key = event.target.closest('button')
     if (!key) return
     amount.value = key.value === 'delete' ? amount.value.slice(0, -1) : amount.value + key.value
+    sync()
   })
+  amount.addEventListener('input', sync)
 </script>`} />
 
 ## 按键 \{#a-key\}
@@ -42,6 +60,8 @@ import ContractTable from '~/site/components/ContractTable.astro'
 `keypad-letters` 是数字下方的一行字母，方便把数字码记成单词。用于输入金额时可省略这一行。
 
 `keypad-key-quiet` 用于删除、小数点、正负号等非数字键。这些键在按下时才显出键面，让十个数字键在视觉上组成主体，其余键退居边缘。如果键盘一角没有按键，放一个空的 `<span>` 来保持网格排列。
+
+无法再添加任何内容的按键加上 `disabled`，并留在原位，这样拇指已经熟悉的键盘布局不会变动。数字键沉为平坦的凹槽，数字连同下方的字母都改用禁用状态墨色；非数字键本来就没有键面可以褪去，只改用禁用状态墨色。两者都不响应指针或按压。在上面的示例中，金额中已有小数点时，小数点键被禁用；小数点后已有两位数字时，数字键被禁用；按删除键即可让它们恢复。
 
 ## 键盘布局 \{#the-pad\}
 
@@ -55,6 +75,8 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 页面负责的行为 \{#script\}
 
 数字键盘本身不处理按键行为。每个键的作用由页面决定，可以将数字追加到金额末尾、填入[一次性验证码输入框](/components/otp)中的一格，或发起呼叫。像示例那样，在键盘上加一个事件监听器即可。读取被按下按钮的 `value`，再将值写入对应位置。
+
+哪些键被禁用同样由页面决定。示例在每次按键后、以及在输入框中键入后，都根据输入框的值重新判断，因此两者始终一致。禁用的按钮无法获得焦点，而在拥有焦点时被禁用的按钮会让键盘焦点无处可落：示例会把焦点移到下一个仍可响应的按键上。
 
 在页面上保留一个实际的输入框。用户可以通过实体键盘输入，密码管理器可以自动填充，屏幕阅读器也能读出值的变化。在该输入框上设置 `inputmode="none"`，可避免手机弹出系统键盘并遮挡数字键盘。
 
@@ -72,6 +94,10 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 自定义属性 \{#custom-properties\}
 
 <ContractTable name="keypad" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['otp', 'input', 'stepper']} />
 
 ## 源码 \{#source\}
 

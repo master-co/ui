@@ -14,7 +14,14 @@
  *
  * Several months side by side are a `calendar-month` each, a header and a grid, in one calendar: the script
  * shows consecutive months in them, keeps one day in the tab order across them and lets the keys cross from
- * one grid to the next. The months turn together, one at a time.
+ * one grid to the next. The months turn together, one at a time. A month with `hidden`, and a month button
+ * with it, is left out, so a page shows two months where it has the room and one where it has not by moving
+ * that attribute; the script follows the change.
+ *
+ * In a range the first day chosen is one end and the second the other, whichever comes first. Between the two
+ * presses the range is half made: the day under the pointer, or the one the keys are on, takes the range
+ * classes with every day from the chosen end to it, and none of them is `aria-selected` but the chosen end,
+ * so the stylesheet draws the range as it would be. Escape then gives back what was chosen before.
  *
  * A calendar of one month whose title holds a `calendar-title-button` also jumps: the button shows the twelve
  * months of the year in the grid, and again the years of the decade; choosing one goes back down, and Escape
@@ -23,7 +30,8 @@
  * Choosing dispatches a bubbling `input` and then a `change` CustomEvent from the root, each with
  * `detail.value`: the day as `YYYY-MM-DD`, or `[start, end]` once both ends of a range are chosen, or the
  * sorted days chosen with `multiple`. The first end of a range dispatches `input` alone, with `[start, null]`:
- * the value moved, and is not complete until the second end. The value lives in the script, not in the markup;
+ * the value moved, and is not complete until the second end. Escape on a range half made dispatches `input`
+ * alone as well, with the value it gave back. The value lives in the script, not in the markup;
  * read it from the returned function's `value`, and set that to choose from outside, which shows the month of
  * the new value and dispatches nothing.
  *
@@ -367,6 +375,12 @@ export function calendar(root, options = {}) {
     return picked.join() !== before
   }
   take(options.value)
+  /** What was chosen before a range was begun: Escape gives it back while the range has one end. */
+  let before = /** @type {string[]} */ ([])
+  /** While a range has one end, the day that would be its other end: the one under the pointer or the keys. */
+  let preview = /** @type {string | null} */ (null)
+  /** Whether a range has its first end and waits for its second. */
+  const half = () => range && picked.length === 1
 
   /** @returns {CalendarValue} */
   const value = () => (multiple ? [...picked] : range ? (picked.length ? [picked[0], picked[1] ?? null] : null) : picked[0] ?? null)
@@ -377,6 +391,8 @@ export function calendar(root, options = {}) {
       // The same value given back, as a framework does after a choice, moves nothing: the month stays.
       set: (/** @type {CalendarValue} */ next) => {
         if (!grids().length || !take(next)) return
+        before = []
+        preview = null
         if (picked.length) focused = settle(/** @type {Date} */ (parse(picked[0])))
         view = 'days'
         draw()
@@ -384,8 +400,16 @@ export function calendar(root, options = {}) {
     })
   )
 
-  /** The grids, one for each month shown. They are read each time, since a renderer may write them again. */
-  const grids = () => /** @type {HTMLElement[]} */ ([...root.querySelectorAll('.calendar-grid')])
+  /** Whether a part is left out: it has `hidden`, or something between it and the calendar has. @param {Element} part */
+  const left = (part) => {
+    const hidden = part.closest('[hidden]')
+    return Boolean(hidden) && hidden !== root && root.contains(hidden)
+  }
+  /**
+   * The grids, one for each month shown: a month with `hidden` is not one of them. They are read each time,
+   * since a renderer may write them again and a page may show another number of months.
+   */
+  const grids = () => /** @type {HTMLElement[]} */ ([...root.querySelectorAll('.calendar-grid')]).filter((grid) => !left(grid))
   if (!grids().length) return detach
   const document = root.ownerDocument
   // Listen for how the reader acts from now on, so the first focus this moves already knows whether it was a press.
@@ -396,9 +420,9 @@ export function calendar(root, options = {}) {
   const titleOf = (grid) => (grid.closest('.calendar-month') ?? root).querySelector('.calendar-title')
   /** The button in the title that jumps to the months and the years; a calendar of one month has it. */
   const jumper = () => (grids().length === 1 ? /** @type {HTMLButtonElement | null} */ (root.querySelector('.calendar-title-button')) : null)
-  /** The month buttons: the first and the last button of the headers that is not the title. */
+  /** The month buttons: the first and the last button of the headers that is neither the title nor left out. */
   const turns = () => {
-    const buttons = /** @type {HTMLButtonElement[]} */ ([...root.querySelectorAll('.calendar-header button')]).filter((button) => !button.classList.contains('calendar-title-button'))
+    const buttons = /** @type {HTMLButtonElement[]} */ ([...root.querySelectorAll('.calendar-header button')]).filter((button) => !button.classList.contains('calendar-title-button') && !left(button))
     return [buttons[0], buttons.length > 1 ? buttons[buttons.length - 1] : undefined]
   }
   const words = { previousYear: 'Previous year', nextYear: 'Next year', previousDecade: 'Previous decade', nextDecade: 'Next decade', ...options.labels }
@@ -454,7 +478,7 @@ export function calendar(root, options = {}) {
   /** @type {Map<string, HTMLButtonElement>} */
   const cells = new Map()
   /** Every day and every month or year in the grids. */
-  const everyCell = () => /** @type {HTMLButtonElement[]} */ ([...root.querySelectorAll('.calendar-grid .calendar-day, .calendar-grid .calendar-period')])
+  const everyCell = () => grids().flatMap((grid) => /** @type {HTMLButtonElement[]} */ ([...grid.querySelectorAll('.calendar-day, .calendar-period')]))
   /** @param {HTMLButtonElement} cell */
   const keyOf = (cell) => (cell.classList.contains('calendar-period') ? periodOf(cell.value) : parse(cell.value) && cell.value)
   /** A day shown twice, to complete a week of the month before it and as a day of its own, is its own month's. */
@@ -579,6 +603,8 @@ export function calendar(root, options = {}) {
     const set = new Set(picked)
     const start = picked[0] ?? null
     const last = picked[1] ?? start
+    // A range half made is drawn as it would be: from its chosen end to the day the pointer or the keys are on.
+    const [low, high] = half() && preview ? [/** @type {string} */ (start), preview].sort() : [start, last]
     for (const cell of everyCell()) {
       const key = keyOf(cell)
       if (!key) continue
@@ -597,9 +623,10 @@ export function calendar(root, options = {}) {
       mark(cell, 'aria-current', key === now ? 'date' : null)
       cell.disabled = unavailable(/** @type {Date} */ (parse(key)))
       if (!range) continue
-      cell.classList.toggle('calendar-day-range-start', selected && key === start)
-      cell.classList.toggle('calendar-day-range-end', selected && key === last)
-      cell.classList.toggle('calendar-day-range', selected && key !== start && key !== last)
+      const spanned = low !== null && key >= low && key <= /** @type {string} */ (high)
+      cell.classList.toggle('calendar-day-range-start', spanned && key === low)
+      cell.classList.toggle('calendar-day-range-end', spanned && key === high)
+      cell.classList.toggle('calendar-day-range', spanned && key !== low && key !== high)
     }
     if (range || multiple) for (const grid of grids()) grid.setAttribute('aria-multiselectable', 'true')
 
@@ -623,6 +650,12 @@ export function calendar(root, options = {}) {
     const index = ordinal(focused) - ordinal(anchor)
     if (index < 0) anchor = noon(focused.getFullYear(), focused.getMonth(), 1)
     else if (index >= count()) anchor = noon(focused.getFullYear(), focused.getMonth() - count() + 1, 1)
+    // Of several months the last is not one wholly after max while an earlier month, not before min, has days to
+    // choose: a calendar that ends today shows last month and this one, not this one and a month of nothing.
+    if (view === 'days' && max && count() > 1) {
+      const most = Math.max(ordinal(max) - count() + 1, min ? ordinal(min) : -Infinity)
+      if (ordinal(anchor) > most) anchor = noon(0, most, 1)
+    }
     const shown = wanted()
     if (grids().some((grid, at) => holds(grid) !== shown[at])) {
       if (inGrid(document.activeElement)) follow = true
@@ -647,21 +680,45 @@ export function calendar(root, options = {}) {
       if (tries === 366 || (min && to < min) || (max && to > max)) return
     }
     focused = to
+    if (half()) preview = iso(to)
     follow = true
     draw()
+  }
+
+  /**
+   * Draw a range half made up to a day, or to none.
+   * @param {string | null} key
+   */
+  function look(key) {
+    const next = half() ? key : null
+    if (next === preview) return
+    preview = next
+    collect()
+    paint()
   }
 
   /** @param {Date} date */
   function choose(date) {
     const key = iso(date)
     if (multiple) picked = picked.includes(key) ? picked.filter((day) => day !== key) : [...picked, key].sort()
-    else if (!range || picked.length !== 1) picked = [key]
-    else picked = [picked[0], key].sort()
+    else if (!range) picked = [key]
+    else if (picked.length !== 1) [before, picked] = [picked, [key]]
+    else [before, picked] = [[], [picked[0], key].sort()]
+    preview = null
     focused = date
     draw()
     root.dispatchEvent(new CustomEvent('input', { bubbles: true, detail: { value: value() } }))
     // The first end of a range moves the value without completing it: that is an input and no change.
     if (!range || picked.length === 2) root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { value: value() } }))
+  }
+
+  /** Give back what was chosen before a range was begun. The value moved, so it says `input`, and no `change`. */
+  function abandon() {
+    picked = before
+    before = []
+    preview = null
+    draw()
+    root.dispatchEvent(new CustomEvent('input', { bubbles: true, detail: { value: value() } }))
   }
 
   /**
@@ -731,18 +788,44 @@ export function calendar(root, options = {}) {
     if (!inGrid(cell) || cell.classList.contains('calendar-day-outside') || cell.classList.contains('calendar-period-outside')) return
     collect()
     const key = keyOf(cell)
-    if (!key || cells.get(key) !== cell || key === stop()) return
+    if (!key || cells.get(key) !== cell) return
+    // A range half made reaches to the day that takes focus, as it does to the one under the pointer.
+    const reached = half() && cell.classList.contains('calendar-day') && !cell.disabled ? key : preview
+    if (key === stop() && reached === preview) return
+    preview = reached
     focused = cell.classList.contains('calendar-period') ? dayIn(key) : /** @type {Date} */ (parse(key))
     paint()
   }, { signal })
 
+  // A range half made follows the pointer from day to day. Between two days, over the gap of two weeks or a
+  // day that cannot be chosen, it stays where it was, so it does not flicker; it goes back to the day the keys
+  // are on, or to its one end, when the pointer leaves the calendar or focus leaves the grids.
+  root.addEventListener('pointerover', (event) => {
+    if (!half()) return
+    const cell = /** @type {HTMLButtonElement | null} */ (/** @type {Element} */ (event.target).closest?.('.calendar-day'))
+    if (!cell || cell.disabled || cell.getAttribute('aria-disabled') === 'true') return
+    const date = parse(cell.value)
+    if (date && inGrid(cell) && !unavailable(date)) look(cell.value)
+  }, { signal })
+  /** The day in the grids that has focus, which a range half made reaches to when the pointer is away. */
+  const held = () => {
+    const cell = /** @type {HTMLButtonElement | null} */ (document.activeElement)
+    return cell && inGrid(cell) && cell.classList.contains('calendar-day') && !cell.disabled && parse(cell.value) ? cell.value : null
+  }
+  root.addEventListener('pointerleave', () => look(held()), { signal })
+  root.addEventListener('focusout', (event) => {
+    if (inGrid(event.target) && !inGrid(event.relatedTarget)) look(null)
+  }, { signal })
+
   root.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
-    // Escape goes back from the months or the years to the days; in the days it is left to what holds the calendar.
+    // Escape goes back from the months or the years to the days, and from a range half made to what was chosen
+    // before it; otherwise it is left to what holds the calendar.
     if (event.key === 'Escape') {
-      if (view === 'days' || event.shiftKey) return
+      if (event.shiftKey || (view === 'days' && !half())) return
       event.preventDefault()
-      show('days')
+      if (view === 'days') abandon()
+      else show('days')
       return
     }
     if (!inGrid(event.target)) return
@@ -815,10 +898,13 @@ export function calendar(root, options = {}) {
     if (button) button.disabled = authored.get(button) ?? false
   })
 
-  // The cells a renderer writes arrive after it was asked for them, and it may write them again at any time.
-  if (options.draw && typeof MutationObserver === 'function') {
+  // The cells a renderer writes arrive after it was asked for them, and it may write them again at any time. A
+  // page may hide a month, or show one again, at any time as well.
+  if (typeof MutationObserver === 'function') {
     const observer = new MutationObserver(draw)
-    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['value'] })
+    observer.observe(root, options.draw
+      ? { childList: true, subtree: true, attributes: true, attributeFilter: ['value', 'hidden'] }
+      : { subtree: true, attributes: true, attributeFilter: ['hidden'] })
     signal.addEventListener('abort', () => observer.disconnect())
   }
 

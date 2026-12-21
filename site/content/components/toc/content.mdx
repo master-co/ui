@@ -1,5 +1,6 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 A table of contents lists the headings of a page as a quiet column of links on a hairline rail. The link of the section in view is in ink, with a mark on the rail that glides from one link to the next. Where the browser supports `scroll-target-group`, the page marks it by itself: the list watches the scroll, and the link whose target is in view matches `:target-current`. No observer, no script.
@@ -51,13 +52,47 @@ A `toc-list` inside a list item is a deeper level. It shares the rail and indent
 
 ## Marking the section yourself \{#marking\}
 
-`aria-current="true"` on a link draws the same state as `:target-current`. Set it from the server for a static list, or from an `IntersectionObserver` where the scroll-target group is not supported. When both are present they agree, since both follow the section in view.
+`aria-current="true"` on a link draws the same state as `:target-current`. Set it from the server for a static list, or from a script where the scroll-target group is not supported. When both are present they agree, since both follow the section in view.
+
+| Browser | What the list does |
+| --- | --- |
+| Chrome and Edge from 140 | The link of the section in view is marked as the page scrolls, with no script. |
+| Firefox and Safari | A list of links, none marked. Following one moves to its heading, which [flash](/components/flash) rings for a moment. |
+
+The second row is a complete table of contents, and nothing in CSS alone can do more there: `:target` marks the heading a link went to, not the link, and a scroll timeline would need a name written into the page for every section. Where the mark is wanted everywhere, a few lines that run only without the scroll-target group are the whole fallback. They watch the headings cross the top third of the window and move `aria-current` to the link of the last one that did. A page can end before its last headings reach that line: once it is scrolled to the end, the last heading in the window is the current one.
+
+```js name=toc.js
+// Only where the browser does not mark the section in view by itself.
+if (!CSS.supports('scroll-target-group', 'auto')) {
+  for (const toc of document.querySelectorAll('.toc')) {
+    const links = [...toc.querySelectorAll('.toc-link')]
+    const headings = links.map(link => document.getElementById(decodeURIComponent(link.hash.slice(1))))
+    // The section in view is the last one whose heading has passed the top third of the window; at the end of
+    // the page, which the last headings may never reach, the last one in the window.
+    const mark = () => {
+      const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 1
+      const line = end ? innerHeight : innerHeight / 3
+      const current = headings.findLast(heading => heading?.getBoundingClientRect().top <= line) ?? headings[0]
+      links.forEach((link, index) => link.setAttribute('aria-current', headings[index] === current ? 'true' : 'false'))
+    }
+    const observer = new IntersectionObserver(mark, { rootMargin: '0px 0px -67% 0px' })
+    for (const heading of headings) if (heading) observer.observe(heading)
+    // Reaching the end moves no heading across the line, so the end of a scroll asks again.
+    addEventListener('scrollend', mark)
+    mark()
+  }
+}
+```
+
+That is for a page the window scrolls. For a list beside a scroller of its own, give the observer that element as its `root` and measure the headings from its top.
 
 ## Accessibility \{#accessibility\}
 
 - The list is a `<nav>` with a label such as "On this page", so it can be found among the page's landmarks and told apart from the main navigation.
 - Links go to headings by `id`. Give the scroller `scroll-padding-top` when a [navbar](/components/navbar) is stuck above it, so a heading does not land under the bar.
 - The current link changes ink, and the mark is one and a half pixels of ink beside it; neither depends on hue. With reduced motion the mark moves without gliding.
+- `:target-current` is drawn, not announced: a screen reader is told which link is current only by `aria-current`, which the server or a script sets.
+- On a touch screen each link is a row 44px tall. In forced colors the current link and its mark are drawn in `Highlight`, and the rail is a rule in the system's text color.
 
 ## Classes \{#classes\}
 
@@ -66,6 +101,12 @@ A `toc-list` inside a list item is a deeper level. It shares the rail and indent
 ## Custom properties \{#custom-properties\}
 
 <ContractTable name="toc" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['nav', 'flash', 'back-to-top']} />
+
+<ComponentLinks kind="pages" slugs={['docs', 'article']} />
 
 ## Source \{#source\}
 

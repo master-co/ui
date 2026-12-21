@@ -179,6 +179,7 @@ test('svelte: the first HTML, rendered on a server, holds the state, and hydrate
     'wheel': [() => page.all('[aria-selected="true"]').map(option => option.getAttribute('data-value')), ['10']],
     'otp': [() => values('.otp-slot'), ['4', '8', '', '']],
     'cropper': [() => ['x', 'y', 'width', 'height'].map(name => page.one<HTMLElement>('.cropper').style.getPropertyValue(`--cropper-${name}`)), ['0.1', '0.1', '0.5', '0.5']],
+    'qr': [() => [page.one('.qr-code').getAttribute('viewBox'), page.all('.qr-modules').length, page.all('.qr-mark').length], ['0 0 49 49', 1, 1]],
     'context-menu': [() => page.all('.menu.menu-context').length, 1],
     'tree': [() => page.all('.tree-item').map(row => row.getAttribute('aria-checked')), ['mixed', 'true', 'false']],
     'tags': [() => page.all('.chip').map(chip => chip.getAttribute('data-value')), ['design', 'research']],
@@ -190,6 +191,7 @@ test('svelte: the first HTML, rendered on a server, holds the state, and hydrate
     'stepper': [() => [page.one('.stepper-display').textContent, page.one('.stepper-field').getAttribute('aria-valuetext'), ...values('.stepper-field')], ['$1,250', '$1,250', '1250']],
     'color-picker': [() => [page.one<HTMLElement>('.color-picker').style.getPropertyValue('--color-picker-hue'), page.one<HTMLSelectElement>('.color-picker-format').value, ...values('.color-picker-text')], ['260', 'oklch', 'oklch(62% 0.19 260)']],
     'signature': [() => [page.all('.signature-stroke').length, page.one('.signature-undo').getAttribute('aria-disabled'), values('.signature-value')[0]?.startsWith('<svg ')], [1, null, true]],
+    'carousel': [() => [page.one('.carousel-status').textContent, ...page.all('.carousel-thumbnail').map(thumbnail => `${thumbnail.getAttribute('aria-current') ?? '-'}/${thumbnail.getAttribute('tabindex')}`)], ['2 of 3', '-/-1', 'true/0', '-/-1']],
   }
   for (const [name, props, expected] of first) {
     const [state, after] = held[name]

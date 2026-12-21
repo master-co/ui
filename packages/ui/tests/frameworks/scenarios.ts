@@ -3,6 +3,7 @@ import { check, createIndex } from '../../check/index.js'
 import { contracts, utilities } from '../support.ts'
 import { dom } from '../behaviors/dom.ts'
 import { stub } from '../behaviors/media.ts'
+import { qr, qrLayout } from '../../behaviors/qr.js'
 
 /**
  * One set of scenarios for every framework. A framework component renders the contract's markup, gives the
@@ -169,6 +170,225 @@ async function treeLater(driver: Driver, page: Page) {
   await driver.act(() => mounted.unmount())
 }
 
+interface Folder { label: string, value: string, open?: boolean, children?: Folder[], empty?: boolean, locked?: boolean }
+interface Moved { value: string, parent: string | null, index: number, from: { parent: string | null, index: number } }
+
+/** Put a node where a move says, as an application does with its own data. A branch left with no rows is empty, not waiting. */
+function arranged(nodes: Folder[], move: Moved): Folder[] {
+  let taken: Folder | undefined
+  const without = (list: Folder[]): Folder[] => list.flatMap((node) => {
+    if (node.value === move.value) {
+      taken = node
+      return []
+    }
+    if (!node.children) return [node]
+    const children = without(node.children)
+    return [{ ...node, children, empty: children.length === 0 }]
+  })
+  const into = (list: Folder[], parent: string | null): Folder[] => parent === null
+    ? [...list.slice(0, move.index), taken!, ...list.slice(move.index)]
+    : list.map(node => node.value === parent ? { ...node, empty: false, children: into(node.children ?? [], null) } : node.children ? { ...node, children: into(node.children, parent) } : node)
+  return into(without(nodes), move.parent)
+}
+
+/**
+ * A movable tree. The framework writes the rows, so the behavior moves nothing: the owner hears where a row
+ * goes and writes it there, and the behavior finds the row again, opens the way to it and gives it focus.
+ */
+async function treeMoved(driver: Driver, page: Page) {
+  let nodes: Folder[] = [
+    { label: 'Finance', value: 'finance', open: true, children: [{ label: 'Invoices', value: 'invoices' }, { label: 'Receipts', value: 'receipts' }] },
+    { label: 'Archive', value: 'archive', children: [], empty: true },
+    { label: 'Trash', value: 'trash', children: [], empty: true, locked: true },
+  ]
+  const moves: Moved[] = []
+  let mounted: Mounted | undefined
+  mounted = await driver.mount('tree', {
+    nodes,
+    'movable': true,
+    'aria-label': 'Files',
+    'onMove': (move: Moved) => {
+      moves.push(move)
+      nodes = arranged(nodes, move)
+      mounted?.set({ nodes })
+    },
+  })
+  conforms(page)
+  const row = (value: string) => page.one<HTMLElement>(`.tree-item[data-value="${value}"]`)
+  const order = () => page.all('.tree-item').map(item => item.getAttribute('data-value'))
+  const tree = page.one('.tree')
+  assert.equal(page.document.getElementById(tree.getAttribute('aria-describedby')!)?.textContent, 'Press Alt+Enter to pick up a row, then the arrow keys to move it', 'the tree says its keys once')
+  assert.equal(tree.nextElementSibling?.nextElementSibling?.getAttribute('role'), 'status')
+  assert.equal(page.all('.tree-item .tree-handle').length, 5, 'every row has a grip for a finger')
+  assert.equal(row('archive').hasAttribute('aria-expanded'), false, 'an empty branch is a leaf by what it says')
+  assert.equal(row('archive').querySelector('.spinner'), null, 'and waits for no rows')
+  assert.equal(row('trash').getAttribute('draggable'), 'false', 'a locked row says so')
+
+  await driver.act(() => { row('receipts').focus(); page.key(row('receipts'), 'Enter', { altKey: true }) })
+  assert.ok(row('receipts').classList.contains('tree-item-carried'))
+  await driver.act(() => page.key(row('receipts'), 'ArrowLeft'))
+  assert.ok(row('archive').classList.contains('tree-item-target'), 'the place after Finance is marked, and nothing has moved')
+  assert.deepEqual(order(), ['finance', 'invoices', 'receipts', 'archive', 'trash'])
+  await driver.act(() => page.key(row('receipts'), 'Enter'))
+  assert.deepEqual(moves, [{ value: 'receipts', parent: null, index: 1, from: { parent: 'finance', index: 1 } }], 'the owner hears the move in values')
+  assert.deepEqual(order(), ['finance', 'invoices', 'receipts', 'archive', 'trash'], 'and writes the row at the top level, where it stands in the same line')
+  assert.equal(row('receipts').closest('.tree-sub'), null)
+  assert.equal(page.document.activeElement, row('receipts'), 'the row the owner wrote has focus')
+  assert.equal(row('receipts').getAttribute('tabindex'), '0')
+  assert.equal(page.all('.tree-item-carried, .tree-item-target').length, 0)
+
+  await driver.act(() => page.key(row('receipts'), 'Enter', { altKey: true }))
+  await driver.act(() => page.key(row('receipts'), 'ArrowDown'))
+  await driver.act(() => page.key(row('receipts'), 'ArrowDown'))
+  assert.ok(row('trash').classList.contains('tree-item-target'), 'no step crosses the locked row')
+  await driver.act(() => page.key(row('receipts'), 'ArrowRight'))
+  assert.ok(row('archive').classList.contains('tree-item-into'))
+  await driver.act(() => page.key(row('receipts'), ' '))
+  assert.deepEqual(moves.at(-1), { value: 'receipts', parent: 'archive', index: 0, from: { parent: null, index: 1 } })
+  assert.deepEqual(order(), ['finance', 'invoices', 'archive', 'receipts', 'trash'])
+  assert.equal(row('archive').getAttribute('aria-expanded'), 'true', 'the branch that received its first row is open')
+  assert.equal(page.document.activeElement, row('receipts'))
+  conforms(page)
+  await driver.act(() => mounted?.unmount())
+}
+
+/**
+ * A sorted tree: the owner keeps every branch in the order of the names, so a move chooses only the branch a
+ * row goes into. The owner hears the end of that branch and writes the row where its order puts it.
+ */
+async function treeSorted(driver: Driver, page: Page) {
+  const byName = (list: Folder[]): Folder[] => list.map(node => node.children ? { ...node, children: byName(node.children) } : node).toSorted((a, b) => a.label.localeCompare(b.label))
+  let nodes: Folder[] = [
+    { label: 'Archive', value: 'archive', children: [{ label: 'Old', value: 'old' }] },
+    { label: 'Finance', value: 'finance', open: true, children: [{ label: 'Invoices', value: 'invoices' }, { label: 'Receipts', value: 'receipts' }] },
+    { label: 'Notes', value: 'notes' },
+  ]
+  const moves: Moved[] = []
+  let mounted: Mounted | undefined
+  mounted = await driver.mount('tree', {
+    nodes,
+    'movable': true,
+    'sorted': true,
+    'aria-label': 'Files',
+    'onMove': (move: Moved) => {
+      moves.push(move)
+      nodes = byName(arranged(nodes, move))
+      mounted?.set({ nodes })
+    },
+  })
+  conforms(page)
+  const row = (value: string) => page.one<HTMLElement>(`.tree-item[data-value="${value}"]`)
+  const order = () => page.all('.tree-item').map(item => item.getAttribute('data-value'))
+  const holder = (value: string) => row(value).closest('.tree-sub')?.previousElementSibling?.getAttribute('data-value') ?? null
+
+  await driver.act(() => { row('receipts').focus(); page.key(row('receipts'), 'Enter', { altKey: true }) })
+  await driver.act(() => page.key(row('receipts'), 'ArrowUp'))
+  assert.ok(row('archive').classList.contains('tree-item-into'), 'the keys choose the branch above, and ring it')
+  assert.equal(row('archive').getAttribute('aria-expanded'), 'false', 'which stays closed')
+  await driver.act(() => page.key(row('receipts'), 'Enter'))
+  assert.deepEqual(moves, [{ value: 'receipts', parent: 'archive', index: 1, from: { parent: 'finance', index: 1 } }], 'the owner hears the end of the branch')
+  assert.deepEqual(order(), ['archive', 'old', 'receipts', 'finance', 'invoices', 'notes'])
+  assert.equal(page.document.activeElement, row('receipts'), 'the row the owner wrote has focus')
+  assert.equal(row('archive').getAttribute('aria-expanded'), 'true', 'in the branch that opened to it')
+
+  await driver.act(() => { row('notes').focus(); page.key(row('notes'), 'Enter', { altKey: true }) })
+  await driver.act(() => page.key(row('notes'), 'ArrowDown'))
+  await driver.act(() => page.key(row('notes'), 'ArrowDown'))
+  assert.ok(row('finance').classList.contains('tree-item-into'), 'an open branch is ringed too')
+  await driver.act(() => page.key(row('notes'), 'Enter'))
+  assert.deepEqual(moves.at(-1), { value: 'notes', parent: 'finance', index: 1, from: { parent: null, index: 2 } })
+  assert.equal(holder('notes'), 'finance')
+  assert.equal(page.document.activeElement, row('notes'))
+
+  // The option is the behavior's: a tree that stops being sorted chooses places among the rows again.
+  await driver.act(() => mounted?.set({ sorted: false }))
+  await driver.act(() => { row('invoices').focus(); page.key(row('invoices'), 'Enter', { altKey: true }) })
+  await driver.act(() => page.key(row('invoices'), 'ArrowDown'))
+  assert.equal(page.all('.tree-sub-target').length, 1, 'the place after Notes, at the end of Finance')
+  assert.equal(page.all('.tree-item-into').length, 0)
+  await driver.act(() => page.key(row('invoices'), 'Escape'))
+  assert.equal(page.all('.tree-item-carried, .tree-sub-target').length, 0)
+  conforms(page)
+  await driver.act(() => mounted?.unmount())
+}
+
+/** A checkbox tree with a name: each leaf holds a hidden field that posts while the leaf is checked. */
+async function treePosted(driver: Driver, page: Page) {
+  const { mounted } = await owned(driver, 'tree', { nodes: files, checkable: true, name: 'files', value: ['button'], 'aria-label': 'Files' })
+  conforms(page)
+  const posting = () => page.all<HTMLInputElement>('.tree-item input[type="hidden"]').filter(field => !field.disabled).map(field => `${field.name}=${field.value}`)
+  assert.equal(page.all('.tree-item input[type="hidden"]').length, 3, 'the leaves hold a field, the branch none')
+  assert.deepEqual(posting(), ['files=button'], 'the checked leaf posts from the first render')
+  await driver.act(() => page.click(page.one(`.tree-item[data-value="readme"]`)))
+  assert.deepEqual(posting(), ['files=button', 'files=readme'])
+  await driver.act(() => mounted?.set({ value: ['input'] }))
+  assert.deepEqual(posting(), ['files=input'], 'a value set from outside posts too')
+  await driver.act(() => mounted?.unmount())
+}
+
+/**
+ * Branches that are places too, as folders are: one that can be selected and one that is a link. The rest of
+ * the row selects it or follows the link, and only the chevron and the horizontal arrows fold it.
+ */
+async function treeOpening(driver: Driver, page: Page) {
+  const nodes = [
+    { label: 'Brand', value: 'brand', selectable: true, open: true, children: [{ label: 'Logos', value: 'logos' }] },
+    { label: 'Guides', value: 'guides', href: '/guides', children: [{ label: 'Install', value: 'install', href: '/guides/install' }] },
+    { label: 'Clients', value: 'clients', children: [{ label: 'Northwind', value: 'northwind' }] },
+  ]
+  const { mounted, heard } = await owned(driver, 'tree', { nodes, value: 'logos', 'aria-label': 'Folders' })
+  conforms(page)
+  const row = (value: string) => page.one<HTMLElement>(`.tree-item[data-value="${value}"]`)
+  const chevron = (value: string) => row(value).querySelector('.tree-chevron')
+  const label = (value: string) => row(value).querySelector('.tree-label')
+  // A link's own click would leave the page: the document hears whether the tree took it, and keeps it.
+  let followed = false
+  const keep = (event: Event) => { followed = !event.defaultPrevented; event.preventDefault() }
+  page.document.addEventListener('click', keep)
+  try {
+    assert.equal(row('brand').getAttribute('aria-selected'), 'false', 'a branch that can be selected says so before it is')
+    assert.equal(row('logos').getAttribute('aria-selected'), 'true')
+    assert.equal(row('guides').tagName, 'A', 'a branch with href is a link')
+    assert.ok(row('guides').classList.contains('tree-toggle'))
+    assert.equal(row('guides').getAttribute('aria-expanded'), 'false')
+    assert.equal(row('clients').hasAttribute('aria-selected'), false, 'a branch that says neither is drawn as before')
+
+    await driver.act(() => page.click(label('brand')))
+    assert.deepEqual(heard, ['brand'], 'a click on the row selects the branch')
+    assert.equal(row('brand').getAttribute('aria-expanded'), 'true', 'and leaves it open')
+    await driver.act(() => page.click(chevron('brand')))
+    assert.equal(row('brand').getAttribute('aria-expanded'), 'false', 'its chevron folds it')
+    assert.deepEqual(heard, ['brand'], 'and selects nothing')
+    await driver.act(() => { row('brand').focus(); page.key(row('brand'), 'ArrowRight') })
+    assert.equal(row('brand').getAttribute('aria-expanded'), 'true', 'the arrows fold it from the keys')
+
+    await driver.act(() => page.click(chevron('guides')))
+    assert.equal(followed, false, 'the chevron of a link does not follow it')
+    assert.equal(row('guides').getAttribute('aria-expanded'), 'true')
+    await driver.act(() => page.click(label('guides')))
+    assert.equal(followed, true, 'the rest of the row is the link')
+    assert.equal(row('guides').getAttribute('aria-expanded'), 'true', 'which does not fold it')
+
+    await driver.act(() => page.click(label('clients')))
+    assert.equal(row('clients').getAttribute('aria-expanded'), 'true', 'a plain branch folds on a click anywhere')
+    assert.deepEqual(heard, ['brand'])
+
+    await driver.act(() => mounted.set({ value: 'logos' }))
+    assert.equal(row('brand').getAttribute('aria-selected'), 'false', 'a branch the selection leaves still says it can be selected')
+    assert.equal(heard.length, 1, 'a value set from outside is not said back')
+
+    // The nodes decide the markup: a branch that stops being selectable folds on a click anywhere again.
+    await driver.act(() => mounted.set({ nodes: [{ ...nodes[0], selectable: false }, ...nodes.slice(1)] }))
+    assert.equal(row('brand').hasAttribute('aria-selected'), false)
+    await driver.act(() => page.click(label('brand')))
+    assert.equal(row('brand').getAttribute('aria-expanded'), 'false', 'its row folds it')
+    assert.equal(heard.length, 1, 'and selects nothing')
+  } finally {
+    page.document.removeEventListener('click', keep)
+  }
+  await driver.act(() => mounted.unmount())
+}
+
 /** A sprint in days: a done phase, the current one, one that is read only and a milestone. */
 const plan = [
   { id: 'research', label: 'Research', start: 0, end: 3, progress: 100 },
@@ -255,6 +475,25 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => page.key(field, 'Enter'))
     assert.equal(heard.at(-1), 'zrh')
 
+    // While the owner waits for the answer the list is busy: it says so, and Enter chooses nothing older.
+    await driver.act(() => mounted.set({ loading: 'Searching regions…', value: null }))
+    assert.equal(page.one('.listbox-busy').textContent, 'Searching regions…')
+    assert.equal(page.all('.combobox-toggle .spinner').length, 1, 'the toggle holds the spinner that takes the chevron\'s place')
+    assert.equal(page.one('.combobox-status').getAttribute('role'), 'status')
+    await driver.act(() => page.type(field, 'gen'))
+    await driver.act(() => mounted.set({ busy: true }))
+    assert.equal(page.one('[role="listbox"]').getAttribute('aria-busy'), 'true')
+    await new Promise(resolve => setTimeout(resolve))
+    assert.equal(field.getAttribute('aria-activedescendant'), null, 'a busy list has no active option')
+    await driver.act(() => page.key(field, 'Enter'))
+    assert.equal(heard.at(-1), 'zrh', 'so Enter chose none')
+    await driver.act(() => mounted.set({ busy: false, options: [{ value: 'gva', label: 'Geneva' }] }))
+    await new Promise(resolve => setTimeout(resolve))
+    assert.equal(page.one('[role="listbox"]').hasAttribute('aria-busy'), false)
+    assert.equal(field.getAttribute('aria-activedescendant'), page.one('[role="option"]').id, 'the answer brings one')
+    await driver.act(() => page.key(field, 'Enter'))
+    assert.equal(heard.at(-1), 'gva')
+
     await driver.act(() => mounted.unmount())
     assert.equal(page.all('.combobox').length, 0)
 
@@ -296,6 +535,24 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act()
     assert.equal(page.all<HTMLInputElement>('[role="combobox"]').at(-1)!.value, 'Singapore', 'the chosen option is still named once the component has mounted')
     await driver.act(() => both.unmount())
+
+    // An action the page writes after the empty line is an option the keys land on: typing never filters it
+    // out, Enter clicks it, and it is neither chosen nor written into the field.
+    let requested = 0
+    const acting = await owned(driver, 'combobox-action', { options: regions, value: null, listLabel: 'Regions', toggleLabel: 'Show regions', empty: 'No regions match.', 'aria-label': 'Region', onAction: () => { requested++ } })
+    conforms(page)
+    const typed = page.one<HTMLInputElement>('[role="combobox"]')
+    const action = page.one<HTMLElement>('.listbox-action')
+    assert.equal(action.getAttribute('role'), 'option', 'the action is an option of the list')
+    assert.equal(action.previousElementSibling, page.one('.listbox-empty'), 'written after the line that says nothing matches')
+    await driver.act(() => page.type(typed, 'osaka'))
+    assert.deepEqual(page.all('[role="option"]').map(option => option.hidden), [true, true, true, false], 'typing filters the regions and leaves the action')
+    assert.equal(typed.getAttribute('aria-activedescendant'), action.id, 'the keys land on it when it is all there is')
+    await driver.act(() => page.key(typed, 'Enter'))
+    assert.equal(requested, 1, 'Enter clicks the action')
+    assert.deepEqual(acting.heard, [], 'which is not a value')
+    assert.equal(typed.value, 'osaka', 'and is not written into the field')
+    await driver.act(() => acting.mounted.unmount())
   },
 
   async listbox(driver, page) {
@@ -354,6 +611,45 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => { list.focus(); page.key(list, 'ArrowDown'); page.key(list, 'Enter') })
     assert.deepEqual(grouped.heard, ['fra'])
     await driver.act(() => grouped.mounted.unmount())
+
+    // Options on their way from a server: the list is busy and says so in a line of its own; when they
+    // arrive under the reader's focus, the keys have somewhere to start.
+    const waiting = await owned(driver, 'listbox', { options: [], value: null, busy: true, loading: 'Loading frameworks…', empty: 'No frameworks yet.', 'aria-label': 'Framework' })
+    conforms(page)
+    const pending = page.one('.listbox')
+    assert.equal(pending.getAttribute('aria-busy'), 'true')
+    assert.equal(page.one('.listbox-busy').textContent, 'Loading frameworks…')
+    assert.equal(page.one('.listbox-busy .spinner').getAttribute('aria-hidden'), 'true', 'the spinner is drawn, not read')
+    assert.equal(page.one('.listbox-empty').textContent, 'No frameworks yet.')
+    await driver.act(() => pending.focus())
+    assert.equal(pending.hasAttribute('aria-activedescendant'), false, 'a busy list has no active option')
+    await driver.act(() => waiting.mounted.set({ options, busy: false }))
+    assert.equal(pending.hasAttribute('aria-busy'), false)
+    assert.equal(pending.getAttribute('aria-activedescendant'), page.all('[role="option"]')[0].id, 'the options that arrive are given an active one')
+    await driver.act(() => page.key(pending, 'Enter'))
+    assert.deepEqual(waiting.heard, ['astro'])
+    await driver.act(() => waiting.mounted.unmount())
+
+    // An action the page writes after the empty line is an option the keys land on: Enter and Space click it,
+    // and it is neither checked nor a value. Options written again leave it last.
+    let suggested = 0
+    const acting = await owned(driver, 'listbox-action', { options, value: 'astro', empty: 'No frameworks match.', 'aria-label': 'Framework', onAction: () => { suggested++ } })
+    conforms(page)
+    const holder = page.one('.listbox')
+    const offered = page.one<HTMLElement>('.listbox-action')
+    assert.equal(offered.getAttribute('role'), 'option', 'the action is an option of the list')
+    assert.equal(offered.previousElementSibling, page.one('.listbox-empty'), 'written after the line that says nothing matches')
+    await driver.act(() => { holder.focus(); page.key(holder, 'End') })
+    assert.equal(holder.getAttribute('aria-activedescendant'), offered.id, 'the keys land on it')
+    await driver.act(() => page.key(holder, 'Enter'))
+    await driver.act(() => page.key(holder, ' '))
+    assert.equal(suggested, 2, 'Enter and Space click it')
+    assert.deepEqual(acting.heard, [], 'which is not a value')
+    assert.notEqual(offered.getAttribute('aria-checked'), 'true', 'and is never checked')
+    assert.deepEqual(checked(), ['astro'], 'the value stays as it was')
+    await driver.act(() => acting.mounted.set({ options: options.slice(0, 2) }))
+    assert.equal(page.one('.listbox').lastElementChild, page.one('.listbox-action'), 'options written again leave it last')
+    await driver.act(() => acting.mounted.unmount())
   },
 
   async calendar(driver, page) {
@@ -404,6 +700,18 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => page.click(inside('2026-12-15')))
     assert.deepEqual(across.heard, [['2026-11-24', null], ['2026-11-24', '2026-12-15']], 'a range across a turned month')
     await driver.act(() => across.mounted.unmount())
+
+    // A range with one end is drawn up to the day that has focus, on the rows the framework wrote, and Escape
+    // gives the owner back the range it had.
+    const half = await owned(driver, 'calendar', { value: ['2026-11-03', '2026-11-05'], range: true, month: '2026-11', locale: 'en-GB', weekStart: 1 })
+    await driver.act(() => page.click(inside('2026-11-18')))
+    await driver.act(() => inside('2026-11-20').focus())
+    assert.deepEqual(page.all<HTMLButtonElement>('.calendar-day-range-end:not(.calendar-day-outside)').map((day) => day.value), ['2026-11-20'])
+    assert.deepEqual(selected(), ['2026-11-18'], 'the day the range would end on is not chosen')
+    await driver.act(() => page.key(inside('2026-11-20'), 'Escape'))
+    assert.deepEqual(half.heard, [['2026-11-18', null], ['2026-11-03', '2026-11-05']], 'the range comes back out')
+    assert.deepEqual(selected(), ['2026-11-03', '2026-11-04', '2026-11-05'])
+    await driver.act(() => half.mounted.unmount())
 
     // Attached again for an option that changed, a calendar without a value from its owner keeps the day it was
     // left at.
@@ -547,6 +855,136 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => page.key(page.document.body, 'k', { metaKey: true }))
     assert.equal(dialog.open, true, 'the shortcut opens it')
     await driver.act(() => mounted.unmount())
+
+    // Results that come from a server: the owner filters, and says when it is waiting. The list is busy, a
+    // spinner stands where the search icon was, and Enter waits for the answer.
+    const remote = await owned(driver, 'command', { items: [], open: true, filter: false, busy: true, loading: 'Searching…', empty: 'No commands match.', closeLabel: 'Close', searchLabel: 'Search commands', listLabel: 'Commands', 'aria-label': 'Command palette' }, 'open', 'onOpenChange')
+    conforms(page)
+    const palette = page.one<HTMLDialogElement>('dialog.command')
+    const search = page.one<HTMLInputElement>('.command-input')
+    const list = page.one('.command-list')
+    assert.equal(list.getAttribute('aria-busy'), 'true')
+    assert.equal(page.one('.listbox-busy').textContent, 'Searching…')
+    assert.equal(page.all('.command-search > .icon, .command-search > .spinner').length, 2, 'the search row holds the icon and the spinner that replaces it')
+    assert.equal(page.one('.command-status').getAttribute('role'), 'status')
+    await driver.act(() => page.key(search, 'Enter'))
+    assert.equal(palette.open, true, 'Enter waits while the list is busy')
+    await driver.act(() => remote.mounted.set({ busy: false, items: [{ label: 'Deploy to production', onSelect: () => ran.push('remote') }, { label: 'Search the documentation', action: true, onSelect: () => ran.push('docs') }] }))
+    assert.equal(list.hasAttribute('aria-busy'), false)
+    assert.equal(search.getAttribute('aria-activedescendant'), page.all('[role="option"]')[0].id, 'the results that arrive are given an active option')
+    assert.deepEqual(page.all('[role="option"]').map(option => option.classList.contains('listbox-action')), [false, true], 'an item that is an action says so')
+
+    // A touch screen has no Esc: a named button closes the palette.
+    const close = page.one<HTMLButtonElement>('.dialog-close')
+    assert.equal(close.getAttribute('aria-label'), 'Close')
+    await driver.act(() => page.click(close))
+    assert.equal(palette.open, false, 'the close button closes the palette')
+    assert.deepEqual(remote.heard, [false], 'which its owner hears')
+    await driver.act(() => remote.mounted.unmount())
+  },
+
+  async composer(driver, page) {
+    const asked: string[][] = []
+    const accepted: unknown[] = []
+    const people = { trigger: '@', label: 'People', empty: 'Nobody matches.', options: [
+      { value: '@misaki', label: 'Misaki Sato', hint: '@misaki', image: '/demo/people/misaki-sato.webp' },
+      { value: '@kenta', label: 'Kenta Nakamura', hint: '@kenta' },
+    ] }
+    const commands = { trigger: '/', at: 'line', label: 'Commands', options: [{ value: '/deploy', label: 'Deploy', description: 'Ship this branch to production' }] }
+    const mounted = await driver.mount('composer', { suggestions: [people, commands], 'aria-label': 'Reply', name: 'message', onSuggest: (trigger: string, query: string) => asked.push([trigger, query]), onAccept: (detail: unknown) => accepted.push(detail) })
+    conforms(page)
+    const field = page.one<HTMLTextAreaElement>('.composer-field')
+    const [first, second] = page.all<HTMLElement>('.composer [role="listbox"]')
+    assert.equal(field.getAttribute('aria-label'), 'Reply', 'the attributes go to the field')
+    assert.equal(field.getAttribute('aria-autocomplete'), 'list')
+    assert.equal(field.getAttribute('aria-controls'), `${first.id} ${second.id}`, 'the field names its lists')
+    assert.equal(field.hasAttribute('role'), false, 'and keeps the role of a text box')
+    assert.equal(first.getAttribute('data-trigger'), '@')
+    assert.equal(second.getAttribute('data-trigger-at'), 'line')
+    assert.equal(page.one('.listbox-option .avatar-image').getAttribute('src'), '/demo/people/misaki-sato.webp')
+
+    /** Type the whole text, with the caret at its end. */
+    const type = (text: string) => { field.focus(); page.type(field, text); field.setSelectionRange(text.length, text.length); field.dispatchEvent(new page.window.Event('input', { bubbles: true })) }
+    await driver.act(() => type('Thanks @ke'))
+    assert.equal(page.isOpen(first), true, 'the sign opens its list')
+    assert.deepEqual(asked.at(-1), ['@', 'ke'], 'the owner hears the sign and the query')
+    assert.deepEqual(page.all<HTMLElement>('[role="option"]', ).filter(option => first.contains(option)).map(option => option.hidden), [true, false], 'typing filters')
+    await driver.act(() => page.key(field, 'Enter'))
+    assert.equal(field.value, 'Thanks @kenta ', 'Enter writes the active option into the field')
+    assert.deepEqual(accepted, [{ trigger: '@', query: 'ke', value: '@kenta', start: 7, end: 10 }])
+    assert.equal(page.isOpen(first), false)
+
+    // The owner searches itself: the options are the matches, and arrive after the typing.
+    await driver.act(() => mounted.set({ filter: false, suggestions: [{ ...people, busy: true }, commands] }))
+    const list = page.all<HTMLElement>('.composer [role="listbox"]')[0]
+    await driver.act(() => type('@zo'))
+    assert.equal(list.getAttribute('aria-busy'), 'true')
+    assert.equal(page.key(field, 'Enter'), true, 'in a busy list Enter waits')
+    assert.equal(field.value, '@zo')
+    await driver.act(() => mounted.set({ suggestions: [{ ...people, options: [{ value: '@zoe', label: 'Zoe Carter' }] }, commands] }))
+    const [zoe] = page.all<HTMLElement>('[role="option"]').filter(option => list.contains(option))
+    assert.equal(field.getAttribute('aria-activedescendant'), zoe.id, 'options that arrive get an active option')
+    await driver.act(() => page.key(field, 'Enter'))
+    assert.equal(field.value, '@zoe ')
+    conforms(page)
+    await driver.act(() => mounted.unmount())
+
+    // Without suggestions it is a plain composer: the field says nothing of a list.
+    const plain = await driver.mount('composer', { 'aria-label': 'Message' })
+    assert.equal(page.one('.composer-field').hasAttribute('aria-autocomplete'), false)
+    assert.equal(page.all('.composer [role="listbox"]').length, 0)
+    conforms(page)
+    await driver.act(() => plain.unmount())
+  },
+
+  async emoji(driver, page) {
+    const chosen: unknown[] = []
+    const tones: string[] = []
+    const groups = [
+      { name: 'Smileys', emoji: [{ emoji: '😀', name: 'grinning face', keywords: ['happy', 'smile'] }, { emoji: '😂', name: 'face with tears of joy', keywords: 'laugh' }] },
+      { name: 'Gestures', emoji: [{ emoji: '👍', name: 'thumbs up', keywords: ['yes'] }, { emoji: '🚀', name: 'rocket' }] },
+    ]
+    const skin = [{ value: '', label: '✋ Default' }, { value: '🏽', label: '✋🏽 Medium' }]
+    const tone = driver.framework === 'vue' ? { 'onUpdate:tone': (next: string) => tones.push(next) } : { onToneChange: (next: string) => tones.push(next) }
+    const mounted = await driver.mount('emoji', { groups, label: 'Emoji', searchLabel: 'Search emoji', empty: 'No emoji match.', tones: skin, toneLabel: 'Skin tone', onSelect: (choice: unknown) => chosen.push(choice), ...tone })
+    conforms(page)
+    const grid = page.one<HTMLElement>('.emoji-grid')
+    const search = page.one<HTMLInputElement>('.emoji-search input')
+    const shown = () => page.all<HTMLElement>('.emoji-option').filter(option => !option.hidden).map(option => option.textContent)
+    assert.equal(grid.getAttribute('role'), 'listbox', 'the behavior makes the grid a list')
+    assert.equal(search.getAttribute('aria-controls'), grid.id)
+    assert.deepEqual(page.all('.emoji-group').map(group => page.document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent), ['Smileys', 'Gestures'], 'a group is named by its caption')
+    assert.deepEqual(page.all('.emoji-option').map(option => option.getAttribute('aria-label')), ['grinning face', 'face with tears of joy', 'thumbs up', 'rocket'])
+    assert.equal(page.one('.emoji-option').getAttribute('data-keywords'), 'happy smile')
+
+    await driver.act(() => page.type(search, 'thumb'))
+    assert.deepEqual(shown(), ['👍'], 'typing filters')
+    await driver.act(() => page.key(search, 'Enter'))
+    assert.deepEqual(chosen, [{ emoji: '👍', name: 'thumbs up' }], 'the chosen emoji comes out')
+
+    const select = page.one<HTMLSelectElement>('.emoji-tones')
+    await driver.act(() => { select.value = '🏽'; select.dispatchEvent(new page.window.Event('change', { bubbles: true })) })
+    assert.deepEqual(tones, ['🏽'], 'the owner hears the tone')
+    assert.deepEqual(shown(), ['👍🏽'], 'and the emoji that take one are written in it')
+    await driver.act(() => page.click(page.all<HTMLElement>('.emoji-option')[2]))
+    assert.deepEqual(chosen.at(-1), { emoji: '👍🏽', name: 'thumbs up' })
+
+    // Emoji given later are written in the tone, and found by the search that is typed.
+    await driver.act(() => mounted.set({ groups: [{ name: 'Gestures', emoji: [{ emoji: '👋', name: 'waving hand' }, { emoji: '👍', name: 'thumbs up' }] }] }))
+    assert.deepEqual(page.all('.emoji-option').map(option => option.textContent), ['👋🏽', '👍🏽'])
+    assert.deepEqual(shown(), ['👍🏽'])
+    conforms(page)
+    await driver.act(() => mounted.unmount())
+
+    // With no search field and no tones, the grid holds the keys.
+    const bare = await driver.mount('emoji', { groups, label: 'Reactions', onSelect: (choice: unknown) => chosen.push(choice) })
+    const alone = page.one<HTMLElement>('.emoji-grid')
+    assert.equal(page.all('.emoji-search, .emoji-footer').length, 0)
+    assert.equal(alone.getAttribute('tabindex'), '0')
+    await driver.act(() => { page.key(alone, 'ArrowDown'); page.key(alone, 'ArrowRight'); page.key(alone, 'Enter') })
+    assert.deepEqual(chosen.at(-1), { emoji: '😂', name: 'face with tears of joy' })
+    conforms(page)
+    await driver.act(() => bare.unmount())
   },
 
   async otp(driver, page) {
@@ -859,9 +1297,10 @@ export const scenarios: Record<string, Scenario> = {
     ]
     const mounted = await driver.mount('menu', { items, 'aria-label': 'Project' })
     conforms(page)
-    const away = await driver.mount('menu', { items: [{ label: 'Billing', href: '#billing', disabled: true }], 'aria-label': 'Account' })
+    const away = await driver.mount('menu', { items: [{ label: 'Usage', href: '#usage', current: true }, { label: 'Billing', href: '#billing', disabled: true }], 'aria-label': 'Account' })
     const billing = page.all<HTMLAnchorElement>('.menu-item[aria-disabled="true"]').at(-1)!
     assert.equal(billing.hasAttribute('href'), false, 'a disabled link goes nowhere')
+    assert.deepEqual(page.all('.menu-item[aria-current]').map(item => [item.textContent, item.getAttribute('aria-current')]), [['Usage', 'page']], 'the link to the current page says so, and no other item does')
     await driver.act(() => away.unmount())
     const menu = page.one<HTMLElement>('.menu')
     const trigger = page.one<HTMLButtonElement>('button.btn')
@@ -936,6 +1375,10 @@ export const scenarios: Record<string, Scenario> = {
     await treeChecks(driver, page)
     await treeLater(driver, page)
     await treeInserted(driver, page)
+    await treeMoved(driver, page)
+    await treeSorted(driver, page)
+    await treePosted(driver, page)
+    await treeOpening(driver, page)
   },
 
   async wheel(driver, page) {
@@ -1008,6 +1451,49 @@ export const scenarios: Record<string, Scenario> = {
     assert.deepEqual(shown(), ['Billing settings'])
     assert.deepEqual(heard, ['billing', 'profile', 'billing', 'billing'])
     await driver.act(() => mounted.unmount())
+
+    // Tabs the reader may close. The behavior asks; the owner takes the tab out of its list, and the behavior
+    // hands a selection that left, and the focus that was on it, to the tab after.
+    let open = [
+      { value: 'saved', label: 'Saved', content: 'Saved queries' },
+      { value: 'orders', label: 'orders.sql', content: 'Orders', closable: true },
+      { value: 'revenue', label: 'revenue.sql', content: 'Revenue', closable: true },
+    ]
+    const asked: unknown[] = []
+    let queries: Mounted | undefined
+    const said: unknown[] = []
+    queries = await driver.mount('tabs', {
+      tabs: open,
+      value: 'orders',
+      'aria-label': 'Queries',
+      onValueChange: (next: unknown) => { said.push(next); queries?.set({ value: next }) },
+      onClose: (value: unknown) => { asked.push(value); open = open.filter(tab => tab.value !== value); queries?.set({ tabs: open }) },
+    })
+    conforms(page)
+    const tab = (value: string) => page.one<HTMLButtonElement>(`[role="tab"][data-value="${value}"]`)
+    const buttons = () => page.all<HTMLButtonElement>('.tabs-close')
+    assert.deepEqual(buttons().map(button => (button.previousElementSibling as HTMLElement).getAttribute('data-value')), ['orders', 'revenue'], 'a close button follows each tab that may be closed')
+    for (const button of buttons()) {
+      assert.equal(button.getAttribute('aria-hidden'), 'true', 'a tablist owns only tabs')
+      assert.equal(button.getAttribute('tabindex'), '-1')
+    }
+    assert.equal(page.document.getElementById(tab('orders').getAttribute('aria-describedby')!)?.textContent, 'Press Delete to close this tab', 'the tab says which key closes it')
+    assert.equal(tab('saved').hasAttribute('aria-describedby'), false)
+
+    await driver.act(() => { tab('orders').focus(); page.key(tab('orders'), 'Delete') })
+    assert.deepEqual(asked, ['orders'])
+    assert.deepEqual(page.all('[role="tab"]').map(each => each.getAttribute('data-value')), ['saved', 'revenue'], 'the owner took it out of its list')
+    assert.deepEqual(shown(), ['Revenue'])
+    assert.deepEqual(said, ['revenue'], 'the tab after it took the selection, and the owner heard')
+    assert.equal(page.document.activeElement, tab('revenue'), 'focus was on the tab that left, so it follows')
+
+    await driver.act(() => page.click(buttons()[0]))
+    assert.deepEqual(asked, ['orders', 'revenue'], 'a press on the button asks the same')
+    assert.deepEqual(shown(), ['Saved queries'])
+    assert.deepEqual(said, ['revenue', 'saved'])
+    assert.equal(buttons().length, 0)
+    assert.equal(page.all('[hidden]').filter(each => each.textContent === 'Press Delete to close this tab').length, 0, 'no tab is left to describe')
+    await driver.act(() => queries!.unmount())
   },
 
   async dialog(driver, page) {
@@ -1024,6 +1510,9 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => dialog.close())
     assert.deepEqual(heard, [false], 'a dialog the browser closed says so')
     assert.equal(dialog.open, false)
+    assert.equal(dialog.getAttribute('closedby'), 'any', 'a press on the scrim closes it')
+    await driver.act(() => mounted.set({ role: 'alertdialog' }))
+    assert.equal(dialog.getAttribute('closedby'), 'closerequest', 'and not one that asks what cannot be taken back')
     await driver.act(() => mounted.unmount())
 
     // A sheet the reader swipes: the component attaches the drawer behavior, which lets it go.
@@ -1117,6 +1606,56 @@ export const scenarios: Record<string, Scenario> = {
     assert.deepEqual(opened, [false], 'a panel the browser closed says so')
     await driver.act(() => mounted.unmount())
     assert.equal(page.all('.panel').length, 0)
+  },
+
+  async password(driver, page) {
+    const small = driver.framework === 'react' ? { className: 'input-group-sm' } : { class: 'input-group-sm' }
+    const mounted = await driver.mount('password', { revealLabel: 'Show password', name: 'password', required: true, 'aria-label': 'Password', ...small })
+    conforms(page)
+    const group = page.one<HTMLElement>('.input-group')
+    const field = page.one<HTMLInputElement>('.input-group-field')
+    const button = page.one<HTMLButtonElement>('.input-group-reveal')
+    assert.equal(group.getAttribute('class'), 'input-group input-group-sm', 'the class goes to the group')
+    assert.equal(field.type, 'password')
+    assert.equal(field.name, 'password', 'the attributes go to the field')
+    assert.equal(field.getAttribute('aria-label'), 'Password')
+    assert.equal(field.getAttribute('spellcheck'), 'false')
+    assert.ok(field.id, 'the framework gave the field an id')
+    assert.equal(button.getAttribute('aria-controls'), field.id, 'and the button names it')
+    assert.equal(button.getAttribute('aria-label'), 'Show password')
+    assert.equal(button.getAttribute('aria-pressed'), 'false')
+    assert.equal(page.all('.input-group-reveal .input-group-reveal-off, .input-group-reveal .input-group-reveal-on').length, 2, 'the button holds both faces')
+
+    await driver.act(() => {
+      field.value = 'quiet harbor 1987'
+      field.dispatchEvent(new page.window.Event('input', { bubbles: true }))
+    })
+    await driver.act(() => page.click(button))
+    assert.equal(field.type, 'text', 'a press shows the password')
+    assert.equal(button.getAttribute('aria-pressed'), 'true')
+    assert.equal(field.value, 'quiet harbor 1987', 'and what was typed is still there')
+
+    // A prop given after mounting: the framework writes it and leaves the type and the state the behavior set.
+    await driver.act(() => mounted.set({ disabled: true }))
+    assert.equal(field.disabled, true)
+    assert.equal(button.disabled, true, 'disabled reaches the button too')
+    assert.equal(field.type, 'text', 'a render does not hide what the reader chose to see')
+    assert.equal(button.getAttribute('aria-pressed'), 'true')
+    await driver.act(() => mounted.set({ disabled: false }))
+    await driver.act(() => page.click(button))
+    assert.equal(field.type, 'password', 'the button still answers after a render')
+    assert.equal(button.getAttribute('aria-pressed'), 'false')
+    assert.equal(field.value, 'quiet harbor 1987')
+    conforms(page)
+    await driver.act(() => mounted.unmount())
+    assert.equal(page.all('.input-group').length, 0)
+
+    const named = await driver.mount('password', { revealLabel: 'Show password', id: 'current-password', 'aria-label': 'Password' })
+    assert.equal(page.one('.input-group-field').id, 'current-password', 'an id of the page\'s own is kept, for its label')
+    assert.equal(page.one('.input-group-reveal').getAttribute('aria-controls'), 'current-password')
+    assert.equal(page.one('.input-group').getAttribute('class'), 'input-group')
+    conforms(page)
+    await driver.act(() => named.unmount())
   },
 
   async player(driver, page) {
@@ -1689,6 +2228,52 @@ export const scenarios: Record<string, Scenario> = {
     assert.equal(page.one<HTMLImageElement>('.avatar-image').hidden, true, 'no photo: the fallback alone')
   },
 
+  async qr(driver, page) {
+    const ticket = 'https://atlas.dev/t/8F2K-QX41'
+    const mounted = await driver.mount('qr', { value: ticket, label: 'QR code that opens your ticket on a phone' })
+    conforms(page)
+    const root = page.one<HTMLElement>('.qr')
+    const code = page.one('.qr-code')
+    const drawn = () => [code.getAttribute('viewBox'), page.one('.qr-modules').getAttribute('d')]
+    const laid = (layout: ReturnType<typeof qrLayout>) => [layout.viewBox, layout.d]
+    assert.equal(code.getAttribute('role'), 'img')
+    assert.equal(code.getAttribute('aria-label'), 'QR code that opens your ticket on a phone', 'named for what scanning does, not for the value')
+    assert.deepEqual(drawn(), laid(qrLayout(ticket)), 'the code is in the first render, at level M')
+    assert.equal(page.all('.qr-code > *').length, 1, 'one path')
+    assert.equal(page.all('.qr-mark, .qr-veil').length, 0)
+    assert.equal(root.hasAttribute('data-value'), false, 'the component writes the code; the value is not left for a script')
+
+    // The behavior writes the same drawing: given the value, it finds nothing to change.
+    const path = page.one('.qr-modules')
+    const before = root.innerHTML
+    const detach = qr(root, { value: ticket })
+    assert.equal(page.one('.qr-modules'), path)
+    assert.equal(root.innerHTML, before)
+    detach()
+
+    await driver.act(() => mounted.set({ level: 'Q' }))
+    assert.deepEqual(drawn(), laid(qrLayout(ticket, { level: 'Q' })))
+    const signin = 'https://atlas.dev/signin/9f2c1a7e04'
+    await driver.act(() => mounted.set({ value: signin }))
+    assert.deepEqual(drawn(), laid(qrLayout(signin, { level: 'Q' })), 'another value is another code')
+
+    await driver.act(() => mounted.set({ marked: true }))
+    assert.equal(page.all('.qr-mark').length, 1)
+    assert.deepEqual(drawn(), laid(qrLayout(signin, { level: 'Q', mark: true })), 'with a mark the code leaves its middle clear')
+    await driver.act(() => mounted.set({ level: undefined }))
+    assert.deepEqual(drawn(), laid(qrLayout(signin, { mark: true })), 'and is written at level H unless Q is asked for')
+    assert.equal(qrLayout(signin, { mark: true }).level, 'H')
+    conforms(page)
+
+    await driver.act(() => mounted.set({ marked: false, expired: true }))
+    assert.equal(page.all('.qr-mark').length, 0)
+    assert.deepEqual(drawn(), laid(qrLayout(signin)))
+    assert.equal(page.one('.qr-veil').parentElement, root, 'the veil lies on the plate')
+    assert.equal(page.one('.qr-veil .btn').textContent?.trim(), 'New code')
+    conforms(page)
+    await driver.act(() => mounted.unmount())
+  },
+
   async carousel(driver, page) {
     const { mounted, heard } = await owned(driver, 'carousel', { value: 'atlas' })
     conforms(page)
@@ -1707,6 +2292,46 @@ export const scenarios: Record<string, Scenario> = {
     assert.deepEqual(dots(), [false, false, true], 'a value set by the owner is shown')
     assert.equal(page.one<HTMLButtonElement>('.carousel-next').disabled, true)
     assert.deepEqual(heard, ['borealis'], 'and says nothing')
+    assert.equal(page.all('.carousel-thumbnails, .carousel-status').length, 0, 'neither thumbnails nor a counter unless asked for')
+
+    // A gallery: a strip of thumbnails in place of the dots, beside the slides where there is room, and a counter.
+    await driver.act(() => mounted.set({ thumbnails: true, split: true, status: true }))
+    conforms(page)
+    const thumbnails = () => page.all<HTMLAnchorElement>('.carousel-thumbnails .carousel-thumbnail')
+    const marked = () => thumbnails().map(thumbnail => `${thumbnail.getAttribute('aria-current') ?? '-'}/${thumbnail.getAttribute('tabindex')}`)
+    const counter = () => page.one('.carousel-status').textContent
+    assert.equal(page.one('.carousel-view').classList.contains('carousel-view-split'), true)
+    assert.equal(page.all('.carousel-dots').length, 0, 'the thumbnails stand in place of the dots')
+    assert.equal(page.one('.carousel-thumbnails').tagName, 'NAV')
+    assert.equal(page.one('.carousel-thumbnails').getAttribute('aria-label'), 'Choose a slide')
+    assert.deepEqual(thumbnails().map(thumbnail => thumbnail.getAttribute('href')), page.all('.carousel-slide').map(slide => `#${slide.id}`), 'each thumbnail is a link to its slide')
+    assert.deepEqual(thumbnails().map(thumbnail => thumbnail.getAttribute('aria-label')), ['Show slide 1 of 3: the map', 'Show slide 2 of 3: the edge', 'Show slide 3 of 3: the storage'])
+    assert.deepEqual(thumbnails().map(thumbnail => thumbnail.querySelector('.carousel-thumbnail-image')?.getAttribute('alt')), ['', '', ''], 'the picture adds nothing to the name')
+    assert.deepEqual(thumbnails().map(thumbnail => thumbnail.querySelector('.carousel-thumbnail-image')?.getAttribute('src')?.split('/').pop()), ['interior-desk-window-3x2.webp', 'interior-sunlit-wall-3x2.webp', 'still-ceramic-linen-3x2.webp'])
+    assert.deepEqual(marked(), ['-/-1', '-/-1', 'true/0'], 'the slide the carousel holds is the one marked, and the one in the tab order')
+    assert.equal(page.one('.carousel-status').tagName, 'OUTPUT')
+    assert.equal(counter(), '3 of 3', 'the counter is written for the slide the carousel holds')
+
+    await driver.act(() => { thumbnails()[2]!.focus(); page.key(thumbnails()[2]!, 'ArrowLeft') })
+    assert.deepEqual(heard, ['borealis', 'borealis'], 'an arrow key in the strip shows the picture it reaches')
+    assert.deepEqual(marked(), ['-/-1', 'true/0', '-/-1'])
+    assert.equal(counter(), '2 of 3')
+    await driver.act(() => page.click(thumbnails()[0]!))
+    assert.deepEqual(heard, ['borealis', 'borealis', 'atlas'])
+    assert.deepEqual(marked(), ['true/0', '-/-1', '-/-1'])
+    assert.equal(counter(), '1 of 3')
+
+    // Words given later are for the slide in view, and the behavior says the next count in them.
+    await driver.act(() => mounted.set({ status: (place: number, count: number) => `${place} / ${count}` }))
+    assert.equal(counter(), '1 / 3')
+    await driver.act(() => page.click(page.one('.carousel-next')))
+    assert.equal(counter(), '2 / 3')
+    assert.deepEqual(marked(), ['-/-1', 'true/0', '-/-1'])
+    conforms(page)
+
+    await driver.act(() => mounted.set({ thumbnails: false, status: false }))
+    assert.equal(page.all('.carousel-thumbnails, .carousel-status').length, 0)
+    assert.deepEqual(dots(), [false, true, false], 'the dots come back with the slide in view marked')
     await driver.act(() => mounted.unmount())
     assert.equal(page.all('.carousel-view').length, 0)
   },
@@ -1718,8 +2343,19 @@ export const scenarios: Record<string, Scenario> = {
       ...Array.from({ length: 4 }, (_, index) => ({ id: `talk${index}`, title: `Talk ${index}`, start: `2026-11-18T1${index}:00`, end: `2026-11-18T1${index}:30` })),
     ]
     const clicked: unknown[] = []
-    const { mounted, heard } = await owned(driver, 'schedule', { events, today: '2026-11-13', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'month' }, onEventClick: (event: { id: string }) => clicked.push(event.id) })
+    const asked: unknown[] = []
+    const moves: { id: string, start: string, end: string }[] = []
+    const { mounted, heard } = await owned(driver, 'schedule', {
+      events, today: '2026-11-13', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'month' }, editable: true, work: [9, 17], timeZone: 'Asia/Taipei',
+      onEventClick: (event: { id: string }) => clicked.push(event.id),
+      onCreate: (stretch: unknown) => asked.push(stretch),
+      onEventMove: (change: { id: string, start: string, end: string }) => moves.push({ id: change.id, start: change.start, end: change.end }),
+    })
     conforms(page)
+    assert.equal(page.one('.schedule-weeks').getAttribute('role'), 'grid', 'a month is a grid of days')
+    assert.deepEqual(page.all<HTMLButtonElement>('.schedule-date-number[tabindex="0"]').map(number => number.value), ['2026-11-13'], 'with one number in the tab order')
+    assert.equal(page.one('.schedule-date[aria-selected="true"] .schedule-date-number').textContent, '13')
+    assert.ok(page.one('.schedule-date[aria-selected="true"]').getAttribute('aria-owns')?.split(' ').every(name => page.one(`[id="${name}"]`)), 'and a day owns the events beside it')
     const title = () => page.one('.schedule-view-title').textContent
     assert.equal(title(), 'November 2026', 'the period is drawn from the first render')
     assert.equal(page.all('.schedule-week').length, 6)
@@ -1740,6 +2376,25 @@ export const scenarios: Record<string, Scenario> = {
     assert.equal(page.all('.schedule-day').length, 7, 'a value set by the owner is written')
     assert.equal(page.all('.schedule-allday .schedule-event').length, 1, 'what lasts whole days stands in the band')
     assert.equal(heard.length, 1, 'and says nothing')
+    await driver.act(() => mounted.set({ value: { date: '2026-11-10', view: 'week' } }))
+    assert.deepEqual(page.all('.schedule-allday .schedule-event').map(each => [each.textContent, each.classList.contains('schedule-event-day')]), [['Offsite', false], ['Offsite · day 4 of 4', true]], 'with the selected day\'s own piece of it, for a week that shows one day')
+    await driver.act(() => mounted.set({ value: { date: '2026-11-13', view: 'week' } }))
+    conforms(page)
+
+    assert.equal(page.one('.schedule-zone').textContent, 'GMT+8', 'the zone is named over the hours')
+    assert.equal(page.one('.schedule').style.getPropertyValue('--schedule-work-from'), '9')
+    assert.equal(page.one('.schedule-date-number[aria-pressed="true"]').textContent, '13', 'the selected day is pressed in a week')
+    const slot = page.one('.schedule-day[data-value="2026-11-13"] .schedule-slot')
+    assert.equal(slot.getAttribute('tabindex'), '0', 'the selected day\'s slot is the one in the tab order')
+    await driver.act(() => { slot.focus(); page.key(slot, 'ArrowDown'); page.key(slot, 'Enter') })
+    assert.deepEqual(asked, [{ start: '2026-11-13T09:30', end: '2026-11-13T10:30', allDay: false }], 'Enter on a slot asks for a new event there')
+
+    const standup = () => page.one<HTMLButtonElement>('.schedule-events .schedule-event[value="standup"]')
+    await driver.act(() => { standup().focus(); page.key(standup(), 'ArrowDown', { altKey: true }) })
+    assert.deepEqual(moves, [{ id: 'standup', start: '2026-11-13T09:30', end: '2026-11-13T09:45' }], 'a move is the owner\'s to take')
+    assert.equal(standup().style.getPropertyValue('--start'), '9', 'until it does, the event stays')
+    await driver.act(() => mounted.set({ events: events.map(event => event.id === 'standup' ? { ...event, start: '2026-11-13T09:30', end: '2026-11-13T09:45' } : event) }))
+    assert.equal(standup().style.getPropertyValue('--start'), '9.5', 'and the events it gives back are drawn')
     conforms(page)
     await driver.act(() => mounted.unmount())
     assert.equal(page.all('.schedule-view').length, 0)
@@ -1821,7 +2476,104 @@ export const scenarios: Record<string, Scenario> = {
     assert.equal(canvas().getAttribute('preserveAspectRatio'), 'none', 'and it still stretches to the plot')
     assert.equal(page.all('.chart-canvas path.chart-stage').length, 3, 'a stage for each series, in the canvas')
     assert.ok(toned(page.all('.chart-canvas path.chart-stage')), 'a stage carries its share of the color')
+    assert.deepEqual(points().map(point => point.getAttribute('data-series')), ['0', '1', '2'], 'a point that is one series says which')
     await driver.act(() => funnel.unmount())
+
+    // A slice is counted as its series is given, and a figure in the middle that is a function follows the legend.
+    const donut = await driver.mount('chart', { type: 'donut', label: 'Storage by kind, in gigabytes', series: [{ name: 'Photos', value: 4 }, { name: 'Trash', value: 0 }, { name: 'Video', value: 2 }], center: { value: (total: number) => `${total} GB`, label: 'Used' } })
+    conforms(page)
+    const slices = () => points().map(point => [point.getAttribute('aria-label')?.split(':')[0], point.getAttribute('data-series'), point.style.getPropertyValue('--chart-index')])
+    assert.deepEqual(slices(), [['Photos', '0', '0'], ['Video', '2', '2']])
+    assert.equal(page.one('.chart-center-value').textContent, '6 GB')
+    await driver.act(() => { boxes()[0].checked = false; boxes()[0].dispatchEvent(new page.window.Event('change', { bubbles: true })) })
+    assert.deepEqual(slices(), [['Video', '2', '2']], 'hiding a series before it does not move a slice\'s index')
+    assert.equal(page.one('.chart-center-value').textContent, '2 GB')
+    await driver.act(() => donut.unmount())
+
+    // A ring over its whole carries a dot where its second time round has reached.
+    const rings = await driver.mount('chart', { type: 'rings', label: 'Activity today', series: [{ name: 'Move', value: 130 }, { name: 'Stand', value: 9, max: 12 }] })
+    conforms(page)
+    assert.deepEqual(inPoints('circle.chart-dot'), [1, 0])
+    assert.equal(points()[0].getAttribute('aria-label'), 'Move: 130 / 100 (130%)')
+    await driver.act(() => rings.unmount())
+
+    // A sunburst's outer slice says its part and which of the part's children it is.
+    const sunburst = await driver.mount('chart', { type: 'sunburst', label: 'Sessions by device', series: [{ name: 'Mobile', children: [{ name: 'iOS', value: 30 }, { name: 'Android', value: 20 }] }, { name: 'Desktop', value: 50 }] })
+    conforms(page)
+    assert.deepEqual(points().map(point => [point.getAttribute('data-series'), point.getAttribute('data-child')]), [['0', null], ['0', '0'], ['0', '1'], ['1', null]])
+    await driver.act(() => sunburst.unmount())
+
+    // A reference is a dashed line over the marks with its label beside it, and the plot's name says it.
+    const target = await driver.mount('chart', { type: 'bar', label: 'Deployments per day', labels: ['Mon', 'Tue', 'Wed'], series: [{ name: 'Deployments', values: [42, 58, 36] }], references: [{ value: 50, label: 'Target 50', tone: 'success' }, { from: 10, to: 20, label: 'Quiet' }, { at: 'Wed', label: 'Freeze' }] })
+    conforms(page)
+    assert.deepEqual(page.all('line.chart-rule').map(rule => [rule.getAttribute('class'), rule.getAttribute('x1'), rule.getAttribute('y1'), rule.getAttribute('x2'), rule.getAttribute('y2')]), [['chart-rule chart-rule-success', '0', '16.667%', '100%', '16.667%'], ['chart-rule chart-rule-key chart-rule-success', '0', '0', '1.25em', '0'], ['chart-rule chart-rule-key chart-rule-wash', '0', '0', '1.25em', '0'], ['chart-rule', '83.333%', '0', '83.333%', '100%']])
+    // A label in the plot is followed by its key, written over the plot where the plot is too narrow for the label.
+    assert.deepEqual(page.all('text.chart-note').map(note => note.textContent), ['Target 50', 'Target 50', 'Quiet', 'Quiet', 'Freeze'])
+    assert.deepEqual(page.all<SVGLineElement>('line.chart-rule-key').map(rule => [rule.style.getPropertyValue('--chart-room'), rule.style.getPropertyValue('--chart-until')]), [['6.78', '25.39'], ['12.16', '21.52']], 'the sample of a key carries where it stands and until which width of plot')
+    assert.ok(page.all('line.chart-rule').every(rule => rule.parentElement?.getAttribute('aria-hidden') === 'true' && rule.parentElement === page.one('text.chart-note').parentElement), 'a rule and its label are drawn together, hidden from a reader of the points')
+    assert.ok(page.one('line.chart-rule').compareDocumentPosition(points()[0]) & 2, 'after the points, so a line is read across a bar')
+    assert.equal(page.all('.chart-canvas path.chart-band').length, 1, 'a range of the scale is a band in the canvas')
+    assert.equal(page.one('.chart-plot').getAttribute('aria-label'), 'Deployments per day; Target 50; Quiet; Freeze')
+    assert.deepEqual(points().map(point => point.getAttribute('aria-label')), ['Mon: 42, below Target 50, above Quiet', 'Tue: 58, above Target 50, above Quiet', 'Wed (Freeze): 36, below Target 50, above Quiet'])
+    assert.deepEqual(page.all<SVGTextElement>('text.chart-note').map(note => [note.getAttribute('class'), note.style.getPropertyValue('--chart-need'), note.style.getPropertyValue('--chart-until'), note.style.getPropertyValue('--chart-room')]), [
+      ['chart-note chart-note-start chart-note-under', '25.39', '', ''],
+      ['chart-note chart-note-key chart-note-high', '', '25.39', '5.13'],
+      ['chart-note chart-note-start chart-note-under', '21.52', '', ''],
+      ['chart-note chart-note-key chart-note-high', '', '21.52', '10.51'],
+      ['chart-note chart-note-over', '', '', ''],
+    ], 'a label carries the width of plot it is clear from, its key the width it is written until, and the label of a line down the plot stands over the plot, on its line: the keys, which would stand at the line\'s top end, are the ones a line higher')
+    await driver.act(() => target.unmount())
+
+    // Where that label is a line higher over a value in a narrow plot, the keys rise only from the width at which it comes down: the two change places there.
+    const rising = await driver.mount('chart', { type: 'bar', values: true, label: 'Deployments per day', labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], series: [{ name: 'Deployments', values: [42, 58, 36, 71, 64, 22, 49] }], references: [{ value: 50, label: 'Target 50' }, { at: 'Thu', label: 'Release' }, { at: 'Sat', label: 'Freeze' }] })
+    conforms(page)
+    assert.deepEqual([page.one<SVGTextElement>('text.chart-note-key').style.getPropertyValue('--chart-need'), page.one<SVGLineElement>('line.chart-rule-key').style.getPropertyValue('--chart-need'), page.all<SVGTextElement>('text.chart-note-over').at(-1)?.style.getPropertyValue('--chart-until')], ['17.4', '17.4', '17.4'])
+    await driver.act(() => rising.unmount())
+
+    // Around a midpoint a heatmap's cells and the steps of its scale take two colors, and a cell with no reading is an outline that says so.
+    const change = await driver.mount('chart', { type: 'heatmap', label: 'Change in sign-ups', labels: ['W1', 'W2'], series: [{ name: 'Tokyo', values: [-4, 8] }, { name: 'Osaka', values: [null, 2] }], midpoint: 0, values: true })
+    conforms(page)
+    assert.deepEqual(page.all<SVGTextElement>('text.chart-value-cell').map(value => [value.textContent, value.getAttribute('class'), value.style.getPropertyValue('--chart-tone'), value.style.getPropertyValue('--chart-need')]), [['-4', 'chart-value chart-value-cell chart-value-hue category-orange', '54%', '3.6'], ['8', 'chart-value chart-value-cell chart-value-hue category-blue', '100%', '3.6'], ['2', 'chart-value chart-value-cell chart-value-hue category-blue', '31%', '3.6']], 'a cell\'s value carries the cell\'s tone and the width of plot all of them are written from')
+    assert.deepEqual(page.all('rect.chart-cell').map(cell => cell.getAttribute('class')), ['chart-cell category-orange', 'chart-cell category-blue', 'chart-cell chart-cell-empty', 'chart-cell category-blue'])
+    assert.deepEqual(page.all('.chart-scale-step').map(step => [step.getAttribute('class'), (step as HTMLElement).style.getPropertyValue('--chart-tone')]), [['chart-scale-step category-orange', '100%'], ['chart-scale-step category-orange', '54%'], ['chart-scale-step', '8%'], ['chart-scale-step', '54%'], ['chart-scale-step', '100%']])
+    assert.equal(page.one('.chart-legend').getAttribute('aria-label'), 'Scale: -8 – 8')
+    assert.equal(points()[2].getAttribute('aria-label'), 'Osaka, W1: No data')
+    await driver.act(() => change.unmount())
+
+    // A quiet series is context: a muted ink in place of a category, behind the others and last in the legend, and the series beside it is still ink.
+    const compared = await driver.mount('chart', { type: 'line', label: 'Requests per day', labels: ['Mon', 'Tue', 'Wed'], series: [{ name: 'Previous week', quiet: true, values: [30, 44, 39] }, { name: 'This week', values: [42, 58, 36], partial: 2 }] })
+    conforms(page)
+    assert.deepEqual(page.all('.chart-canvas path.chart-line').map(line => line.getAttribute('class')), ['chart-line chart-series-quiet', 'chart-line', 'chart-line chart-line-partial'])
+    assert.deepEqual(page.all('.chart-key').map(key => [key.textContent?.trim(), key.querySelector('.chart-key-mark')?.getAttribute('class')]), [['This week', 'chart-key-mark chart-key-line'], ['Previous week', 'chart-key-mark chart-key-line chart-series-quiet']])
+    assert.equal(points()[2].getAttribute('aria-label'), 'Wed: This week (so far) 36, Previous week 39', 'a period that is still running for one series alone is said after that series\' name, and the quiet series is read last')
+    await driver.act(() => compared.unmount())
+
+    // A value a reference's line would cross carries how far the line is and the room it needs before it.
+    const budget = await driver.mount('chart', { type: 'bar', horizontal: true, values: true, label: 'Spend by team', labels: ['Design', 'Build'], series: [{ name: 'Spend', values: [4300, 5200] }], references: [{ value: 5000, label: 'Budget 5,000' }, { at: 'Design', label: 'Frozen' }] })
+    conforms(page)
+    assert.deepEqual(page.all<SVGTextElement>('text.chart-value').map(value => [value.textContent, value.style.getPropertyValue('--chart-rule'), value.style.getPropertyValue('--chart-room')]), [['4,300', '0.1167', '3.9'], ['5,200', '', '']])
+    // The key of the line along a row would stand at the top end of the budget's line: it is a line higher, and the budget's label stays on its line.
+    assert.equal(page.one('text.chart-note').getAttribute('class'), 'chart-note chart-note-over')
+    assert.ok(page.all('text.chart-note-key').every(key => key.classList.contains('chart-note-high')))
+    // A line at a bar's own place is drawn in two parts: the one past the value in the plot's own box, moved by the value's room.
+    const frame = page.one<SVGSVGElement>('svg.chart-rule-frame')
+    assert.deepEqual([frame.getAttribute('width'), frame.getAttribute('height'), frame.parentElement?.getAttribute('aria-hidden')], ['100%', '100%', 'true'])
+    assert.deepEqual([...frame.querySelectorAll<SVGLineElement>('line')].map(rule => [rule.getAttribute('class'), rule.getAttribute('x1'), rule.getAttribute('x2'), rule.style.getPropertyValue('--chart-room'), rule.style.getPropertyValue('--chart-rule')]), [['chart-rule chart-rule-after', '71.667%', '100%', '4.2', '0.1167']])
+    assert.ok(frame.compareDocumentPosition(page.one('text.chart-value')) & 4, 'before what is written, as every line is')
+    await driver.act(() => budget.unmount())
+
+    // With times the points stand where their moments fall, and a log scale is marked in powers of ten.
+    const timed = await driver.mount('chart', { type: 'line', label: 'Response time, in milliseconds', scale: 'log', timeZone: 'UTC', times: ['2026-12-01T00:00:00Z', '2026-12-01T06:00:00Z', '2026-12-02T00:00:00Z'], series: [{ name: 'p99', values: [480, 12000, 950] }] })
+    conforms(page)
+    assert.deepEqual(points().map(point => [point.getAttribute('data-label'), point.style.getPropertyValue('--chart-x')]), [['Dec 1, 12:00 AM', '0'], ['Dec 1, 6:00 AM', '0.25'], ['Dec 2, 12:00 AM', '1']])
+    assert.deepEqual(page.all('text.chart-tick-y').map(tick => tick.textContent), ['100', '1,000', '10K', '100K'])
+    assert.deepEqual(page.all('text.chart-tick-x').map(tick => tick.textContent), ['Dec 1', '2 AM', '4 AM', '6 AM', '8 AM', '10 AM', '12 PM', '2 PM', '4 PM', '6 PM', '8 PM', '10 PM', 'Dec 2'])
+    await driver.act(() => timed.unmount())
+
+    const moments = await driver.mount('chart', { type: 'scatter', label: 'Latency by size', xScale: 'log', series: [{ name: 'API', points: [{ x: 1, y: 38 }, { x: 1000, y: 171 }] }] })
+    conforms(page)
+    assert.deepEqual(page.all('text.chart-tick-x').map(tick => tick.textContent), ['1', '10', '100', '1,000'])
+    await driver.act(() => moments.unmount())
 
     const heatmap = await driver.mount('chart', { type: 'heatmap', label: 'Deploys by day and week', labels: ['Mon', 'Tue', 'Wed'], series: [{ name: 'Week 1', values: [2, 8, 5] }, { name: 'Week 2', values: [6, 1, 9] }] })
     conforms(page)
@@ -1829,7 +2581,67 @@ export const scenarios: Record<string, Scenario> = {
     assert.ok(toned(page.all('rect.chart-cell')), 'a cell carries its share of the color')
     assert.equal(canvas().getAttribute('aria-hidden'), 'true', 'a canvas without the points is hidden')
     assert.equal(canvas().hasAttribute('role'), false)
+    // Its legend is the scale of the cells' tone: one picture, named with both ends.
+    assert.equal(page.one('.chart-legend').getAttribute('role'), 'img')
+    assert.equal(page.one('.chart-legend').getAttribute('aria-label'), 'Scale: 1–9')
+    assert.equal(page.one('.chart-legend > .chart-key').textContent?.replace(/\s+/g, ''), '19')
+    assert.deepEqual(page.all<HTMLElement>('.chart-key > .chart-scale > .chart-scale-step').map(step => step.style.getPropertyValue('--chart-tone')), ['8%', '31%', '54%', '77%', '100%'])
+    await driver.act(() => heatmap.set({ legend: false }))
+    assert.equal(page.all('.chart-legend').length, 0, 'legend: false leaves the scale out')
     await driver.act(() => heatmap.unmount())
+
+    // A bullet runs across unless horizontal is false, its bands toned under the bar and the target's rule.
+    const bullet = await driver.mount('chart', { type: 'bullet', label: 'Revenue against plan', grades: ['Poor', 'Fair', 'Good'], values: true, series: [{ name: 'North', value: 270, target: 250, bands: [150, 225, 300] }, { name: 'South', value: 180, target: 260, bands: [150, 225, 300] }] })
+    conforms(page)
+    assert.deepEqual(page.all('text.chart-tick-y').map(tick => tick.textContent), ['North', 'South'], 'the names stand beside the plot')
+    assert.deepEqual(page.all<SVGRectElement>('rect.chart-zone').map(zone => zone.style.getPropertyValue('--chart-tone')), ['30%', '20%', '10%', '30%', '20%', '10%'])
+    assert.deepEqual(page.all('.chart-point').map(point => [...point.querySelectorAll('[data-name]')].map(mark => `${mark.getAttribute('class')}: ${mark.getAttribute('data-name')} ${mark.getAttribute('data-value')}`)), [['chart-bar chart-bar-across: Value 270 (Good)', 'chart-target: Target 250'], ['chart-bar chart-bar-across: Value 180 (Fair)', 'chart-target: Target 260']])
+    assert.deepEqual(page.all('text.chart-value').map(value => value.getAttribute('class')), ['chart-value chart-value-across', 'chart-value chart-value-across'])
+    await driver.act(() => bullet.set({ horizontal: false }))
+    assert.deepEqual(page.all('text.chart-tick-x').map(tick => tick.textContent), ['North', 'South'], 'stood up, the names are under the plot')
+    await driver.act(() => bullet.unmount())
+
+    // A highlight steps the other series back in the plot and the legend; a funnel's share and a dumbbell's change are options too.
+    const lit = await driver.mount('chart', { type: 'line', label: 'Requests per day', labels: ['Mon', 'Tue'], highlight: 'Preview', series: [{ name: 'Production', values: [42, 58] }, { name: 'Preview', values: [30, 31] }] })
+    conforms(page)
+    assert.deepEqual(page.all('.chart-canvas path.chart-line').map(line => line.getAttribute('class')), ['chart-line chart-series-dim category-blue', 'chart-line category-orange'])
+    assert.deepEqual(page.all('.chart-key-mark').map(mark => mark.classList.contains('chart-series-dim')), [true, false])
+    await driver.act(() => lit.unmount())
+    const steps = await driver.mount('chart', { type: 'funnel', label: 'Sign-up', share: 'previous', series: [{ name: 'Visited', value: 1200 }, { name: 'Signed up', value: 480 }] })
+    assert.deepEqual(page.all('text.chart-value').map(value => value.textContent), ['1,200', '480 (40%)'])
+    await driver.act(() => steps.unmount())
+    const gap = await driver.mount('chart', { type: 'dumbbell', label: 'Build minutes', labels: ['Build'], change: true, series: [{ name: '2024', values: [40] }, { name: '2025', values: [52] }] })
+    assert.deepEqual(page.all('text.chart-value').map(value => value.textContent), ['+12'])
+    assert.equal(page.one('.chart-point').getAttribute('aria-label'), 'Build: 2024 40, 2025 52, Change +12')
+    await driver.act(() => gap.unmount())
+
+    // A name under the plot carries its place and the width of plot it needs, for the stylesheet to show it by.
+    const named = await driver.mount('chart', { type: 'bar', label: 'Spend by department', labels: ['Research and development', 'Sales and marketing', 'Customer success', 'General and administrative', 'Infrastructure', 'People operations'], series: [{ name: 'Spend', values: [42, 31, 18, 12, 27, 9] }] })
+    conforms(page)
+    const names = page.all<SVGElement>('.chart-tick-x')
+    assert.ok(names.length > 6 && names.every(name => /^\d/.test(name.style.getPropertyValue('--chart-need')) && /^0?\.\d+$/.test(name.style.getPropertyValue('--chart-x').trim())), 'every form of a name says where it stands and the plot it needs')
+    assert.deepEqual(names.filter(name => !name.style.getPropertyValue('--chart-until')).map(name => name.textContent), ['Research and development', 'Sales and marketing', 'Customer success', 'General and administrative', 'Infrastructure', 'People operations'], 'the whole names stay from there on')
+    assert.ok(names.some(name => name.textContent === 'Research…' && name.style.getPropertyValue('--chart-until')), 'a cut one stands only until the longer has room')
+    await driver.act(() => named.unmount())
+
+    // With nothing to draw the plot is a picture that says so, in the room it keeps; busy is the page's to say.
+    const waiting = await driver.mount('chart', { 'type': 'line', 'label': 'Requests per day, in thousands', 'labels': ['Mon', 'Tue', 'Wed'], 'series': [], 'empty': 'No requests in this period', 'select': true, 'aria-busy': 'true' })
+    conforms(page)
+    assert.equal(page.one('.chart').getAttribute('aria-busy'), 'true')
+    assert.equal(page.one('.chart-plot').getAttribute('role'), 'img', 'a list of nothing is no list, and no listbox')
+    assert.equal(page.one('.chart-plot').getAttribute('aria-label'), 'Requests per day, in thousands')
+    assert.equal(page.one('.chart-body > .chart-empty').textContent, 'No requests in this period')
+    assert.ok(page.one('.chart-empty').nextElementSibling?.matches('.chart-tip'), 'before the readout')
+    assert.deepEqual([points().length, page.all('.chart-legend').length, page.all('.chart-grid').length, page.all('.chart-tick').map(tick => tick.textContent).join(' ')], [0, 0, 1, 'Mon Tue Wed'], 'the baseline and the names stay; the scale of nothing does not')
+    await driver.act(() => waiting.set({ 'series': [{ name: 'Production', values: [42, 58, 36] }], 'aria-busy': undefined }))
+    conforms(page)
+    assert.equal(page.one('.chart').hasAttribute('aria-busy'), false)
+    assert.equal(page.one('.chart-plot').getAttribute('role'), 'listbox', 'the numbers that arrive are points to choose')
+    assert.deepEqual([points().length, page.all('.chart-empty').length], [3, 0])
+    await driver.act(() => waiting.set({ series: [{ name: 'Production', values: [] }] }))
+    assert.equal(page.one('.chart-plot').getAttribute('role'), 'img')
+    assert.equal(page.one('.chart-empty').textContent, 'No requests in this period')
+    await driver.act(() => waiting.unmount())
 
     const lollipop = await driver.mount('chart', { type: 'bar', mark: 'lollipop', label: 'Requests per day, in thousands', labels: ['Mon', 'Tue', 'Wed'], series: [{ name: 'Production', values: [42, 58, 36] }] })
     conforms(page)
@@ -1882,6 +2694,262 @@ export const scenarios: Record<string, Scenario> = {
     conforms(page)
     await driver.act(() => mounted.unmount())
     assert.equal(page.all('.gradient').length, 0)
+  },
+
+  async transfer(driver, page) {
+    const options = [
+      { value: 'deploy', label: 'Deploy to production' },
+      { value: 'domains', label: 'Add domains' },
+      { value: 'billing', label: 'Read invoices', disabled: true },
+      { value: 'logs', label: 'Read logs' },
+      { value: 'preview', label: 'Create previews' },
+    ]
+    const names = { availableLabel: 'Available', chosenLabel: 'Granted', addLabel: 'Grant the selected permissions', removeLabel: 'Revoke the selected permissions', emptyAvailable: 'Every permission is granted.', emptyChosen: 'Nothing granted yet.', 'aria-label': 'Permissions' }
+    const { mounted, heard } = await owned(driver, 'transfer', { options, value: ['preview'], name: 'permissions', ...names })
+    conforms(page)
+    const lists = () => page.all<HTMLElement>('.transfer-list')
+    const held = (list: HTMLElement) => [...list.querySelectorAll('[role="option"]')].map(option => option.getAttribute('data-value'))
+    const row = (value: string) => page.one<HTMLElement>(`.transfer-list [data-value="${value}"]`)
+    const move = (value: string) => page.one<HTMLButtonElement>(`.transfer-move[value="${value}"]`)
+    const posted = () => page.all<HTMLInputElement>('.transfer input[type="hidden"]').map(input => `${input.name}=${input.value}`)
+    const counts = () => page.all('.transfer-count').map(count => count.textContent)
+    const [source, target] = lists()
+    assert.deepEqual([held(source), held(target)], [['deploy', 'domains', 'billing', 'logs'], ['preview']], 'the value is drawn from the first render')
+    assert.deepEqual(lists().map(list => page.document.getElementById(list.getAttribute('aria-labelledby')!)?.textContent), ['Available', 'Granted'], 'each list is named by its header')
+    assert.deepEqual(posted(), ['permissions=preview'])
+    assert.deepEqual(counts(), ['4 items', '1 item'], 'the behavior writes the counts')
+    assert.deepEqual(page.all<HTMLButtonElement>('.transfer-move').map(button => button.value), ['add', 'remove'], 'only the buttons that were named')
+    assert.equal(move('add').disabled, true, 'with nothing checked there is nothing to move')
+
+    await driver.act(() => { page.click(row('deploy')); page.click(row('logs')) })
+    assert.deepEqual(counts(), ['2 of 4 selected', '1 item'])
+    assert.equal(move('add').disabled, false)
+    await driver.act(() => page.click(move('add')))
+    assert.deepEqual(heard, [['preview', 'deploy', 'logs']], 'the chosen values come out, in order')
+    assert.deepEqual([held(source), held(target)], [['domains', 'billing'], ['preview', 'deploy', 'logs']], 'the framework wrote both lists')
+    assert.equal(page.all('.transfer-list [aria-checked="true"]').length, 0, 'an option that crossed is no longer checked')
+    assert.deepEqual(posted(), ['permissions=preview', 'permissions=deploy', 'permissions=logs'], 'a hidden input for each chosen value')
+    assert.equal(page.document.activeElement, source, 'focus goes to the list the options left, once they are written')
+    assert.equal(source.querySelector('[aria-selected="true"]')?.getAttribute('data-value'), 'domains')
+    await driver.act(() => new Promise(resolve => setTimeout(resolve, 420)))
+    assert.equal(page.one('.transfer-status').textContent, '2 items moved to Granted.', 'the status names the list by its header')
+
+    await driver.act(() => { target.focus(); page.key(target, 'End'); page.key(target, 'ArrowUp'); page.key(target, 'Enter') })
+    assert.deepEqual(heard.at(-1), ['preview', 'logs'], 'Enter moves the active option back')
+    assert.deepEqual(held(source), ['deploy', 'domains', 'billing'], 'to the place it has among the options')
+    assert.equal(page.document.activeElement, target)
+
+    await driver.act(() => mounted.set({ value: ['logs', 'domains'] }))
+    assert.deepEqual([held(source), held(target)], [['deploy', 'billing', 'preview'], ['logs', 'domains']], 'a value set by the owner is written, in its order')
+    assert.deepEqual(posted(), ['permissions=logs', 'permissions=domains'])
+    assert.equal(heard.length, 2, 'and says nothing')
+
+    // A value no option stands for is kept: it is drawn in neither list, and a move leaves it in its place.
+    await driver.act(() => mounted.set({ value: ['logs', 'archived', 'domains'] }))
+    assert.deepEqual([held(source), held(target)], [['deploy', 'billing', 'preview'], ['logs', 'domains']], 'the lists show the values an option stands for')
+    assert.deepEqual(posted(), ['permissions=logs', 'permissions=archived', 'permissions=domains'], 'and the whole value is submitted')
+    await driver.act(() => page.click(row('deploy')))
+    await driver.act(() => page.click(move('add')))
+    assert.deepEqual(heard.at(-1), ['logs', 'archived', 'domains', 'deploy'], 'the value that came out still holds it')
+    assert.equal(page.document.activeElement, source, 'and focus lands once the lists are written')
+    assert.equal(source.querySelector('[aria-selected="true"]')?.getAttribute('data-value'), 'preview')
+    await driver.act(() => mounted.set({ value: ['logs', 'domains'] }))
+    assert.deepEqual([held(source), held(target)], [['deploy', 'billing', 'preview'], ['logs', 'domains']])
+
+    // Buttons, a filter and a limit given later: the behavior finds them, and still answers.
+    await driver.act(() => mounted.set({ addAllLabel: 'Grant every permission', removeAllLabel: 'Revoke every permission', upLabel: 'Move up', downLabel: 'Move down', filterLabel: 'Filter the permissions', unmatched: 'No permission matches.' }))
+    conforms(page)
+    assert.deepEqual(page.all<HTMLButtonElement>('.transfer-actions .transfer-move').map(button => button.value), ['add-all', 'add', 'remove', 'remove-all'])
+    assert.deepEqual(page.all<HTMLButtonElement>('.transfer-header .transfer-move').map(button => button.value), ['up', 'down'], 'the chosen list has its order')
+    assert.equal(move('up').disabled, true, 'a button written later is told at once what it can do: nothing is above the first option')
+    await driver.act(() => page.click(row('domains')))
+    await driver.act(() => page.click(move('up')))
+    assert.deepEqual(heard.at(-1), ['domains', 'logs'], 'up moves the checked option one place')
+    assert.deepEqual(held(target), ['domains', 'logs'])
+    assert.equal(row('domains').getAttribute('aria-checked'), 'true', 'an option that only changes place stays checked')
+    assert.equal(page.document.activeElement, move('down'), 'the button that can do no more hands focus to the other')
+
+    const filter = page.one<HTMLInputElement>('.transfer .input-group-field')
+    assert.equal(filter.getAttribute('aria-label'), 'Filter the permissions')
+    await driver.act(() => page.type(filter, 'dep'))
+    assert.deepEqual(held(source).filter(value => !row(value!).hidden), ['deploy'], 'the filter hides what does not match')
+    await driver.act(() => page.click(move('add-all')))
+    assert.deepEqual(heard.at(-1), ['domains', 'logs', 'deploy'], 'add-all moves what the list shows')
+    assert.deepEqual(held(source).filter(value => !row(value!).hidden), [], 'and what is left stays filtered')
+    await driver.act(() => page.type(filter, ''))
+    await driver.act(() => mounted.set({ max: 3 }))
+    assert.deepEqual(held(target), ['domains', 'logs', 'deploy'], 'attached again for the limit, it holds the value it had')
+    await driver.act(() => page.click(row('preview')))
+    assert.equal(move('add').disabled, true, 'the limit leaves no room')
+    conforms(page)
+    await driver.act(() => mounted.unmount())
+    assert.equal(page.all('.transfer').length, 0)
+
+    // Without a value from its owner the transfer keeps its own.
+    const own = await driver.mount('transfer', { options, ...names })
+    assert.deepEqual(posted(), [], 'without a name nothing is posted')
+    await driver.act(() => page.click(row('logs')))
+    await driver.act(() => page.click(move('add')))
+    assert.deepEqual(lists().map(held), [['deploy', 'domains', 'billing', 'preview'], ['logs']])
+    assert.equal(page.document.activeElement, lists()[0])
+    await driver.act(() => own.unmount())
+  },
+
+  async cascader(driver, page) {
+    const places = [
+      { value: 'asia', label: 'Asia', children: [
+        { value: 'jp', label: 'Japan', children: [{ value: 'hnd', label: 'Tokyo' }, { value: 'kix', label: 'Osaka' }] },
+        { value: 'tw', label: 'Taiwan', children: [{ value: 'tpe', label: 'Taipei' }] },
+      ] },
+      { value: 'europe', label: 'Europe', children: [{ value: 'fra', label: 'Frankfurt' }] },
+      { value: 'oceania', label: 'Oceania', disabled: true, children: [{ value: 'syd', label: 'Sydney' }] },
+      { value: 'aq', label: 'Antarctica' },
+    ]
+    const africa = { value: 'africa', label: 'Africa', children: [{ value: 'cai', label: 'Cairo' }] }
+    const { mounted, heard } = await owned(driver, 'cascader', { options: places, value: 'kix', name: 'region', placeholder: 'Choose a region', clearLabel: 'Clear region', 'aria-label': 'Region' })
+    conforms(page)
+    const field = page.one<HTMLButtonElement>('.cascader-field')
+    const panel = page.one<HTMLElement>('.cascader-panel')
+    const input = page.one<HTMLInputElement>('.cascader input[type="hidden"]')
+    const text = () => page.all('.cascader-lead, .cascader-leaf').map(part => part.textContent).join('')
+    const column = (name: string) => page.one<HTMLElement>(`.cascader-column[aria-label="${name}"]`)
+    const shown = () => page.all<HTMLElement>('.cascader-column').filter(each => !each.hidden).map(each => each.getAttribute('aria-label'))
+    const checked = () => page.all('.cascader-column [aria-checked="true"]').map(option => option.getAttribute('data-value'))
+    const row = (value: string, at = 0) => page.all<HTMLElement>(`.cascader-column [data-value="${value}"]`)[at]
+    assert.equal(text(), 'Asia / Japan / Osaka', 'the path of the value is written in the first render')
+    assert.deepEqual(checked(), ['asia', 'jp', 'kix'], 'and the way to it is checked')
+    assert.deepEqual(shown(), ['Region', 'Asia', 'Japan'], 'and open')
+    assert.deepEqual([input.name, input.value], ['region', 'kix'])
+    assert.equal(page.one('.cascader-placeholder').textContent, 'Choose a region')
+    assert.equal(field.getAttribute('popovertarget'), panel.id, 'the field names the panel')
+    assert.deepEqual(field.getAttribute('aria-labelledby')!.split(' ').map(id => page.document.getElementById(id)), [field, page.one('.cascader-value')], 'the field is read as its name and the path')
+    assert.equal(panel.getAttribute('aria-label'), 'Region')
+    assert.deepEqual(page.all('.cascader-column').map(each => each.getAttribute('aria-label')), ['Region', 'Asia', 'Japan', 'Taiwan', 'Europe', 'Oceania'], 'each option\'s column comes after the column the option is in')
+    assert.deepEqual(['asia', 'jp', 'tw', 'europe'].map(value => row(value).getAttribute('aria-controls')), ['Asia', 'Japan', 'Taiwan', 'Europe'].map(name => column(name).id), 'an option with children names their column')
+    assert.equal(row('aq').hasAttribute('aria-controls'), false)
+
+    await driver.act(() => panel.showPopover())
+    assert.equal(page.document.activeElement, column('Japan'), 'open, the keys are in the column of the last level')
+    await driver.act(() => page.click(row('oceania')))
+    assert.deepEqual(shown(), ['Region', 'Asia', 'Japan'], 'a disabled option opens nothing')
+    await driver.act(() => page.click(row('europe')))
+    assert.deepEqual(shown(), ['Region', 'Europe'], 'an option with children opens their column')
+    assert.equal(page.document.activeElement, column('Europe'))
+    assert.deepEqual(heard, [], 'and is not a value')
+    await driver.act(() => page.click(row('fra')))
+    assert.deepEqual(heard, ['fra'], 'an option without children is the value')
+    assert.equal(text(), 'Europe / Frankfurt')
+    assert.equal(input.value, 'fra')
+    assert.equal(page.isOpen(panel), false, 'the panel closed')
+    assert.equal(page.document.activeElement, field, 'and focus returned to the field')
+
+    await driver.act(() => panel.showPopover())
+    await driver.act(() => page.key(column('Europe'), 'ArrowLeft'))
+    assert.deepEqual(shown(), ['Region'], 'the arrow that points back closes the column')
+    await driver.act(() => { page.key(column('Region'), 'ArrowUp'); page.key(column('Region'), 'ArrowRight') })
+    assert.equal(page.document.activeElement, column('Asia'), 'the arrow that points on moves into the next column')
+    await driver.act(() => { page.key(column('Asia'), 'ArrowDown'); page.key(column('Asia'), 'Enter') })
+    assert.deepEqual(shown(), ['Region', 'Asia', 'Taiwan'])
+    await driver.act(() => page.key(column('Taiwan'), 'Enter'))
+    assert.deepEqual(heard, ['fra', 'tpe'], 'the keys choose')
+    assert.equal(text(), 'Asia / Taiwan / Taipei')
+    assert.equal(page.isOpen(panel), false)
+
+    await driver.act(() => mounted.set({ value: 'hnd' }))
+    assert.equal(text(), 'Asia / Japan / Tokyo', 'a value set by the owner is written')
+    assert.deepEqual(checked(), ['asia', 'jp', 'hnd'])
+    assert.equal(input.value, 'hnd')
+    assert.equal(heard.length, 2, 'and says nothing')
+
+    // A separator, options and a row for the parent itself given later: the path and the columns follow.
+    await driver.act(() => mounted.set({ separator: ' › ' }))
+    assert.equal(text(), 'Asia › Japan › Tokyo', 'attached again for the separator, it holds the value it had')
+    await driver.act(() => mounted.set({ options: [...places, africa], wholeLabel: (parent: { label: string }) => `All of ${parent.label}` }))
+    conforms(page)
+    assert.deepEqual(checked(), ['asia', 'jp', 'hnd'], 'columns written again keep what the behavior checked')
+    await driver.act(() => panel.showPopover())
+    assert.equal(row('jp', 1).textContent, 'All of Japan', 'a parent that may be chosen has a row in its own column')
+    await driver.act(() => page.click(row('jp', 1)))
+    assert.equal(heard.at(-1), 'jp')
+    assert.equal(text(), 'Asia › Japan', 'and the path ends at the parent')
+    await driver.act(() => panel.showPopover())
+    await driver.act(() => page.click(row('africa')))
+    await driver.act(() => page.click(row('cai')))
+    assert.equal(heard.at(-1), 'cai', 'an option that came later is chosen as any other')
+    assert.equal(text(), 'Africa › Cairo')
+
+    await driver.act(() => page.click(page.one('.cascader-clear')))
+    assert.equal(heard.at(-1), null, 'the clear button empties the value')
+    assert.equal(text(), '')
+    assert.equal(input.value, '')
+    assert.equal(page.document.activeElement, field)
+    conforms(page)
+
+    // A level still to come: its column waits, the owner is told, and the options it gives take the keys.
+    const expanded: string[] = []
+    const america = { value: 'america', label: 'America', children: [] as { value: string, label: string }[] }
+    await driver.act(() => mounted.set({ options: [...places, america], loadingLabel: 'Loading regions', onExpand: (value: string) => { expanded.push(value) } }))
+    conforms(page)
+    await driver.act(() => panel.showPopover())
+    await driver.act(() => page.click(row('america')))
+    assert.deepEqual(expanded, ['america'], 'the owner hears which level opened')
+    assert.deepEqual(shown(), ['Region', 'America'])
+    assert.equal(column('America').getAttribute('aria-busy'), 'true', 'the behavior marks the empty column busy')
+    assert.equal(page.one('.cascader-column[aria-busy="true"] .cascader-busy').textContent, 'Loading regions')
+    assert.equal(column('America').getAttribute('aria-describedby'), page.one('.cascader-column[aria-busy="true"] .cascader-busy').id, 'and describes it by what it waits for')
+    assert.equal(page.document.activeElement, column('America'))
+    await driver.act(() => mounted.set({ options: [...places, { ...america, children: [{ value: 'gru', label: 'São Paulo' }, { value: 'iad', label: 'Ashburn' }] }] }))
+    await driver.act(() => new Promise(resolve => setTimeout(resolve)))
+    assert.equal(column('America').hasAttribute('aria-busy'), false, 'options that arrive end the wait')
+    assert.equal(column('America').hasAttribute('aria-describedby'), false)
+    assert.equal(page.all('.cascader-column[aria-label="America"] .cascader-busy').length, 0)
+    assert.equal(column('America').querySelector('[aria-selected="true"]')?.textContent, 'All of America', 'and the first row takes the keys: the parent\'s own, which a level still to come did not hold')
+    await driver.act(() => page.click(row('iad')))
+    assert.equal(heard.at(-1), 'iad')
+    assert.equal(text(), 'America › Ashburn')
+    conforms(page)
+
+    // A value given before its option: the path is written as soon as the option is, with the panel closed.
+    await driver.act(() => mounted.set({ value: 'mel' }))
+    assert.equal(input.value, 'mel')
+    await driver.act(() => mounted.set({ options: [...places, { value: 'au', label: 'Australia', children: [{ value: 'mel', label: 'Melbourne' }] }] }))
+    await driver.act(() => new Promise(resolve => setTimeout(resolve)))
+    assert.equal(text(), 'Australia › Melbourne', 'the behavior hears the option arrive')
+    assert.deepEqual(checked(), ['au', 'mel'])
+    await driver.act(() => mounted.unmount())
+    assert.equal(page.all('.cascader').length, 0)
+
+    // A value whose option comes later is written once the option is there; a field named by a label names the panel with it.
+    const later = await driver.mount('cascader', { options: places, value: 'cai', placeholder: 'Choose a region', 'aria-labelledby': 'region-label' })
+    conforms(page)
+    assert.equal(text(), '')
+    assert.equal(page.all('.cascader-clear').length, 0, 'without a name there is no clear button')
+    assert.deepEqual(page.one('.cascader-field').getAttribute('aria-labelledby')!.split(' '), ['region-label', page.one('.cascader-value').id])
+    assert.deepEqual([page.one('.cascader-panel'), page.one('.cascader-column')].map(each => each.getAttribute('aria-labelledby')), ['region-label', 'region-label'])
+    await driver.act(() => later.set({ options: [...places, africa] }))
+    assert.equal(text(), 'Africa / Cairo')
+    assert.deepEqual(checked(), ['africa', 'cai'])
+    await driver.act(() => later.unmount())
+
+    // A parent that is the value: the first render checks its own row and ends the path at it, as the behavior does.
+    const whole = await driver.mount('cascader', { options: places, value: 'jp', wholeLabel: (parent: { label: string }) => `All of ${parent.label}`, levelLabel: (parent: { label: string } | null) => parent ? `In ${parent.label}` : 'Continent', placeholder: 'Choose a region', 'aria-label': 'Region' })
+    conforms(page)
+    assert.equal(text(), 'Asia / Japan')
+    assert.deepEqual(page.all('.cascader-column [aria-checked="true"]').map(option => option.textContent), ['Asia', 'Japan', 'All of Japan'])
+    assert.deepEqual(shown(), ['Continent', 'In Asia', 'In Japan'], 'each column is named by levelLabel')
+    await driver.act(() => whole.unmount())
+
+    // Without a value from its owner the cascader keeps its own.
+    const own = await driver.mount('cascader', { options: places, placeholder: 'Choose a region', 'aria-label': 'Region' })
+    await driver.act(() => page.one<HTMLElement>('.cascader-panel').showPopover())
+    await driver.act(() => page.click(row('aq')))
+    assert.equal(text(), 'Antarctica')
+    assert.equal(page.one<HTMLInputElement>('.cascader input[type="hidden"]').value, 'aq')
+    await driver.act(() => own.set({ placeholder: 'Choose where to deploy' }))
+    assert.equal(page.one('.cascader-placeholder').textContent, 'Choose where to deploy')
+    assert.equal(text(), 'Antarctica', 'rendering again leaves the path the behavior wrote')
+    assert.equal(page.one<HTMLInputElement>('.cascader input[type="hidden"]').value, 'aq', 'and the value in the field a form posts')
+    await driver.act(() => own.unmount())
   },
 
   async toast(driver, page) {
@@ -1945,6 +3013,19 @@ export const scenarios: Record<string, Scenario> = {
     // dismiss() closes it from the application, and it leaves the same way.
     await driver.act(() => handle.dismiss())
     assert.equal(toasts()[1].open, false)
+    await leave()
+    assert.equal(toasts().length, 1)
+
+    // A finger flicks a toast away: the behavior closes it as its button does, and the list takes it out.
+    await driver.act(() => { driver.toast({ description: 'Link copied.', duration: false }) })
+    const flicked = toasts()[1]
+    const finger = (type: string, x: number) => flicked.dispatchEvent(new page.window.PointerEvent(type, { bubbles: true, pointerType: 'touch', pointerId: 1, isPrimary: true, clientX: x }) as never)
+    await driver.act(() => { finger('pointerdown', 0); finger('pointermove', 20); finger('pointermove', 140) })
+    assert.equal(page.one('.toast-region').getAttribute('aria-busy'), 'true', 'the clocks wait while the finger is down')
+    assert.equal(flicked.style.getPropertyValue('--toast-swipe'), '120', 'the behavior carries it, whatever the framework renders')
+    await driver.act(() => finger('pointerup', 140))
+    assert.equal(flicked.open, false)
+    assert.equal(page.one('.toast-region').hasAttribute('aria-busy'), false)
     await leave()
     assert.equal(toasts().length, 1)
 

@@ -5,6 +5,7 @@ description: "供使用者選擇的清單，也是組合方塊與指令面板展
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -104,7 +105,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 腳本會在不符合條件的選項上設定 `hidden` 屬性。接著，`:has()` 會自動處理下列兩種情況，無須額外的腳本。
 
-- 所有選項都隱藏時，`listbox-empty` 就會顯示。只要有選項重新出現，它就會隱藏。
+- 所有選項都隱藏時，`listbox-empty` 就會顯示。只要有選項重新出現，它就會隱藏。它只放文字；讀者可以採取的行動，則是[清單中的動作](#actions)。
 - `listbox-group` 是包住群組標題及其選項的 `role="group"` 元素。當群組內的選項全數隱藏時，整個群組也會隱藏，避免只剩標題。
 
 <ComponentPreview name="empty" height={128} title="沒有相符的選項" bodyClass="p-lg" html={`<div class="sheet sheet-flat max-w(320) mx-auto">
@@ -114,6 +115,64 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
     <div class="listbox-empty">No regions match "zz".</div>
   </div>
 </div>`} />
+
+## 載入中 \{#loading\}
+
+來自伺服器的選項還沒有送達，而正在等待的清單並不是空的清單。請求發出期間，請在清單，也就是帶有 `role="listbox"` 的元素上設定 `aria-busy="true"`，並在寫入回應後或無法載入時移除。所有繪製的內容都取決於這個屬性，無論是獨立的清單方塊，還是[組合方塊](/components/combobox#loading)、[指令面板](/components/command#loading)或[訊息編輯器](/components/composer)中的清單。
+
+<ComponentPreview name="loading" height={192} narrowHeight={280} title="載入中" bodyClass="p-lg" html={`<div class="flex flex-wrap justify-center items-start gap-md">
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Regions" aria-busy="true" tabindex="0">
+      <div class="listbox-busy"><span class="spinner" aria-hidden="true"></span>Loading regions…</div>
+      <div class="listbox-empty">No regions yet.</div>
+    </div>
+  </div>
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Regions, refreshing" aria-busy="true" tabindex="0">
+      <div class="listbox-option" role="option" aria-checked="true">Tokyo</div>
+      <div class="listbox-option" role="option" aria-checked="false">Frankfurt</div>
+      <div class="listbox-option" role="option" aria-checked="false">Virginia</div>
+      <div class="listbox-busy"><span class="spinner" aria-hidden="true"></span>Loading regions…</div>
+      <div class="listbox-empty">No regions yet.</div>
+    </div>
+  </div>
+</div>`} caption="沒有內容可顯示的忙碌清單會說明正在載入；仍保有舊回應的清單則會保留舊回應，並將其淡化。" />
+
+- **忙碌狀態的文字。** 在清單中、`listbox-empty` 之前寫一個 `listbox-busy`，例如「Loading regions…」。它只在清單忙碌且沒有選項可顯示時出現，位置與高度都與空白狀態的文字相同，因此兩者互相替換時，清單不會跳動。可以在前面放一個對輔助技術隱藏的[旋轉指示器](/components/spinner)；若該元件模式已經顯示旋轉指示器，例如組合方塊會在切換按鈕中顯示，則只放文字即可。
+- **等待期間絕不顯示為空。** 只要清單仍在忙碌，`listbox-empty` 就會隱藏：清單還不知道自己是否為空。
+- **保留舊的回應。** 仍留在清單中的選項會維持清單的高度，並在 160ms 後淡化為一半的墨色，因此立即送達的回應在過程中不會造成任何變化。這段延遲是唯一的動態效果，旋轉指示器則會自行依循[減少動態效果](/components/spinner#accessibility)的偏好設定。
+- **按鍵。** 忙碌中的清單不會有由行為選定的作用中選項，因此 <kbd>Enter</kbd> 無法選到舊回應中的選項。方向鍵仍可移動，讀者移到的選項則由讀者決定是否選取。清單不再忙碌且持有焦點時，已選取的選項會成為作用中選項，沒有的話則是第一個選項。
+- **播報。** `aria-busy` 會告訴輔助技術清單尚未完整，但不會朗讀任何內容。組合方塊和指令面板有各自的狀態區域，由它們的行為寫入。獨立的清單方塊則由頁面在自己的 `role="status"` 元素中播報載入的內容：先是「Loading regions…」，接著是「12 regions」。
+
+## 清單中的動作 \{#actions\}
+
+沒有相符項目時，讀者接下來常想做的，是建立自己輸入的內容，或在失敗後重新請求。這是一個動作，應該放在按鍵已經所在的地方：把它寫成帶有 `listbox-action` 的選項，放在 `listbox-empty` 之後。
+
+<ComponentPreview name="action" height={200} narrowHeight={320} title="清單中的動作" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap justify-center items-start gap-md">
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Labels matching infra" tabindex="0">
+      <div class="listbox-option" role="option" aria-checked="false">infrastructure</div>
+      <div class="listbox-option" role="option" aria-checked="true">infra-cost</div>
+      <div class="listbox-empty">No label matches “infra”.</div>
+      <hr class="listbox-separator">
+      <div class="listbox-option listbox-action" role="option"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>Create “infra”</div>
+    </div>
+  </div>
+  <div class="sheet sheet-flat w(240)">
+    <div class="listbox" role="listbox" aria-label="Labels matching edge" tabindex="0">
+      <div class="listbox-option" role="option" aria-checked="false" hidden>infrastructure</div>
+      <div class="listbox-option" role="option" aria-checked="true" hidden>infra-cost</div>
+      <div class="listbox-empty">No label matches “edge”.</div>
+      <hr class="listbox-separator">
+      <div class="listbox-option listbox-action" role="option"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>Create “edge”</div>
+    </div>
+  </div>
+</div>`} caption="有相符項目時，動作位於分隔線下方；沒有相符項目時，它接在說明沒有相符項目的那行文字之後。" />
+
+- **它是一個選項。** 寫成帶有 `role="option"` 的 `listbox-option listbox-action`，因此方向鍵能到達它，它會像作用中選項一樣被播報，按 <kbd>Enter</kbd>、<kbd>Space</kbd> 或按下它都會觸發點按。請監聽它的 `click`。
+- **它不是值。** 動作永遠不會被勾選，也不會寫入欄位，篩選也不會隱藏它：由頁面以 `hidden` 顯示和隱藏它，就像由頁面寫入它的文字一樣。它也不算相符項目，因此即使動作出現在下方，`listbox-empty` 仍會說明沒有相符項目。
+- **`listbox-empty` 只放文字。** 放在其中的按鈕或連結不屬於選項：組合方塊或指令面板的焦點留在欄位內，它們的按鍵永遠到不了那裡。動作列則無論對鍵盤、指標或螢幕閱讀器來說，都只需一次按下。
+- **一個動作，以它的作用命名。** 例如「Create “edge”」、「Retry」、「Search the documentation」。動作之前的 `listbox-separator` 會把它與相符項目分開，沒有相符項目時也會跟著隱藏。
 
 ## 行為 \{#behavior\}
 
@@ -134,6 +193,8 @@ list.addEventListener('change', () => {
 - **選取。** 按 <kbd>Enter</kbd>、<kbd>Space</kbd> 或點擊時，該選項會設為 `aria-checked="true"`，其餘選項則設為 `false`。
 - **事件。** 選取結果每次變更時，清單會依序派送 `input` 和 `change` 事件。讀取帶有 `aria-checked="true"` 的選項即可取得選取結果。
 - **略過的選項。** 隱藏的選項和帶有 `aria-disabled="true"` 的選項都無法成為作用中的選項，也無法選取。
+- **變動的選項。** 清單方塊持有焦點且沒有作用中選項時，若有選項被寫入、顯示或隱藏，就會有一個選項成為作用中選項，讓按鍵總有起點。[忙碌中的清單](#loading)則會先等待回應。
+- **動作。** 帶有 [`listbox-action`](#actions) 的選項會被點按，而不是被選取：它永遠不會被勾選，選取一段連續選項或全部選項時也會略過它。
 
 在清單上設定 `aria-multiselectable="true"` 後，每個選項都可獨立勾選或取消勾選，其餘選項會維持原狀。按鍵也能像檔案清單一樣選取一段連續的選項：最後選取的選項是錨點，按住 <kbd>Shift</kbd> 再按方向鍵、<kbd>Space</kbd> 或點擊，就會勾選從錨點到鍵盤或指標目前指向的選項為止的所有選項，包含兩端。按 <kbd>Control</kbd> 或 <kbd>Command</kbd> 加 <kbd>A</kbd> 會勾選所有選項；若已全部勾選，則全部取消勾選。
 
@@ -147,7 +208,9 @@ list.addEventListener('change', () => {
   </div>
 </div>`} caption="先讓清單取得焦點，再按住 Shift 並按 ArrowDown，即可勾選一段連續的選項。" />
 
-由文字欄位控制的清單方塊，會由該欄位的行為從欄位端操作。若清單是由 `role="combobox"` 欄位的 `aria-controls` 指定，`listbox` 會略過它。`attach()` 也會略過[組合方塊](/components/combobox)或[指令面板](/components/command)內的清單。沒有腳本時，清單方塊只會依照現有屬性呈現，狀態不會變更。
+兩份這樣的清單並排，再加上把已勾選的選項從一份移到另一份的按鈕，就是[移轉清單](/components/transfer)：用來從長清單中選取多個項目，同時讓已選取的項目保持可見的控制項。一排單選清單，每一份都會開啟下一份，則是[階層選擇器](/components/cascader)。
+
+由文字欄位控制的清單方塊，會由該欄位的行為從欄位端操作。若清單是由 `role="combobox"` 欄位的 `aria-controls` 指定，`listbox` 會略過它。`attach()` 也會略過[組合方塊](/components/combobox)或[指令面板](/components/command)內的清單。它也會略過[移轉清單](/components/transfer)中的清單和[階層選擇器](/components/cascader)的各欄，因為這些元件的行為會自行為它們掛上 `listbox`；以及帶有 `data-trigger` 的清單，這種清單由[訊息編輯器](/components/composer#suggestions)的 `suggest` 行為從欄位端操作。沒有腳本時，清單方塊只會依照現有屬性呈現，狀態不會變更。
 
 ## 浮動顯示 \{#floating\}
 
@@ -170,10 +233,14 @@ list.addEventListener('change', () => {
 - 為容器加上 `role="listbox"` 和標籤，並為每個選項加上 `role="option"`。`listbox-group` 使用 `role="group"`，並透過 `aria-labelledby` 引用群組標題作為標籤。
 - 此行為會同步更新 `aria-selected` 和 `aria-activedescendant`，並捲動清單，讓作用中的選項進入可見範圍。選項設有捲動邊距，因此捲動後會與清單邊緣保留一些距離。
 - 停用的選項帶有 `aria-disabled="true"`，鍵盤操作會略過它。
+- 可選取[多個值](#behavior)的清單帶有 `aria-multiselectable="true"`，讓輔助技術知道可以選取不只一個選項，每個選項則以 `aria-checked` 表明自己是否已被選取。
+- 選項尚在載入的清單帶有 `aria-busy="true"`。請在狀態區域中說明正在載入什麼、送達了什麼：單靠這個屬性不會發出任何聲音。
+- 讀者可以從清單中採取的行動，要寫成帶有 `listbox-action` 的選項，而不是 `listbox-empty` 中的按鈕。
+- 在觸控螢幕上，每個選項高 44px。在強制色彩模式下，作用中選項以及懸停指標下的選項，連同其勾號和鍵帽，都以系統的醒目提示色繪製；停用的選項則使用系統的灰色。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
-`listbox` 元件會根據資料呈現選項、掛載行為，並接收和傳出選取的值。帶有 `group` 的選項會寫在該群組的標題下：元件會寫出帶有 `role="group"` 的 `listbox-group`，以它的 `listbox-label` 作為標籤，並把同一群組的選項放在一起，群組依首次出現的順序排列。使用 `npx master-ui add listbox` 將元件複製到專案中。元件的實作方式與用法請見 [React、Svelte 和 Vue](/guide/frameworks)。
+`listbox` 元件會根據資料呈現選項、掛載行為，並接收和傳出選取的值。帶有 `group` 的選項會寫在該群組的標題下：元件會寫出帶有 `role="group"` 的 `listbox-group`，以它的 `listbox-label` 作為標籤，並把同一群組的選項放在一起，群組依首次出現的順序排列。選項載入期間請傳入 `busy`，以 `loading` 傳入忙碌那行的文字，並以 `empty` 傳入空白清單的文字。[動作](#actions)是 `action` 這個 render prop、snippet 或 slot：它會取得要展開到 `div` 上的類別和角色，元件會把它寫在 `empty` 之後，按 Enter、Space 或按下它都會觸發點按；動作之前的 `listbox-separator` 也放在同一次渲染中。使用 `npx master-ui add listbox` 將元件複製到專案中。元件的實作方式與用法請見 [React、Svelte 和 Vue](/guide/frameworks)。
 
 <FrameworkSource name="listbox" />
 
@@ -184,6 +251,10 @@ list.addEventListener('change', () => {
 ## 自訂屬性 \{#custom-properties\}
 
 <ContractTable name="listbox" show="properties" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['combobox', 'command', 'select', 'transfer', 'cascader']} />
 
 ## 原始碼 \{#source\}
 

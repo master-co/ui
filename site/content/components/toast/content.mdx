@@ -1,5 +1,6 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -25,12 +26,12 @@ A toast is a brief message over the page about something that just happened (sav
 - A toast with the `open` attribute is shown when the page loads, which suits a message rendered by the server after a form post.
 - From script, append a new `<dialog open class="toast">` to the region, or set `open` on a toast that is there. `@starting-style` gives the toast the frame it arrives from in both cases. Do not call `show()`: it moves focus into the toast, away from what the reader was doing.
 - A `<form method="dialog">` around a button dismisses the toast, as does a button with `commandfor` and `command="close"`. `display` transitions with `allow-discrete`, so the exit plays before the toast stops taking space.
-- A toast that has left stays in the document. Where a page appends a toast for each message, the `toast` [behavior](/guide/behaviors) removes each one once it has run out, or been dismissed and left: `toast(region)`. `attach()` leaves it out, since a page that opens the same toast again keeps it.
-- The same behavior hands on a close request a toast was given by mistake. A toast is an open dialog, and the browser sends <kbd class="kbd">Esc</kbd> to whatever opened last: a toast shown while a modal [dialog](/components/dialog) is open stands over it and answers to nothing, so the key no longer closes the dialog. With `toast(region)` attached, the key goes to the popover open in the dialog, or to the dialog; the toast that held it may leave with it. An owner that removes its toasts itself passes `toast(region, { remove: false })` and keeps this alone. Without the behavior, a toast appended over an open modal dialog holds the next <kbd class="kbd">Esc</kbd>.
+- A toast that has left stays in the document. Where a page appends a toast for each message, the `toast` [behavior](/guide/behaviors) removes each one once it has run out, or been dismissed and left: `toast(region)`. `attach()` leaves it out, since a page that opens the same toast again keeps it. The same behavior lets a finger [swipe a toast away](#swipe).
+- The same behavior hands on a close request a toast was given by mistake. A toast is an open dialog, and the browser sends <kbd class="kbd">Esc</kbd> to whatever opened last: a toast shown while a modal [dialog](/components/dialog) is open stands over it and answers to nothing, so the key no longer closes the dialog. With `toast(region)` attached, the key goes to the popover open in the dialog, or to the dialog; the toast that held it may leave with it. An owner that removes its toasts itself passes `toast(region, { remove: false })` and keeps this, and the swipe. Without the behavior, a toast appended over an open modal dialog holds the next <kbd class="kbd">Esc</kbd>.
 
 ## Timed \{#timed\}
 
-`toast-timed` makes a toast leave by itself after six seconds. The clock is a CSS animation that ends in `display: none`, and it pauses while the pointer or the keyboard is on the toast, so a reader is never raced. A hairline along the toast's foot runs out with the clock and stops when the clock does. Set `--toast-duration` to change the time. A busy toast keeps no clock; its clock starts once the work has ended.
+`toast-timed` makes a toast leave by itself after six seconds. The clock is a CSS animation that ends in `display: none`, and it pauses while the pointer, the keyboard or, with the behavior, a finger is on the toast, so a reader is never raced. A hairline along the toast's foot runs out with the clock and stops when the clock does. Set `--toast-duration` to change the time. A busy toast keeps no clock; its clock starts once the work has ended.
 
 <ComponentPreview name="timed" height={200} title="Timed" bodyClass="content-start p-lg min-h(200)" html={`<div class="toast-region" role="region" aria-label="Notifications" aria-live="polite">
   <dialog open class="toast toast-timed" aria-label="Link copied">
@@ -39,6 +40,17 @@ A toast is a brief message over the page about something that just happened (sav
     </div>
   </dialog>
 </div>`} caption="This toast leaves after six seconds. Reload the page to see it again." />
+
+## Swipe to dismiss \{#swipe\}
+
+On a touch screen a reader flicks a message away. With `toast(region)` attached, a finger or a pen that drags a toast sideways carries it: the toast follows and fades as it goes. Let go after 80 pixels, or sooner with a flick, and it leaves the way it was carried; let go before that and it glides back. A swiped toast is dismissed exactly as its button dismisses it, with the same `close` event, so a page that listens for one needs no second path. Either side works, in both writing directions.
+
+- The behavior only passes on what the pointer knows: how far the toast has been carried, as `--toast-swipe` on the toast, and `aria-busy="true"` on the region while the finger is down. The stylesheet does the following, the fade and the leaving. A finger that rests on a toast holds every clock in the stack, as a pointer that hovers does.
+- A press on the action, on the dismiss button or on a link in the words belongs to that control, and a few pixels of travel are a tap. A drag up or down scrolls the page: a toast sets `touch-action: pan-y pinch-zoom`, so only the sideways drag is its own.
+- A mouse does not swipe. Dragging over a toast selects its words, as it does anywhere; hovering holds its clock, and the dismiss button is one click away. From the keyboard, <kbd>Tab</kbd> reaches the action and the dismiss button, and <kbd>Enter</kbd> or <kbd>Space</kbd> presses them.
+- With reduced motion the toast does not travel: it fades where it stands, and is dismissed all the same.
+
+A swipe is a shortcut, like the action. Keep the dismiss button on every toast that is not timed: without the behavior, with a mouse and with a screen reader it is the way out. The [pending](#pending) example below attaches the behavior, so its toast can be flicked away on a touch screen.
 
 ## With an action \{#with-an-action\}
 
@@ -229,6 +241,10 @@ The region is an ordinary fixed element with a `z-index`. An open modal [dialog]
 
 A toast the region was already showing when the dialog opened stands under the dialog in the browser's list of open dialogs, and a click on it would close a dialog with `closedby="any"`. With `toast(region)` attached, such a toast is opened again above the dialog, in the same task, so it neither enters again nor restarts its clock. While a toast stands over the dialog, a click on the scrim leaves the dialog open: the browser asks the dialog opened last, and a toast takes no light dismiss.
 
+## Keyboard \{#keyboard\}
+
+<ContractTable name="toast" show="keyboard" />
+
 ## Accessibility \{#accessibility\}
 
 - Make the region a live region with `aria-live="polite"`, so a toast is announced when it appears, and name the region with `aria-label`.
@@ -236,13 +252,14 @@ A toast the region was already showing when the dialog opened stands under the d
 - Give a toast whose words change in place `aria-atomic="true"`, so a change is announced once, as the whole toast, not piece by piece. While it is busy, a screen reader may hold the announcement until the work has ended.
 - A toast is for confirmation. A reader must be able to miss it without losing anything, so do not put the only way to an action in one.
 - A toast does not take focus when it appears. Its action and dismiss buttons are in the tab order, and a timed toast waits while either holds focus.
-- With reduced motion a toast fades in place, and a new icon fades in at its size.
+- A [swipe](#swipe) is never the only way to dismiss a toast: the dismiss button does the same with one tap, one click or one key.
+- With reduced motion a toast fades in place, under a finger too, and a new icon fades in at its size.
 
 ## React, Svelte and Vue \{#frameworks\}
 
 The `toast` component is a queue: a `toast()` function to call from anywhere, and the region, rendered once, that shows what is in it. Copy it into the project with `npx master-ui add toast`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
 
-- The region attaches the `toast` behavior with `remove: false`: the component takes a toast out of its list itself, and the behavior hands <kbd class="kbd">Esc</kbd> on to a modal dialog a toast was shown over.
+- The region attaches the `toast` behavior with `remove: false`: the component takes a toast out of its list itself, and the behavior hands <kbd class="kbd">Esc</kbd> on to a modal dialog a toast was shown over and lets a finger [swipe](#swipe) a toast away, which the component hears as the toast closing.
 - `toast(message)` shows a toast and returns a handle. `update(message)` says something else in the same toast, with no second entrance, and starts its clock again; `dismiss()` lets it leave as its own button would. A message has a `title`, a `description`, a `status`, a `duration` in milliseconds (`false` keeps the toast) and an `action`; a string is a description.
 - `status: 'pending'` shows the spinner and sets `aria-busy`, and keeps the toast until it is updated.
 - `action: { label, onClick }` is the one button the toast offers. It runs `onClick`, then dismisses the toast, unless the handler calls `event.preventDefault()`.
@@ -267,6 +284,12 @@ await toast.promise(deploy(project), {
 ## Custom properties \{#custom-properties\}
 
 <ContractTable name="toast" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['alert', 'banner', 'dialog', 'progress']} />
+
+<ComponentLinks kind="blocks" slugs={['setup-guide']} />
 
 ## Source \{#source\}
 

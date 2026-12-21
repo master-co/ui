@@ -3,6 +3,11 @@
  * text, and under it a row of quiet tools with the send button at the end.
  * The sheet draws the field's focus: one ink contour and a soft halo, as an input does.
  * Buttons sit 8px in from the sheet's edge and take the concentric corner.
+ * A list of suggestions the field opens (people after @, commands after /) is a floating listbox that stands
+ * over the sheet, from one of its edges to the other: the sheet names itself as an anchor and scopes that
+ * name, so the list needs no measuring and never has to find the caret. Without anchor positioning it is
+ * centered in the viewport, where the browser places any popover. While its options are on their way the list
+ * says aria-busy="true" and draws the wait itself, as any listbox does.
  */
 @layer components.ui {
   .composer {
@@ -23,6 +28,8 @@
     box-shadow: var(--shadow-lifted);
     cursor: text;
     transition: box-shadow var(--duration-quick) var(--easing-glide);
+    anchor-name: --composer;
+    anchor-scope: --composer;
 
     &:has(.composer-field:focus) {
       box-shadow: var(--shadow-lifted), 0 0 0 var(--contour-width) var(--color-line-mark), 0 0 0 3.5px var(--color-focus-halo);
@@ -165,6 +172,39 @@
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
     font-family: var(--font-family-figures, inherit);
+  }
+
+  /*
+   * Suggestions: a floating listbox the field opens for the word at its caret. It stands over the sheet and is
+   * as wide, so its edges are the composer's; with no room above, it stands under it. A textarea does not say
+   * where its caret is, and a list that keeps one place is the one a thumb finds on a phone.
+   */
+  @supports (position-area: block-start) {
+    .composer .listbox[popover] {
+      --anchored-block: block-start;
+      --anchored-inline: span-all;
+      /* A step further than a popover from its button: the sheet's focus halo reaches 3.5px toward the list. */
+      --anchored-gap: .5rem;
+      position-anchor: --composer;
+      width: anchor-size(--composer inline);
+      max-width: none;
+      transform-origin: bottom;
+    }
+  }
+
+  /*
+   * The region that tells a screen reader how many suggestions the open list holds. It takes no room; the
+   * behavior writes it.
+   */
+  .composer-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   /* Disabled, the note goes quiet with the field, as the fixed text in a disabled input group does. */

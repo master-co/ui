@@ -13,7 +13,7 @@ const { id, title, handleLabel, minimizeLabel = 'Minimize', closeLabel = 'Close'
   handleLabel: string
   minimizeLabel?: string
   closeLabel?: string
-  /** Leave out the corner that resizes it. */
+  /** Leave out the corner that resizes it: the size is then fixed, for the keys too. */
   resizable?: boolean
   /** How far an arrow key moves or resizes the panel, in pixels. */
   step?: number

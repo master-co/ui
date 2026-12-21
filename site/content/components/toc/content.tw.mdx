@@ -5,6 +5,7 @@ description: "將頁面標題列成連結，並透過 CSS 標記目前在檢視�
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 目錄將頁面各節的標題列成一欄連結，旁邊有一條細線。目前在檢視區中的章節連結會使用主文字色，細線上的標記則會在連結之間滑動。瀏覽器支援 `scroll-target-group` 時，會隨捲動位置自動更新標記，目標位於檢視區中的連結會符合 `:target-current`，無須觀察器或腳本。
@@ -56,13 +57,47 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ## 自行標記目前章節 \{#marking\}
 
-在連結上設定 `aria-current="true"`，會呈現與 `:target-current` 相同的狀態。靜態清單可以由伺服器設定。瀏覽器不支援捲動目標群組時，可以用 `IntersectionObserver` 設定。兩者並用時，都會標記目前在檢視區中的章節，因此結果一致。
+在連結上設定 `aria-current="true"`，會呈現與 `:target-current` 相同的狀態。靜態清單可以由伺服器設定。瀏覽器不支援捲動目標群組時，可以用腳本設定。兩者並用時，都會標記目前在檢視區中的章節，因此結果一致。
+
+| 瀏覽器 | 清單的表現 |
+| --- | --- |
+| Chrome 和 Edge 140 以上 | 頁面捲動時，目前在檢視區中的章節連結會被標記，不需要腳本。 |
+| Firefox 和 Safari | 一份連結清單，沒有任何連結被標記。點選連結會移到對應的標題，並由[定位提示](/components/flash)短暫圈起。 |
+
+第二列已是完整的目錄，而單靠 CSS 在這裡也做不到更多：`:target` 標記的是連結前往的標題，而不是連結本身；捲動時間軸則需要在頁面中為每個章節寫入一個名稱。若希望所有瀏覽器都顯示標記，只要幾行僅在不支援捲動目標群組時執行的程式碼，就是完整的備援方式。它們會觀察標題通過視窗上方三分之一處，並把 `aria-current` 移到最後一個通過的標題所對應的連結。頁面可能在最後幾個標題到達那條線之前就結束：捲動到底之後，視窗中的最後一個標題就是目前的標題。
+
+```js name=toc.js
+// Only where the browser does not mark the section in view by itself.
+if (!CSS.supports('scroll-target-group', 'auto')) {
+  for (const toc of document.querySelectorAll('.toc')) {
+    const links = [...toc.querySelectorAll('.toc-link')]
+    const headings = links.map(link => document.getElementById(decodeURIComponent(link.hash.slice(1))))
+    // The section in view is the last one whose heading has passed the top third of the window; at the end of
+    // the page, which the last headings may never reach, the last one in the window.
+    const mark = () => {
+      const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 1
+      const line = end ? innerHeight : innerHeight / 3
+      const current = headings.findLast(heading => heading?.getBoundingClientRect().top <= line) ?? headings[0]
+      links.forEach((link, index) => link.setAttribute('aria-current', headings[index] === current ? 'true' : 'false'))
+    }
+    const observer = new IntersectionObserver(mark, { rootMargin: '0px 0px -67% 0px' })
+    for (const heading of headings) if (heading) observer.observe(heading)
+    // Reaching the end moves no heading across the line, so the end of a scroll asks again.
+    addEventListener('scrollend', mark)
+    mark()
+  }
+}
+```
+
+這是針對由視窗捲動的頁面。若清單位於有自己捲動容器的內容旁，請把該元素設為觀察器的 `root`，並從它的頂端量測標題位置。
 
 ## 無障礙 \{#accessibility\}
 
 - 目錄清單使用 `<nav>`，並加上「本頁內容」之類的標籤，方便使用者透過頁面地標找到目錄，並與主要導覽區分。
 - 連結透過 `id` 指向標題。如果[導覽列](/components/navbar)黏附在捲動容器上方，請為容器設定 `scroll-padding-top`，避免跳轉後標題被導覽列遮住。
 - 目前的連結會改用主文字色，旁邊會出現同色的 1.5px 寬標記，兩種提示都無須靠色相來辨識。啟用減少動態效果時，標記會直接移到新位置。
+- `:target-current` 只是畫出來的，不會被讀出：螢幕閱讀器只能透過由伺服器或腳本設定的 `aria-current` 得知哪個連結是目前的連結。
+- 在觸控螢幕上，每個連結都是高 44px 的一列。在強制色彩模式下，目前的連結及其標記以 `Highlight` 繪製，細線則是系統文字色的線條。
 
 ## 類別 \{#classes\}
 
@@ -71,6 +106,12 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 自訂屬性 \{#custom-properties\}
 
 <ContractTable name="toc" show="properties" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['nav', 'flash', 'back-to-top']} />
+
+<ComponentLinks kind="pages" slugs={['docs', 'article']} />
 
 ## 原始碼 \{#source\}
 

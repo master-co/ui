@@ -4,9 +4,10 @@ description: "サービスの日ごとの稼働状況を 1 日 1 本のバーで
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
-稼働状況は、ステータスページでサービスの日ごとの状態を1日1本のバーで示す表示です。各項目にその日の状況をテキストで記述したリストを使います。スタイルシートが各項目を細い縦棒として描画し、テキストを画面上から隠します。支援技術はそのテキストを引き続き読み取れます。
+稼働状況は、ステータスページでサービスの日ごとの状態を 1 日 1 本のバーで示す表示です。各項目にその日の状況をテキストで記述したリストを使います。スタイルシートが各項目を細い縦棒として描画し、テキストを画面上から隠します。支援技術はそのテキストを引き続き読み取れます。
 
 <ComponentPreview name="default" height={184} narrowHeight={240} title="稼働状況" bodyClass="p-lg" html={`<div class="card max-w(480) mx-auto">
   <div class="card-header">
@@ -21,7 +22,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ## 正常な日は控えめに \{#quiet-when-it-is-good\}
 
-正常な日には、緑のバーの代わりに文字色を淡くした色を使います。90本の緑のバーで同じ情報を繰り返すより、正常な日を控えめに表示するほうが、問題のあった日を見つけやすくなります。状態に応じて次の色とクラスを使います。
+正常な日には、緑のバーの代わりに文字色を淡くした色を使います。90 本の緑のバーで同じ情報を繰り返すより、正常な日を控えめに表示するほうが、問題のあった日を見つけやすくなります。状態に応じて次の色とクラスを使います。
 
 - `uptime-degraded`（警告色）は、応答の遅延や部分的な障害があった日を示します。
 - `uptime-down`（危険色）は、サービスが停止した日を示します。
@@ -29,11 +30,11 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 色は状態を示します。色だけに頼らず、各項目のテキストで何が起き、どれだけ続いたかを伝えます。ポインターを重ねるとバーがすぐに高くなるため、ツールチップが開く前にどの日を指しているかがわかります。
 
-時間ベースの稼働率は監視した分数から求めます。丸一日監視して 18 分間停止した場合、1,440 分のうち 1,422 分が稼働しており、稼働率は 98.75% です。その日の目盛りは障害を示しますが、丸一日を停止時間として数えると結果が変わります。上の 45 日間では、性能低下中も利用可能として数えると、同じ 18 分間の停止で稼働率は 99.97% になります。
+時間ベースの稼働率は監視した分数から求めます。丸一日監視して 18 分間停止した場合、1,440 分のうち 1,422 分が稼働しており、稼働率は 98.75% です。その日のバーは障害を示しますが、丸一日を停止時間として数えると結果が変わります。上の 45 日間では、性能低下中も利用可能として数えると、同じ 18 分間の停止で稼働率は 99.97% になります。
 
 ## サイズ \{#size\}
 
-バーは行の幅を分け合い、間隔は 2px、各バーの幅は 1px 以上 8px 以下です。幅を指定しなくても、30日分でも90日分でもカードの幅いっぱいに並びます。行の高さは 32px です。[テーブル](/components/table)や[リスト](/components/list)の行に入れる場合は、高さ 16px、バーの間隔 1px の `uptime-sm` を使えます。
+バーは行の幅を分け合い、間隔は 2px、各バーの幅は 1px 以上 8px 以下です。幅を指定しなくても、30 日分でも 90 日分でもカードの幅いっぱいに並びます。行の高さは 32px です。[テーブル](/components/table)や[リスト](/components/list)の行に入れる場合は、高さ 16px、バーの間隔 1px の `uptime-sm` を使えます。
 
 <ComponentPreview name="small" height={172} narrowHeight={208} title="小サイズ" bodyClass="p-lg" html={`<div class="card max-w(480) mx-auto">
   <dl class="data-list">
@@ -56,16 +57,45 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </dl>
 </div>`} />
 
+## 期間 \{#period\}
+
+行だけでは、どこから始まるのかがわかりません。`uptime-scale` は行の下に置く、キャプションと同じ書体の 1 行で、一方の端に行の最初の日、もう一方の端に最後の日を示します。`uptime-legend` は状態の凡例です。各 `uptime-key` は前にバーが描かれた語で、キーを単独で使えば正常な日のバーに、状態のクラスを付ければその状態のバーになります。複数の行があるページでも、凡例は行ごとではなく 1 つで十分です。
+
+90 本のバーには場所が必要です。360px ではバーが隣の隙間と同じ細さになり、行が模様のように見えてしまいます。バーを細くするより、日数を減らすほうが適しています。行を単独で、またはページのほかのすべての行と一緒に `uptime-group` に入れると、グループの幅が 28rem 未満のとき、45 日より長い行は最後の 45 日だけを描画します。28rem は、90 本のバーが幅 3px になる幅であり、45 本で埋められる最大の幅でもあります。それより前の日はマークアップに残りますが、描画も読み上げもされないため、スクリーンリーダーが数えるリストは画面上のリストと一致します。期間を示す文言もそれに合わせる必要があるため、2 通り書きます。`uptime-all` はすべての日を描画している間に、`uptime-recent` は最後の 45 日だけを描画している間に表示されます。行の名前から `aria-labelledby` でこれらを参照すれば、表示されている方が読み上げられます。
+
+<ComponentPreview name="period" height={216} narrowHeight={272} title="期間" bodyClass="p-lg" html={`<div class="card max-w(520) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title" id="period-api">API</h3>
+    <span class="card-action badge badge-success badge-dot">Operational</span>
+  </div>
+  <div class="uptime-group">
+    <ol class="uptime" aria-labelledby="period-api period-span">
+      <li class="uptime-day">15 August: operational</li><li class="uptime-day">16 August: operational</li><li class="uptime-day">17 August: operational</li><li class="uptime-day">18 August: operational</li><li class="uptime-day">19 August: operational</li><li class="uptime-day">20 August: operational</li><li class="uptime-day">21 August: operational</li><li class="uptime-day">22 August: operational</li><li class="uptime-day">23 August: operational</li><li class="uptime-day">24 August: operational</li><li class="uptime-day">25 August: operational</li><li class="uptime-day">26 August: operational</li><li class="uptime-day">27 August: operational</li><li class="uptime-day">28 August: operational</li><li class="uptime-day">29 August: operational</li><li class="uptime-day">30 August: operational</li><li class="uptime-day">31 August: operational</li><li class="uptime-day">1 September: operational</li><li class="uptime-day uptime-degraded">2 September: degraded for 9 minutes</li><li class="uptime-day">3 September: operational</li><li class="uptime-day">4 September: operational</li><li class="uptime-day">5 September: operational</li><li class="uptime-day">6 September: operational</li><li class="uptime-day">7 September: operational</li><li class="uptime-day">8 September: operational</li><li class="uptime-day">9 September: operational</li><li class="uptime-day">10 September: operational</li><li class="uptime-day">11 September: operational</li><li class="uptime-day">12 September: operational</li><li class="uptime-day">13 September: operational</li><li class="uptime-day">14 September: operational</li><li class="uptime-day">15 September: operational</li><li class="uptime-day">16 September: operational</li><li class="uptime-day">17 September: operational</li><li class="uptime-day">18 September: operational</li><li class="uptime-day">19 September: operational</li><li class="uptime-day">20 September: operational</li><li class="uptime-day">21 September: operational</li><li class="uptime-day">22 September: operational</li><li class="uptime-day">23 September: operational</li><li class="uptime-day">24 September: operational</li><li class="uptime-day">25 September: operational</li><li class="uptime-day">26 September: operational</li><li class="uptime-day">27 September: operational</li><li class="uptime-day">28 September: operational</li><li class="uptime-day">29 September: operational</li><li class="uptime-day">30 September: operational</li><li class="uptime-day">1 October: operational</li><li class="uptime-day">2 October: operational</li><li class="uptime-day">3 October: operational</li><li class="uptime-day">4 October: operational</li><li class="uptime-day">5 October: operational</li><li class="uptime-day">6 October: operational</li><li class="uptime-day">7 October: operational</li><li class="uptime-day">8 October: operational</li><li class="uptime-day">9 October: operational</li><li class="uptime-day uptime-degraded">10 October: degraded for 42 minutes</li><li class="uptime-day">11 October: operational</li><li class="uptime-day">12 October: operational</li><li class="uptime-day">13 October: operational</li><li class="uptime-day">14 October: operational</li><li class="uptime-day">15 October: operational</li><li class="uptime-day">16 October: operational</li><li class="uptime-day">17 October: operational</li><li class="uptime-day">18 October: operational</li><li class="uptime-day">19 October: operational</li><li class="uptime-day">20 October: operational</li><li class="uptime-day">21 October: operational</li><li class="uptime-day">22 October: operational</li><li class="uptime-day">23 October: operational</li><li class="uptime-day uptime-down">24 October: down for 18 minutes</li><li class="uptime-day uptime-degraded">25 October: degraded for 2 hours</li><li class="uptime-day">26 October: operational</li><li class="uptime-day">27 October: operational</li><li class="uptime-day">28 October: operational</li><li class="uptime-day">29 October: operational</li><li class="uptime-day">30 October: operational</li><li class="uptime-day">31 October: operational</li><li class="uptime-day">1 November: operational</li><li class="uptime-day">2 November: operational</li><li class="uptime-day">3 November: operational</li><li class="uptime-day">4 November: operational</li><li class="uptime-day">5 November: operational</li><li class="uptime-day">6 November: operational</li><li class="uptime-day">7 November: operational</li><li class="uptime-day">8 November: operational</li><li class="uptime-day">9 November: operational</li><li class="uptime-day">10 November: operational</li><li class="uptime-day">11 November: operational</li><li class="uptime-day">12 November: operational</li>
+    </ol>
+    <p class="uptime-scale"><span id="period-span">The last <span class="uptime-all">90</span><span class="uptime-recent">45</span> days</span><span>Today</span></p>
+    <ul class="uptime-legend mt-md" aria-label="What a tick says">
+      <li class="uptime-key">Operational</li>
+      <li class="uptime-key uptime-degraded">Degraded</li>
+      <li class="uptime-key uptime-down">Outage</li>
+      <li class="uptime-key uptime-none">No data</li>
+    </ul>
+  </div>
+</div>`} caption="幅の広いカードに 90 日分を表示しています。プレビューを狭めると、行は最後の 45 日だけを残し、下の期間の表示もそれに合わせて変わります。" />
+
+グループはそれ自体がサイズコンテナーなので、[カード](/components/card)の中に置くラッパーにし、カード自体には指定しません。グループ内の各行は、自身の幅ではなくグループの幅に応じて変わります。そのため、ステータスページの行は、[アコーディオン](/components/accordion)の奥にある行も含めて、そろって短くなります。「90 日間で 99.98%」のような概要は、それ自体の期間についての数値なので、書いたまま変わりません。
+
 ## 稼働状況とヒートマップの使い分け \{#uptime-or-heatmap\}
 
-バーは、正常、性能低下、停止、不明のいずれかの状態を示します。1日あたりのリクエスト数など、各セルが尺度上の数値を示す場合は、値に応じてセルの色が濃くなる[ヒートマップ](/components/heatmap)を使います。サービスの現在の状態には、点付きの[バッジ](/components/badge)を使います。
+バーは、正常、性能低下、停止、不明のいずれかの状態を示します。1 日あたりのリクエスト数など、各セルが尺度上の数値を示す場合は、値に応じてセルの色が濃くなる[ヒートマップ](/components/heatmap)を使います。サービスの現在の状態には、点付きの[バッジ](/components/badge)を使います。
 
 ## アクセシビリティ \{#accessibility\}
 
 - `<ol>` を使い、古い日から順に並べます。`aria-label` でサービス名と対象期間を指定します。
-- 各項目には「10月24日、18分間停止」のように、日付とその日の状況をテキストで記述します。画面には表示されませんが、スクリーンリーダーが読み上げるため、項目を空にしないでください。
+- [`uptime-group`](#period) の中では、狭い行が省いた日はアクセシビリティツリーからも取り除かれ、行の名前で示す期間は表示されている期間になります。凡例は語のリストで、そのバーは描画されるだけで読み上げられません。
+- 各項目には「10 月 24 日、18 分間停止」のように、日付とその日の状況をテキストで記述します。画面には表示されませんが、スクリーンリーダーが読み上げるため、項目を空にしないでください。
 - 行の横にも、サービスが稼働していた時間の割合と現在の状態をテキストで表示します。
-- 強制カラーモードでは、正常な日はテキスト色、問題があった日はシステムの強調色、データがない日はシステムのグレーで表示されます。
+- 強制カラーモードでは、正常な日はテキスト色、停止した日はシステムの強調色、低下した日は縞模様の強調色、データがない日はシステムのグレーで表示されます。凡例のバーも同じように描画されます。
+- 印刷時は、利用者がブラウザーで背景グラフィックの印刷を指定したかどうかにかかわらず、バーがその色調で印刷されます。単色のプリンターで印刷するページでは、正常でなかった日を言葉でも一覧にしてください。
 
 ## クラス \{#classes\}
 
@@ -74,6 +104,12 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="uptime" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['heatmap', 'sparkline', 'timeline']} />
+
+<ComponentLinks kind="pages" slugs={['status']} />
 
 ## ソース \{#source\}
 

@@ -5,6 +5,7 @@ description: "결제나 초기 설정처럼 짧은 절차에서 현재 위치를
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 단계 컴포넌트는 결제나 설정처럼 짧은 절차에서 사용자가 어디까지 진행했는지 보여 줍니다. 순서가 있는 목록을 사용하며, 각 단계의 표식에는 CSS 카운터로 번호를 매깁니다. 현재 단계에만 `aria-current="step"`을 지정하면 스타일시트가 나머지 단계의 상태를 결정합니다.
@@ -132,11 +133,65 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </ol>
 </nav>`} />
 
+## 실패한 단계 \{#failed\}
+
+단계가 실패했거나 절차를 계속하기 전에 바로잡아야 한다면 그 단계에 `steps-item-danger`를 추가하세요. 목록 항목에는 이를 나타낼 상태가 없으므로 클래스로 표현합니다. 표식은 위험 색조로 바뀌고 번호나 체크 표시 대신 느낌표를 표시합니다. 느낌표는 번호와도 체크 표시와도 모양이 다르므로 색조 없이도 그 단계를 구별할 수 있습니다. 단계 안의 `steps-description`은 위험 잉크색으로 표시되므로, 그곳에 무엇이 잘못되었는지 적으세요.
+
+<ComponentPreview name="failed" height={104} title="실패한 단계" background="plain" bodyClass="p-lg" html={`<nav aria-label="Checkout">
+  <ol class="steps">
+    <li class="steps-item"><a class="steps-title link link-quiet" href="#cart">Cart</a></li>
+    <li class="steps-item"><a class="steps-title link link-quiet" href="#shipping">Shipping</a></li>
+    <li class="steps-item steps-item-danger" aria-current="step">
+      <span class="steps-body">
+        <span class="steps-title">Payment</span>
+        <span class="steps-description">Card declined</span>
+      </span>
+    </li>
+    <li class="steps-item"><span class="steps-title">Review</span></li>
+  </ol>
+</nav>`} />
+
+이 클래스는 세 가지 상태에 더해질 뿐 상태를 대신하지 않습니다. 사용자가 그 단계에 머물러 있다면 그 단계에 `aria-current="step"`을 그대로 두므로, 앞의 단계는 완료 상태로, 뒤의 단계는 대기 상태로 남습니다. 사용자가 다음으로 넘어간 사이에 수정을 위해 되돌려 보낸 섹션처럼 현재 단계보다 앞에 있는 실패한 단계는 체크 표시 대신 느낌표를 유지하며, `steps-complete`를 지정한 목록 안의 실패한 단계도 마찬가지입니다.
+
+세로 목록에는 실패한 이유 전체와 해결 방법까지 담을 공간이 있습니다.
+
+<ComponentPreview name="failed-vertical" height={256} narrowHeight={272} title="실패한 빌드" background="plain" bodyClass="p-lg" html={`<ol class="steps steps-vertical max-w(360) mx-auto" aria-label="Deployment of atlas">
+  <li class="steps-item">
+    <span class="steps-body">
+      <span class="steps-title">Install dependencies</span>
+      <span class="steps-description">412 packages in 9 seconds.</span>
+    </span>
+  </li>
+  <li class="steps-item steps-item-danger" aria-current="step">
+    <span class="steps-body">
+      <span class="steps-title">Build</span>
+      <span class="steps-description">Failed after 48 seconds: a type error in routes/billing.ts.</span>
+      <span class="flex flex-wrap gap-xs mt-xs">
+        <button class="btn btn-sm" type="button">Retry build</button>
+        <a class="btn btn-sm btn-quiet" href="#build-log">View log</a>
+      </span>
+    </span>
+  </li>
+  <li class="steps-item">
+    <span class="steps-body">
+      <span class="steps-title">Deploy</span>
+      <span class="steps-description">Waits for a build that passes.</span>
+    </span>
+  </li>
+</ol>`} />
+
+- **텍스트로 알리세요.** 느낌표와 색조는 그려질 뿐 스크린 리더가 읽지 않습니다. 단계에 설명을 넣을 공간이 없다면 제목 끝에 보이지 않는 문구를 덧붙이세요(`<span class="sr-only">, failed</span>`).
+- **좁은 가로 배치에서는** 현재 단계가 아닌 실패한 단계도 다른 단계와 마찬가지로 표식만 표시되며, 그 텍스트는 계속 읽힙니다.
+- **경고 상태는 없습니다.** 단계는 절차를 멈추게 하거나 계속 진행하게 하거나 둘 중 하나입니다. 통과했지만 확인할 내용이 있는 단계는 완료 상태로 두고, 그 내용을 설명에 적으세요.
+
 ## 접근성 \{#accessibility\}
 
 - `<ol>` 요소를 사용하세요. 순서 자체가 의미이며, 목록이 전체 단계 수를 알려 줍니다.
 - `aria-current="step"`은 보조 기술에 어느 단계가 현재 단계인지 알려 줍니다. 체크 표시와 잉크색은 시각적으로만 전달되므로, 스크린 리더 사용자는 목록 순서로 어느 단계까지 완료되었는지 파악합니다.
+- 실패한 단계는 텍스트로 알립니다. 설명을 쓰거나 제목 끝에 보이지 않는 문구를 덧붙이세요. 위험 색조와 느낌표는 체크 표시와 마찬가지로 시각적으로만 전달됩니다.
+- 다시 시도한 작업이 오류로 끝나는 경우처럼 사용자가 다음으로 넘어간 뒤에 단계가 실패하면 이를 따로 알리세요. `role="alert"`를 지정한 [토스트](/components/toast)나 [알림](/components/alert)이 한 번 알리고, 단계에는 그 기록이 남습니다.
 - 가로 배치에서는 짧은 제목을 붙인 단계 4~5개까지만 표시하세요. 단계가 더 많다면 `steps-vertical` 클래스를 사용하세요.
+- 인쇄할 때는 사용자가 브라우저에서 배경 그래픽 인쇄를 선택했는지와 관계없이 표식과 선이 화면과 같이 인쇄되며, 완료한 단계는 체크 표시를 유지합니다.
 
 ## 클래스 \{#classes\}
 
@@ -145,6 +200,12 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## 사용자 지정 속성 \{#custom-properties\}
 
 <ContractTable name="steps" show="properties" />
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['checklist', 'timeline', 'progress', 'breadcrumb']} />
+
+<ComponentLinks kind="pages" slugs={['multi-step']} />
 
 ## 소스 \{#source\}
 

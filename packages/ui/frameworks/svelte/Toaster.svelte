@@ -107,7 +107,8 @@
   // hydrated waits for it.
   let mounted = $state(false)
   $effect(() => { mounted = true })
-  // The list here takes a toast out once it has left; the behavior hands on the Escape a toast was given over a modal dialog.
+  // The list here takes a toast out once it has left; the behavior hands on the Escape a toast was given over a modal dialog,
+  // and closes one a finger flicks away, which the list hears as any dismissal.
   const handOn: Attachment<HTMLElement> = region => behavior(region, { remove: false })
 </script>
 

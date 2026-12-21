@@ -1,12 +1,16 @@
 /*
  * Select: a native <select> drawn as a well, or as a raised control in toolbars.
  * Where the browser supports appearance: base-select, the option list becomes a floating sheet in the same
- * material: options are rows with a concentric corner and the current one carries a check. Elsewhere the
- * select keeps the platform's own list.
+ * material: options are rows with a concentric corner and the current one carries a check, a group of them has
+ * a quiet caption, and a hairline parts one group from the next. Elsewhere the select keeps the platform's own list.
+ * An option may hold a detail the closed control leaves out, so the control shows a short form of what was chosen,
+ * and a line of help under its words, which the control leaves out too.
+ * With multiple, or a size above one, the select does not open: it is a well of the same rows in the page, as
+ * tall as the rows its size asks for, and elsewhere the platform's own list box in that well.
  */
 @layer components.ui {
   .select {
-    --select-height: 2.375rem;
+    --select-height: var(--height-control);
     --select-padding-x: .75rem;
     --select-font-size: var(--font-size-body);
     --select-radius: var(--radius-control);
@@ -63,6 +67,15 @@
       }
     }
 
+    /*
+     * A blank first choice. A required select standing on an option with an empty value holds no value yet: its
+     * words are a prompt, in the muted ink a field's placeholder has, until a choice gives it the value's ink.
+     * Without :has() the prompt reads in the value's ink.
+     */
+    &:required:not(:disabled):has(.select-option[value=""]:checked) {
+      color: var(--color-text-muted);
+    }
+
     &:disabled {
       color: var(--color-text-disabled);
       cursor: not-allowed;
@@ -114,6 +127,33 @@
     }
 
     /*
+     * A list in the page. With multiple, or a size above one, the select never opens: it is a well of rows that
+     * scrolls, with no chevron, and its corner is a row's corner plus the 4px around the rows. The browser gives it
+     * the height of the rows its size asks for, four when it asks for none.
+     *
+     * A phone draws this select as one row that opens its own picker, and has no rows to inset. The indent puts
+     * its words where a select's stand, 12px from the edge, and the rows take it back.
+     */
+    &:is([multiple], [size]:not([size="1"])) {
+      padding: 4px;
+      text-indent: .5rem;
+      border-radius: calc(var(--radius-control-sm) * var(--corner-scale) + 4px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background-image: none;
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-line-strong) transparent;
+      cursor: default;
+
+      /* The pointer is answered by the row under it, so the well keeps its tone. As heavy as the rule it takes back. */
+      @media (hover: hover) {
+        &:hover:not(:focus-visible, :disabled) {
+          background-color: var(--color-surface-inset);
+        }
+      }
+    }
+
+    /*
      * The chevron stands at the end of the words, whichever way they run. It follows the raised face, whose
      * background shorthand would otherwise put the chevron back on the right.
      */
@@ -123,14 +163,14 @@
 
     /* A select is as tall as the button and the field beside it: 32, 38 and 44px. */
     &.select-sm {
-      --select-height: 2rem;
+      --select-height: var(--height-control-sm);
       --select-padding-x: .625rem;
       --select-font-size: var(--font-size-secondary);
       --select-radius: var(--radius-control-sm);
     }
 
     &.select-lg {
-      --select-height: 2.75rem;
+      --select-height: var(--height-control-lg);
       --select-padding-x: .875rem;
       --select-font-size: 1rem;
       --select-radius: var(--radius-control-lg);
@@ -157,6 +197,28 @@
         outline-color: GrayText;
       }
     }
+  }
+
+  /*
+   * Where the platform draws the list itself, it paints the options in the select's ink: while the select shows
+   * its prompt they keep the value's ink, with no weight, so every rule of an option's own still wins.
+   */
+  :where(.select:required:not(:disabled):has(.select-option[value=""]:checked)) .select-option:not(:disabled) {
+    color: var(--color-text-strong);
+  }
+
+  /*
+   * A row of a list in the page keeps the list's 8px inset and its corner where the platform draws the list box
+   * too, under the platform's own mark of a chosen row. They are a row's values in the customizable list.
+   */
+  .select:is([multiple], [size]:not([size="1"])) .select-option {
+    padding: .25rem .5rem;
+    border-radius: calc(var(--radius-control-sm) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+  }
+
+  .select:is([multiple], [size]:not([size="1"])) :is(.select-option, .select-group) {
+    text-indent: 0;
   }
 
   /*
@@ -198,6 +260,46 @@
         &:disabled {
           background: var(--color-surface-inset);
         }
+      }
+
+      /*
+       * A list in the page is a block of rows: 32px each, 44px under a finger. The platform counts a row as 24px
+       * when it sizes the box, so the box takes the height of its rows instead, up to as many as its size asks
+       * for, which typed attr() reads; without it the list stops at four rows and scrolls.
+       *
+       * With a mouse the well is exactly that tall, whatever it holds: a list of three options and one of thirty
+       * stand level in a row, and so do two browsers. An engine that customizes the list that opens and not yet
+       * the one in the page, as Safari does, draws its own list box in the well, in rows of its own height that no
+       * property reaches (they follow the font's size alone): there the well is as tall as here and shows more of
+       * them. A touch screen keeps the height of what the well holds, since a phone draws this select as one row
+       * that opens its own picker, and a tall well would stand empty around it.
+       */
+      &:is([multiple], [size]:not([size="1"])) {
+        --select-row: 2rem;
+        /* A chip's tone is the well's own: a row in the well takes a tint of the ink instead, and a deeper one pressed. */
+        --select-option-tone: color-mix(in oklab, var(--color-text-strong) 5%, transparent);
+        --select-option-pressed: color-mix(in oklab, var(--color-text-strong) 9%, transparent);
+        display: inline-block;
+        block-size: auto;
+        max-block-size: calc(var(--select-rows, 4) * var(--select-row) + 8px);
+
+        @supports (x: attr(x type(*))) {
+          &[size] {
+            --select-rows: attr(size type(<number>), 4);
+          }
+        }
+
+        @media (hover: hover) and (pointer: fine) {
+          block-size: calc(var(--select-rows, 4) * var(--select-row) + 8px);
+        }
+
+        @media (pointer: coarse) {
+          --select-row: 2.75rem;
+        }
+      }
+
+      &:is([multiple], [size]:not([size="1"]))::picker-icon {
+        display: none;
       }
 
       /* The list: a floating sheet 6px from the control, whose corner is a row's corner plus its 4px inset. */
@@ -286,6 +388,8 @@
       outline: none;
       background: transparent;
       color: var(--color-text-strong);
+      /* Its own size: in a group it would take the caption's. */
+      font-size: var(--select-font-size);
       white-space: normal;
       overflow-wrap: anywhere;
       cursor: pointer;
@@ -302,20 +406,20 @@
       }
 
       &:focus-visible:not(:disabled) {
-        background: var(--color-surface-chip);
+        background: var(--select-option-tone, var(--color-surface-chip));
         outline: 2px solid var(--color-focus);
         outline-offset: -2px;
       }
 
       @media (hover: hover) {
         &:hover:not(:disabled) {
-          background: var(--color-surface-chip);
+          background: var(--select-option-tone, var(--color-surface-chip));
         }
       }
 
       /* Pressed: a step deeper than the pointer's tone. */
       &:active:not(:disabled) {
-        background: var(--color-surface-inset-hover);
+        background: var(--select-option-pressed, var(--color-surface-inset-hover));
       }
 
       &:disabled {
@@ -332,10 +436,18 @@
           background: CanvasText;
         }
 
-        /* A highlighted row's check takes the row's text color, as its words do. */
+        /*
+         * A highlighted row's check takes the row's text color, as its words do. The row is kept out of forced
+         * colors, as a menu's lit row is, or its words would stand on a plate of the canvas's color. Its focus
+         * outline takes the same ink and stands inside the row's edge, a ring on the highlight, which tells the
+         * row from a chosen one of a list in the page.
+         */
         &:focus-visible:not(:disabled) {
+          outline-color: HighlightText;
+          outline-offset: -4px;
           background: Highlight;
           color: HighlightText;
+          forced-color-adjust: none;
 
           &::checkmark {
             background: HighlightText;
@@ -346,6 +458,7 @@
           &:hover:not(:disabled) {
             background: Highlight;
             color: HighlightText;
+            forced-color-adjust: none;
 
             &::checkmark {
               background: HighlightText;
@@ -358,9 +471,173 @@
         }
       }
     }
+
+    /*
+     * A short form in the button. The words of an option that only the open list shows: a currency's name beside
+     * its letters, a country's before its calling code. In the list they are the option's own words, in its ink,
+     * and what stays beside them, the short form, steps back to the muted ink with figures of one width, so a
+     * column of codes lines up. The <selectedcontent> that repeats the chosen option in the closed control leaves
+     * the detail out, so the control shows the short form alone, in its own ink, and is as wide as that. Where the
+     * list is the platform's own, the closed select shows the option whole.
+     */
+    .select-detail:not(.select-option .select-detail) {
+      display: none;
+    }
+
+    @media (forced-colors: none) {
+      .select-option:has(.select-detail):not(:disabled) {
+        color: var(--color-text-muted);
+        font-variant-numeric: tabular-nums;
+
+        /* The check stays in the ink of the words that name the option. */
+        &::checkmark {
+          background: var(--color-text-strong);
+        }
+      }
+
+      .select-option:not(:disabled) .select-detail {
+        color: var(--color-text-strong);
+      }
+    }
+
+    /*
+     * A line of help under an option's words. The words and the line stack in a select-body, and the row centers
+     * its body and its check on one another, as an option of a listbox does: that reads as one row for a title and
+     * one line under it, so the description is a phrase, not a paragraph. An icon names the option and stands on
+     * the title's line. The <selectedcontent> that repeats the chosen option in the closed control leaves the line
+     * out and lays the body back into its row, so the control shows the title alone, at its own height. Where the
+     * list is the platform's own, an option is one line of text: the title, a space and the description.
+     */
+    .select-body {
+      display: grid;
+      flex: 1 1 0;
+      gap: .125rem;
+      min-width: 0;
+      padding-block: .125rem;
+    }
+
+    .select-description {
+      color: var(--color-text-muted);
+      font-size: var(--font-size-caption);
+      line-height: 1.4;
+      text-wrap: balance;
+    }
+
+    .select-body:not(.select-option .select-body) {
+      display: contents;
+    }
+
+    .select-description:not(.select-option .select-description) {
+      display: none;
+    }
+
+    .select-option:has(.select-body) .icon:not(.icon-frame .icon, .select-body .icon) {
+      align-self: start;
+      margin-block: calc((1lh + .25rem - var(--icon-size, 1em)) / 2);
+    }
+
+    /* A disabled option's description steps back with its title. */
+    .select-option:disabled .select-description {
+      color: inherit;
+    }
+
+    /* Secondary ink follows the system's foreground, on a highlighted row too, which is kept out of forced colors. */
+    @media (forced-colors: active) {
+      .select-description {
+        color: inherit;
+      }
+    }
+
+    /* In a select that cannot be used, a row steps back with it and answers no pointer. */
+    .select:disabled .select-option {
+      background: transparent;
+      color: var(--color-text-disabled);
+      cursor: not-allowed;
+
+      @media (forced-colors: active) {
+        background: transparent;
+        color: GrayText;
+      }
+    }
+
+    /* Its detail steps back with it. As heavy as the rule that gives a detail the option's ink, and after it. */
+    .select:disabled .select-option .select-detail {
+      color: inherit;
+    }
+
+    .select:disabled .select-option .select-description {
+      color: inherit;
+    }
+
+    /*
+     * In forced colors the browser marks a chosen row of a list in the page itself, with the system's highlight,
+     * or with its disabled ink in a select that cannot be used. The check takes the color of the row's words.
+     */
+    @media (forced-colors: active) {
+      .select:is([multiple], [size]:not([size="1"])) .select-option:checked::checkmark {
+        background: HighlightText;
+      }
+
+      .select:is([multiple], [size]:not([size="1"])):disabled .select-option:checked::checkmark {
+        background: Canvas;
+      }
+    }
+
+    /*
+     * A group: an <optgroup>. The platform hands a group's bolder weight to the label it draws from the label
+     * attribute; a group named that way alone reads in a caption's quiet type, and the options keep their own.
+     * Groups are parted by the room over their captions, so the rule one engine draws between two groups is
+     * taken back: a separator is the hairline, where the page asks for one.
+     */
+    .select-group {
+      border: 0;
+      color: var(--color-text-muted);
+      font-size: var(--font-size-label);
+      font-weight: 400;
+    }
+
+    /*
+     * A quiet caption over a group: the <legend> the customizable list shows in place of the label attribute. It
+     * belongs to the options under it, as a menu's label does: the room above parts its group from what came
+     * before, and the room below is small. First in the list, or after a separator, there is nothing to part from
+     * or a hairline that does it, and the caption keeps only a little room above.
+     */
+    .select-label {
+      margin: 0;
+      padding: .75rem .5rem .25rem;
+      color: var(--color-text-muted);
+      font-size: var(--font-size-label);
+      font-weight: 400;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      user-select: none;
+      -webkit-user-select: none;
+
+      .select-group:nth-child(1 of .select-group, .select-option, .select-separator) &,
+      .select-separator + .select-group & {
+        padding-block-start: .375rem;
+      }
+    }
+
+    /* A hairline between groups, an <hr>, running to the list's edges. */
+    .select-separator {
+      height: 1px;
+      margin: 4px -4px;
+      border: 0;
+      background: var(--color-line-hair);
+
+      /*
+       * Forced colors repaint the background as the canvas and the hairline would vanish: it becomes a border of
+       * the system's quiet color, the same pixel high, as a menu's is.
+       */
+      @media (forced-colors: active) {
+        height: 0;
+        border-block-start: 1px solid GrayText;
+      }
+    }
   }
 
-  :is(.select, .select-option)[hidden]:not([hidden="until-found" i]) {
+  :is(.select, .select-option, .select-body)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }

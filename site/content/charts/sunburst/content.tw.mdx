@@ -32,6 +32,110 @@ addEventListener('DOMContentLoaded', function () {
 
 各部分若有指定 `value`，就使用該值，否則取子項目的總和。沒有子項目的部分只在內環顯示。圖例列出各部分的名稱。子項目的名稱會顯示在數值提示中，也會納入對應資料點的名稱。請維持兩個層級，每個部分只放少量子項目。第三層圓環會讓圖表難以判讀。有更多部分時，可用[樹狀矩形圖](/charts/treemap)。
 
+## 下層沒有內容的部分 \{#uneven\}
+
+真實的資料很少每個地方都剛好有兩層。沒有 `children` 的部分會提供自己的 `value`，只在內環形成一個扇形，外環在它上方則留空。請把這樣的部分放在最後，讓外環連成一段而不中斷，並為代表其餘項目的部分設定 `category: 'gray'`。
+
+<ComponentPreview name="uneven" height={326} narrowHeight={464} title="下層沒有內容的部分" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Storage</h3>
+    <p class="card-description">248 GB by kind, and by format where it is known</p>
+  </div>
+  <figure class="chart chart-split" id="formats" style="--chart-size: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('formats'), {
+    type: 'sunburst',
+    label: 'Storage used by kind and by format, in gigabytes',
+    format: function (value) { return value + ' GB' },
+    series: [
+      { name: 'Photos', children: [{ name: 'RAW', value: 68 }, { name: 'JPEG', value: 44 }] },
+      { name: 'Video', children: [{ name: '4K', value: 52 }, { name: '1080p', value: 22 }] },
+      { name: 'Documents', value: 38 },
+      { name: 'Other', value: 24, category: 'gray' }
+    ]
+  })
+})
+</script>`} />
+
+同時提供 `value` 和 `children` 的部分會依它的數值繪製，而無論子項目的總和是多少，子項目都會分占它的整個弧度。因此請二擇一：一個部分在已命名的子項目之外還包含的內容，應該自成一個子項目，並依其內容命名。
+
+## 選擇扇形 \{#select\}
+
+設定 `select: true` 後，兩個環的扇形都可以選擇，頁面會在圖表旁顯示該扇形包含的內容。`chartselect` 會在 `detail` 中說明是哪個扇形：`series` 是該部分在你所給 `series` 中的索引，`child` 是扇形在該部分 `children` 中的索引，內環的扇形則為 `null`。請依這兩者從你自己的資料中讀取扇形。`name` 是扇形的名稱，`index` 則依資料中的順序計算扇形，先是一個部分，再是它的子項目，因此圖例隱藏其他部分時，兩者都不會改變。這裡的圖例是一般清單 `toggle: false`，因此圖表下方讀出的扇形一定是有繪製出來的。
+
+<ComponentPreview name="select" height={510} narrowHeight={690} title="選擇扇形" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Spend</h3>
+    <p class="card-description">$12,600 this month, by team and service</p>
+  </div>
+  <figure class="chart chart-split" id="spend" style="--chart-size: 11rem"></figure>
+  <section class="flex flex-col gap-xs mt-md" aria-labelledby="spend-slice">
+    <h4 class="heading heading-xs" id="spend-slice">All teams</h4>
+    <dl class="data-list">
+      <div class="data-list-item">
+        <dt class="data-list-term">Spend</dt>
+        <dd class="data-list-value" id="spend-amount">$12,600</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Share of the month</dt>
+        <dd class="data-list-value" id="spend-share">100%</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Against last month</dt>
+        <dd class="data-list-value" id="spend-change">+$840</dd>
+      </div>
+    </dl>
+  </section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var teams = [
+    { name: 'Platform', children: [{ name: 'Compute', value: 4200, change: 310 }, { name: 'Storage', value: 1800, change: 120 }, { name: 'Network', value: 900, change: -40 }] },
+    { name: 'Data', children: [{ name: 'Warehouse', value: 3100, change: 420 }, { name: 'Pipelines', value: 1200, change: 90 }] },
+    { name: 'Web', children: [{ name: 'Hosting', value: 800, change: -80 }, { name: 'CDN', value: 600, change: 20 }] }
+  ]
+  var sum = function (list, key) { return list.reduce(function (total, each) { return total + each[key] }, 0) }
+  var dollars = function (value) { return '$' + value.toLocaleString('en-US') }
+  var signed = function (value) { return (value < 0 ? '−$' : '+$') + Math.abs(value).toLocaleString('en-US') }
+  var total = function (list) { return { value: sum(list, 'value'), change: sum(list, 'change') } }
+  var whole = total(teams.map(function (team) { return total(team.children) }))
+  var root = document.getElementById('spend')
+  // The event says the team and, for a slice of the outer ring, which of its services.
+  function show(detail) {
+    var team = detail.series === null ? null : teams[detail.series]
+    var slice = !team ? whole : detail.child === null ? total(team.children) : team.children[detail.child]
+    document.getElementById('spend-slice').textContent = !team ? 'All teams' : detail.child === null ? team.name : team.name + ', ' + detail.name
+    document.getElementById('spend-amount').textContent = dollars(slice.value)
+    document.getElementById('spend-share').textContent = Math.round(slice.value / whole.value * 1000) / 10 + '%'
+    document.getElementById('spend-change').textContent = signed(slice.change)
+  }
+  root.addEventListener('chartselect', function (event) { show(event.detail) })
+  MasterUI.chart(root, {
+    type: 'sunburst',
+    select: true,
+    toggle: false,
+    label: 'Spend this month by team and service, in dollars',
+    format: dollars,
+    series: teams
+  })
+})
+</script>`} caption="按下任一環的扇形，或用 Tab 和方向鍵到達它後按 Enter，即可在圖表下方讀取它。再按一次則顯示所有團隊。" />
+
+## 旭日圖、圓環圖或樹狀矩形圖 \{#choosing\}
+
+旭日圖適用於只有幾個部分的整體，而且各部分由什麼組成和它的大小一樣重要。只有一層時，請用[圓環圖](/charts/donut)：每個部分只有一個扇形的外環，不會帶來任何新資訊。超過五個部分，或外環超過十二個扇形時，細小的扇形難以辨讀，[樹狀矩形圖](/charts/treemap)會更適合。若要比較各部分彼此的組成，請使用[堆疊成整體的長條圖](/charts/bar#percent)，或用[馬賽克圖](/charts/marimekko)保留它們的大小：兩個部分的外環扇形從不同的角度開始，無法互相對照。
+
+## 無障礙 \{#accessibility\}
+
+- 兩個環的每個扇形都是一個清單項目。部分會說出它的名稱、數值和占整體的比例，例如「Platform: $6,900 (54.8%)」；子項目則先說出它所屬的部分，例如「Platform, Compute: $4,200 (33.3%)」，因此不看圖也能知道它的位置。
+- 方向鍵會先走過一個部分和它的子項目，再移到下一個部分，這也是清單的閱讀順序。數值提示占據中央，取得焦點的扇形會沿著自己的邊緣畫出外框。
+- 子項目靠所屬部分色彩的不同色階和同層項目區分，而圖例並不會為這些色階命名。它的名稱只出現在數值提示和清單中，因此如果子項目是重點，請在圖表周圍的文字或[表格](/components/table)中為它們命名。
+- 使用 `select` 時，繪圖區是清單方塊，每個扇形都是選項，因此螢幕閱讀器會說出選擇了哪一個。
+
+[使用圖表](/guide/charts#accessibility)說明所有圖表形式共通的事項。
+
 ## 選項 \{#options\}
 
 | 選項 | 預設 | |
@@ -39,10 +143,13 @@ addEventListener('DOMContentLoaded', function () {
 | `label` | 無 | 說明圖表呈現的內容與單位，作為繪圖區的無障礙名稱 |
 | `series` | `[]` | 每個資料序列包含 `name`，並依圖表形式提供 `values`、`value`、`points`、`ranges` 或 `children`。也可指定 `category`、`type`、`low`、`high` 和圓環的 `max` |
 | `format` | 依語系 | 數值的顯示格式 |
+| `select`, `selected` | `false`, 無 | 可以用點按、Enter 或 Space [選擇扇形](#select)，以及一開始選擇的扇形索引 |
 | `legend`, `toggle` | 有兩個資料序列時, `true` | 是否顯示圖例，以及圖例項目是否使用核取方塊 |
 
-各種圖表共用數值提示、鍵盤操作、圖例、色彩與刻度。請參閱 [圖表元件](/components/chart) 的完整選項、CSS 類別與自訂屬性。
+各種圖表共用數值提示、鍵盤操作、圖例、色彩與刻度。請參閱[圖表](/components/chart)的完整選項、類別與自訂屬性。
 
 ## 相關內容 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['donut', 'pie', 'treemap']} />
+<ComponentLinks kind="charts" slugs={['donut', 'pie', 'treemap', 'marimekko', 'bar']} />
+
+<ComponentLinks slugs={['table']} />

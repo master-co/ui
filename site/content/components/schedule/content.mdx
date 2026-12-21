@@ -1,11 +1,12 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 A schedule shows a day as hours down a rail, each event as tall as it lasts: a calendar's day view, the rooms of a conference, a clinic's appointments. The events are an ordered list, and each says its title and its time in words; the stylesheet places them on a scale of hours with a hairline at every hour and a label on each. Events that overlap stand side by side. There is no script and nothing is measured.
 
-What lasts whole days stands in a band over the hours. A month shows each day's events in lanes, and an agenda lists them by day. A [schedule view](#schedule-view) is the schedule a reader works, by the day, the week, the month or as an agenda, driven by the `schedule` behavior.
+What lasts whole days stands in a band over the hours. A month shows each day's events in lanes, and an agenda lists them by day. A [schedule view](#schedule-view) is the schedule a reader works, by the day, the week, the month or as an agenda, driven by the `schedule` behavior: it moves through the periods, takes a stretch of empty time for a new event and carries an event to another time, and says each of those to the page, which keeps the events.
 
 <ComponentPreview name="default" height={400} title="Schedule" bodyClass="p-lg" html={`<div class="card max-w(480) mx-auto">
   <div class="schedule schedule-now" style="--schedule-from: 9; --schedule-to: 15; --now: 12.45">
@@ -146,9 +147,11 @@ The month and the agenda are written from the events, so they come from the beha
 
 ## A schedule to work \{#schedule-view\}
 
-A `schedule-view` puts a header of controls over a body the [`schedule` behavior](/guide/behaviors) writes: today, previous and next, the period's name and a switch between day, week, month and agenda. Previous and next move by the view's period, a day's number opens that day, and the period's name is announced when it changes. On a narrow room the name takes a line of its own.
+A `schedule-view` puts a header of controls over a body the [`schedule` behavior](/guide/behaviors) writes: today, previous and next, the period's name and a switch between day, week, month and agenda. Previous and next move by the view's period, a day's number opens that day, and the period's name is announced when it changes.
 
-<ComponentPreview name="view" height={952} narrowHeight={600} title="A schedule to work" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="team" aria-labelledby="team-title">
+The header is laid out by its width, never by the period on show. The name has a room of `--schedule-view-title-width`, 16rem, as wide as the longest English week and day, “Dec 28, 2026 – Jan 3, 2027” and “Wednesday, September 16, 2026”, so going on a week never moves a control. Where the turns, that room and the switch do not fit in a line, the switch, and what a page adds after the name, move to a line under it; below 34rem the name takes the first line, and below 26rem the switch a whole line. A page in a language with longer names sets a wider room on the `schedule-view`; a name longer than its room breaks over two even lines rather than leave the header.
+
+<ComponentPreview name="view" height={988} narrowHeight={690} title="A schedule to work" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="team" aria-labelledby="team-title">
   <div class="schedule-view-header">
     <button type="button" class="btn btn-sm schedule-view-today">Today</button>
     <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
@@ -187,7 +190,281 @@ addEventListener('DOMContentLoaded', function () {
 
 Each event has a stable `id`, a `title`, a `start` and an `end`. An all-day event has `allDay: true` and days for its ends, `YYYY-MM-DD`; another has local times, `YYYY-MM-DDTHH:mm`. The `end` is exclusive: an all-day event on the 13th alone ends on the 14th, and an event that ends at midnight ends with the day before. `category` names a palette, such as `blue` for `category-blue`, and `href` makes the event a link; without one it is a button whose `value` is its id, which the page listens to.
 
-Times are already in the zone the schedule is shown in, and a repeating event arrives as its occurrences: time zones and repeats are the application's to resolve. Days are counted with the calendar, kept at noon, so a daylight-saving change never moves an all-day event to the day before. The view does not edit, move or store events; it shows them and says which one was pressed.
+Times are already in the zone the schedule is shown in, and a repeating event arrives as its occurrences: time zones and repeats are the application's to resolve. Days are counted with the calendar, kept at noon, so a daylight-saving change never moves an all-day event to the day before. The view stores nothing. It shows the events and says what the reader did with them: which one was pressed, which stretch of empty time was asked for, and where an event was carried to.
+
+### A month of days \{#month-of-days\}
+
+A month the behavior writes is a grid of days, `role="grid"`, named by its month. One day's number is in the tab order, and the arrow keys move the selected day from there: a day to either side, a week up or down, Home and End to the ends of the week, PageUp and PageDown by a month, with Shift by a year. Moving past either edge of the month turns to the month on that side. The weekdays start on the locale's first day, Sunday for `en-US` and Monday for `en-GB`, unless `weekStart` says otherwise, and the days of the months on either side are muted.
+
+An event of a few hours is a row with a dot, its time and its title; one that lasts whole days is a bar across its days, cut into a piece for each week it crosses, square at the edge it goes on past. A day shows `lanes` events, three unless you say otherwise, and a more button, "+2 more", opens the rest of that day in a [popover](/components/popover). Each day's cell owns the events that start on it, so a screen reader reads them with the day and Tab goes on from a day's number to its events.
+
+### The hours of a week \{#hours\}
+
+A day at 48px an hour is taller than most rooms. Give the view a height and its body the class `schedule-view-scroll`: the hours scroll inside it, the headings and the all-day band stay at the top and the rail at the start. The hours start an hour before the working day: where the browser supports `scroll-initial-target` before any script, and by the behavior in every browser, which also puts a month or an agenda back at its top when the view changes, and keeps the hour at the top where it is when other events make the hours start earlier or later. A `schedule` that stands in a scroll container of your own takes `schedule-sticky` for the same.
+
+`work` gives the working hours, and the hours outside them, with the days the locale's week ends with, are tinted. When `today` is on show the line of now is drawn across it and kept true as the minutes pass. `timeZone` names the zone the times are in over the rail, such as "GMT+8", with the zone's name in words for a screen reader. An offset the rail cannot hold, "GMT+5:30" or a language's longer word for GMT, is written as its sign and figures, "+5:30".
+
+<ComponentPreview name="hours" height={568} title="The hours of a week" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view h(520)" id="week" aria-labelledby="week-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="week-title" aria-live="polite">Nov 9 – 15, 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="week" checked>Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="week-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body schedule-view-scroll"></div>
+  <p class="schedule-status" role="status"></p>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('week'), {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'week' },
+    from: 0, to: 24, work: [9, 18], timeZone: 'Asia/Taipei',
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'sync', title: 'Sync with sales', start: '2026-11-09T13:00', end: '2026-11-09T13:30' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'deploy', title: 'Deploy window', start: '2026-11-12T22:00', end: '2026-11-13T02:00', category: 'red' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' },
+      { id: 'retro', title: 'Retro', start: '2026-11-13T17:00', end: '2026-11-13T17:45' }
+    ]
+  })
+})
+</script>`} caption="Scroll the hours: the days and the rail stay. The tint is the time outside work." />
+
+Events that overlap share their day's width: the behavior counts how many stand side by side and writes each one's `--lane` and `--lanes`. An event shorter than `shortest`, half an hour unless you say otherwise, is drawn that long, so a stand-up of fifteen minutes keeps a line for its title; its time still says when it ends. An event under two lines high shows its time beside its title when both fit and its title alone when they do not, never a line cut through its figures. Side by side, events get narrow: one under 5rem wide drops its time and reads its title as text over the lines its height holds: words wrap, and a word longer than the line keeps its start and ends in an ellipsis, so the next word still begins a line. The time stays in the event's name.
+
+### Editing \{#editing\}
+
+With `editable`, empty time takes a new event and the events on the hours move. Drag over empty time with a mouse or a pen, or press on it, and the behavior dispatches `create` with the stretch; drag an event by its body to move it, across days too, or by its lower edge to change when it ends, and it dispatches `move` or `resize`. A finger that moves scrolls the hours; a tap creates. The stretch that was asked for stays drawn while a dialog names it, until you set `events` or focus comes back to the schedule, so the reader sees the time they are naming. With the keys, each day has a slot, a slider that stands for a stretch of empty time, and an event moves with Alt and the arrows, as the [keyboard](#keyboard) table lists.
+
+<ComponentPreview name="editable" height={614} mediumHeight={628} narrowHeight={668} title="A schedule the reader edits" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="desk" aria-labelledby="desk-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="desk-title" aria-live="polite">Nov 9 – 15, 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="week" checked>Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="desk-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+  <p class="m(0) mt-sm text-sm fg-text-muted"><output id="desk-heard">Drag on empty time, or carry an event.</output></p>
+  <p class="schedule-status" role="status"></p>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var root = document.getElementById('desk')
+  var heard = document.getElementById('desk-heard')
+  var made = 0
+  var desk = MasterUI.schedule(root, {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'week' },
+    from: 9, to: 17, work: [9, 17], editable: true, step: 15,
+    events: [
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'review', title: 'Design review', start: '2026-11-12T10:00', end: '2026-11-12T11:30', category: 'violet' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' }
+    ]
+  })
+  var clock = function (text) { return text.slice(11) || 'all day' }
+  // The page keeps the events: a new one is added to them and given back.
+  root.addEventListener('create', function (event) {
+    var detail = event.detail
+    desk.events = desk.events.concat({ id: 'new' + (++made), title: 'New event', start: detail.start, end: detail.end, allDay: detail.allDay, category: 'teal' })
+    heard.textContent = 'create: ' + detail.start.slice(0, 10) + ', ' + clock(detail.start) + ' to ' + clock(detail.end)
+  })
+  // A move the page will not take is cancelled: nothing may start before nine here.
+  root.addEventListener('move', function (event) {
+    var detail = event.detail
+    if (detail.start.slice(11) < '09:00') { event.preventDefault(); heard.textContent = 'move refused: ' + detail.event.title + ' cannot start before 09:00'; return }
+    heard.textContent = 'move: ' + detail.event.title + ' to ' + detail.start.slice(0, 10) + ', ' + clock(detail.start)
+  })
+  root.addEventListener('resize', function (event) {
+    heard.textContent = 'resize: ' + event.detail.event.title + ' now ends at ' + clock(event.detail.end)
+  })
+  root.addEventListener('select', function (event) {
+    heard.textContent = 'select: ' + event.detail.event.title
+  })
+})
+</script>`} caption="Drag on empty time to add an event, carry one to another day, or pull its lower edge. A move to before nine is refused." />
+
+| Event | Cancelable | `detail` |
+| --- | --- | --- |
+| `select` | no | `id`, `event` and `element`: an event without an `href` was pressed |
+| `create` | no | `start`, `end` and `allDay`: a stretch of empty time was asked for, on the hours or by a press on a day of a month |
+| `move` | yes | `id`, `event`, the times it would take in `start` and `end`, and the ones it has in `previous` |
+| `resize` | yes | The same, for a new end |
+
+`move` and `resize` follow the [tree](/components/tree)'s `move`: unless a listener calls `preventDefault()`, the behavior takes the new times into its own copy of the events and draws them. A page that keeps the events itself cancels the event and sets the returned function's `events`; one that refuses the change cancels it and sets nothing, and the event stays where it was. When the event arrives with other times it takes focus again and a `schedule-status` region, a `role="status"` inside the view, says where it is now. Escape puts back what a pointer is carrying.
+
+### In a narrow room \{#narrow\}
+
+The view answers the room it is given, not the screen. In a month narrower than 36rem each day shows a dot for each event, three at most, a press on a day selects it, and that day's events are listed under the weeks. A week narrower than 36rem shows one day at a time: the headings become a row of seven numbers and a press on one shows that day's hours. The all-day band shows that day too: each of its events across the band, `schedule-event-day`, and one that lasts several days says which of them this is, "Offsite in Lisbon · day 4 of 4", in the words of `messages.dayOf`. A day with none has no band.
+
+<ComponentPreview name="narrow-month" height={634} mediumHeight={706} narrowHeight={706} title="A narrow month" background="plain" bodyClass="content-start p-lg" behaviors html={`<div class="max-w(360) mx-auto">
+<section class="schedule-view" id="pocket" aria-labelledby="pocket-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="pocket-title" aria-live="polite">November 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="week">Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="month" checked>Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('pocket'), {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'month' },
+    from: 9, to: 15,
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' }
+    ]
+  })
+})
+</script>`} caption="Press a day: its events are listed under the weeks." />
+
+<ComponentPreview name="narrow-week" height={590} mediumHeight={612} narrowHeight={612} title="A narrow week" background="plain" bodyClass="content-start p-lg" behaviors html={`<div class="max-w(360) mx-auto">
+<section class="schedule-view" id="hand" aria-labelledby="hand-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="hand-title" aria-live="polite">Nov 9 – 15, 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="week" checked>Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="hand-view" value="agenda">Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('hand'), {
+    today: '2026-11-13T10:24', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'week' },
+    from: 9, to: 15,
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' }
+    ]
+  })
+})
+</script>`} caption="Press a number to see that day." />
+
+The agenda is the form to start a phone on: every day that has events, in order, each event with its time and its title. An event that runs past midnight says "From 10:00 PM" on the day it starts and "Until 1:00 AM" on the day it ends.
+
+<ComponentPreview name="agenda" height={682} mediumHeight={1115} narrowHeight={1155} title="Agenda" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="list" aria-labelledby="list-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="list-title" aria-live="polite">November 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="week">Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="list-view" value="agenda" checked>Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('list'), {
+    today: '2026-11-13', locale: 'en-US', weekStart: 1, value: { date: '2026-11-13', view: 'agenda' },
+    events: [
+      { id: 'offsite', title: 'Offsite in Lisbon', start: '2026-11-07', end: '2026-11-11', allDay: true, category: 'teal' },
+      { id: 'sync', title: 'Sync with sales', start: '2026-11-09T13:00', end: '2026-11-09T13:30' },
+      { id: 'review', title: 'Design review', start: '2026-11-10T10:00', end: '2026-11-10T11:30', category: 'violet' },
+      { id: 'planning', title: 'Planning', start: '2026-11-11T09:30', end: '2026-11-11T11:00', category: 'blue' },
+      { id: 'deploy', title: 'Deploy window', start: '2026-11-12T22:00', end: '2026-11-13T02:00', category: 'red' },
+      { id: 'launch', title: 'Launch day', start: '2026-11-13', end: '2026-11-14', allDay: true, category: 'orange' },
+      { id: 'standup', title: 'Standup', start: '2026-11-13T09:00', end: '2026-11-13T09:15' },
+      { id: 'lunch', title: 'Team lunch', start: '2026-11-13T12:00', end: '2026-11-13T13:00', category: 'green' },
+      { id: 'call', title: 'Customer call', start: '2026-11-13T14:00', end: '2026-11-13T15:00', category: 'blue' },
+      { id: 'retro', title: 'Retro', start: '2026-11-13T17:00', end: '2026-11-13T17:45' }
+    ]
+  })
+})
+</script>`} caption="A month as a list of its days." />
+
+### Loading and empty \{#loading-and-empty\}
+
+While the events of a period are on their way, mark the body `aria-busy="true"` and let [skeleton](/components/skeleton) rows hold the room, hidden from assistive technology; the period's name is already in the title. A period with nothing in it says so in an [empty state](/components/empty): give the sentence as `messages.empty`.
+
+<ComponentPreview name="loading" height={342} mediumHeight={446} narrowHeight={446} title="Loading" background="plain" bodyClass="content-start p-lg" html={`<section class="schedule-view" aria-labelledby="slow-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="slow-title" aria-live="polite">December 2026</h2>
+  </div>
+  <div class="schedule-view-body" aria-busy="true" aria-label="Loading December 2026" role="group">
+    <ol class="schedule-agenda" aria-hidden="true">
+      <li class="schedule-agenda-day"><span class="skeleton skeleton-text max-w(96)" aria-hidden="true"></span><div class="grid gap(10) py(4)"><span class="skeleton skeleton-text max-w(220)" aria-hidden="true"></span><span class="skeleton skeleton-text max-w(164)" aria-hidden="true"></span></div></li>
+      <li class="schedule-agenda-day"><span class="skeleton skeleton-text max-w(88)" aria-hidden="true"></span><div class="grid gap(10) py(4)"><span class="skeleton skeleton-text max-w(188)" aria-hidden="true"></span></div></li>
+      <li class="schedule-agenda-day"><span class="skeleton skeleton-text max-w(104)" aria-hidden="true"></span><div class="grid gap(10) py(4)"><span class="skeleton skeleton-text max-w(240)" aria-hidden="true"></span><span class="skeleton skeleton-text max-w(148)" aria-hidden="true"></span><span class="skeleton skeleton-text max-w(196)" aria-hidden="true"></span></div></li>
+    </ol>
+  </div>
+</section>`} caption="The rows to come, while the events load." />
+
+<ComponentPreview name="empty" height={237} mediumHeight={229} narrowHeight={269} title="Nothing scheduled" background="plain" bodyClass="content-start p-lg" behaviors html={`<section class="schedule-view" id="quiet" aria-labelledby="quiet-title">
+  <div class="schedule-view-header">
+    <button type="button" class="btn btn-sm schedule-view-today">Today</button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-previous" aria-label="Previous"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet schedule-view-next" aria-label="Next"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <h2 class="schedule-view-title" id="quiet-title" aria-live="polite">December 2026</h2>
+    <div class="segmented segmented-sm schedule-view-switch" role="radiogroup" aria-label="View">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="day">Day</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="week">Week</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="month">Month</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="quiet-view" value="agenda" checked>Agenda</label>
+    </div>
+  </div>
+  <div class="schedule-view-body"></div>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.schedule(document.getElementById('quiet'), {
+    today: '2026-11-13', locale: 'en-US', value: { date: '2026-12-13', view: 'agenda' },
+    events: [], messages: { empty: 'Nothing scheduled' }
+  })
+})
+</script>`} caption="An agenda of a month with no events." />
 
 ### The behavior \{#behavior\}
 
@@ -202,21 +479,62 @@ team.value // { date: '2026-11-13', view: 'month' }
 | --- | --- | --- |
 | `events` | `[]` | The events, as above |
 | `value` | today's month | The day and the view to show first: `{ date, view }`, the view one of `day`, `week`, `month` or `agenda` |
-| `today` | the browser's | Today, as `YYYY-MM-DD`; give it when a server renders the schedule, so both sides agree |
+| `today` | the browser's | Today, as `YYYY-MM-DD`, or with the time, `YYYY-MM-DDTHH:mm`, for the line of now; give it when a server renders the schedule, so both sides agree |
 | `locale` | the page's `lang` | A BCP 47 tag for the names of days and months |
-| `weekStart` | the locale's | The first day of a week, 0 for Sunday to 6 for Saturday |
+| `weekStart` | the locale's | The first day of a week, 0 for Sunday to 6 for Saturday. The locale's comes from `Intl.Locale`'s week information, and is Monday where the browser has none |
 | `lanes` | `3` | How many events a day of a month shows before the rest go behind its more button |
 | `from`, `to` | `8`, `18` | The hours a day or a week shows at least; they reach further for an earlier or a later event |
-| `messages` | English | The band's name, the more button's words and name, and the empty agenda's sentence |
+| `work` | none | The working hours, as `[from, to]`: the hours outside them, and the days the locale's week ends with, are tinted |
+| `timeZone` | none | The IANA zone the times are in, such as `Asia/Taipei`: it is named over the rail, and today and now are read in it. No time is converted |
+| `shortest` | `30` | The least an event is drawn as on the hours, in minutes. A shorter one is drawn that long, with its title and without its time, and its name keeps its real times. At 48px an hour a line of text needs 24 minutes, so an event drawn at its own quarter of an hour is 9px tall and holds no word: `shortest: 15` draws that |
+| `editable` | `false` | Empty time takes a new event, and the events on the hours move |
+| `step` | `30` | What a slot, a move and a new end snap to, in minutes |
+| `messages` | English | The band's name, the more button's words and name, the empty sentence, the slot's name, what the status region says of a move, `from` and `until`, the functions that write a list's time for an event that runs past midnight, and `dayOf`, the function that writes an event of several days in a narrow week's band from its title, the day and the count of days |
 | `draw` | none | Takes over writing the title and the body, for a renderer that writes them itself |
 
-The reader's moves dispatch `input` and `change` from the root; the function it returns has a `value` to read and to set, and setting it dispatches nothing. `scheduleLayout(value, options)` returns what a view shows as data, the weeks with each event's lane, the hours with each event's place, the band and the agenda's days, so a server, a framework and the behavior lay out the same events the same way.
+The reader's moves dispatch `input` and `change` from the root; the function it returns has a `value` to read and to set, and `events`, the events on show, to read and to set. Setting either dispatches nothing. `scheduleLayout(value, options)` returns what a view shows as data, the weeks with each event's lane, the hours with each event's place, the band and the agenda's days, so a server, a framework and the behavior lay out the same events the same way.
+
+### Time zones and daylight saving \{#time-zones\}
+
+The times are a wall clock's, with no zone in them: `2026-11-13T09:00` is nine in the morning wherever the schedule is read. Convert each event to the zone the schedule is shown in before it arrives, say which zone that is with `timeZone`, and convert back when you store what `create`, `move` and `resize` say. The behavior uses `Date` and `Intl` only, and never adds hours to find a day.
+
+Every day on the hours has twenty-four of them, the day the clocks change too. On the day they go forward the hour that does not exist is still drawn, and on the day they go back the hour that comes twice is drawn once: an event in either is placed by the time on its clock, and it is the application's to say which of the two it means. A move keeps an event as long on the clock as it was.
 
 ### Keyboard \{#keyboard\}
 
-The view adds no keys of its own: its controls are buttons, radios and links, which keep the keys they already have, and the tab order follows the days.
+The header's controls are buttons and radios, which keep the keys they already have. A month is a grid the arrow keys move through, and an editable schedule adds a slot to each day's hours and Alt with the arrows on an event. Tab still goes through everything in the order of the days.
 
 <ContractTable name="schedule" show="keyboard" />
+
+## Without a script \{#without-a-script\}
+
+What stands without the behavior is a list: the days in order, each with its events, every event a link with its title and a `<time>`. Send that as the first HTML, as `schedule-agenda` or as the hours of a `schedule`, and the reader has the whole schedule before any script runs. The month, the lanes of events that overlap, moving through periods and everything a pointer carries need the behavior; without it nothing is lost but the drawing and the editing.
+
+<ComponentPreview name="without-script" height={282} mediumHeight={363} narrowHeight={363} title="A schedule with no script" background="plain" bodyClass="p-lg" html={`<div class="max-w(560) mx-auto">
+  <ol class="schedule-agenda" aria-label="This week">
+    <li class="schedule-agenda-day">
+      <h3 class="schedule-agenda-date"><time datetime="2026-11-11">Wed, Nov 11</time></h3>
+      <ol class="schedule-list">
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-blue" href="#planning"><span class="schedule-title">Planning</span><span class="schedule-time"><time datetime="2026-11-11T09:30">9:30 AM</time></span></a></li>
+      </ol>
+    </li>
+    <li class="schedule-agenda-day">
+      <h3 class="schedule-agenda-date"><time datetime="2026-11-12">Thu, Nov 12</time></h3>
+      <ol class="schedule-list">
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-violet" href="#review"><span class="schedule-title">Design review</span><span class="schedule-time"><time datetime="2026-11-12T10:00">10:00 AM</time></span></a></li>
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-red" href="#deploy"><span class="schedule-title">Deploy window</span><span class="schedule-time"><time datetime="2026-11-12T22:00">10:00 PM</time></span></a></li>
+      </ol>
+    </li>
+    <li class="schedule-agenda-day" aria-current="date">
+      <h3 class="schedule-agenda-date"><time datetime="2026-11-13">Fri, Nov 13</time></h3>
+      <ol class="schedule-list">
+        <li><a class="schedule-event schedule-event-lane schedule-event-category category-orange" href="#launch"><span class="schedule-title">Launch day</span></a></li>
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain" href="#standup"><span class="schedule-title">Standup</span><span class="schedule-time"><time datetime="2026-11-13T09:00">9:00 AM</time></span></a></li>
+        <li><a class="schedule-event schedule-event-lane schedule-event-plain schedule-event-category category-green" href="#lunch"><span class="schedule-title">Team lunch</span><span class="schedule-time"><time datetime="2026-11-13T12:00">12:00 PM</time></span></a></li>
+      </ol>
+    </li>
+  </ol>
+</div>`} caption="Days, events and times, as markup alone." />
 
 ## Schedule, gantt or calendar \{#schedule-gantt-or-calendar\}
 
@@ -228,13 +546,17 @@ A schedule is for events placed in time: the hours of a day read down, or the da
 - Each event says its title and its time in words, with `<time datetime>` for the hours, so it reads "Design review, 10:00 to 11:30" without the drawing. The rail is a picture of the same scale: hide it with `aria-hidden="true"`.
 - The current event and today are marked with `aria-current`, which a screen reader announces. The line of now is drawn by the stylesheet; say the time in words where it matters.
 - In forced colors each event is outlined, the current one is filled with the highlight color, and the hairlines and the line of now keep the system's colors.
-- A month is not a date grid: its days are numbers that open a day and its events are links or buttons, each named with its title and when it is. A more button says how many events it lists and on which day. A category's color is never the only way an event is told apart.
+- A month the behavior writes is a grid: one day's number is in the tab order, the selected day says `aria-selected="true"`, and each day's name is its whole date and its count of events. Its events are links or buttons beside the day's cell, which owns them, each named with its title and when it is. A more button says how many events it lists and on which day. A category's color is never the only way an event is told apart: every event says its title.
+- A slot is a `role="slider"` named "New event" and its day, and its value is read as the stretch it stands for, "2:00 PM – 3:00 PM". It is drawn only while it holds focus or a pointer marks it, and it takes no room.
+- Whatever a pointer does the keys do: Enter on a slot asks for a new event, and Alt with the arrows moves an event or its end. The status region says where an event now is, after the event itself has taken focus again.
+- On touch a day's number in a narrow month or week keeps a target 44px tall, and so does each row of an agenda, of a narrow month's selected day and of a day's more list. The grip at an event's lower edge is for a mouse; with a finger, open the event and change its times in a form.
 - The view's controls keep focus as they move; a day's number, which leaves with the month, hands focus to the name of the day it opened.
-- Name the time zone the hours are in near the title, such as "Times in Taipei (GMT+8)", wherever a reader may be in another zone: the rail and the events say only the time on the clock.
+- Mark the `schedule-view-title` `aria-live="polite"`: the behavior writes the period's name into it as the reader moves, so the new period is announced.
+- Name the time zone the hours are in wherever a reader may be in another zone: `timeZone` writes it over the rail, and the rail and the events say only the time on the clock.
 
 ## React, Svelte and Vue \{#frameworks\}
 
-The `schedule` component writes the period from `scheduleLayout()`, so the first HTML a server sends holds it, and attaches the behavior, which answers the header and the day numbers. Its value is `{ date, view }`, and pressing an event without an `href` is heard as `onEventClick`, or `eventClick` in Vue. Give `today` and `locale` when it is rendered on a server. Copy it into the project with `npx master-ui add schedule`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
+The `schedule` component writes the period from `scheduleLayout()`, so the first HTML a server sends holds it, and attaches the behavior, which answers the header and the day numbers. Its value is `{ date, view }`, and pressing an event without an `href` is heard as `onEventClick`, or `eventClick` in Vue. With `editable`, `onCreate` hears a stretch of empty time asked for, and `onEventMove` and `onEventResize` hear a change of an event's times (`create`, `eventMove` and `eventResize` in Vue): the events are the component's `events`, so a change is taken by giving them back with the new times, and left by not doing so. `work`, `timeZone`, `shortest` and `step` are the behavior's options, and `scroll` lets the body scroll under headings that stay. Give `today` and `locale` when it is rendered on a server. Copy it into the project with `npx master-ui add schedule`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
 
 <FrameworkSource name="schedule" />
 
@@ -245,6 +567,14 @@ The `schedule` component writes the period from `scheduleLayout()`, so the first
 ## Custom properties \{#custom-properties\}
 
 <ContractTable name="schedule" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['gantt', 'calendar', 'timeline']} />
+
+<ComponentLinks kind="blocks" slugs={['schedule-view']} />
+
+<ComponentLinks kind="pages" slugs={['calendar']} />
 
 ## Source \{#source\}
 

@@ -1,0 +1,90 @@
+/*
+ * Back to top: the link that takes a long page back to its start, in the end corner of what scrolls once the
+ * reader is a screen down.
+ * It goes on an <a> that is also a btn btn-square, the last child of the region it serves, usually <main>. Sticky
+ * at the foot of the scroller, it stands over the content, takes no room, and leaves with its region: it never
+ * covers the footer that follows. A scroll timeline shows it, so no script does. Where a browser has no scroll
+ * timeline it is not shown at all, and the page's own link to the top, in its footer, is the way back: that link
+ * is the baseline, and this one a shortcut to it.
+ * It stands in a corner because standing there is its job: on the end edge of its region's content, a gap
+ * above the foot of the scroller, clear of a phone's home indicator, and --back-to-top-inset higher where a bar
+ * or a notice holds the foot of the viewport.
+ */
+@keyframes back-to-top-show {
+  from {
+    opacity: 0;
+    translate: 0 .5rem;
+    visibility: hidden;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+    visibility: visible;
+  }
+}
+
+@keyframes back-to-top-fade {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  to {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+@layer components.ui {
+  /* Written on the link it has to be, so it outweighs the btn's own rules wherever the two files are imported. */
+  .back-to-top:any-link {
+    --back-to-top-after: 100vh;
+    --back-to-top-gap: 1rem;
+    --back-to-top-inset: 0px;
+    position: sticky;
+    inset-block-end: calc(max(var(--back-to-top-gap), env(safe-area-inset-bottom, 0px)) + var(--back-to-top-inset));
+    z-index: 10;
+    display: flex;
+    /* A negative margin of its own height takes it out of the page's length: it follows the content and rests in
+       the region's padding at the end, which the page makes as deep as the link and its gap. */
+    margin-block: 0 calc(-1 * var(--btn-height, var(--height-control)));
+    /* At the end edge of its region's content: the region's own padding is its distance from the side. */
+    margin-inline: auto 0;
+    /* It is never the element scroll anchoring holds still. */
+    overflow-anchor: none;
+    /* Without a scroll timeline nothing could take it away again once it showed, so it never shows. */
+    visibility: hidden;
+
+    /*
+     * Hidden until the scroller has moved --back-to-top-after, then shown over the next 4rem of scrolling: the
+     * timeline is the nearest scroller's, the page or a region of it.
+     */
+    @supports (animation-timeline: scroll()) {
+      visibility: visible;
+      animation-name: back-to-top-show;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll();
+      animation-range-start: var(--back-to-top-after);
+      animation-range-end: calc(var(--back-to-top-after) + 4rem);
+
+      /* While the keys hold it, it stays: pressed, it would otherwise vanish from under its own focus ring. */
+      &:focus-visible {
+        animation-name: none;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        animation-name: back-to-top-fade;
+      }
+    }
+
+    @media print {
+      display: none;
+    }
+  }
+
+  .back-to-top[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+}

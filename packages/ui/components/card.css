@@ -1,10 +1,12 @@
 /*
  * Card: a raised sheet with a small structure: media, a header, a body and a footer of actions.
  * The card is a size container, so its parts follow the room the card is given, not the viewport: the header's
- * action drops under the words (a button with a label under 24rem, anything under 15rem) while a close stays in
- * the corner, the footer's buttons stack in a narrow card, and a split card sets its media beside its content
- * once it is wide enough. Queries measure the card's content box, inside its padding.
- * Media sits 4px inside, and its corner is the card's corner minus that inset.
+ * action drops under the words (a button with a label under 24rem, anything but a square button under 15rem)
+ * while a close and a menu stay in the corner, the footer's labelled buttons stack in a narrow card, and a split
+ * card sets its media beside its content once it is wide enough. Queries measure the card's content box, inside
+ * its padding.
+ * Media sits 4px inside, and its corner is the card's corner minus that inset. As a frame it holds a picture and
+ * what stands over it: a badge, a control, the checkbox that selects the card.
  * A card that is one destination and also holds other controls marks its title's link card-link: the link's
  * target is stretched over the card, under the description, the body, the action, the close and the footer, so
  * the words stay selectable and every other control stays its own target.
@@ -25,6 +27,8 @@
     --card-mark: calc(var(--contour-width) + 1px);
     /* The card's depth, which each state names and the card's shadow draws under the ring; a bare card draws none. */
     --card-depth: var(--shadow-lifted);
+    /* The ink of the ring on a card-into, the place a carried thing would land; Highlight in forced colors. */
+    --card-marker: var(--color-focus);
     --card-media-ratio: 16 / 9;
     --card-media-radius: calc(var(--card-radius) * var(--corner-scale) - var(--card-media-inset));
     --surface-color: var(--color-surface-raised);
@@ -151,6 +155,55 @@
       --card-ring: 0 0 0 var(--card-mark) var(--color-text-strong);
     }
 
+    /*
+     * Selected: a card that holds its own checkbox, one of several a reader ticks, as the files of a folder are. It
+     * is marked as a chosen card is, in ink a pixel wider than its contour with a faint echo, at the depth it has.
+     * The box says it too, so the mark is never the only sign; a box that cannot be changed leaves the mark in the
+     * disabled ink, without its echo.
+     */
+    &:has(.card-select:checked):not(:has(.card .card-select:checked)) {
+      --card-ring: 0 0 0 var(--card-mark) var(--color-text-strong), 0 0 0 calc(var(--card-mark) + 2.5px) color-mix(in oklab, var(--color-text-strong) 12%, transparent);
+    }
+
+    &:has(.card-select:checked:disabled):not(:has(.card .card-select:checked)) {
+      --card-ring: 0 0 0 var(--card-mark) var(--color-text-disabled);
+    }
+
+    /*
+     * Into: the card that would take what is carried, a folder that files are dragged onto, as table-into is on a
+     * row and tree-item-into on a branch. ARIA has no word for the place a drag would land in, so this is a class,
+     * set by the script that carries and taken away when the carry ends. A ring in the marker's ink stands inside
+     * the edge, over a faint wash of it, on a layer of its own: it takes no room, the depth stays, and the mark of
+     * a selected card, outside the edge, stays with it. The card does not lift under the pointer that carries.
+     * It comes and goes at once, so reduced motion has nothing to take away.
+     */
+    &.card-into {
+      --card-lift: 0px;
+      /* The layer stands over the card's own parts, never over a bar the card scrolls under. */
+      isolation: isolate;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        border-radius: inherit;
+        corner-shape: inherit;
+        background: color-mix(in oklab, var(--card-marker) 6%, transparent);
+        box-shadow: inset 0 0 0 1.5px var(--card-marker);
+        pointer-events: none;
+
+        /*
+         * The ring is a shadow, which forced colors drop: an outline takes its place, set in from the edge where a
+         * selected card's outline stands, so the two stay apart on a card that is both.
+         */
+        @media (forced-colors: active) {
+          outline: 2px solid Highlight;
+          outline-offset: -5px;
+        }
+      }
+    }
+
     /* A pointer on a nested card's link changes that card's depth only, and a current card rests under it. */
     @media (hover: hover) {
       &:has(.card-link:hover):not(:has(.card .card-link:hover), :has(.card-link[aria-current="true"]:hover)) {
@@ -221,7 +274,7 @@
       outline-offset: -1px;
 
       /* The hairline is a shadow, which forced colors drop: the chosen and the current card take a firmer outline. */
-      &:is(.card-interactive[aria-pressed="true"], .card-interactive[aria-current="true"], :has(.card-link[aria-current="true"]):not(:has(.card .card-link[aria-current="true"]))) {
+      &:is(.card-interactive[aria-pressed="true"], .card-interactive[aria-current="true"], :has(.card-link[aria-current="true"]):not(:has(.card .card-link[aria-current="true"])), :has(.card-select:checked):not(:has(.card .card-select:checked))) {
         outline: 2px solid Highlight;
         outline-offset: -2px;
       }
@@ -275,12 +328,28 @@
     }
   }
 
-  /* An image or video at the top of the card, finished with a faint inward outline so pale pixels keep an edge. */
+  /*
+   * An image or video at the top of the card, finished with a faint inward outline so pale pixels keep an edge.
+   * It keeps the card's ratio whatever the picture brings: an <img> with width and height attributes, which are
+   * right to write since they hold the picture's room before it loads, gives its height back to the ratio.
+   *
+   * It is the picture itself, or a frame around one: a <div> or a <figure> that holds a card-image and whatever
+   * stands over it. The frame is one grid cell every part shares, so nothing in it is positioned and nothing is
+   * clipped: a control over the picture keeps its focus ring and its touch target.
+   */
   .card-media {
-    display: block;
+    --card-overlay-inset: .5rem;
+    display: grid;
     flex: none;
     width: calc(100% + (var(--card-padding) - var(--card-media-inset)) * 2);
+    /*
+     * The same width, read from the card's inline size, since the card is the container. WebKit turns a width in
+     * percent into a height through the ratio against the card's padding box, not its content box, so a 16:9
+     * picture stood 1.6:1 in every card there; a container unit is a length it reads right.
+     */
+    width: calc(100cqi + (var(--card-padding) - var(--card-media-inset)) * 2);
     max-width: none;
+    height: auto;
     margin: calc(var(--card-media-inset) - var(--card-padding));
     margin-block-end: 0;
     border-radius: var(--card-media-radius);
@@ -290,6 +359,120 @@
     background: var(--color-surface-chip);
     outline: 1px solid var(--color-line-image);
     outline-offset: -1px;
+  }
+
+  /*
+   * The picture in a frame: it fills the frame and turns its corner, and the frame's outline is drawn over it.
+   * Its height is a least height, not a height: a picture taller than the card's ratio would otherwise set the
+   * frame's own least height and outgrow the ratio, in Chromium and not in WebKit.
+   */
+  .card-image {
+    grid-area: 1 / 1;
+    display: block;
+    width: 100%;
+    height: 0;
+    min-height: 100%;
+    border-radius: inherit;
+    corner-shape: inherit;
+    object-fit: cover;
+  }
+
+  /*
+   * What stands over the picture: a badge that says something of it, a control that acts on it. It rests in the
+   * frame's top start corner, 8px in, where a badge's corner and a small button's are close to concentric with the
+   * media's. Whatever stands there brings a face of its own (a raised or an ink badge, a button with a face), since
+   * no ink reads on every picture; on the element itself, or on a wrapper that holds two.
+   */
+  .card-overlay {
+    grid-area: 1 / 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem;
+    place-self: start;
+    min-width: 0;
+
+    /* The top end corner, where a control is looked for: save, more, close. */
+    &.card-overlay-end {
+      justify-self: end;
+    }
+
+    /* The bottom edge: a film's length, a count of pictures. With card-overlay-end, the bottom end corner. */
+    &.card-overlay-bottom {
+      align-self: end;
+    }
+
+    /* The middle: one large control, such as play. */
+    &.card-overlay-center {
+      place-self: center;
+    }
+  }
+
+  /*
+   * Its inset, as heavy as the margin a control clears for itself: a checkbox and a chip write theirs at class
+   * weight, and whichever stylesheet came later would have put the control in the frame's very corner.
+   */
+  .card-media .card-overlay {
+    margin: var(--card-overlay-inset);
+  }
+
+  /*
+   * The checkbox that selects the card, or the radio that picks it: over the picture as a card-overlay, or in the
+   * header as a card-action. The card reads it and draws the mark. It stands with no words beside it to be its
+   * target, so on touch an empty box reaches 44px around it; the box keeps its size.
+   */
+  .card-select {
+    @media (pointer: coarse) {
+      &::before {
+        @apply --touch-target;
+      }
+    }
+  }
+
+  /*
+   * Over a picture no ink of the scheme reads on every photograph: a dark well over a pale one looked ticked, and
+   * a dark face over a dark one was hardly there. A control over a picture is drawn for the picture instead, the
+   * same in both schemes. It reads every token as moonstone, so a button keeps a pale face that a dark photograph
+   * sets off, and a dark shade around its edge finds it on a pale one. The box is an empty white square over a
+   * veil of shade until it is ticked, and the ink with a white edge once it is; a focus ring is white, with the
+   * shade around it. Only paint changes: nothing moves, and the box keeps its target. Forced colors keep the
+   * system's own drawing.
+   */
+  @media (forced-colors: none) {
+    .card-media:has(.card-image) {
+      :is(.card-overlay:is(:any-link, :enabled, :disabled), .card-overlay :is(:any-link, :enabled, :disabled)) {
+        color-scheme: light;
+        filter: drop-shadow(0 0 .5px var(--color-on-image-shade)) drop-shadow(0 1px 2px var(--color-on-image-shade));
+
+        &:focus-visible {
+          outline-color: var(--color-on-image);
+        }
+      }
+
+      .card-select:is(.checkbox, .radio) {
+        background: var(--color-on-image-shade);
+        box-shadow: inset 0 0 0 1.5px var(--color-on-image);
+
+        &:is(:checked, :indeterminate) {
+          background: var(--color-surface-inverse);
+        }
+
+        @media (hover: hover) {
+          &:hover:not(:checked, :indeterminate, :disabled) {
+            background: color-mix(in oklab, var(--color-on-image-shade), var(--color-on-image-scrim));
+            box-shadow: inset 0 0 0 2px var(--color-on-image);
+          }
+        }
+      }
+    }
+  }
+
+  /*
+   * In a card with a main link, a control over the picture stands above the link's stretched target and stays its
+   * own; a badge stays under it, so a press on it follows the link as a press on the picture does.
+   */
+  .card:has(.card-link) .card-overlay:is(:any-link, :enabled, :disabled, :has(:any-link, :enabled, :disabled)) {
+    z-index: 1;
   }
 
   /*
@@ -403,11 +586,36 @@
     }
   }
 
-  /* Under 15rem every action is below the words, and the title takes the column it left. */
+  /* Under 15rem an action is below the words, and the title takes the column it left. */
   .card-header:has(.card-action) {
     @container card (inline-size < 15rem) {
       .card-title {
         grid-column: words;
+      }
+    }
+  }
+
+  /*
+   * All but a square button. A menu is looked for in the corner, as a close is, and a small tile in a grid of
+   * files or pictures is narrower than 15rem on purpose: its square button, or the checkbox that selects it,
+   * keeps its place beside the title's first line at every width, and the words keep their column. As heavy as
+   * the rules it takes back.
+   */
+  .card-header:has(.card-action.btn-square, .card-action .btn-square, .card-action.card-select, .card-action .card-select) {
+    @container card (inline-size < 15rem) {
+      .card-title {
+        grid-column: 1;
+      }
+
+      .card-action {
+        grid-row: 1 / span 2;
+        grid-column: 2;
+        justify-self: auto;
+        margin-block-start: 0;
+      }
+
+      .card-action.btn, .card-action .btn {
+        margin-block: calc((var(--card-title-size) * 1.4 - var(--btn-height)) / 2);
       }
     }
   }
@@ -444,7 +652,7 @@
     min-width: 0;
   }
 
-  /* Actions at the foot of the card. Under 15rem of content they stack at full width, the last one first. */
+  /* Actions at the foot of the card. Under 15rem of content labelled buttons stack at full width, the last one first. */
   .card-footer {
     display: flex;
     flex-wrap: wrap;
@@ -456,6 +664,14 @@
     @container card (inline-size < 15rem) {
       flex-direction: column-reverse;
       align-items: stretch;
+    }
+
+    /* Square buttons have no label to give a whole row to: a footer of them alone keeps its one row in a tile. */
+    &:has(.btn-square):not(:has(.btn:not(.btn-square))) {
+      @container card (inline-size < 15rem) {
+        flex-direction: row;
+        align-items: center;
+      }
     }
   }
 
@@ -485,7 +701,7 @@
     }
   }
 
-  :is(.card, .card-media, .card-header, .card-footer)[hidden]:not([hidden="until-found" i]) {
+  :is(.card, .card-media, .card-image, .card-overlay, .card-header, .card-footer)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }

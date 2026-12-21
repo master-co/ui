@@ -1,0 +1,112 @@
+---
+title: "商品レビュー"
+description: "商品に寄せられた購入者の声です。平均評価、評価の分布、並べ替え、絞り込み、投稿ができるレビューを示します。"
+---
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+商品レビューブロックは、1 つの商品に寄せられた購入者の声をまとめたものです。平均評価、評価の分布、そしてレビューそのものを、並べ替え、絞り込み、投稿する手段とともに置きます。利用者はこのブロックで悪い評判をすばやく見つけようとします。そのため、星 2 つのレビューと販売者の返答にも、称賛と同じくらい簡単にたどり着けるようにします。
+
+<PagePreview name="default" title="商品レビュー" example="reviews" caption="評価を押してその評価のレビューだけを表示し、並び順を変え、2 ページ目を開いてから、レビューを書いてみてください。何も送信されません。書いたレビューはその場に表示されるだけで、一覧はそのままです。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **平均評価は、まず数値で示します。** [統計指標](/components/stat)が「4.3 out of 5」とテキストで伝え、件数の横の星は、同じ数値から描いた[評価](/components/rating#read-only)です。7 件のレビューの平均は 4.29 なので、どちらも 4.3 と示します。
+- **分布は、行の形の[内訳](/components/breakdown#rows)です。** 各評価が占める割合で区切った 1 本のバーと、その下に 5 段階の評価と件数のリストを置きます。1 つの合計を 5 つの部分に分けることこそ、内訳の役目です。[メーター](/components/meter)は範囲の中の 1 つの量を示すもので、5 つ重ねると、それぞれに同じ合計の説明が必要になります。[チャート](/components/chart)はどのバーが最も長いかに答えますが、それを伝えるにはスクリプトが必要です。
+- **レビューのある評価は、`aria-pressed` を持つボタンです。** これは内訳自身が持つ[部分の選択](/components/breakdown#choose)の方法です。レビューのない評価は `breakdown-none` で、行と 0 の件数は残しますが、区画は描かず、押せるものもありません。
+- **適用中の条件は、言葉で 2 回示します。** 一覧の上の行が表示中の件数を数え（「4 of 7 reviews」）、[チップ](/components/chip)がその評価の名前を示し、条件を外す手段にもなります。
+- **一覧は[スレッド](/components/thread)です。** レビューは顔写真、名前、日付を持つ、人が書いたものだからです。販売者の返答は、スレッドの線でレビューにつながります。各レビューは、タイトルを名前とする `<article>` です。
+- **星を先に、タイトルを後に置きます。** レビュー自身の評価をタイトルの前に置くため、目は星を縦にたどって、読みたいレビューを見つけられます。ブロックの幅が 36rem 以上では星とタイトルを横に並べ、それ未満では星を上、タイトルを下に置きます。
+- **「Verified purchase」は、言葉を添えた[バッジ](/components/badge)です。** マークだけでは、誰にも読み取れない主張になります。購入が確認されていないレビューには、バッジも断り書きも付けません。
+- **長いレビューは、3 行の[テキストの展開](/components/expand)です。** 全文がページにあるため、ページ内検索で見つかると開きます。
+- **「Helpful」は[投票](/components/vote)です。** 2 つのラジオボタンと、その間に「はい」の票数から「いいえ」の票数を引いた数値を置きます。スクリプトがなくてもフォームで機能します。
+- **1 ページに 4 件のレビューを表示します。** [ページネーション](/components/pagination)の横に、範囲を言葉で示します（「1–4 of 7」）。
+- **レビューの投稿は、3 つのフィールドを持つ[ダイアログ](/components/dialog)です。** [ラジオボタン](/components/rating)で選ぶ評価、タイトル、本文です。誰の名前で投稿されるかを伝え、送信後には、いつ表示されるかを伝えます。
+- **ブロックの幅が 56rem 以上で 2 列になります。** `grid-cols(3)@container(--4xl)` により、概要が 3 分の 1、一覧が 3 分の 2 を占めます。それより狭い場合は概要が先に来ます。
+
+## スクリプトが必要な処理 \{#script\}
+
+スクリプトがなくても、ブロックに欠けているものはありません。数値、分布、すべてのレビュー、投票、そして `commandfor` で開閉するダイアログがそろっています。スタイルシートは `:user-invalid` でフィールドを不正な状態として描くため、利用者が入力を試みるまでは何も赤くなりません。
+
+`main.js` は、本来ならサーバーが行うことを担います。各レビューの評価、日付、票数を `data-rating`、`data-date`、`data-helpful` から読み取り、[セレクト](/components/select)が示す順に一覧を並べ、押された評価に該当しないものを非表示にし、4 件ずつ表示します。`aria-pressed` を移し、チップに内容を書き込み、件数を示す 2 つの行を書き直します。ページを移ると、フォーカスは一覧に移ります。また、[投票](/components/vote#taking-back)のビヘイビアを適用するため、もう一度押すと票を取り消せます。
+
+ダイアログでは、エラーが表示されている間、フィールドのエラーを `aria-describedby` に加えます。正しく送信されると、フォームの代わりに書いた内容を表示し、お礼を伝えるタイトルにフォーカスを移します。何も送信せず、レビューを一覧にも平均評価にも加えません。レビューは公開前に確認されるものであり、すぐに数に入れるブロックは、ストアが実際には持たない数値を示すことになるからです。
+
+サーバーがある場合は、絞り込みをサーバーで行います。内訳を `<form method="get">` に入れ、各ラベルを、`name="rating"` とその値を持つ送信ボタンにします。ページは、そのボタンが `aria-pressed="true"` の状態で返り、チップは絞り込みのないページへのリンクになり、各ページ番号もリンクになります。
+
+## 概要だけを置く \{#summary\}
+
+件数が多い一覧では、分布は割合で示すほうがわかりやすくなります。1,284 件のレビューがあれば、「13」より「1%」のほうが多くを伝えます。その横に平均評価を置きます。これは、一覧を別の場所で絞り込むレビューページの上部に置く形で、ラベルはただのテキストです。
+
+<PagePreview name="summary" title="概要だけを置く" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={488} phoneHeight={616} html={`<section class="container-inline px-lg py-4xl" aria-labelledby="reviews-summary-title">
+  <div class="flex flex-col gap-xl max-w(760) mx-auto">
+    <header class="flex flex-wrap items-end justify-between gap-md">
+      <div class="flex flex-col gap-xs">
+        <p class="eyebrow">Oak dining table</p>
+        <h2 class="heading heading-2xl" id="reviews-summary-title">Reviews</h2>
+      </div>
+      <a class="btn" href="#reviews-summary-title">Write a review</a>
+    </header>
+    <div class="grid gap-xl items-start grid-cols(2)@container(--2xl)">
+      <div class="stat" style="--stat-size: 3rem">
+        <span class="stat-label">Average rating</span>
+        <span class="stat-row"><span class="stat-value">4.6<span class="stat-unit">out of 5</span></span></span>
+        <span class="stat-description flex items-center gap-xs">
+          <span class="rating rating-sm rating-display" role="img" aria-label="Rated 4.6 out of 5" style="--rating-value: 4.6"></span>
+          from 1,284 reviews
+        </span>
+      </div>
+      <ul class="breakdown breakdown-rows" aria-label="Share of reviews by rating">
+        <li class="breakdown-item" style="--value: 924"><span class="breakdown-label">5 stars <span class="breakdown-value">72%</span></span></li>
+        <li class="breakdown-item" style="--value: 257"><span class="breakdown-label">4 stars <span class="breakdown-value">20%</span></span></li>
+        <li class="breakdown-item" style="--value: 64"><span class="breakdown-label">3 stars <span class="breakdown-value">5%</span></span></li>
+        <li class="breakdown-item" style="--value: 13"><span class="breakdown-label">2 stars <span class="breakdown-value">1%</span></span></li>
+        <li class="breakdown-item" style="--value: 26"><span class="breakdown-label">1 star <span class="breakdown-value">2%</span></span></li>
+      </ul>
+    </div>
+  </div>
+</section>`} />
+
+割合は合計が 100 になるように丸め、平均評価は星の描き方と同じように丸めます。4.59 はどちらでも「4.6」です。[内訳](/components/breakdown)は、見えないほど小さな割合にも 2px の目盛りを残すため、星 2 つのレビューの 1% もバーに表示されます。
+
+## レビューがまだない状態 \{#empty\}
+
+レビューのない商品には、平均評価も星も表示しません。空の星が 5 つ並ぶと、0 点と読まれてしまいます。レビューがまだないこと、商品がいつから販売されているかを伝え、できる唯一の操作を示します。これは[ウェル](/components/surface#well)の中の[空の状態](/components/empty)で、レビューが並ぶときと同じ見出しの下に置きます。
+
+<PagePreview name="empty" title="レビューがまだない状態" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={632} phoneHeight={648} html={`<section class="container-inline px-lg py-4xl" aria-labelledby="reviews-empty-title">
+  <div class="flex flex-col gap-xl max-w(760) mx-auto">
+    <header class="flex flex-col gap-xs">
+      <p class="eyebrow">Ceramic napkin rings</p>
+      <h2 class="heading heading-2xl" id="reviews-empty-title">Reviews</h2>
+    </header>
+    <div class="well p-xl">
+      <div class="empty">
+        <div class="icon-frame icon-frame-raised empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.25 3.5L15.75 3.5A1.25 1.25 0 0 1 17 4.75L17 12.25A1.25 1.25 0 0 1 15.75 13.5L9.3379 13.5A1.25 1.25 0 0 0 8.7081 13.6703L4.8798 15.9034A1.25 1.25 0 0 1 3 14.8237L3 4.75A1.25 1.25 0 0 1 4.25 3.5Z"/><path d="M7.7083 8.3333L12.2917 8.3333"/><path d="M10 6.0417L10 10.625"/></svg></div>
+        <h3 class="empty-title">No reviews yet</h3>
+        <p class="empty-description">These went on sale on <time datetime="2026-12-09">9 Dec 2026</time>. If you have a set at home, yours would be the first review.</p>
+        <div class="empty-actions">
+          <a class="btn btn-sm btn-primary" href="#reviews-empty-title">Write a review</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>`} />
+
+## アクセシビリティ \{#accessibility\}
+
+- 評価を星だけで示すことはありません。平均評価は「4.3 out of 5」というテキストです。各レビューの星は 5 つの画像ではなく、「Rated 4 out of 5」という名前の 1 つの画像です。フォームの星は、「Your rating」という名前のグループ内の、「1 star」から「5 stars」という名前の 5 つのラジオボタンです。
+- 分布はリストです。各項目は「5 stars 4 reviews」のように評価と件数として読み上げられ、絞り込みに使う評価は、押されているかどうかを伝えます。バーはスタイルシートが描くもので、リストが伝えていないことは何も加えません。
+- レビューの件数を示す行は `role="status"` を持つため、評価を押すと「4 of 7 reviews」と読み上げられます。チップのボタンの名前は「Remove the filter: 5 stars」で、チップがなくなると、フォーカスは押されていた評価に戻ります。
+- 最初と最後のページでは、矢印を `disabled` ではなく `aria-disabled` にします。フォーカスのある場所に留まり、どこにもつながらないことを伝えます。
+- 一覧はブロックの見出しを名前とする `<ol>` で、各レビューは自身のタイトルを名前とする `<article>` です。そのため、スクリーンリーダーでレビューからレビューへ移動できます。販売者の返答は、返答先のレビューの中のリストです。
+- 各投票は「Helpful?」という名前のグループで、「Yes, helpful」と「No, not helpful」という名前のラジオボタンを持ちます。その間の数値は `<output>` です。
+- ダイアログはタイトルを名前とします。送信に失敗したときはブラウザーの動作をそのまま使います。フォーカスは最初の誤ったフィールドに移り、各エラーがどうすればよいかを伝えます。お礼のタイトルは、フォームと入れ替わったときにフォーカスを受け取ります。
+- 日付は `<time>` 要素で、日を先に書きます。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['rating', 'breakdown', 'stat', 'thread', 'badge', 'expand', 'vote', 'chip', 'select', 'pagination', 'dialog', 'input', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['testimonials', 'product-list', 'faq']} />

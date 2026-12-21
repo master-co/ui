@@ -2,7 +2,9 @@
  * Tooltip: a short label in ink, shown when a control is hovered, focused or long-pressed.
  * It is a hint popover: popover="hint" on the tooltip and interestfor on the control, so the browser handles
  * the delay, the keys and touch, and it never closes a menu that is already open. Anchor positioning centers
- * it above the control and flips it below when there is no room.
+ * it above the control and flips it below when there is no room. A modifier asks for the space below or for
+ * either side, and for the control's start or end edge in place of its middle. It grows from the edge that
+ * faces the control; a flip does not move that origin, which is why it grows from so near its size.
  */
 @layer components.ui {
   .tooltip {
@@ -43,16 +45,85 @@
       transform-origin: top;
     }
 
+    /* Line up with the control's start edge, or its end edge, instead of its middle: for a wide control. */
+    &.tooltip-start {
+      --anchored-inline: span-inline-end;
+    }
+
+    &.tooltip-end {
+      --anchored-inline: span-inline-start;
+    }
+
+    /*
+     * Beside the control, at its inline end or its inline start: to the right and to the left, and the other
+     * way round from right to left. It centers on the control's height; tooltip-start lines it up with the
+     * control's top and tooltip-end with its foot. With room at neither side it stands under the control or over it.
+     */
+    &.tooltip-inline-end, &.tooltip-inline-start {
+      --anchored-block: span-all;
+      @apply --anchored-beside;
+
+      &.tooltip-start {
+        --anchored-block: span-block-end;
+      }
+
+      &.tooltip-end {
+        --anchored-block: span-block-start;
+      }
+    }
+
+    &.tooltip-inline-end {
+      --anchored-inline: inline-end;
+      transform-origin: left;
+
+      &:dir(rtl) {
+        transform-origin: right;
+      }
+    }
+
+    &.tooltip-inline-start {
+      --anchored-inline: inline-start;
+      transform-origin: right;
+
+      &:dir(rtl) {
+        transform-origin: left;
+      }
+    }
+
     @media (forced-colors: active) {
       outline: 1px solid CanvasText;
       outline-offset: -1px;
     }
   }
 
-  /* Kept half a rem clear of the viewport's sides where an edge pushes it along its control, as its width is. */
+  /*
+   * Kept half a rem clear of the viewport's sides where an edge pushes it along its control, as its width is.
+   * Lined up with an edge of the control, it keeps that room on the side it runs toward and none on the edge it
+   * meets; beside the control the same room is kept above and below.
+   */
   @supports (position-area: block-end) {
-    .tooltip {
+    .tooltip:not(.tooltip-inline-start, .tooltip-inline-end) {
       margin-inline: .5rem;
+
+      &.tooltip-start {
+        margin-inline: 0 .5rem;
+      }
+
+      &.tooltip-end {
+        margin-inline: .5rem 0;
+      }
+    }
+
+    .tooltip:is(.tooltip-inline-start, .tooltip-inline-end) {
+      margin-block: .5rem;
+
+      &.tooltip-start {
+        margin-block: 0 .5rem;
+      }
+
+      &.tooltip-end {
+        margin-block: .5rem 0;
+      }
     }
   }
 }

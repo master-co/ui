@@ -8,6 +8,9 @@
  * words are a title and one line under it, a description or a path. With an excerpt, a passage of up to two
  * lines, the option turns to its first line: the icon and the end stand beside the title and the rest runs
  * under it. A match in an option is a mark, in the title's ink and weight so it is found in a muted line too.
+ * A list whose options are on their way says aria-busy="true": it shows its line for the wait where it would
+ * say it found nothing, and what it still holds of an older answer steps back. An option that is an action of
+ * the list (Create, Retry) is not one of its matches, so the line for no match still shows over it.
  */
 @layer components.ui {
   .listbox {
@@ -385,7 +388,10 @@
     }
   }
 
-  /* What the list says when nothing matches. It shows by itself once every option is hidden. */
+  /*
+   * What the list says when nothing matches. It shows by itself once every option is hidden. An action of the
+   * list is not a match: the line still shows with one under it.
+   */
   .listbox-empty {
     margin: 0;
     padding: 1.5rem .75rem;
@@ -394,8 +400,65 @@
     text-wrap: balance;
   }
 
-  .listbox:has(.listbox-option:not([hidden])) .listbox-empty {
+  .listbox:has(.listbox-option:not([hidden], .listbox-action)) .listbox-empty {
     display: none;
+  }
+
+  /*
+   * An action of the list, Create or Retry: an option the keys land on that stands for no value, written after
+   * the empty line, or after a separator that follows it. Under that line, when nothing matches, it takes back
+   * half of the line's room, so the words and what can be done about them read as one.
+   */
+  .listbox:not([aria-busy="true"], :has(.listbox-option:not([hidden], .listbox-action))) .listbox-empty:not([hidden]) {
+    & + .listbox-action, & + .listbox-separator + .listbox-action {
+      margin-block-start: -.75rem;
+    }
+  }
+
+  /*
+   * What the list says while its options are on their way: the quiet line its listbox-empty is, in the same
+   * place and as tall, so the one gives way to the other without the list moving. It may lead with a spinner
+   * where nothing else of the pattern holds one. It shows only in a busy list with no option to show; while
+   * older options are still there, they are what the reader looks at.
+   */
+  .listbox-busy {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    margin: 0;
+    padding: 1.5rem .75rem;
+    color: var(--color-text-muted);
+    text-align: center;
+    text-wrap: balance;
+
+    .spinner {
+      --spinner-size: .875rem;
+    }
+  }
+
+  /*
+   * Busy: the page says aria-busy="true" on the list while it waits for its options. The list does not know yet
+   * whether it is empty, so its empty line is not shown; and the options it still holds answered an older
+   * question, so they step back until the new ones take their place. They wait 160ms to do it, as the veil of
+   * a busy region does: an answer that comes at once changes nothing on the way. Nothing travels, so reduced
+   * motion keeps the fade.
+   */
+  .listbox[aria-busy="true"] {
+    cursor: progress;
+
+    .listbox-empty {
+      display: none;
+    }
+
+    .listbox-option {
+      opacity: .5;
+      transition: opacity var(--duration-quick) var(--easing-glide) 160ms;
+    }
+
+    &:not(:has(.listbox-option:not([hidden], .listbox-action))) .listbox-busy {
+      display: flex;
+    }
   }
 
   /* A caption or a rule with no visible option left under its list has nothing to introduce. */
@@ -403,7 +466,16 @@
     display: none;
   }
 
-  :is(.listbox-option, .listbox-body, .listbox-path, .listbox-excerpt, .listbox-end)[hidden]:not([hidden="until-found" i]) {
+  /*
+   * A rule parts the values from the action under them: with no value left the empty line stands there, and
+   * with the action hidden the rule has nothing to part.
+   */
+  .listbox:not(:has(.listbox-option:not([hidden], .listbox-action))) .listbox-separator,
+  .listbox-separator:has(+ .listbox-action[hidden]) {
+    display: none;
+  }
+
+  :is(.listbox-option, .listbox-body, .listbox-path, .listbox-excerpt, .listbox-end, .listbox-busy)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }

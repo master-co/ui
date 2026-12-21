@@ -30,7 +30,111 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
-항목에 자체 `value`를 지정하면 그 값을 사용하고, 지정하지 않으면 하위 항목의 합계를 사용합니다. 하위 항목이 없는 항목은 안쪽 링에만 조각이 생깁니다. 범례에는 상위 항목의 이름이 나오고, 하위 항목의 이름은 값 표시와 각 데이터 포인트의 이름에 포함됩니다. 이 차트는 세 번째 링을 표시하지 않으므로 두 단계로 구성하고 항목별 하위 항목 수를 적게 유지합니다. 더 많은 항목을 보여 주려면 [트리맵](/charts/treemap)을 사용합니다.
+항목에 자체 `value`를 지정하면 그 값을 사용하고, 지정하지 않으면 하위 항목의 합계를 사용합니다. 하위 항목이 없는 항목은 안쪽 링에만 조각이 생깁니다. 범례에는 상위 항목의 이름이 나오고, 하위 항목의 이름은 값 표시와 각 데이터 점의 이름에 포함됩니다. 이 차트는 세 번째 링을 표시하지 않으므로 두 단계로 구성하고 항목별 하위 항목 수를 적게 유지합니다. 더 많은 항목을 보여 주려면 [트리맵](/charts/treemap)을 사용합니다.
+
+## 하위 항목이 없는 부분 \{#uneven\}
+
+실제 데이터가 어디서나 두 단계인 경우는 드뭅니다. `children`이 없는 부분은 자체 `value`를 지정하며 안쪽 링에만 조각으로 놓이고, 그 위의 바깥 링은 비워 둡니다. 이런 부분은 마지막에 두어 바깥 링이 끊기지 않고 한 줄로 이어지게 하고, 남은 것에는 `category: 'gray'`를 지정하세요.
+
+<ComponentPreview name="uneven" height={326} narrowHeight={464} title="하위 항목이 없는 부분" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Storage</h3>
+    <p class="card-description">248 GB by kind, and by format where it is known</p>
+  </div>
+  <figure class="chart chart-split" id="formats" style="--chart-size: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('formats'), {
+    type: 'sunburst',
+    label: 'Storage used by kind and by format, in gigabytes',
+    format: function (value) { return value + ' GB' },
+    series: [
+      { name: 'Photos', children: [{ name: 'RAW', value: 68 }, { name: 'JPEG', value: 44 }] },
+      { name: 'Video', children: [{ name: '4K', value: 52 }, { name: '1080p', value: 22 }] },
+      { name: 'Documents', value: 38 },
+      { name: 'Other', value: 24, category: 'gray' }
+    ]
+  })
+})
+</script>`} />
+
+`value`와 `children`을 함께 지정한 부분은 자신의 값으로 그려지며, 하위 항목들은 합이 얼마든 그 부분의 각도 전체를 나누어 씁니다. 따라서 둘 중 하나만 지정하세요. 이름 붙은 하위 항목 외에 그 부분이 담고 있는 나머지는 그 자체로 하나의 하위 항목으로 두고, 무엇인지 알 수 있는 이름을 붙이세요.
+
+## 조각 선택 \{#select\}
+
+`select: true`를 지정하면 두 링 어느 쪽의 조각이든 선택할 수 있으며, 페이지는 그 조각이 담은 내용을 차트 옆에 보여 줍니다. `chartselect`는 `detail`에서 어느 조각인지 알려 줍니다. `series`는 지정한 `series`에서 그 부분의 인덱스이고, `child`는 그 부분의 `children` 중 조각의 인덱스이며, 안쪽 링의 조각이면 `null`입니다. 두 값으로 자체 데이터에서 조각을 읽으세요. `name`은 조각의 이름이고, `index`는 데이터에 담긴 순서대로, 즉 부분 다음에 그 하위 항목 순으로 조각을 세므로, 범례에서 다른 부분을 숨겨도 둘 다 바뀌지 않습니다. 여기서 범례는 `toggle: false`인 일반 목록이므로, 차트 아래에서 읽는 조각은 언제나 그려진 조각입니다.
+
+<ComponentPreview name="select" height={510} narrowHeight={690} title="조각 선택" bodyClass="p-lg" behaviors html={`<div class="card max-w(480) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Spend</h3>
+    <p class="card-description">$12,600 this month, by team and service</p>
+  </div>
+  <figure class="chart chart-split" id="spend" style="--chart-size: 11rem"></figure>
+  <section class="flex flex-col gap-xs mt-md" aria-labelledby="spend-slice">
+    <h4 class="heading heading-xs" id="spend-slice">All teams</h4>
+    <dl class="data-list">
+      <div class="data-list-item">
+        <dt class="data-list-term">Spend</dt>
+        <dd class="data-list-value" id="spend-amount">$12,600</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Share of the month</dt>
+        <dd class="data-list-value" id="spend-share">100%</dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Against last month</dt>
+        <dd class="data-list-value" id="spend-change">+$840</dd>
+      </div>
+    </dl>
+  </section>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var teams = [
+    { name: 'Platform', children: [{ name: 'Compute', value: 4200, change: 310 }, { name: 'Storage', value: 1800, change: 120 }, { name: 'Network', value: 900, change: -40 }] },
+    { name: 'Data', children: [{ name: 'Warehouse', value: 3100, change: 420 }, { name: 'Pipelines', value: 1200, change: 90 }] },
+    { name: 'Web', children: [{ name: 'Hosting', value: 800, change: -80 }, { name: 'CDN', value: 600, change: 20 }] }
+  ]
+  var sum = function (list, key) { return list.reduce(function (total, each) { return total + each[key] }, 0) }
+  var dollars = function (value) { return '$' + value.toLocaleString('en-US') }
+  var signed = function (value) { return (value < 0 ? '−$' : '+$') + Math.abs(value).toLocaleString('en-US') }
+  var total = function (list) { return { value: sum(list, 'value'), change: sum(list, 'change') } }
+  var whole = total(teams.map(function (team) { return total(team.children) }))
+  var root = document.getElementById('spend')
+  // The event says the team and, for a slice of the outer ring, which of its services.
+  function show(detail) {
+    var team = detail.series === null ? null : teams[detail.series]
+    var slice = !team ? whole : detail.child === null ? total(team.children) : team.children[detail.child]
+    document.getElementById('spend-slice').textContent = !team ? 'All teams' : detail.child === null ? team.name : team.name + ', ' + detail.name
+    document.getElementById('spend-amount').textContent = dollars(slice.value)
+    document.getElementById('spend-share').textContent = Math.round(slice.value / whole.value * 1000) / 10 + '%'
+    document.getElementById('spend-change').textContent = signed(slice.change)
+  }
+  root.addEventListener('chartselect', function (event) { show(event.detail) })
+  MasterUI.chart(root, {
+    type: 'sunburst',
+    select: true,
+    toggle: false,
+    label: 'Spend this month by team and service, in dollars',
+    format: dollars,
+    series: teams
+  })
+})
+</script>`} caption="두 링 중 어느 쪽이든 조각을 누르거나, Tab과 방향키로 이동해 Enter를 누르면 차트 아래에서 그 조각을 읽을 수 있습니다. 다시 누르면 모든 팀이 표시됩니다." />
+
+## 선버스트 차트, 도넛 차트, 트리맵 \{#choosing\}
+
+선버스트 차트는 몇 개의 부분으로 된 전체에서, 각 부분이 무엇으로 이루어졌는지가 그 크기만큼 중요할 때 씁니다. 단계가 하나라면 [도넛 차트](/charts/donut)를 그리세요. 부분마다 조각이 하나뿐인 바깥 링은 새로운 것을 알려 주지 않습니다. 부분이 다섯 개를 넘거나 바깥 링의 조각이 열두 개를 넘으면 가느다란 조각은 읽히지 않으므로 [트리맵](/charts/treemap)이 더 잘 담습니다. 부분들의 구성을 서로 비교하려면 [전체 대비 비중으로 쌓은 막대](/charts/bar#percent)를, 크기도 유지하려면 [마리메코 차트](/charts/marimekko)를 그리세요. 두 부분의 바깥 조각은 서로 다른 각도에서 시작하므로 서로 비교할 수 없습니다.
+
+## 접근성 \{#accessibility\}
+
+- 두 링의 각 조각은 목록 항목입니다. 부분은 “Platform: $6,900 (54.8%)”처럼 이름, 값, 전체 대비 비율을 알리고, 하위 항목은 “Platform, Compute: $4,200 (33.3%)”처럼 소속 부분을 먼저 알리므로 그림 없이도 위치를 알 수 있습니다.
+- 방향키는 다음 부분으로 가기 전에 한 부분과 그 하위 항목을 차례로 이동하며, 이는 목록을 읽는 순서와 같습니다. 값 표시는 가운데에 놓이고, 포커스를 받은 조각은 자체 가장자리를 따라 윤곽선이 그려집니다.
+- 하위 항목은 소속 부분 색의 한 단계로 형제 항목과 구별되며, 범례에는 이 단계의 이름이 나오지 않습니다. 이름은 값 표시와 목록에만 있으므로, 하위 항목이 핵심이라면 차트 주변의 문구나 [표](/components/table)에서 이름을 밝히세요.
+- `select`를 지정하면 플롯은 목록 상자가, 각 조각은 옵션이 되므로 스크린 리더가 어느 조각이 선택되었는지 알려 줍니다.
+
+모든 형태에 공통인 내용은 [차트 활용](/guide/charts#accessibility)에 있습니다.
 
 ## 옵션 \{#options\}
 
@@ -39,10 +143,13 @@ addEventListener('DOMContentLoaded', function () {
 | `label` | 없음 | 차트가 보여 주는 내용과 단위를 설명하는 접근성 이름 |
 | `series` | `[]` | 각 계열에 `name`과 차트 유형에 맞는 `values`, `value`, `points`, `ranges` 또는 `children`을 지정합니다. `category`, `type`, `low`와 `high`, 링의 `max`는 선택 사항입니다. |
 | `format` | 로캘 기본 형식 | 값의 표시 형식입니다. |
+| `select`, `selected` | `false`, 없음 | 누르기, Enter 또는 Space로 [조각을 선택](#select)할 수 있는지 여부와, 처음에 선택되어 있는 조각의 인덱스입니다. |
 | `legend`, `toggle` | 계열이 두 개일 때 표시, `true` | 범례를 표시할지, 범례 항목을 체크박스로 표시할지 설정합니다. |
 
-값 표시, 키보드 조작, 범례, 색상, 눈금은 모든 차트 유형에 공통입니다. [차트](/components/chart)에서 전체 옵션, 클래스, 사용자 지정 속성을 확인할 수 있습니다.
+값 표시, 키보드 조작, 범례, 색상, 눈금은 모든 차트 유형에 공통으로 적용됩니다. [차트](/components/chart)에서 공통 동작과 모든 옵션, 클래스, 사용자 지정 속성을 확인할 수 있습니다.
 
 ## 관련 항목 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['donut', 'pie', 'treemap']} />
+<ComponentLinks kind="charts" slugs={['donut', 'pie', 'treemap', 'marimekko', 'bar']} />
+
+<ComponentLinks slugs={['table']} />

@@ -3,28 +3,42 @@
   "name": "select",
   "title": "Select",
   "tier": "component",
-  "category": "Forms",
+  "category": "Inputs",
   "description": "A native select whose option list is drawn in the same material.",
   "use": "One value from a list of readable options, when the list is too long to show whole or space is tight. The browser keeps the keys, type-ahead and the form value.",
   "instead": [
     { "when": "The list is long and the reader finds a value by typing", "use": "combobox" },
     { "when": "There are two to five short options that fit in one row", "use": "segmented" },
     { "when": "Every option should stay visible, a row each", "use": "radio" },
-    { "when": "Options need rich content in every browser or filtering by a script", "use": "listbox" }
+    { "when": "Options need rich content in every browser or filtering by a script", "use": "listbox" },
+    { "when": "Several of a few options, which a reader should see and tick one by one", "use": "checkbox" },
+    { "when": "Many of a long list, with what is chosen kept in view or put in order", "use": "transfer" },
+    { "when": "One value found through levels, a country and then a city, in one field", "use": "cascader" }
   ],
   "composes": ["input"],
   "script": "none",
   "keyboard": [
     { "keys": "Enter, Space, ArrowDown, ArrowUp", "action": "Open the list or move through its options, as the native select does" },
     { "keys": "Typing", "action": "Moves to the option that starts with the typed letters" },
-    { "keys": "Escape", "action": "Closes the list" }
+    { "keys": "Escape", "action": "Closes the list" },
+    { "keys": "ArrowDown, ArrowUp, Home, End, Space", "action": "In a list in the page (multiple, or a size above one), move through the rows and choose, as the native list box does; in the customizable list Space and Enter check or uncheck the row the keys are on" }
   ],
   "platform": [
-    { "feature": "appearance: base-select", "fallback": "The select keeps its well and chevron and opens the platform's own option list; select-option has no effect" }
+    { "feature": "appearance: base-select", "fallback": "The select keeps its well and chevron and opens the platform's own option list, which names a group by its label attribute and draws the separator itself; select-option, select-group, select-label and select-separator have no effect" },
+    { "feature": "<selectedcontent>, which repeats the chosen option in the closed control", "fallback": "The closed select shows the chosen option whole, its select-detail and its select-description included, on one line, and is as wide as its longest option" },
+    { "feature": "appearance: base-select on a list in the page (multiple, or a size above one)", "fallback": "The well holds the platform's own list box: its rows, at the height the platform gives them, and its own mark of a chosen row in place of the check. With a mouse the well is as tall as in a browser that draws the rows, so it shows more of them" },
+    { "feature": "Typed attr(), which reads size for the height of a customizable list in the page", "fallback": "The list is at most four rows tall and scrolls" },
+    { "feature": ":has(), for the prompt of a required select", "fallback": "The prompt reads in the value's ink" }
   ],
   "classes": [
     { "name": "select", "kind": "root", "elements": ["select"], "label": true, "description": "A native select drawn as a well with a chevron" },
     { "name": "select-option", "kind": "part", "of": "select", "elements": ["option"], "description": "An option in the customizable list: a row that takes a chip tone under the pointer or the keys, with a check on the current one" },
+    { "name": "select-detail", "kind": "part", "of": "select", "description": "In an option, the words only the open list shows, such as a currency's name beside its letters: there they take the option's ink and the short form beside them the muted ink. The selectedcontent that repeats the chosen option in the closed control leaves them out, so the control shows the short form alone. Write a button holding a selectedcontent first in the select" },
+    { "name": "select-body", "kind": "part", "of": "select", "description": "In an option, around its words and its select-description: the two stack, and the row's icon stands on the first line. The selectedcontent that repeats the chosen option in the closed control lays it back into one line" },
+    { "name": "select-description", "kind": "part", "of": "select", "description": "One muted line of help under an option's words, inside select-body. Only the open list shows it: the selectedcontent in the closed control leaves it out. Write a button holding a selectedcontent first in the select, and keep the line to a phrase that can follow the title, since the platform's own list reads the two as one line" },
+    { "name": "select-group", "kind": "part", "of": "select", "elements": ["optgroup"], "description": "A group of options. Keep its label attribute, which names the group in the platform's own list, and write the same words in a select-label for the customizable one" },
+    { "name": "select-label", "kind": "part", "of": "select", "elements": ["legend"], "description": "A group's caption in the customizable list: the legend written first in its select-group, in the quiet type of a menu's label" },
+    { "name": "select-separator", "kind": "part", "of": "select", "elements": ["hr"], "description": "A hairline between groups of options, running to the list's edges" },
     { "name": "select-raised", "kind": "modifier", "of": "select", "description": "A raised select for toolbars and filter rows, beside buttons; 38px tall unless a size is set" },
     { "name": "select-sm", "kind": "modifier", "of": "select", "exclusive": "size", "description": "32px tall; the default is 38px, a button's height" },
     { "name": "select-lg", "kind": "modifier", "of": "select", "exclusive": "size", "description": "44px tall; the default is 38px, a button's height" }
@@ -33,11 +47,14 @@
     { "on": "select", "name": "open", "mark": ":open", "description": "The select keeps its focused face and, in the customizable select, the chevron turns over" },
     { "on": "select", "name": "invalid", "mark": "aria-invalid=\"true\"", "description": "A danger contour that stays while focused or open; the field-error in the same field shows and replaces the hint" },
     { "on": "select", "name": "user-invalid", "mark": ":user-invalid", "description": "The same drawing from the browser's own constraint, a required select left on an empty option, once the reader has changed it or tried to submit" },
-    { "on": "select", "name": "disabled", "mark": "disabled", "description": "Disabled ink; a raised select drops to a flat well" },
+    { "on": "select", "name": "prompt", "mark": ":required:has(.select-option[value=\"\"]:checked)", "description": "A required select standing on an option with an empty value: its words are a prompt, in the muted ink of a field's placeholder, until a choice is made" },
+    { "on": "select", "name": "multiple", "mark": "multiple", "description": "A list in the page that takes several choices: a well of rows with no chevron, which scrolls. A chosen row carries the check" },
+    { "on": "select", "name": "sized", "mark": "size", "description": "With a size above one, a list in the page as tall as that many rows of 32px, whatever it holds; with multiple and no size, four. On a touch screen it is as tall as the rows it holds, up to that many of 44px" },
+    { "on": "select", "name": "disabled", "mark": "disabled", "description": "Disabled ink; a raised select drops to a flat well, and the rows of a list in the page step back with it" },
     { "on": "select-option", "name": "disabled", "mark": "disabled", "description": "Disabled ink, and no tone under the pointer" }
   ],
   "properties": [
-    { "name": "--select-height", "default": "2.375rem", "description": "Minimum block size: 38px, a button's height, with 32px for small and 44px for large" },
+    { "name": "--select-height", "default": "var(--height-control)", "description": "Minimum block size: a button's height, the theme's --height-control (38px), with --height-control-sm (32px) for small and --height-control-lg (44px) for large" },
     { "name": "--select-padding-x", "default": ".75rem", "description": "Inline padding before the value; the chevron stands in the padding at the end" },
     { "name": "--select-font-size", "default": "var(--font-size-body)", "description": "Text size of the value and the options" },
     { "name": "--select-radius", "default": "var(--radius-control)", "description": "Corner radius: 10px, with 8px for small and 12px for large" },

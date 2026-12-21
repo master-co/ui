@@ -13,12 +13,32 @@
  * also the preset's display utilities, which would lay them out as a table again. Without subgrid each row lays
  * the same tracks by itself, so only a track sized by its content can differ from row to row.
  */
+
+/*
+ * The least and the greatest width of a column the reader sizes are lengths, registered so that a script reads
+ * what they come to in pixels at the text size the page is read at: the table behavior announces them from here.
+ * The table that holds a handle declares them in rem below; these are the same widths at the default size.
+ */
+@property --table-column-min {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 48px;
+}
+
+@property --table-column-max {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 960px;
+}
+
 @layer components.ui {
   .table, .table-grid {
     --table-padding-x: 1rem;
     --table-padding-y: .75rem;
     /* The height of a row's line of words, which a button in a table-baseline row keeps to. */
     --table-line: calc(var(--font-size-body) * 1.45);
+    /* The ink of the ring around a row that would take what is carried. */
+    --table-marker: var(--color-focus);
     width: 100%;
     color: var(--color-text-body);
     font-size: var(--font-size-body);
@@ -526,6 +546,194 @@
   }
 
   /*
+   * A column the reader sizes. table-resize is the handle at the end edge of a heading: a separator whose value
+   * is the column's width in pixels. A script writes that width to --table-column-width on the heading and to the
+   * handle's aria-valuenow, and the stylesheet lays the column out from it, no narrower than --table-column-min
+   * and no wider than --table-column-max. The two are set here for every column and on a heading for its own,
+   * and they are the only limits: the script writes what they come to in the handle's aria-valuemin and
+   * aria-valuemax, so a limit in rem and the number a screen reader hears grow together with the text.
+   *
+   * A table that holds a handle is laid out by the fixed algorithm: a column is as wide as its heading says,
+   * whatever its cells hold, so a drag moves one edge and every other column keeps its width. Every heading
+   * names one. Columns that come to less than the table leave the rest to an empty cell that ends each row,
+   * drawn here, so no column stretches to fill it; columns that come to more make the table wider than its
+   * region, which a scroll area scrolls. A cell wraps its words inside its column, and a heading clips its own.
+   */
+  .table:has(.table-resize) {
+    --table-column-min: 3rem;
+    --table-column-max: 60rem;
+    table-layout: fixed;
+
+    & .table-heading {
+      width: clamp(var(--table-column-min), var(--table-column-width), var(--table-column-max));
+      /* Across only: the handle's target may reach past the heading's top and foot. */
+      overflow-x: clip;
+      text-overflow: ellipsis;
+    }
+
+    /* The two columns that take the width of what they hold have no content to ask here: a checkbox, a small button. */
+    & .table-heading.table-select {
+      width: var(--table-column-width, calc(var(--table-padding-x) + 1.125rem));
+    }
+
+    & .table-heading.table-actions {
+      width: var(--table-column-width, calc(var(--table-padding-x) + var(--height-control-sm)));
+    }
+
+    /* Words break where the column ends; figures stay whole, so the least width a column goes keeps them. */
+    & .table-cell:not(.table-numeric) {
+      overflow-wrap: anywhere;
+    }
+
+    /* While a handle is held, nothing in the table is selected by the drag, and the pointer keeps its cursor. */
+    &:has(.table-resize:active) {
+      cursor: col-resize;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* The cell that takes what the columns leave. It carries its row's line on, and nothing else. */
+    & .table-row::after {
+      content: '';
+      display: table-cell;
+      border-block-end: 1px solid var(--color-line-hair);
+    }
+
+    & .table-row:where(:last-child)::after {
+      border-block-end-color: transparent;
+    }
+
+    & :where(:not(:last-child)) .table-row:where(:last-child)::after {
+      border-block-end-color: var(--color-line-hair);
+    }
+
+    & .table-row:where(:has(.table-heading))::after {
+      border-block-end-color: var(--color-line-divider);
+    }
+
+    /* A selected row is a sheet as wide as its columns: past them the table's own surface shows. */
+    & .table-row:where([aria-selected="true"])::after {
+      border-block-end-color: transparent;
+      background: var(--surface-color, var(--color-surface-base));
+    }
+
+    & .table-row:where(:has(+ .table-row[aria-selected="true"]))::after {
+      border-block-end-color: transparent;
+    }
+
+    @media (forced-colors: active) {
+      & .table-row::after {
+        border-block-end-color: GrayText;
+      }
+
+      & .table-row:where(:has(.table-heading))::after {
+        border-block-end-color: CanvasText;
+      }
+    }
+  }
+
+  /* Where the headings stay in view, the end of their row stays with them. */
+  .table-sticky .table-row:where(:has(.table-resize))::after {
+    position: sticky;
+    inset-block-start: var(--table-sticky-top, 0px);
+    z-index: 1;
+    background: var(--surface-color, var(--color-surface-base));
+  }
+
+  /* The heading places its handle. A heading that stays in view, or is pinned, is placed already. */
+  .table-heading:where(:has(.table-resize)) {
+    position: relative;
+  }
+
+  /*
+   * The handle: 9px at the end of the heading, inside it, so the last column's handle does not widen what scrolls.
+   * Nothing shows at rest. The pointer over the headings draws a short line on every edge that moves, the line
+   * under the pointer darkens, and the keys' focus draws the handle's own box.
+   */
+  .table-resize {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    z-index: 1;
+    width: 9px;
+    border-radius: calc(var(--radius-chip) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    outline: none;
+    cursor: col-resize;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset-block: .375rem;
+      inset-inline-end: 0;
+      width: 1px;
+      background: var(--color-line-strong);
+      opacity: 0;
+      transition: opacity var(--duration-quick) var(--easing-glide);
+
+      @media (forced-colors: active) {
+        background: CanvasText;
+        forced-color-adjust: none;
+      }
+    }
+
+    @media (hover: hover) {
+      &:hover::after {
+        width: 2px;
+        background: var(--color-line-mark);
+        opacity: 1;
+      }
+    }
+
+    /* Held: the line is ink for as long as the drag lasts. */
+    &:active::after {
+      inset-block: 0;
+      width: 2px;
+      background: var(--color-focus);
+      opacity: 1;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: -2px;
+
+      @media (forced-colors: active) {
+        outline-color: Highlight;
+      }
+    }
+
+    &[aria-disabled="true"] {
+      cursor: default;
+      pointer-events: none;
+    }
+
+    /*
+     * On touch the target is 24px across, inside the column, and 44px tall: it reaches past the heading's top
+     * and foot, and the heading is no taller for it. Without a pointer to hover, the line is always there.
+     */
+    @media (pointer: coarse) {
+      &::before {
+        @apply --touch-target;
+        inset-inline: -15px 0;
+      }
+
+      &:not([aria-disabled="true"])::after {
+        opacity: 1;
+      }
+    }
+  }
+
+  @media (hover: hover) {
+    .table-row:hover .table-resize:not([aria-disabled="true"])::after {
+      opacity: 1;
+    }
+  }
+
+  /*
    * Pinned: a column that stays at the start edge while the others scroll across under it, on its heading and
    * its cells, such as the name every other column is read against; table-pinned-end stays at the end edge, as
    * a column of actions does. It stands on the color of the surface the table is in, under the tone of its row,
@@ -610,6 +818,19 @@
   }
 
   /*
+   * A group of rows the browser leaves alone until it comes near the view: the rows of a very long table-grid,
+   * some tens to a group. Until then it is neither laid out nor painted, and keeps the room of --table-rows rows
+   * of one line; once it has been drawn it keeps the room it measured. Containment ends a subgrid, so the group
+   * lays the table's tracks itself: lengths and shares come out the same in every group, a track sized by its
+   * content does not. A <table> has no such group: the table algorithm sizes every column from every row.
+   */
+  .table-grid .table-group.table-deferred {
+    grid-template-columns: var(--table-columns);
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto calc(var(--table-rows, 20) * (var(--table-line) + 2 * var(--table-padding-y) + 1px));
+  }
+
+  /*
    * A row is a box here, so it draws its own line, its own selection and the mark of a current row, and it is
    * what places a main link's target. The last row ends the table, unless another group follows its own.
    */
@@ -670,6 +891,25 @@
 
     &:has(+ .table-grid-row[aria-selected="true"]) {
       border-block-end-color: transparent;
+    }
+  }
+
+  /*
+   * The row that would take what is carried, a folder in a list of files: it is ringed in the marker's ink, as a
+   * tree rings a branch. ARIA has no word for the place a drag would land in, so this is a class, set by the
+   * script that carries and taken away when the carry ends. The ring is an outline inside the row's own box: it
+   * takes no room, so nothing shifts under the pointer, and it lies over the sheet of a selected row and the tone
+   * of a current one, which stay as they are under it.
+   */
+  :is(.table-row, .table-grid-row).table-into {
+    border-radius: calc(var(--radius-control-sm) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    outline: 1.5px solid var(--table-marker);
+    outline-offset: -1.5px;
+
+    @media (forced-colors: active) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
     }
   }
 

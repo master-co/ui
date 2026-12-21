@@ -5,7 +5,9 @@ description: "用一个 HTML 表单构建聊天消息或 AI 提示词输入框�
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
 消息编辑器用于撰写消息或提示词。凸起面板内有一个无独立边框、随文本增高的输入区，输入区下方是一排低调的工具按钮，发送按钮位于末尾。输入区聚焦时，面板会像[输入框](/components/input)一样显示一道墨色轮廓和柔和的光晕。
 
@@ -44,6 +46,24 @@ import ContractTable from '~/site/components/ContractTable.astro'
   </div>
 </form>`} />
 
+## 无效状态 \{#invalid\}
+
+消息按当前内容无法发送时（例如超出字数上限），为输入区设置 `aria-invalid="true"`：面板会显示危险色轮廓，输入区聚焦时也保持不变，光晕则使用危险色调。留空的 `required` 输入区在读者尝试发送后，也会通过 `:user-invalid` 显示同样的样式。请在编辑器旁用文字说明问题所在，并用 `aria-describedby` 将输入区关联到这段文字。
+
+<ComponentPreview name="invalid" height={216} mediumHeight={232} narrowHeight={296} title="无效状态" background="plain" bodyClass="p-lg" html={`<div class="field max-w(480) mx-auto">
+  <label for="composer-update">Status banner</label>
+  <form class="composer">
+    <textarea class="composer-field" id="composer-update" name="update" aria-invalid="true" aria-describedby="composer-update-error">Slow payments in Frankfurt since 14:10: cards and transfers confirm after two minutes. Next update at 15:00.</textarea>
+    <div class="composer-toolbar">
+      <div class="composer-end">
+        <span class="composer-hint">108 / 100</span>
+        <button class="btn btn-primary btn-sm">Post</button>
+      </div>
+    </div>
+  </form>
+  <span class="field-error" id="composer-update-error">A banner holds 100 characters. Shorten this one by 8.</span>
+</div>`} />
+
 ## 禁用 \{#disabled\}
 
 禁用输入区后，面板呈凹槽状，不再抬升。请同时禁用发送按钮，并在占位文本中或编辑器旁说明原因。
@@ -63,14 +83,78 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ```js
 field.addEventListener('keydown', event => {
-  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+  if (event.key === 'Enter' && !event.shiftKey && !event.defaultPrevented && !event.isComposing && event.keyCode !== 229) {
     event.preventDefault()
     field.form.requestSubmit()
   }
 })
 ```
 
-各产品的按键约定不同，请在工具按钮旁用 `composer-hint` 说明这组快捷键。
+各产品的按键约定不同，请在工具按钮旁用 `composer-hint` 说明这组快捷键。监听器会跳过默认行为已被阻止的按键：[建议列表](#suggestions)打开时，Enter 用于接受一条建议，不能同时发送消息。
+
+## 提及和命令 \{#suggestions\}
+
+在聊天中输入 `@` 会列出可以提及的人，后面输入的字符会进一步缩小范围。这是附着在光标上的[组合框](/components/combobox)模式：输入区为正在输入的词打开一个浮动的[列表框](/components/listbox)。`suggest` [行为脚本](/guide/behaviors)读取这个词，隐藏不匹配的选项，用方向键切换当前选项，并用接受的选项替换已输入的内容。
+
+<ComponentPreview name="mentions" height={416} title="提及" bodyClass="content-end p-lg" behaviors html={`<form class="composer max-w(480) mx-auto" style="--composer-max-rows: 3">
+  <div id="mention-people" popover="manual" class="listbox" role="listbox" aria-label="People" data-trigger="@">
+    <div class="listbox-option" role="option" data-value="@misaki"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/misaki-sato.webp" alt=""></span>Misaki Sato<span class="listbox-end">@misaki</span></div>
+    <div class="listbox-option" role="option" data-value="@kenta"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt=""></span>Kenta Nakamura<span class="listbox-end">@kenta</span></div>
+    <div class="listbox-option" role="option" data-value="@meiling"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/meiling-wang.webp" alt=""></span>Mei-Ling Wang<span class="listbox-end">@meiling</span></div>
+    <div class="listbox-option" role="option" data-value="@pohan"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt=""></span>Po-Han Chen<span class="listbox-end">@pohan</span></div>
+    <div class="listbox-option" role="option" data-value="@seoyeon"><span class="avatar avatar-xs"><img class="avatar-image" src="/demo/people/seoyeon-kim.webp" alt=""></span>Seo-yeon Kim<span class="listbox-end">@seoyeon</span></div>
+    <div class="listbox-empty">Nobody on the team matches.</div>
+  </div>
+  <textarea class="composer-field" name="message" aria-label="Reply" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="mention-people" placeholder="Reply, and type @ to mention someone"></textarea>
+  <div class="composer-status" role="status"></div>
+  <div class="composer-toolbar">
+    <div class="composer-end">
+      <span class="composer-hint">@ to mention</span>
+      <button class="btn btn-primary btn-square btn-sm" aria-label="Send"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(-90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(-90 8 8)"/></svg></button>
+    </div>
+  </div>
+</form>`} caption="输入 @ 和名字的前几个字母，然后按 Enter 或 Tab。" />
+
+每个列表都是编辑器内的一个 `popover="manual"` 列表框，用 `data-trigger` 指明由哪个符号打开。输入区在 `aria-controls` 中列出它的列表，并设置 `aria-autocomplete="list"` 和 `aria-haspopup="listbox"`。选项代表它的 `data-value`，其中连同符号写出完整的值，如 `@misaki`：这段文字会替换符号和查询词，后面再加一个空格。接受的内容是输入区值中的纯文本，因此表单会把它发送出去，屏幕阅读器也会像读消息的其余部分一样读出它；显示消息时，再把每个名字绘制为[提及](/components/mention)。
+
+- **符号只在词首打开对应的列表。** 像 `misaki@atlas.dev` 这样的地址不会打开任何列表。空格会结束这个词并关闭列表。
+- **Enter 或 Tab 接受，Escape 关闭。** 方向键切换当前选项；按下某个选项会接受它，光标仍留在输入区中。Escape 关闭列表，已输入的文字保持原样；同一个词不会再次打开列表。
+- **文字的写入方式与键盘输入相同。** 撤销会回到之前输入的内容，输入区也会派发 `input`，因此框架会像收到按键一样得知这次变化。
+- **列表位于编辑器上方，与面板同宽。** textarea 不会告知光标的位置；要找到光标，就得绘制一份隐藏的输入区副本来测量，而遇到任何没有预料到的字体、缩放或滚动位置都会出错。位置固定的列表不需要测量，能与所属的面板对齐，在手机上也正好位于拇指预期的地方，即键盘上方。上方没有空间时，列表显示在编辑器下方。
+
+带 `data-trigger-at="line"` 的列表只在符号位于行首时打开，命令正是在行首输入的。
+
+<ComponentPreview name="commands" height={384} title="命令" bodyClass="content-end p-lg" behaviors html={`<form class="composer max-w(480) mx-auto" style="--composer-max-rows: 3">
+  <div id="slash-commands" popover="manual" class="listbox" role="listbox" aria-label="Commands" data-trigger="/" data-trigger-at="line">
+    <div class="listbox-option" role="option" data-value="/deploy"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.3333C4 4.6667 3.6667 8.6667 5.6667 12.3333H10.3333C12.3333 8.6667 12 4.6667 8 1.3333Z"/><circle cx="8" cy="6.6667" r="0.85" fill="currentColor" stroke="none"/><path d="M10.016 12.3333Q10.1079 12.4463 10.2446 12.5147L12.5342 13.6594A0.6999 0.6999 0 0 0 13.5377 13.1484L14.1443 9.5091Q14.1989 9.1824 13.9807 8.9328L11.9808 6.6473A0.7011 0.7011 0 0 0 11.3582 6.4146C11.5022 7.0678 11.5536 7.7269 11.5195 8.3865L11.635 7.7707L13.1346 9.4845L12.6181 12.5833L10.8942 11.7215L11.1203 10.5157C10.924 11.1275 10.6597 11.7349 10.3333 12.3333H10.016ZM4.6418 6.4146A0.6958 0.6958 0 0 0 4.0192 6.6473L2.0193 8.9328Q1.8012 9.1824 1.8557 9.5091L2.4623 13.1484A0.6999 0.6999 0 0 0 3.4658 13.6594L5.7554 12.5147Q5.8921 12.4463 5.984 12.3333H5.6667C5.3403 11.7349 5.076 11.1275 4.8797 10.5157L5.1058 11.7215L3.3819 12.5833L2.8654 9.4845L4.365 7.7707L4.4805 8.3865C4.4464 7.7269 4.4978 7.0678 4.6418 6.4146Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6.6667 15L9.3333 15"/></svg><span class="listbox-body"><span>Deploy</span><span class="listbox-description">Ship this branch to production</span></span><span class="listbox-end">/deploy</span></div>
+    <div class="listbox-option" role="option" data-value="/rollback"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3L3.1414 5.8586A0.2 0.2 0 0 0 3.1414 6.1414L6 9"/><path d="M2.715 6.4108A0.4996 0.4996 0 0 0 3 6.5H9.5A2.9999 2.9999 0 0 1 10.6043 12.2894Q10.0722 12.5 9.5 12.5L5.9755 12.5006A0.5 0.5 0 0 0 5.9266 13.4946L6 13.5H9.5A3.9999 3.9999 0 0 0 10.9724 5.7808Q10.263 5.5 9.5 5.5L2.9621 5.5014A0.5007 0.5007 0 0 0 2.715 5.5892A0.7044 0.7044 0 0 0 2.715 6.4108Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg><span class="listbox-body"><span>Roll back</span><span class="listbox-description">Return to the last deployment</span></span><span class="listbox-end">/rollback</span></div>
+    <div class="listbox-option" role="option" data-value="/snooze"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.25 6C4.25 4.25 6 2.5 8 2.5C10 2.5 11.75 4.25 11.75 6V8.25C11.75 9.75 12.75 10.75 13.25 11.25Q13.5 11.75 12.75 11.75H3.25Q2.5 11.75 2.75 11.25C3.25 10.75 4.25 9.75 4.25 8.25Z"/><path d="M6.85 14Q8 15 9.15 14"/><path d="M6.5 5.75L9.1739 5.75A0.15 0.15 0 0 1 9.2878 5.9976L6.7122 9.0024A0.15 0.15 0 0 0 6.8261 9.25L9.5 9.25"/></svg><span class="listbox-body"><span>Snooze alerts</span><span class="listbox-description">Quiet this channel for an hour</span></span><span class="listbox-end">/snooze</span></div>
+    <div class="listbox-option" role="option" data-value="/assign"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.25" cy="4.5" r="2"/><path d="M2.25 13.75V12.5C2.25 10.7 3.85 9.5 5.35 9.5H7.15C8.65 9.5 10.25 10.7 10.25 12.5V13.75"/><path d="M11 6.3333L14.3333 6.3333"/><path d="M12.6667 4.6667L12.6667 8"/></svg><span class="listbox-body"><span>Assign</span><span class="listbox-description">Hand the incident to someone</span></span><span class="listbox-end">/assign</span></div>
+    <div class="listbox-empty">No command by that name.</div>
+  </div>
+  <textarea class="composer-field" name="message" aria-label="Message to #deploys" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="slash-commands" placeholder="Message #deploys, or type / for a command"></textarea>
+  <div class="composer-status" role="status"></div>
+  <div class="composer-toolbar">
+    <div class="composer-end">
+      <span class="composer-hint">/ for commands</span>
+      <button class="btn btn-primary btn-square btn-sm" aria-label="Send"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(-90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(-90 8 8)"/></svg></button>
+    </div>
+  </div>
+</form>`} caption="输入 / 并选择一个命令。在一行中间，斜杠只是普通的斜杠。" />
+
+将行为脚本挂载到编辑器上，或调用一次 `attach()`，为页面上的所有模式挂载：
+
+```js
+import { suggest } from '@master/ui/behaviors/suggest.js'
+
+const detach = suggest(document.querySelector('.composer'))
+```
+
+行为脚本不附带任何数据，只按文字筛选列表中已有的选项。人员来自服务器时，以 `{ filter: false }` 挂载它，并响应输入区派发的 `suggest` 事件，其 `detail` 包含 `trigger` 和 `query`：在响应返回之前为列表设置 `aria-busy="true"`，写入选项，然后移除 `aria-busy`。列表像所有[列表框](/components/listbox#loading)一样呈现等待状态：暂不显示无匹配的提示行，较早响应的选项弱化显示。忙碌的列表不会保留由行为脚本自行选定的当前选项，因此 Enter 会等待响应，而不是接受较早的结果；没有任何内容可显示的列表则根本不会打开。写入之前，输入区会派发一个可取消的 `accept` 事件，其中包含 `value`、`option` 以及符号和查询词所占的范围；如果要对命令做别的处理，而不是写入它的名称，请调用 `preventDefault()`。
+
+没有脚本时，输入区就是普通的 textarea：符号作为文字输入，不会打开任何列表。
+
+工具按钮中的[表情选择器](/components/emoji#composer)会把选中的表情符号写到光标原来的位置；以 `:` 为符号的列表则会在输入时按名称推荐表情符号。
 
 ## 无障碍 \{#accessibility\}
 
@@ -78,8 +162,21 @@ field.addEventListener('keydown', event => {
 - 编辑器使用 `<form>`，因此发送按钮可提交表单，密码管理器或扩展也能找到它。
 - 为图标按钮设置 `aria-label`。按 Tab 时，焦点从输入区移到工具按钮，并按阅读顺序依次移动。
 - 点击面板的内边距区域时，输入区默认不会获得焦点。要让点击整个面板都能聚焦输入区，请用 `<label>` 包裹输入区。
+- 带建议的输入区保留文本框的角色：textarea 不接受其他角色，文本框也没有 `aria-expanded`。当前选项由输入区上的 `aria-activedescendant` 指定；`composer-status` 是一个不占空间的 `role="status"` 区域，读者停顿后，行为脚本会在其中写明打开的列表有多少条建议。传入 `announce` 可用页面的语言播报这段内容。
+- 输入法正在组合文字时，行为脚本不读取任何内容，也不处理任何按键：Enter 和方向键都交给输入法。
+- 在触摸屏上，列表的每一行高 44px，轻点某一行不会让输入区失去焦点，因此键盘不会收起。
 - 在触摸屏上，输入区保持原有字号；由页面的[视口设置](/guide/installation#set-the-viewport)避免 iOS 在输入区聚焦时放大页面。
 - 回复正在生成时（例如 AI 助手的回复），保持输入区可用，让用户可以先起草下一条消息，并在发送按钮的位置放置一个用文字命名的“停止”按钮：禁用整个编辑器会把“停止”和草稿一并拿走。回复被停止时，说明它只是部分内容，而不是完整回复。
+
+## 键盘操作 \{#keyboard\}
+
+<ContractTable name="composer" show="keyboard" />
+
+## React、Svelte 和 Vue \{#frameworks\}
+
+`composer` 组件渲染表单、输入区，并为 `suggestions` 中的每一项渲染一个列表；它挂载行为脚本，把符号之后输入的内容交给 `onSuggest`，把接受的内容交给 `onAccept`。工具按钮是它的子元素，附件则与工具按钮一同传入。使用 `npx master-ui add composer` 将组件复制到项目中。[React、Svelte 和 Vue](/guide/frameworks) 介绍了这些组件的实现和用法。
+
+<FrameworkSource name="composer" />
 
 ## 类名 \{#classes\}
 
@@ -88,6 +185,10 @@ field.addEventListener('keydown', event => {
 ## 自定义属性 \{#custom-properties\}
 
 <ContractTable name="composer" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['message', 'combobox', 'mention', 'emoji', 'editor']} />
 
 ## 源码 \{#source\}
 

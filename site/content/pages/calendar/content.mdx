@@ -1,0 +1,131 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A calendar page is a whole screen given to a [schedule](/components/schedule): time as a surface, read by the month, the week or the day, and worked on with the hand. The frame is a [fixed app shell](/pages/app-shell#fixed) with three columns: the application's navigation as a rail of icons at the start, the schedule, and a panel at the end. The schedule's own header holds the period and the ways to move through it, the panel holds a small date picker and the calendars to show, and the hours scroll inside what is left. The page itself never scrolls.
+
+<PagePreview name="default" title="Calendar" example="calendar" caption="Press an event for its details, then Edit. Drag over empty time on Saturday to draw an event, or press a slot; drag an event to another day, or its lower edge for a new end. Turn a calendar off, search for “review”, and choose Month: Friday holds more than a day shows. Choose Tablet: the week keeps its seven days beside the rail and the panel is behind a button. Choose Phone: the navigation is behind the button at the start and the panel behind the one at the end, the agenda comes first, and New event is under the thumb." />
+
+The [schedule](/components/schedule) page has the contract: the classes, the keys, what the behavior draws and the events it dispatches. This page is about the screen around it: the regions, which of them scroll, where the details and the form live, and what changes on a phone.
+
+## How it is built \{#how-it-is-built\}
+
+- **The frame is `shell shell-fixed`.** The shell is exactly the viewport and clips what leaves it, so a week of twenty-four hours cannot move the page.
+- **The navigation is a rail.** The calendar is one destination of Atlas, and the week needs the width, so the `shell-sidebar` is as wide as `--shell-rail`, 3.5rem, by `--shell-sidebar: var(--shell-rail)` on the shell. It takes `container-inline`, and the [nav](/components/nav#collapsed) in it answers the 2rem it is left: the icons stay, the labels are cut at the edge and stay each row's name, and Calendar says `aria-current="page"`. Each row has its `nav-hint`, a [tooltip](/components/tooltip) at the row's end that says the label to a pointer and to the keys. The brand's mark is over the rows and the account's [avatar](/components/avatar) is at the foot, both with their words in the markup and cut the same way; the account has a tooltip of its own.
+- **The main region is the schedule.** `shell-main` is a column, and the `schedule-view` in it has `grow(1) min-h(0)`: it is all the main region holds, because the page has no header of its own. The period is the page's `<h1>`, the `schedule-view-title`, and Today, Previous, Next and the [segmented](/components/segmented) switch are the schedule's own controls, which its behavior finds by their classes.
+- **The panel jumps and filters.** It is the shell's `shell-aside`, `17rem` wide through `--shell-aside`: seven cells of `2rem`, which the picker takes as `--calendar-cell`, and the padding. A [calendar](/components/calendar), the date picker, chooses the day the schedule shows. Under it a `fieldset` lists the calendars, each a `check` whose [checkbox](/components/checkbox#category) is `checkbox-category` in the calendar's [category](/components/category): `<label class="check category-teal">`. The events take the same `category-*` name, so a calendar's color in the list is its events' color on the hours, and neither says it by color alone: the box has the calendar's name beside it, and every event has its title.
+- **Search and New event sit in the same header.** They are ordinary items of `schedule-view-header` and change by the width of the schedule and of the shell, as [the widths](#responsive) below set out: the search is a field or a button that opens the field, and New event is one button, in one place, at every width.
+- **The body scrolls.** `schedule-view-body` takes `schedule-view-scroll`. The headings of the days and the all-day band stay at the top, the rail of hours stays at the start, and the hours pass under them. A month scrolls the same body when six weeks are taller than it.
+- **One popover and one dialog serve every event.** The details are a [popover](/components/popover) that is filled when an event is pressed and shown beside it; the form is a [dialog](/components/dialog) with a native `<form method="dialog">`. Neither is repeated per event.
+
+## What scrolls \{#scrolling\}
+
+| Scrolls | Which way | Because |
+| --- | --- | --- |
+| The schedule's body, `schedule-view-scroll` | Along | A day at 48px an hour is 1152px when an event runs past midnight; a month of six weeks is taller than a laptop |
+| The panel, `shell-aside` or its drawer | Along | Only when the calendars are more than the screen holds |
+| The rail, `shell-sidebar`, or its drawer | Along | Only on a screen shorter than its seven destinations |
+| The form, `dialog-body` | Along | On a short screen the fields are taller than the dialog; its header and its buttons stay |
+
+Nothing scrolls across. Seven days share the width down to `36rem` of body; below that a week shows one day, and the row of headings becomes the way to the other six.
+
+The body starts where the day is read from: an hour before the working day, which the example gives as `work: [9, 18]`. Where the browser supports `scroll-initial-target` that is so before any script; the behavior puts it there in every browser, puts a month or an agenda back at its top when the view changes, and keeps the hour at the top in its place when a calendar that is turned off takes the early hours with it. The hours outside the working day are tinted, so the eight hours scrolled past are known to be there.
+
+## The parts of a day \{#the-parts\}
+
+- **The time zone is said.** The corner over the rail reads `GMT+8`, with the zone's full name for a screen reader, and the form repeats it: "Times are in Taipei (GMT+8)." A schedule draws the times it is given and converts nothing, so the page says whose clock they are on.
+- **Now** is a line across today that moves with the clock, and today's column carries `aria-current="date"`.
+- **All-day events** stand in a band under the headings and span their days; the three-day conference and the week of hiring are bars.
+- **Events that overlap** share their column: three on Friday morning stand in two lanes, because no more than two of them are on at once. A lane too narrow for a time drops it and reads the title as text, word by word over the lines the event's height holds, a long word ending in an ellipsis; the time is in the event's name and in its details.
+- **An event past midnight** is drawn on both days. The deploy window runs from 10 PM on Thursday to 1 AM on Friday, and because of it the week shows all twenty-four hours. In the agenda it reads "From 10:00 PM" on Thursday and "Until 1:00 AM" on Friday.
+- **A short event** keeps the height of half an hour, so a stand-up of fifteen minutes still shows its title. Under two lines of height, as forty-five minutes are, an event shows its time beside its title or not at all, never half a line of it.
+
+## Details and the form \{#details-and-form\}
+
+Pressing an event dispatches `select` from the schedule with the event and its element. The example fills the popover (the calendar's badge, the title, when, where, and the guests as [avatars](/components/avatar) with their names) and shows it with the event as its `source`, which is what lets the browser stand it beside the event. Edit and Delete are its two buttons.
+
+A new event starts three ways, and all three open the same form:
+
+| Start | What the form opens with |
+| --- | --- |
+| New event | An hour on the day in view |
+| A press or a tap on empty time | An hour from the half hour it lands in |
+| A drag over empty time, or the slot moved with the keys | The stretch that was marked |
+
+The schedule only asks: it dispatches `create` with the start, the end and whether it is a whole day, and adds nothing. The stretch that was marked stays drawn on the hours while the form is open, so what is being named is in sight beside the dialog; Cancel takes it away, and Save puts the event exactly there. The form is [a date beside a time](/components/calendar#date-with-a-time): one `<input type="date">` and two of `type="time"` with `step="900"`, the device's own pickers. A [switch](/components/switch) makes the event last all day, which swaps them for a first and a last day. The pairs (starts and ends, calendar and repeat) are cells of one grid of two columns, so their edges meet down the form. An end at or before the start is read as the next day's, so 10 PM to 1 AM is an event of three hours. The guests are a [combobox of several values](/components/combobox#several-values): the workspace's people as options with their pictures, each one chosen a [chip](/components/chip) in the field with a hidden input named `guests`. Typing filters them; a name nobody in the list has, someone from outside, leaves “No one in Atlas by that name.” and [an action](/components/combobox#actions) under it, Add “Daniel Ortiz”, which writes that name as an option and chooses it. <kbd class="kbd">Esc</kbd> closes the list and leaves the dialog open; a second closes the dialog. Saving adds the event to the example's own list, hands the list back to the schedule and moves focus to the event that was saved.
+
+A drag to another time, or of an event's lower edge, dispatches `move` or `resize`, which can be cancelled. The example cancels both, changes its own data and gives the events back, as a page that keeps its events in a store would.
+
+## Tablet and Phone \{#responsive\}
+
+Two things decide the page at a width: what the shell still has room for, and how wide that leaves the schedule.
+
+| | Desktop, 1280 | Small desktop, 1024 | Tablet, 768 | Phone, 390 |
+| --- | --- | --- | --- | --- |
+| Navigation | A rail | A rail | A rail | In a drawer at the start |
+| Panel | Beside the schedule | Beside the schedule | In a drawer at the end | In a drawer at the end |
+| Schedule | 920px | 664px | 680px | 358px |
+| Week | Seven days of 125px | Seven days of 88px | Seven days of 90px | One day; the page opens on the agenda |
+| Header | One row | Two rows: the switch and New event under the period | Two rows, the same | Three rows: the period, the controls, the switch |
+| Search | A button that opens the field | The same button | The same button | The same button |
+| New event | A button with its label, at the end of the header | A square button there | The same square | A bar under the schedule |
+
+- **The panel leaves first, at the shell's own width for an aside.** `shell-aside` is not displayed below `64rem` of shell, which is the layout's threshold and not one this page adds. A button in the header, `hidden@container(shell_--5xl)`, exists only then and opens a [drawer](/components/dialog#drawer) on the end edge, the side the panel stood on. The picker and the calendars are one set of elements: the script moves them into the drawer and back, as the [workspace](/pages/app-shell#workspace) does with its properties, so what is checked and the month the picker is on go with them.
+- **The rail stays down to the sidebar's own threshold.** `shell-sidebar` leaves below `48rem` of shell, as on every shell page. A rail costs the week 56px where a sidebar of 14rem would cost 224px: at a tablet's 768px the schedule keeps 680px and seven days of 90px, where the full sidebar would leave it 32rem, under the 36rem seven days need. Below 48rem a `shell-toggle` button, first in the header, opens the same destinations with their labels in a [drawer](/components/dialog#drawer) on the start edge.
+- **A phone has two drawers and two buttons that cannot be taken for each other.** The application's is at the start of the first row, two lines, named "Open navigation", and its drawer comes from the start edge. The calendar's is at the end of the row of controls, a frame with its end column marked, named "Dates and calendars", and its drawer comes from the end edge under that title. Right to left its icon turns round with `(scale:-1|1):dir(rtl)`, as the schedule's own turns do, so the marked column is still the end. Each is where the thing it brings back stood.
+- **Below 48rem the header is two rows.** The period keeps the first, beside the navigation button; Today, the turns, the search and the panel's button take the second, and the switch a third when the second cannot hold it. The controls of the second row are one group, a `basis-full` row of the header, and from 48rem the group is `contents`, so its items are the header's own again, on one line where it holds them.
+- **The header is laid out by its width, never by the period on show.** The period has [a room of its own](/components/schedule#schedule-view), as wide as the longest English week and day, “Dec 28, 2026 – Jan 3, 2027” and “Wednesday, September 16, 2026”: going on from “Nov 23 – 29, 2026” to “Nov 30 – Dec 6, 2026” moves no control and no row of hours. What gives way, as the schedule narrows, goes in this order: the search's field becomes its button below `64rem`, New event loses its label below `56rem`, and where Today, the turns, that room, the buttons and the switch still do not fit in a line, the switch and New event move to a second row under the period, as at 1024 beside the panel and at a tablet's 768. The period is never cut or wrapped while it shares a row; a longer name, in another language, breaks over two even lines.
+- **Search is reachable at every width.** From `64rem` of schedule it is a field in the header. Below, a square button opens the same field in a [popover](/components/popover), which takes focus and filters as you type; <kbd class="kbd">Enter</kbd> or a press outside closes it on what it found. What a search leaves is said in a line under the header, "4 events match “review”", with a button to clear it, because the field itself may be out of sight.
+- **New event is one button per width.** With its label from `56rem` of schedule; a square with an `aria-label` below that, while the shell is `48rem` or more; and where the navigation is a drawer, one large button at the foot, within reach of a thumb. It is the same `btn-primary` each time.
+- **A phone opens on the agenda**, a list grouped by day that starts at today, because a list reads better at this width than a grid. Month is a grid of dates with a dot for each event, three at most, and the selected day's events listed under it. Week shows one day, chosen from a row of seven numbers, and its all-day band shows that day's events across the screen: "Hiring week · day 1 of 5". The rows of the lists and of that band are 44px tall on a touch screen.
+
+Which form shows is decided by container queries, on the shell for the navigation, the panel and the place of New event and on the schedule for the rest, not by the viewport: the same markup in a narrow panel would do the same.
+
+On a touch screen a swipe scrolls the hours and a tap on empty time asks for an event. Events are moved with the keys or from the form there; a finger that drags is scrolling.
+
+An application whose sidebar the reader may widen gives it [a button that collapses it](/pages/app-shell#collapsing) in place of the fixed rail: the nav answers either width, and the square New event and the search's button already cover the narrower schedule a wide sidebar leaves.
+
+## The address \{#address\}
+
+The view and the day are in the address, `?view=week&date=2026-11-13`, written with `history.replaceState` each time the schedule dispatches `change` and read when the page starts. A reload, a bookmark or a link sent to a colleague opens the same week. The calendars that are on, and the words searched for, are not: they are how one reader looks at the week, not which week it is.
+
+## The data \{#data\}
+
+The example keeps its events in the module, `events.js`: two weeks of a platform team, with the times already on Taipei's clock. It is where an application would read and save.
+
+- **A repeating event arrives as its occurrences.** The ten stand-ups are ten events. Repeat, in the form, writes the occurrences of the next eight weeks, for a new event or for one that is changed; a real calendar expands a rule for the period in view.
+- **Filtering is the page's.** Turning a calendar off or typing in the search gives the schedule a shorter list through `events` on its handle; the schedule draws what it is given.
+- **Add calendar** takes the next of four calendars the example has in store, with a color nobody uses yet. An application would ask for a name and a color.
+- **Nothing is saved.** A reload starts from the seed again.
+
+## What needs a script \{#script\}
+
+Everything on this page is drawn by the [behavior](/components/schedule#behavior): without it the body is empty. A page that must read without script writes [the list of events grouped by day](/components/schedule#without-a-script), with `<time>` elements, into the body on the server, and the behavior replaces it. The form is native, with `required` on the title, the date and the times; its values are read by the example, which is the part an application writes. The guests are the [combobox behavior](/components/combobox#behavior)'s, attached by the example with `name: 'guests'`; the example only offers and takes the added name. Moving the panel into its drawer is the script's too: without it the button below 64rem opens an empty drawer. The rail, its hints and the navigation's drawer need none: the hints are `popover="hint"` shown by `interestfor`, and where a browser has no interest invokers the rows keep their names and only the hint is missing.
+
+## When to use it \{#when-to-use\}
+
+Use a calendar page when what people do is read and arrange time across several days, and several people's events meet.
+
+- One date or a range to choose in a form: the [calendar](/components/calendar) picker in a popover.
+- A schedule as one panel among others: the [schedule view](/blocks/schedule-view) block.
+- Tasks with a length and an order but no clock: a [board](/pages/board), or a timeline.
+
+## Accessibility \{#accessibility\}
+
+- **Landmarks.** A [skip](/components/skip) link comes first and lands on the `<main>`, past the rail's nine stops. The rail is an `<aside>` that holds the brand, a `<nav aria-label="Workspace">` and the account; the schedule is the one `<main>`; the panel is an `<aside>` named "Dates and calendars", and its drawer has the same name. The navigation's drawer is named "Navigation" and its nav "Workspace, in the drawer". The period is the `<h1>` and says itself when it changes.
+- **The rail's rows are named by their labels.** The words are in each link and only cut from sight, so a hint adds nothing to a name: it has no role and no `aria-describedby`. The brand and the account keep their words the same way. Calendar is the one with `aria-current="page"`, in the rail and in the drawer.
+- **The order of focus is the order on the screen** at every width: the rows of the header are groups in the order they are written, and nothing that takes focus is moved by `order` past another that does.
+- **The hours are read as lists.** Each day has a heading and a list named by its date, its events in order of time; an event's name has its title, its day and its times in words. The month is a grid of dates walked with the arrow keys, one tab stop.
+- **Everything a pointer does has keys.** Each day has a slot, a slider named "New event", that the arrow keys move and <kbd class="kbd">Enter</kbd> turns into the form. On an event, <kbd class="kbd">Alt</kbd> with the arrow keys moves it and <kbd class="kbd">Shift</kbd> with them changes its end; the status region says each new time.
+- **The popover** is a `role="dialog"` named by the event's title, closes with <kbd class="kbd">Esc</kbd> or a press outside, and returns focus to the event. Its icons for when, where and who have those words for a screen reader. The search's popover is opened by its button with `popovertarget`, so the browser moves focus in and gives it back.
+- **The form** is a modal `<dialog>` named "New event" or "Edit event". Every field has a visible label. Saved, added and deleted are said in the status region.
+- **The guests** keep focus in their field, the one tab stop: the arrow keys walk the people, <kbd class="kbd">Enter</kbd> chooses one or the action and keeps the list open, and <kbd class="kbd">Backspace</kbd> in the empty field reaches the last chip. When nothing matches, the combobox's status region says so after a pause, and the action is then the active option.
+- **The calendars** are checkboxes in a `fieldset` with the legend "Calendars". The color is the box's; the name is the label's text, and in forced colors the name alone tells them apart.
+- **Touch.** On a coarse pointer the dates, the events in a list and every button reach 44px.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['schedule', 'calendar', 'category', 'checkbox', 'badge', 'segmented', 'popover', 'dialog', 'input', 'select', 'combobox', 'chip', 'switch', 'nav', 'tooltip', 'avatar', 'skip', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['schedule-view']} />
+
+<ComponentLinks kind="pages" slugs={['app-shell', 'board', 'dashboard', 'master-detail']} />

@@ -9,7 +9,7 @@ import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
-组合框是可输入文字的选择控件，输入时会打开一个显示匹配项的[列表框](/components/listbox)。外层的 `combobox` 将现有的[输入组](/components/input#input-group)和浮动列表框组合在一起。样式表负责定位和呈现，`combobox` [行为脚本](/guide/behaviors)负责筛选选项、在选项间移动，并将选中的选项写入输入框。
+组合框是可输入文字的选择控件，输入时会打开一个显示匹配项的[列表框](/components/listbox)。外层的 `combobox` 将现有的[输入框组](/components/input#input-group)和浮动列表框组合在一起。样式表负责定位和呈现，`combobox` [行为脚本](/guide/behaviors)负责筛选选项、在选项间移动，并将选中的选项写入输入框。
 
 <ComponentPreview name="default" height={320} title="组合框" background="plain" bodyClass="content-start p-lg min-h(320)" behaviors html={`<div class="field max-w(320) mx-auto">
   <label for="region">Region</label>
@@ -35,7 +35,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - **定位。** 外层的 `combobox` 为自身设置锚点名称，并将名称的作用域限定在自身。列表框在整个输入区域下方 6px 处打开，定位不受插入光标或按钮位置影响，并通过 `anchor-size()` 使其宽度至少与输入区域相同。整个过程无需测量尺寸，同一页面上的多个组合框可以独立定位。
 - **箭头。** `combobox-toggle` 是输入区域末端的小按钮，内含一个箭头图标。输入框处于 `aria-expanded="true"` 状态时，箭头会翻转。
 - **空状态。** 所有选项都处于 `hidden` 状态时，`listbox-empty` 会自动显示。
-- **输入框状态。** 悬停、聚焦、无效和禁用状态由输入组提供。
+- **输入框状态。** 悬停、聚焦、无效和禁用状态由输入框组提供。
 
 浏览器不支持锚点定位时，列表框仍可打开，并按它在标记中的位置直接显示在输入区域下方，宽度为列表框自身的宽度。
 
@@ -68,7 +68,7 @@ box.query // the text in the field
 
 ## 多个值 \{#several-values\}
 
-带有 `aria-multiselectable="true"` 的列表框可以容纳多个值。此时输入区域是带有 `input-group-wrap` 的输入组，与[标签输入](/components/tags)相同，每个已选选项都以[胶囊标签](/components/chip)显示在输入框之前。选择选项会勾选或取消勾选该选项，清空输入框并保持列表打开，因此只需再按几个键就能选择下一个值。选项会保留勾选标记，因此列表和胶囊标签一样能表明已选择了哪些值。
+带有 `aria-multiselectable="true"` 的列表框可以容纳多个值。此时输入区域是带有 `input-group-wrap` 的输入框组，与[标签输入](/components/tags)相同，每个已选选项都以[胶囊标签](/components/chip)显示在输入框之前。选择选项会勾选或取消勾选该选项，清空输入框并保持列表打开，因此只需再按几个键就能选择下一个值。选项会保留勾选标记，因此列表和胶囊标签一样能表明已选择了哪些值。
 
 <ComponentPreview name="several" height={352} title="多个值" background="plain" bodyClass="content-start p-lg min-h(352)" behaviors html={`<div class="field max-w(360) mx-auto">
   <label for="regions">Regions</label>
@@ -94,7 +94,7 @@ box.query // the text in the field
 - **表单。** 如果现有胶囊标签已带有设置了 `name` 的隐藏输入框，或传入了 `name` 选项，行为脚本写入的胶囊标签也会带有一个保存该值的隐藏输入框。`removeLabel` 以页面的语言为移除按钮命名。
 - **值**是已选值的列表，按选择的先后排序。
 
-如果值由读者自由输入，而不是从列表中选择，请使用[标签输入](/components/tags)。
+如果值由读者自由输入，而不是从列表中选择，请使用[标签输入](/components/tags)。如果已选的项必须与其余选项并列可见，或者有先后顺序，请使用[穿梭框](/components/transfer)。如果选项位于读者逐级浏览的树形结构中，请使用[级联选择器](/components/cascader)，并把列出完整路径的组合框作为[它的搜索](/components/cascader#search)。
 
 ## 自动补全 \{#autocomplete\}
 
@@ -158,13 +158,200 @@ addEventListener('DOMContentLoaded', function () {
 - **读取 `query`，而不是事件。** 查询内容就是输入框中的文字；无论是读者输入的还是框架写入的，`query` 都以相同方式读取。
 - **选择选项同样会派发 `input`。** 此时文字是所选选项的文本，`value` 也不再为 null：已无需查找，这时写入新选项反而会移除已选的那个。
 - **响应可能乱序到达。** 只保留对最新查询的响应。
-- **空状态由样式表处理。** 列表中没有选项时，`listbox-empty` 会自动显示。
+- **空状态由样式表处理。** 列表中没有选项时，`listbox-empty` 会自动显示。如果响应需要稍等片刻才到达，就需要一个专门的状态，见[选项加载期间](#loading)。
 
 在 React、Svelte 和 Vue 中，组件的 `query` 和 `onQueryChange`（Svelte 中为可绑定的 `query`，Vue 中为 `v-model:query`）传递同样的文字：用它进行查找，再将匹配项作为 `options` 传入，并将 `filter` 设为 false。
 
 标记中已隐藏的选项，即使名称符合查询或搜索条件已清空，也会保持隐藏。如果应用自行提供匹配结果，请设置 `filter: false`。
 
 如果从服务器搜索城市，记下当前是哪一次请求。如果“Lon”的结果比“London”晚到，在更新选项前丢弃旧结果，避免读者按 Enter 选中上一次查询的城市。
+
+### 选项加载期间 \{#loading\}
+
+请求需要时间，列表必须表明这一点：此时它还不知道自己是否为空。请求发出后、响应返回前，在列表上设置 `aria-busy="true"`，也就是带 `role="listbox"` 的元素，因为内容尚不完整的正是它；写入响应后，或者无法加载时，再移除这个属性。
+
+<ComponentPreview name="loading" height={336} title="选项加载期间" background="plain" bodyClass="content-start p-lg min-h(336)" behaviors html={`<div class="field max-w(320) mx-auto">
+  <label for="owner">Owner</label>
+  <div class="combobox" id="owner-combobox">
+    <div class="input-group">
+      <input class="input-group-field" id="owner" role="combobox" aria-expanded="false" aria-controls="owner-list" aria-autocomplete="list" autocomplete="off" placeholder="Search people">
+      <button type="button" class="combobox-toggle" tabindex="-1" aria-label="Show people"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg><span class="spinner" aria-hidden="true"></span></button>
+    </div>
+    <div id="owner-list" popover="manual" class="listbox" role="listbox" aria-label="People">
+      <div class="listbox-busy">Searching people…</div>
+      <div class="listbox-empty" id="owner-empty">No one matches.</div>
+      <div class="listbox-option listbox-action" role="option" id="owner-retry" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.1767 6.5674A5.9666 5.9666 0 0 1 12.3585 3.6514L13.7126 5.0075A0.5 0.5 0 0 1 13.8253 5.2444A0.7044 0.7044 0 0 1 13.2444 5.8253A0.5008 0.5008 0 0 1 12.9797 5.6869L11.6364 4.3432Q10.6813 3.3314 9.3396 2.9629Q7.9979 2.5945 6.66 2.9768Q5.3222 3.359 4.3776 4.3807Q3.4331 5.4023 3.1567 6.766A0.5 0.5 0 0 1 2.1667 6.6649A0.4988 0.4988 0 0 1 2.1767 6.5674Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M13.3333 2.3333L13.3333 5.1333A0.2 0.2 0 0 1 13.1333 5.3333L10.3333 5.3333"/><path d="M2.1747 10.7556A0.5008 0.5008 0 0 0 2.3131 11.0203L3.6415 12.3486A5.9659 5.9659 0 0 0 13.8276 9.4084A0.5 0.5 0 0 0 12.8631 9.1632L12.8433 9.234Q12.5669 10.5977 11.6224 11.6193Q10.6778 12.641 9.34 13.0232Q8.0021 13.4055 6.6604 13.0371Q5.3187 12.6686 4.3636 11.6568L2.9925 10.2874A0.5 0.5 0 0 0 2.7556 10.1747A0.7044 0.7044 0 0 0 2.1747 10.7556Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.6667 13.6667L2.6667 10.8667A0.2 0.2 0 0 1 2.8667 10.6667L5.6667 10.6667"/></svg>Retry</div>
+    </div>
+    <p class="combobox-status" role="status"></p>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var root = document.getElementById('owner-combobox')
+  var field = document.getElementById('owner')
+  var list = document.getElementById('owner-list')
+  var empty = document.getElementById('owner-empty')
+  var retry = document.getElementById('owner-retry')
+  var people = [['Ada Lovelace', 'ada@atlas.dev'], ['Alan Turing', 'alan@atlas.dev'], ['Annie Easley', 'annie@atlas.dev'], ['Barbara Liskov', 'barbara@atlas.dev'], ['Dennis Ritchie', 'dennis@atlas.dev'], ['Edsger Dijkstra', 'edsger@atlas.dev'], ['Grace Hopper', 'grace@atlas.dev'], ['Hedy Lamarr', 'hedy@atlas.dev'], ['Katherine Johnson', 'katherine@atlas.dev'], ['Linus Torvalds', 'linus@atlas.dev'], ['Margaret Hamilton', 'margaret@atlas.dev'], ['Radia Perlman', 'radia@atlas.dev']]
+  var box = MasterUI.combobox(root, { filter: false })
+  var asked = 0
+
+  // Stands for a request to a server: the people whose name holds the query, most of a second later.
+  // A search for 404 fails, as a request sometimes does.
+  function search(query) {
+    return new Promise(function (resolve, reject) {
+      setTimeout(function () {
+        var text = query.trim().toLowerCase()
+        if (text === '404') reject(new Error('Not found'))
+        else resolve(people.filter(function (person) { return person[0].toLowerCase().indexOf(text) > -1 }).slice(0, 4))
+      }, 700)
+    })
+  }
+
+  function write(matches) {
+    list.querySelectorAll('.listbox-option:not(.listbox-action)').forEach(function (option) { option.remove() })
+    matches.forEach(function (person) {
+      var option = document.createElement('div')
+      var body = document.createElement('span')
+      var name = document.createElement('span')
+      var address = document.createElement('span')
+      option.className = 'listbox-option'
+      option.setAttribute('role', 'option')
+      option.setAttribute('aria-checked', 'false')
+      option.setAttribute('data-value', person[1])
+      body.className = 'listbox-body'
+      name.textContent = person[0]
+      address.className = 'listbox-description'
+      address.textContent = person[1]
+      body.appendChild(name)
+      body.appendChild(address)
+      option.appendChild(body)
+      list.insertBefore(option, list.querySelector('.listbox-busy'))
+    })
+  }
+
+  function load() {
+    var ticket = ++asked
+    retry.hidden = true
+    list.setAttribute('aria-busy', 'true')
+    search(box.query).then(function (matches) {
+      // An answer to an older query that arrives late is dropped.
+      if (ticket !== asked) return
+      empty.textContent = 'No one matches.'
+      write(matches)
+      list.removeAttribute('aria-busy')
+    }, function () {
+      // And so is its failure: only the newest request may say the list could not be loaded.
+      if (ticket !== asked) return
+      empty.textContent = 'Could not load people.'
+      retry.hidden = false
+      write([])
+      list.removeAttribute('aria-busy')
+    })
+  }
+
+  root.addEventListener('input', function (event) {
+    // A choice says input too; its text is the option's, with nothing more to look for.
+    if (event.target !== field || box.value !== null) return
+    load()
+  })
+
+  // The action is an option: Enter in the field and a press both click it, and focus never leaves the field.
+  retry.addEventListener('click', load)
+
+  load()
+})
+</script>`} caption="输入一个名字，响应需要将近一秒才到达。在它到达前继续输入，Enter 会等待最新的响应。搜索 404 会失败，这时 Retry 是方向键可以到达的选项，按下它会再次请求。" />
+
+**样式表绘制的内容。** 全部由这一个属性决定。
+
+- `combobox-toggle` 中有一个 `spinner`，位于箭头之后并对辅助技术隐藏。列表忙碌时，它取代箭头的位置，因此输入框的文字空间保持不变。其他时候不绘制它。
+- 列表在等待期间从不显示为空。没有可显示的选项时，它改为显示 `listbox-busy`：写在 `listbox-empty` 之前的一行文字，例如“正在搜索人员…”，位置和高度都与后者相同，因此两者相互替换时，列表不会跳动。
+- 仍留在列表中的选项是对较早查询的响应。它们保留在原处，让列表保持高度，并在 160ms 后淡化为一半的墨色：立即到达的响应在途中不会引起任何变化。
+
+**行为脚本的处理。** 它读取这个属性，不需要为此设置任何选项。
+
+- 忙碌的列表中没有由行为脚本选定的活动选项，因此 <kbd>Enter</kbd> 无法选中较早响应中的选项。它也不会传给表单：按键会等待，列表保持打开。
+- 列表不再忙碌时，响应中的第一个选项成为活动选项，与每次输入文字后相同。
+- 读者用方向键移到的选项仍是活动选项：读者已经看到了它，按 <kbd>Enter</kbd> 就会选中它。
+
+**屏幕阅读器读出的内容。** 看得见屏幕的读者能看到列表中的那行文字；但焦点在输入框中，没有任何东西会把它读出来。请在根元素中、列表之后放一个带 `role="status"` 的空 `combobox-status`。在列表最后一次变化 400ms 后，行为脚本会把打开的列表在选项位置显示的内容告诉它：等待期间是 `listbox-busy` 的文字，响应中没有选项时是 `listbox-empty` 的文字。很快到达的响应，以及读者仍在输入时的每次按键，都不会触发播报；到达的选项则像活动选项一样被播报。
+
+**页面脚本的处理。** 共有四件事，示例在它的 `load` 中完成。
+
+1. 发出请求时，即每次不是由选择引起的 `input` 时，在列表上设置 `aria-busy="true"`。
+2. 为请求编号，只保留最新一次请求的响应，丢弃其余响应。比“Grace”晚结束的“Gra”搜索不得覆盖前者的结果。迟到的失败也以同样的方式丢弃。
+3. 先写入选项，再移除 `aria-busy`。响应重复时，写入相同的选项并使用相同的 id，避免再次播报活动选项。
+4. 请求失败时，移除选项和 `aria-busy`，在 `listbox-empty` 中写明发生了什么，例如“无法加载人员。”，并提供再次请求的方式：一个作为[列表中的操作](#actions)的“重试”，这样在输入框中按 <kbd>Enter</kbd> 就能到达它。再次输入文字也会重新请求。
+
+在 React、Svelte 和 Vue 中，请求进行期间为组件传入 `busy`，并用 `loading` 传入忙碌提示行的文字；组件会写入该属性、提示行、加载指示器和状态区域。“重试”放在 `action` 中。
+
+### 列表中的操作 \{#actions\}
+
+读者输入一个新标签后看到“没有匹配的标签”时，正想创建它；请求失败时，读者想要再次请求。焦点位于输入框中并一直留在那里，因此 `listbox-empty` 中的按钮无法通过键盘到达。请改为把操作写成一个选项：`listbox-option listbox-action`，放在 `listbox-empty` 之后。它由[列表框](/components/listbox#actions)绘制；行为脚本把它当作要点击的对象，从不当作值。
+
+<ComponentPreview name="create" height={336} title="列表中的操作" background="plain" bodyClass="content-start p-lg min-h(336)" behaviors html={`<div class="field max-w(320) mx-auto">
+  <label for="label">Label</label>
+  <div class="combobox" id="label-combobox">
+    <div class="input-group">
+      <input class="input-group-field" id="label" role="combobox" aria-expanded="false" aria-controls="label-list" aria-autocomplete="list" autocomplete="off" placeholder="Find or create a label">
+      <button type="button" class="combobox-toggle" tabindex="-1" aria-label="Show labels"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></button>
+    </div>
+    <div id="label-list" popover="manual" class="listbox" role="listbox" aria-label="Labels">
+      <div class="listbox-option" role="option" aria-checked="false">bug</div>
+      <div class="listbox-option" role="option" aria-checked="false">design</div>
+      <div class="listbox-option" role="option" aria-checked="false">documentation</div>
+      <div class="listbox-option" role="option" aria-checked="false">infrastructure</div>
+      <div class="listbox-empty">No labels match.</div>
+      <hr class="listbox-separator">
+      <div class="listbox-option listbox-action" role="option" id="label-create" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg><span id="label-create-name">Create label</span></div>
+    </div>
+    <p class="combobox-status" role="status"></p>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var root = document.getElementById('label-combobox')
+  var field = document.getElementById('label')
+  var list = document.getElementById('label-list')
+  var create = document.getElementById('label-create')
+  var name = document.getElementById('label-create-name')
+  var box = MasterUI.combobox(root)
+
+  function labels() {
+    return Array.prototype.map.call(list.querySelectorAll('.listbox-option:not(.listbox-action)'), function (option) { return option.textContent })
+  }
+
+  // The action offers the label the list does not hold yet, and goes once it does.
+  function offer() {
+    var text = box.query.trim()
+    create.hidden = !text || box.value !== null || labels().indexOf(text.toLowerCase()) > -1
+    name.textContent = 'Create “' + text + '”'
+  }
+
+  create.addEventListener('click', function () {
+    var option = document.createElement('div')
+    option.className = 'listbox-option'
+    option.setAttribute('role', 'option')
+    option.setAttribute('aria-checked', 'false')
+    option.textContent = box.query.trim().toLowerCase()
+    list.insertBefore(option, list.querySelector('.listbox-empty'))
+    // The new label is an option like any other: choose it, and close the list, as a choice does.
+    box.value = option.textContent
+    list.hidePopover()
+    offer()
+  })
+
+  root.addEventListener('input', offer)
+})
+</script>`} caption="输入列表中没有的标签，例如 edge：Create 就是 Enter 到达的选项。输入 des，它会出现在匹配项下方。" />
+
+- **Enter、方向键和点击都能到达它。** 它是唯一的选项时就是活动选项；有匹配项时，它是位于匹配项下方的最后一个选项。行为脚本只会点击它，不做其他任何事：列表保持打开，不勾选任何选项，输入框保留其文字，也不派发 `change`。请监听它的 `click`。
+- **由页面显示和隐藏它**：读者输入时，页面用 `hidden` 控制它的显示并写入它的文字；行为脚本的筛选不会处理操作项。
+- **它不是匹配项。** 操作项显示在下方时，`listbox-empty` 仍然表明没有匹配项，状态区域也仍会这样告诉屏幕阅读器；随后操作项作为活动选项被播报。
+- **之后的处理由页面决定。** 执行“创建”后，像示例那样写入新选项，将 `value` 设为它，并用 `hidePopover()` 关闭列表。执行“重试”后，设置 `aria-busy` 并再次请求；列表保持打开，等待响应。
+
+在 React、Svelte 和 Vue 中，操作项分别是 `action` 渲染属性、snippet 或插槽：它会收到要展开到 `div` 上的类名和角色，组件把它写在 `empty` 之后。
 
 ## 选择控件 \{#choosing-a-control\}
 
@@ -182,6 +369,8 @@ addEventListener('DOMContentLoaded', function () {
 - 焦点保留在输入框中，辅助技术通过 `aria-activedescendant` 播报活动选项。
 - 用 `tabindex="-1"` 将切换按钮移出 Tab 键导航顺序，因为在输入框中按方向键即可打开列表。
 - 设置 `autocomplete="off"`，避免浏览器自带的建议遮住列表。
+- 选项来自服务器时，[在加载期间](#loading)为列表设置 `aria-busy="true"`，并在根元素中放一个 `combobox-status`，让等待和空响应都能被播报。
+- 读者在空列表中可以执行的操作应写成[带 `listbox-action` 的选项](#actions)，而不是 `listbox-empty` 中的按钮：焦点停留在输入框中，只有选项能从那里到达。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
@@ -197,9 +386,7 @@ addEventListener('DOMContentLoaded', function () {
 
 ## 相关内容 \{#related\}
 
-组合框由以下组件组成，各组件保留自己的类名和状态。
-
-<ComponentLinks slugs={['input', 'listbox', 'tags', 'select']} />
+<ComponentLinks slugs={['listbox', 'select', 'tags', 'command', 'cascader']} />
 
 ## 源码 \{#source\}
 

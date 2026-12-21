@@ -3,13 +3,18 @@
  * what rose, what fell and what crossed is read from the slopes alone. There is no scale to read: each line's
  * value is written at its first end and its name and value at its last, nudged apart where they would meet.
  * A series is one point of the chart: under the pointer the others step back.
+ *
+ * With `change`, each line's last end writes the signed change from its first value beside its value,
+ * `55 (-27)  Virginia`, and its readout says it last, as `words.change` names it, written by `change` itself
+ * where it is a function, such as points between two shares. A line that is the chart's
+ * `highlight` keeps its ink and the others step back, as they do beside the pointer.
  */
 
 /** @typedef {import('./chart-core.js').ChartKit} ChartKit */
 /** @typedef {import('./chart-core.js').ChartMark} ChartMark */
 
 /** @param {ChartKit} kit */
-function form({ config, layout, shown, format, nameAxis, scale, round, percent, clamp, real, width }) {
+function form({ config, layout, shown, format, dim, nameAxis, scale, round, percent, clamp, real, width }) {
   const labels = config.labels ?? []
   const count = Math.max(2, labels.length, ...shown.map((series) => series.values?.length ?? 0))
   const numbers = shown.flatMap((series) => (series.values ?? []).filter(real))
@@ -17,6 +22,7 @@ function form({ config, layout, shown, format, nameAxis, scale, round, percent, 
   // The lines keep clear of the plot's top and foot, so the labels at their ends have room.
   const at = (/** @type {number} */ number) => 0.06 + 0.88 * (1 - clamp(axis.at(number), 0, 1))
   const middle = (/** @type {number} */ index) => index / (count - 1)
+  const called = config.words?.change ?? 'Change'
   nameAxis(Array.from({ length: count }, (_, index) => labels[index] ?? ''), middle, { edges: true })
   for (let index = 0; index < count; index++) layout.grid.push({ x1: percent(middle(index)), y1: '0', x2: percent(middle(index)), y2: '100%', base: false })
 
@@ -51,20 +57,26 @@ function form({ config, layout, shown, format, nameAxis, scale, round, percent, 
     /** @type {ChartMark[]} */
     const marks = [
       { kind: 'path', classes: 'chart-hit chart-hit-line', d },
-      { kind: 'path', classes: 'chart-line', category: series.category, d },
-      ...points.map((point) => /** @type {ChartMark} */ ({ kind: 'path', classes: 'chart-knot', category: series.category, name: labels[point.step] ?? '', value: format(point.number), d: `M${round(point.x * 100)} ${round(point.y * 100)}h0` })),
+      { kind: 'path', classes: `chart-line${dim(series)}`, category: series.category, d },
+      ...points.map((point) => /** @type {ChartMark} */ ({ kind: 'path', classes: `chart-knot${dim(series)}`, category: series.category, name: labels[point.step] ?? '', value: format(point.number, series), d: `M${round(point.x * 100)} ${round(point.y * 100)}h0` })),
     ]
     const start = points[0]
     const end = points[points.length - 1]
-    if (start.step === 0) first.push({ y: start.y, text: format(start.number) })
-    if (end.step === count - 1) last.push({ y: end.y, text: `${format(end.number)}  ${series.name}` })
+    // The change from the line's first value to its last, where it has two.
+    const delta = config.change && points.length > 1 ? end.number - start.number : null
+    const moved = delta === null ? '' : `${delta > 0 ? '+' : ''}${typeof config.change === 'function' ? config.change(delta) : format(delta, series)}`
+    if (moved) marks.push({ kind: 'line', classes: 'chart-whisker', x1: '0', y1: '0', x2: '0', y2: '0', name: called, value: moved })
+    const named = `${format(end.number, series)}${moved ? ` (${moved})` : ''}  ${series.name}`
+    if (start.step === 0) first.push({ y: start.y, text: format(start.number, series) })
+    if (end.step === count - 1) last.push({ y: end.y, text: named })
     // A line a missing value ends early is named after its last point, so no series is left unnamed.
-    else layout.values.push({ text: `${format(end.number)}  ${series.name}`, classes: 'chart-value chart-value-across', x: percent(end.x), y: percent(end.y) })
+    else layout.values.push({ text: named, classes: 'chart-value chart-value-across', x: percent(end.x), y: percent(end.y) })
     layout.points.push({
-      index,
+      index: series.index,
+      series: series.index,
       label: series.name,
-      text: `${series.name}: ${points.map((point) => [labels[point.step], format(point.number)].filter(Boolean).join(' ')).join(', ')}`,
-      current: config.current === index,
+      text: `${series.name}: ${points.map((point) => [labels[point.step], format(point.number, series)].filter(Boolean).join(' ')).join(', ')}${moved ? `, ${called} ${moved}` : ''}`,
+      current: config.current === series.index,
       // The readout stands by the line's last end, beside the name it says more about.
       x: end.x,
       y: end.y,

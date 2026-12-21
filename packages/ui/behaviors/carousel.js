@@ -21,13 +21,49 @@
  * A page that runs no script writes previous and next as links inside each slide, to the slides beside it. They
  * are the browser's to follow and this script leaves them alone: it is the scroll they make that names the
  * current slide, as a swipe's does.
+ *
+ * A thumbnail (`carousel-thumbnail`) names its slide as a dot does, or as a link to it (`href="#id"`). The
+ * current one is marked `aria-current="true"`, is the one thumbnail in the tab order and is kept in view in its
+ * strip; the arrow keys, Home and End walk the strip and show each picture as they reach it. A press on a
+ * thumbnail that is a link moves the track alone: the page stays where it is and the address does not change.
+ * A control anywhere else on the page that names a slide in `aria-controls`, such as the button of a picture
+ * that opens the set in a lightbox, goes to that slide too.
+ *
+ * In a view the arrow keys step a slide at a time from the track and from the view's own buttons and dots,
+ * and Home and End on the track go to the first and the last slide. A `carousel-status` is told which slide of
+ * how many is current, in the words `status` returns, and the words of the last slide (`--carousel-status-widest`),
+ * whose width the stylesheet holds it at. The pictures of the current slide and of the one on
+ * either side of it that wait with `loading="lazy"` are loaded, so the next picture is there before it is
+ * asked for, and no other is fetched early. A track that was not rendered when a slide was chosen, in a dialog
+ * that was closed, shows that slide at once when it appears.
  */
 import { pressed } from './internal.js'
 
 /**
  * @typedef {object} CarouselOptions
  * @property {string} [value] The slide to show first: its `data-value` or `id`.
+ * @property {(index: number, count: number, slide: HTMLElement) => string} [status] What a `carousel-status`
+ *   says: the current slide's place, from 1, among how many. `3 of 8` unless it is given.
  */
+
+/**
+ * Whether `scrollIntoView()` can be kept to the nearest scroll container. A browser that knows the option
+ * reads it from the dictionary; on an element outside the document nothing scrolls.
+ * @param {Document} document
+ */
+function contained(document) {
+  let read = false
+  try {
+    document.createElement('div').scrollIntoView(/** @type {ScrollIntoViewOptions} */ ({ get container() { read = true; return 'nearest' } }))
+  } catch { /* An environment with no layout has nothing to scroll. */ }
+  return read
+}
+
+/**
+ * Words as a CSS string, for a custom property that a pseudo-element's `content` reads.
+ * @param {string} words
+ */
+const quoted = (words) => `"${words.replace(/[\\"]/g, '\\$&').replace(/\s+/g, ' ')}"`
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -71,6 +107,29 @@ export function carousel(root, options = {}) {
   /** @param {string} value */
   const find = (value) => slides().find((slide) => key(slide) === value) ?? null
   const dots = () => /** @type {HTMLButtonElement[]} */ ([...root.querySelectorAll('.carousel-dot')])
+  const thumbnails = () => /** @type {HTMLElement[]} */ ([...root.querySelectorAll('.carousel-thumbnail')])
+  /**
+   * The slide a control names: in `aria-controls`, or as a link to it.
+   * @param {Element} control
+   */
+  const named = (control) => {
+    let id = control.getAttribute('aria-controls')
+    if (id === null) {
+      // A link to a place on this page, as it is written or as the browser resolved it.
+      const href = control.getAttribute('href') ?? ''
+      const { href: resolved = '', hash = '' } = /** @type {Partial<HTMLAnchorElement>} */ (control)
+      const here = href.startsWith('#') ? href : hash && resolved.split('#')[0] === root.ownerDocument.URL.split('#')[0] ? hash : ''
+      if (here.length > 1) try { id = decodeURIComponent(here.slice(1)) } catch { id = here.slice(1) }
+    }
+    return id ? slides().find((slide) => slide.id === id) ?? null : null
+  }
+  const status = options.status ?? ((/** @type {number} */ index, /** @type {number} */ count) => `${index} of ${count}`)
+  /** Whether the track is drawn: unknown until the first measure. A track in a closed dialog is not. */
+  /** @type {boolean | null} */
+  let rendered = null
+  /** Whether a strip can be scrolled without the page: asked once, the first time a thumbnail is followed. */
+  /** @type {boolean | null} */
+  let keeps = null
   // The view's own buttons, which stand outside the slides. A previous or next inside a slide is a link to the
   // slide beside it, for a page that runs no script: the browser follows it, and it is never disabled.
   const own = (/** @type {string} */ name) => /** @type {HTMLButtonElement | null} */ ([...root.querySelectorAll(name)].find((each) => !each.closest('.carousel-slide')) ?? null)
@@ -109,6 +168,35 @@ export function carousel(root, options = {}) {
       if (slide && key(slide) === current) dot.setAttribute('aria-current', 'true')
       else dot.removeAttribute('aria-current')
     }
+    // The current thumbnail is the one in the tab order; the arrow keys reach the others. While none is
+    // current, each of them keeps its own place in it.
+    const strip = thumbnails()
+    const chosen = strip.find((thumbnail) => { const slide = named(thumbnail); return slide !== null && key(slide) === current })
+    for (const thumbnail of strip) {
+      if (thumbnail === chosen) thumbnail.setAttribute('aria-current', 'true')
+      else thumbnail.removeAttribute('aria-current')
+      if (chosen) thumbnail.tabIndex = thumbnail === chosen ? 0 : -1
+      else thumbnail.removeAttribute('tabindex')
+    }
+    // Words are written only when they change, so a region that announces itself says each slide once.
+    const shown = all[at]
+    if (shown) {
+      const words = status(at + 1, all.length, shown)
+      // The last slide's words are the longest a count writes. The stylesheet holds the badge at their width, so
+      // going from "9 of 10" to "10 of 10" does not change its size.
+      const widest = quoted(status(all.length, all.length, /** @type {HTMLElement} */ (all.at(-1))))
+      for (const each of root.querySelectorAll('.carousel-status')) {
+        if (each.textContent !== words) {
+          // Words a framework rendered are one text node, which it goes on writing to: the words go into it.
+          const only = each.childNodes.length === 1 ? each.firstChild : null
+          if (only && only.nodeType === 3) only.nodeValue = words
+          else each.textContent = words
+        }
+        const held = /** @type {HTMLElement} */ (each).style
+        if (held && held.getPropertyValue('--carousel-status-widest') !== widest) held.setProperty('--carousel-status-widest', widest)
+      }
+    }
+    if (rendered) near(all, at)
     // At an end, the button that has nowhere to go is disabled; focus it held moves to the other one.
     const limit = (/** @type {HTMLButtonElement | null} */ button, /** @type {boolean} */ reached, /** @type {HTMLButtonElement | null} */ other) => {
       if (!button || button.disabled === reached) return
@@ -130,9 +218,51 @@ export function carousel(root, options = {}) {
     if (value === current) return paint()
     current = value
     paint()
+    follow()
     if (!said) return
     root.dispatchEvent(new Event('input', { bubbles: true }))
     root.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+
+  /**
+   * The pictures of the current slide and of the one on either side of it stop waiting to be scrolled to.
+   * @param {HTMLElement[]} all @param {number} at
+   */
+  function near(all, at) {
+    if (at === -1) return
+    for (const slide of [all[at - 1], all[at], all[at + 1]]) {
+      for (const picture of slide?.querySelectorAll('[loading="lazy"]') ?? []) picture.setAttribute('loading', 'eager')
+    }
+  }
+
+  const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  /**
+   * Keep the current thumbnail in view in its strip. Where the browser can scroll the strip alone it is asked
+   * to; elsewhere the call could move the page to a strip the reader is not looking at, so the strip is moved
+   * by what the thumbnail lacks, clear of the strip's scroll padding.
+   */
+  function follow() {
+    const thumbnail = thumbnails().find((each) => each.getAttribute('aria-current') === 'true')
+    if (!thumbnail) return
+    const behavior = still() ? 'instant' : 'smooth'
+    keeps ??= contained(root.ownerDocument)
+    if (keeps) {
+      thumbnail.scrollIntoView(/** @type {ScrollIntoViewOptions} */ ({ behavior, block: 'nearest', inline: 'nearest', container: 'nearest' }))
+      return
+    }
+    const strip = thumbnail.closest('.carousel-thumbnails')
+    if (!strip || typeof strip.scrollBy !== 'function') return
+    const box = strip.getBoundingClientRect()
+    const place = thumbnail.getBoundingClientRect()
+    const style = getComputedStyle(strip)
+    /** @param {string} side */
+    const room = (side) => parseFloat(style.getPropertyValue(`scroll-padding-${side}`)) || 0
+    /** @param {number} start @param {number} end @param {number} from @param {number} to */
+    const lack = (start, end, from, to) => start < from ? start - from : end > to ? end - to : 0
+    const left = lack(place.left, place.right, box.left + room('left'), box.right - room('right'))
+    const top = lack(place.top, place.bottom, box.top + room('top'), box.bottom - room('bottom'))
+    if (left || top) strip.scrollBy({ left, top, behavior })
   }
 
   /**
@@ -140,14 +270,13 @@ export function carousel(root, options = {}) {
    * @param {HTMLElement} slide @param {boolean} [now] Jump instead of gliding, as for the first slide.
    */
   function go(slide, now = false) {
-    const still = now || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
     const vertical = track && getComputedStyle(track).flexDirection.startsWith('column')
     // `scroll-snap-align` names the block axis first and the inline axis second; one value is both. A track that
     // scrolls down snaps on the first, one that scrolls across on the last.
     const values = (getComputedStyle(slide).scrollSnapAlign || 'start').split(' ')
     const align = /** @type {ScrollLogicalPosition} */ (((vertical ? values[0] : values.at(-1)) || 'start').replace('none', 'start'))
     slide.scrollIntoView(/** @type {ScrollIntoViewOptions} */ ({
-      behavior: still ? 'instant' : 'smooth',
+      behavior: now || still() ? 'instant' : 'smooth',
       block: vertical ? align : 'nearest',
       inline: vertical ? 'nearest' : align,
       // Where the browser has it, only the track scrolls, never the page around it.
@@ -166,12 +295,55 @@ export function carousel(root, options = {}) {
   }
   previous?.addEventListener('click', () => turn(-1), { signal })
   next?.addEventListener('click', () => turn(1), { signal })
-  root.addEventListener('click', (event) => {
-    const dot = /** @type {Element} */ (event.target).closest('.carousel-dot')
-    const slide = dot && slides().find((each) => each.id && each.id === dot.getAttribute('aria-controls'))
-    if (!slide) return
+  /** @param {HTMLElement} slide */
+  const show = (slide) => {
     go(slide)
     commit(key(slide), true)
+  }
+  root.addEventListener('click', (event) => {
+    const control = /** @type {Element} */ (event.target).closest('.carousel-dot, .carousel-thumbnail')
+    const slide = control && named(control)
+    if (!slide) return
+    // A thumbnail that is a link is followed by the browser where no script runs. Here the track moves alone,
+    // unless the reader asked for the link itself, in a new tab or a new window.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    if (control.matches('a')) event.preventDefault()
+    show(slide)
+  }, { signal })
+  // A control outside the view that names a slide: the button of a picture that opens the set in a lightbox.
+  // It is heard before its own action runs, so a dialog it opens appears at that slide.
+  root.ownerDocument.addEventListener('click', (event) => {
+    const control = /** @type {Element | null} */ (/** @type {Element} */ (event.target).closest?.('[aria-controls]'))
+    if (!control || root.contains(control)) return
+    const slide = named(control)
+    if (slide) show(slide)
+  }, { signal, capture: true })
+
+  root.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+    const target = /** @type {HTMLElement} */ (event.target)
+    const thumbnail = /** @type {HTMLElement | null} */ (target.closest('.carousel-thumbnail'))
+    // The keys of the track, of the view's own buttons and dots and of a thumbnail; what a slide holds keeps its own.
+    if (!thumbnail && target !== track && !target.closest('.carousel-dot') && target !== previous && target !== next) return
+    const rtl = getComputedStyle(root).direction === 'rtl'
+    const vertical = getComputedStyle(track).flexDirection.startsWith('column')
+    const before = thumbnail ? ['ArrowUp', rtl ? 'ArrowRight' : 'ArrowLeft'] : [vertical ? 'ArrowUp' : rtl ? 'ArrowRight' : 'ArrowLeft']
+    const after = thumbnail ? ['ArrowDown', rtl ? 'ArrowLeft' : 'ArrowRight'] : [vertical ? 'ArrowDown' : rtl ? 'ArrowLeft' : 'ArrowRight']
+    const ends = thumbnail || target === track
+    const all = slides()
+    const at = all.findIndex((slide) => key(slide) === current)
+    /** @type {HTMLElement | undefined} */
+    let to
+    if (before.includes(event.key)) to = all[at - 1] ?? all[0]
+    else if (after.includes(event.key)) to = all[at + 1] ?? all.at(-1)
+    else if (ends && event.key === 'Home') to = all[0]
+    else if (ends && event.key === 'End') to = all.at(-1)
+    else return
+    event.preventDefault()
+    if (!to || key(to) === current) return
+    show(to)
+    // The strip is walked: focus goes with the picture, to the thumbnail that is now the one in the tab order.
+    if (thumbnail) thumbnails().find((each) => each.getAttribute('aria-current') === 'true')?.focus({ preventScroll: true })
   }, { signal })
 
   /** @type {IntersectionObserver | null} */
@@ -230,6 +402,27 @@ export function carousel(root, options = {}) {
       mutations.observe(track, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] })
       signal.addEventListener('abort', () => mutations.disconnect())
     }
+  }
+
+  // A track that was not drawn when its slide was chosen, in a dialog that was closed, shows that slide at once
+  // as it appears: the observer is heard after layout and before the frame is painted. The first measure only
+  // says whether the track is drawn, since a track that is there from the start is already where it should be.
+  if (typeof ResizeObserver === 'function') {
+    const sized = new ResizeObserver(([entry]) => {
+      const now = !!entry && entry.contentRect.width > 0 && entry.contentRect.height > 0
+      const appeared = now && rendered === false
+      rendered = now
+      if (!now) return
+      const all = slides()
+      const at = all.findIndex((slide) => key(slide) === current)
+      const held = all[at]
+      if (appeared && held) go(held, true)
+      near(all, at)
+    })
+    sized.observe(track)
+    signal.addEventListener('abort', () => sized.disconnect())
+  } else {
+    rendered = true
   }
 
   const first = options.value ? find(options.value) : null

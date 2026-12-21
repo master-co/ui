@@ -4,6 +4,7 @@ description: "ページの見出しをリンクにし、表示中のセクショ
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 目次は、ページの見出しを控えめなリンクの一覧にし、細い縦線に沿って並べます。表示中のセクションへのリンクは前景色で強調され、縦線上のマーカーがリンク間をなめらかに移動します。ブラウザーが `scroll-target-group` に対応していれば、スクロールに応じて、リンク先が表示範囲に入ったリンクが `:target-current` に一致し、自動で強調されます。オブザーバーもスクリプトも不要です。
@@ -55,13 +56,47 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ## 現在のセクションを明示的に指定 \{#marking\}
 
-リンクに `aria-current="true"` を付けると、`:target-current` と同じ表示になります。静的なリストではサーバー側で指定し、scroll-target-group に対応していない環境では `IntersectionObserver` から設定します。両方が有効な場合も、表示中のセクションに追従するため、同じリンクを示します。
+リンクに `aria-current="true"` を付けると、`:target-current` と同じ表示になります。静的なリストではサーバー側で指定し、scroll-target-group に対応していない環境ではスクリプトから設定します。両方が有効な場合も、表示中のセクションに追従するため、同じリンクを示します。
+
+| ブラウザー | リストの動作 |
+| --- | --- |
+| Chrome と Edge 140 以降 | ページのスクロールに合わせて、表示中のセクションのリンクがスクリプトなしで強調されます。 |
+| Firefox と Safari | どのリンクも強調されない一覧です。リンクをたどると見出しに移動し、[フラッシュ](/components/flash)がその見出しを一瞬囲みます。 |
+
+表の 2 行目の動作でも目次としては十分で、CSS だけではそれ以上のことはできません。`:target` が示すのはリンクの移動先の見出しで、リンクではありません。また、スクロールタイムラインを使うには、セクションごとに名前をページに書き込む必要があります。どの環境でもリンクを強調したい場合でも、必要なフォールバックは、scroll-target-group に対応していないときにだけ実行する数行だけです。見出しがウィンドウの上から 3 分の 1 の線を越えるのを監視し、最後に越えた見出しのリンクに `aria-current` を移します。最後のほうの見出しがその線に届く前にページが終わることもあります。末尾までスクロールしたら、ウィンドウ内の最後の見出しを現在の見出しとします。
+
+```js name=toc.js
+// Only where the browser does not mark the section in view by itself.
+if (!CSS.supports('scroll-target-group', 'auto')) {
+  for (const toc of document.querySelectorAll('.toc')) {
+    const links = [...toc.querySelectorAll('.toc-link')]
+    const headings = links.map(link => document.getElementById(decodeURIComponent(link.hash.slice(1))))
+    // The section in view is the last one whose heading has passed the top third of the window; at the end of
+    // the page, which the last headings may never reach, the last one in the window.
+    const mark = () => {
+      const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 1
+      const line = end ? innerHeight : innerHeight / 3
+      const current = headings.findLast(heading => heading?.getBoundingClientRect().top <= line) ?? headings[0]
+      links.forEach((link, index) => link.setAttribute('aria-current', headings[index] === current ? 'true' : 'false'))
+    }
+    const observer = new IntersectionObserver(mark, { rootMargin: '0px 0px -67% 0px' })
+    for (const heading of headings) if (heading) observer.observe(heading)
+    // Reaching the end moves no heading across the line, so the end of a scroll asks again.
+    addEventListener('scrollend', mark)
+    mark()
+  }
+}
+```
+
+これはウィンドウがスクロールするページの場合です。独自のスクロール領域の横に置くリストでは、オブザーバーの `root` にその要素を指定し、見出しの位置をその上端から測ります。
 
 ## アクセシビリティ \{#accessibility\}
 
 - リストには `<nav>` を使い、「このページの目次」などのラベルを付けます。これにより、ページのランドマークから見つけやすくなり、メインナビゲーションとも区別できます。
 - リンクは `id` で見出しを参照します。[ナビゲーションバー](/components/navbar)がスクロール領域の上部に固定されている場合は、その領域に `scroll-padding-top` を指定し、移動先の見出しがバーの下に隠れないようにします。
-- 現在のリンクは文字が前景色に変わり、その横に前景色の幅 1.5px のマーカーが付きます。どちらも色相に頼らず現在位置を示します。動きを減らす設定では、マーカーはアニメーションなしで移動します。
+- 現在のリンクは文字が前景色に変わり、その横に前景色の幅 1.5px のマーカーが付きます。どちらも色相に頼らず現在位置を示します。動きを抑える設定では、マーカーはアニメーションなしで移動します。
+- `:target-current` は描画されるだけで、読み上げられません。どのリンクが現在のものかをスクリーンリーダーに伝えるのは、サーバーまたはスクリプトが設定する `aria-current` だけです。
+- タッチスクリーンでは、各リンクは高さ 44px の行になります。強制カラーモードでは、現在のリンクとそのマーカーは `Highlight` で描画され、レールはシステムの文字色の罫線になります。
 
 ## クラス \{#classes\}
 
@@ -70,6 +105,12 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="toc" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['nav', 'flash', 'back-to-top']} />
+
+<ComponentLinks kind="pages" slugs={['docs', 'article']} />
 
 ## ソース \{#source\}
 

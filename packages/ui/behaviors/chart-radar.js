@@ -9,7 +9,7 @@
 const tau = Math.PI * 2
 
 /** @param {ChartKit} kit */
-function form({ config, layout, shown, format, tickFormat, legend, scale, runs, pen, round, clamp, real }) {
+function form({ config, layout, shown, format, dim, tickFormat, legend, scale, runs, pen, round, clamp, real }) {
   // A square in the middle of a plot of full width, so the names around it have room beside it.
   layout.classes = 'chart-plot chart-plot-radar'
   layout.radial = true
@@ -50,7 +50,7 @@ function form({ config, layout, shown, format, tickFormat, legend, scale, runs, 
     const d = gap === -1
       ? `M${points.map((point) => vertex(/** @type {number[]} */ (point))).join('L')}Z`
       : runs([...points.slice(gap + 1), ...points.slice(0, gap + 1)]).map((run) => `M${run.map(vertex).join('L')}${run.length === 1 ? 'h0' : ''}`).join('')
-    layout.paths.push({ kind: 'shape', classes: 'chart-shape', d, category: series.category })
+    layout.paths.push({ kind: 'shape', classes: `chart-shape${dim(series)}`, d, category: series.category })
   }
   const half = Math.PI / count
   for (let index = 0; index < count; index++) {
@@ -64,7 +64,7 @@ function form({ config, layout, shown, format, tickFormat, legend, scale, runs, 
       if (!real(number)) continue
       const share = clamp(axis.at(number), 0, 1)
       const [x, y] = place(index, share)
-      const text = format(number)
+      const text = format(number, series)
       marks.push({ kind: 'dot', classes: 'chart-dot chart-dot-quiet', category: series.category, name: series.name, value: text, cx: round(x), cy: round(y), r: 1.5 })
       said.push(shown.length > 1 ? `${series.name} ${text}` : text)
       far = Math.max(far, share)

@@ -1,5 +1,6 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -51,6 +52,64 @@ The same states follow the browser's own constraints, without script. A field wi
   </div>
   <button type="submit" class="btn btn-primary self-start">Continue</button>
 </form>`} />
+
+## One message for a group \{#group-message\}
+
+Some errors belong to no single field: a period that ends before it starts, two passwords that differ, a range longer than a plan allows. A `field-error` is as wide as its field, so under one of two narrow fields in a row such a sentence wraps into a tall column beside a neighbor it is just as much about.
+
+Give the group one message instead. Put the fields in a [`fieldset`](#fieldset), which names the group, and a `field` around the fieldset. The `field-error` written after the fieldset is then the group's: it is as wide as the group, it shows while any control in the group is invalid, and it replaces the `field-hint` that stands beside it. The fields inside keep their own labels and their own hints.
+
+<ComponentPreview name="group-message" height={208} title="One message for a group" background="plain" bodyClass="p-lg" html={`<form class="max-w(420) mx-auto" novalidate>
+  <div class="field">
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">Report period</legend>
+      <div class="grid grid-cols(2) gap-sm">
+        <div class="field">
+          <label for="period-from">From</label>
+          <input class="input" type="date" id="period-from" name="from" value="2025-06-01" required aria-invalid="true" aria-describedby="period-hint period-error">
+        </div>
+        <div class="field">
+          <label for="period-to">To</label>
+          <input class="input" type="date" id="period-to" name="to" value="2026-11-30" required aria-invalid="true" aria-describedby="period-hint period-error">
+        </div>
+      </div>
+    </fieldset>
+    <p class="field-hint" id="period-hint">A report covers up to 12 months.</p>
+    <p class="field-error" id="period-error">A report covers 12 months at most. Bring the two dates within a year of each other.</p>
+  </div>
+</form>
+<script>
+(function () {
+  var from = document.getElementById('period-from')
+  var to = document.getElementById('period-to')
+  var error = document.getElementById('period-error')
+  function check() {
+    var start = from.valueAsDate
+    var end = to.valueAsDate
+    var words = ''
+    if (!start || !end) words = 'Enter both dates.'
+    else if (end < start) words = 'The period ends before it starts. Move one of the two dates.'
+    else {
+      var limit = new Date(start)
+      limit.setUTCFullYear(limit.getUTCFullYear() + 1)
+      if (end > limit) words = 'A report covers 12 months at most. Bring the two dates within a year of each other.'
+    }
+    // One sentence for the pair, and both dates marked: either one can mend the period.
+    error.textContent = words
+    from.setAttribute('aria-invalid', String(words !== ''))
+    to.setAttribute('aria-invalid', String(words !== ''))
+  }
+  from.addEventListener('input', check)
+  to.addEventListener('input', check)
+})()
+</script>`} caption="Bring the two dates within a year of each other: the message leaves and the hint returns." />
+
+- **Mark every control that has to change** with `aria-invalid="true"`. Here that is both dates, since either one can mend the period; when only one is at fault, mark that one.
+- **Name the message in each control's `aria-describedby`**, so it is read with whichever date the reader lands on. The fieldset's legend names the group, and each field keeps its own label.
+- **Keep the group to one message.** The line shows while anything in the group is invalid, so a date left empty is said in the same place, "Enter both dates.", and not in a second message under its field.
+- **Leave the line empty while the group is valid.** A message named in `aria-describedby` is read even while it is not shown; the script writes the sentence with the state and takes both away together.
+
+Nothing here is a class of its own: a field holds a label, a control and its guidance, and a group of controls that answers one question is that control. A group of [radios](/components/radio#required) takes its message the same way.
 
 ## Sizes \{#sizes\}
 
@@ -161,6 +220,198 @@ document.getElementById('search-clear').addEventListener('click', () => {
 })
 </script>`} caption="Clear the field: the button steps aside and the placeholder takes its room, and it comes back as you type." />
 
+## Password \{#password\}
+
+A password field is an [input group](#input-group) that ends in a button to show what was typed. The field hides its characters, so a slip is found only when the form is refused; one press lets the reader check, and another hides them again.
+
+`input-group-reveal` is that button: a quiet square [button](/components/button) with `aria-pressed`, `aria-controls` naming the field, and two icons, an `input-group-reveal-off` and an `input-group-reveal-on`, of which the stylesheet shows the one for its state. Its name says one thing in both states, "Show password": the attribute says whether it is on, and a name that turned into "Hide password" would be read with "pressed" as its opposite.
+
+<ComponentPreview name="password" height={152} title="Password" background="plain" bodyClass="p-lg" behaviors html={`<div class="field max-w(360) mx-auto">
+  <label for="password-current">Password</label>
+  <div class="input-group">
+    <input class="input-group-field" id="password-current" type="password" name="password" autocomplete="current-password" spellcheck="false" autocapitalize="none" value="quiet harbor 1987" required>
+    <button type="button" class="btn btn-quiet btn-square input-group-reveal" aria-label="Show password" aria-pressed="false" aria-controls="password-current">
+      <svg class="icon input-group-reveal-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.6667 8C3.3333 5 5.3333 3.6667 8 3.6667C10.6667 3.6667 12.6667 5 14.3333 8C12.6667 11 10.6667 12.3333 8 12.3333C5.3333 12.3333 3.3333 11 1.6667 8Z"/><circle cx="8" cy="8" r="2"/></svg>
+      <svg class="icon input-group-reveal-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.7343 10.9665Q13.8402 9.9172 14.7704 8.2428A0.5001 0.5001 0 0 0 14.7704 7.7572Q13.4687 5.4141 11.8228 4.2949Q10.1637 3.1667 8 3.1667Q6.5981 3.1667 5.408 3.6403L6.1925 4.4248Q7.0353 4.1667 8 4.1667Q9.8559 4.1667 11.2605 5.1218Q12.6262 6.0505 13.7583 8Q12.9519 9.3886 12.0271 10.2593L12.7343 10.9665ZM9.8075 11.5752L10.592 12.3597Q9.4019 12.8333 8 12.8333Q5.8363 12.8333 4.1772 11.7051Q2.5313 10.5859 1.2296 8.2428A0.5001 0.5001 0 0 1 1.2296 7.7572Q2.1598 6.0828 3.2657 5.0335L3.9729 5.7407Q3.0481 6.6114 2.2417 8Q3.3738 9.9495 4.7395 10.8782Q6.1441 11.8333 8 11.8333Q8.9647 11.8333 9.8075 11.5752ZM10.415 8.6473A2.5004 2.5004 0 0 0 7.3527 5.585L8.2973 6.5295A1.5012 1.5012 0 0 1 9.4705 7.7027L10.415 8.6473ZM7.7027 9.4705L8.6473 10.415A2.5004 2.5004 0 0 1 5.585 7.3527L6.5295 8.2973A1.5012 1.5012 0 0 0 7.7027 9.4705Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.3333 2.3333L13.6667 13.6667"/></svg>
+    </button>
+  </div>
+  <p class="field-caps" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.1414 2.6414L13.4025 7.9025A0.35 0.35 0 0 1 13.155 8.5L10.85 8.5A0.35 0.35 0 0 0 10.5 8.85L10.5 13A0.5 0.5 0 0 1 10 13.5L6 13.5A0.5 0.5 0 0 1 5.5 13L5.5 8.85A0.35 0.35 0 0 0 5.15 8.5L2.845 8.5A0.35 0.35 0 0 1 2.5975 7.9025L7.8586 2.6414A0.2 0.2 0 0 1 8.1414 2.6414Z"/></svg> Caps Lock is on.</p>
+</div>`} caption="Press the eye, then type with Caps Lock on." />
+
+The `password` [behavior](/guide/behaviors) changes the field's `type` between `password` and `text`, and that is all it changes:
+
+- **The caret, the selection and the focus stay.** A press of the pointer does not take the focus from the field, so the reader goes on typing; from the keys the button is reached with <kbd class="kbd">Tab</kbd> and keeps the focus.
+- **A password that shows is hidden again** when its form is submitted or reset and when the page is left, so the browser neither stores it as the text of a text field nor puts it back on the screen from the back button.
+- **Nothing is taken from the browser.** Pasting works, and `autocomplete="current-password"` or `new-password` stays in the markup, so a password manager fills the field and offers to save it. `spellcheck="false"` and `autocapitalize="none"` keep a password that shows from being proofread; the behavior adds them to a field that has none.
+- **Caps Lock is said.** A `field-caps` line, `hidden` in the markup, shows while a key pressed in the field reports the lock, and is part of the field's description only then. It is set as a hint is, and stays beside an error.
+
+Without scripting the button would do nothing, so it is not drawn: the field is a password field as the browser draws one, and some browsers offer their own way to show it.
+
+### Choosing a new password \{#new-password\}
+
+Where a password is chosen, show what the server will refuse before it refuses it. The rules are a [bullets](/components/bullets#markers) list under the field: a rule that is not met is a `bullets-off`, a dash and quieter words, and one that is met takes the check. Each item starts with words only a screen reader hears, "Met" or "Not met", and the list is in the field's `aria-describedby`, so the rules are read when the field takes focus. The list is set in the hint's size and ink with utilities; it is not a `field-hint`, which a `field-error` would replace just when the rules are needed. A `role="status"` line that nobody sees says the count and the strength a second after the typing stops, never at each key.
+
+The strength is a [meter](/components/meter#segmented) with its word beside it, since a color alone says nothing to many readers: the bar's tone follows the meter's own `low` and `high`, and the word is its `aria-valuetext`.
+
+<ComponentPreview name="new-password" height={248} title="A new password" background="plain" bodyClass="p-lg" behaviors html={`<form class="max-w(360) mx-auto" id="password-new-form">
+  <div class="field">
+    <label for="password-new">New password</label>
+    <div class="input-group">
+      <input class="input-group-field" id="password-new" type="password" name="password" autocomplete="new-password" spellcheck="false" autocapitalize="none" minlength="12" required aria-describedby="password-new-rules">
+      <button type="button" class="btn btn-quiet btn-square input-group-reveal" aria-label="Show password" aria-pressed="false" aria-controls="password-new">
+      <svg class="icon input-group-reveal-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.6667 8C3.3333 5 5.3333 3.6667 8 3.6667C10.6667 3.6667 12.6667 5 14.3333 8C12.6667 11 10.6667 12.3333 8 12.3333C5.3333 12.3333 3.3333 11 1.6667 8Z"/><circle cx="8" cy="8" r="2"/></svg>
+      <svg class="icon input-group-reveal-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.7343 10.9665Q13.8402 9.9172 14.7704 8.2428A0.5001 0.5001 0 0 0 14.7704 7.7572Q13.4687 5.4141 11.8228 4.2949Q10.1637 3.1667 8 3.1667Q6.5981 3.1667 5.408 3.6403L6.1925 4.4248Q7.0353 4.1667 8 4.1667Q9.8559 4.1667 11.2605 5.1218Q12.6262 6.0505 13.7583 8Q12.9519 9.3886 12.0271 10.2593L12.7343 10.9665ZM9.8075 11.5752L10.592 12.3597Q9.4019 12.8333 8 12.8333Q5.8363 12.8333 4.1772 11.7051Q2.5313 10.5859 1.2296 8.2428A0.5001 0.5001 0 0 1 1.2296 7.7572Q2.1598 6.0828 3.2657 5.0335L3.9729 5.7407Q3.0481 6.6114 2.2417 8Q3.3738 9.9495 4.7395 10.8782Q6.1441 11.8333 8 11.8333Q8.9647 11.8333 9.8075 11.5752ZM10.415 8.6473A2.5004 2.5004 0 0 0 7.3527 5.585L8.2973 6.5295A1.5012 1.5012 0 0 1 9.4705 7.7027L10.415 8.6473ZM7.7027 9.4705L8.6473 10.415A2.5004 2.5004 0 0 1 5.585 7.3527L6.5295 8.2973A1.5012 1.5012 0 0 0 7.7027 9.4705Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.3333 2.3333L13.6667 13.6667"/></svg>
+    </button>
+    </div>
+    <p class="field-caps" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.1414 2.6414L13.4025 7.9025A0.35 0.35 0 0 1 13.155 8.5L10.85 8.5A0.35 0.35 0 0 0 10.5 8.85L10.5 13A0.5 0.5 0 0 1 10 13.5L6 13.5A0.5 0.5 0 0 1 5.5 13L5.5 8.85A0.35 0.35 0 0 0 5.15 8.5L2.845 8.5A0.35 0.35 0 0 1 2.5975 7.9025L7.8586 2.6414A0.2 0.2 0 0 1 8.1414 2.6414Z"/></svg> Caps Lock is on.</p>
+    <div class="flex flex-col gap(6) text-xs font-regular">
+      <div class="flex items-baseline justify-between gap-sm">
+        <span class="fg-text-muted" id="password-new-strength">Strength</span>
+        <span class="fg-text-strong" id="password-new-word"></span>
+      </div>
+      <meter class="meter meter-segmented" id="password-new-meter" min="0" max="4" low="2" high="3" optimum="4" value="0" aria-labelledby="password-new-strength" aria-valuetext="Nothing typed">0 of 4</meter>
+    </div>
+    <div class="text-xs font-regular fg-text-muted" id="password-new-rules">
+      <ul class="bullets bullets-check" style="--bullets-gap: .25rem; --bullets-off-ink: currentColor; --bullets-mark-fill: var(--color-success)">
+        <li class="bullets-item bullets-off" id="password-new-length"><span class="sr-only">Not met: </span>At least 12 characters</li>
+        <li class="bullets-item bullets-off" id="password-new-own"><span class="sr-only">Not met: </span>Without your name or your email address</li>
+      </ul>
+    </div>
+    <p class="sr-only" role="status" id="password-new-status"></p>
+  </div>
+</form>
+<script>
+(function () {
+  var field = document.getElementById('password-new')
+  var meter = document.getElementById('password-new-meter')
+  var word = document.getElementById('password-new-word')
+  var status = document.getElementById('password-new-status')
+  var words = ['', 'Weak', 'Fair', 'Good', 'Strong']
+  var rules = [
+    { item: document.getElementById('password-new-length'), met: function (value) { return Array.from(value).length >= 12 } },
+    { item: document.getElementById('password-new-own'), met: function (value) { return value !== '' && !/yiching|atlaslabs/i.test(value) } }
+  ]
+  var timer = 0
+
+  // Length alone: a password a rule refuses is weak, and 12, 16 and 20 characters are a step each.
+  function strength(value, allowed) {
+    var length = Array.from(value).length
+    if (!length) return 0
+    if (!allowed) return 1
+    return 2 + (length >= 16 ? 1 : 0) + (length >= 20 ? 1 : 0)
+  }
+
+  function read() {
+    var value = field.value
+    var met = rules.filter(function (rule) {
+      var ok = rule.met(value)
+      rule.item.classList.toggle('bullets-off', !ok)
+      rule.item.firstElementChild.textContent = ok ? 'Met: ' : 'Not met: '
+      return ok
+    }).length
+    var level = strength(value, met === rules.length)
+    meter.value = level
+    meter.setAttribute('aria-valuetext', words[level] || 'Nothing typed')
+    word.textContent = words[level]
+    field.setCustomValidity(met === rules.length || !value ? '' : 'Meet both rules under the field.')
+    clearTimeout(timer)
+    timer = setTimeout(function () {
+      status.textContent = value ? met + ' of ' + rules.length + ' rules met. Strength: ' + words[level].toLowerCase() + '.' : ''
+    }, 1000)
+  }
+
+  field.addEventListener('input', read)
+  document.getElementById('password-new-form').addEventListener('submit', function (event) { event.preventDefault() })
+  read()
+})()
+</script>`} caption="Type a short password, then a long one, then one with yiching in it." />
+
+The scoring here is a few lines and says so: length alone, "Fair" at 12 characters, "Good" at 16 and "Strong" at 20, and "Weak" for anything a rule refuses. It asks for no capitals or symbols, since length is what makes a password hard to guess. It is enough to show the parts working, not to judge a password. A product shows the rules its server enforces, written once and sent to both the server and the page, and takes the strength from the server's own policy or a vetted estimator such as zxcvbn; a rule only the server can check, a password found in a breach, comes back as the field's [error](#hint-and-error).
+
+Do not ask for the password twice. A second field was there to catch a slip in a field nobody could read; with the reveal button the reader can read it, a password manager fills both fields with the same value, and a field to type again is one more place to give up.
+
+## Phone number \{#phone-number\}
+
+A phone number in more than one country is two answers in one row: the country's calling code, chosen from a list, and the national number, typed. An [input group](#input-group) holds both. Put a [select](/components/select) at its start and the group joins it to the field: the select lays down its own well, runs to the well's edge with the well's corner, and a hairline parts it from the number. They stay two controls. The number's focus is the group's, as any field's; the select has a ring of its own inside its part of the well, and an error on either is the group's edge.
+
+<ComponentPreview name="phone" height={408} title="Phone number" background="plain" bodyClass="content-start p-lg" html={`<form class="flex flex-col gap-md max-w(360) mx-auto" id="phone-form">
+  <div class="field">
+    <label for="phone-national" id="phone-label">Phone number</label>
+    <div class="input-group" role="group" aria-labelledby="phone-label" dir="ltr">
+      <select class="select" id="phone-country" name="phone-country" autocomplete="tel-country-code" aria-label="Country calling code">
+        <button type="button"><selectedcontent></selectedcontent></button>
+        <option class="select-option" value="+49" data-example="01512 3456789" data-trunk="0" data-min="7" data-max="11"><span class="select-detail">Germany</span> +49</option>
+        <option class="select-option" value="+81" data-example="090 1234 5678" data-trunk="0" data-min="9" data-max="10"><span class="select-detail">Japan</span> +81</option>
+        <option class="select-option" value="+65" data-example="8123 4567" data-min="8" data-max="8"><span class="select-detail">Singapore</span> +65</option>
+        <option class="select-option" value="+886" data-example="0912 345 678" data-trunk="0" data-min="8" data-max="9" selected><span class="select-detail">Taiwan</span> +886</option>
+        <option class="select-option" value="+44" data-example="07400 123456" data-trunk="0" data-min="9" data-max="10"><span class="select-detail">United Kingdom</span> +44</option>
+        <option class="select-option" value="+1" data-example="(415) 555 0132" data-min="10" data-max="10"><span class="select-detail">United States</span> +1</option>
+      </select>
+      <input class="input-group-field" id="phone-national" name="phone-national" type="tel" inputmode="tel" autocomplete="tel-national" required aria-describedby="phone-hint phone-error">
+      <input type="hidden" name="phone" id="phone-whole">
+    </div>
+    <span class="field-hint" id="phone-hint">For example 0912 345 678.</span>
+    <span class="field-error" id="phone-error">Enter a phone number.</span>
+  </div>
+  <button class="btn btn-primary self-start">Send a code</button>
+  <output class="text-xs fg-text-muted" id="phone-sent" for="phone-country phone-national"></output>
+</form>
+<script>
+(function () {
+  var form = document.getElementById('phone-form')
+  var country = document.getElementById('phone-country')
+  var field = document.getElementById('phone-national')
+  var whole = document.getElementById('phone-whole')
+  var hint = document.getElementById('phone-hint')
+  var error = document.getElementById('phone-error')
+  var sent = document.getElementById('phone-sent')
+
+  function check() {
+    var option = country.options[country.selectedIndex]
+    var name = option.textContent.replace(option.value, '').trim()
+    var example = option.getAttribute('data-example')
+    var typed = field.value.trim()
+    // Spaces, dashes, dots and brackets are how people write a number. They are dropped, not refused.
+    var digits = typed.replace(/[ ().-]/g, '')
+    var message = ''
+    // A number pasted whole, with this country's code, loses the code; with another's it is not guessed at.
+    if (digits.indexOf(option.value) === 0) digits = digits.slice(option.value.length)
+    if (!typed) message = 'Enter a phone number.'
+    else if (digits.charAt(0) === '+') message = 'That number has another calling code. Choose its country, or leave the code out.'
+    else if (/[^0-9]/.test(digits)) message = 'Use digits only. Spaces and dashes are fine.'
+    else {
+      // The zero a country dials before a national number is not part of the number abroad.
+      if (option.getAttribute('data-trunk') === '0') digits = digits.replace(/^0/, '')
+      if (digits.length < Number(option.getAttribute('data-min'))) message = 'That is too short for ' + name + '. A number there looks like ' + example + '.'
+      else if (digits.length > Number(option.getAttribute('data-max'))) message = 'That is too long for ' + name + '. A number there looks like ' + example + '.'
+    }
+    hint.textContent = 'For example ' + example + '.'
+    error.textContent = message
+    field.setCustomValidity(message)
+    whole.value = message ? '' : option.value + digits
+    sent.textContent = ''
+  }
+
+  field.addEventListener('input', check)
+  country.addEventListener('change', check)
+  form.addEventListener('submit', function (event) {
+    event.preventDefault()
+    sent.textContent = 'The server receives ' + whole.value + '.'
+  })
+  check()
+})()
+</script>`} caption="Choose a country, type a number as it is written there, and send it." />
+
+- **The select is closed on the short form.** An option reads "Taiwan +886": the name first, so typing a letter finds a country, and no flag, since a flag is not a country and Windows draws none. The name is the select's own [`select-detail`](/components/select#short-form), which the `<selectedcontent>` of a customizable select leaves out, so the closed select shows `+886` and is as wide as that; in the list the name takes the option's ink and the code the muted one. Where the browser keeps the platform's list, the closed select shows the option whole and is as wide as its longest option, up to half of the group.
+- **Each control has its own name** inside a group named by the label: `role="group"` with `aria-labelledby`, "Country calling code" on the select, and the label's `for` on the number. `autocomplete="tel-country-code"` and `tel-national` let the browser fill each part.
+- **The number is `type="tel"` with `inputmode="tel"`**, which brings up the phone's keypad and refuses nothing. Validation is the page's: it accepts spaces, dashes, brackets and the zero a country dials before a national number, and its errors say what is wrong in a `field-error`. An example in the hint, which changes with the country, takes the place of a placeholder that would vanish at the first digit.
+- **The server gets one value.** The script writes the whole number, `+886912345678`, into a hidden field. Without the script the two parts are submitted under their own names.
+- **The group is `dir="ltr"`.** A phone number is written left to right in every script, code first. In a right-to-left page the code would otherwise stand after the number, and `+886` would be drawn as `886+`.
+
+There is no formatting as you type: grouping digits while the caret moves is a job for a library that knows every country's plan, such as libphonenumber, and so is validation beyond a count of digits. Give it the select's value as the country, show what it returns in the same field, and write its E.164 result into the same hidden field.
+
+For one market, skip the select: a single `<input type="tel" autocomplete="tel">` with the format in a hint is less to read and fills from the browser in one step.
+
 ## File \{#file\}
 
 On `<input type="file">` the browser's button becomes a small raised control that sits in the well like an option in a segmented track.
@@ -195,7 +446,7 @@ The small marks a browser puts in these fields are redrawn at the weight of an i
 
 ## Fieldset \{#fieldset\}
 
-`fieldset` on a `<fieldset>` groups related controls under one caption without the browser's groove, and `fieldset-legend` gives the `<legend>` the voice of a field label. Use it around [checkboxes](/components/checkbox), [radios](/components/radio) and [choices](/components/choice), so the group has a name.
+`fieldset` on a `<fieldset>` groups related controls under one caption without the browser's groove, and `fieldset-legend` gives the `<legend>` the voice of a field label. Use it around [checkboxes](/components/checkbox), [radios](/components/radio) and [choices](/components/choice), so the group has a name, and around fields that answer one question together, which take [one message for the group](#group-message).
 
 <ComponentPreview name="fieldset" height={168} title="Fieldset" background="plain" bodyClass="p-lg" html={`<fieldset class="fieldset">
   <legend class="fieldset-legend">Notify me about</legend>
@@ -263,9 +514,24 @@ Done in 48 seconds</textarea>
   <span class="field-hint" id="custom-domain-reason">Custom domains come with the Team plan.</span>
 </div>`} />
 
+## Keyboard \{#keyboard\}
+
+A field keeps the keys the browser gives it. The table lists those of the one control this page adds to a field, the button that [shows a password](#password).
+
+<ContractTable name="input" show="keyboard" />
+
+## Accessibility \{#accessibility\}
+
+- **Every field has a name**: a `field` label that holds it or points at it with `for`, or `aria-label` where a group leaves no room for a label. `npx master-ui check` reports an `input` or an `input-group-field` with none. A placeholder is not a name: it is gone with the first letter.
+- **Guidance describes, it does not name.** A hint and an error are joined to the field with `aria-describedby`, so they are read after its name. That is why a `field` with guidance is a `div` around a `<label for>`: a label that held the hint would read it as part of the name.
+- **An error is read while it is hidden.** A `field-error` named in `aria-describedby` is read with the field even before it shows. Word it as the instruction it is, so it is true before the error and after, or write it only with the state, as [one message for a group](#group-message) does. The danger contour is not read at all: the error's words and `aria-invalid="true"` say the value is refused.
+- **A disabled field is skipped by <kbd>Tab</kbd>.** Its label steps back with it, and its `field-hint` keeps its own ink, so the reason it is unavailable stands where it can be read, as under [Disabled](#disabled). A value that is fixed but should still be reached and copied is [read only](#read-only).
+- **Touch.** A field keeps its height on a touch screen, as [Sizes](#sizes) says. The target of a `field-help` reaches 44px, except toward the control under it, where it stops halfway down the gap, so a tap at the top of the field focuses the field.
+- **Forced colors.** The well and its shadows are gone, so a field, or a group, is a `FieldText` outline. Focus is a 2px outline in the system's highlight. Invalid is a 2px dashed outline, since no system color means danger, and a focused invalid field keeps the dashes in the highlight. Disabled, the outline and the label are in the system's gray.
+
 ## React, Svelte and Vue \{#frameworks\}
 
-The `field` component joins a label, a control, a hint and an error by their ids. The control stays the page's own markup, and everything else on this page is markup too. Copy it into the project with `npx master-ui add field`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
+The `field` component joins a label, a control, a hint and an error by their ids. The control stays the page's own markup. The `password` component renders a [password field](#password): the group, the field and the button that shows it, joined by an id, with the behavior attached for as long as it is mounted; give it `revealLabel`, and every other prop goes to the field. Everything else on this page is markup. Copy them into the project with `npx master-ui add field` and `npx master-ui add password`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
 
 <FrameworkSource name="input" />
 
@@ -276,6 +542,10 @@ The `field` component joins a label, a control, a hint and an error by their ids
 ## Custom properties \{#custom-properties\}
 
 <ContractTable name="input" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['form', 'select', 'combobox', 'tags', 'stepper']} />
 
 ## Source \{#source\}
 

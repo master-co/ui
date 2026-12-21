@@ -3,6 +3,9 @@
  * The popover attribute supplies the top layer, light dismiss and Escape; CSS anchor positioning places the
  * sheet against its button and flips it at the viewport edge. Geometry: a 12px corner, the same as a menu's,
  * and 16px of padding.
+ * It opens under its button, or over it or at either side with a modifier, and lines up with the button's
+ * start, its end or its middle. It grows from the edge that faces the button; a flip does not move that
+ * origin, which is why it grows from 97% and no less.
  */
 @layer components.ui {
   .popover {
@@ -46,6 +49,43 @@
       transform-origin: bottom;
     }
 
+    /*
+     * Open beside the button, at its inline end or its inline start: to the right and to the left, and the
+     * other way round from right to left. The sheet lines up with the button's top and runs down from it;
+     * popover-end lines it up with the button's foot and popover-center with its middle. With room at neither
+     * side it stands under the button or over it.
+     */
+    &.popover-inline-end, &.popover-inline-start {
+      --anchored-block: span-block-end;
+      @apply --anchored-beside;
+
+      &.popover-end {
+        --anchored-block: span-block-start;
+      }
+
+      &.popover-center {
+        --anchored-block: span-all;
+      }
+    }
+
+    &.popover-inline-end {
+      --anchored-inline: inline-end;
+      transform-origin: left;
+
+      &:dir(rtl) {
+        transform-origin: right;
+      }
+    }
+
+    &.popover-inline-start {
+      --anchored-inline: inline-start;
+      transform-origin: right;
+
+      &:dir(rtl) {
+        transform-origin: left;
+      }
+    }
+
     @media (forced-colors: active) {
       outline: 1px solid CanvasText;
       outline-offset: -1px;
@@ -58,7 +98,7 @@
    * button's edge exactly, and a flip swaps the two. A centered sheet keeps the room on both sides.
    */
   @supports (position-area: block-end) {
-    .popover {
+    .popover:not(.popover-inline-start, .popover-inline-end) {
       margin-inline: 0 .5rem;
 
       &.popover-end {
@@ -67,6 +107,75 @@
 
       &.popover-center {
         margin-inline: .5rem;
+      }
+    }
+
+    /* Beside its button the same room is kept above and below: after the edge it runs toward, or on both. */
+    .popover:is(.popover-inline-start, .popover-inline-end) {
+      margin-block: 0 .5rem;
+
+      &.popover-end {
+        margin-block: .5rem 0;
+      }
+
+      &.popover-center {
+        margin-block: .5rem;
+      }
+    }
+  }
+
+  /*
+   * A sheet on a small screen: in a viewport narrower than 40rem or shorter than 30rem the popover leaves its
+   * button and rests on the bottom edge, where the thumb is, for a panel that is a task of its own, a form with
+   * an Apply. It spans the viewport up to --popover-max-width or 28rem, whichever is wider, squares its lower
+   * corners, clears the home indicator and rises from the edge; its height is its content's, up to 3rem short of
+   * the viewport, and past that it scrolls. It is still a popover: nothing dims the page, which goes on scrolling,
+   * a press outside closes it and reaches what it lands on, and Tab past its last control goes on to the page
+   * after its button. A task that holds the page until it is answered is a dialog with dialog-sheet-small.
+   */
+  @media (width < 40rem), (height < 30rem) {
+    .popover.popover-sheet-small {
+      inset: auto 0 0;
+      width: min(max(var(--popover-max-width), 28rem), 100%);
+      max-width: none;
+      max-height: calc(100dvh - 3rem);
+      margin: 0 auto;
+      padding-bottom: max(var(--popover-padding), env(safe-area-inset-bottom));
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+      position-area: none;
+      position-try-fallbacks: none;
+      scale: none;
+      translate: 0 100%;
+      transition-property: opacity, translate, overlay, display;
+
+      &:popover-open {
+        scale: none;
+        translate: none;
+        transition-duration: var(--duration-base);
+
+        @starting-style {
+          scale: none;
+          translate: 0 100%;
+        }
+      }
+
+      /* The room at the sides that popover-end and popover-center keep has more weight; a sheet keeps none. */
+      &:is(.popover-end, .popover-center) {
+        margin: 0 auto;
+      }
+
+      /* Reduced motion keeps the fade and leaves out the rise. */
+      @media (prefers-reduced-motion: reduce) {
+        translate: none;
+
+        &:popover-open {
+          translate: none;
+
+          @starting-style {
+            translate: none;
+          }
+        }
       }
     }
   }

@@ -29,11 +29,11 @@ test('unsupported figure presentations fail instead of leaking JSX into Markdown
   assert.throws(() => figureMarkdown('<GuideFigure name="theming">\nCaption'), /Unclosed/)
 })
 
-test('theming exports both previews from the same authored specimen', () => {
+test('theming exports every theme\'s preview from the same authored specimen', () => {
   const source = page('guide/theming')
   const specimen = /export const specimen = `([\s\S]*?)`/.exec(source)![1]
   const markdown = previewMarkdown(source)
-  for (const title of ['Moonstone', 'Paper']) {
+  for (const title of ['Moonstone', 'Paper', 'Porcelain']) {
     assert.ok(markdown.includes(`**${title}**\n\n\`\`\`html\n${specimen}\n\`\`\``))
   }
   assert.doesNotMatch(markdown, /export const specimen|<ComponentPreview|html=\{specimen\}/)

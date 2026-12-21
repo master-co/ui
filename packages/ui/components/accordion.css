@@ -3,6 +3,8 @@
  * sharing a name attribute keeps one row open at a time. The panel opens to its own height by transitioning
  * ::details-content with interpolate-size, and opens at once where that is not supported. On paper, where no
  * row can be opened, every panel prints open where the browser exposes ::details-content.
+ * A <details> cannot be disabled: a row that may not be opened or closed now says so on its summary with
+ * aria-disabled, which the stylesheet draws, and the page refuses the toggle in a click handler.
  */
 @layer components.ui {
   .accordion {
@@ -45,8 +47,20 @@
       }
     }
 
-    /* A closed answer would be lost on paper: every panel prints, and no chevron says it is closed. */
+    /*
+     * A closed answer would be lost on paper: every panel prints, and no chevron says it is closed. The hairline
+     * is a border there, since an inset shadow leaves a stray edge in a PDF.
+     */
     @media print {
+      &:not(:last-child) {
+        border-block-end: 1px solid var(--color-line-hair);
+        box-shadow: none;
+      }
+
+      &:nth-last-child(1 of .accordion-item:not([hidden])) {
+        border-block-end: none;
+      }
+
       &::details-content {
         block-size: auto;
         opacity: 1;
@@ -67,8 +81,31 @@
       rotate: none;
     }
 
+    /*
+     * A row locked open is a section that stays in view: what its title heads is there to read, so the title
+     * keeps its ink and only the chevron goes quiet. A disabled row nested in an open one keeps its own state.
+     */
+    &[open] .accordion-trigger[aria-disabled="true"] {
+      color: var(--color-text-strong);
+      cursor: default;
+    }
+
+    &[open] .accordion-item:not([open]) .accordion-trigger[aria-disabled="true"] {
+      color: var(--color-text-disabled);
+      cursor: not-allowed;
+    }
+
     /* The hairline keeps the system's quiet color, as a list's, a checklist's and a data list's do. */
     @media (forced-colors: active) {
+      /* A row locked open keeps the text color, and a locked row nested in it the disabled one, as above. */
+      &[open] .accordion-trigger[aria-disabled="true"] {
+        color: CanvasText;
+      }
+
+      &[open] .accordion-item:not([open]) .accordion-trigger[aria-disabled="true"] {
+        color: GrayText;
+      }
+
       &:not(:last-child) {
         border-block-end: 1px solid GrayText;
       }
@@ -84,11 +121,12 @@
     display: flex;
     /*
      * A question often wraps. The words and the chevron start on the first line, and the padding is what makes
-     * one line a 48px row: a chevron centred on three lines pointed at the middle one. --accordion-padding-y
+     * one line a 48px row: a chevron centred on three lines pointed at the middle one. The row's items share the
+     * title's first baseline, so a figure at the end stands on the line of the words. --accordion-padding-y
      * sets that padding and --accordion-font-size the question's size, for a list of questions on a page that is
      * read at leisure; --accordion-content-padding-y is the room under an answer.
      */
-    align-items: flex-start;
+    align-items: baseline;
     justify-content: space-between;
     gap: 1rem;
     padding: var(--accordion-padding-y, max(.75rem, calc((3rem - 1lh) / 2))) 0;
@@ -112,6 +150,8 @@
 
     .accordion-chevron {
       flex: none;
+      /* A drawing has no baseline to share: it keeps the top of the row. */
+      align-self: flex-start;
       width: 1rem;
       height: 1rem;
       /* Centred on the first line of the title. */
@@ -122,18 +162,32 @@
 
     /* A row answers the pointer at once: the chevron takes the strong ink without a fade, as a trace's does. */
     @media (hover: hover) {
-      &:hover .accordion-chevron {
+      &:hover:not([aria-disabled="true"]) .accordion-chevron {
         color: var(--color-text-strong);
       }
     }
 
     /* Pressed: the chevron takes the strong ink, as under the pointer. */
-    &:active .accordion-chevron {
+    &:active:not([aria-disabled="true"]) .accordion-chevron {
       color: var(--color-text-strong);
     }
 
     &:focus-visible {
       @apply --focus-ring;
+    }
+
+    /*
+     * Disabled: the title and the chevron drop to the disabled ink and answer neither pointer nor press. The row
+     * stays in the tab order, so a reader on the keys still finds it and hears that it is unavailable, and it
+     * stays as it is, closed or open; the row above draws the open one.
+     */
+    &[aria-disabled="true"] {
+      color: var(--color-text-disabled);
+      cursor: not-allowed;
+
+      .accordion-chevron {
+        color: var(--color-text-disabled);
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -144,24 +198,88 @@
 
     /* As heavy as the pointer's and the press's rules, or their ink would turn to Canvas and the chevron vanish. */
     @media (forced-colors: active) {
+      /*
+       * A summary is given the system's link color, and a row's title is not a link: it goes nowhere. It takes the
+       * text color, as the chevron beside it does.
+       */
+      color: CanvasText;
+
       .accordion-chevron, &:is(:hover, :active) .accordion-chevron {
         color: CanvasText;
+      }
+
+      /*
+       * The system's own disabled color, on the words and on the chevron, as heavy as the rule above. The title of
+       * a row locked open is given its ink by a heavier rule, which names the system's text color below.
+       */
+      &[aria-disabled="true"], &[aria-disabled="true"] .accordion-chevron, &[aria-disabled="true"]:is(:hover, :active) .accordion-chevron {
+        color: GrayText;
       }
     }
   }
 
-  /* The panel: running text under the title, on the same edge. */
+  /*
+   * What answers the title at the end of its row, before the chevron: a count, a time, a total, a status. It
+   * stands on the title's first line, by the baseline of its own words, quieter and smaller than the title. It
+   * keeps one line and its own width, up to half the row, and is cut with an ellipsis past that, since the title
+   * is what wraps. A badge is taller than the line: the part reaches over and under the line by as much, so the
+   * row keeps its height.
+   */
+  .accordion-end {
+    flex: none;
+    max-width: 50%;
+    margin-block: -.25rem;
+    margin-inline-start: auto;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font: 400 var(--font-size-secondary)/inherit var(--font-family-figures, var(--font-family-sans));
+    font-feature-settings: inherit;
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    .accordion-trigger[aria-disabled="true"] & {
+      color: inherit;
+    }
+
+    @media (forced-colors: active) {
+      color: inherit;
+    }
+  }
+
+  /*
+   * Under forced colors whatever names a color inside a summary is given the link color with it. A badge in the
+   * title takes the title's system color instead: the text color, or the disabled one.
+   */
+  @media (forced-colors: active) {
+    .accordion-trigger .badge {
+      color: inherit;
+    }
+  }
+
+  /*
+   * The panel: running text under the title, on the same edge. In a wide row its lines end where the title's do,
+   * a chevron and its gap short of the row's end, so nothing runs under the chevron; that column is a tenth of a
+   * phone's measure, so it closes as the row narrows from 32rem to 24rem and the text takes the whole row. A
+   * percentage in a padding is of the row's width, which makes this a threshold without a query.
+   * --accordion-content-padding-end sets it outright: 0px for a panel that holds a form, a table or a list.
+   * On paper there is no chevron to keep clear of.
+   */
   .accordion-content {
     padding: 0 0 var(--accordion-content-padding-y, 1rem);
-    padding-inline-end: 2rem;
+    padding-inline-end: var(--accordion-content-padding-end, clamp(0px, calc((100% - 24rem) / 4), 2rem));
     color: var(--color-text-body);
     font-size: var(--font-size-body);
     line-height: 1.6;
     text-wrap: pretty;
     overflow-wrap: anywhere;
+
+    @media print {
+      padding-inline-end: 0;
+    }
   }
 
-  :is(.accordion, .accordion-trigger)[hidden]:not([hidden="until-found" i]) {
+  :is(.accordion, .accordion-trigger, .accordion-end)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }

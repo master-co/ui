@@ -2,6 +2,13 @@
  * Nav: a vertical list of destinations for a sidebar or a settings page.
  * Rows are quiet until touched; the current one rises as a small sheet, the way the current option of a
  * segmented control does. A group is a native <details>, so it folds without script.
+ *
+ * In a size container narrower than 8rem there is no room for words, and the nav is a rail of icons: every
+ * icon stays exactly where it was and the rest leaves around it. A row keeps one line and cuts it at its own
+ * edge, so its label and what stands at its end are out of sight and still its name; a caption is a hairline
+ * as wide as an icon; the rows under a group leave, and the group's row takes the current row's sheet when
+ * the current page is among them. Nothing asks for it but the width the nav is given. Without a size container
+ * around it, or in a browser without container queries, the nav never collapses.
  */
 @layer components.ui {
   .nav {
@@ -136,11 +143,13 @@
     }
   }
 
-  /* A <details> that folds a set of rows under its summary; the chevron turns over when it is open. */
+  /*
+   * A <details> that folds a set of rows under its summary; the chevron turns over when it is open. The room
+   * between the summary and its rows is the rows' own margin, so a folded group is exactly one row tall.
+   */
   .nav-group {
     display: flex;
     flex-direction: column;
-    gap: 2px;
     min-width: 0;
     interpolate-size: allow-keywords;
 
@@ -244,12 +253,104 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    margin-block: 2px;
+    margin-block: 4px 2px;
     margin-inline: calc(.5rem + var(--icon-size) / 2) 0;
     padding-block: 0;
     padding-inline: calc(.625rem + var(--icon-size) / 2 - 1px - .125rem) 0;
     border-inline-start: 1px solid var(--color-line-hair);
     list-style: none;
+  }
+
+  /*
+   * A row's hint: a tooltip that repeats its label, for the rail. While the labels are in sight it is never
+   * drawn, so a row does not say its name twice; the rail below hands it back to the popover's own rules.
+   */
+  .nav-hint {
+    display: none;
+  }
+
+  /*
+   * The rail. The threshold is of the container's content box: a 3.5rem column with .75rem of padding leaves a
+   * 2rem row, a square around the icon. A row is as wide as its room and cuts its one line there, so while a
+   * sidebar narrows the labels leave at its edge instead of wrapping, and the icons never move.
+   */
+  @container (inline-size < 8rem) {
+    .nav-item {
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    /*
+     * A badge at the end of a row is something to notice, so it stays as a dot at the icon's corner; a plain
+     * count or a shortcut leaves with the label. The dot is out of flow and takes no room.
+     */
+    .nav-item:has(.nav-end.badge)::after {
+      content: '';
+      position: absolute;
+      inset-block-start: calc(50% - var(--icon-size) / 2 - .1875rem);
+      inset-inline-start: calc(.5rem + var(--icon-offset) + var(--icon-size) - .1875rem);
+      width: .375rem;
+      height: .375rem;
+      border-radius: 50%;
+      corner-shape: round;
+      background: currentColor;
+
+      /* The dot is a fill: kept out of forced colors, or the canvas would paint over it. */
+      @media (forced-colors: active) {
+        forced-color-adjust: none;
+        background: CanvasText;
+      }
+    }
+
+    /*
+     * A caption keeps its box, so the rows under it stay where they were, and shows a hairline as wide as an
+     * icon in the middle of it. Its words are set out of the box, not removed: they still name the set.
+     * First in the list there is no set to part from, and no line.
+     */
+    .nav-label {
+      position: relative;
+      overflow: hidden;
+      white-space: nowrap;
+      text-indent: 8rem;
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset-block-start: calc(50% - .5px);
+        inset-inline: .5rem;
+        border-block-start: 1px solid var(--color-line-divider);
+      }
+
+      &:first-child::before {
+        content: none;
+      }
+    }
+
+    /* The rows under a group have no icon to keep. They leave, and the group's row stands for them. */
+    .nav-sub {
+      display: none;
+    }
+
+    /* A group that holds the current page is where the reader is, open or folded: its row takes the sheet. */
+    .nav-group:has(.nav-item[aria-current="page"]) .nav-toggle {
+      --icon-color: currentColor;
+      @apply --surface-sheet;
+      color: var(--color-text-strong);
+      box-shadow: var(--shadow-raised);
+
+      @media (forced-colors: active) {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+
+        &:focus-visible {
+          outline-color: CanvasText;
+        }
+      }
+    }
+
+    .nav-hint {
+      display: revert-layer;
+    }
   }
 
   :is(.nav, .nav-item, .nav-group, .nav-sub)[hidden]:not([hidden="until-found" i]) {

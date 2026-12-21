@@ -33,7 +33,7 @@ Use current implementation and tests to establish a claim; existing prose or a d
 | Claim | Primary local evidence |
 | --- | --- |
 | Classes, parts, required markup, properties and states | `packages/ui/components/*.json`, matching CSS and `contract.schema.json` |
-| Default tokens, mixins, cascade and alternate material | `packages/ui/theme.css`, `themes/paper.css`, consuming component rules and compiled output |
+| Default tokens, mixins, cascade and alternate materials | `packages/ui/theme.css`, `themes/paper.css`, `themes/porcelain.css`, consuming component rules and compiled output |
 | Keyboard, value, events and script requirements | Contract `keyboard`/`script`, `behaviors/`, behavior tests |
 | Framework ownership, rendering and lifetime | `frameworks/manifest.json`, framework source and shared scenarios |
 | CLI commands, copied source and exports | `bin/master-ui.js`, `check/`, build scripts, package exports and CLI tests |

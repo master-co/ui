@@ -4,6 +4,7 @@ description: "CSS だけで実装した、スクロールしてスナップす�
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -38,7 +39,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 ボタンやドットに対応する要素はマークアップに記述せず、擬似要素で生成します。
 
 - `::scroll-button(inline-start)`と`::scroll-button(inline-end)`はトラックを1ページ分スクロールします。ほかのボタンと同様に、通常時も浮き上がって見え、ポインターを重ねるとさらに浮き、押すと沈みます。先頭と末尾では、ブラウザーがそれぞれ該当するボタンを無効にし、スタイルシートがフェードアウトさせて非表示にするため、下のスライドを覆わなくなります。
-- 各スライドの`::scroll-marker`がドットになり、`::scroll-marker-group`がドットをトラックの下にまとめます。表示中のスライドのドットは`:target-current`にマッチし、横長になってインク色で表示されます。各ドットの周囲に余白を設けて操作領域を広げ、タッチ画面ではさらに広くするため、指で6pxの範囲を狙う必要はありません。
+- 各スライドの`::scroll-marker`がドットになり、`::scroll-marker-group`がドットをトラックの下にまとめます。表示中のスライドのドットは`:target-current`にマッチし、横長になってインク色で表示されます。各ドットの周囲に余白を設けて操作領域を広げ、タッチスクリーンではさらに広くするため、指で6pxの範囲を狙う必要はありません。
 
 コントロールはアンカー配置で各カルーセルを基準に配置されます。アンカー名のスコープがカルーセルごとに限定されるため、同じページに複数あってもコントロールが混ざりません。これらの擬似要素に対応していないブラウザーでも、ボタンとドット以外の機能は維持され、スワイプやスクロールで操作できます。その場合は細いスクロールバーが表示され、スワイプできないマウスでも横に移動できます。ボタンとドットが描かれる場合や`carousel-view`の中では、スクロールバーは表示されません。スクリプトを実行せずに、どのブラウザーでも前後の移動を用意したいページでは、前後の移動を[リンクとして](#links)書きます。
 
@@ -246,7 +247,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - `IntersectionObserver` で各スライドの表示割合を追跡します。`scrollend` でスクロールが止まると、最も多く表示されているスライドが現在の項目になります。このイベントに対応していないブラウザーでは、スクロールが少し途切れた後に判定します。同率の場合は、その中に現在のスライドがあれば選択を保ち、なければ文書順で最初のスライドを選びます。複数のスライドが同時に収まる場合、ブラウザーのスナップ先が別のスライドになることがあります。
 - 前後のボタンとドットは、スライドをそれぞれのスナップ位置までスクロールして表示するようプラットフォームに要求します。動きを抑える設定では即座に移動します。ビヘイビアがスクロール位置を直接設定することはありません。
 - 現在のスライドのドットには`aria-current="true"`が付き、先頭と末尾では前後のボタンが無効になります。フォーカスを持ったまま無効になるボタンは、もう一方のボタンにフォーカスを渡します。ポインターで押した後であれば、キーボード操作用のフォーカスリングは表示されません。こうしないと、Safariではタップの後にリングが描かれます。複数のスライドが表示されていても、現在のスライドは1つだけで、ほかのスライドが隠されることはありません。
-- スライドは`data-value`、なければ`id`で識別されるため、前にスライドが追加されても現在のスライドは変わりません。読み手の操作による変更では`input`と`change`が発行されます。ビヘイビアが返す関数には読み書きできる`value`があり、値を設定してもイベントは発行されません。
+- スライドは`data-value`、なければ`id`で識別されるため、前にスライドが追加されても現在のスライドは変わりません。利用者の操作による変更では`input`と`change`が発行されます。ビヘイビアが返す関数には読み書きできる`value`があり、値を設定してもイベントは発行されません。
 
 <ComponentPreview name="view" height={168} narrowHeight={184} title="表示中のスライドの取得と設定" bodyClass="p-lg" behaviors html={`<div class="carousel-view w-full">
   <div class="carousel" role="region" aria-label="Releases" tabindex="0">
@@ -321,24 +322,281 @@ releases.value // 'borealis'
 これらはリンクであり、リンクとして動作します。スクリプトを実行しない代わりに、次の点が伴います。
 
 - トラックだけでなく、ページも動きます。ページ内の位置へのリンクと同じように、ブラウザーはスライドをウィンドウの上端まで移動します。スライドが上部に固定された要素の下に入らないよう、その要素の高さと同じ`scroll-margin-top`をスライドに指定します。
-- 1回の移動ごとに、履歴の項目が1つ増えます。「戻る」ではスライドを順にさかのぼり、アドレスには読者が移動した先のスライドの名前が入ります。
+- 1回の移動ごとに、履歴の項目が1つ増えます。「戻る」ではスライドを順にさかのぼり、アドレスには利用者が移動した先のスライドの名前が入ります。
 - <kbd>Enter</kbd>ではリンクをたどれますが、<kbd>Space</kbd>ではたどれません。<kbd>Tab</kbd>はすべてのスライドのリンクを順に移動し、トラックはフォーカスに追従します。
 - この配置は、スライドを1枚ずつ表示する場合のためのものです。複数枚を表示する場合は、それぞれのスライドが自身のリンクの組を表示します。
 
 `carousel`ビヘイビアも適用している場合、ビヘイビアはこれらのリンクの処理をブラウザーに任せ、リンクによるスクロールから現在のスライドを読み取ります。ビヘイビアを実行するページでは、代わりにボタンを書きます。ボタンはトラックだけを動かし、1組ですべてのスライドに対応します。
+
+## サムネイル \{#thumbnails\}
+
+ギャラリーは、画像でスライドを選ぶカルーセルです。大きな画像を1枚表示するステージと、そこに表示する画像を選ぶ小さな画像の列で構成します。`carousel-view`の中に`carousel-thumbnails`のサムネイル列を書き、スライドごとに`carousel-thumbnail`を1つ置きます。これはスライドの`id`へのリンクで、中に小さな画像`carousel-thumbnail-image`を入れます。
+
+<ComponentPreview name="thumbnails" height={444} narrowHeight={380} title="サムネイル" bodyClass="p-lg" behaviors html={`<div class="carousel-view w-full max-w(480) mx-auto" style="--figure-ratio: 3 / 2">
+  <div class="carousel" role="region" aria-label="Pictures of the flat" tabindex="0">
+    <figure class="carousel-slide figure" id="flat-armchair">
+      <img class="figure-media" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A wooden armchair with a leaf-print cushion beside a curtained window">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-desk">
+      <img class="figure-media" src="/demo/scenes/interior-desk-window-3x2.webp" alt="A wooden desk with a pleated lamp and a screen, against a pale pink wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-wall">
+      <img class="figure-media" src="/demo/scenes/interior-sunlit-wall-3x2.webp" alt="Bars of sunlight falling across a white painted wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-rings">
+      <img class="figure-media" src="/demo/scenes/still-ceramic-linen-3x2.webp" alt="Unglazed ceramic rings and a sprig of dried flowers on a linen cloth" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-carafe">
+      <img class="figure-media" src="/demo/scenes/still-stoneware-bottle-3x2.webp" alt="A speckled white stoneware carafe and two cups against a dark wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-kitchen">
+      <img class="figure-media" src="/demo/scenes/kitchen-oak-table-3x2.webp" alt="A round oak table in a kitchen, laid with a small white bottle, a bowl and a black plate" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="flat-bowls">
+      <img class="figure-media" src="/demo/scenes/dining-bowls-oak-3x2.webp" alt="A speckled white bowl on stacked white plates, beside a wooden bowl" loading="lazy">
+    </figure>
+  </div>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-previous" aria-label="Previous picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-next" aria-label="Next picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+  <output class="badge carousel-status">1 of 7</output>
+  <nav class="carousel-thumbnails" aria-label="Choose a picture">
+    <a class="carousel-thumbnail" href="#flat-armchair" aria-label="Show picture 1 of 7: the armchair by the window"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-desk" aria-label="Show picture 2 of 7: the desk and its lamp"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-desk-window-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-wall" aria-label="Show picture 3 of 7: sunlight on the wall"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-rings" aria-label="Show picture 4 of 7: ceramic rings on linen"><img class="carousel-thumbnail-image" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-carafe" aria-label="Show picture 5 of 7: the carafe and two cups"><img class="carousel-thumbnail-image" src="/demo/scenes/still-stoneware-bottle-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-kitchen" aria-label="Show picture 6 of 7: the kitchen table"><img class="carousel-thumbnail-image" src="/demo/scenes/kitchen-oak-table-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#flat-bowls" aria-label="Show picture 7 of 7: bowls on the oak table"><img class="carousel-thumbnail-image" src="/demo/scenes/dining-bowls-oak-4x3.webp" alt=""></a>
+  </nav>
+</div>`} />
+
+通常のカルーセルのドットは`::scroll-marker`として生成されますが、サムネイルはマークアップに書きます。スライドへのリンクはどのブラウザーでもたどることができ、独自の名前を持てます。画像には、全体の何枚目で何が写っているかを伝える名前が必要です。
+
+- **現在のサムネイル**には選択済みの印が付きます。輪郭より1px太いインク色のリングと、1段階の奥行きです。色が変わるだけの細い線では、画像の中で見つけられないためです。ほかのサムネイルは自身の画像の細い輪郭線だけを持ち、ポインターを重ねると1段階浮き上がります。
+- **サムネイル列**は、ステージの両端にそろえて始まり、終わります。画像の数が1行に収まらない場合は、独自のスクロールバーを表示せずにスクロールし、さらに続く側の端は、サムネイル列のスクロール位置に応じてフェードします。`carousel`ビヘイビアは、現在のサムネイルをフェードにかからない見える位置に保ちます。
+- **状態は1つです。** スワイプ、ホイール、ステージ上の矢印キー、前へと次へのボタン、サムネイルは、すべて同じスクロール位置を動かし、ビヘイビアはそこから現在のスライドを読み取ります。そのため、食い違いは生じません。印、両端のボタン、カウンターは、どの操作を使っても追従します。
+- **カウンター**は、`<output>`である[バッジ](/components/badge)に付ける`carousel-status`です。ステージの上端の始端側の角に重ねて表示します。ビヘイビアが内容を書き換え、`<output>`は新しい内容を控えめに読み上げます。ページの読み込み時に何も読み上げられないよう、最初の文言はマークアップに書きます。「3 of 8」以外の文言にするには、ビヘイビアに`status`を渡します。数字は等幅で、ビヘイビアはカウンターを最後のスライドの文言の幅に保つため、バッジは「1 of 12」から「12 of 12」まで同じ大きさです。
+- **サムネイル**は幅4remの正方形で、指で押す操作領域の44pxより大きくなります。ビューに`--carousel-thumbnail-size`と`--carousel-thumbnail-ratio`を指定すると変更できます。画像はサムネイル全体を覆い、その形にトリミングされます。
+
+### すべての画像を同じ形に \{#one-shape\}
+
+スライドは[図版](/components/figure)で、ビューに指定した`--figure-ratio`により、読み込み前からすべての画像が同じ形になります。横長の画像の中にある縦長の画像はその形にトリミングされるため、画像を切り替えてもステージの高さは変わらず、その下のものも動きません。ステージではトリミングが適切な既定です。ステージは、各サムネイルと同じく、画像のセットを一定の大きさで見せる窓だからです。画像の全体は、1回押すだけで、トリミングせずに表示する[ライトボックス](#gallery)で見られます。白背景で切り抜いた商品のように、ステージ上でも画像の端が重要な場合は、その画像に`object-fit: contain`を指定します。画像は図版自身の面の上に全体が表示され、ステージの形は保たれます。
+
+### ステージの横に並べる \{#split\}
+
+`carousel-view-split`を指定すると、ビューの幅が32rem以上のとき、サムネイル列がステージの始端側の横に縦に並びます。高さはステージと同じで、下方向にスクロールします。それより狭いときは、ステージの下に横に並んだままです。スマートフォンでは、そこが親指の届く位置です。しきい値はビュー自身の幅を基準にするコンテナークエリーなので、ページの半分に置いたギャラリーは、その半分の幅に合わせてレイアウトされます。クエリーコンテナーの幅は置かれた場所から決まるため、ビューに幅を指定するか、グリッドや段組みの中に配置してください。プレビューを狭めると、サムネイル列がステージの下に移ります。
+
+<ComponentPreview name="split" height={400} mediumHeight={464} narrowHeight={380} title="ステージの横に並べる" responsive bodyClass="p-lg" behaviors html={`<div class="carousel-view carousel-view-split w-full" style="--figure-ratio: 3 / 2">
+  <div class="carousel" role="region" aria-label="Pictures of the rooms" tabindex="0">
+    <figure class="carousel-slide figure" id="rooms-armchair">
+      <img class="figure-media" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A wooden armchair with a leaf-print cushion beside a curtained window">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-desk">
+      <img class="figure-media" src="/demo/scenes/interior-desk-window-3x2.webp" alt="A wooden desk with a pleated lamp and a screen, against a pale pink wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-wall">
+      <img class="figure-media" src="/demo/scenes/interior-sunlit-wall-3x2.webp" alt="Bars of sunlight falling across a white painted wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-rings">
+      <img class="figure-media" src="/demo/scenes/still-ceramic-linen-3x2.webp" alt="Unglazed ceramic rings and a sprig of dried flowers on a linen cloth" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-carafe">
+      <img class="figure-media" src="/demo/scenes/still-stoneware-bottle-3x2.webp" alt="A speckled white stoneware carafe and two cups against a dark wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-kitchen">
+      <img class="figure-media" src="/demo/scenes/kitchen-oak-table-3x2.webp" alt="A round oak table in a kitchen, laid with a small white bottle, a bowl and a black plate" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="rooms-bowls">
+      <img class="figure-media" src="/demo/scenes/dining-bowls-oak-3x2.webp" alt="A speckled white bowl on stacked white plates, beside a wooden bowl" loading="lazy">
+    </figure>
+  </div>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-previous" aria-label="Previous picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-next" aria-label="Next picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+  <output class="badge carousel-status">1 of 7</output>
+  <nav class="carousel-thumbnails" aria-label="Choose a picture">
+    <a class="carousel-thumbnail" href="#rooms-armchair" aria-label="Show picture 1 of 7: the armchair by the window"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-desk" aria-label="Show picture 2 of 7: the desk and its lamp"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-desk-window-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-wall" aria-label="Show picture 3 of 7: sunlight on the wall"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-rings" aria-label="Show picture 4 of 7: ceramic rings on linen"><img class="carousel-thumbnail-image" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-carafe" aria-label="Show picture 5 of 7: the carafe and two cups"><img class="carousel-thumbnail-image" src="/demo/scenes/still-stoneware-bottle-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-kitchen" aria-label="Show picture 6 of 7: the kitchen table"><img class="carousel-thumbnail-image" src="/demo/scenes/kitchen-oak-table-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#rooms-bowls" aria-label="Show picture 7 of 7: bowls on the oak table"><img class="carousel-thumbnail-image" src="/demo/scenes/dining-bowls-oak-4x3.webp" alt=""></a>
+  </nav>
+</div>`} />
+
+右から左に書く言語では、縦に並べたサムネイル列は右側に、横に並べたサムネイル列は右から並び、矢印キーの向きもそれに合わせて反転します。
+
+### スクリプトなしの場合 \{#thumbnails-without-a-script\}
+
+サムネイルはリンクなので、スクリプトが実行されない環境でもサムネイル列で画像を選べます。このプレビューではビヘイビアを適用していません。
+
+<ComponentPreview name="thumbnails-links" height={444} narrowHeight={380} title="スクリプトなしのサムネイル" bodyClass="p-lg" html={`<div class="carousel-view w-full max-w(480) mx-auto" style="--figure-ratio: 3 / 2">
+  <div class="carousel" role="region" aria-label="Pictures of the flat" tabindex="0">
+    <figure class="carousel-slide figure" id="plain-armchair">
+      <img class="figure-media" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A wooden armchair with a leaf-print cushion beside a curtained window">
+    </figure>
+    <figure class="carousel-slide figure" id="plain-desk">
+      <img class="figure-media" src="/demo/scenes/interior-desk-window-3x2.webp" alt="A wooden desk with a pleated lamp and a screen, against a pale pink wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="plain-wall">
+      <img class="figure-media" src="/demo/scenes/interior-sunlit-wall-3x2.webp" alt="Bars of sunlight falling across a white painted wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="plain-rings">
+      <img class="figure-media" src="/demo/scenes/still-ceramic-linen-3x2.webp" alt="Unglazed ceramic rings and a sprig of dried flowers on a linen cloth" loading="lazy">
+    </figure>
+  </div>
+  <nav class="carousel-thumbnails" aria-label="Choose a picture">
+    <a class="carousel-thumbnail" href="#plain-armchair" aria-label="Show picture 1 of 4: the armchair by the window"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#plain-desk" aria-label="Show picture 2 of 4: the desk and its lamp"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-desk-window-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#plain-wall" aria-label="Show picture 3 of 4: sunlight on the wall"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#plain-rings" aria-label="Show picture 4 of 4: ceramic rings on linen"><img class="carousel-thumbnail-image" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt=""></a>
+  </nav>
+</div>`} />
+
+その代わりに伴う点は、[前後の移動のリンク](#links)の場合と同じで、さらにいくつか加わります。
+
+- ブラウザーがリンクをたどります。ステージはその画像にスナップし、ページもその画像をウィンドウの上端に移すように動き、選ぶたびに履歴の項目が1つ増えます。
+- 現在のサムネイルに印が付くのは、ブラウザーが`scroll-target-group`に対応している場合だけです。サムネイル列はページ内の位置へのリンクのグループで、スライドが表示されているリンクが`:target-current`に一致し、同じ印が描かれます。現在はChromiumが対応しています。それ以外のブラウザーでも画像は選べますが、どのサムネイルにも印は付きません。
+- すべてのサムネイルが1つずつ<kbd>Tab</kbd>キーの停止位置になり、サムネイル列はステージに合わせてスクロールせず、画像の枚数を読み上げるものもありません。
+
+ビヘイビアを適用すると、押す操作で動くのはステージだけになり、アドレスと履歴はそのまま変わりません。その場合、サムネイルはドットと同じように`aria-controls`でスライドを示す`<button>`にもできますが、スクリプトの読み込み前でも機能するリンクのほうが適しています。
+
+## ギャラリー \{#gallery\}
+
+ギャラリーは、画像を大きく見るところで完結します。同じ画像のセットを、画像ごとに1枚のスライドにして[ライトボックス](/components/lightbox#set)に入れ、ステージにそれを開くボタンを置きます。どちらもビヘイビアを適用したカルーセルで、スライドはどちらでも自身の`data-value`を表すため、2つをつなぐのは2行で済みます。セットは開くときにステージの値を受け取り、ステージはセットの値が変わるたびにそれを受け取ります。これで、ライトボックスを閉じると、ステージは利用者が最後に見ていた画像を表示し、そのサムネイルには印が付いて見える位置にあり、フォーカスはライトボックスを開いたボタンに戻ります。
+
+<ComponentPreview name="gallery" height={400} mediumHeight={464} narrowHeight={380} title="ギャラリー" bodyClass="p-lg" behaviors caption="画像を選んでから、ステージの隅のボタンを押してください。そこで画像を切り替えて閉じると、ステージも追従しています。" html={`<div class="carousel-view carousel-view-split w-full" style="--figure-ratio: 3 / 2" id="home">
+  <div class="carousel" role="region" aria-label="Pictures of the flat" tabindex="0">
+    <figure class="carousel-slide figure" id="home-armchair" data-value="armchair">
+      <img class="figure-media" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A wooden armchair with a leaf-print cushion beside a curtained window">
+    </figure>
+    <figure class="carousel-slide figure" id="home-desk" data-value="desk">
+      <img class="figure-media" src="/demo/scenes/interior-desk-window-3x2.webp" alt="A wooden desk with a pleated lamp and a screen, against a pale pink wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="home-wall" data-value="wall">
+      <img class="figure-media" src="/demo/scenes/interior-sunlit-wall-3x2.webp" alt="Bars of sunlight falling across a white painted wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="home-rings" data-value="rings">
+      <img class="figure-media" src="/demo/scenes/still-ceramic-linen-3x2.webp" alt="Unglazed ceramic rings and a sprig of dried flowers on a linen cloth" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="home-carafe" data-value="carafe">
+      <img class="figure-media" src="/demo/scenes/still-stoneware-bottle-3x2.webp" alt="A speckled white stoneware carafe and two cups against a dark wall" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="home-kitchen" data-value="kitchen">
+      <img class="figure-media" src="/demo/scenes/kitchen-oak-table-3x2.webp" alt="A round oak table in a kitchen, laid with a small white bottle, a bowl and a black plate" loading="lazy">
+    </figure>
+    <figure class="carousel-slide figure" id="home-bowls" data-value="bowls">
+      <img class="figure-media" src="/demo/scenes/dining-bowls-oak-3x2.webp" alt="A speckled white bowl on stacked white plates, beside a wooden bowl" loading="lazy">
+    </figure>
+  </div>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-previous" aria-label="Previous picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+  <button type="button" class="btn btn-square btn-sm btn-pill carousel-next" aria-label="Next picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+  <button type="button" class="btn btn-square btn-sm (grid-area:track) (align-self:end) (justify-self:end) m-xs" id="home-open" commandfor="home-large" command="show-modal" aria-label="View the pictures large"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6667 6L2.6667 3.6667A1 1 0 0 1 3.6667 2.6667L6 2.6667"/><path d="M10 2.6667L12.3333 2.6667A1 1 0 0 1 13.3333 3.6667L13.3333 6"/><path d="M13.3333 10L13.3333 12.3333A1 1 0 0 1 12.3333 13.3333L10 13.3333"/><path d="M6 13.3333L3.6667 13.3333A1 1 0 0 1 2.6667 12.3333L2.6667 10"/></svg></button>
+  <output class="badge carousel-status">1 of 7</output>
+  <nav class="carousel-thumbnails" aria-label="Choose a picture">
+    <a class="carousel-thumbnail" href="#home-armchair" aria-label="Show picture 1 of 7: the armchair by the window"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-desk" aria-label="Show picture 2 of 7: the desk and its lamp"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-desk-window-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-wall" aria-label="Show picture 3 of 7: sunlight on the wall"><img class="carousel-thumbnail-image" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-rings" aria-label="Show picture 4 of 7: ceramic rings on linen"><img class="carousel-thumbnail-image" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-carafe" aria-label="Show picture 5 of 7: the carafe and two cups"><img class="carousel-thumbnail-image" src="/demo/scenes/still-stoneware-bottle-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-kitchen" aria-label="Show picture 6 of 7: the kitchen table"><img class="carousel-thumbnail-image" src="/demo/scenes/kitchen-oak-table-4x3.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#home-bowls" aria-label="Show picture 7 of 7: bowls on the oak table"><img class="carousel-thumbnail-image" src="/demo/scenes/dining-bowls-oak-4x3.webp" alt=""></a>
+  </nav>
+</div>
+
+<dialog class="lightbox" id="home-large" closedby="any" aria-label="Pictures of the flat, large">
+  <div class="carousel-view">
+    <div class="carousel" role="region" aria-label="Pictures of the flat, large" tabindex="0" autofocus>
+      <figure class="carousel-slide" id="home-large-armchair" data-value="armchair">
+        <img class="lightbox-media" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A wooden armchair with a leaf-print cushion beside a curtained window" loading="lazy">
+        <figcaption class="lightbox-caption">The reading chair, by the east window</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-desk" data-value="desk">
+        <img class="lightbox-media" src="/demo/scenes/interior-desk-window-3x2.webp" alt="A wooden desk with a pleated lamp and a screen, against a pale pink wall" loading="lazy">
+        <figcaption class="lightbox-caption">The desk, late in the morning</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-wall" data-value="wall">
+        <img class="lightbox-media" src="/demo/scenes/interior-sunlit-wall-3x2.webp" alt="Bars of sunlight falling across a white painted wall" loading="lazy">
+        <figcaption class="lightbox-caption">Light through the blinds</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-rings" data-value="rings">
+        <img class="lightbox-media" src="/demo/scenes/still-ceramic-linen-3x2.webp" alt="Unglazed ceramic rings and a sprig of dried flowers on a linen cloth" loading="lazy">
+        <figcaption class="lightbox-caption">Rings from the first firing</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-carafe" data-value="carafe">
+        <img class="lightbox-media" src="/demo/scenes/still-stoneware-bottle-3x2.webp" alt="A speckled white stoneware carafe and two cups against a dark wall" loading="lazy">
+        <figcaption class="lightbox-caption">The carafe and its cups</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-kitchen" data-value="kitchen">
+        <img class="lightbox-media" src="/demo/scenes/kitchen-oak-table-3x2.webp" alt="A round oak table in a kitchen, laid with a small white bottle, a bowl and a black plate" loading="lazy">
+        <figcaption class="lightbox-caption">The kitchen, laid for one</figcaption>
+      </figure>
+      <figure class="carousel-slide" id="home-large-bowls" data-value="bowls">
+        <img class="lightbox-media" src="/demo/scenes/dining-bowls-oak-3x2.webp" alt="A speckled white bowl on stacked white plates, beside a wooden bowl" loading="lazy">
+        <figcaption class="lightbox-caption">Bowls and plates on the oak table</figcaption>
+      </figure>
+    </div>
+    <button type="button" class="btn btn-square btn-sm btn-pill carousel-previous" aria-label="Previous picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></button>
+    <button type="button" class="btn btn-square btn-sm btn-pill carousel-next" aria-label="Next picture"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></button>
+    <output class="badge carousel-status">1 of 7</output>
+  </div>
+  <button type="button" class="btn btn-sm btn-square lightbox-close" commandfor="home-large" command="close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+</dialog>
+
+<script>
+  window.addEventListener('DOMContentLoaded', function () {
+    var large = document.getElementById('home-large')
+    var stage = MasterUI.carousel(document.getElementById('home'))
+    var set = MasterUI.carousel(large.querySelector('.carousel-view'))
+    // The set opens at the picture on the stage, and the stage follows the set.
+    document.getElementById('home-open').addEventListener('click', function () { set.value = stage.value })
+    large.addEventListener('change', function () { stage.value = set.value })
+  })
+</script>`} />
+
+```js name=gallery.js
+import { carousel } from '@master/ui/behaviors/carousel.js'
+
+const large = document.querySelector('#home-large')
+const stage = carousel(document.querySelector('#home'))
+const set = carousel(large.querySelector('.carousel-view'))
+
+document.querySelector('#home-open').addEventListener('click', () => { set.value = stage.value })
+large.addEventListener('change', () => { stage.value = set.value })
+```
+
+ボタンのクリックは、その`command`がダイアログを開く前に受け取られます。ダイアログが閉じている間に選んだスライドまではスクロールできないため、ビヘイビアはトラックが表示されたとき、最初のフレームが描画される前にそのスライドを即座に表示します。先に読み込まれるのは、現在の画像の隣の画像だけです。最初の画像以外のすべての画像に`loading="lazy"`を書くと、ビヘイビアが現在のスライドとその両隣の画像を読み込ませます。
+
+画像を並べただけのグリッドには、このような連携は必要ありません。各画像のボタンが、ライトボックスの中の対応するスライドを指定します。[複数の画像](/components/lightbox#set)を参照してください。
+
+## キーボード操作 \{#keyboard\}
+
+<ContractTable name="carousel" show="keyboard" />
+
+表だけでは伝えきれない点は次のとおりです。
+
+- **通常のカルーセルには独自のキー操作はありません。** トラックは`tabindex="0"`を持つスクロールコンテナーで、矢印キーはほかの領域と同じようにトラックをスクロールします。トラックがスナップする場合、ブラウザーはスライドの位置で止まります。生成されるボタンとドットはブラウザーのコントロールで、<kbd>Enter</kbd>と<kbd>Space</kbd>で操作できます。
+- **ビヘイビアを適用したビューでは、矢印キー1回で1枚移動します。** トラックからも、ビューのボタンやドットからも、スライドが並ぶ方向を指すキーで先に進み、反対のキーで戻ります。そのため、右から左に書くページでは左矢印キーで先に進みます。縦のトラックでは、代わりに上下の矢印キーを使います。両端ではキーを押しても何も起きませんが、キーは引き続きカルーセルが受け取るため、代わりにページがスクロールすることはありません。
+- **サムネイル列はタブ順序で1か所だけです。** タブ順序に含まれるのは現在のサムネイルです。矢印キー、<kbd>Home</kbd>、<kbd>End</kbd>でサムネイル列を移動し、タブリストのタブと同じように、移動先のサムネイルがステージに表示されます。サムネイル列は縦に並ぶこともあるため、上下の矢印キーでも移動できます。
+- **端でフォーカスが失われることはありません。** フォーカスのある前へまたは次へのボタンが無効になると、フォーカスはもう一方のボタンに移ります。
+- **スライドの中身は独自のキー操作を保ちます。** スライド内のリンク、入力欄、プレーヤーのキー操作には、カルーセルは応答しません。
 
 ## アクセシビリティ \{#accessibility\}
 
 - 矢印キーでスクロールできるように、トラックに`role="region"`、ラベル、`tabindex="0"`を指定します。
 - スタイルシートは生成したボタンに「Previous slide」（前のスライド）と「Next slide」（次のスライド）という名前を付けます。ページの言語で名前を付けるには、`--carousel-previous-label`と`--carousel-next-label`に引用符で囲んだ文字列を指定します。カルーセル自体か、ルートなどの祖先要素に設定します。各ドットには、対応するスライドのコンテンツの名前が付きます。
 - カルーセルは自動で切り替わりません。タイマーでコンテンツを切り替える場合は、スクリプトで一時停止用のコントロールを実装する必要があります。
-- 動きを抑える設定では、スライド間を滑らかにスクロールせず、次の位置に即座に移動します。
-- 強制カラーモードでは、ボタンの輪郭はシステムのボタン色で描画されます。ドットもシステム色を使い、表示中のスライドのドットにはハイライト色を使います。
+- 動きを抑える設定では、スライド間を滑らかにスクロールせず、次の位置に即座に移動します。ステージに追従するサムネイル列も同様です。
+- 強制カラーモードでは、ボタンの輪郭はシステムのボタン色で描画されます。ドットもシステム色を使い、表示中のスライドのドットにはハイライト色を使います。現在のサムネイルはハイライト色のリングで囲まれ、サムネイル列のフェードはなくなります。
 - `carousel-view`では、ボタンとドットにページの言語で名前を付けます。ドットの名前では、全体の何枚目のスライドに移動するかを示します。スライドの中に書いたリンクにも、1つずつ同じように名前を付けます。
+- サムネイルには、移動先と写っている内容を表す名前を付けます（「Show picture 3 of 7: sunlight on the wall」など）。その場合、中の画像の`alt`は空にします。そうしないと、同じ言葉が2回読み上げられます。ステージ上の大きな画像には、内容を説明する実際の`alt`を付けたままにします。
+- サムネイルは、「Choose a picture」のようなラベルを付けた`<nav>`か`role="group"`の中に置きます。これで、サムネイル列を見つけやすくなり、ステージと区別できます。
+- 現在のサムネイルの印はリングで、色だけでなく形でも示されます。ビヘイビアを適用すると、サムネイルには`aria-current="true"`も付きます。ブラウザーが`:target-current`から自動で描く印は読み上げられません。
+- `carousel-status`は、変化したときに控えめに読み上げられます。最初の文言がすでにマークアップにあれば、ページの読み込み時には何も読み上げられません。カウンターは1つで十分です。サムネイルの名前にも同じ数が含まれるためです。
 
 ## React、Svelte、Vue \{#frameworks\}
 
-`carousel`コンポーネントは、項目からスライドを描画し、その横にビューのボタンとドットを置きます。各項目には、項目が変わっても同じままの`value`を指定します。コンポーネントの値は現在のスライドです。`npx master-ui add carousel`でプロジェクトにコピーできます。構成と使い方は[React、Svelte、Vue](/guide/frameworks)を参照してください。表示中のスライドを読み取る必要がないカルーセルなら、コンポーネントは不要で、上記のマークアップだけで十分です。
+`carousel`コンポーネントは、項目からスライドを描画し、その横にビューのボタンとドットを置きます。各項目には、項目が変わっても同じままの`value`を指定します。コンポーネントの値は現在のスライドです。`thumbnails`を指定すると、ドットの代わりに[サムネイル列](#thumbnails)を描画します。各スライドへのリンクには、コンポーネントがスライドに付けたidを使い、各項目の`thumbnail`（小さな画像のアドレス）と`label`（サムネイルの名前の最後に付く短い言葉）から作ります。`thumbnailLabel`と`thumbnailsLabel`で、名前をページの言語にします。`split`はサムネイル列をスライドの横に並べ、`status`はカウンターを追加します。`true`を渡すと「3 of 8」になり、関数を渡すと、1から数えたスライドの位置と総数から文言を作ります。最初のHTMLの時点で現在のサムネイルに印が付き、枚数も示され、サムネイルはその中でリンクになっているため、コンポーネントのハイドレーション前からサムネイル列は機能します。スライドは、コンポーネントに渡して描画させるものです。ギャラリーなら`figure-media`の画像にし、`slideClass`（Reactでは`slideClassName`）を`figure`にします。`npx master-ui add carousel`でプロジェクトにコピーできます。構成と使い方は[React、Svelte、Vue](/guide/frameworks)を参照してください。表示中のスライドを読み取る必要がないカルーセルなら、コンポーネントは不要で、上記のマークアップだけで十分です。
 
 <FrameworkSource name="carousel" />
 
@@ -349,6 +607,12 @@ releases.value // 'borealis'
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="carousel" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['marquee', 'scroll-area', 'lightbox', 'figure']} />
+
+<ComponentLinks kind="blocks" slugs={['product-list']} />
 
 ## ソース \{#source\}
 

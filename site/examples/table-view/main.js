@@ -23,7 +23,7 @@ export function mount(root) {
 
   // The rows are the page's to change: deleting one changes the set it is in.
   const data = Object.fromEntries(Object.entries(sets).map(([name, set]) => [name, { ...set, rows: [...set.rows] }]))
-  const state = { set: 'projects', search: '', page: 1, sort: data.projects.sorts[0], applied: [], selected: new Map(Object.keys(data).map((name) => [name, new Set()])) }
+  const state = { set: 'projects', search: '', page: 1, sort: data.projects.sorts[0], applied: [], selected: new Map(Object.keys(data).map((name) => [name, new Set()])), hidden: new Map(Object.keys(data).map((name) => [name, new Set()])) }
   const set = () => data[state.set]
   const plural = (count) => set().noun[count === 1 ? 0 : 1]
   const say = (words) => { $('#tv-status').textContent = words }
@@ -77,12 +77,56 @@ export function mount(root) {
     part('actions').replaceChildren(...actions.children)
   }
 
+  /** The columns a reader may choose among: every one but the checkbox and the actions. The first names the row and stays. */
+  const columns = () => [...$(`#tv-head-${state.set}`).content.querySelectorAll('th')].map((heading, at) => ({ at, name: heading.textContent.trim(), sort: heading.dataset.sort })).slice(1, -1)
+
+  /**
+   * The column the rows are sorted by, when the reader has hidden it. Hiding a column does not change the order:
+   * the select still names it, and it is described by a note that says its column is out of sight.
+   */
+  function unseen() {
+    const column = columns().find(({ at, sort }) => sort === state.sort[0] && state.hidden.get(state.set).has(at))
+    if (column) $('#tv-sort').setAttribute('aria-describedby', 'tv-sort-note')
+    else $('#tv-sort').removeAttribute('aria-describedby')
+    return column
+  }
+
+  /** Take the columns the reader has hidden out of a row, the last first, so the places before it hold. */
+  function trim(row) {
+    for (const at of [...state.hidden.get(state.set)].sort((a, b) => b - a)) row.cells[at].remove()
+    return row
+  }
+
   function head() {
     const row = copy(`#tv-head-${state.set}`, 'tr')
     for (const heading of row.querySelectorAll('[data-sort]')) {
       if (heading.dataset.sort === state.sort[0]) heading.setAttribute('aria-sort', state.sort[1])
     }
-    $('#tv-head').replaceChildren(row)
+    $('#tv-head').replaceChildren(trim(row))
+  }
+
+  /** The Columns button says how many are hidden, as Filters says how many are applied. */
+  function counted() {
+    const hidden = state.hidden.get(state.set).size
+    $('[data-column="count"]').hidden = hidden === 0
+    $('[data-column="count"] .badge').textContent = String(hidden)
+    $('[data-column="open"]').setAttribute('aria-label', hidden ? `Columns, ${hidden} hidden` : 'Columns')
+    unseen()
+  }
+
+  /** The menu of the set that is shown: its columns in the table's order, checked while they show. */
+  function choices() {
+    const hidden = state.hidden.get(state.set)
+    $('#tv-columns').replaceChildren(copy('#tv-column', '.menu-label'), ...columns().map(({ at, name }, index) => {
+      const item = copy('#tv-column', '.menu-item')
+      const input = item.querySelector('input')
+      input.value = String(at)
+      input.checked = !hidden.has(at)
+      input.disabled = index === 0
+      item.append(name)
+      return item
+    }))
+    counted()
   }
 
   function pages(result) {
@@ -128,11 +172,12 @@ export function mount(root) {
       $('#tv-body').replaceChildren(...result.rows.map((record) => {
         const row = copy(`#tv-row-${state.set}`, 'tr')
         fill(row, record)
-        return row
+        return trim(row)
       }))
     } else {
       const empty = copy('#tv-empty', 'tr')
       empty.querySelector('[data-part="title"]').textContent = `No ${many} match`
+      empty.cells[0].colSpan -= state.hidden.get(state.set).size
       $('#tv-body').replaceChildren(empty)
     }
 
@@ -164,10 +209,23 @@ export function mount(root) {
       return option
     }))
     bar.setFields(set().fields)
+    choices()
     draw()
+    // What was last said was about the other set.
+    say('')
   }
 
   root.querySelector('[name="tv-set"]').closest('.segmented').addEventListener('change', (event) => show(event.target.value), { signal })
+
+  $('#tv-columns').addEventListener('change', (event) => {
+    const hidden = state.hidden.get(state.set)
+    if (event.target.checked) hidden.delete(Number(event.target.value))
+    else hidden.add(Number(event.target.value))
+    counted()
+    draw()
+    const kept = unseen()?.at === Number(event.target.value) ? ' The rows stay sorted by it.' : ''
+    say(`${event.target.parentElement.textContent.trim()} column ${event.target.checked ? 'shown' : 'hidden'}.${kept} ${columns().length - hidden.size} of ${columns().length} columns show.`)
+  }, { signal })
 
   $('#tv-search').addEventListener('input', (event) => {
     state.search = event.target.value
@@ -179,6 +237,9 @@ export function mount(root) {
     state.sort = event.target.value.split(' ')
     state.page = 1
     draw()
+    // An order by a column that is out of sight is still an order: say which column, since no heading shows it.
+    const column = unseen()
+    say(column ? `Sorted by ${event.target.selectedOptions[0].textContent.toLowerCase()}. The ${column.name} column is hidden.` : '')
   }, { signal })
 
   $('#tv-pages').addEventListener('click', (event) => {

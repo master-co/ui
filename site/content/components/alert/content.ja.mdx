@@ -4,6 +4,7 @@ description: "ページの流れの中に表示するメッセージ。必要に
 ---
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 アラートは、そのページに関するメッセージを本文の流れの中に表示するコンポーネントです。平らな面を 0.5px の輪郭で囲みます。ステータスに応じて背景を淡く色づけ、アイコンの色を変えます。テキストは通常の文字色を保ち、色だけに頼らず意味を伝えます。
@@ -19,7 +20,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ## ステータス \{#status\}
 
-読み手に必要な対応に応じてステータスを選び、その意味が文面からも伝わるようにします。
+利用者に必要な対応に応じてステータスを選び、その意味が文面からも伝わるようにします。
 
 - `alert-info` は、状況をすぐに変えるものではない補足情報を伝えます。
 - `alert-success`は、直前の処理が完了したことを伝えます。
@@ -71,11 +72,92 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 操作が次の行に回ると、その先頭はメッセージの書き出しに揃います。アイコンには専用の列が残ります。アイコンを省くと、その領域も文章と操作に使えます。
 
+## 閉じられるアラート \{#dismissible\}
+
+利用者が閉じてよいアラートには、控えめな正方形のボタン `btn btn-quiet btn-square btn-xs alert-close` をアラートの最後に置き、`aria-label` で名前を付けます。ボタンは末尾側の角に、上端からと同じ距離だけ末尾から離れて配置されるため、ポインターを重ねたときに現れる背景はアラートの角丸と同心になります。また、本文の 1 行目の上下中央に揃います。アラートはボタンの領域を確保します。本文はボタンの 12px 手前で終わり、操作はボタンから 4px 離れて並んで、幅の狭いアラートではこれまでどおり本文の下に折り返します。閉じるボタン自体は折り返しません。
+
+<ComponentPreview name="dismissible" height={304} narrowHeight={400} title="閉じられるアラート" bodyClass="content-start p-lg" html={`<div class="flex flex-col gap-sm" id="notices">
+  <div class="alert alert-info">
+    <svg class="icon alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="5" r="0.5" fill="currentColor" stroke="none"/><path d="M8 8L8 11"/></svg>
+    <div class="alert-body">
+      <p class="alert-description">Scheduled maintenance on Sunday from 02:00 to 03:00 UTC.</p>
+    </div>
+    <button type="button" class="btn btn-quiet btn-square btn-xs alert-close" aria-label="Dismiss">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+    </button>
+  </div>
+  <div class="alert alert-success">
+    <svg class="icon alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5 8L7.1041 9.8703A0.2 0.2 0 0 0 7.3832 9.8573L10.75 6.25"/></svg>
+    <div class="alert-body">
+      <p class="alert-title">atlas.dev is verified</p>
+      <p class="alert-description">The domain serves traffic from 14 regions.</p>
+    </div>
+    <button type="button" class="btn btn-quiet btn-square btn-xs alert-close" aria-label="Dismiss">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+    </button>
+  </div>
+  <div class="alert">
+    <svg class="icon alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="5" r="0.5" fill="currentColor" stroke="none"/><path d="M8 8L8 11"/></svg>
+    <div class="alert-body">
+      <p class="alert-title">A new version is available</p>
+      <p class="alert-description">Reload to use the latest build of the dashboard.</p>
+    </div>
+    <button type="button" class="btn btn-xs">Reload</button>
+    <button type="button" class="btn btn-quiet btn-square btn-xs alert-close" aria-label="Dismiss">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>
+    </button>
+  </div>
+</div>
+<button type="button" class="btn btn-sm mt-md" id="notices-restore">Restore</button>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var notices = document.getElementById('notices')
+  var restore = document.getElementById('notices-restore')
+
+  // The notice after the one that left, or the one before it, among those still shown.
+  function neighbor(alert) {
+    for (var next = alert.nextElementSibling; next; next = next.nextElementSibling) if (!next.hidden) return next
+    for (var before = alert.previousElementSibling; before; before = before.previousElementSibling) if (!before.hidden) return before
+    return null
+  }
+
+  notices.addEventListener('click', function (event) {
+    var close = event.target.closest('.alert-close')
+    if (!close) return
+    var alert = close.closest('.alert')
+    // A page removes the alert; this one hides it, so Restore can bring it back.
+    alert.hidden = true
+    var beside = neighbor(alert)
+    ;(beside ? beside.querySelector('.alert-close') : restore).focus()
+  })
+
+  restore.addEventListener('click', function () {
+    notices.querySelectorAll('.alert').forEach(function (alert) { alert.hidden = false })
+  })
+})
+</script>`} caption="各お知らせは、そのボタンまたは Enter キーで閉じられます。フォーカスは次のお知らせに移り、最後のお知らせの後は Restore に移ります。" />
+
+アラートはページの流れの中にあり、独自のロールを持つため、[バナー](/components/banner)や[トースト](/components/toast)のように自分で閉じる `<dialog>` ではありません。ボタンへの応答はページのスクリプトが担います。スクリプトはアラートを削除し、フォーカスの移動先を決めます。フォーカスを持っていたボタンが、アラートとともに消えてしまうためです。
+
+```js name=app.js
+document.addEventListener('click', (event) => {
+  const alert = event.target.closest('.alert-close')?.closest('.alert')
+  if (!alert) return
+  alert.remove()
+  document.getElementById('billing-title').focus()
+})
+```
+
+- **フォーカスの移動先。** 利用者が次に出会うものに移します。積み重なったアラートなら次のアラートの閉じるボタン、そうでなければ、この例のようにアラートがあったセクションの見出しです。見出しには、スクリプトからフォーカスできるよう `tabindex="-1"` を付けます。何もしないとフォーカスはドキュメントに戻り、ブラウザーによっては次の <kbd>Tab</kbd> がページの先頭から始まります。
+- **閉じた状態を保つ。** 次のページでサーバーが再びレンダリングするアラートは、また表示されます。閉じたことはアカウントか `localStorage` に記録し、メッセージが変わると変わるキーで保存します。
+- **閉じるボタンを付けない場合。** 今も続いている状態を伝えるアラートは、利用者が片付けてよいものではありません。失敗した支払い、達した上限、切れた接続などです。閉じてしまうと、何も変わっていないのにページが正常に見えてしまいます。このようなアラートは状態が解消したときに消え、その操作が、利用者が状態を解消するための手段になります。閉じられるようにするのは、読めば役目を終えるもの、つまりお知らせ、ヒント、完了した処理などです。
+
 ## アクセシビリティ \{#accessibility\}
 
 - ページの読み込み後に表示されるアラートには、ライブリージョンが必要です。`role="status"` は読み上げの切れ目を待ち、`role="alert"` は進行中の読み上げに割り込みます。`role="alert"` は、すぐに対応が必要なエラーに限って使います。
 - ページに最初から含まれるアラートには、ロールの指定は不要です。
 - アイコンには `aria-hidden="true"` を指定します。メッセージはテキストで伝えます。
+- 閉じるボタンには `aria-label` で名前を付け、アラートを削除したらフォーカスを移します。[閉じられるアラート](#dismissible)は、消えても読み上げられません。読み上げられるのは、次にフォーカスを受け取るものです。
 
 ## クラス \{#classes\}
 
@@ -84,6 +166,10 @@ import ContractTable from '~/site/components/ContractTable.astro'
 ## カスタムプロパティ \{#custom-properties\}
 
 <ContractTable name="alert" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['toast', 'banner', 'dialog', 'empty', 'badge']} />
 
 ## ソース \{#source\}
 

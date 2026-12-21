@@ -10,11 +10,20 @@
  * tree-check, the checkbox's own well drawn from the row's aria-checked; a branch whose rows are on their way
  * says aria-busy="true", and a spinner it holds takes the chevron's place; and a label being renamed is an
  * editable in place, its text where the label's was.
+ *
+ * A tree whose rows are moved marks two things, and neither takes room. The row that is carried,
+ * tree-item-carried, fades where it stands: nothing moves until it is dropped. The place it would land in is one
+ * line of the marker's ink, drawn by whatever stands there, so it starts at the level the row will join:
+ * tree-item-target draws it over a row, in the gap before it, and tree-sub-target and tree-target draw it at the
+ * foot of a list, set in as that list's rows are. After the last row of a branch the two lines stand at the
+ * same height and differ only in where they start, which is what tells "inside the branch, at its end" from
+ * "after the branch". A branch that is closed or empty has no gap to show, so tree-item-into rings the row.
  */
 @layer components.ui {
   .tree {
     --tree-item-height: 1.75rem;
     --tree-indent: 1rem;
+    --tree-marker: var(--color-focus);
     --icon-size: 1rem;
     display: flex;
     flex-direction: column;
@@ -321,7 +330,138 @@
     -webkit-user-select: text;
   }
 
-  :is(.tree, .tree-item, .tree-group, .tree-sub, .tree-check, .spinner)[hidden]:not([hidden="until-found" i]) {
+  /*
+   * A row that takes rows and holds none: a leaf by what it says, with no aria-expanded, that keeps the
+   * chevron's column. The chevron is in the markup for the day a row arrives, and is not drawn until then.
+   */
+  .tree-toggle[role="treeitem"]:not([aria-expanded]) .tree-chevron {
+    visibility: hidden;
+  }
+
+  /* Carried: the row, and the rows under it, fade where they stand until the row is dropped. */
+  .tree-item-carried, .tree-item-carried + .tree-sub {
+    opacity: .45;
+  }
+
+  /* Held by the keys the row has focus: it fades less, so the ring around it stays plain. */
+  .tree-item-carried:focus-visible {
+    opacity: .7;
+  }
+
+  .tree:has(.tree-item-carried) .tree-item {
+    cursor: grabbing;
+  }
+
+  /* The place before this row: a line over it, in the gap, that starts where the row does. */
+  .tree-item-target {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      top: -1px;
+      height: 2px;
+      border-radius: 1px;
+      background: var(--tree-marker);
+      pointer-events: none;
+    }
+  }
+
+  /*
+   * The place after the last row of a list: a line at its foot. A tree-sub is set in by its padding, and the
+   * line starts where its rows do; the tree's own list starts at its edge.
+   */
+  .tree-sub-target, .tree-target {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      bottom: 0;
+      height: 2px;
+      border-radius: 1px;
+      background: var(--tree-marker);
+      pointer-events: none;
+    }
+  }
+
+  .tree-sub-target::after {
+    inset-inline-start: calc(var(--tree-indent) - .25rem - .4375rem - .5px);
+  }
+
+  /* The place inside a branch that is closed or empty: the row is ringed in the marker's ink. */
+  .tree-item-into {
+    box-shadow: inset 0 0 0 1.5px var(--tree-marker);
+  }
+
+  @media (forced-colors: active) {
+    .tree-item-target::after, .tree-sub-target::after, .tree-target::after {
+      background: Highlight;
+    }
+
+    .tree-item-into {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
+  /*
+   * The grip of a row that can be moved, at the row's end: the part a finger carries the row by, and the only
+   * part that refuses to scroll. A mouse carries a row by any part of it, so where a pointer hovers the grip
+   * shows only on the row under it.
+   */
+  .tree-handle {
+    --icon-size: .875rem;
+    --icon-offset: 0;
+    position: relative;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1.25rem;
+    height: var(--tree-item-height);
+    margin-inline: auto -.25rem;
+    cursor: grab;
+    touch-action: none;
+
+    @media (pointer: coarse) {
+      /* The rows stand edge to edge, so the grip's target grows along the row and not into its neighbors. */
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0 min(0px, calc((100% - 2.75rem) / 2));
+      }
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .tree-handle {
+      opacity: 0;
+    }
+
+    .tree-item:hover .tree-handle, .tree-item:focus-visible .tree-handle, .tree-item-carried .tree-handle {
+      opacity: 1;
+    }
+  }
+
+  .tree-item:is([aria-disabled="true"], [draggable="false"]) .tree-handle {
+    visibility: hidden;
+  }
+
+  /* What a move is said in: read by a screen reader, drawn nowhere. */
+  .tree-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :is(.tree, .tree-item, .tree-group, .tree-sub, .tree-check, .tree-handle, .tree-status, .spinner)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }

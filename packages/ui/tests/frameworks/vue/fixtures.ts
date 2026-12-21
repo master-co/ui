@@ -1,10 +1,13 @@
 import type { Component } from 'vue'
 import Avatar from '../../../frameworks/vue/Avatar.vue'
 import Calendar from '../../../frameworks/vue/Calendar.vue'
+import Cascader from '../../../frameworks/vue/Cascader.vue'
 import Chart from '../../../frameworks/vue/Chart.vue'
 import ColorPicker from '../../../frameworks/vue/ColorPicker.vue'
 import Combobox from '../../../frameworks/vue/Combobox.vue'
 import Command from '../../../frameworks/vue/Command.vue'
+import Composer from '../../../frameworks/vue/Composer.vue'
+import Emoji from '../../../frameworks/vue/Emoji.vue'
 import Editable from '../../../frameworks/vue/Editable.vue'
 import Dial from '../../../frameworks/vue/Dial.vue'
 import Gantt from '../../../frameworks/vue/Gantt.vue'
@@ -13,10 +16,12 @@ import Gradient from '../../../frameworks/vue/Gradient.vue'
 import Otp from '../../../frameworks/vue/Otp.vue'
 import Schedule from '../../../frameworks/vue/Schedule.vue'
 import Signature from '../../../frameworks/vue/Signature.vue'
+import Password from '../../../frameworks/vue/Password.vue'
 import Player from '../../../frameworks/vue/Player.vue'
 import Stepper from '../../../frameworks/vue/Stepper.vue'
 import Tabs from '../../../frameworks/vue/Tabs.vue'
 import Tags from '../../../frameworks/vue/Tags.vue'
+import Transfer from '../../../frameworks/vue/Transfer.vue'
 import Toaster, { toast } from '../../../frameworks/vue/Toaster.vue'
 import Tree from '../../../frameworks/vue/Tree.vue'
 import Wheel from '../../../frameworks/vue/Wheel.vue'
@@ -27,6 +32,8 @@ import Copy from '../../../frameworks/vue/Copy.vue'
 import CropperExample from './CropperExample.vue'
 import ContextMenuExample from './ContextMenuExample.vue'
 import DialogExample from './DialogExample.vue'
+import ComboboxActionExample from './ComboboxActionExample.vue'
+import ListboxActionExample from './ListboxActionExample.vue'
 import DialogSheetExample from './DialogSheetExample.vue'
 import FieldExample from './FieldExample.vue'
 import KanbanExample from './KanbanExample.vue'
@@ -37,6 +44,7 @@ import PopoverExample from './PopoverExample.vue'
 import SortableExample from './SortableExample.vue'
 import SplitterExample from './SplitterExample.vue'
 import ToolbarExample from './ToolbarExample.vue'
+import QrExample from './QrExample.vue'
 import TooltipExample from './TooltipExample.vue'
 import TourExample from './TourExample.vue'
 import TranscriptExample from './TranscriptExample.vue'
@@ -49,11 +57,14 @@ export const fixtures: Record<string, Component> = {
   'avatar': Avatar,
   'calendar': Calendar,
   'carousel': CarouselExample,
+  'cascader': Cascader,
   'chart': Chart,
   'color-picker': ColorPicker,
   'color-picker-popover': ColorPickerPopoverExample,
   'combobox': Combobox,
+  'combobox-action': ComboboxActionExample,
   'command': Command,
+  'composer': Composer,
   'compare': CompareExample,
   'copy': Copy,
   'cropper': CropperExample,
@@ -61,17 +72,21 @@ export const fixtures: Record<string, Component> = {
   'dial': Dial,
   'dialog': DialogExample,
   'editable': Editable,
+  'emoji': Emoji,
   'dialog-sheet': DialogSheetExample,
   'field': FieldExample,
   'gantt': Gantt,
   'listbox': Listbox,
+  'listbox-action': ListboxActionExample,
   'log': LogExample,
   'menu': MenuExample,
   'gradient': Gradient,
   'otp': Otp,
   'schedule': Schedule,
   'panel': PanelExample,
+  'password': Password,
   'player': Player,
+  'qr': QrExample,
   'popover': PopoverExample,
   'signature': Signature,
   'sortable': SortableExample,
@@ -85,6 +100,7 @@ export const fixtures: Record<string, Component> = {
   'tooltip': TooltipExample,
   'tour': TourExample,
   'transcript': TranscriptExample,
+  'transfer': Transfer,
   'tree': Tree,
   'wheel': Wheel,
 }

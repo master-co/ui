@@ -1,5 +1,6 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -19,16 +20,35 @@ A popover is a floating sheet that belongs to the button that opened it. Add the
 
 ## Placement \{#placement\}
 
-A popover opens 6px below its button and lines up with the button's start edge. The button is its anchor without any name: the popover API connects the two. When the popover would leave the viewport it flips to the other side. When it is taller than the room on either side, as a long sheet beside a field in a short window, it takes the room on its own side while that leaves 10rem, otherwise the other side, and scrolls inside it, so its last line never ends past the window's edge.
+A popover opens 6px below its button and lines up with the button's start edge. The button is its anchor without any name: the popover API connects the two. One class asks for another side of the button, and another for the edge the sheet lines up with.
 
 | Class | Placement |
 | --- | --- |
-| `popover` | Below, lined up with the start edge |
-| `popover-end` | Lined up with the end edge, for a button at the end of a row |
-| `popover-center` | Centered on the button |
-| `popover-top` | Above the button; combine it with `popover-end` or `popover-center` |
+| `popover` | Below the button, lined up with its start edge |
+| `popover-top` | Above the button |
+| `popover-inline-end` | Beside the button, after it: to its right, and to its left where the page runs from right to left. Lined up with its top |
+| `popover-inline-start` | Beside the button, before it, for a button at the end of a row |
+| `popover-end` | Lined up with the button's end edge; beside the button, with its foot |
+| `popover-center` | Centered on the button, on the axis it is not placed along |
+| `popover-sheet-small` | On the bottom edge as a sheet, in a viewport narrower than 40rem or shorter than 30rem; at the button elsewhere, where the other classes place it. See [a sheet on a small screen](#sheet-small) |
 
-<ComponentPreview name="placement" height={280} title="Placement" bodyClass="flex flex-wrap items-center justify-center gap-md p-lg min-h(280)" html={`<button type="button" class="btn" popovertarget="place-start">Start</button>
+<ComponentPreview name="sides" height={400} title="Sides" bodyClass="flex items-center justify-center p-lg min-h(400)" html={`<div class="flex flex-col gap-lg w-full max-w(420)">
+  <div class="flex justify-center"><button type="button" class="btn" popovertarget="side-top">Top</button></div>
+  <div class="flex justify-start"><button type="button" class="btn" popovertarget="side-end">Inline end</button></div>
+  <div class="flex justify-end"><button type="button" class="btn" popovertarget="side-start">Inline start</button></div>
+  <div class="flex justify-center"><button type="button" class="btn" popovertarget="side-bottom">Bottom</button></div>
+</div>
+
+<div id="side-top" popover class="popover popover-top popover-center">Above the button.</div>
+<div id="side-end" popover class="popover popover-inline-end">Beside it, at the end.</div>
+<div id="side-start" popover class="popover popover-inline-start">Beside it, at the start.</div>
+<div id="side-bottom" popover class="popover popover-center">Below the button.</div>`} />
+
+A side is where the sheet prefers to be, not where it must be. When it would leave the viewport it flips to the opposite side. Beside its button, a sheet that would run past the foot of the window runs up from the button's foot instead, and with room at neither side, as beside a button on a phone, it stands under the button or over it, centered. When it is taller than the room above and below, as a long sheet beside a field in a short window, it takes the room on its own side while that leaves 10rem, otherwise the other side, and scrolls inside it, so its last line never ends past the window's edge. A panel that is a task of its own, too large for a phone beside its button, can leave the button there for the bottom edge: see [a sheet on a small screen](#sheet-small).
+
+The sheet grows from the edge that faces its button, whichever side that is and whichever way the page runs. Use the logical names: `popover-inline-end` is already the left side from right to left, and no second class is needed there.
+
+<ComponentPreview name="placement" height={280} title="Alignment" bodyClass="flex flex-wrap items-center justify-center gap-md p-lg min-h(280)" html={`<button type="button" class="btn" popovertarget="place-start">Start</button>
 <button type="button" class="btn" popovertarget="place-center">Center</button>
 <button type="button" class="btn" popovertarget="place-end">End</button>
 <button type="button" class="btn" popovertarget="place-top">Top</button>
@@ -59,6 +79,35 @@ A popover can hold controls. Focus stays on the button when it opens; <kbd>Tab</
   </div>
 </form>`} />
 
+## A sheet on a small screen \{#sheet-small\}
+
+A panel that holds a task, a filter with its Apply or a form of a few fields, is a lot to hang from a button on a phone. Add `popover-sheet-small` and in a viewport narrower than 40rem or shorter than 30rem the popover rests on the bottom edge instead, where the thumb is, as a [dialog's sheet](/components/dialog#sheet-small) does. It spans the viewport up to `--popover-max-width` or 28rem, whichever is wider, squares its lower corners, clears the home indicator and rises from the edge. In a larger viewport it opens at its button as before.
+
+<ComponentPreview name="sheet-small" height={512} title="A popover that is a sheet on a phone" responsive bodyClass="flex items-start justify-center p-lg min-h(512)" html={`<button type="button" class="btn" popovertarget="deploy-filter">Filter</button>
+
+<form id="deploy-filter" popover class="popover popover-sheet-small" method="dialog" aria-label="Filter deployments">
+  <div class="flex flex-col gap-md min-w(240)">
+    <label class="field">
+      Branch
+      <select class="select select-sm">
+        <option class="select-option">All branches</option>
+        <option class="select-option">main</option>
+        <option class="select-option">release/2.1</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" class="checkbox" checked> Production only</label>
+    <label class="check"><input type="checkbox" class="checkbox"> Failed only</label>
+    <div class="flex justify-end gap-xs">
+      <button type="button" class="btn btn-sm" popovertarget="deploy-filter" popovertargetaction="hide">Cancel</button>
+      <button type="button" class="btn btn-sm btn-primary" popovertarget="deploy-filter" popovertargetaction="hide">Apply</button>
+    </div>
+  </div>
+</form>`} caption="Open it, then narrow the preview: under 40rem the popover is a sheet on the bottom edge." />
+
+- **It is still a popover.** Nothing dims the page, which goes on scrolling under the sheet. A press outside closes it and reaches what it lands on, as it does at every size, and <kbd>Tab</kbd> past its last control goes on to the page after its button. A task the page has to wait for is a dialog with `dialog-sheet-small`, which holds focus and the page until it is answered.
+- **It is as tall as what it holds**, up to 3rem short of the viewport, and scrolls past that. Keep its actions at its foot, where the thumb reaches them.
+- **Only the panel moves.** The placement classes still apply where the screen is large, and the button is the same button.
+
 ## On hover \{#on-hover\}
 
 A popover can also open when a link or a button is hovered or focused, as a preview of where it leads. Give it `popover="hint"` and point the trigger at it with `interestfor`. A hint does not close a menu or another popover that is already open. Keep the content a preview: a reader on a touch screen reaches it only by a long press, so nothing should be available here alone.
@@ -76,6 +125,10 @@ A popover can also open when a link or a button is hovered or focused, as a prev
 </div>`} caption="Hover the name, or move to it with Tab." />
 
 Interest invokers ship in Chrome and Edge. Elsewhere the link works as a link and the preview does not appear.
+
+## Keyboard \{#keyboard\}
+
+<ContractTable name="popover" show="keyboard" />
 
 ## Accessibility \{#accessibility\}
 
@@ -103,6 +156,12 @@ A controlled open uses the same anchor as a press when one trigger names the pop
 ## Custom properties \{#custom-properties\}
 
 <ContractTable name="popover" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['dialog', 'menu', 'tooltip', 'panel']} />
+
+<ComponentLinks kind="blocks" slugs={['filter-bar']} />
 
 ## Source \{#source\}
 

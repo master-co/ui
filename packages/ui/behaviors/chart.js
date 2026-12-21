@@ -3,8 +3,10 @@
  *
  * This is `chart-core.js` with every form taken: lines, areas and bars, a scatter, a pie and a donut, rings, a
  * radar, a waterfall, ranges and dumbbells, a slope, a bump, a marimekko, a histogram, a box plot, a heatmap, a
- * funnel, a waffle, a treemap and a sunburst. `chart()` writes a chart into an element with the class `chart`
+ * funnel, a waffle, a treemap, a sunburst, a bullet and a Pareto chart. `chart()` writes a chart into an element with the class `chart`
  * and works it; `chartLayout()` returns the drawing as data and `chartMarkup()` as markup, for a server.
+ * `chartRows()` gives a chart's data as the rows of a table and `chartCsv()` as comma-separated values, and
+ * `chartSync()` keeps several charts on one point.
  *
  * A page that should carry only the forms it draws imports `chartCore` and `chartForms` from `chart-core.js`
  * and the forms' own modules instead:
@@ -15,7 +17,7 @@
  *   chartForms(chartCartesian)
  *   chartCore(element, { type: 'line', … })
  */
-import { chartCore, chartForms, chartLayout, chartMarkup } from './chart-core.js'
+import { chartCore, chartCsv, chartForms, chartLayout, chartMarkup, chartRows, chartSync } from './chart-core.js'
 import { chartCartesian } from './chart-cartesian.js'
 import { chartScatter } from './chart-scatter.js'
 import { chartPie } from './chart-pie.js'
@@ -33,19 +35,24 @@ import { chartFunnel } from './chart-funnel.js'
 import { chartWaffle } from './chart-waffle.js'
 import { chartTreemap } from './chart-treemap.js'
 import { chartSunburst } from './chart-sunburst.js'
+import { chartBullet } from './chart-bullet.js'
+import { chartPareto } from './chart-pareto.js'
 
-chartForms(chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst)
+chartForms(chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto)
 
 /** @typedef {import('./chart-core.js').ChartType} ChartType */
 /** @typedef {import('./chart-core.js').ChartSeries} ChartSeries */
 /** @typedef {import('./chart-core.js').ChartConfig} ChartConfig */
+/** @typedef {import('./chart-core.js').ChartReference} ChartReference */
 /** @typedef {import('./chart-core.js').ChartMark} ChartMark */
 /** @typedef {import('./chart-core.js').ChartPoint} ChartPoint */
 /** @typedef {import('./chart-core.js').ChartLayout} ChartLayout */
 /** @typedef {import('./chart-core.js').ChartOptions} ChartOptions */
 /** @typedef {import('./chart-core.js').ChartSelectDetail} ChartSelectDetail */
+/** @typedef {import('./chart-core.js').ChartTable} ChartTable */
+/** @typedef {import('./chart-core.js').ChartCell} ChartCell */
 
 /** Work a chart, with every form. The same function as `chartCore`. */
 export const chart = chartCore
 
-export { chartForms, chartLayout, chartMarkup }
+export { chartForms, chartLayout, chartMarkup, chartRows, chartCsv, chartSync }

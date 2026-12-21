@@ -9,7 +9,7 @@ import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
-依讀者想了解的問題選擇圖表形式，例如折線圖、長條圖、圓環圖、直方圖或漏斗圖，[總共有二十多種](#forms)。每種圖表都以單一 SVG 配合可用寬度。刻度上的圖形以百分比定位，繪圖區無論拉得多寬，線條粗細和文字大小都維持原樣。單一資料序列使用前景色，如同[進度條](/components/progress)以此色填滿。有多個資料序列時，則使用[類別](/components/category)配色。每個資料點都是清單項目，並以文字說明其數值。
+依讀者想了解的問題選擇圖表形式，例如折線圖、長條圖、圓環圖、直方圖或漏斗圖，[總共有二十多種](#forms)。每種圖表都以單一 SVG 配合可用寬度。刻度上的圖形以百分比定位，繪圖區無論拉得多寬，線條粗細和文字大小都維持原樣。單一資料序列使用墨色，如同[進度](/components/progress)以此色填滿。有多個資料序列時，則使用[分類色](/components/category)配色。每個資料點都是清單項目，並以文字說明其數值。
 
 <ComponentPreview name="default" height={434} title="圖表" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
   <div class="card-header">
@@ -87,6 +87,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | `chart-pie.js` | `pie`, `donut` |
 | `chart-rings.js`, `chart-radar.js`, `chart-sunburst.js` | `rings`, `radar`, `sunburst` |
 | `chart-waterfall.js`, `chart-range.js` | `waterfall`; `range`, `dumbbell` |
+| `chart-bullet.js`, `chart-pareto.js` | `bullet`, `pareto` |
 | `chart-slope.js`, `chart-bump.js` | `slope`, `bump` |
 | `chart-marimekko.js`, `chart-funnel.js`, `chart-waffle.js`, `chart-treemap.js` | `marimekko`, `funnel`, `waffle`, `treemap` |
 | `chart-histogram.js`, `chart-box.js`, `chart-heatmap.js` | `histogram`, `box`, `heatmap` |
@@ -108,17 +109,19 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | [瀑布圖](/charts/waterfall) | `waterfall` | 用逐步增加與減少的數值，呈現起始值如何變成最終值。 |
 | [區間圖](/charts/range) | `range` | 呈現各區間的起點與終點。 |
 | [啞鈴圖](/charts/dumbbell) | `dumbbell` | 以線段連接各項目的兩個數值，凸顯兩者之間的差距。 |
+| [子彈圖](/charts/bullet) | `bullet` | 將每項指標與各自的目標相比，並以背景色帶標示表現好壞的區間。 |
+| [柏拉圖](/charts/pareto) | `pareto` | 將同一個計數的各項原因由大到小排列，並呈現它們的累計占比。 |
 | [圓餅圖](/charts/pie) | `pie` | 用扇形呈現整體的組成。 |
 | [圓環圖](/charts/donut) | `donut` | 在中央數值周圍呈現整體的各個部分。 |
 | [多環圖](/charts/rings) | `rings` | 每個讀值各用一個環，以填滿的比例表示讀值占總量的多少。 |
 | [馬賽克圖](/charts/marimekko) | `marimekko` | 各長條的寬度反映總量，條內再依組成比例分割。 |
 | [漏斗圖](/charts/funnel) | `funnel` | 呈現流程的各個階段，寬度逐階縮小。 |
-| [華夫格圖](/charts/waffle) | `waffle` | 以一百個方格呈現整體，每格代表 1%。 |
+| [華夫格圖](/charts/waffle) | `waffle` | 以一百個方格呈現整體，每格代表 1%；或讓每一格代表一定數量的計數對象。 |
 | [樹狀矩形圖](/charts/treemap) | `treemap` | 用矩形區塊呈現整體的各個部分，區塊面積反映各自的占比。 |
 | [旭日圖](/charts/sunburst) | `sunburst` | 用兩層圓環呈現整體、各個部分，以及各部分的細項。 |
 | [直方圖](/charts/histogram) | `histogram` | 用易讀的數值作為組界，將讀值分入各組距，並以柱高表示各組的筆數，以呈現分布。 |
 | [盒鬚圖](/charts/box) | `box` | 每組以五個統計量呈現分布，畫出盒體、中位數與兩端的鬚線。 |
-| [熱圖](/charts/heatmap) | `heatmap` | 在兩個維度上呈現資料模式，以格子的色深表示數值。 |
+| [熱圖圖表](/charts/heatmap) | `heatmap` | 在兩個維度上呈現資料模式，以格子的色深表示數值。 |
 | [散佈圖](/charts/scatter) | `scatter` | 比較兩項指標之間的關係，每個項目以一個點表示。 |
 
 折線圖、面積圖和長條圖可以共用刻度並放在同一張圖表中。為資料序列指定自己的 `type`，就會按指定形式繪製，例如在長條上疊加折線。
@@ -137,11 +140,53 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 
 `toggle: false` 會將圖例顯示為一般清單。若圖表周圍的文字已說明各資料序列的名稱，可用 `legend: false` 省略圖例。圖表的值是隱藏的資料序列名稱。可從 `chart()` 的回傳結果讀取這個值，也可從外部設定它來隱藏資料序列。
 
+### 熱圖的色階 \{#scale-legend\}
+
+[熱圖圖表](/charts/heatmap)把各列的名稱寫在繪圖區旁邊，因此它的圖例只需說明繪圖區本身無法說明的一件事：每種色調代表什麼。`chart-scale` 是由格子本身的色調組成的五個色階，從最淺到最深，排在兩端所代表的數值之間，每個數值都以 `format` 的寫法寫出。指定了 `min` 和 `max` 時，兩端就是這兩個值，否則是最低值和最高值。有 `midpoint` 時，色階分成兩側：先是低於中間值那種顏色的各階，接著是最淺的一階，然後是高於中間值那種顏色的各階，兩端與中間值的距離相同，例如「Scale: −18% – +18%」。`legend: false` 會省略色階，`legendLabel` 則為它命名，預設為 `Scale`。
+
+<ComponentPreview name="heatmap-scale" height={354} title="熱圖的色階" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time</h3>
+    <p class="card-description">Median by region and hour</p>
+  </div>
+  <figure class="chart category-teal" id="response" style="--chart-height: 9rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('response'), {
+    type: 'heatmap',
+    label: 'Median response time by region and hour',
+    labels: ['00', '03', '06', '09', '12', '15', '18', '21'],
+    series: [
+      { name: 'Tokyo', values: [84, 79, 96, 148, 172, 166, 131, 102] },
+      { name: 'Frankfurt', values: [91, 88, 124, 181, 203, 189, 142, 97] },
+      { name: 'Virginia', values: [142, 118, 93, 87, 121, 176, 214, 188] }
+    ],
+    min: 0,
+    max: 240,
+    format: function (value) { return value + ' ms' }
+  })
+})
+</script>`} caption="色階的各階和格子以相同方式混色，因此主題、類別和深色配置會同時改變兩者。" />
+
+各階是色塊，而不是量尺：它們呈現色調往哪個方向變化、在哪裡結束，指標所在的格子則會說出數值。螢幕閱讀器會把色階當成一張圖片讀出，例如「Scale: 0 ms–240 ms」，因為每個格子都已經說出自己的數值。在強制色彩模式下，格子和色階的各階會以系統文字色在系統背景色上所占的比例保留色調，因此色階仍然看得懂。色階和圖例一樣遵循頁面的書寫方向：由右至左時，低值端位於右側。
+
 ## 選擇資料點 \{#select\}
 
-能開啟所呈現內容的圖表，可以讓讀者選擇資料點：某個月的營收會開啟該月的發票，某一天的部署會開啟當天的執行記錄。設定 `select: true` 後，點按、<kbd class="kbd">Enter</kbd> 或 <kbd class="kbd">Space</kbd> 就能選擇資料點；對已選擇的資料點再操作一次，則會取消選擇。行為會把繪圖區變成清單方塊、把每個資料點變成選項，為選擇的資料點標上 `aria-selected`，並從根元素發出 `chartselect`，附帶該資料點的 `index` 和 `label`；取消選擇後，兩者皆為 `null`。索引的計算方式與 `current` 相同：標籤的位置、扇形的位置或圓點的位置。
+能開啟所呈現內容的圖表，可以讓讀者選擇資料點：某個月的營收會開啟該月的發票，某一天的部署會開啟當天的執行記錄。設定 `select: true` 後，點按、<kbd class="kbd">Enter</kbd> 或 <kbd class="kbd">Space</kbd> 就能選擇資料點；對已選擇的資料點再操作一次，則會取消選擇。行為會把繪圖區變成清單方塊、把每個資料點變成選項，為選擇的資料點標上 `aria-selected`，並從根元素發出 `chartselect`。事件的 `detail` 說明選擇了哪個資料點，適用於每一種圖表形式：
 
-選擇的資料點會以指標所在資料點的樣式呈現，其他資料點則淡化，直到取消選擇為止；指標所在的資料點仍會在旁一併顯示。請把它開啟的內容顯示在圖表旁，而不是放在會跟著指標移動的數值提示中。沒有選擇任何資料點時，請顯示整個期間，讓取消選擇具有意義。
+| `detail` | |
+| --- | --- |
+| `index` | 資料點的位置，計算方式與 `current` 相同：標籤在刻度上的位置、扇形或圓環在所給資料序列中的位置、圓點或格子在資料中的位置。在圖例中隱藏資料序列不會改變它 |
+| `label` | 數值提示的標題：刻度上某個位置的標籤，或盒體、斜率圖線條所屬的資料序列。數值提示沒有標題時為空字串：扇形、圓環、階段、區塊，以及沒有標籤的圓點 |
+| `name` | 資料點的名稱，無論是哪種圖表形式：它的標籤，或它本身所代表的資料序列或部分的名稱 |
+| `series` | 資料點所屬的那一個資料序列在所給 `series` 中的索引；刻度上的位置包含每個資料序列的數值，因此為 `null` |
+| `child` | 在旭日圖中，扇形在所屬部分的 `children` 中的索引；其他資料點皆為 `null` |
+| `values` | 數值提示所說的內容：每一列各有一個 `name` 和一個 `value`，數值為寫出來的文字 |
+
+取消選擇後，`values` 為空，其餘皆為 `null`。`values` 存放的是文字：請依 `index` 或 `series` 從你自己的資料中讀取數字。
+
+選擇的資料點會以指標所在資料點的樣式呈現，其他資料點則淡化，直到取消選擇為止；此時指標所在的資料點也照常呈現。請把它開啟的內容顯示在圖表旁，而不是放在會跟著指標移動的數值提示中。沒有選擇任何資料點時，請顯示整個期間，讓取消選擇具有意義。
 
 <ComponentPreview name="select" height={516} narrowHeight={608} title="選擇資料點" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
   <div class="card-header">
@@ -205,7 +250,7 @@ revenue.selected = 5
 
 ## 色彩 \{#color\}
 
-單一資料序列使用前景色 `--chart-color`。多個資料序列或整體的各個部分，依固定順序使用類別色：藍、橘、藍綠、紫、琥珀、粉紅、綠和天藍。無論淺色或深色配置，常見色覺辨識障礙的使用者仍能區分相鄰的色彩。超過八個就會循環使用配色，可將其餘項目合併為「其他」，或另畫一張圖表。
+單一資料序列使用墨色 `--chart-color`。多個資料序列或整體的各個部分，依固定順序使用類別色：藍、橘、藍綠、紫、琥珀、粉紅、綠和天藍。無論淺色或深色配置，常見色覺辨識障礙的使用者仍能區分相鄰的色彩。超過八個就會循環使用配色，可將其餘項目合併為「其他」，或另畫一張圖表。
 
 若同一項目在各處都要使用同一色彩，請為資料序列指定 `category`。例如東京無論排在清單的哪個位置，在圖表、[徽章](/components/badge)和表格列中都使用藍色。資料序列不使用狀態色。若某個序列的表現不佳，請用文字說明。
 
@@ -213,34 +258,698 @@ revenue.selected = 5
 
 刻度從零起算，有負值時則從零以下起算，並以高於最大值的易讀數值作為上限。預設約分成四個間距。所有數值都是整數時（例如發票張數或造訪次數），刻度間距不會落在兩個整數之間；全部為零的資料序列只會標示零這一格，長條則是基線上的一小段短線：若在零上方再加一格，看起來就像資料中從未出現過的數值。可用 `min` 和 `max` 固定兩端，再用 `ticks` 指定其他間距數。長條圖的刻度應從零開始，因為長條的長度代表數值。
 
-`format` 設定數值提示與長條末端的數值格式，`tickFormat` 設定刻度的數字格式。刻度在 10,000 以下顯示完整數字，超過時採用精簡格式。兩者均接收數字並傳回字串。`locale` 是用於數字格式的 BCP 47 語言標籤，預設為 `en-US`。由伺服器產生圖表時，請指定此選項，讓伺服器與用戶端使用相同的格式。
+`format` 設定數值提示與長條末端的數值格式，`tickFormat` 設定刻度的數字格式。刻度在 10,000 以下顯示完整數字，超過時採用精簡格式。兩者均接收數字並傳回字串。資料序列也可以有自己的 `format`，用於同一張圖表中單位不同的資料序列：例如子彈圖中以美元計的營收和以分數計的滿意度，或分別以分鐘和步數計的多環圖。凡是寫出該資料序列數值的地方，包括數值提示、長條末端、每個資料點的名稱和[表格](#table)，都會使用它；其餘則由圖表的 `format` 決定。刻度仍屬於整張圖表，因此單位不同的資料序列一樣共用同一個刻度，只適合數字範圍相近的情況。`chartCsv` 會照原樣寫出數字，不套用格式。`locale` 是用於數字格式的 BCP 47 語言標籤，預設為 `en-US`。由伺服器產生圖表時，請指定此選項，讓伺服器與用戶端使用相同的格式。
+
+橫向的刻度（散佈圖、直方圖或橫向長條圖下方的刻度）在繪圖區變窄時，數字會像[繪圖區下方的名稱](#names)一樣讓位：最細一級的數字最先隱藏，而且一起隱藏，因此留下來的仍是間距均勻、數值整齊的刻度。
 
 | 選項 | 預設 | |
 | --- | --- | --- |
 | `type` | `'bar'` | [圖表形式](#forms)中列出的其中一種類型 |
 | `label` | 無 | 繪圖區的無障礙名稱，說明圖表呈現的內容與單位 |
 | `labels` | `[]` | 刻度各處、雷達圖周圍或熱圖各欄上方的名稱 |
-| `series` | `[]` | 每個資料序列都有 `name`，並依圖表形式提供 `values`、`value`、`points`、`ranges` 或 `children`。也可選填 `category`、`type`、`low`、`high`，以及多環圖中各環的 `max` |
+| `times`, `timeZone` | 無、讀者的時區 | 取代 `labels`，[指定每個資料點的時間](#time)：每個資料點各一個 `Date`、時間戳記或日期字串，讓資料點位於其時刻所在的位置；以及圖表用來表示這些時間的 IANA 時區，它決定一天從何時開始，以及一個時刻寫成什麼時間 |
+| `series` | `[]` | 每個資料序列都有 `name`，並依圖表形式提供 `values`、`value`、`points`、`ranges` 或 `children`。也可選填 `category`、`type`、`low`、`high`、多環圖中各環的 `max`、子彈圖的 `target` 和 `bands`、用於[作為對照的資料序列](#quiet)的 `quiet`，以及資料序列自己的 `partial` 和 `format` |
 | `stacked` | `false` | 堆疊長條或面積。`'percent'` 將各組堆疊調整為 100%，`'stream'` 使堆疊面積沿中線置中 |
-| `horizontal` | `false` | 橫向繪製長條、區間、啞鈴與盒鬚 |
+| `horizontal` | `false` | 橫向繪製長條、區間、啞鈴、盒鬚與瀑布圖的各級；子彈圖預設為橫向，設為 `false` 才改為直向 |
 | `mark` | `'bar'` | `'lollipop'` 用末端帶圓點的線段表示長條 |
 | `curve` | `'smooth'` | `smooth`、`linear` 或 `step` |
 | `min`, `max`, `ticks` | 自動配合資料、`4` | 刻度的兩端與約略的間距數。散佈圖的橫軸刻度使用 `xMin`、`xMax` 和 `xTicks` |
+| `scale` | `'linear'` | `'log'` 以 [10 的次方](#log)標示刻度。散佈圖的橫軸刻度使用 `xScale`，它也接受 `'time'` |
 | `axis` | `true` | 是否顯示刻度數字。用於區塊內的小圖表時，可設為 `false` 以只保留極細線 |
 | `format`, `tickFormat` | 依語言標籤 | 數值與刻度的顯示格式。散佈圖的橫軸刻度使用 `xFormat` |
-| `dots`, `values` | `false` | 標示折線上的每個資料點，以及顯示各長條的數值 |
+| `dots`, `values` | `false` | 標示折線上的每個資料點，以及顯示各長條或各[熱圖格子](/charts/heatmap#values)的數值 |
 | `current` | 無 | 標有 `aria-current` 的資料點索引 |
-| `partial` | 無 | 折線圖、面積圖或長條圖中仍在進行中的期間索引：該期間的長條加上斜線紋，通往它的線段為虛線，名稱也會註明 |
+| `highlight` | 無 | 一個資料序列的名稱或名稱清單，讓它們[凸顯在前方](#highlight)：其他資料序列退到後方，但保留各自的色彩和位置 |
+| `partial` | 無 | 折線圖、面積圖或長條圖中仍在進行中的期間索引：該期間的長條加上斜線紋，通往它的線段為虛線，名稱也會註明。資料序列自己的 `partial` 只適用於該資料序列；在資料序列上設定 `partial: false`，則讓它保持完整 |
+| `midpoint` | 無 | 熱圖中代表不高也不低的數值：高於它的格子使用一種顏色，低於它的使用另一種，[離它越遠顏色越深](/charts/heatmap#midpoint) |
 | `select`, `selected` | `false`, 無 | 是否能以點按、Enter 或 Space [選擇資料點](#select)，以及一開始選擇的資料點索引 |
-| `legend`, `toggle` | 兩個以上資料序列時顯示、`true` | 是否顯示圖例，以及圖例項目是否使用核取方塊 |
-| `hole`, `center` | `.7`、無 | 圓環圖的中空比例，以及圓環圖或多環圖的中央內容 |
-| `total` | 無 | 瀑布圖最後一個長條的名稱 |
+| `legend`, `toggle` | 兩個以上資料序列時顯示、`true` | 是否顯示圖例，以及圖例項目是否使用核取方塊。熱圖的圖例是[它的色階](#scale-legend) |
+| `legendLabel` | `'Series'` | 圖例的無障礙名稱；熱圖的預設為 `'Scale'` |
+| `references` | `[]` | [在繪圖區上標出名稱的數值和時刻](#references)：每一項都是一個 `label`，加上刻度上的 `value`、位於某個標籤的 `at`，或從一個數值 `from` 到另一個數值 `to` 的帶狀區域；也可選填 `tone` |
+| `empty` | `'No data'` | [沒有可繪製的內容](#nothing)時，繪圖區顯示的文字；`''` 則不顯示任何文字 |
+| `hole`, `center` | `.7`、無 | 圓環圖中央的孔洞，以及圓環圖、多環圖或旭日圖中央顯示的內容：一個 `value` 和一個 `label`。`value` 為函式時，會接收目前顯示的數值總和並傳回要顯示的數字，讓總數跟著圖例變化 |
+| `total`, `subtotals`, `good` | 無、無、`'up'` | 瀑布圖的最終長條及其名稱；[作為小計的標籤](/charts/waterfall#subtotals)的索引；以及上升代表變差時設為 `'down'` |
+| `share` | `'first'` | 漏斗圖各階段在數值後寫出的內容：占第一階段的比例；`'previous'` 為占前一階段的比例；`false` 則不寫出 |
+| `change` | `false` | 啞鈴圖和斜率圖會寫出每一列或每條線從第一個數值到最後一個數值的變化：設為 `true`，或設為負責寫出變化的函式 |
+| `grades` | 無 | 子彈圖各區間的名稱，從第一個區間開始：也就是每個數值所落入的[等級](/charts/bullet#bands) |
+| `unit` | 無 | 華夫格圖的每一格代表這麼多個計數對象，而不是 1% |
 | `bins` | 依資料筆數 | 直方圖將讀值分成的約略組數 |
 | `ascending` | `false` | 在排名變化圖中，數值最低者排第一 |
-| `words` | 英文 | 圖表寫出的文字：盒鬚圖五個統計量的名稱 `min`、`q1`、`median`、`q3` 和 `max`，以及 `partial`，也就是接在仍在進行中期間名稱後面的文字（如 `Dec (so far)`）；其中含有 `{label}` 時，則是整個名稱的寫法：`'{label}（至今）'` |
+| `words` | 英文 | 圖表寫出的文字：盒鬚圖五個統計量的名稱 `min`、`q1`、`median`、`q3` 和 `max`；`partial`，也就是接在仍在進行中期間名稱後面的文字（如 `Dec (so far)`），其中含有 `{label}` 時，則是整個名稱的寫法：`'{label}（至今）'`；`above`、`below` 和 `within`，說明數值相對於[參考線](#references)的位置；`missing`，熱圖中沒有讀值的格子所顯示的文字 `No data`；`value`、`target`、`grade`、`change`、`cumulative` 和 `conversion`，數值提示與表格為子彈圖、啞鈴圖、斜率圖、柏拉圖和漏斗圖各列所取的名稱；以及[表格](#table)的標題 |
 | `hidden` | `[]` | 隱藏的資料序列名稱 |
 | `locale` | `'en-US'` | 用於數字格式的 BCP 47 語言標籤 |
 | `draw` | 無 | 由自行繪製圖表的渲染器接手，呼叫時會傳入隱藏的資料序列名稱 |
+
+## 對數刻度 \{#log\}
+
+數值橫跨好幾個數量級時，例如 12 毫秒的中位數旁邊是 12,000 毫秒的最慢 1%，線性刻度會把最大值以外的數值都壓在基準線上。`scale: 'log'` 以 10 的次方標示刻度，相鄰次方之間的距離相同，因此無論發生在哪裡，加倍都是相同的距離。它適用於折線圖、面積圖、長條圖和散佈圖；在散佈圖中，`xScale: 'log'` 會對橫軸刻度做同樣的事。
+
+<ComponentPreview name="log" height={370} title="對數刻度" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time</h3>
+    <p class="card-description">Milliseconds this week, on a log scale</p>
+  </div>
+  <figure class="chart" id="percentiles" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('percentiles'), {
+    type: 'line',
+    scale: 'log',
+    label: 'Response time per day this week, in milliseconds, on a log scale',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [
+      { name: 'Median', values: [12, 14, 13, 18, 15, 11, 12] },
+      { name: '99th percentile', values: [480, 620, 950, 12000, 2200, 540, 510] }
+    ]
+  })
+})
+</script>`} caption="三個數量級畫在同一個繪圖區上。在線性刻度上，中位數只會是一條貼著基準線的線。" />
+
+刻度從小於最小值的 10 的次方延伸到大於最大值的 10 的次方，每個次方都標上數字；刻度只涵蓋兩個次方以內時，也會在每個次方的 2 倍和 5 倍處標上數字。`min` 和 `max` 大於零時，可以固定任一端。請在圖表周圍的文字和它的 `label` 中說明這是對數刻度：線條本身看不出這一點。
+
+零在次方的刻度上沒有位置，小於零的數值也沒有。這樣的數值會位於繪圖區底部的最低次方上，它的資料點仍會說出實際數值；不是數字的位置則不會繪製任何東西。因此對數刻度的底部不是零。如果零正是圖表的重點，例如平靜的一天裡的錯誤數，請保留線性刻度。沒有任何數值大於零的圖表也保留線性刻度，堆疊的資料序列也一樣，因為堆疊在次方上沒有意義。位於零或零以下的[參考線](#references)不會繪製。
+
+避免在對數刻度上使用長條。長條的長度會被讀成它的數值，而在這裡，長兩倍的長條並不代表兩倍的數量：它從刻度剛好開始的那個次方起算。請改用折線或[散佈圖](/charts/scatter)的圓點呈現這些數值，因為它們是依位置讀取的。
+
+## 繪圖區下方的名稱 \{#names\}
+
+無論寬度多少，繪圖區下方的名稱都不會互相重疊，也不會超出繪圖區。行為最多寫出十二個名稱，從標有 `partial` 或 `current` 的資料點起算，讓那個資料點一定保有名稱，而且每個名稱都帶有它所需的繪圖區寬度。樣式表只在繪圖區達到那個寬度時才顯示名稱：卡片變窄時，每隔一個名稱就隱藏一個，接著再從剩下的名稱中每隔一個隱藏一個。
+
+<ComponentPreview name="names" height={332} title="繪圖區下方的名稱" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Requests</h3>
+    <p class="card-description">Thousands per hour, today</p>
+  </div>
+  <figure class="chart" id="hourly" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('hourly'), {
+    type: 'area',
+    label: 'Requests per hour today, in thousands',
+    labels: ['00:00', '01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00'],
+    series: [{ name: 'Requests', values: [12, 9, 7, 6, 6, 8, 14, 26, 41, 52, 58, 61, 57, 60, 63, 59, 54, 49, 44, 38, 31, 25, 19, 15] }]
+  })
+})
+</script>`} caption="二十四個小時，十二個名稱。縮窄預覽：每隔一個名稱就隱藏一個，其餘名稱仍保持均勻的間距。" />
+
+在從繪圖區一端延伸到另一端的折線下方，每個名稱都會依自身寬度滑動，數值提示也是如此：第一個名稱從繪圖區的起點開始，最後一個在終點結束，中間的名稱均勻分布，而且仍然位於各自的資料點下方。在長條下方，名稱置中於所屬的長條，第一個和最後一個名稱則保持在繪圖區內。
+
+在任何名稱讓位之前，長名稱會先被截短。旁邊沒有足夠空間的名稱會以刪節號寫得較短，只有在截短後的名稱也碰在一起時，才會每隔一個隱藏一個。截斷點落在單字之後：保留放得下的完整單字，放得下的第一個單字絕不會從中間截斷，因此「Customer success」會寫成「Customer…」。只有空間容不下的單一單字，才會在字母之間截斷。無論對螢幕閱讀器還是在數值提示中，資料點一定說出完整名稱；而且無論名稱是否寫出，每個資料點都能用指標、手指或方向鍵到達。
+
+<ComponentPreview name="long-names" height={332} title="長名稱" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Spend</h3>
+    <p class="card-description">Thousands of dollars, by department</p>
+  </div>
+  <figure class="chart" id="spend" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('spend'), {
+    type: 'bar',
+    label: 'Spend by department, in thousands of dollars',
+    labels: ['Research and development', 'Sales and marketing', 'Customer success', 'General and administrative', 'Infrastructure', 'People operations'],
+    series: [{ name: 'Spend', values: [420, 310, 180, 120, 270, 90] }]
+  })
+})
+</script>`} caption="六個部門。在寬卡片中完整寫出，在這裡被截短，在手機上則每隔一個隱藏一個。" />
+
+截短的名稱只是提示，而不是標籤。如果讀者正是靠名稱讀圖表，例如部門、頁面或國家，請設定 `horizontal: true`：橫向的長條會在每個長條旁寫出名稱，無論寬度多少。名稱絕不會轉成直向：轉向的名稱較難閱讀，還會占用繪圖區的高度。
+
+<ComponentPreview name="across" height={364} title="長條旁的名稱" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Spend</h3>
+    <p class="card-description">Thousands of dollars, by department</p>
+  </div>
+  <figure class="chart" id="spend-across" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('spend-across'), {
+    type: 'bar',
+    horizontal: true,
+    values: true,
+    label: 'Spend by department, in thousands of dollars',
+    labels: ['Research and development', 'Sales and marketing', 'Customer success', 'General and administrative', 'Infrastructure', 'People operations'],
+    series: [{ name: 'Spend', values: [420, 310, 180, 120, 270, 90] }]
+  })
+})
+</script>`} caption="同樣的六個部門，設定 horizontal: true。每個名稱都完整寫出，沒有任何一個被截短。" />
+
+這些都不需要測量。名稱所需的寬度依它的字母以 em 計算，樣式表再拿它和繪圖區的寬度比較，因此伺服器產生的圖表和腳本產生的圖表，會以相同的方式減少名稱。計算時把每個字母當成常見字體中的寬度，因此在較窄的字體中，名稱會比必要時早一點讓位。在手寫的標記中，以 `--chart-x` 指定每個名稱的位置，它也會保持在繪圖區內；`chart-tick-minor` 仍會在 24rem 以下讓位。
+
+## 時間 \{#time\}
+
+無論寫的是什麼，繪圖區下方的名稱都均勻分布。如果資料點是間隔不均勻的時刻，例如每次推出部署的時間、每次感測器喚醒時的讀值，請以 `times` 取代 `labels`：依序為每個資料點指定一個 `Date`、以毫秒為單位的時間戳記或日期字串。這樣一來，在折線圖或面積圖中，每個資料點都會位於其時刻在第一個和最後一個時刻之間所在的位置。
+
+<ComponentPreview name="time" height={332} title="時間" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Deploys</h3>
+    <p class="card-description">Minutes each took, over three days</p>
+  </div>
+  <figure class="chart" id="deploys" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('deploys'), {
+    type: 'line',
+    curve: 'linear',
+    dots: true,
+    label: 'Minutes each deploy took, from December 1 to December 3',
+    timeZone: 'UTC',
+    times: ['2026-12-01T09:12:00Z', '2026-12-01T10:05:00Z', '2026-12-01T13:40:00Z', '2026-12-01T22:15:00Z', '2026-12-02T02:05:00Z', '2026-12-02T09:30:00Z', '2026-12-02T09:55:00Z', '2026-12-02T18:30:00Z', '2026-12-03T08:00:00Z', '2026-12-03T16:45:00Z'],
+    series: [{ name: 'Minutes', values: [4.2, 5.1, 3.8, 6.4, 4.9, 9.8, 5.2, 4.4, 4.1, 4.6] }]
+  })
+})
+</script>`} caption="十次部署畫在實際發生的時間點上：半小時內的兩次靠在一起，平靜的夜晚則拉得很寬。" />
+
+繪圖區下方的刻度標在人們計算時間的分界上，而不是資料點下方：依分鐘、小時、日、週、月、季或年，選擇最多標示十二次就能涵蓋整段期間的那一種。較大分界上的標記會寫成那個分界，例如午夜寫成當天的日期，一月寫成那一年，而且它最後才[讓位](#names)：中間的小時會在正午之前讓位，正午則在日期之前讓位。每週從語言地區設定的第一天開始。
+
+每個資料點都以它的時刻命名，精細程度與其中最精細的時刻相同：帶有時間時寫成「Dec 2, 6:30 PM」，每個都是午夜時寫成「Dec 2」，每個都是某月第一天時寫成「Dec 2026」。在 `labels` 中指定的名稱會保留給它的資料點。時刻由 `Intl.DateTimeFormat` 依圖表的 `locale` 寫出，除非 `timeZone` 指定了時區，否則使用讀者自己的時區；時區是 IANA 時區，例如 `Asia/Tokyo` 或 `UTC`。由伺服器產生圖表時，以及使用不帶時間的日期字串時（這類字串會被讀成 UTC 的午夜），請一律指定 `timeZone`，讓兩端對一天從何時開始有一致的認定。
+
+方向鍵和螢幕閱讀器仍依指定的順序到達各資料點；每個資料點承接指標的範圍，是從它與前一個資料點的中點到它與後一個資料點的中點。缺少的數值是一段空缺，和使用名稱時一樣。無效的時刻沒有位置，它的資料點不會繪製。`at` 某個時刻的[參考線](#references)會位於那個時刻，可能落在資料點上，也可能落在兩個資料點之間。
+
+在長條下方，`times` 只用來為長條命名，長條仍然均勻分布：長條代表一段期間，而不是一個時刻。[散佈圖](/charts/scatter)則以 `xScale: 'time'` 把時刻當成它的 `x`。
+
+## 參考線 \{#references\}
+
+數值要和另一個數值對照著讀：目標、上限、預算、事故開始的那一天。`references` 會在折線圖、面積圖、長條圖、直方圖和散佈圖的繪圖區上畫出這些數值。每一項都是一個 `label`，加上繪圖區上的一個位置。
+
+| 欄位 | |
+| --- | --- |
+| `label` | 它是什麼，寫在它旁邊：「Target 50」。必填：沒有名稱的線不會繪製 |
+| `value` | 在刻度的這個數值上橫越繪圖區的一條線；長條為橫向時則縱貫繪圖區 |
+| `from`, `to` | 刻度上兩個數值之間的帶狀區域：例如正常範圍 |
+| `at` | 在某個標籤處縱貫繪圖區的一條線，以標籤的名稱或索引指定：例如某個版本推出的時間。在直方圖和散佈圖中，則是橫軸刻度上的一個數值：例如中位數 |
+| `tone` | `success`、`warning` 或 `danger` 會為線條上色，用於標籤文字已說明該狀態時 |
+
+<ComponentPreview name="references" height={348} title="目標" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Deployments</h3>
+    <p class="card-description">Per day this week, against the target</p>
+  </div>
+  <figure class="chart" id="target" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('target'), {
+    type: 'bar',
+    label: 'Deployments per day this week',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Deployments', values: [42, 58, 36, 71, 64, 22, 18] }],
+    references: [{ value: 50, label: 'Target 50' }]
+  })
+})
+</script>`} caption="一條線和它的名稱。螢幕閱讀器會把星期二的長條讀成「Tue: 58, above Target 50」。" />
+
+參考線不是資料，它的畫法確保它絕不會被讀成資料序列：一條 1 像素、以淡化色繪製的虛線，畫在長條上方，讓讀者跨過長條對照；帶狀區域則是畫在所有圖形標記後方的淡色。無論線條的 `tone` 為何，標籤都保留文字的墨色，因此由文字傳達狀態，色彩只是重複它：請寫「Limit 300 ms」，而不是「300」。
+
+橫越繪圖區的線，標籤位於線的上方或下方，放在線上沒有其他東西的一段：線的結尾、起點，或沿線的某處。它絕不會壓在圖形標記上，也不會跨過標記的邊緣。某一段是否夠長取決於繪圖區的寬度，因此當繪圖區窄到放不下標籤時，改為寫出這條線的圖例標示：在繪圖區上方的一列中、靠結尾處，先畫一小段線條樣本，後面接著標籤。縱貫繪圖區的線會穿過繪圖區的每一列，因此線上沒有任何一段是空著的：它的標籤一律位於繪圖區上方的那一列中，在線的頂端，從線的位置開始或結束。有數值、圖例標示或其他標籤擋住時，標籤會往上移一行；繪圖區寬到足以讓它們分開時，再降回來。圖例標示不會讓標籤與它的線分開：從標籤會降回來的寬度起，改由圖例標示往上移一行，以免讀者得穿過圖例標示往上，才讀到線的文字。在窄到標籤無論如何都會壓在數值上的繪圖區中，則由圖例標示保留第一行。無論目前的寬度是否用到，圖表都會為那一列保留空間。請讓標籤維持一兩個詞加一個數字。
+
+參考線絕不會穿過數字。使用 `values` 時，如果寫在長條末端的數值會被線穿過，該數值會改寫在線的另一側，仍然位於它的長條旁，而且只在繪圖區窄到兩者會碰在一起時才這麼做：在下方的範例中，空間較窄時，預算線位於「4,800」和「4,300」之前；空間較寬時，則位於「4,300」之後。位於長條本身位置的線，也就是長條圖上的 `at`，會穿過那個長條數值的正中間，因此它分成兩段繪製，數值位於兩段之間，而且無論寬度多少，空隙都正好是數值本身所需的空間。這些都不需要由頁面設定。
+
+<ComponentPreview name="reference-values" height={332} title="寫出數值時的預算線" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Spend</h3>
+    <p class="card-description">By team this quarter, in dollars</p>
+  </div>
+  <figure class="chart" id="budget" style="--chart-height: 9rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('budget'), {
+    type: 'bar',
+    horizontal: true,
+    values: true,
+    label: 'Spend by team this quarter, in dollars',
+    labels: ['Design', 'Build', 'Run', 'Ads'],
+    series: [{ name: 'Spend', values: [4300, 5200, 900, 4800] }],
+    references: [{ value: 5000, label: 'Budget 5,000' }]
+  })
+})
+</script>`} caption="標籤位於第一列，在它那條線的頂端，而且沒有任何數值壓在線上。" />
+
+<ComponentPreview name="reference-band" height={348} title="範圍、上限和時刻" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">Tokyo this week, in milliseconds</p>
+  </div>
+  <figure class="chart" id="limit" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('limit'), {
+    type: 'line',
+    label: 'Median latency in Tokyo per day this week, in milliseconds',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Tokyo', values: [182, 195, 240, 310, 262, 201, 188] }],
+    references: [
+      { from: 150, to: 250, label: 'Normal range' },
+      { value: 300, label: 'Limit 300 ms', tone: 'danger' },
+      { at: 'Wed', label: 'Release' }
+    ]
+  })
+})
+</script>`} caption="從 150 到 250 的帶狀區域、以危險色繪製的上限，以及某個版本推出的那一天。" />
+
+刻度會像容納數值一樣擴展以容納參考線，因此高於所有長條的目標仍然會出現在繪圖區上。繪圖區的無障礙名稱以各個標籤作結，例如「Deployments per day this week; Target 50」。只繪製一個資料序列時，每個資料點都會說明它相對於參考線的位置，例如「above Target 50」、「within Normal range」；位於標有參考線之標籤上的資料點，則會連同參考線的名稱一起說出，例如「Wed (Release)」。有多個資料序列時，資料點只說出各自的數值；數值提示則一律只寫出數值，位於與它對照的那條線旁邊。`words.above`、`words.below` 和 `words.within` 是這些文字在其他語言中的寫法，其中的 `{label}` 會把標籤放在讀起來通順的位置：`'高於{label}'`。
+
+請控制在一兩條。每多一條線，讀者在讀資料之前就多一樣東西要讀；[沒有可繪製內容](#nothing)的圖表會連同刻度一起省略它們。
+
+## 作為對照的資料序列 \{#quiet\}
+
+有些資料序列不是主角。上一週、去年、計畫值、產業中位數之所以存在，是為了讓主角可以拿來對照。請為這樣的資料序列設定 `quiet: true`。它會以淡化色畫在其他資料序列後方，不使用色盤中的任何顏色，因此旁邊的單一資料序列仍然使用圖表的墨色。低調折線的圓點只在正在讀取的資料點上顯示。它在圖例、數值提示和每個資料點的句子中都排在最後，方向鍵也從主角所擁有的資料點開始。它的名稱一定會出現在圖例中：淡化色絕不是說明它是什麼的唯一線索。
+
+<ComponentPreview name="quiet" height={369} narrowHeight={389} title="本週與上週對照" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Requests</h3>
+    <p class="card-description">This week so far, against the week before</p>
+  </div>
+  <figure class="chart" id="requests-context" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('requests-context'), {
+    type: 'line',
+    label: 'Requests per day, in thousands',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [
+      { name: 'This week', values: [42, 58, 61, 66, 31, null, null], partial: 4 },
+      { name: 'Previous week', quiet: true, values: [38, 51, 49, 60, 64, 41, 37] }
+    ]
+  })
+})
+</script>`} caption="只有本週的星期五仍在進行中：本週的線在那裡是虛線，上週則是完整的。" />
+
+上方的圖表也把 `partial` 指定給一個資料序列，而不是整張圖表。本週到星期五仍在進行中，上週則不是，因此只有本週的線是虛線，數值提示原本會寫「Fri (so far)」的地方，也改寫成「This week (so far)」。資料序列接受 `partial` 的方式和圖表相同：以期間的索引指定；或設為 `false`，即使整張圖表另有指定，也保持完整。
+
+長條依資料的順序保持位置，因此前一個期間會排在與它對照的期間之前。
+
+<ComponentPreview name="quiet-bars" height={369} narrowHeight={389} title="作為對照的長條資料序列" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Sign-ups</h3>
+    <p class="card-description">Six months, against the same months last year</p>
+  </div>
+  <figure class="chart" id="signups-context" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('signups-context'), {
+    type: 'bar',
+    label: 'Sign-ups by month',
+    labels: ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    series: [
+      { name: 'Last year', quiet: true, values: [310, 342, 365, 401, 388, 452] },
+      { name: 'This year', values: [384, 420, 398, 467, 512, 286], partial: 5 }
+    ]
+  })
+})
+</script>`} />
+
+淡化色是圖表本身的顏色朝其下方表面混合一半的結果，因此它會跟隨 `--chart-color`、深色配置和主題，不需要第二個 token；在強制色彩模式下，它是系統的灰色文字色。折線、面積和長條都接受 `quiet`。在一個資料序列只有一個圖形標記的形式中，例如扇形、區塊或斜率圖的線，請改為對作為對照的部分設定 `category: 'gray'`。
+
+## 凸顯資料序列 \{#highlight\}
+
+`highlight` 是說明哪個資料序列重要的另一種方式：指定一個資料序列的名稱或名稱清單，其餘的就會退到後方。和 `quiet` 不同，它不說明資料序列是什麼。每個資料序列都保留自己的色彩、在圖例中的項目、在數值提示中的位置和方向鍵的順序，而且正在讀取的內容會完整繪製：退到後方的資料序列，在指標或焦點所在的資料點上，長條或圓點會以完整強度顯示；如果線條本身就是資料點，例如在斜率圖中，則顯示整條線。當所有資料序列都是主角時，頁面就用它來表示「這一個」，例如報表所談的地區，或讀者在別處選取的線；而且它可以在資料不變的情況下改變。
+
+<ComponentPreview name="highlight" height={369} title="凸顯一個地區" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Requests</h3>
+    <p class="card-description">Per day by region, in thousands</p>
+  </div>
+  <figure class="chart" id="requests-highlight" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('requests-highlight'), {
+    type: 'line',
+    highlight: 'Osaka',
+    label: 'Requests per day by region this week, in thousands, with Osaka in front',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [
+      { name: 'Tokyo', values: [62, 66, 64, 70, 72, 51, 48] },
+      { name: 'Osaka', values: [28, 34, 41, 47, 55, 49, 52] },
+      { name: 'Nagoya', values: [21, 24, 22, 25, 26, 18, 17] }
+    ]
+  })
+})
+</script>`} caption="把指標移到某一天，或用方向鍵到達那一天：每條線在那裡的圓點都會完整繪製，數值提示也會列出全部三個。" />
+
+同時設為 `quiet` 又沒有被凸顯的資料序列，會保持低調：淡化色已經說明它是用來對照的。折線、面積、長條、圓點、圓餅圖或圓環圖的扇形、雷達圖的圖形，以及斜率圖或排名變化圖的線都會退到後方；如果指定的名稱不屬於任何顯示中的資料序列，或指定了所有資料序列，就不會有任何資料序列退到後方。也請像上方一樣，在 `label` 中說明凸顯的資料序列：退到後方只是畫出來的效果，不會被讀出。
+
+## 小型多圖 \{#multiples\}
+
+同一個繪圖區上的四個地區，是四條交錯的線；並排的四個小繪圖區，則是四個可以比較的形狀。這是一種組合，而不是一種圖表形式：每個資料序列一張圖表，放在[自動網格](/components/auto-grid)中，並有三件事是共通的。
+
+- **同一個刻度。** 為每張圖表指定相同的 `min` 和 `max`，讓高度在每張圖表中代表相同的意義。`ticks: 2` 讓刻度標示得較疏，因為這些圖表主要是互相比較，而不是對照刻度上的數字。
+- **同一個頂端。** 網格上的 `chart-group` 讓每個繪圖區都從相同的高度開始。寫出參考線標籤或長條數值的圖表，會在繪圖區上方保留一行空間，旁邊沒有寫出這些內容的圖表，繪圖區就會高一行開始；在群組中，每張圖表都保留其中任何一張所需的最大空間。
+- **同一個資料點。** `chartSync()` 接收這些圖表的元素，讓它們的數值提示一起移動：在其中一張指向星期四，其他每一張都會說出自己的星期四。
+
+<ComponentPreview name="multiples" height={499} narrowHeight={893} title="小型多圖" bodyClass="p-lg" behaviors html={`<div class="card max-w(600) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency by region</h3>
+    <p class="card-description">95th percentile per day, in milliseconds, on one scale</p>
+  </div>
+  <div class="auto-grid chart-group gap-lg" style="--auto-grid-min: 11rem">
+    <section class="flex flex-col gap-xs" aria-labelledby="multiple-tokyo-name">
+      <h4 class="heading heading-xs" id="multiple-tokyo-name">Tokyo</h4>
+      <figure class="chart" id="multiple-tokyo" style="--chart-height: 6rem"></figure>
+    </section>
+    <section class="flex flex-col gap-xs" aria-labelledby="multiple-frankfurt-name">
+      <h4 class="heading heading-xs" id="multiple-frankfurt-name">Frankfurt</h4>
+      <figure class="chart" id="multiple-frankfurt" style="--chart-height: 6rem"></figure>
+    </section>
+    <section class="flex flex-col gap-xs" aria-labelledby="multiple-virginia-name">
+      <h4 class="heading heading-xs" id="multiple-virginia-name">Virginia</h4>
+      <figure class="chart" id="multiple-virginia" style="--chart-height: 6rem"></figure>
+    </section>
+    <section class="flex flex-col gap-xs" aria-labelledby="multiple-sydney-name">
+      <h4 class="heading heading-xs" id="multiple-sydney-name">Sydney</h4>
+      <figure class="chart" id="multiple-sydney" style="--chart-height: 6rem"></figure>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('multiple-tokyo'), {
+    type: 'area',
+    label: 'Latency in Tokyo, 95th percentile per day in milliseconds',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Tokyo', values: [182, 195, 240, 310, 262, 201, 188] }],
+    min: 0,
+    max: 400,
+    ticks: 2
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('multiple-frankfurt'), {
+    type: 'area',
+    label: 'Latency in Frankfurt, 95th percentile per day in milliseconds',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Frankfurt', values: [140, 150, 148, 372, 232, 181, 160] }],
+    references: [{ at: 'Thu', label: 'Failover' }],
+    min: 0,
+    max: 400,
+    ticks: 2
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('multiple-virginia'), {
+    type: 'area',
+    label: 'Latency in Virginia, 95th percentile per day in milliseconds',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Virginia', values: [96, 102, 99, 118, 110, 92, 88] }],
+    min: 0,
+    max: 400,
+    ticks: 2
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('multiple-sydney'), {
+    type: 'area',
+    label: 'Latency in Sydney, 95th percentile per day in milliseconds',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [{ name: 'Sydney', values: [228, 241, 236, 255, 290, 274, 263] }],
+    min: 0,
+    max: 400,
+    ticks: 2
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chartSync([document.getElementById('multiple-tokyo'), document.getElementById('multiple-frankfurt'), document.getElementById('multiple-virginia'), document.getElementById('multiple-sydney')])
+})
+</script>`} caption="在四張圖表的任何一張中指向某一天，或用方向鍵逐點移動其中一張：其他圖表會跟著移動。Frankfurt 在繪圖區上方標出它的容錯移轉，四個繪圖區仍然從同一個高度開始。" />
+
+`chartSync()` 只是建立在每張圖表都具備的兩樣東西上的幾行程式碼。數值提示移到另一個資料點或關閉時，圖表會從根元素發出 `chartpoint`，以資料點的 `index` 和 `label` 作為事件的 `detail`，關閉時兩者皆為 `null`。`chart()` 的回傳結果有 `point`，也就是數值提示目前開啟的資料點索引：設定它，數值提示就會在那裡開啟，不會移動焦點，也不會發出事件，因此互相跟隨的兩張圖表絕不會來回觸發。同樣這兩樣東西，也能把圖表與頁面上的其他任何東西連結起來：例如表格的一列、時間軸上的一個標記。`chartSync()` 會傳回用來停止同步的函式。
+
+```js name=app.js
+import { chart, chartSync } from '@master/ui/behaviors/chart.js'
+
+const figures = [...document.querySelectorAll('.chart-group .chart')]
+figures.forEach((figure, index) => chart(figure, { ...regions[index], min: 0, max: 400, ticks: 2 }))
+const stop = chartSync(figures)
+```
+
+每張圖表在 Tab 鍵巡覽順序中仍然只占一站。<kbd class="kbd">Tab</kbd> 會從一張圖表移到下一張，並停在它們共同所在的資料點上；方向鍵逐點移動焦點所在的圖表，其他圖表跟著移動，<kbd class="kbd">Esc</kbd> 則會一起關閉它們。用手指操作時，點一下會在所有圖表中顯示數值，直到下一次點按前都保持顯示。螢幕閱讀器會把每張圖表各自讀成一份清單，因此請在每張圖表的 `label` 中寫出資料序列；讀者會聽到焦點所在的資料點，若要讀另一張圖表當天的數值，則要移到那張圖表。數值提示開啟和關閉時沒有轉場效果，因此減少動態效果不會改變這裡的任何事。
+
+## 以表格呈現資料 \{#table\}
+
+圖表呈現形狀，表格提供數字。有些讀者需要後者：為了複製一個數字、用螢幕閱讀器逐列閱讀，或把資料帶走。`chartRows()` 會以表格的形式傳回繪製圖表所用的資料。它的 `caption` 是圖表的 `label`，`columns` 是各欄標題，每一欄都註明是否為 `numeric`；每個 `rows` 都是一份儲存格清單，每個儲存格包含資料中原有的 `value`，以及圖表以 `format` 寫出的 `text`。它讀取的是選項而不是圖形，因此頁面上不需要有圖表，伺服器也能產生相同的表格，圖例中隱藏的資料序列也仍然包含在其中。
+
+<ComponentPreview name="table" height={529} narrowHeight={592} title="圖表、它的表格和檔案" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Requests</h3>
+    <p class="card-description">Per day this week, in thousands</p>
+  </div>
+  <div class="flex flex-wrap items-center justify-between gap-sm mb-md">
+    <div class="segmented segmented-sm" role="radiogroup" aria-label="Show requests as" id="requests-view">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="requests-view" value="chart" checked>Chart</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="requests-view" value="table">Table</label>
+    </div>
+    <a class="btn btn-sm" id="requests-file" download="requests.csv"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 9L8.4994 1.9755A0.5 0.5 0 0 0 7.5054 1.9266L7.5 2L7.5014 9.0379A0.5007 0.5007 0 0 0 7.5892 9.285A0.7044 0.7044 0 0 0 8.4108 9.285A0.4996 0.4996 0 0 0 8.5 9Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 6L7.8586 8.8586A0.2 0.2 0 0 0 8.1414 8.8586L11 6"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg>Download CSV</a>
+  </div>
+  <div id="requests-plot">
+    <figure class="chart" id="requests-data" style="--chart-height: 16rem"></figure>
+  </div>
+  <div id="requests-rows" hidden>
+    <table class="table table-compact"></table>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var options = {
+    type: 'bar',
+    label: 'Requests per day this week, in thousands',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [
+      { name: 'Tokyo', values: [42.1, 58.4, 61, 66.3, 72.8, 48.2, 39.5] },
+      { name: 'Frankfurt', values: [31.6, 40.2, 38.9, 45, 51.7, 29.3, 24.8] }
+    ],
+    format: function (value) { return value.toFixed(1) + 'k' },
+    words: { label: 'Day' }
+  }
+  var plot = document.getElementById('requests-plot')
+  var rows = document.getElementById('requests-rows')
+  MasterUI.chart(document.getElementById('requests-data'), options)
+
+  // The table, from the same options: the caption is the chart's label, and a row's first cell is its heading.
+  var data = MasterUI.chartRows(options)
+  var table = rows.querySelector('table')
+  var caption = table.createCaption()
+  caption.className = 'table-title'
+  caption.textContent = data.caption
+  var head = table.createTHead().insertRow()
+  head.className = 'table-row'
+  data.columns.forEach(function (column) {
+    var heading = document.createElement('th')
+    heading.scope = 'col'
+    heading.className = column.numeric ? 'table-heading table-numeric' : 'table-heading'
+    heading.textContent = column.name
+    head.append(heading)
+  })
+  var body = table.createTBody()
+  data.rows.forEach(function (cells) {
+    var row = body.insertRow()
+    row.className = 'table-row'
+    cells.forEach(function (cell, index) {
+      var written = document.createElement(index ? 'td' : 'th')
+      if (!index) written.scope = 'row'
+      written.className = index ? (data.columns[index].numeric ? 'table-cell table-numeric' : 'table-cell') : 'table-cell table-primary'
+      written.textContent = cell.text
+      row.append(written)
+    })
+  })
+
+  // The file, from the same rows: the figures as the data has them.
+  document.getElementById('requests-file').href = URL.createObjectURL(new Blob([MasterUI.chartCsv(options)], { type: 'text/csv;charset=utf-8' }))
+
+  document.getElementById('requests-view').addEventListener('change', function (event) {
+    plot.hidden = event.target.value !== 'chart'
+    rows.hidden = event.target.value !== 'table'
+  })
+})
+</script>`} caption="Chart 和 Table 是兩個單選按鈕，因此可以用方向鍵切換。表格的標題說明就是圖表的標籤；表格寫成 42.1k 的地方，檔案中寫的是 42.1。" />
+
+這個組合由三個既有的元件構成。切換控制項是[分段控制項](/components/segmented)的單選按鈕群組，因此它在 Tab 鍵巡覽順序中只占一站，螢幕閱讀器也會說出目前開啟的是哪個檢視。表格是在標題說明上加了 `table-title` 的[表格](/components/table)；連結則是帶有 `download` 屬性、外觀為按鈕的連結，網址是頁面產生的 `Blob`。圖表和表格是同一份資料的兩種檢視，因此一次只顯示其中一個，另一個則對所有人 `hidden`。
+
+每種形式提供適合它的列：
+
+| 形式 | 每一列是 | 各欄 |
+| --- | --- | --- |
+| 折線圖、面積圖、長條圖、雷達圖、斜率圖、排名變化圖、馬賽克圖、啞鈴圖 | 一個標籤，或使用 `times` 時的一個時刻 | 每個資料序列一欄；有上下範圍的資料序列旁，另有它的 `low` 和 `high` |
+| 圓餅圖、圓環圖、華夫格圖、樹狀矩形圖 | 一個部分 | 它的數值和占整體的比例 |
+| 漏斗圖 | 一個階段 | 它的數值和占第一階段的比例；使用 `share: 'previous'` 時為占前一階段的比例 |
+| 多環圖 | 一個環 | 它的數值和 `max` |
+| 旭日圖 | 一個最外層的部分，以其路徑命名：「Compute / Functions」 | 它的數值和占整體的比例 |
+| 熱圖 | 一個資料序列，和繪圖區中相同 | 每個標籤一欄；為 `null` 的讀值是空白儲存格 |
+| 散佈圖 | 一個圓點 | 它的資料序列、名稱（若有任何圓點有名稱）、x、y，以及大小（若有任何圓點有大小） |
+| 直方圖 | 一個組距 | 它的起點、終點和筆數 |
+| 盒鬚圖 | 一個資料序列 | 盒體的五個統計量，以及位於鬚線之外的讀值數量 |
+| 瀑布圖 | 一級 | 它的變化量和之後的累計總額；小計和最終長條只有總額 |
+| 區間圖 | 一個標籤 | 每個資料序列區間的起點和終點 |
+| 使用 `change` 的啞鈴圖 | 一個標籤 | 每個資料序列一欄，以及從第一個到最後一個的變化 |
+| 子彈圖 | 一項指標 | 它的數值、目標，以及使用 `grades` 時的等級 |
+| 柏拉圖 | 一項原因，從最大的開始 | 它的數量、占比和累計占比；沒有數量的原因排在最後 |
+
+`chartCsv()` 會把相同的列寫成逗號分隔值，供程式讀取的檔案使用。數字依資料中原有的樣子寫出，絕不套用 `format`，因此試算表讀到的是 1284，而不是「1,284 ms」。時刻是 ISO 8601 字串。包含逗號、引號或換行的欄位會依 RFC 4180 的規定加上引號；以 `=`、`+`、`-` 或 `@` 開頭的名稱前面會加上撇號，讓試算表不會把它當成公式執行。標為 `partial` 的期間在表格中會以表格的文字註明「so far」，在檔案中則保持為單純的標籤。參考線不是列：它們屬於圖形。各形式加上的標題，例如「Label」、「Share」或「Running total」，都是英文，可以用 `words` 取代，就像上方的 `label: 'Day'`：`label`、`time`、`series`、`name`、`value`、`share`、`max`、`change`、`level`、`from`、`to`、`low`、`high`、`count`、`outliers`、`x`、`y`、`size`、`target`、`grade`、`cumulative` 和 `conversion`。表格會以每個資料序列自己的 `format` 寫出它的數字。
+
+```js name=app.js
+import { chartCsv, chartRows } from '@master/ui/behaviors/chart.js'
+
+const { caption, columns, rows } = chartRows(options)
+link.href = URL.createObjectURL(new Blob([chartCsv(options)], { type: 'text/csv;charset=utf-8' }))
+```
+
+Excel 會以系統本身的編碼讀取沒有位元組順序標記的檔案：如果名稱不全是 ASCII，而且檔案是要給 Excel 開啟的，請在文字前面加上 `'\ufeff'`。
+
+## 無資料、載入中與載入失敗 \{#empty\}
+
+沒有可繪製內容的圖表、正在載入的圖表，以及載入失敗的圖表，都會保留圖表所占的空間，因此數字送達時不會有任何東西移動。
+
+### 無資料 \{#nothing\}
+
+沒有資料序列，或所有資料序列都沒有任何數值時，圖表不會繪製刻度：在什麼都沒有的地方畫出從 0 到 1 的刻度，會被讀成資料。它保留它所在的那條線，也就是基準線或圓餅圖的外緣，以及沿線的名稱（如果有的話），因為期間是已知的，只是數值未知。它會在中央以文字說明這一點：`empty`，預設為 `No data`。請像[空狀態](/components/empty)一樣說明缺少了什麼：「No requests in this period」。
+
+<ComponentPreview name="empty" height={332} narrowHeight={609} title="無資料" bodyClass="p-lg" behaviors html={`<div class="auto-grid auto-grid-fit max-w(640) mx-auto" style="--auto-grid-min: 12.5rem">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Requests</h3>
+      <p class="card-description">Per day, this week</p>
+    </div>
+    <figure class="chart" id="quiet-week" style="--chart-height: 10rem"></figure>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Storage</h3>
+      <p class="card-description">By kind of file</p>
+    </div>
+    <figure class="chart" id="bare-disk" style="--chart-size: 10rem"></figure>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('quiet-week'), {
+    type: 'bar',
+    label: 'Requests per day this week',
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    series: [],
+    empty: 'No requests in this period'
+  })
+})
+</script>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('bare-disk'), {
+    type: 'donut',
+    label: 'Storage by kind of file',
+    series: [],
+    empty: 'Nothing stored yet'
+  })
+})
+</script>`} caption="沒有任何請求的一週，以及沒有任何檔案的磁碟：沒有刻度，只有一條線和一句話。" />
+
+此時繪圖區是一張以圖表的 `label` 命名的圖片 `role="img"`，接著讀出它後方的句子：螢幕閱讀器會說「Requests per day this week, image. No requests in this period.」沒有項目的清單則什麼也不會說。所有資料序列都在圖例中取消勾選的圖表並不是空的：圖例已經說明了為什麼沒有繪製任何東西，因此繪圖區不再多說。零是一個數值，全為零的圖表會照常繪製。`empty` 為 `''` 時不寫出任何句子，適用於在其他地方說明這件事的頁面。
+
+### 載入中 \{#loading\}
+
+在有數字之前，為 figure 元素標上 `aria-busy="true"`，並在名稱中說明正在載入什麼：樣式表會像[骨架畫面](/components/skeleton)一樣繪製繪圖區所占的空間，也就是一塊膠囊標籤色調的區塊，有一道光帶掠過；減少動態效果時保持靜止，在強制色彩模式下則是一道外框。它不需要腳本，因此伺服器也能寫出它。數字送達時，移除 `aria-busy` 和那個名稱，並繪製圖表。
+
+<ComponentPreview name="loading" height={332} narrowHeight={368} title="載入中" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">Median per day, in milliseconds</p>
+    <button type="button" class="btn btn-sm card-action" id="latency-reload">Load again</button>
+  </div>
+  <figure class="chart" id="latency" aria-busy="true" aria-label="Latency, loading" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var figure = document.getElementById('latency')
+  var waiting
+  function load() {
+    clearTimeout(waiting)
+    figure.replaceChildren()
+    figure.setAttribute('aria-busy', 'true')
+    figure.setAttribute('aria-label', 'Latency, loading')
+    waiting = setTimeout(function () {
+      figure.removeAttribute('aria-busy')
+      figure.removeAttribute('aria-label')
+      MasterUI.chart(figure, {
+        type: 'line',
+        label: 'Median latency per day, in milliseconds',
+        labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+        series: [{ name: 'Latency', values: [182, 176, 204, 191, 168, 143, 139] }]
+      })
+    }, 1600)
+  }
+  document.getElementById('latency-reload').addEventListener('click', load)
+  load()
+})
+</script>`} caption="figure 元素會短暫處於忙碌狀態，接著圖表會繪製在它保留的空間中。重新載入即可再看一次。" />
+
+```html
+<figure class="chart" aria-busy="true" aria-label="Latency, loading"></figure>
+```
+
+內容為空的 figure 元素會保有 `--chart-height`，以及大多數圖表在繪圖區下方都有的那一行名稱。圓餅圖、圖例或多列名稱會占用其他空間，因此在這點很重要時，請以 `chartMarkup()` 或框架元件寫出沒有數值的圖表本身，再將它標為忙碌：繪圖區就是那塊區塊，圓餅圖則是一個圓盤，名稱和圖例已經位於它們之後所在的位置。
+
+螢幕閱讀器會以名稱讀出 figure 元素，例如「Latency, loading」，因此要由名稱傳達這個消息；很少有螢幕閱讀器會讀出 `aria-busy`。那塊區塊由樣式表繪製，其中沒有任何可讀的內容。行為絕不會設定或清除 `aria-busy`：要求數字的頁面才知道數字何時送達。已經顯示數字、正在取得較新數字的圖表並不是骨架畫面：請讓它保持原樣，並在它所在的卡片上加上 [`busy`](/components/busy)。
+
+### 載入失敗 \{#failed\}
+
+載入失敗時是同一張圖，只是文字不同，並多了一條出路。圖表沒有對應的狀態，因為只有頁面知道什麼失敗了，以及重試代表什麼。請繪製沒有資料序列的圖表，並以 `empty` 寫出失敗訊息，再為這句話加上 `role="alert"`，並在其中放一個[按鈕](/components/button)：`chart-empty` 會把操作放在文字下方。
+
+<ComponentPreview name="failed" height={332} title="載入失敗" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Errors</h3>
+    <p class="card-description">Per day, this week</p>
+  </div>
+  <figure class="chart" id="errors" tabindex="-1" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var figure = document.getElementById('errors')
+  var chart = { type: 'bar', label: 'Errors per day this week', labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }
+  function failed() {
+    MasterUI.chart(figure, Object.assign({ series: [], empty: 'Could not load the errors.' }, chart))
+    var words = figure.querySelector('.chart-empty')
+    var retry = document.createElement('button')
+    retry.type = 'button'
+    retry.className = 'btn btn-sm'
+    retry.textContent = 'Retry'
+    retry.addEventListener('click', load)
+    words.setAttribute('role', 'alert')
+    words.append(retry)
+  }
+  function load() {
+    figure.setAttribute('aria-busy', 'true')
+    figure.setAttribute('aria-label', 'Errors, loading')
+    figure.focus()
+    setTimeout(function () {
+      figure.removeAttribute('aria-busy')
+      figure.removeAttribute('aria-label')
+      MasterUI.chart(figure, Object.assign({ series: [{ name: 'Errors', values: [14, 9, 22, 17, 8, 3, 5] }] }, chart))
+    }, 1600)
+  }
+  failed()
+})
+</script>`} caption="Retry 會把 figure 元素標為忙碌，並把焦點移到它上面；接著圖表會繪製在同樣的空間中。" />
+
+```html
+<p class="chart-empty" role="alert">Could not load the errors. <button type="button" class="btn btn-sm">Retry</button></p>
+```
+
+以讀者聽得懂的話說明什麼失敗了，把原因留給日誌。Retry 會移除自己的按鈕，因此請把焦點移到 figure 元素（它為此需要 `tabindex="-1"`），或移到發起載入的地方。
 
 ## 無須腳本 \{#without-a-script\}
 
@@ -299,27 +1008,37 @@ revenue.selected = 5
 - **長條的圓角與升起效果**以 SVG 圖形上的 `clip-path` 實作。若瀏覽器不支援以 CSS 形狀裁切 SVG 圖形，長條會以直角和完整長度顯示。
 - **區域的漸淡效果**由路徑上的 `mask-image` 實作。缺少此功能時，整塊區域會以均勻的淡色顯示。
 - **圓點半徑**使用 CSS 的 `r` 屬性，由 `--chart-dot` 設定。缺少此功能時，圓點會保留標記中指定的半徑。
-- **減少標籤數量**由繪圖區主體的容器查詢控制。缺少容器查詢時，會保留所有標籤。
+- **繪圖區下方的名稱**是否顯示、是否保持在繪圖區內，取決於以容器單位 `cqi` 表示的繪圖區寬度，與每個名稱所帶的寬度之間的比較。不支援容器單位時，每個名稱都會保留，並置中於它的位置。
+- **名稱本身的寬度**讓它沿著底部移動：`transform-box: fill-box` 讓 SVG 文字的百分比以它自己的寬度計算。
+- **載入中的繪圖區**以 `:has()` 辨識，也就是不含任何資料點的圖表。缺少此功能時，只有內容為空的 figure 元素會繪製成區塊。
 - **初次繪出的效果**使用 `@starting-style`。缺少此功能時，圖形標記會直接以完成狀態顯示。
 
 ## 圖表的適用範圍 \{#limits\}
 
-圖表適合呈現數百個圖形標記，每個標記都是讀者可存取的元素。若要處理數千個資料點、串流數值、縮放、框選、地圖或 K 線圖，請使用在 Canvas 上繪製的圖表引擎。若只需要呈現少量資訊，也有更精簡的元件可用。用[走勢圖](/components/sparkline)在句子中呈現趨勢，用[統計數值](/components/stat)呈現單一數字，用[量表](/components/meter)或[儀表](/components/gauge)呈現單一讀值，用[組成長條](/components/breakdown)在一根長條上呈現總量的組成，或用[熱圖](/components/heatmap)呈現許多小數值形成的模式。請參閱[圖表指南](/guide/charts)選擇合適的元件。
+圖表適合呈現數百個圖形標記，每個標記都是讀者可存取的元素。若要處理數千個資料點、串流數值、縮放、框選、地圖或 K 線圖，請使用在 Canvas 上繪製的圖表引擎。若只需要呈現少量資訊，也有更精簡的元件可用。用[迷你趨勢線](/components/sparkline)在句子中呈現趨勢，用[統計數值](/components/stat)呈現單一數字，用[量表](/components/meter)或[儀表](/components/gauge)呈現單一讀值，用[占比分布](/components/breakdown)在一根長條上呈現總量的組成，或用[熱圖](/components/heatmap)呈現許多小數值形成的模式。請參閱[使用圖表](/guide/charts)指南選擇合適的元件。
 
 ## 無障礙 \{#accessibility\}
 
 - 為 `label` 撰寫一句話，說明測量的內容和單位。這句話是繪圖區的名稱，而繪圖區會以清單呈現。
 - 每個資料點都是以其數值命名的清單項目，例如「週四：東京 71、大阪 49」。無須腳本或表格，螢幕閱讀器就能像讀取清單一樣讀取圖表。極細線、刻度線和數值提示會對螢幕閱讀器隱藏，因為資料點已提供相同資訊。
+- [參考線](#references)的線條會對螢幕閱讀器隱藏，改以文字說明：繪圖區的名稱以它的標籤作結，單一資料序列的資料點也會說明自己的位置，例如「above Target 50」。它的色調絕不是唯一的線索：線條是虛線，標籤也會說明它是什麼。
+- 在[時間刻度](#time)下，無論刻度上寫出了哪些標記，資料點都以完整的時刻命名，例如「Dec 2, 6:30 PM」。
 - 數值提示方便讀者直接查看數值。將指標停在資料點上、讓資料點取得焦點或用手指觸碰時都會顯示，按 <kbd class="kbd">Esc</kbd> 即可隱藏。
+- [以表格呈現資料](#table)提供逐列閱讀的方式，適合要比較或複製數字的讀者：`chartRows()` 從相同的選項產生表格，以圖表的 `label` 作為標題說明；圖表和它的表格是兩種檢視，一次只顯示其中一個。
+- 一起移動的[小型多圖](#multiples)，在 Tab 鍵巡覽順序中仍然各占一站，而且各自讀成一份清單：請在每張圖表的 `label` 中寫出不同之處，例如地區或服務。
 - 使用 `select` 時，繪圖區是清單方塊，每個資料點都是選項，因此螢幕閱讀器會說出哪個資料點已選擇，按 <kbd class="kbd">Enter</kbd> 或 <kbd class="kbd">Space</kbd> 即可選擇。在強制色彩模式下，選擇的資料點的長條會使用醒目提示色。沒有腳本時，圖表仍是一份清單。
 - 除了色彩，圖例也會標示資料序列的名稱，數值提示則會並列顯示名稱與數值。類別色不代表狀態。
 - 資料點取得焦點時，焦點外框會沿著其帶狀區域、圓點、扇形或圓環的輪廓繪製，而不是畫成一個方框。
-- 在強制色彩模式下，前景色與極細線會採用系統色，焦點則使用系統的醒目提示色。各資料序列會保留指定色彩，請在圖例中標示其名稱。
+- 在強制色彩模式下，墨色與極細線會採用系統色，焦點則使用系統的醒目提示色。各資料序列會保留指定色彩，請在圖例中標示其名稱。
 - 無論使用哪種語言，刻度都從左側開始。名稱、數值與圖例遵循頁面的書寫方向。
+- 沒有可繪製內容的圖表是一張以 `label` 命名的圖片，它以文字說明的內容會在之後讀出。在繪圖區下方讓位的名稱，仍然是它資料點的名稱：螢幕閱讀器或數值提示所說的內容都不會減少。
+- figure 元素上的 `aria-busy="true"` 會繪製繪圖區所占的空間；請在 figure 元素的名稱中說明正在載入什麼，並在圖表繪製完成時移除兩者。
 
-## React、Svelte 與 Vue \{#frameworks\}
+## React、Svelte 和 Vue \{#frameworks\}
 
-`chart` 元件依 `chartLayout()` 產生圖表，因此伺服器首次送出的 HTML 就包含圖表。元件也會加上互動行為，以填入數值提示並回應按鍵。元件以上述選項作為 props，其值為隱藏的資料序列名稱。使用 `select` 時，選擇的資料點索引是第二個值：在 React 中使用 `selected` 搭配 `onSelectedChange`，在 Svelte 中使用 `bind:selected`，在 Vue 中使用 `v-model:selected`。使用 `npx master-ui add chart` 將元件複製到專案。請參閱 [React、Svelte 與 Vue](/guide/frameworks) 了解如何建置與使用元件。
+`chart` 元件依 `chartLayout()` 產生圖表，因此伺服器首次送出的 HTML 就包含圖表。元件也會加上互動行為，以填入數值提示並回應按鍵。元件以上述選項作為 props，其值為隱藏的資料序列名稱。使用 `select` 時，選擇的資料點索引是第二個值：在 React 中使用 `selected` 搭配 `onSelectedChange`，在 Svelte 中使用 `bind:selected`，在 Vue 中使用 `v-model:selected`。使用 `npx master-ui add chart` 將元件複製到專案。請參閱 [React、Svelte 和 Vue](/guide/frameworks) 了解如何建置與使用元件。
+
+[資料表格](#table)和[一起移動的圖表](#multiples)不需要任何 prop。在元件旁從 `@master/ui/behaviors/chart.js` 匯入 `chartRows()`、`chartCsv()` 和 `chartSync()`：前兩者讀取與元件相同的選項；`chartSync()` 則接收元件寫出的 figure 元素，這些元素可依 `id` 找到，或在掛載後對包住它們的元素的 ref 使用 `querySelectorAll('.chart')` 找到；它會傳回用來停止同步的函式，請在元件卸載時呼叫。
 
 <FrameworkSource name="chart" />
 
@@ -344,7 +1063,7 @@ chartForms(chartCartesian)
 
 ## 相關內容 \{#related\}
 
-<ComponentLinks slugs={['sparkline', 'stat', 'gauge', 'breakdown', 'heatmap', 'category']} />
+<ComponentLinks slugs={['sparkline', 'stat', 'breakdown', 'heatmap', 'gantt']} />
 
 ## 原始碼 \{#source\}
 

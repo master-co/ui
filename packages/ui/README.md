@@ -93,7 +93,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Stylesheet | Classes |
 | --- | --- |
 | Surface | `sheet`, `sheet-flat`, `sheet-raised`, `sheet-floating`, `sheet-inverse`, `well`, `tray` |
-| Card | `card`, `card-flat`, `card-bare`, `card-interactive`, `card-split`, `card-link`, `card-media`, `card-header`, `card-title`, `card-description`, `card-action`, `card-close`, `card-body`, `card-footer` |
+| Card | `card`, `card-flat`, `card-bare`, `card-interactive`, `card-into`, `card-split`, `card-link`, `card-media`, `card-image`, `card-overlay`, `card-overlay-end`, `card-overlay-bottom`, `card-overlay-center`, `card-select`, `card-header`, `card-title`, `card-description`, `card-action`, `card-close`, `card-body`, `card-footer` |
 | Window | `window`, `window-flat`, `window-bar`, `window-controls`, `window-title`, `window-address`, `window-end`, `window-body` |
 | Ticket | `ticket`, `ticket-row`, `ticket-body`, `ticket-stub` |
 | Pile | `pile` |
@@ -111,13 +111,14 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Toolbar | `toolbar`, `toolbar-floating`, `toolbar-separator` |
 | Link | `link`, `link-quiet` |
 | Skip link | `skip` |
-| Input | `input`, `input-sm`, `input-lg`, `input-auto`, `input-group`, `input-group-sm`, `input-group-lg`, `input-group-wrap`, `input-group-field`, `input-group-host`, `input-group-clear`, `input-group-addon`, `field`, `field-hint`, `field-error`, `field-help`, `fieldset`, `fieldset-legend` |
+| Back to top | `back-to-top` |
+| Input | `input`, `input-sm`, `input-lg`, `input-auto`, `input-group`, `input-group-sm`, `input-group-lg`, `input-group-wrap`, `input-group-field`, `input-group-host`, `input-group-clear`, `input-group-reveal`, `input-group-reveal-off`, `input-group-reveal-on`, `input-group-addon`, `field`, `field-hint`, `field-caps`, `field-error`, `field-help`, `fieldset`, `fieldset-legend` |
 | Editor | `editor`, `editor-toolbar`, `editor-document`, `editor-paragraph`, `editor-heading`, `editor-subheading`, `editor-list`, `editor-list-numbered`, `editor-item`, `editor-quote`, `editor-link`, `editor-rule` |
-| Select | `select`, `select-option`, `select-raised`, `select-sm`, `select-lg` |
-| Checkbox | `check`, `checkbox` |
+| Select | `select`, `select-option`, `select-detail`, `select-body`, `select-description`, `select-group`, `select-label`, `select-separator`, `select-raised`, `select-sm`, `select-lg` |
+| Checkbox | `check`, `checkbox`, `checkbox-category` |
 | Radio | `radio` |
 | Switch | `switch`, `switch-sm`, `switch-lg` |
-| Slider | `slider`, `slider-vertical` |
+| Slider | `slider`, `slider-vertical`, `slider-scale`, `slider-mark` |
 | Range | `range`, `range-start`, `range-end` |
 | Dial | `dial`, `dial-full`, `dial-sm`, `dial-lg`, `dial-thumb`, `dial-value`, `dial-ticks`, `dial-mark` |
 | Segmented control | `segmented`, `segmented-item`, `segmented-input`, `segmented-sm`, `segmented-lg` |
@@ -125,7 +126,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Tags | `tags` |
 | Editable | `editable`, `editable-preview`, `editable-pencil`, `editable-field`, `editable-placeholder` |
 | Swatch | `swatch`, `swatch-input`, `swatch-sm`, `swatch-lg`, `swatch-square` |
-| Rating | `rating`, `rating-input`, `rating-sm`, `rating-lg`, `rating-half`, `rating-display` |
+| Rating | `rating`, `rating-input`, `rating-sm`, `rating-lg`, `rating-half`, `rating-display`, `rating-compact` |
 | Vote | `vote`, `vote-horizontal`, `vote-up`, `vote-score`, `vote-down` |
 | Choice | `choice`, `choice-body`, `choice-title`, `choice-description`, `choice-media`, `choice-end`, `choice-footer` |
 | Poll | `poll`, `poll-title`, `poll-option`, `poll-input`, `poll-label`, `poll-value`, `poll-meta` |
@@ -137,38 +138,41 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | OTP | `otp`, `otp-slot`, `otp-separator` |
 | Stepper | `stepper`, `stepper-field`, `stepper-value`, `stepper-display`, `stepper-scrub` |
 | Wheel | `wheel`, `wheel-sm`, `wheel-column`, `wheel-option`, `wheel-separator` |
-| Composer | `composer`, `composer-field`, `composer-attachments`, `composer-toolbar`, `composer-end`, `composer-hint` |
-| Tabs | `tabs`, `tabs-item`, `tabs-sm` |
+| Composer | `composer`, `composer-field`, `composer-attachments`, `composer-toolbar`, `composer-end`, `composer-hint`, `composer-status` |
+| Tabs | `tabs`, `tabs-item`, `tabs-close`, `tabs-sm` |
 | Navbar | `navbar`, `navbar-floating`, `navbar-pane`, `navbar-medium`, `navbar-wide`, `navbar-brand`, `navbar-nav`, `navbar-link`, `navbar-end`, `navbar-toggle`, `navbar-progress` |
 | Tab bar | `tabbar`, `tabbar-floating`, `tabbar-item`, `tabbar-label` |
 | Dock | `dock`, `dock-item`, `dock-image`, `dock-label`, `dock-divider` |
 | Table of contents | `toc`, `toc-title`, `toc-list`, `toc-link` |
-| Nav | `nav`, `nav-item`, `nav-end`, `nav-label`, `nav-group`, `nav-toggle`, `nav-chevron`, `nav-sub` |
+| Nav | `nav`, `nav-item`, `nav-end`, `nav-label`, `nav-group`, `nav-toggle`, `nav-chevron`, `nav-sub`, `nav-hint` |
 | Breadcrumb | `breadcrumb`, `breadcrumb-item`, `breadcrumb-link` |
-| Pagination | `pagination`, `pagination-gap` |
+| Pagination | `pagination`, `pagination-gap`, `pagination-meta` |
 | Pager | `pager`, `pager-link`, `pager-label`, `pager-title` |
-| Steps | `steps`, `steps-vertical`, `steps-complete`, `steps-item`, `steps-body`, `steps-title`, `steps-description` |
-| Dialog | `dialog`, `dialog-sm`, `dialog-lg`, `dialog-drawer`, `dialog-drawer-start`, `dialog-sheet`, `dialog-swipe`, `dialog-detents`, `dialog-panel`, `dialog-handle`, `dialog-header`, `dialog-title`, `dialog-description`, `dialog-body`, `dialog-footer`, `dialog-close` |
+| Steps | `steps`, `steps-vertical`, `steps-complete`, `steps-item`, `steps-item-danger`, `steps-body`, `steps-title`, `steps-description` |
+| Dialog | `dialog`, `dialog-sm`, `dialog-lg`, `dialog-drawer`, `dialog-drawer-start`, `dialog-sheet`, `dialog-fullscreen`, `dialog-sheet-small`, `dialog-swipe`, `dialog-detents`, `dialog-panel`, `dialog-handle`, `dialog-header`, `dialog-title`, `dialog-description`, `dialog-body`, `dialog-footer`, `dialog-close` |
 | Lightbox | `lightbox`, `lightbox-media`, `lightbox-caption`, `lightbox-close` |
-| Popover | `popover`, `popover-end`, `popover-center`, `popover-top` |
+| Popover | `popover`, `popover-end`, `popover-center`, `popover-top`, `popover-inline-end`, `popover-inline-start`, `popover-sheet-small` |
 | Color picker | `color-picker`, `color-picker-area`, `color-picker-thumb`, `color-picker-hue`, `color-picker-alpha`, `color-picker-swatch`, `color-picker-fields`, `color-picker-format`, `color-picker-text`, `color-picker-popover` |
 | Gradient | `gradient`, `gradient-preview`, `gradient-bar`, `gradient-stop`, `gradient-fields`, `gradient-color`, `gradient-offset`, `gradient-type`, `gradient-angle`, `gradient-center`, `gradient-add`, `gradient-remove`, `gradient-reverse`, `gradient-css` |
 | Panel | `panel`, `panel-header`, `panel-handle`, `panel-title`, `panel-actions`, `panel-minimize`, `panel-body`, `panel-resize` |
 | Menu | `menu`, `menu-end`, `menu-top`, `menu-sub`, `menu-context`, `menu-item`, `menu-chevron`, `menu-item-danger`, `menu-input`, `menu-shortcut`, `menu-label`, `menu-separator` |
-| Listbox | `listbox`, `listbox-option`, `listbox-body`, `listbox-description`, `listbox-path`, `listbox-crumb`, `listbox-excerpt`, `listbox-end`, `listbox-group`, `listbox-label`, `listbox-separator`, `listbox-empty` |
-| Combobox | `combobox`, `combobox-toggle` |
-| Command palette | `command`, `command-search`, `command-input`, `command-list`, `command-footer`, `command-hint` |
-| Tooltip | `tooltip`, `tooltip-bottom` |
+| Listbox | `listbox`, `listbox-option`, `listbox-body`, `listbox-description`, `listbox-path`, `listbox-crumb`, `listbox-excerpt`, `listbox-end`, `listbox-group`, `listbox-label`, `listbox-separator`, `listbox-empty`, `listbox-busy`, `listbox-action` |
+| Combobox | `combobox`, `combobox-toggle`, `combobox-status` |
+| Transfer | `transfer`, `transfer-pane`, `transfer-header`, `transfer-count`, `transfer-filter`, `transfer-list`, `transfer-unmatched`, `transfer-actions`, `transfer-move`, `transfer-status` |
+| Cascader | `cascader`, `cascader-field`, `cascader-value`, `cascader-placeholder`, `cascader-lead`, `cascader-leaf`, `cascader-clear`, `cascader-panel`, `cascader-column`, `cascader-chevron`, `cascader-busy`, `cascader-back`, `cascader-title` |
+| Command palette | `command`, `command-search`, `command-input`, `command-list`, `command-footer`, `command-hint`, `command-status` |
+| Emoji picker | `emoji`, `emoji-search`, `emoji-grid`, `emoji-group`, `emoji-label`, `emoji-option`, `emoji-empty`, `emoji-footer`, `emoji-tones`, `emoji-status` |
+| Tooltip | `tooltip`, `tooltip-bottom`, `tooltip-inline-end`, `tooltip-inline-start`, `tooltip-start`, `tooltip-end` |
 | Coachmark | `coachmark`, `coachmark-top`, `coachmark-count`, `coachmark-title`, `coachmark-text`, `coachmark-actions`, `coachmark-tour`, `coachmark-spotlight`, `coachmark-spotlight-dim`, `coachmark-beacon` |
 | Toast | `toast-region`, `toast-region-top`, `toast-region-center`, `toast`, `toast-timed`, `toast-info`, `toast-success`, `toast-warning`, `toast-danger`, `toast-icon`, `toast-body`, `toast-title`, `toast-description`, `toast-action`, `toast-close` |
-| Alert | `alert`, `alert-info`, `alert-success`, `alert-warning`, `alert-danger`, `alert-icon`, `alert-body`, `alert-title`, `alert-description` |
+| Alert | `alert`, `alert-info`, `alert-success`, `alert-warning`, `alert-danger`, `alert-icon`, `alert-body`, `alert-title`, `alert-description`, `alert-close` |
 | Banner | `banner`, `banner-dismissible`, `banner-info`, `banner-success`, `banner-warning`, `banner-danger`, `banner-inverse`, `banner-brand`, `banner-content`, `banner-title`, `banner-action`, `banner-close` |
 | Progress | `progress`, `progress-sm`, `progress-lg`, `progress-segmented`, `progress-label`, `progress-label-below`, `progress-marker`, `progress-ring`, `progress-ring-half`, `progress-ring-sm`, `progress-ring-lg`, `progress-ring-xl` |
 | Meter | `meter`, `meter-sm`, `meter-lg`, `meter-segmented` |
 | Gauge | `gauge`, `gauge-sm`, `gauge-lg`, `gauge-value`, `gauge-label` |
-| Uptime | `uptime`, `uptime-sm`, `uptime-day`, `uptime-degraded`, `uptime-down`, `uptime-none` |
+| Uptime | `uptime`, `uptime-sm`, `uptime-day`, `uptime-degraded`, `uptime-down`, `uptime-none`, `uptime-group`, `uptime-all`, `uptime-recent`, `uptime-scale`, `uptime-legend`, `uptime-key` |
 | Gantt | `gantt`, `gantt-now`, `gantt-row`, `gantt-scale`, `gantt-label`, `gantt-bar`, `gantt-milestone`, `gantt-resize-start`, `gantt-resize-end`, `gantt-ticks`, `gantt-status` |
-| Schedule | `schedule`, `schedule-now`, `schedule-rail`, `schedule-day`, `schedule-heading`, `schedule-events`, `schedule-event`, `schedule-title`, `schedule-time`, `schedule-event-lane`, `schedule-event-continued`, `schedule-event-continues`, `schedule-event-plain`, `schedule-event-category`, `schedule-allday`, `schedule-allday-label`, `schedule-month`, `schedule-weekdays`, `schedule-weekday`, `schedule-weeks`, `schedule-week`, `schedule-date`, `schedule-date-outside`, `schedule-date-number`, `schedule-more`, `schedule-list`, `schedule-agenda`, `schedule-agenda-day`, `schedule-agenda-date`, `schedule-view`, `schedule-view-header`, `schedule-view-title`, `schedule-view-previous`, `schedule-view-next`, `schedule-view-today`, `schedule-view-switch`, `schedule-view-body` |
+| Schedule | `schedule`, `schedule-now`, `schedule-sticky`, `schedule-editable`, `schedule-rail`, `schedule-zone`, `schedule-day`, `schedule-heading`, `schedule-events`, `schedule-event`, `schedule-title`, `schedule-time`, `schedule-slot`, `schedule-event-lane`, `schedule-event-continued`, `schedule-event-continues`, `schedule-event-day`, `schedule-event-plain`, `schedule-event-category`, `schedule-event-resizing`, `schedule-allday`, `schedule-allday-label`, `schedule-month`, `schedule-weekdays`, `schedule-weekday`, `schedule-weeks`, `schedule-week`, `schedule-date`, `schedule-date-outside`, `schedule-date-number`, `schedule-more`, `schedule-list`, `schedule-agenda`, `schedule-agenda-day`, `schedule-agenda-date`, `schedule-selected`, `schedule-view`, `schedule-view-header`, `schedule-view-title`, `schedule-view-previous`, `schedule-view-next`, `schedule-view-today`, `schedule-view-switch`, `schedule-view-body`, `schedule-view-scroll`, `schedule-status` |
 | Price | `price`, `price-sm`, `price-lg`, `price-amount`, `price-currency`, `price-period`, `price-was` |
 | Skeleton | `skeleton`, `skeleton-text`, `skeleton-circle` |
 | Shimmer | `shimmer` |
@@ -178,10 +182,10 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Presence | `presence`, `presence-name`, `presence-message`, `presence-caret`, `presence-selection`, `presence-1`, `presence-2`, `presence-3`, `presence-4`, `presence-5`, `presence-6`, `presence-7`, `presence-8` |
 | Flash | `flash` |
 | Empty | `empty`, `empty-media`, `empty-title`, `empty-description`, `empty-actions` |
-| Accordion | `accordion`, `accordion-item`, `accordion-trigger`, `accordion-chevron`, `accordion-content` |
+| Accordion | `accordion`, `accordion-item`, `accordion-trigger`, `accordion-chevron`, `accordion-end`, `accordion-content` |
 | Expand | `expand`, `expand-toggle`, `expand-chevron`, `expand-more`, `expand-less` |
-| Table | `table`, `table-row`, `table-heading`, `table-heading-sortable`, `table-cell`, `table-sort`, `table-title`, `table-primary`, `table-numeric`, `table-compact`, `table-baseline`, `table-interactive`, `table-sticky`, `table-link`, `table-select`, `table-truncate`, `table-actions`, `table-pinned`, `table-pinned-end`, `table-grid`, `table-group`, `table-grid-row`, `table-grid-cell`, `table-full`, `table-stack`, `table-stack-sm`, `table-stack-lg`, `table-label` |
-| List | `list`, `list-row`, `list-media`, `list-body`, `list-title`, `list-description`, `list-meta`, `list-end`, `list-interactive`, `list-link`, `list-wrap` |
+| Table | `table`, `table-row`, `table-heading`, `table-heading-sortable`, `table-cell`, `table-sort`, `table-title`, `table-primary`, `table-numeric`, `table-compact`, `table-baseline`, `table-interactive`, `table-sticky`, `table-into`, `table-link`, `table-select`, `table-truncate`, `table-actions`, `table-resize`, `table-pinned`, `table-pinned-end`, `table-grid`, `table-group`, `table-deferred`, `table-grid-row`, `table-grid-cell`, `table-full`, `table-stack`, `table-stack-sm`, `table-stack-lg`, `table-label` |
+| List | `list`, `list-row`, `list-media`, `list-thumbnail`, `list-body`, `list-title`, `list-description`, `list-meta`, `list-end`, `list-interactive`, `list-link`, `list-wrap` |
 | Sortable | `sortable`, `sortable-row`, `sortable-item`, `sortable-item-back`, `sortable-item-forward`, `sortable-handle`, `sortable-status` |
 | Kanban | `kanban`, `kanban-column`, `kanban-header`, `kanban-title`, `kanban-items`, `kanban-items-target`, `kanban-toggle`, `kanban-item`, `kanban-item-target`, `kanban-handle`, `kanban-controls`, `kanban-move`, `kanban-empty`, `kanban-preview`, `kanban-preview-landing`, `kanban-mover`, `kanban-mover-actions`, `kanban-status` |
 | Swipe | `swipe`, `swipe-content`, `swipe-actions`, `swipe-action`, `swipe-action-danger` |
@@ -190,15 +194,15 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Stat | `stat`, `stat-label`, `stat-row`, `stat-value`, `stat-unit`, `stat-delta`, `stat-delta-up`, `stat-delta-down`, `stat-description` |
 | Odometer | `odometer`, `odometer-value`, `odometer-figures`, `odometer-digit` |
 | Countdown | `countdown`, `countdown-tiles`, `countdown-inline`, `countdown-unit`, `countdown-value`, `countdown-label` |
-| Chart | `chart`, `chart-quiet`, `chart-split`, `chart-body`, `chart-plot`, `chart-plot-radial`, `chart-plot-radar`, `chart-canvas`, `chart-grid`, `chart-grid-base`, `chart-tick`, `chart-tick-y`, `chart-tick-x`, `chart-tick-around`, `chart-tick-start`, `chart-tick-end`, `chart-tick-scale`, `chart-tick-minor`, `chart-tick-long`, `chart-line`, `chart-line-partial`, `chart-area`, `chart-area-stacked`, `chart-point`, `chart-hit`, `chart-hit-line`, `chart-cursor`, `chart-bar`, `chart-bar-inner`, `chart-bar-down`, `chart-bar-across`, `chart-bar-floating`, `chart-bar-bin`, `chart-bar-partial`, `chart-bar-rise`, `chart-bar-fall`, `chart-dot`, `chart-dot-quiet`, `chart-dot-bubble`, `chart-dot-outlier`, `chart-value`, `chart-value-across`, `chart-value-before`, `chart-value-tile`, `chart-value-quiet`, `chart-slice`, `chart-track`, `chart-arc`, `chart-web`, `chart-shape`, `chart-band`, `chart-stem`, `chart-whisker`, `chart-box`, `chart-median`, `chart-link`, `chart-knot`, `chart-cell`, `chart-unit`, `chart-stage`, `chart-tile`, `chart-center`, `chart-center-value`, `chart-center-label`, `chart-tip`, `chart-tip-title`, `chart-tip-row`, `chart-tip-key`, `chart-tip-name`, `chart-tip-value`, `chart-legend`, `chart-key`, `chart-key-input`, `chart-key-mark`, `chart-key-line`, `chart-key-dot`, `chart-key-value` |
+| Chart | `chart`, `chart-quiet`, `chart-split`, `chart-group`, `chart-body`, `chart-plot`, `chart-plot-radial`, `chart-plot-radar`, `chart-canvas`, `chart-grid`, `chart-grid-base`, `chart-tick`, `chart-tick-y`, `chart-tick-x`, `chart-tick-around`, `chart-tick-start`, `chart-tick-end`, `chart-tick-scale`, `chart-tick-minor`, `chart-tick-long`, `chart-line`, `chart-line-partial`, `chart-area`, `chart-area-stacked`, `chart-point`, `chart-hit`, `chart-hit-line`, `chart-cursor`, `chart-bar`, `chart-bar-inner`, `chart-bar-down`, `chart-bar-across`, `chart-bar-floating`, `chart-bar-bin`, `chart-bar-partial`, `chart-bar-rise`, `chart-bar-fall`, `chart-bar-reversed`, `chart-dot`, `chart-dot-quiet`, `chart-dot-bubble`, `chart-dot-outlier`, `chart-series-quiet`, `chart-series-dim`, `chart-value`, `chart-value-across`, `chart-value-before`, `chart-value-tile`, `chart-value-cell`, `chart-value-hue`, `chart-value-quiet`, `chart-rule`, `chart-rule-success`, `chart-rule-warning`, `chart-rule-danger`, `chart-rule-after`, `chart-rule-before`, `chart-rule-key`, `chart-rule-wash`, `chart-rule-frame`, `chart-note`, `chart-note-start`, `chart-note-under`, `chart-note-over`, `chart-note-high`, `chart-note-key`, `chart-slice`, `chart-track`, `chart-arc`, `chart-web`, `chart-shape`, `chart-band`, `chart-stem`, `chart-whisker`, `chart-zone`, `chart-target`, `chart-box`, `chart-median`, `chart-link`, `chart-knot`, `chart-cell`, `chart-cell-empty`, `chart-unit`, `chart-stage`, `chart-tile`, `chart-center`, `chart-center-value`, `chart-center-label`, `chart-empty`, `chart-tip`, `chart-tip-title`, `chart-tip-row`, `chart-tip-key`, `chart-tip-name`, `chart-tip-value`, `chart-legend`, `chart-key`, `chart-key-input`, `chart-key-mark`, `chart-key-line`, `chart-key-dot`, `chart-key-value`, `chart-scale`, `chart-scale-step` |
 | Sparkline | `sparkline`, `sparkline-success`, `sparkline-warning`, `sparkline-danger`, `sparkline-plot`, `sparkline-line`, `sparkline-area`, `sparkline-baseline`, `sparkline-dot` |
 | Breakdown | `breakdown`, `breakdown-rows`, `breakdown-ascending`, `breakdown-item`, `breakdown-rest`, `breakdown-none`, `breakdown-label`, `breakdown-value` |
 | Heatmap | `heatmap`, `heatmap-lg`, `heatmap-cell` |
-| Timeline | `timeline`, `timeline-item`, `timeline-marker`, `timeline-body`, `timeline-title`, `timeline-description`, `timeline-time` |
+| Timeline | `timeline`, `timeline-horizontal`, `timeline-item`, `timeline-marker`, `timeline-marker-info`, `timeline-marker-success`, `timeline-marker-warning`, `timeline-marker-danger`, `timeline-body`, `timeline-title`, `timeline-description`, `timeline-time` |
 | Trace | `trace`, `trace-step`, `trace-failed`, `trace-summary`, `trace-chevron`, `trace-marker`, `trace-meta`, `trace-detail` |
 | Calendar | `calendar`, `calendar-month`, `calendar-header`, `calendar-title`, `calendar-title-button`, `calendar-grid`, `calendar-week`, `calendar-weekday`, `calendar-day`, `calendar-day-outside`, `calendar-day-range-start`, `calendar-day-range`, `calendar-day-range-end`, `calendar-period`, `calendar-period-outside` |
-| Tree | `tree`, `tree-item`, `tree-label`, `tree-check`, `tree-toggle`, `tree-chevron`, `tree-group`, `tree-sub` |
-| Carousel | `carousel`, `carousel-slide`, `carousel-2`, `carousel-3`, `carousel-center`, `carousel-vertical`, `carousel-view`, `carousel-previous`, `carousel-next`, `carousel-dots`, `carousel-dot` |
+| Tree | `tree`, `tree-target`, `tree-item`, `tree-label`, `tree-check`, `tree-toggle`, `tree-chevron`, `tree-group`, `tree-sub`, `tree-sub-target`, `tree-item-carried`, `tree-item-target`, `tree-item-into`, `tree-handle`, `tree-status` |
+| Carousel | `carousel`, `carousel-slide`, `carousel-2`, `carousel-3`, `carousel-center`, `carousel-vertical`, `carousel-view`, `carousel-view-split`, `carousel-previous`, `carousel-next`, `carousel-dots`, `carousel-dot`, `carousel-thumbnails`, `carousel-thumbnail`, `carousel-thumbnail-image`, `carousel-status` |
 | Marquee | `marquee`, `marquee-reverse`, `marquee-track` |
 | Waveform | `waveform`, `waveform-sm`, `waveform-lg`, `waveform-bar`, `waveform-seek`, `waveform-time` |
 | Player | `player`, `player-video`, `player-media`, `player-controls`, `player-button`, `player-play`, `player-mute`, `player-speed`, `player-captions`, `player-pip`, `player-fullscreen`, `player-off`, `player-on`, `player-elapsed`, `player-duration`, `player-seek`, `player-volume` |
@@ -207,13 +211,14 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Figure | `figure`, `figure-framed`, `figure-center`, `figure-media`, `figure-caption` |
 | Compare | `compare`, `compare-before`, `compare-after`, `compare-range` |
 | Cropper | `cropper`, `cropper-pan`, `cropper-round`, `cropper-image`, `cropper-box`, `cropper-handle`, `cropper-handle-top`, `cropper-handle-bottom`, `cropper-handle-left`, `cropper-handle-right`, `cropper-status` |
+| QR | `qr`, `qr-sm`, `qr-lg`, `qr-code`, `qr-modules`, `qr-mark`, `qr-veil` |
 | Quote | `quote`, `quote-lg`, `quote-body`, `quote-text`, `quote-source`, `quote-name` |
 | Message | `message`, `message-sent`, `message-note`, `message-avatar`, `message-bubble`, `message-meta`, `message-typing`, `message-event` |
-| Thread | `thread`, `thread-item`, `thread-avatar`, `thread-body`, `thread-header`, `thread-text`, `thread-author`, `thread-meta`, `thread-replies`, `thread-note`, `thread-event`, `thread-event-marker`, `thread-event-text` |
+| Thread | `thread`, `thread-item`, `thread-avatar`, `thread-body`, `thread-header`, `thread-text`, `thread-actions`, `thread-error`, `thread-author`, `thread-meta`, `thread-replies`, `thread-note`, `thread-event`, `thread-event-marker`, `thread-event-text` |
 | Reaction | `reaction-group`, `reaction`, `reaction-input`, `reaction-emoji`, `reaction-count`, `reaction-add` |
 | Avatar | `avatar`, `avatar-image`, `avatar-xs`, `avatar-sm`, `avatar-lg`, `avatar-xl`, `avatar-square`, `avatar-fallback`, `avatar-status`, `avatar-badge`, `avatar-group` |
 | Badge | `badge`, `badge-sm`, `badge-lg`, `badge-pill`, `badge-outline`, `badge-raised`, `badge-ink`, `badge-category`, `badge-info`, `badge-success`, `badge-warning`, `badge-danger`, `badge-dot`, `badge-live`, `badge-corner`, `badge-compound`, `badge-label`, `badge-media`, `badge-addon` |
-| Heading | `heading`, `heading-xs`, `heading-sm`, `heading-lg`, `heading-xl`, `heading-2xl`, `heading-display`, `eyebrow`, `lead`, `lead-sm`, `lead-lg` |
+| Heading | `heading`, `heading-xs`, `heading-sm`, `heading-lg`, `heading-xl`, `heading-2xl`, `heading-display`, `heading-anchor`, `eyebrow`, `lead`, `lead-sm`, `lead-lg` |
 | Code | `code`, `code-block`, `code-line`, `code-line-highlight`, `code-line-added`, `code-line-removed`, `code-numbered`, `code-panel`, `code-header`, `code-title` |
 | Snippet | `snippet`, `snippet-sm`, `snippet-lg`, `snippet-prompt`, `snippet-command`, `snippet-icon`, `snippet-check`, `snippet-status` |
 | Copy | `copy`, `copy-icon`, `copy-check`, `copy-status` |
@@ -224,7 +229,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Mention | `mention`, `mention-self` |
 | Citation | `citation` |
 | Page (layout) | `page` |
-| Shell (layout) | `shell`, `shell-fixed`, `shell-header`, `shell-sidebar`, `shell-main`, `shell-aside`, `shell-footer`, `shell-toggle` |
+| Shell (layout) | `shell`, `shell-fixed`, `shell-header`, `shell-sidebar`, `shell-main`, `shell-aside`, `shell-footer`, `shell-toggle`, `shell-collapse` |
 | Auto grid (layout) | `auto-grid`, `auto-grid-fit` |
 | Bento (layout) | `bento`, `bento-dense`, `bento-wide`, `bento-tall`, `bento-large`, `bento-full` |
 | Masonry (layout) | `masonry`, `masonry-item` |
@@ -330,12 +335,13 @@ The component is copied, not imported: it renders the contract's markup in the f
 | --- | --- |
 | `@master/ui/standalone.css` | The theme and every component; the tokens are custom properties |
 | `@master/ui/dist/themes/paper.css` | The same with the Paper theme |
+| `@master/ui/dist/themes/porcelain.css` | The same with the Porcelain theme |
 | `@master/ui/base.css` | The reset the components assume, from the Master CSS preset |
 | `@master/ui/contracts.json`, `@master/ui/theme.json` | The contracts and the tokens as data |
 
 ## Themes
 
-A component never writes a color: it names a token of `theme.css`. `themes/paper.css` is a second theme written with tokens alone, flat and ruled where Moonstone is lit; import it after the library, or copy it to start your own.
+A component never writes a color: it names a token of `theme.css`. `themes/paper.css` is a second theme written with tokens alone, flat and ruled where Moonstone is lit; import it after the library, or copy it to start your own. `themes/porcelain.css` is a third, lit like Moonstone and made again in every other choice: cool blue-grey neutrals and ink, softer shadows, rounder corners and heavier titles.
 
 ```css
 @import '@master/css';

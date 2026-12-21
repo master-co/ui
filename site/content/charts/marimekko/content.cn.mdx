@@ -32,23 +32,84 @@ addEventListener('DOMContentLoaded', function () {
 
 欧洲营收为 5.2 亿，其中软件占 2.2 亿，因此软件色块约占该列高度的 42%。美洲的软件营收更高（2.8 亿），但区域总额也更大（7.6 亿），所以色块反而更矮。比较营收金额看面积，比较区域内部的构成看高度。
 
-纵轴显示各部分在柱内的占比，范围为 0% 到 100%。柱宽没有刻度，因此读数提示的标题会显示各柱的总量及其占整体的比例。面积比长度更难比较。总览各组的规模和构成时用马赛克图，需要跨组比较同一部分时用[堆叠柱状图](/charts/bar#stacked)。
+纵轴显示各部分在柱内的占比，范围为 0% 到 100%。柱宽没有刻度，因此数值提示的标题会显示各柱的总量及其占整体的比例。面积比长度更难比较。总览各组的规模和构成时用马赛克图，需要跨组比较同一部分时用[堆叠柱状图](/charts/bar#stacked)。
+
+## 跨组比较一个比率 \{#two-parts\}
+
+最简单的马赛克图只有两个部分：做了某件事的比例和没做的比例，分布在规模不同的各组中。只看比率会掩盖规模，只看计数会掩盖比率；在这里，色块的高度是比率，面积是计数。为图表关注的那部分设置一个 `category`，其余部分设置 `category: 'gray'`，并把最大的组放在第一个，让各列宽度依次递减。
+
+<ComponentPreview name="two-parts" height={402} narrowHeight={422} title="跨组比较一个比率" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Seats</h3>
+    <p class="card-description">Used in the last 30 days or idle, by plan</p>
+  </div>
+  <figure class="chart" id="seats-used" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('seats-used'), {
+    type: 'marimekko',
+    label: 'Seats by plan, used in the last 30 days or idle',
+    labels: ['Team', 'Pro', 'Free'],
+    series: [
+      { name: 'Used', category: 'blue', values: [2240, 1260, 510] },
+      { name: 'Idle', category: 'gray', values: [460, 540, 990] }
+    ]
+  })
+})
+</script>`} caption="将指针移到某一列上：标题显示该方案的席位数及其占全部席位的比例，每一行显示一个组成部分及其占该列的比例。" />
+
+Free 是最窄的一列，三分之二处于闲置状态，但它的闲置色块仍是三者中最大的：990 个席位，另外两列分别为 540 和 460。这正是马赛克图要呈现的读法，而它是靠面积来读的，因此请在做决策的地方写出具体计数。
+
+## 窄列与长名称 \{#narrow-columns\}
+
+每列的宽度与其所在组的规模成正比，因此小组只是一条细缝，它的名称可能比列还宽。当绘图区太窄、放不下所有名称时，最窄几列的名称会最先隐去，而数值提示和数据点的名称仍会说出它们。请将各组按从大到小排序，让细缝集中在一端，并把最小的几组合并成一列，按其包含的内容命名。组成部分的名称长也没有关系：图例会换行。
+
+<ComponentPreview name="narrow-columns" height={402} mediumHeight={422} narrowHeight={448} title="窄列与长名称" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Support</h3>
+    <p class="card-description">Tickets this quarter by channel and by how soon the first answer came</p>
+  </div>
+  <figure class="chart" id="tickets-mix" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('tickets-mix'), {
+    type: 'marimekko',
+    label: 'Support tickets this quarter by channel and by how soon the first answer came',
+    labels: ['Email', 'In-app chat', 'Community', 'Phone'],
+    series: [
+      { name: 'Within an hour', values: [410, 690, 110, 270] },
+      { name: 'The same day', values: [760, 190, 170, 40] },
+      { name: 'Later', values: [310, 40, 200, 10] }
+    ]
+  })
+})
+</script>`} />
+
+## 无障碍 \{#accessibility\}
+
+- 每一列都是一个列表项，会说出自己的名称，以及每个组成部分的数值及其占该列的比例：“Free: Used 510 (34%), Idle 990 (66%)”。方向键在列之间移动，获得焦点的列会绘制轮廓。
+- 列本身的总计及其占整体的比例只出现在数值提示的标题中，不在列表里。如果对看不到列宽的读者来说各组规模很重要，请把它们写在图表周围的文字中，或放在[表格](/components/table)中。
+- 各组成部分由图例区分，图例为每种颜色标明名称。图例项可以隐藏某个组成部分，这时各列会按剩余部分重新分配宽度。
+
+[使用图表](/guide/charts#accessibility)介绍了所有图表形式共有的无障碍要点。
 
 ## 选项 \{#options\}
 
 | 选项 | 默认值 | |
 | --- | --- | --- |
 | `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
-| `labels` | `[]` | 沿刻度轴、环绕雷达图或位于热力图各列上方的标签 |
-| `series` | `[]` | 每个系列包含 `name` 和对应图表类型所需的数据，即 `values`、`value`、`points`、`ranges` 或 `children`；还可指定 `category`、`type`、`low` 和 `high`，以及圆环的 `max` |
+| `labels` | `[]` | 沿坐标轴、环绕雷达图或位于热力图各列上方的名称 |
+| `series` | `[]` | 每个数据系列包含 `name` 和对应图表类型所需的数据：`values`、`value`、`points`、`ranges` 或 `children`；还可指定 `category`、`type`、`low` 和 `high`，以及圆环的 `max` |
 | `format`, `tickFormat` | 由区域设置决定 | 数值和刻度的显示格式；散点图的横轴使用 `xFormat` |
-| `current` | 无 | 标有 `aria-current` 的数据点索引 |
-| `legend`, `toggle` | 有两个数据系列时显示, `true` | 分别控制是否显示图例，以及图例项是否以复选框呈现 |
+| `current` | 无 | 标记了 `aria-current` 的数据点索引 |
+| `legend`, `toggle` | 至少有两个数据系列时显示，`true` | 是否显示图例，以及图例项是否为复选框 |
 
-所有图表类型共用相同的读数提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart) 组件文档列出了全部选项、CSS 类和自定义属性。
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
 
 ## 相关内容 \{#related\}
 
 <ComponentLinks kind="charts" slugs={['bar', 'treemap', 'waffle']} />
 
-<ComponentLinks slugs={['breakdown']} />
+<ComponentLinks slugs={['breakdown', 'table']} />

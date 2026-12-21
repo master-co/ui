@@ -5,6 +5,7 @@ description: "페이지 안의 각 제목을 링크로 나열하고 화면에 �
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 목차는 페이지 안의 각 제목을 링크로 만들어 가느다란 세로선 옆에 한 줄씩 나열합니다. 화면에 보이는 섹션의 링크는 잉크색으로 표시되며, 세로선 위의 표시가 링크 사이를 부드럽게 이동합니다. 브라우저가 `scroll-target-group`을 지원하면 페이지가 현재 섹션을 자동으로 표시합니다. 목록이 스크롤 위치를 추적하고, 대상 섹션이 화면에 보이는 링크가 `:target-current` 선택자와 일치합니다. 옵저버나 스크립트가 필요 없습니다.
@@ -56,13 +57,47 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ## 현재 섹션 직접 표시 \{#marking\}
 
-링크에 `aria-current="true"`를 지정하면 `:target-current` 선택자와 일치할 때와 같은 상태로 표시됩니다. 정적 목록에서는 서버에서 설정하고, scroll-target-group을 지원하지 않는 환경에서는 `IntersectionObserver`로 설정하세요. 둘 다 적용하면 화면에 보이는 같은 섹션을 기준으로 하므로 표시가 일치합니다.
+링크에 `aria-current="true"`를 지정하면 `:target-current` 선택자와 일치할 때와 같은 상태로 표시됩니다. 정적 목록에서는 서버에서 설정하고, scroll-target-group을 지원하지 않는 환경에서는 스크립트로 설정하세요. 둘 다 적용하면 화면에 보이는 같은 섹션을 기준으로 하므로 표시가 일치합니다.
+
+| 브라우저 | 목록의 동작 |
+| --- | --- |
+| Chrome 및 Edge 140 이상 | 페이지를 스크롤하면 스크립트 없이도 화면에 보이는 섹션의 링크가 표시됩니다. |
+| Firefox 및 Safari | 표시된 링크가 없는 링크 목록입니다. 링크를 따라가면 해당 제목으로 이동하며, [플래시](/components/flash)가 그 제목에 잠시 윤곽선을 표시합니다. |
+
+두 번째 행도 완전한 목차이며, 그런 브라우저에서 CSS만으로 더 할 수 있는 일은 없습니다. `:target`은 링크가 아니라 링크로 이동한 제목을 표시하고, 스크롤 타임라인을 쓰려면 섹션마다 이름을 페이지에 적어 넣어야 합니다. 모든 브라우저에서 표시가 필요하다면, scroll-target-group이 없을 때만 실행되는 몇 줄의 코드가 폴백의 전부입니다. 이 코드는 제목이 창의 위쪽 3분의 1 지점을 지나는지 지켜보다가, 마지막으로 지나간 제목의 링크로 `aria-current`를 옮깁니다. 마지막 몇 개의 제목이 그 선에 닿기 전에 페이지가 끝날 수도 있으므로, 끝까지 스크롤하면 창에 보이는 마지막 제목을 현재 제목으로 삼습니다.
+
+```js name=toc.js
+// Only where the browser does not mark the section in view by itself.
+if (!CSS.supports('scroll-target-group', 'auto')) {
+  for (const toc of document.querySelectorAll('.toc')) {
+    const links = [...toc.querySelectorAll('.toc-link')]
+    const headings = links.map(link => document.getElementById(decodeURIComponent(link.hash.slice(1))))
+    // The section in view is the last one whose heading has passed the top third of the window; at the end of
+    // the page, which the last headings may never reach, the last one in the window.
+    const mark = () => {
+      const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 1
+      const line = end ? innerHeight : innerHeight / 3
+      const current = headings.findLast(heading => heading?.getBoundingClientRect().top <= line) ?? headings[0]
+      links.forEach((link, index) => link.setAttribute('aria-current', headings[index] === current ? 'true' : 'false'))
+    }
+    const observer = new IntersectionObserver(mark, { rootMargin: '0px 0px -67% 0px' })
+    for (const heading of headings) if (heading) observer.observe(heading)
+    // Reaching the end moves no heading across the line, so the end of a scroll asks again.
+    addEventListener('scrollend', mark)
+    mark()
+  }
+}
+```
+
+이 코드는 창이 스크롤하는 페이지용입니다. 자체 스크롤 영역 옆에 있는 목록이라면 그 요소를 옵저버의 `root`로 지정하고, 제목의 위치를 그 요소의 위쪽 끝에서부터 측정하세요.
 
 ## 접근성 \{#accessibility\}
 
 - 목록은 `<nav>`이며, ‘이 페이지의 목차’와 같은 레이블을 붙입니다. 이렇게 하면 페이지의 랜드마크에서 목차를 찾고 주 탐색 영역과 구별할 수 있습니다.
 - 링크는 `id`를 통해 해당 제목으로 이동합니다. 스크롤 영역 상단에 [내비게이션 바](/components/navbar)가 고정되어 있다면, 이동한 제목이 내비게이션 바에 가리지 않도록 스크롤 영역에 `scroll-padding-top`을 지정하세요.
 - 현재 링크의 잉크색이 바뀌고, 그 옆에 1.5px 두께의 잉크색 표시가 나타납니다. 두 변화 모두 색상 계열의 차이에 의존하지 않습니다. 동작 줄이기가 설정되어 있으면 표시가 애니메이션 없이 이동합니다.
+- `:target-current`는 시각적으로만 표시되고 스크린 리더가 읽지 않습니다. 스크린 리더는 서버나 스크립트가 설정한 `aria-current`로만 현재 링크를 알 수 있습니다.
+- 터치 화면에서는 각 링크가 높이 44px의 행이 됩니다. 강제 색상 모드에서는 현재 링크와 그 표시를 `Highlight`로 그리고, 세로선은 시스템 텍스트 색상의 선으로 그립니다.
 
 ## 클래스 \{#classes\}
 
@@ -72,6 +107,12 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 <ContractTable name="toc" show="properties" />
 
-## 소스 코드 \{#source\}
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['nav', 'flash', 'back-to-top']} />
+
+<ComponentLinks kind="pages" slugs={['docs', 'article']} />
+
+## 소스 \{#source\}
 
 <ComponentSource name="toc" />

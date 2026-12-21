@@ -1,0 +1,384 @@
+/*
+ * Cascader: one field for a choice made through levels, a continent, then a country, then a city.
+ * The field is a button that shows the whole path and opens a panel. In the panel each level is a column, a
+ * listbox of its own, and choosing an option with children opens their column beside it. The columns are
+ * listboxes as the library draws them; what the cascader adds is the geometry they share: one width and one
+ * height each, a hairline between two of them, and a panel in the floating material around them all, which
+ * scrolls sideways once the levels are wider than the viewport.
+ * Under 36rem of viewport the panel shows one level at a time: only the deepest open column is drawn, under a
+ * row that names the level it belongs to and goes back to the one before, and the panel is as wide as its
+ * field, edge to edge. The threshold is the viewport's because the panel is in the top layer, where no
+ * container of the page reaches it.
+ * The panel stands under its field and flips over it at the foot of the viewport. With too little room on
+ * either side it takes the room there is, and its columns scroll inside it.
+ * The path in the field stays on one line. When it is too long the levels before the last give way first, with
+ * an ellipsis where they are cut, so the choice itself, the last level, stays whole for as long as it fits.
+ */
+/*
+ * Where several columns are wider than the room at either edge of the field, the panel stands under the field
+ * or over it, on its middle, half a rem clear of the viewport's sides; and there, too, it takes the room there
+ * is when it is taller than that side. One rule for both, since a browser tries five fallbacks at most.
+ */
+@position-try --cascader-under {
+  min-block-size: 10rem;
+  max-block-size: -webkit-fill-available;
+  max-block-size: stretch;
+  margin: var(--anchored-gap, 6px) .5rem;
+  position-area: block-end span-all;
+}
+
+@position-try --cascader-over {
+  min-block-size: 10rem;
+  max-block-size: -webkit-fill-available;
+  max-block-size: stretch;
+  margin: var(--anchored-gap, 6px) .5rem;
+  position-area: block-start span-all;
+}
+
+@layer components.ui {
+  .cascader {
+    position: relative;
+    display: flex;
+    min-width: 0;
+  }
+
+  /*
+   * The field, beside btn: the value starts at the start and the chevron stands at the end, as a select's does.
+   * Its invalid state is a button's raised face with the contour in the danger tone.
+   */
+  .cascader-field {
+    --icon-color: var(--color-text-muted);
+    flex: 1 1 auto;
+    justify-content: space-between;
+    min-width: 0;
+    text-align: start;
+    white-space: nowrap;
+
+    &[aria-invalid="true"] {
+      box-shadow: var(--shadow-raised), inset 0 0 0 var(--contour-width) var(--color-danger), 0 0 0 var(--contour-width) color-mix(in oklab, var(--color-danger) 45%, transparent);
+    }
+
+    /*
+     * The danger edge is a shadow, which forced colors drop: a dashed outline says it instead, as a field's
+     * does. It steps aside for the ring while the field holds the keys.
+     */
+    @media (forced-colors: active) {
+      &[aria-invalid="true"]:not(:focus-visible) {
+        outline-style: dashed;
+        outline-width: 2px;
+        outline-offset: -2px;
+      }
+    }
+  }
+
+  /*
+   * The path: one line of two parts, the levels before the last and the last one. They shrink in tiers: the
+   * first part gives way down to an ellipsis and a letter before the last one loses anything.
+   */
+  .cascader-value {
+    display: flex;
+    flex: 1 1 auto;
+    gap: .25em;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .cascader-lead {
+    flex: 0 1000000 auto;
+    min-width: 1.5em;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cascader-leaf {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* What the field says while nothing is chosen. A path takes its place. */
+  .cascader-placeholder {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cascader-value:has(.cascader-leaf) .cascader-placeholder {
+    display: none;
+  }
+
+  /*
+   * Clear, beside btn: a small button over the field's end, before the chevron. It is a sibling of the field, not
+   * inside it, since a button holds no button. It shows only while the field holds a path, and the path then ends
+   * before it.
+   */
+  .cascader-clear {
+    position: absolute;
+    inset-block-start: calc(50% - var(--btn-height) / 2);
+    inset-inline-end: 2.125rem;
+    display: none;
+  }
+
+  .cascader:has(.cascader-leaf):not(:has(.cascader-field:disabled)) {
+    .cascader-clear {
+      display: inline-flex;
+    }
+
+    .cascader-value {
+      margin-inline-end: 1.75rem;
+    }
+  }
+
+  @media (forced-colors: active) {
+    :is(.cascader-lead, .cascader-placeholder) {
+      color: inherit;
+    }
+  }
+
+  /*
+   * The panel: a popover in the floating material, placed against the field. Its corner is a row's corner plus
+   * the columns' 4px inset. The columns stand in a row; with more levels than the viewport is wide, it scrolls.
+   */
+  .cascader-panel {
+    --cascader-column-width: 11rem;
+    --cascader-height: 15rem;
+    --surface-color: var(--color-surface-floating);
+    block-size: min(var(--cascader-height), 60dvh);
+    max-width: calc(100vw - 1rem);
+    padding: 0;
+    overflow: auto hidden;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: calc(var(--radius-control-sm) * var(--corner-scale) + 4px);
+    corner-shape: var(--corner-shape);
+    background: var(--color-surface-floating);
+    color: var(--color-text-strong);
+    box-shadow: var(--shadow-floating);
+    transform-origin: top;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+    @apply --anchored;
+    @apply --pop;
+
+    /*
+     * Side by side, the columns are often wider than the room at either edge of the field: after the flips,
+     * the panel stands on the field's middle and takes the room there is. One level at a time, the panel is its
+     * field's width and --anchored's own fallbacks hold, the ones that take the room among them.
+     */
+    @media (width >= 36rem) {
+      @supports (position-area: block-end) {
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline, --cascader-under, --cascader-over;
+      }
+    }
+
+    /*
+     * One level at a time: the panel is as wide as its field and no narrower than a column can be read, and as
+     * tall as its back row and its column. Without anchor positioning it is a column's own width.
+     */
+    @media (width < 36rem) {
+      block-size: auto;
+      inline-size: min(18rem, calc(100vw - 1rem));
+
+      @supports (position-area: block-end) {
+        inline-size: anchor-size(inline);
+        min-inline-size: min(var(--cascader-column-width), calc(100vw - 1rem));
+      }
+    }
+
+    &:popover-open {
+      display: flex;
+
+      @media (width < 36rem) {
+        flex-direction: column;
+      }
+    }
+
+    @media (forced-colors: active) {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+  }
+
+  /*
+   * A column, beside listbox: one level. Every column is as wide as the others and as tall as the panel,
+   * whatever it holds, so the panel grows by whole columns and a short level leaves its room empty instead of
+   * moving the seam.
+   */
+  .cascader-column {
+    flex: none;
+    inline-size: var(--cascader-column-width);
+
+    /* The panel's width, and its own height for as long as the panel has it: it gives way when the panel is cut. */
+    @media (width < 36rem) {
+      flex: 0 1 auto;
+      inline-size: auto;
+      block-size: min(var(--cascader-height), 60dvh);
+      min-block-size: 0;
+    }
+
+    /*
+     * A column that holds the keys with no option to show them on, an empty one or one that waits, wears the
+     * ring inside its edge: outside, the panel would cut it. As heavy as the listbox's rule that draws the ring.
+     */
+    &:focus-visible:not(:has(.listbox-option[aria-selected="true"]:not([hidden]))) {
+      outline-offset: -2px;
+    }
+  }
+
+  /* The seam: a hairline at the start of every column after the first. */
+  .cascader-column ~ .cascader-column {
+    border-inline-start: 1px solid var(--color-line-hair);
+
+    @media (width < 36rem) {
+      border-inline-start: 0;
+    }
+  }
+
+  /* One level at a time: a column with an open one after it steps aside. */
+  @media (width < 36rem) {
+    .cascader-column:has(~ .cascader-column:not([hidden])) {
+      display: none;
+    }
+  }
+
+  .cascader-column[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+
+  /*
+   * An option with children carries a chevron at its end where a choice carries a check, and stays lit while its
+   * column is open: the lit rows, read across the columns, are the path.
+   */
+  .cascader-column .listbox-option[aria-controls] {
+    &::after {
+      content: none;
+    }
+
+    &[aria-checked="true"] {
+      --icon-color: currentColor;
+      background: var(--color-surface-chip);
+    }
+
+    /* In forced colors the lit rows of the path take the system highlight, as the active row of a list does. */
+    @media (forced-colors: active) {
+      &[aria-checked="true"] {
+        background: Highlight;
+        color: HighlightText;
+        forced-color-adjust: none;
+      }
+    }
+  }
+
+  .cascader-chevron {
+    --icon-size: .875rem;
+    flex: none;
+    margin-inline-start: auto;
+
+    &:dir(rtl) {
+      scale: -1 1;
+    }
+  }
+
+  /*
+   * Busy: while a column waits for its options, aria-busy="true", it shows this line, a spinner and a few
+   * words, in place of its empty state.
+   */
+  .cascader-busy {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    padding: 1.5rem .75rem;
+    color: var(--color-text-muted);
+  }
+
+  .cascader-column[aria-busy="true"] {
+    .cascader-busy {
+      display: flex;
+    }
+
+    .listbox-empty {
+      display: none;
+    }
+  }
+
+  /*
+   * Back: the row over a level shown by itself. It names the option the level belongs to and returns to the
+   * level before. It is drawn only under the threshold, and only while a level deeper than the first is open.
+   */
+  .cascader-back {
+    --icon-size: 1rem;
+    --icon-offset: -.125rem;
+    display: none;
+    flex: none;
+    align-items: center;
+    gap: .5rem;
+    min-height: 2.5rem;
+    margin: 0;
+    padding: .25rem .75rem;
+    border: 0;
+    border-block-end: 1px solid var(--color-line-hair);
+    background: transparent;
+    color: var(--color-text-strong);
+    font: var(--font-weight-control) var(--font-size-control)/1.2 var(--font-family-sans);
+    font-feature-settings: inherit;
+    text-align: start;
+    appearance: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-surface-chip);
+      }
+    }
+
+    &:active {
+      background: var(--color-surface-inset-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: -2px;
+    }
+
+    @media (pointer: coarse) {
+      min-height: 2.75rem;
+    }
+
+    @media (forced-colors: active) {
+      border-block-end-color: CanvasText;
+    }
+  }
+
+  .cascader-back .icon:dir(rtl) {
+    scale: -1 1;
+  }
+
+  @media (width < 36rem) {
+    .cascader-panel:has(.cascader-column:not([hidden]) ~ .cascader-column:not([hidden])) .cascader-back {
+      display: flex;
+    }
+  }
+
+  /* The name of the level a lone column belongs to: the behavior writes it. */
+  .cascader-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :is(.cascader, .cascader-value, .cascader-clear, .cascader-back, .cascader-busy)[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+}

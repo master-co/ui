@@ -1,0 +1,1388 @@
+---
+title: "文件管理器"
+description: "一屏之内的云盘：树形排列的文件夹、可多选的列表或网格、旁边的详情，以及上传、移动和可以恢复文件的回收站。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+文件管理器是一屏之内的云盘：文件夹排成[树形视图](/components/tree)，打开的文件夹以列表或网格显示，旁边是某个文件的详情。它使用[应用框架](/pages/app-shell)的 `shell shell-fixed` 框架，因此每个区域各自滚动，页面本身从不移动。列表既是页面的主区域，也是它的[文件拖放区](/components/dropzone)：拖放到列表任意位置的文件，都会上传到当前打开的文件夹。
+
+<PagePreview name="default" title="文件管理器" example="files" caption="打开 Brand，再打开 Photography，然后按下一张图片。按住 Shift 点击两个复选框。右键点击一行，或按下它的菜单按钮。把一行拖到侧边栏中的某个文件夹上。选择 New，再选择 Upload files，然后挑选两三个文件。删除一个文件后按 Undo。打开 Partner handoff，它会失败一次。再分别选择“平板”和“手机”。" />
+
+示例预置了一个小团队的云盘，并把它保存在页面中：上传用计时器模拟，Download 和 Share 最后只会弹出一条[轻提示](/components/toast)，说明应用此时会开始做什么。其余功能都会按标签所写的那样运作。[哪些操作需要脚本](#script)说明了哪些部分由模块负责，哪些由组件自行完成。
+
+## 实现方式 \{#how-it-is-built\}
+
+- **托盘上的 `shell shell-fixed`。** 框架是 `bg-surface-tray`；主区域和详情是以 `p(8)` 立在其中的[凸起面板](/components/surface#sheet)。侧边栏以[纵向导航](/components/nav)列出各个位置，以树形视图列出各个文件夹，并用 `mt-auto` 把存储空间推到底部。
+- **存储空间是一个带文字的数值。** 一个[计量条](/components/meter)位于标签“6.2 GB of 15 GB used”下方，同样的文字也是计量条自身的文本。用量达到九成时，旁边会出现一条[行内提示](/components/alert)，说明剩余空间，并提供一个通往回收站的链接，在那里可以腾出空间。
+- **路径是[面包屑导航](/components/breadcrumb)，文件夹名称是 `<h1>`。** 面包屑导航的最后一级带有 `aria-current="page"`。在窄于 48rem 的窗格中，包含四个或更多文件夹的路径会把中间几级收进一个[菜单](/components/menu)，与缩短[长路径](/components/breadcrumb#long-paths)的方式相同。每一级都是一个链接，其 `href` 中是该文件夹的地址，按住修饰键的点击交给浏览器处理。
+- **一行控件。** 视图切换是由 List 和 Grid 两个单选按钮组成的[分段控件](/components/segmented)，以图标旁的 `sr-only` 文字命名。排序是原生的[下拉选择框](/components/select)。搜索是包裹着[输入框组](/components/input#input-group)的 `<search>`。New 是一个带菜单的按钮：Folder、Upload files、Upload folder。
+- **列表是带有 `table-compact table-interactive table-sticky` 的 [`table-grid`](/components/table#grid)。** 它的轨道是 `auto minmax(0, 1fr) auto auto auto auto`：复选框、名称、Modified、Size、Shared with 和该行的菜单。名称是行标题，即带有 `table-primary` 的 `<th>`，其中包含唯一用来打开该项的控件：文件夹是链接，文件是按钮。
+- **缩略图是一个[图标框](/components/icon-frame)。** `icon-frame-xs` 中是文件类型的图标；文件是图片时，则是带有 `object-cover` 的图片本身。
+- **时间和大小由浏览器格式化。** Modified 是一个 `<time>`，`datetime` 中是确切时刻；两周以内用 `Intl.RelativeTimeFormat` 生成的文字表示，超过两周则显示日期；完整的日期和时间放在 `title` 中。大小使用带 `style: 'unit'` 的 `Intl.NumberFormat`，放在带有 `table-numeric` 的单元格中，因此数字以等宽数字对齐。文件夹则说明其中有多少项。
+- **Shared with 是一组[头像](/components/avatar)。** 最多显示三张头像，或者两张头像加上其余人数的计数，整组只命名一次；没有共享给其他人的文件用文字显示“Only you”。
+- **详情是框架的补充区域。** 设有 `--shell-aside: 20rem` 的 `shell-aside` 中是一块凸起面板：预览、以[行内编辑](/components/editable)呈现的名称、以[数据列表](/components/data-list)呈现的各项信息（其中 Location 是一个面包屑导航）、以[列表](/components/list)呈现的有权访问的人，以及以[时间线](/components/timeline)呈现的最近几次活动。其余内容滚动时，标题保持不动。
+- **每个对话框都是原生的 `<dialog>`。** Move to、New folder 和 Share 是[对话框](/components/dialog)；名称已被占用和 Delete forever 是[警告对话框](/components/dialog#alert-dialog)，焦点从不会造成任何损失的那个选项开始。图片在包含[一组图片](/components/lightbox#set)的[灯箱](/components/lightbox)中打开：即该文件夹中的图片，按列表的顺序排列。
+
+| 区域 | 元素 | 内容 |
+| --- | --- | --- |
+| 侧边栏 | `<aside class="shell-sidebar">` | 产品名称、各个位置、各个文件夹、存储空间 |
+| 主区域 | `shell-main` 中的 `<main class="sheet container-inline">` | 路径、New、标题及其计数、视图、排序、搜索、列表、选择操作栏 |
+| 详情 | `<aside class="shell-aside">`，在打开某一项期间存在 | 预览、名称、各项信息、有权访问的人、活动 |
+
+## 任何宽度下都是同一个表格 \{#list\}
+
+从 1280px 到手机，列表始终是一个表格。各列本身就构成表格：读者沿着列比较日期和大小，并按列排序；如果为窄屏另写一套标记，就必须让选择、菜单和焦点与第一套保持同步。因此，让列退让，而行保持原位。
+
+- **主区域是一个尺寸容器，列表根据它作出调整。** `<main>` 上设有 `container-inline`，因此同一套标记在 390px 宽度下和被侧边栏与详情挤窄的窗格中都合适。Shared with 设有 `hidden@container(--max-3xl)`；Modified 和 Size 设有 `hidden@container(--max-xl)`。
+- **窄行失去的内容会写在名称下方。** 第二行设有 `hidden block@container(--max-xl)`，以弱化的墨色显示大小和日期：“2.4 MB · 2 hours ago”。读者需要的任何内容，都不会只出现在已经隐去的列中。
+- **最后一个单元格固定在最后一条网格线上。** 网格不会合并隐藏列的轨道。这里每条可选轨道都是 `auto`，其中没有单元格时宽度为零；放着该行菜单的单元格设有 `(grid-column-end:-1)`，因此始终位于末尾。
+- **排序由表头和下拉选择框负责。** 每个可排序的表头都是 `table-heading-sortable` 中的一个按钮；`aria-sort` 位于当前排序的表头上，视图旁的下拉选择框用文字说明同样的排序方式。在网格中，以及在两个表头隐去的手机上，用下拉选择框排序。无论按哪种方式排序，文件夹都排在最前面。
+- **打开的那一行就是当前行。** 它的名称带有 `aria-current="true"`，这是表格为旁边所显示的记录提供的[标记](/components/table#current)。
+
+## 网格 \{#grid\}
+
+同样的项目以图块的形式排在[自动网格](/components/auto-grid)中，适合以浏览为主、而不是以阅读为主的文件夹。下面的每个预览都只有主区域，即模块在该状态下留下的样子。它们只是标记；能实际操作的是上面的示例。
+
+<PagePreview name="grid" title="网格" height={600} caption="选择“手机”：图块每行排两个。" html={`<div class="shell shell-fixed bg-surface-tray fg-text-body text-sm">
+  <div class="shell-main flex flex-col p(8)">
+    <main class="sheet container-inline relative flex flex-col grow(1) min-h(0) overflow-hidden" id="grid-main" tabindex="-1" aria-labelledby="grid-title">
+      <header class="flex items-center gap-xs shrink(0) h(56) px(16)">
+        <nav class="min-w(0) hidden@container(--max-xl)" aria-label="Path">
+          <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a class="breadcrumb-link" href="#">Atlas Drive</a></li>
+            <li class="breadcrumb-item"><a class="breadcrumb-link" href="#" aria-current="page">Launch 2.0</a></li>
+          </ol>
+        </nav>
+        <div class="hidden flex@container(--max-xl) min-w(0)">
+          <a class="btn btn-quiet btn-sm btn-hang-start min-w(0)" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg><span class="truncate">Atlas Drive</span></a>
+        </div>
+        <div class="flex items-center gap-xs ml-auto">
+          <button type="button" class="btn btn-primary btn-sm" popovertarget="grid-new"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>New</button>
+          <div id="grid-new" popover class="menu menu-end">
+            <button type="button" class="menu-item" popovertarget="grid-new" popovertargetaction="hide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/><path d="M6.5 9L9.5 9"/><path d="M8 7.5L8 10.5"/></svg>Folder</button>
+            <button type="button" class="menu-item" popovertarget="grid-new" popovertargetaction="hide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5892 2.215A0.4996 0.4996 0 0 0 7.5 2.5L7.5006 10.0245A0.5 0.5 0 0 0 8.4946 10.0734L8.5 10L8.4986 2.4621A0.5007 0.5007 0 0 0 8.4108 2.215A0.7044 0.7044 0 0 0 7.5892 2.215Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 5.5L7.8586 2.6414A0.2 0.2 0 0 1 8.1414 2.6414L11 5.5"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg>Upload files</button>
+            <button type="button" class="menu-item" popovertarget="grid-new" popovertargetaction="hide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/><path d="M7.5892 6.715A0.4996 0.4996 0 0 0 7.5 7L7.5006 10.5245A0.5 0.5 0 0 0 8.4946 10.5734L8.5 10.5L8.4986 6.9621A0.5007 0.5007 0 0 0 8.4108 6.715A0.7044 0.7044 0 0 0 7.5892 6.715Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 9L7.8586 7.1414A0.2 0.2 0 0 1 8.1414 7.1414L10 9"/></svg>Upload folder</button>
+          </div>
+        </div>
+      </header>
+      <div class="flex flex-wrap items-center gap-xs shrink(0) px(16) pb-sm">
+        <div class="flex items-baseline gap-xs min-w(0) mr-auto">
+          <h1 class="heading heading-sm truncate" id="grid-title" tabindex="-1">Launch 2.0</h1>
+          <span class="fg-text-muted whitespace-nowrap">11 items</span>
+        </div>
+        <div class="segmented segmented-sm" role="radiogroup" aria-label="View">
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="grid-view" value="list"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3" cy="4" r="0.5" fill="currentColor" stroke="none"/><path d="M6 4L13.5 4"/><circle cx="3" cy="8" r="0.5" fill="currentColor" stroke="none"/><path d="M6 8L13.5 8"/><circle cx="3" cy="12" r="0.5" fill="currentColor" stroke="none"/><path d="M6 12L13.5 12"/></svg><span class="sr-only">List</span></label>
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="grid-view" value="grid" checked><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4" rx="1"/><rect x="9.5" y="2.5" width="4" height="4" rx="1"/><rect x="2.5" y="9.5" width="4" height="4" rx="1"/><rect x="9.5" y="9.5" width="4" height="4" rx="1"/></svg><span class="sr-only">Grid</span></label>
+        </div>
+        <div class="flex items-center gap-xs basis-full@container(--max-xl)">
+          <select class="select select-sm select-raised w-auto shrink(0)" aria-label="Sort by">
+            <option class="select-option" value="name" selected>Name, A to Z</option>
+            <option class="select-option" value="name-desc">Name, Z to A</option>
+            <option class="select-option" value="modified-desc">Newest first</option>
+            <option class="select-option" value="modified">Oldest first</option>
+            <option class="select-option" value="size-desc">Largest first</option>
+            <option class="select-option" value="size">Smallest first</option>
+          </select>
+          <search class="w(240) min-w(0) grow(1)@container(--max-xl)">
+            <div class="input-group input-group-sm">
+              <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.182 10.182L14 14"/></svg>
+              <input type="search" class="input-group-field" placeholder="Search the drive" aria-label="Search the drive" autocomplete="off">
+            </div>
+          </search>
+        </div>
+      </div>
+      <div class="flex flex-col grow(1) min-h(0) overflow-y-auto">
+        <ul class="auto-grid p(16) pt(4)" style="--auto-grid-min: 9.5rem" aria-labelledby="grid-title">
+          <li class="flex">
+            <article class="card card-flat grow(1) min-w(0)" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+              <div class="card-media">
+                <div class="grid (grid-area:1/1) (place-items:center) (border-radius:inherit) (corner-shape:inherit) bg-surface-inset fg-text-muted" style="--icon-size: 2rem" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18.5L3 6A1.5 1.5 0 0 1 4.5 4.5L9.3787 4.5A1.5 1.5 0 0 1 10.4393 4.9393L12.0607 6.5607A1.5 1.5 0 0 0 13.1213 7L19.5 7A1.5 1.5 0 0 1 21 8.5L21 18.5A1.5 1.5 0 0 1 19.5 20L4.5 20A1.5 1.5 0 0 1 3 18.5Z"/></svg></div>
+                <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select Press kit">
+                <div class="card-overlay card-overlay-end"><button type="button" class="btn btn-sm btn-square" aria-label="Actions for Press kit"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></div>
+              </div>
+              <header class="card-header">
+                <h2 class="card-title flex min-w(0) text-sm">
+            <a class="card-link flex min-w(0)" href="#" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">Press kit</span><span class="shrink(0) whitespace-pre"></span></a>
+            
+            
+          </h2>
+                <div class="card-description flex flex-col min-w(0)">
+            
+            <span class="truncate">3 items · yesterday</span>
+          </div>
+              </header>
+            </article>
+          </li>
+          <li class="flex">
+            <article class="card card-flat grow(1) min-w(0)" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+              <div class="card-media">
+                <div class="grid (grid-area:1/1) (place-items:center) (border-radius:inherit) (corner-shape:inherit) bg-surface-inset fg-text-muted" style="--icon-size: 2rem" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18.5L3 6A1.5 1.5 0 0 1 4.5 4.5L9.3787 4.5A1.5 1.5 0 0 1 10.4393 4.9393L12.0607 6.5607A1.5 1.5 0 0 0 13.1213 7L19.5 7A1.5 1.5 0 0 1 21 8.5L21 18.5A1.5 1.5 0 0 1 19.5 20L4.5 20A1.5 1.5 0 0 1 3 18.5Z"/></svg></div>
+                <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select Recordings">
+                <div class="card-overlay card-overlay-end"><button type="button" class="btn btn-sm btn-square" aria-label="Actions for Recordings"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></div>
+              </div>
+              <header class="card-header">
+                <h2 class="card-title flex min-w(0) text-sm">
+            <a class="card-link flex min-w(0)" href="#" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">Recordings</span><span class="shrink(0) whitespace-pre"></span></a>
+            
+            
+          </h2>
+                <div class="card-description flex flex-col min-w(0)">
+            
+            <span class="truncate">2 items · 6 days ago</span>
+          </div>
+              </header>
+            </article>
+          </li>
+          <li class="flex">
+            <article class="card card-flat grow(1) min-w(0)" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+              <div class="card-media">
+                <div class="grid (grid-area:1/1) (place-items:center) (border-radius:inherit) (corner-shape:inherit) bg-surface-inset fg-text-muted" style="--icon-size: 2rem" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L13.3787 3A1.5 1.5 0 0 1 14.4393 3.4393L18.0607 7.0607A1.5 1.5 0 0 1 18.5 8.1213L18.5 19.5A1.5 1.5 0 0 1 17 21L7 21A1.5 1.5 0 0 1 5.5 19.5L5.5 4.5A1.5 1.5 0 0 1 7 3Z"/><path d="M14.75 3.75V6.75H17.75L18.1114 7.114A1.4997 1.4997 0 0 1 18.5 8.1213V8.25H14.6A1.35 1.35 0 0 1 13.25 6.9V3A1.9167 1.9167 0 0 1 13.5988 3.0162A1.501 1.501 0 0 1 14.4393 3.4393L14.75 3.75Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M9 12.5L15 12.5"/><path d="M9 17L15 17"/></svg></div>
+                <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select Atlas 2.0 launch announcement, final draft approved by legal and brand (v7).docx">
+                <div class="card-overlay card-overlay-end"><button type="button" class="btn btn-sm btn-square" aria-label="Actions for Atlas 2.0 launch announcement, final draft approved by legal and brand (v7).docx"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></div>
+              </div>
+              <header class="card-header">
+                <h2 class="card-title flex min-w(0) text-sm">
+            
+            <button type="button" class="card-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">Atlas 2.0 launch announcement, final draft approved by legal and brand </span><span class="shrink(0) whitespace-pre">(v7).docx</span></button>
+            
+          </h2>
+                <div class="card-description flex flex-col min-w(0)">
+            
+            <span class="truncate">184.3 kB · yesterday</span>
+          </div>
+              </header>
+            </article>
+          </li>
+          <li class="flex">
+            <article class="card card-flat grow(1) min-w(0)" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+              <div class="card-media">
+                <div class="grid (grid-area:1/1) (place-items:center) (border-radius:inherit) (corner-shape:inherit) bg-surface-inset fg-text-muted" style="--icon-size: 2rem" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L13.3787 3A1.5 1.5 0 0 1 14.4393 3.4393L18.0607 7.0607A1.5 1.5 0 0 1 18.5 8.1213L18.5 19.5A1.5 1.5 0 0 1 17 21L7 21A1.5 1.5 0 0 1 5.5 19.5L5.5 4.5A1.5 1.5 0 0 1 7 3Z"/><path d="M14.75 3.75V6.75H17.75L18.1114 7.114A1.4997 1.4997 0 0 1 18.5 8.1213V8.25H14.6A1.35 1.35 0 0 1 13.25 6.9V3A1.9167 1.9167 0 0 1 13.5988 3.0162A1.501 1.501 0 0 1 14.4393 3.4393L14.75 3.75Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M9.8008 11.1755L15.2038 14.3272A0.2 0.2 0 0 1 15.2038 14.6728L9.8008 17.8245A0.2 0.2 0 0 1 9.5 17.6518L9.5 11.3482A0.2 0.2 0 0 1 9.8008 11.1755Z"/></svg></div>
+                <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select atlas-2.0-walkthrough.mp4">
+                <div class="card-overlay card-overlay-end"><button type="button" class="btn btn-sm btn-square" aria-label="Actions for atlas-2.0-walkthrough.mp4"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></div>
+              </div>
+              <header class="card-header">
+                <h2 class="card-title flex min-w(0) text-sm">
+            
+            <button type="button" class="card-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">atlas-2.0-walkthr</span><span class="shrink(0) whitespace-pre">ough.mp4</span></button>
+            
+          </h2>
+                <div class="card-description flex flex-col min-w(0)">
+            
+            <span class="truncate">148.6 MB · 6 days ago</span>
+          </div>
+              </header>
+            </article>
+          </li>
+          <li class="flex">
+            <article class="card card-flat grow(1) min-w(0)" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+              <div class="card-media">
+                <img class="card-image" alt="" loading="lazy" decoding="async" src="/demo/scenes/interior-desk-window-4x3.webp">
+                <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select hero-desk-by-the-window.webp">
+                <div class="card-overlay card-overlay-end"><button type="button" class="btn btn-sm btn-square" aria-label="Actions for hero-desk-by-the-window.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></div>
+              </div>
+              <header class="card-header">
+                <h2 class="card-title flex min-w(0) text-sm">
+            
+            <button type="button" class="card-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">hero-desk-by-the-wi</span><span class="shrink(0) whitespace-pre">ndow.webp</span></button>
+            
+          </h2>
+                <div class="card-description flex flex-col min-w(0)">
+            
+            <span class="truncate">1.3 MB · 7 days ago</span>
+          </div>
+              </header>
+            </article>
+          </li>
+          <li class="flex">
+            <article class="card card-flat grow(1) min-w(0)" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+              <div class="card-media">
+                <img class="card-image" alt="" loading="lazy" decoding="async" src="/demo/scenes/interior-linen-armchair-4x3.webp">
+                <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select hero-reading-chair.webp">
+                <div class="card-overlay card-overlay-end"><button type="button" class="btn btn-sm btn-square" aria-label="Actions for hero-reading-chair.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></div>
+              </div>
+              <header class="card-header">
+                <h2 class="card-title flex min-w(0) text-sm">
+            
+            <button type="button" class="card-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">hero-reading-c</span><span class="shrink(0) whitespace-pre">hair.webp</span></button>
+            
+          </h2>
+                <div class="card-description flex flex-col min-w(0)">
+            
+            <span class="truncate">1.6 MB · 7 days ago</span>
+          </div>
+              </header>
+            </article>
+          </li>
+          <li class="flex">
+            <article class="card card-flat grow(1) min-w(0)" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+              <div class="card-media">
+                <div class="grid (grid-area:1/1) (place-items:center) (border-radius:inherit) (corner-shape:inherit) bg-surface-inset fg-text-muted" style="--icon-size: 2rem" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L13.3787 3A1.5 1.5 0 0 1 14.4393 3.4393L18.0607 7.0607A1.5 1.5 0 0 1 18.5 8.1213L18.5 19.5A1.5 1.5 0 0 1 17 21L7 21A1.5 1.5 0 0 1 5.5 19.5L5.5 4.5A1.5 1.5 0 0 1 7 3Z"/><path d="M14.75 3.75V6.75H17.75L18.1114 7.114A1.4997 1.4997 0 0 1 18.5 8.1213V8.25H14.6A1.35 1.35 0 0 1 13.25 6.9V3A1.9167 1.9167 0 0 1 13.5988 3.0162A1.501 1.501 0 0 1 14.4393 3.4393L14.75 3.75Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M9 12.5L15 12.5"/><path d="M9 17L15 17"/></svg></div>
+                <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select keynote-talk-track.md">
+                <div class="card-overlay card-overlay-end"><button type="button" class="btn btn-sm btn-square" aria-label="Actions for keynote-talk-track.md"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></div>
+              </div>
+              <header class="card-header">
+                <h2 class="card-title flex min-w(0) text-sm">
+            
+            <button type="button" class="card-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">keynote-talk-t</span><span class="shrink(0) whitespace-pre">rack.md</span></button>
+            
+          </h2>
+                <div class="card-description flex flex-col min-w(0)">
+            
+            <span class="truncate">12.9 kB · 12 Oct 2026</span>
+          </div>
+              </header>
+            </article>
+          </li>
+          <li class="flex">
+            <article class="card card-flat grow(1) min-w(0)" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+              <div class="card-media">
+                <div class="grid (grid-area:1/1) (place-items:center) (border-radius:inherit) (corner-shape:inherit) bg-surface-inset fg-text-muted" style="--icon-size: 2rem" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L13.3787 3A1.5 1.5 0 0 1 14.4393 3.4393L18.0607 7.0607A1.5 1.5 0 0 1 18.5 8.1213L18.5 19.5A1.5 1.5 0 0 1 17 21L7 21A1.5 1.5 0 0 1 5.5 19.5L5.5 4.5A1.5 1.5 0 0 1 7 3Z"/><path d="M13.25 3A1.9167 1.9167 0 0 1 13.5988 3.0162A1.501 1.501 0 0 1 14.4393 3.4393L14.75 3.75V6.75H17.75L18.1114 7.114A1.4997 1.4997 0 0 1 18.5 8.1213V8.25H14.6A1.35 1.35 0 0 1 13.25 6.9V3ZM18.5 10.18H5.5V11.32H10.93V15.305H5.5V16.445H10.93V21H12.07V16.445H18.5V15.305H12.07V11.32H18.5V10.18Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg></div>
+                <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select launch-checklist.csv">
+                <div class="card-overlay card-overlay-end"><button type="button" class="btn btn-sm btn-square" aria-label="Actions for launch-checklist.csv"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></div>
+              </div>
+              <header class="card-header">
+                <h2 class="card-title flex min-w(0) text-sm">
+            
+            <button type="button" class="card-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">launch-check</span><span class="shrink(0) whitespace-pre">list.csv</span></button>
+            
+          </h2>
+                <div class="card-description flex flex-col min-w(0)">
+            
+            <span class="truncate">8.4 kB · 13 days ago</span>
+          </div>
+              </header>
+            </article>
+          </li>
+          <li class="flex">
+            <article class="card card-flat grow(1) min-w(0)" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+              <div class="card-media">
+                <div class="grid (grid-area:1/1) (place-items:center) (border-radius:inherit) (corner-shape:inherit) bg-surface-inset fg-text-muted" style="--icon-size: 2rem" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 11.6L5.5 4.5A1.5 1.5 0 0 1 7 3L13.3787 3A1.5 1.5 0 0 1 14.4393 3.4393L18.0607 7.0607A1.5 1.5 0 0 1 18.5 8.1213L18.5 11.6"/><path d="M14.75 3.75V6.75H17.75L18.1114 7.114A1.4997 1.4997 0 0 1 18.5 8.1213V8.25H14.6A1.35 1.35 0 0 1 13.25 6.9V3A1.9167 1.9167 0 0 1 13.5988 3.0162A1.501 1.501 0 0 1 14.4393 3.4393L14.75 3.75Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M4.25 21V15H6.15C9.2 15 9.2 18.5 6.15 18.5H4.25" stroke-width="1.32"/><path d="M10.55 15H11.7C15.4 15 15.4 21 11.7 21H10.55Z" stroke-width="1.32"/><path d="M20.2 15H16.9V21M16.9 18H19.6" stroke-width="1.32"/></svg></div>
+                <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select launch-plan-2.0.pdf">
+                <div class="card-overlay card-overlay-end"><button type="button" class="btn btn-sm btn-square" aria-label="Actions for launch-plan-2.0.pdf"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></div>
+              </div>
+              <header class="card-header">
+                <h2 class="card-title flex min-w(0) text-sm">
+            
+            <button type="button" class="card-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">launch-plan-</span><span class="shrink(0) whitespace-pre">2.0.pdf</span></button>
+            
+          </h2>
+                <div class="card-description flex flex-col min-w(0)">
+            
+            <span class="truncate">2.4 MB · 2 hours ago</span>
+          </div>
+              </header>
+            </article>
+          </li>
+          <li class="flex">
+            <article class="card card-flat grow(1) min-w(0)" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+              <div class="card-media">
+                <div class="grid (grid-area:1/1) (place-items:center) (border-radius:inherit) (corner-shape:inherit) bg-surface-inset fg-text-muted" style="--icon-size: 2rem" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L13.3787 3A1.5 1.5 0 0 1 14.4393 3.4393L18.0607 7.0607A1.5 1.5 0 0 1 18.5 8.1213L18.5 19.5A1.5 1.5 0 0 1 17 21L7 21A1.5 1.5 0 0 1 5.5 19.5L5.5 4.5A1.5 1.5 0 0 1 7 3Z"/><path d="M14.75 3.75V6.75H17.75L18.1114 7.114A1.4997 1.4997 0 0 1 18.5 8.1213V8.25H14.6A1.35 1.35 0 0 1 13.25 6.9V3A1.9167 1.9167 0 0 1 13.5988 3.0162A1.501 1.501 0 0 1 14.4393 3.4393L14.75 3.75Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M12 9L12 13" stroke-linecap="butt" stroke-dasharray="0.9 2.4"/><circle cx="12" cy="17" r="1.5"/></svg></div>
+                <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select press-kit-2026-11.zip">
+                <div class="card-overlay card-overlay-end"><button type="button" class="btn btn-sm btn-square" aria-label="Actions for press-kit-2026-11.zip"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></div>
+              </div>
+              <header class="card-header">
+                <h2 class="card-title flex min-w(0) text-sm">
+            
+            <button type="button" class="card-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">press-kit-202</span><span class="shrink(0) whitespace-pre">6-11.zip</span></button>
+            
+          </h2>
+                <div class="card-description flex flex-col min-w(0)">
+            
+            <span class="truncate">41.8 MB · 29 Oct 2026</span>
+          </div>
+              </header>
+            </article>
+          </li>
+          <li class="flex">
+            <article class="card card-flat grow(1) min-w(0)" style="--card-padding: .75rem; --card-media-ratio: 4 / 3">
+              <div class="card-media">
+                <div class="grid (grid-area:1/1) (place-items:center) (border-radius:inherit) (corner-shape:inherit) bg-surface-inset fg-text-muted" style="--icon-size: 2rem" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3L13.3787 3A1.5 1.5 0 0 1 14.4393 3.4393L18.0607 7.0607A1.5 1.5 0 0 1 18.5 8.1213L18.5 19.5A1.5 1.5 0 0 1 17 21L7 21A1.5 1.5 0 0 1 5.5 19.5L5.5 4.5A1.5 1.5 0 0 1 7 3Z"/><path d="M13.25 3A1.9167 1.9167 0 0 1 13.5988 3.0162A1.501 1.501 0 0 1 14.4393 3.4393L14.75 3.75V6.75H17.75L18.1114 7.114A1.4997 1.4997 0 0 1 18.5 8.1213V8.25H14.6A1.35 1.35 0 0 1 13.25 6.9V3ZM18.5 10.18H5.5V11.32H10.93V15.305H5.5V16.445H10.93V21H12.07V16.445H18.5V15.305H12.07V11.32H18.5V10.18Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg></div>
+                <input type="checkbox" class="checkbox card-select card-overlay" aria-label="Select pricing-model-q4.xlsx">
+                <div class="card-overlay card-overlay-end"><button type="button" class="btn btn-sm btn-square" aria-label="Actions for pricing-model-q4.xlsx"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></div>
+              </div>
+              <header class="card-header">
+                <h2 class="card-title flex min-w(0) text-sm">
+            
+            <button type="button" class="card-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">pricing-mode</span><span class="shrink(0) whitespace-pre">l-q4.xlsx</span></button>
+            
+          </h2>
+                <div class="card-description flex flex-col min-w(0)">
+            
+            <span class="truncate">96.2 kB · 3 days ago</span>
+          </div>
+              </header>
+            </article>
+          </li>
+        </ul>
+      </div>
+    </main>
+  </div>
+</div>`} />
+
+- **图块是带[主链接](/components/card#main-link)的[卡片](/components/card)。** `<article>` 上设有 `card card-flat`，标题中的名称设有 `card-link`。在图块的任意位置按下都会打开它，而复选框和菜单仍是各自独立的点击目标。
+- **图片就是它自己的缩略图。** `card-media` 是一个[画框](/components/card#over-the-picture)：图片是其中的 `card-image`，其他类型的文件则在同一位置显示一个低调的底面 `bg-surface-inset`，上面是 2rem 大小的类型图标。画框保持 `--card-media-ratio: 4 / 3`，因此一行图块高度一致。
+- **复选框和菜单叠放在媒体之上。** 两者都是画框中的 `card-overlay`，复选框在开头，菜单在末端（`card-overlay-end`），都位于链接延展出的点击目标之上。复选框是卡片的 [`card-select`](/components/card#selected)：勾选期间，图块带上已选卡片的标记，因此在整个网格中都能找到所选内容，复选框本身也表明了这一点。
+- **`--auto-grid-min: 9.5rem`。** 图块在空间允许的范围内尽量宽，在 390px 宽度下每行两个。
+- **选择、菜单和按键都与列表相同。** 两种视图共用同一个选择，切换视图时选择保持不变。
+
+### 从中间截断的名称 \{#middle\}
+
+文件名的末尾正是区分两个文件的部分：`.pdf` 或 `.docx`、`-v2`、`(2)`。末尾的省略号恰好会把这部分藏起来。CSS 没有用于行中间的省略号，因此名称写成弹性行中的两个 span：
+
+| 部分 | 类名 | 作用 |
+| --- | --- | --- |
+| 主干 | `overflow-hidden (text-overflow:ellipsis) whitespace-pre` | 让出空间，并以省略号结尾 |
+| 尾部 | `shrink(0) whitespace-pre` | 保持宽度：扩展名及其前面最多四个字符 |
+
+名称中没有任何内容被删去。两部分在源码中前后相连，因此名称会被完整地朗读、搜索和复制；`whitespace-pre` 保留截断处的空格。尾部是扩展名；主干超过十二个字符时，还包括扩展名前面的四个字符：“Atlas 2.0 launch ann… (v7).docx”。文件夹没有尾部，以普通的省略号结尾。链接设有 `dir="auto"`，因为名称是读者自己的文字：在从右到左的页面中，主干仍排在尾部之前。
+
+## 选择 \{#selection\}
+
+<PagePreview name="selection" title="正在进行的选择" height={640} caption="八项中选中了三项。表头中的复选框既不是勾选状态，也不是空的，操作栏位于列表底部。" html={`<div class="shell shell-fixed bg-surface-tray fg-text-body text-sm">
+  <div class="shell-main flex flex-col p(8)">
+    <main class="sheet container-inline relative flex flex-col grow(1) min-h(0) overflow-hidden" id="chosen-main" tabindex="-1" aria-labelledby="chosen-title">
+      <header class="flex items-center gap-xs shrink(0) h(56) px(16)">
+        <nav class="min-w(0) hidden@container(--max-xl)" aria-label="Path">
+          <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a class="breadcrumb-link" href="#">Atlas Drive</a></li>
+            <li class="breadcrumb-item"><a class="breadcrumb-link" href="#">Brand</a></li>
+            <li class="breadcrumb-item"><a class="breadcrumb-link" href="#" aria-current="page">Photography</a></li>
+          </ol>
+        </nav>
+        <div class="hidden flex@container(--max-xl) min-w(0)">
+          <a class="btn btn-quiet btn-sm btn-hang-start min-w(0)" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg><span class="truncate">Brand</span></a>
+        </div>
+        <div class="flex items-center gap-xs ml-auto">
+          <button type="button" class="btn btn-primary btn-sm" popovertarget="chosen-new"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>New</button>
+          <div id="chosen-new" popover class="menu menu-end">
+            <button type="button" class="menu-item" popovertarget="chosen-new" popovertargetaction="hide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/><path d="M6.5 9L9.5 9"/><path d="M8 7.5L8 10.5"/></svg>Folder</button>
+            <button type="button" class="menu-item" popovertarget="chosen-new" popovertargetaction="hide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5892 2.215A0.4996 0.4996 0 0 0 7.5 2.5L7.5006 10.0245A0.5 0.5 0 0 0 8.4946 10.0734L8.5 10L8.4986 2.4621A0.5007 0.5007 0 0 0 8.4108 2.215A0.7044 0.7044 0 0 0 7.5892 2.215Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 5.5L7.8586 2.6414A0.2 0.2 0 0 1 8.1414 2.6414L11 5.5"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg>Upload files</button>
+            <button type="button" class="menu-item" popovertarget="chosen-new" popovertargetaction="hide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/><path d="M7.5892 6.715A0.4996 0.4996 0 0 0 7.5 7L7.5006 10.5245A0.5 0.5 0 0 0 8.4946 10.5734L8.5 10.5L8.4986 6.9621A0.5007 0.5007 0 0 0 8.4108 6.715A0.7044 0.7044 0 0 0 7.5892 6.715Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 9L7.8586 7.1414A0.2 0.2 0 0 1 8.1414 7.1414L10 9"/></svg>Upload folder</button>
+          </div>
+        </div>
+      </header>
+      <div class="flex flex-wrap items-center gap-xs shrink(0) px(16) pb-sm">
+        <div class="flex items-baseline gap-xs min-w(0) mr-auto">
+          <h1 class="heading heading-sm truncate" id="chosen-title" tabindex="-1">Photography</h1>
+          <span class="fg-text-muted whitespace-nowrap">8 items</span>
+        </div>
+        <div class="segmented segmented-sm" role="radiogroup" aria-label="View">
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="chosen-view" value="list" checked><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3" cy="4" r="0.5" fill="currentColor" stroke="none"/><path d="M6 4L13.5 4"/><circle cx="3" cy="8" r="0.5" fill="currentColor" stroke="none"/><path d="M6 8L13.5 8"/><circle cx="3" cy="12" r="0.5" fill="currentColor" stroke="none"/><path d="M6 12L13.5 12"/></svg><span class="sr-only">List</span></label>
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="chosen-view" value="grid"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4" rx="1"/><rect x="9.5" y="2.5" width="4" height="4" rx="1"/><rect x="2.5" y="9.5" width="4" height="4" rx="1"/><rect x="9.5" y="9.5" width="4" height="4" rx="1"/></svg><span class="sr-only">Grid</span></label>
+        </div>
+        <div class="flex items-center gap-xs basis-full@container(--max-xl)">
+          <select class="select select-sm select-raised w-auto shrink(0)" aria-label="Sort by">
+            <option class="select-option" value="name" selected>Name, A to Z</option>
+            <option class="select-option" value="name-desc">Name, Z to A</option>
+            <option class="select-option" value="modified-desc">Newest first</option>
+            <option class="select-option" value="modified">Oldest first</option>
+            <option class="select-option" value="size-desc">Largest first</option>
+            <option class="select-option" value="size">Smallest first</option>
+          </select>
+          <search class="w(240) min-w(0) grow(1)@container(--max-xl)">
+            <div class="input-group input-group-sm">
+              <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.182 10.182L14 14"/></svg>
+              <input type="search" class="input-group-field" placeholder="Search the drive" aria-label="Search the drive" autocomplete="off">
+            </div>
+          </search>
+        </div>
+      </div>
+      <div class="flex flex-col grow(1) min-h(0) overflow-y-auto">
+        <table class="table-grid table-interactive table-compact table-sticky" role="table" aria-labelledby="chosen-title" style="--table-columns: auto minmax(0, 1fr) auto auto auto auto">
+          <thead class="table-group" role="rowgroup">
+            <tr class="table-grid-row" role="row">
+              <th class="table-heading table-select" role="columnheader"><input type="checkbox" class="checkbox" aria-label="Select everything in this list"></th>
+              <th class="table-heading" role="columnheader" aria-sort="ascending"><button type="button" class="table-sort">Name</button></th>
+              <th class="table-heading hidden@container(--max-xl)" role="columnheader"><button type="button" class="table-sort">Modified</button></th>
+              <th class="table-heading table-numeric hidden@container(--max-xl)" role="columnheader"><button type="button" class="table-sort">Size</button></th>
+              <th class="table-heading hidden@container(--max-3xl)" role="columnheader">Shared with</th>
+              <th class="table-heading table-actions (grid-column-end:-1)" role="columnheader"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody class="table-group" role="rowgroup">
+            <tr class="table-grid-row" role="row">
+              <td class="table-grid-cell table-select" role="cell"><input type="checkbox" class="checkbox" aria-label="Select 2026 autumn shoot"></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  <a class="table-link flex min-w(0)" href="#" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">2026 autumn shoot</span><span class="shrink(0) whitespace-pre"></span></a>
+                  
+                  
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  <span class="hidden block@container(--max-xl) truncate">1 item · 21 Oct 2026</span>
+                </span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell whitespace-nowrap hidden@container(--max-xl)" role="cell"><time datetime="2026-10-21T06:40:00Z" title="21 Oct 2026, 06:40 UTC">21 Oct 2026</time></td>
+              <td class="table-grid-cell table-numeric whitespace-nowrap hidden@container(--max-xl)" role="cell">1 item</td>
+              <td class="table-grid-cell hidden@container(--max-3xl)" role="cell">
+                <div class="avatar-group" role="group" aria-label="Shared with Misaki Sato"><span class="avatar avatar-xs"><img class="avatar-image" alt="" width="20" height="20" src="/demo/people/misaki-sato.webp"><span class="avatar-fallback" aria-hidden="true">MS</span></span></div>
+              </td>
+              <td class="table-grid-cell table-actions (grid-column-end:-1)" role="cell"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for 2026 autumn shoot"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+            </tr>
+            <tr class="table-grid-row" role="row" aria-selected="true">
+              <td class="table-grid-cell table-select" role="cell"><input type="checkbox" class="checkbox" aria-label="Select carafe-and-two-cups.webp" checked></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><img class="w-full h-full object-cover" alt="" loading="lazy" decoding="async" src="/demo/scenes/still-stoneware-bottle-4x3.webp"></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  
+                  <button type="button" class="table-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">carafe-and-two-</span><span class="shrink(0) whitespace-pre">cups.webp</span></button>
+                  
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  <span class="hidden block@container(--max-xl) truncate">1.3 MB · 20 Oct 2026</span>
+                </span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell whitespace-nowrap hidden@container(--max-xl)" role="cell"><time datetime="2026-10-20T04:10:00Z" title="20 Oct 2026, 04:10 UTC">20 Oct 2026</time></td>
+              <td class="table-grid-cell table-numeric whitespace-nowrap hidden@container(--max-xl)" role="cell">1.3 MB</td>
+              <td class="table-grid-cell hidden@container(--max-3xl)" role="cell">
+                <div class="avatar-group" role="group" aria-label="Shared with Misaki Sato"><span class="avatar avatar-xs"><img class="avatar-image" alt="" width="20" height="20" src="/demo/people/misaki-sato.webp"><span class="avatar-fallback" aria-hidden="true">MS</span></span></div>
+              </td>
+              <td class="table-grid-cell table-actions (grid-column-end:-1)" role="cell"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for carafe-and-two-cups.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+            </tr>
+            <tr class="table-grid-row" role="row" aria-selected="true">
+              <td class="table-grid-cell table-select" role="cell"><input type="checkbox" class="checkbox" aria-label="Select ceramic-rings-first-firing.webp" checked></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><img class="w-full h-full object-cover" alt="" loading="lazy" decoding="async" src="/demo/scenes/still-ceramic-linen-4x3.webp"></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  
+                  <button type="button" class="table-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">ceramic-rings-first-fi</span><span class="shrink(0) whitespace-pre">ring.webp</span></button>
+                  
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  <span class="hidden block@container(--max-xl) truncate">1.1 MB · 20 Oct 2026</span>
+                </span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell whitespace-nowrap hidden@container(--max-xl)" role="cell"><time datetime="2026-10-20T04:12:00Z" title="20 Oct 2026, 04:12 UTC">20 Oct 2026</time></td>
+              <td class="table-grid-cell table-numeric whitespace-nowrap hidden@container(--max-xl)" role="cell">1.1 MB</td>
+              <td class="table-grid-cell hidden@container(--max-3xl)" role="cell">
+                <div class="avatar-group" role="group" aria-label="Shared with Misaki Sato"><span class="avatar avatar-xs"><img class="avatar-image" alt="" width="20" height="20" src="/demo/people/misaki-sato.webp"><span class="avatar-fallback" aria-hidden="true">MS</span></span></div>
+              </td>
+              <td class="table-grid-cell table-actions (grid-column-end:-1)" role="cell"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for ceramic-rings-first-firing.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+            </tr>
+            <tr class="table-grid-row" role="row" aria-selected="true">
+              <td class="table-grid-cell table-select" role="cell"><input type="checkbox" class="checkbox" aria-label="Select desk-late-morning.webp" checked></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><img class="w-full h-full object-cover" alt="" loading="lazy" decoding="async" src="/demo/scenes/interior-desk-window-4x3.webp"></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  
+                  <button type="button" class="table-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">desk-late-mor</span><span class="shrink(0) whitespace-pre">ning.webp</span></button>
+                  
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  <span class="hidden block@container(--max-xl) truncate">1.3 MB · 21 Oct 2026</span>
+                </span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell whitespace-nowrap hidden@container(--max-xl)" role="cell"><time datetime="2026-10-21T06:40:00Z" title="21 Oct 2026, 06:40 UTC">21 Oct 2026</time></td>
+              <td class="table-grid-cell table-numeric whitespace-nowrap hidden@container(--max-xl)" role="cell">1.3 MB</td>
+              <td class="table-grid-cell hidden@container(--max-3xl)" role="cell">
+                <div class="avatar-group" role="group" aria-label="Shared with Misaki Sato"><span class="avatar avatar-xs"><img class="avatar-image" alt="" width="20" height="20" src="/demo/people/misaki-sato.webp"><span class="avatar-fallback" aria-hidden="true">MS</span></span></div>
+              </td>
+              <td class="table-grid-cell table-actions (grid-column-end:-1)" role="cell"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for desk-late-morning.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+            </tr>
+            <tr class="table-grid-row" role="row">
+              <td class="table-grid-cell table-select" role="cell"><input type="checkbox" class="checkbox" aria-label="Select kitchen-table-laid-for-one.webp"></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><img class="w-full h-full object-cover" alt="" loading="lazy" decoding="async" src="/demo/scenes/kitchen-oak-table-4x3.webp"></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  
+                  <button type="button" class="table-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">kitchen-table-laid-for</span><span class="shrink(0) whitespace-pre">-one.webp</span></button>
+                  
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  <span class="hidden block@container(--max-xl) truncate">1.8 MB · 19 Oct 2026</span>
+                </span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell whitespace-nowrap hidden@container(--max-xl)" role="cell"><time datetime="2026-10-19T08:55:00Z" title="19 Oct 2026, 08:55 UTC">19 Oct 2026</time></td>
+              <td class="table-grid-cell table-numeric whitespace-nowrap hidden@container(--max-xl)" role="cell">1.8 MB</td>
+              <td class="table-grid-cell hidden@container(--max-3xl)" role="cell">
+                <div class="avatar-group" role="group" aria-label="Shared with Misaki Sato"><span class="avatar avatar-xs"><img class="avatar-image" alt="" width="20" height="20" src="/demo/people/misaki-sato.webp"><span class="avatar-fallback" aria-hidden="true">MS</span></span></div>
+              </td>
+              <td class="table-grid-cell table-actions (grid-column-end:-1)" role="cell"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for kitchen-table-laid-for-one.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+            </tr>
+            <tr class="table-grid-row" role="row">
+              <td class="table-grid-cell table-select" role="cell"><input type="checkbox" class="checkbox" aria-label="Select light-through-the-blinds.webp"></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><img class="w-full h-full object-cover" alt="" loading="lazy" decoding="async" src="/demo/scenes/interior-sunlit-wall-4x3.webp"></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  
+                  <button type="button" class="table-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">light-through-the-bl</span><span class="shrink(0) whitespace-pre">inds.webp</span></button>
+                  
+                  <span class="shrink(0) ml(6) fg-text-muted"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.1818 3.0465L9.5695 6.0729A0.2 0.2 0 0 0 9.7282 6.1882L13.0353 6.5728A0.2 0.2 0 0 1 13.1477 6.9186L10.6982 9.1736A0.2 0.2 0 0 0 10.6376 9.3601L11.2938 12.6242A0.2 0.2 0 0 1 10.9996 12.8379L8.0981 11.2052A0.2 0.2 0 0 0 7.9019 11.2052L5.0004 12.8379A0.2 0.2 0 0 1 4.7062 12.6242L5.3624 9.3601A0.2 0.2 0 0 0 5.3018 9.1736L2.8523 6.9186A0.2 0.2 0 0 1 2.9647 6.5728L6.2718 6.1882A0.2 0.2 0 0 0 6.4305 6.0729L7.8182 3.0465A0.2 0.2 0 0 1 8.1818 3.0465Z"/></svg><span class="sr-only">Starred</span></span>
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  <span class="hidden block@container(--max-xl) truncate">902 kB · 21 Oct 2026</span>
+                </span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell whitespace-nowrap hidden@container(--max-xl)" role="cell"><time datetime="2026-10-21T06:38:00Z" title="21 Oct 2026, 06:38 UTC">21 Oct 2026</time></td>
+              <td class="table-grid-cell table-numeric whitespace-nowrap hidden@container(--max-xl)" role="cell">902 kB</td>
+              <td class="table-grid-cell hidden@container(--max-3xl)" role="cell">
+                <div class="avatar-group" role="group" aria-label="Shared with Misaki Sato"><span class="avatar avatar-xs"><img class="avatar-image" alt="" width="20" height="20" src="/demo/people/misaki-sato.webp"><span class="avatar-fallback" aria-hidden="true">MS</span></span></div>
+              </td>
+              <td class="table-grid-cell table-actions (grid-column-end:-1)" role="cell"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for light-through-the-blinds.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+            </tr>
+            <tr class="table-grid-row" role="row">
+              <td class="table-grid-cell table-select" role="cell"><input type="checkbox" class="checkbox" aria-label="Select reading-chair-east-window.webp"></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><img class="w-full h-full object-cover" alt="" loading="lazy" decoding="async" src="/demo/scenes/interior-linen-armchair-4x3.webp"></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  
+                  <button type="button" class="table-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">reading-chair-east-wi</span><span class="shrink(0) whitespace-pre">ndow.webp</span></button>
+                  
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  <span class="hidden block@container(--max-xl) truncate">1.6 MB · 21 Oct 2026</span>
+                </span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell whitespace-nowrap hidden@container(--max-xl)" role="cell"><time datetime="2026-10-21T06:40:00Z" title="21 Oct 2026, 06:40 UTC">21 Oct 2026</time></td>
+              <td class="table-grid-cell table-numeric whitespace-nowrap hidden@container(--max-xl)" role="cell">1.6 MB</td>
+              <td class="table-grid-cell hidden@container(--max-3xl)" role="cell">
+                <div class="avatar-group" role="group" aria-label="Shared with Misaki Sato"><span class="avatar avatar-xs"><img class="avatar-image" alt="" width="20" height="20" src="/demo/people/misaki-sato.webp"><span class="avatar-fallback" aria-hidden="true">MS</span></span></div>
+              </td>
+              <td class="table-grid-cell table-actions (grid-column-end:-1)" role="cell"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for reading-chair-east-window.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+            </tr>
+            <tr class="table-grid-row" role="row">
+              <td class="table-grid-cell table-select" role="cell"><input type="checkbox" class="checkbox" aria-label="Select shot-list.xlsx"></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M9 2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2ZM12.5 6.72H3.5V7.48H7.12V10.17H3.5V10.93H7.12V14H7.88V10.93H12.5V10.17H7.88V7.48H12.5V6.72Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  
+                  <button type="button" class="table-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">shot-list</span><span class="shrink(0) whitespace-pre">.xlsx</span></button>
+                  
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  <span class="hidden block@container(--max-xl) truncate">18.7 kB · 14 Oct 2026</span>
+                </span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell whitespace-nowrap hidden@container(--max-xl)" role="cell"><time datetime="2026-10-14T02:20:00Z" title="14 Oct 2026, 02:20 UTC">14 Oct 2026</time></td>
+              <td class="table-grid-cell table-numeric whitespace-nowrap hidden@container(--max-xl)" role="cell">18.7 kB</td>
+              <td class="table-grid-cell hidden@container(--max-3xl)" role="cell">
+                <div class="avatar-group" role="group" aria-label="Shared with Misaki Sato"><span class="avatar avatar-xs"><img class="avatar-image" alt="" width="20" height="20" src="/demo/people/misaki-sato.webp"><span class="avatar-fallback" aria-hidden="true">MS</span></span></div>
+              </td>
+              <td class="table-grid-cell table-actions (grid-column-end:-1)" role="cell"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for shot-list.xlsx"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="sticky-foot sticky-foot-floating mt-auto">
+          <div class="toolbar toolbar-floating" role="toolbar" aria-label="Selection" focusgroup="toolbar wrap">
+            <span class="px-xs whitespace-nowrap fg-text-strong">3 selected</span>
+            <span class="toolbar-separator" role="separator" aria-orientation="vertical"></span>
+            <button type="button" class="btn btn-quiet btn-sm"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 9L8.4994 1.9755A0.5 0.5 0 0 0 7.5054 1.9266L7.5 2L7.5014 9.0379A0.5007 0.5007 0 0 0 7.5892 9.285A0.7044 0.7044 0 0 0 8.4108 9.285A0.4996 0.4996 0 0 0 8.5 9Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 6L7.8586 8.8586A0.2 0.2 0 0 0 8.1414 8.8586L11 6"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg><span class="sr-only@container(--max-xl)">Download</span></button>
+            <button type="button" class="btn btn-quiet btn-sm"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/><path d="M7.5892 6.715A0.4996 0.4996 0 0 0 7.5 7L7.5006 10.5245A0.5 0.5 0 0 0 8.4946 10.5734L8.5 10.5L8.4986 6.9621A0.5007 0.5007 0 0 0 8.4108 6.715A0.7044 0.7044 0 0 0 7.5892 6.715Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 9L7.8586 7.1414A0.2 0.2 0 0 1 8.1414 7.1414L10 9"/></svg><span class="sr-only@container(--max-xl)">Move</span></button>
+            <button type="button" class="btn btn-quiet btn-sm"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.6667" cy="8" r="1.6667"/><circle cx="12" cy="3.3333" r="1.6667"/><circle cx="12" cy="12.6667" r="1.6667"/><path d="M5.12 7.1867L10.5467 4.1467"/><path d="M5.12 8.8133L10.5467 11.8533"/></svg><span class="sr-only@container(--max-xl)">Share</span></button>
+            <button type="button" class="btn btn-quiet btn-sm btn-danger"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5L13.5 4.5"/><path d="M4 4.5L4.4501 13.0526A1 1 0 0 0 5.4488 14L10.5512 14A1 1 0 0 0 11.5499 13.0526L12 4.5"/><path d="M6 4.5L6 3A1 1 0 0 1 7 2L9 2A1 1 0 0 1 10 3L10 4.5"/><path d="M8 7.5L8 11"/></svg><span class="sr-only@container(--max-xl)">Delete</span></button>
+            <span class="toolbar-separator" role="separator" aria-orientation="vertical"></span>
+            <button type="button" class="btn btn-quiet btn-sm btn-square" aria-label="Clear the selection"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>`} />
+
+- **每行一个复选框。** 每个复选框都以其对应的项目命名，例如“Select launch-plan-2.0.pdf”。该行带上 `aria-selected="true"`，选中样式正是据此绘制的；复选框则向键盘用户表达同样的状态。
+- **按住 Shift 扩展选择。** 按住 <kbd>Shift</kbd> 点击，会选中从上一次选择的行到这一行之间的所有行。在复选框上按住 <kbd>Shift</kbd> 再按 <kbd>Space</kbd> 也一样，因此选择一个范围不需要指针。
+- **表头中的复选框选择列出的所有内容。** 它名为“Select everything in this list”，部分行被选中、其他行未被选中时，它处于 `indeterminate` 状态。
+- **操作栏是对列表上方控件的补充，而不是替代。** 一个 `sticky-foot-floating` [粘性底栏](/components/sticky-foot)中是一个浮动的[工具栏](/components/toolbar)：计数、Download、Move、Share、Delete，以及一个清除选择的按钮。在任何宽度下，它都位于列表底部，拇指可以够到，搜索和 New 则留在原来的位置。窗格较窄时，按钮保留图标，文字变为 `sr-only`。
+- **每次变化只播报一次计数。** 操作栏之外的一个 `role="status"` 播报“3 selected”，操作栏离开时播报“Selection cleared”。操作栏本身不是实时区域，因此不会每次都朗读其中的按钮。
+- **按 <kbd>Esc</kbd> 清除选择。** 除非菜单、对话框或重命名正处于打开状态，这时 <kbd>Esc</kbd> 会先关闭它们。原本位于操作栏中的焦点会回到列表。
+
+## 上传 \{#uploading\}
+
+<PagePreview name="uploading" title="上传" height={600} caption="两个正在上传的文件和一个上传失败的文件，位于它们要上传到的文件夹的最前面。" html={`<div class="shell shell-fixed bg-surface-tray fg-text-body text-sm">
+  <div class="shell-main flex flex-col p(8)">
+    <main class="sheet container-inline relative flex flex-col grow(1) min-h(0) overflow-hidden" id="sending-main" tabindex="-1" aria-labelledby="sending-title">
+      <header class="flex items-center gap-xs shrink(0) h(56) px(16)">
+        <nav class="min-w(0) hidden@container(--max-xl)" aria-label="Path">
+          <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a class="breadcrumb-link" href="#">Atlas Drive</a></li>
+            <li class="breadcrumb-item"><a class="breadcrumb-link" href="#">Launch 2.0</a></li>
+            <li class="breadcrumb-item"><a class="breadcrumb-link" href="#" aria-current="page">Press kit</a></li>
+          </ol>
+        </nav>
+        <div class="hidden flex@container(--max-xl) min-w(0)">
+          <a class="btn btn-quiet btn-sm btn-hang-start min-w(0)" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg><span class="truncate">Launch 2.0</span></a>
+        </div>
+        <div class="flex items-center gap-xs ml-auto">
+          <button type="button" class="btn btn-primary btn-sm" popovertarget="sending-new"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>New</button>
+          <div id="sending-new" popover class="menu menu-end">
+            <button type="button" class="menu-item" popovertarget="sending-new" popovertargetaction="hide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/><path d="M6.5 9L9.5 9"/><path d="M8 7.5L8 10.5"/></svg>Folder</button>
+            <button type="button" class="menu-item" popovertarget="sending-new" popovertargetaction="hide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5892 2.215A0.4996 0.4996 0 0 0 7.5 2.5L7.5006 10.0245A0.5 0.5 0 0 0 8.4946 10.0734L8.5 10L8.4986 2.4621A0.5007 0.5007 0 0 0 8.4108 2.215A0.7044 0.7044 0 0 0 7.5892 2.215Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 5.5L7.8586 2.6414A0.2 0.2 0 0 1 8.1414 2.6414L11 5.5"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg>Upload files</button>
+            <button type="button" class="menu-item" popovertarget="sending-new" popovertargetaction="hide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/><path d="M7.5892 6.715A0.4996 0.4996 0 0 0 7.5 7L7.5006 10.5245A0.5 0.5 0 0 0 8.4946 10.5734L8.5 10.5L8.4986 6.9621A0.5007 0.5007 0 0 0 8.4108 6.715A0.7044 0.7044 0 0 0 7.5892 6.715Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 9L7.8586 7.1414A0.2 0.2 0 0 1 8.1414 7.1414L10 9"/></svg>Upload folder</button>
+          </div>
+        </div>
+      </header>
+      <div class="flex flex-wrap items-center gap-xs shrink(0) px(16) pb-sm">
+        <div class="flex items-baseline gap-xs min-w(0) mr-auto">
+          <h1 class="heading heading-sm truncate" id="sending-title" tabindex="-1">Press kit</h1>
+          <span class="fg-text-muted whitespace-nowrap">3 items</span>
+        </div>
+        <div class="segmented segmented-sm" role="radiogroup" aria-label="View">
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="sending-view" value="list" checked><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3" cy="4" r="0.5" fill="currentColor" stroke="none"/><path d="M6 4L13.5 4"/><circle cx="3" cy="8" r="0.5" fill="currentColor" stroke="none"/><path d="M6 8L13.5 8"/><circle cx="3" cy="12" r="0.5" fill="currentColor" stroke="none"/><path d="M6 12L13.5 12"/></svg><span class="sr-only">List</span></label>
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="sending-view" value="grid"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4" rx="1"/><rect x="9.5" y="2.5" width="4" height="4" rx="1"/><rect x="2.5" y="9.5" width="4" height="4" rx="1"/><rect x="9.5" y="9.5" width="4" height="4" rx="1"/></svg><span class="sr-only">Grid</span></label>
+        </div>
+        <div class="flex items-center gap-xs basis-full@container(--max-xl)">
+          <select class="select select-sm select-raised w-auto shrink(0)" aria-label="Sort by">
+            <option class="select-option" value="name" selected>Name, A to Z</option>
+            <option class="select-option" value="name-desc">Name, Z to A</option>
+            <option class="select-option" value="modified-desc">Newest first</option>
+            <option class="select-option" value="modified">Oldest first</option>
+            <option class="select-option" value="size-desc">Largest first</option>
+            <option class="select-option" value="size">Smallest first</option>
+          </select>
+          <search class="w(240) min-w(0) grow(1)@container(--max-xl)">
+            <div class="input-group input-group-sm">
+              <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.182 10.182L14 14"/></svg>
+              <input type="search" class="input-group-field" placeholder="Search the drive" aria-label="Search the drive" autocomplete="off">
+            </div>
+          </search>
+        </div>
+      </div>
+      <div class="flex flex-col grow(1) min-h(0) overflow-y-auto">
+        <table class="table-grid table-interactive table-compact table-sticky" role="table" aria-labelledby="sending-title" style="--table-columns: auto minmax(0, 1fr) auto auto auto auto">
+          <thead class="table-group" role="rowgroup">
+            <tr class="table-grid-row" role="row">
+              <th class="table-heading table-select" role="columnheader"><input type="checkbox" class="checkbox" aria-label="Select everything in this list"></th>
+              <th class="table-heading" role="columnheader" aria-sort="ascending"><button type="button" class="table-sort">Name</button></th>
+              <th class="table-heading hidden@container(--max-xl)" role="columnheader"><button type="button" class="table-sort">Modified</button></th>
+              <th class="table-heading table-numeric hidden@container(--max-xl)" role="columnheader"><button type="button" class="table-sort">Size</button></th>
+              <th class="table-heading hidden@container(--max-3xl)" role="columnheader">Shared with</th>
+              <th class="table-heading table-actions (grid-column-end:-1)" role="columnheader"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody class="table-group" role="rowgroup">
+            <tr class="table-grid-row" role="row" aria-busy="true">
+              <td class="table-grid-cell table-select" role="cell"></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M8 6L8 8.75" stroke-width="0.8" stroke-linecap="butt" stroke-dasharray="0.75 1.25"/><circle cx="8" cy="11" r="1.2667"/></svg></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  
+                  
+                  <span class="flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">press-photos-bat</span><span class="shrink(0) whitespace-pre">ch-2.zip</span></span>
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  
+                <span class="flex items-center gap-xs min-w(0)">
+      <progress class="progress progress-sm w(72) shrink(0)" max="100" value="62" aria-label="Upload of press-photos-batch-2.zip"></progress>
+      <span class="truncate">62% of 5.2 MB</span>
+    </span></span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell table-actions (grid-column-end:-1) (grid-column-start:3)@container(--xl)" role="cell" aria-colspan="4"><span class="inline-flex items-center gap-2xs">
+      
+      <button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Cancel the upload of press-photos-batch-2.zip"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+    </span></td>
+            </tr>
+            <tr class="table-grid-row" role="row" aria-busy="true">
+              <td class="table-grid-cell table-select" role="cell"></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M9 2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2ZM12.5 6.72H3.5V7.48H7.12V10.17H3.5V10.93H7.12V14H7.88V10.93H12.5V10.17H7.88V7.48H12.5V6.72Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  
+                  
+                  <span class="flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">launch-day-run-s</span><span class="shrink(0) whitespace-pre">heet.xlsx</span></span>
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  
+                <span class="flex items-center gap-xs min-w(0)">
+      <progress class="progress progress-sm w(72) shrink(0)" max="100" value="67" aria-label="Upload of launch-day-run-sheet.xlsx"></progress>
+      <span class="truncate">67% of 3.4 MB</span>
+    </span></span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell table-actions (grid-column-end:-1) (grid-column-start:3)@container(--xl)" role="cell" aria-colspan="4"><span class="inline-flex items-center gap-2xs">
+      
+      <button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Cancel the upload of launch-day-run-sheet.xlsx"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+    </span></td>
+            </tr>
+            <tr class="table-grid-row" role="row">
+              <td class="table-grid-cell table-select" role="cell"></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 7.75L8.5 7.75"/><path d="M6 10.75L10 10.75"/></svg></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  
+                  
+                  <span class="flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">speaker-notes-f</span><span class="shrink(0) whitespace-pre">inal.docx</span></span>
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  
+                <span class="fg-danger">The connection dropped</span></span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell table-actions (grid-column-end:-1) (grid-column-start:3)@container(--xl)" role="cell" aria-colspan="4"><span class="inline-flex items-center gap-2xs">
+      <button type="button" class="btn btn-xs" aria-label="Retry the upload of speaker-notes-final.docx"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.1767 6.5674A5.9666 5.9666 0 0 1 12.3585 3.6514L13.7126 5.0075A0.5 0.5 0 0 1 13.8253 5.2444A0.7044 0.7044 0 0 1 13.2444 5.8253A0.5008 0.5008 0 0 1 12.9797 5.6869L11.6364 4.3432Q10.6813 3.3314 9.3396 2.9629Q7.9979 2.5945 6.66 2.9768Q5.3222 3.359 4.3776 4.3807Q3.4331 5.4023 3.1567 6.766A0.5 0.5 0 0 1 2.1667 6.6649A0.4988 0.4988 0 0 1 2.1767 6.5674Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M13.3333 2.3333L13.3333 5.1333A0.2 0.2 0 0 1 13.1333 5.3333L10.3333 5.3333"/><path d="M2.1747 10.7556A0.5008 0.5008 0 0 0 2.3131 11.0203L3.6415 12.3486A5.9659 5.9659 0 0 0 13.8276 9.4084A0.5 0.5 0 0 0 12.8631 9.1632L12.8433 9.234Q12.5669 10.5977 11.6224 11.6193Q10.6778 12.641 9.34 13.0232Q8.0021 13.4055 6.6604 13.0371Q5.3187 12.6686 4.3636 11.6568L2.9925 10.2874A0.5 0.5 0 0 0 2.7556 10.1747A0.7044 0.7044 0 0 0 2.1747 10.7556Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.6667 13.6667L2.6667 10.8667A0.2 0.2 0 0 1 2.8667 10.6667L5.6667 10.6667"/></svg>Retry</button>
+      <button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Cancel the upload of speaker-notes-final.docx"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+    </span></td>
+            </tr>
+            <tr class="table-grid-row" role="row">
+              <td class="table-grid-cell table-select" role="cell"><input type="checkbox" class="checkbox" aria-label="Select fact-sheet.pdf"></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.7333L3.5 3A1 1 0 0 1 4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 7.7333"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.8333 14V10H4.1C6.1333 10 6.1333 12.3333 4.1 12.3333H2.8333" stroke-width="0.88"/><path d="M7.0333 10H7.8C10.2667 10 10.2667 14 7.8 14H7.0333Z" stroke-width="0.88"/><path d="M13.4667 10H11.2667V14M11.2667 12H13.0667" stroke-width="0.88"/></svg></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  
+                  <button type="button" class="table-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">fact-sheet</span><span class="shrink(0) whitespace-pre">.pdf</span></button>
+                  
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  <span class="hidden block@container(--max-xl) truncate">204 kB · 2 days ago</span>
+                </span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell whitespace-nowrap hidden@container(--max-xl)" role="cell"><time datetime="2026-11-10T08:12:00Z" title="10 Nov 2026, 08:12 UTC">2 days ago</time></td>
+              <td class="table-grid-cell table-numeric whitespace-nowrap hidden@container(--max-xl)" role="cell">204 kB</td>
+              <td class="table-grid-cell hidden@container(--max-3xl)" role="cell">
+                <div class="avatar-group" role="group" aria-label="Shared with Seo-yeon Kim"><span class="avatar avatar-xs"><img class="avatar-image" alt="" width="20" height="20" src="/demo/people/seoyeon-kim.webp"><span class="avatar-fallback" aria-hidden="true">SK</span></span></div>
+              </td>
+              <td class="table-grid-cell table-actions (grid-column-end:-1)" role="cell"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for fact-sheet.pdf"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+            </tr>
+            <tr class="table-grid-row" role="row">
+              <td class="table-grid-cell table-select" role="cell"><input type="checkbox" class="checkbox" aria-label="Select office-sunlit-wall.webp"></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><img class="w-full h-full object-cover" alt="" loading="lazy" decoding="async" src="/demo/scenes/interior-sunlit-wall-4x3.webp"></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  
+                  <button type="button" class="table-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">office-sunlit-</span><span class="shrink(0) whitespace-pre">wall.webp</span></button>
+                  
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  <span class="hidden block@container(--max-xl) truncate">902 kB · 4 days ago</span>
+                </span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell whitespace-nowrap hidden@container(--max-xl)" role="cell"><time datetime="2026-11-08T05:00:00Z" title="8 Nov 2026, 05:00 UTC">4 days ago</time></td>
+              <td class="table-grid-cell table-numeric whitespace-nowrap hidden@container(--max-xl)" role="cell">902 kB</td>
+              <td class="table-grid-cell hidden@container(--max-3xl)" role="cell"><span class="fg-text-muted">Only you</span></td>
+              <td class="table-grid-cell table-actions (grid-column-end:-1)" role="cell"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for office-sunlit-wall.webp"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+            </tr>
+            <tr class="table-grid-row" role="row">
+              <td class="table-grid-cell table-select" role="cell"><input type="checkbox" class="checkbox" aria-label="Select press-release-en.pdf"></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.7333L3.5 3A1 1 0 0 1 4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 7.7333"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.8333 14V10H4.1C6.1333 10 6.1333 12.3333 4.1 12.3333H2.8333" stroke-width="0.88"/><path d="M7.0333 10H7.8C10.2667 10 10.2667 14 7.8 14H7.0333Z" stroke-width="0.88"/><path d="M13.4667 10H11.2667V14M11.2667 12H13.0667" stroke-width="0.88"/></svg></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  
+                  <button type="button" class="table-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">press-releas</span><span class="shrink(0) whitespace-pre">e-en.pdf</span></button>
+                  
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  <span class="hidden block@container(--max-xl) truncate">318 kB · yesterday</span>
+                </span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell whitespace-nowrap hidden@container(--max-xl)" role="cell"><time datetime="2026-11-11T02:30:00Z" title="11 Nov 2026, 02:30 UTC">yesterday</time></td>
+              <td class="table-grid-cell table-numeric whitespace-nowrap hidden@container(--max-xl)" role="cell">318 kB</td>
+              <td class="table-grid-cell hidden@container(--max-3xl)" role="cell">
+                <div class="avatar-group" role="group" aria-label="Shared with Seo-yeon Kim"><span class="avatar avatar-xs"><img class="avatar-image" alt="" width="20" height="20" src="/demo/people/seoyeon-kim.webp"><span class="avatar-fallback" aria-hidden="true">SK</span></span></div>
+              </td>
+              <td class="table-grid-cell table-actions (grid-column-end:-1)" role="cell"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for press-release-en.pdf"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+  <div class="toast-region" role="region" aria-label="Notifications" aria-live="polite">
+    <dialog open class="toast" aria-atomic="true" aria-busy="true" aria-labelledby="sending-toast-1">
+      <span class="spinner spinner-inline toast-icon" aria-hidden="true"></span>
+      <div class="toast-body">
+        <p class="toast-title" id="sending-toast-1">Uploading 3 files</p>
+        <p class="toast-description">Each one shows how far it is in the list.</p>
+      </div>
+      <form method="dialog" class="toast-close"><button class="btn btn-quiet btn-square btn-xs" aria-label="Dismiss"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button></form>
+    </dialog>
+  </div>
+</div>`} />
+
+- **整个区域都是放置目标。** 一个 `<label class="dropzone">` 以 `absolute inset(8)` 覆盖在主区域上，在携带文件的拖动进入该区域之前保持隐藏。模块对 `dragenter` 和 `dragleave` 计数，与文件拖放区页面中[文件拖到上方时](/components/dropzone#drag-over)的做法相同，并设置同样的两个属性 `--dropzone-contour` 和 `--dropzone-background`。没有第二层覆盖层。它的输入框就是 Upload files 打开的那一个。
+- **上传一开始就是一行。** 它排在要上传到的文件夹的第一位，名称下方是[进度条](/components/progress)和“62% of 5.2 MB”，还有一个取消上传的按钮。这一行带有 `aria-busy="true"`，没有复选框：它还不能被选中。在网格中，它是带同样进度条的图块。
+- **失败留在发生的地方。** 进度条让位于以 `fg-danger` 文字显示的原因，取消按钮旁边出现 Retry。其他一切都不会停止。
+- **完成只播报一次。** 只要还有上传在进行，就显示一条进行中的轻提示“Uploading 3 files”，最后一个上传结束时改写为“2 files uploaded”；如果有失败，还会加上“1 upload failed. Retry it in the list.”。各行都不会自行播报。
+- **名称已被占用时先询问。** 一个警告对话框写明该文件，并提供 Replace、Keep both 和 Skip。Keep both 会加上一个编号，例如“launch-plan-2.0 (2).pdf”。<kbd>Esc</kbd> 相当于 Skip。
+
+## 没有内容可显示时 \{#states\}
+
+<PagePreview name="empty" title="空文件夹" height={480} caption="表头随各行一起离开：空表格不传达任何信息。" html={`<div class="shell shell-fixed bg-surface-tray fg-text-body text-sm">
+  <div class="shell-main flex flex-col p(8)">
+    <main class="sheet container-inline relative flex flex-col grow(1) min-h(0) overflow-hidden" id="bare-main" tabindex="-1" aria-labelledby="bare-title">
+      <header class="flex items-center gap-xs shrink(0) h(56) px(16)">
+        <nav class="min-w(0) hidden@container(--max-xl)" aria-label="Path">
+          <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a class="breadcrumb-link" href="#">Atlas Drive</a></li>
+            <li class="breadcrumb-item"><a class="breadcrumb-link" href="#" aria-current="page">Archive 2025</a></li>
+          </ol>
+        </nav>
+        <div class="hidden flex@container(--max-xl) min-w(0)">
+          <a class="btn btn-quiet btn-sm btn-hang-start min-w(0)" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg><span class="truncate">Atlas Drive</span></a>
+        </div>
+        <div class="flex items-center gap-xs ml-auto">
+          <button type="button" class="btn btn-primary btn-sm" popovertarget="bare-new"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>New</button>
+          <div id="bare-new" popover class="menu menu-end">
+            <button type="button" class="menu-item" popovertarget="bare-new" popovertargetaction="hide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/><path d="M6.5 9L9.5 9"/><path d="M8 7.5L8 10.5"/></svg>Folder</button>
+            <button type="button" class="menu-item" popovertarget="bare-new" popovertargetaction="hide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5892 2.215A0.4996 0.4996 0 0 0 7.5 2.5L7.5006 10.0245A0.5 0.5 0 0 0 8.4946 10.0734L8.5 10L8.4986 2.4621A0.5007 0.5007 0 0 0 8.4108 2.215A0.7044 0.7044 0 0 0 7.5892 2.215Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 5.5L7.8586 2.6414A0.2 0.2 0 0 1 8.1414 2.6414L11 5.5"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg>Upload files</button>
+            <button type="button" class="menu-item" popovertarget="bare-new" popovertargetaction="hide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/><path d="M7.5892 6.715A0.4996 0.4996 0 0 0 7.5 7L7.5006 10.5245A0.5 0.5 0 0 0 8.4946 10.5734L8.5 10.5L8.4986 6.9621A0.5007 0.5007 0 0 0 8.4108 6.715A0.7044 0.7044 0 0 0 7.5892 6.715Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 9L7.8586 7.1414A0.2 0.2 0 0 1 8.1414 7.1414L10 9"/></svg>Upload folder</button>
+          </div>
+        </div>
+      </header>
+      <div class="flex flex-wrap items-center gap-xs shrink(0) px(16) pb-sm">
+        <div class="flex items-baseline gap-xs min-w(0) mr-auto">
+          <h1 class="heading heading-sm truncate" id="bare-title" tabindex="-1">Archive 2025</h1>
+          <span class="fg-text-muted whitespace-nowrap">0 items</span>
+        </div>
+        <div class="segmented segmented-sm" role="radiogroup" aria-label="View">
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="bare-view" value="list" checked><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3" cy="4" r="0.5" fill="currentColor" stroke="none"/><path d="M6 4L13.5 4"/><circle cx="3" cy="8" r="0.5" fill="currentColor" stroke="none"/><path d="M6 8L13.5 8"/><circle cx="3" cy="12" r="0.5" fill="currentColor" stroke="none"/><path d="M6 12L13.5 12"/></svg><span class="sr-only">List</span></label>
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="bare-view" value="grid"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4" rx="1"/><rect x="9.5" y="2.5" width="4" height="4" rx="1"/><rect x="2.5" y="9.5" width="4" height="4" rx="1"/><rect x="9.5" y="9.5" width="4" height="4" rx="1"/></svg><span class="sr-only">Grid</span></label>
+        </div>
+        <div class="flex items-center gap-xs basis-full@container(--max-xl)">
+          <select class="select select-sm select-raised w-auto shrink(0)" aria-label="Sort by">
+            <option class="select-option" value="name" selected>Name, A to Z</option>
+            <option class="select-option" value="name-desc">Name, Z to A</option>
+            <option class="select-option" value="modified-desc">Newest first</option>
+            <option class="select-option" value="modified">Oldest first</option>
+            <option class="select-option" value="size-desc">Largest first</option>
+            <option class="select-option" value="size">Smallest first</option>
+          </select>
+          <search class="w(240) min-w(0) grow(1)@container(--max-xl)">
+            <div class="input-group input-group-sm">
+              <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.182 10.182L14 14"/></svg>
+              <input type="search" class="input-group-field" placeholder="Search the drive" aria-label="Search the drive" autocomplete="off">
+            </div>
+          </search>
+        </div>
+      </div>
+      <div class="flex flex-col grow(1) min-h(0) overflow-y-auto">
+        <div class="grid (place-items:center) grow(1) p-lg">
+          <div class="empty">
+            <span class="icon-frame empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5833 12.5L5.6812 9.5722A0.625 0.625 0 0 1 6.2664 9.1667L16.5666 9.1667A1.25 1.25 0 0 1 17.7453 10.8327L16.1276 15.416A1.25 1.25 0 0 1 14.9489 16.25L3.75 16.25A1.25 1.25 0 0 1 2.5 15L2.5 5A1.25 1.25 0 0 1 3.75 3.75L7.606 3.75A0.75 0.75 0 0 1 8.1364 3.9697L9.7803 5.6136A0.75 0.75 0 0 0 10.3107 5.8333L15.6667 5.8333A1 1 0 0 1 16.6667 6.8333L16.6667 9.1667"/></svg></span>
+            <h2 class="empty-title">This folder is empty</h2>
+            <p class="empty-description">Drop files anywhere here, or start with one of these.</p>
+            <div class="empty-actions">
+              <button type="button" class="btn btn-sm btn-primary"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5892 2.215A0.4996 0.4996 0 0 0 7.5 2.5L7.5006 10.0245A0.5 0.5 0 0 0 8.4946 10.0734L8.5 10L8.4986 2.4621A0.5007 0.5007 0 0 0 8.4108 2.215A0.7044 0.7044 0 0 0 7.5892 2.215Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 5.5L7.8586 2.6414A0.2 0.2 0 0 1 8.1414 2.6414L11 5.5"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg>Upload files</button>
+              <button type="button" class="btn btn-sm"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/><path d="M6.5 9L9.5 9"/><path d="M8 7.5L8 10.5"/></svg>New folder</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>`} />
+
+列表为空的每种原因都有自己的文字和出路，以[空状态](/components/empty)的形式显示在列表原本所在的位置。
+
+| 状态 | 显示的内容 | 出路 |
+| --- | --- | --- |
+| 空文件夹 | “This folder is empty” | Upload files、New folder |
+| 搜索没有结果 | “Nothing is named ‘budget’”，带上所搜索的文字 | 清除搜索 |
+| 没有已加星标、已共享或回收站中的内容 | 一句说明这里会出现什么内容的话 | 无：这不是错误 |
+| 加载中 | 按表格自身轨道排列的六行[骨架屏](/components/skeleton)，列表上设有 `aria-busy="true"` | 会自行结束 |
+| 文件夹加载失败 | “This folder did not load”，通过 `role="alert"` 立即播报 | 重试 |
+| 存储空间即将用完 | 侧边栏中说明剩余空间的行内提示 | 查看回收站 |
+
+## 在手机上 \{#phone\}
+
+<PagePreview name="phone" title="在手机上" size="phone" behaviors caption="用顶部的按钮打开各个位置，点击文件夹的箭头展开或折叠它。按下 brand-guidelines-2026.pdf：它的详情会以底部面板的形式升起。" html={`<div class="shell shell-fixed bg-surface-tray fg-text-body text-sm">
+  <a class="skip" href="#pocket-main">Skip to the files</a>
+  <div class="shell-main flex flex-col p(8)">
+    <main class="sheet container-inline relative flex flex-col grow(1) min-h(0) overflow-hidden" id="pocket-main" tabindex="-1" aria-labelledby="pocket-title">
+      <header class="flex items-center gap-xs shrink(0) h(56) px(16)">
+        <button type="button" class="btn btn-quiet btn-square btn-sm btn-hang-start shell-toggle" commandfor="pocket-drawer" command="show-modal" aria-label="Open places and folders"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5L13 5.5"/><path d="M3 10.5L13 10.5"/></svg></button>
+        <nav class="min-w(0) hidden@container(--max-xl)" aria-label="Path">
+          <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a class="breadcrumb-link" href="#">Atlas Drive</a></li>
+            <li class="breadcrumb-item"><a class="breadcrumb-link" href="#" aria-current="page">Brand</a></li>
+          </ol>
+        </nav>
+        <div class="hidden flex@container(--max-xl) min-w(0)">
+          <a class="btn btn-quiet btn-sm btn-hang-start min-w(0)" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg><span class="truncate">Atlas Drive</span></a>
+        </div>
+        <div class="flex items-center gap-xs ml-auto">
+          <button type="button" class="btn btn-primary btn-sm" popovertarget="pocket-new"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>New</button>
+          <div id="pocket-new" popover class="menu menu-end">
+            <button type="button" class="menu-item" popovertarget="pocket-new" popovertargetaction="hide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/><path d="M6.5 9L9.5 9"/><path d="M8 7.5L8 10.5"/></svg>Folder</button>
+            <button type="button" class="menu-item" popovertarget="pocket-new" popovertargetaction="hide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5892 2.215A0.4996 0.4996 0 0 0 7.5 2.5L7.5006 10.0245A0.5 0.5 0 0 0 8.4946 10.0734L8.5 10L8.4986 2.4621A0.5007 0.5007 0 0 0 8.4108 2.215A0.7044 0.7044 0 0 0 7.5892 2.215Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 5.5L7.8586 2.6414A0.2 0.2 0 0 1 8.1414 2.6414L11 5.5"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg>Upload files</button>
+            <button type="button" class="menu-item" popovertarget="pocket-new" popovertargetaction="hide"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/><path d="M7.5892 6.715A0.4996 0.4996 0 0 0 7.5 7L7.5006 10.5245A0.5 0.5 0 0 0 8.4946 10.5734L8.5 10.5L8.4986 6.9621A0.5007 0.5007 0 0 0 8.4108 6.715A0.7044 0.7044 0 0 0 7.5892 6.715Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 9L7.8586 7.1414A0.2 0.2 0 0 1 8.1414 7.1414L10 9"/></svg>Upload folder</button>
+          </div>
+        </div>
+      </header>
+      <div class="flex flex-wrap items-center gap-xs shrink(0) px(16) pb-sm">
+        <div class="flex items-baseline gap-xs min-w(0) mr-auto">
+          <h1 class="heading heading-sm truncate" id="pocket-title" tabindex="-1">Brand</h1>
+          <span class="fg-text-muted whitespace-nowrap">4 items</span>
+        </div>
+        <div class="segmented segmented-sm" role="radiogroup" aria-label="View">
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="list" checked><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3" cy="4" r="0.5" fill="currentColor" stroke="none"/><path d="M6 4L13.5 4"/><circle cx="3" cy="8" r="0.5" fill="currentColor" stroke="none"/><path d="M6 8L13.5 8"/><circle cx="3" cy="12" r="0.5" fill="currentColor" stroke="none"/><path d="M6 12L13.5 12"/></svg><span class="sr-only">List</span></label>
+          <label class="segmented-item"><input type="radio" class="segmented-input" name="pocket-view" value="grid"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4" rx="1"/><rect x="9.5" y="2.5" width="4" height="4" rx="1"/><rect x="2.5" y="9.5" width="4" height="4" rx="1"/><rect x="9.5" y="9.5" width="4" height="4" rx="1"/></svg><span class="sr-only">Grid</span></label>
+        </div>
+        <div class="flex items-center gap-xs basis-full@container(--max-xl)">
+          <select class="select select-sm select-raised w-auto shrink(0)" aria-label="Sort by">
+            <option class="select-option" value="name" selected>Name, A to Z</option>
+            <option class="select-option" value="name-desc">Name, Z to A</option>
+            <option class="select-option" value="modified-desc">Newest first</option>
+            <option class="select-option" value="modified">Oldest first</option>
+            <option class="select-option" value="size-desc">Largest first</option>
+            <option class="select-option" value="size">Smallest first</option>
+          </select>
+          <search class="w(240) min-w(0) grow(1)@container(--max-xl)">
+            <div class="input-group input-group-sm">
+              <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.182 10.182L14 14"/></svg>
+              <input type="search" class="input-group-field" placeholder="Search the drive" aria-label="Search the drive" autocomplete="off">
+            </div>
+          </search>
+        </div>
+      </div>
+      <div class="flex flex-col grow(1) min-h(0) overflow-y-auto">
+        <table class="table-grid table-interactive table-compact table-sticky" role="table" aria-labelledby="pocket-title" style="--table-columns: auto minmax(0, 1fr) auto auto auto auto">
+          <thead class="table-group" role="rowgroup">
+            <tr class="table-grid-row" role="row">
+              <th class="table-heading table-select" role="columnheader"><input type="checkbox" class="checkbox" aria-label="Select everything in this list"></th>
+              <th class="table-heading" role="columnheader" aria-sort="ascending"><button type="button" class="table-sort">Name</button></th>
+              <th class="table-heading hidden@container(--max-xl)" role="columnheader"><button type="button" class="table-sort">Modified</button></th>
+              <th class="table-heading table-numeric hidden@container(--max-xl)" role="columnheader"><button type="button" class="table-sort">Size</button></th>
+              <th class="table-heading hidden@container(--max-3xl)" role="columnheader">Shared with</th>
+              <th class="table-heading table-actions (grid-column-end:-1)" role="columnheader"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody class="table-group" role="rowgroup">
+            <tr class="table-grid-row" role="row">
+              <td class="table-grid-cell table-select" role="cell"><input type="checkbox" class="checkbox" aria-label="Select Logos"></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  <a class="table-link flex min-w(0)" href="#" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">Logos</span><span class="shrink(0) whitespace-pre"></span></a>
+                  
+                  
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  <span class="hidden block@container(--max-xl) truncate">2 items · 2 Sept 2026</span>
+                </span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell whitespace-nowrap hidden@container(--max-xl)" role="cell"><time datetime="2026-09-02T09:00:00Z" title="2 Sept 2026, 09:00 UTC">2 Sept 2026</time></td>
+              <td class="table-grid-cell table-numeric whitespace-nowrap hidden@container(--max-xl)" role="cell">2 items</td>
+              <td class="table-grid-cell hidden@container(--max-3xl)" role="cell"><span class="fg-text-muted">Only you</span></td>
+              <td class="table-grid-cell table-actions (grid-column-end:-1)" role="cell"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for Logos"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+            </tr>
+            <tr class="table-grid-row" role="row">
+              <td class="table-grid-cell table-select" role="cell"><input type="checkbox" class="checkbox" aria-label="Select Photography"></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  <a class="table-link flex min-w(0)" href="#" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">Photography</span><span class="shrink(0) whitespace-pre"></span></a>
+                  
+                  
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  <span class="hidden block@container(--max-xl) truncate">8 items · 2 days ago</span>
+                </span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell whitespace-nowrap hidden@container(--max-xl)" role="cell"><time datetime="2026-11-10T03:15:00Z" title="10 Nov 2026, 03:15 UTC">2 days ago</time></td>
+              <td class="table-grid-cell table-numeric whitespace-nowrap hidden@container(--max-xl)" role="cell">8 items</td>
+              <td class="table-grid-cell hidden@container(--max-3xl)" role="cell">
+                <div class="avatar-group" role="group" aria-label="Shared with Misaki Sato"><span class="avatar avatar-xs"><img class="avatar-image" alt="" width="20" height="20" src="/demo/people/misaki-sato.webp"><span class="avatar-fallback" aria-hidden="true">MS</span></span></div>
+              </td>
+              <td class="table-grid-cell table-actions (grid-column-end:-1)" role="cell"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for Photography"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+            </tr>
+            <tr class="table-grid-row" role="row" aria-selected="true">
+              <td class="table-grid-cell table-select" role="cell"><input type="checkbox" class="checkbox" aria-label="Select brand-guidelines-2026.pdf" checked></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.7333L3.5 3A1 1 0 0 1 4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 7.7333"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.8333 14V10H4.1C6.1333 10 6.1333 12.3333 4.1 12.3333H2.8333" stroke-width="0.88"/><path d="M7.0333 10H7.8C10.2667 10 10.2667 14 7.8 14H7.0333Z" stroke-width="0.88"/><path d="M13.4667 10H11.2667V14M11.2667 12H13.0667" stroke-width="0.88"/></svg></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  
+                  <button type="button" class="table-link flex min-w(0)" dir="auto" commandfor="pocket-details" command="show-modal"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">brand-guidelines-</span><span class="shrink(0) whitespace-pre">2026.pdf</span></button>
+                  
+                  <span class="shrink(0) ml(6) fg-text-muted"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.1818 3.0465L9.5695 6.0729A0.2 0.2 0 0 0 9.7282 6.1882L13.0353 6.5728A0.2 0.2 0 0 1 13.1477 6.9186L10.6982 9.1736A0.2 0.2 0 0 0 10.6376 9.3601L11.2938 12.6242A0.2 0.2 0 0 1 10.9996 12.8379L8.0981 11.2052A0.2 0.2 0 0 0 7.9019 11.2052L5.0004 12.8379A0.2 0.2 0 0 1 4.7062 12.6242L5.3624 9.3601A0.2 0.2 0 0 0 5.3018 9.1736L2.8523 6.9186A0.2 0.2 0 0 1 2.9647 6.5728L6.2718 6.1882A0.2 0.2 0 0 0 6.4305 6.0729L7.8182 3.0465A0.2 0.2 0 0 1 8.1818 3.0465Z"/></svg><span class="sr-only">Starred</span></span>
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  <span class="hidden block@container(--max-xl) truncate">8.9 MB · 2 days ago</span>
+                </span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell whitespace-nowrap hidden@container(--max-xl)" role="cell"><time datetime="2026-11-10T03:15:00Z" title="10 Nov 2026, 03:15 UTC">2 days ago</time></td>
+              <td class="table-grid-cell table-numeric whitespace-nowrap hidden@container(--max-xl)" role="cell">8.9 MB</td>
+              <td class="table-grid-cell hidden@container(--max-3xl)" role="cell">
+                <div class="avatar-group" role="group" aria-label="Shared with Misaki Sato and Seo-yeon Kim"><span class="avatar avatar-xs"><img class="avatar-image" alt="" width="20" height="20" src="/demo/people/misaki-sato.webp"><span class="avatar-fallback" aria-hidden="true">MS</span></span><span class="avatar avatar-xs"><img class="avatar-image" alt="" width="20" height="20" src="/demo/people/seoyeon-kim.webp"><span class="avatar-fallback" aria-hidden="true">SK</span></span></div>
+              </td>
+              <td class="table-grid-cell table-actions (grid-column-end:-1)" role="cell"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for brand-guidelines-2026.pdf"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+            </tr>
+            <tr class="table-grid-row" role="row" aria-selected="true">
+              <td class="table-grid-cell table-select" role="cell"><input type="checkbox" class="checkbox" aria-label="Select color-palette.xlsx" checked></td>
+              <th class="table-grid-cell table-primary" role="rowheader">
+                <div class="flex items-center gap-sm min-w(0)">
+                  <span class="icon-frame icon-frame-xs shrink(0) overflow-hidden" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M9 2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2ZM12.5 6.72H3.5V7.48H7.12V10.17H3.5V10.93H7.12V14H7.88V10.93H12.5V10.17H7.88V7.48H12.5V6.72Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg></span>
+                  <div class="flex flex-col min-w(0)">
+                <span class="flex min-w(0)">
+                  
+                  <button type="button" class="table-link flex min-w(0)" dir="auto"><span class="overflow-hidden (text-overflow:ellipsis) whitespace-pre">color-palett</span><span class="shrink(0) whitespace-pre">e.xlsx</span></button>
+                  
+                  
+                </span>
+                <span class="flex flex-col min-w(0) fg-text-muted font-regular">
+                  
+                  <span class="hidden block@container(--max-xl) truncate">21.4 kB · 19 Aug 2026</span>
+                </span>
+              </div>
+                </div>
+              </th>
+              <td class="table-grid-cell whitespace-nowrap hidden@container(--max-xl)" role="cell"><time datetime="2026-08-19T07:10:00Z" title="19 Aug 2026, 07:10 UTC">19 Aug 2026</time></td>
+              <td class="table-grid-cell table-numeric whitespace-nowrap hidden@container(--max-xl)" role="cell">21.4 kB</td>
+              <td class="table-grid-cell hidden@container(--max-3xl)" role="cell">
+                <div class="avatar-group" role="group" aria-label="Shared with Misaki Sato"><span class="avatar avatar-xs"><img class="avatar-image" alt="" width="20" height="20" src="/demo/people/misaki-sato.webp"><span class="avatar-fallback" aria-hidden="true">MS</span></span></div>
+              </td>
+              <td class="table-grid-cell table-actions (grid-column-end:-1)" role="cell"><button type="button" class="btn btn-quiet btn-sm btn-square btn-hang-end" aria-label="Actions for color-palette.xlsx"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="sticky-foot sticky-foot-floating mt-auto">
+          <div class="toolbar toolbar-floating" role="toolbar" aria-label="Selection" focusgroup="toolbar wrap">
+            <span class="px-xs whitespace-nowrap fg-text-strong">2 selected</span>
+            <span class="toolbar-separator" role="separator" aria-orientation="vertical"></span>
+            <button type="button" class="btn btn-quiet btn-sm"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 9L8.4994 1.9755A0.5 0.5 0 0 0 7.5054 1.9266L7.5 2L7.5014 9.0379A0.5007 0.5007 0 0 0 7.5892 9.285A0.7044 0.7044 0 0 0 8.4108 9.285A0.4996 0.4996 0 0 0 8.5 9Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 6L7.8586 8.8586A0.2 0.2 0 0 0 8.1414 8.8586L11 6"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg><span class="sr-only@container(--max-xl)">Download</span></button>
+            <button type="button" class="btn btn-quiet btn-sm"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/><path d="M7.5892 6.715A0.4996 0.4996 0 0 0 7.5 7L7.5006 10.5245A0.5 0.5 0 0 0 8.4946 10.5734L8.5 10.5L8.4986 6.9621A0.5007 0.5007 0 0 0 8.4108 6.715A0.7044 0.7044 0 0 0 7.5892 6.715Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 9L7.8586 7.1414A0.2 0.2 0 0 1 8.1414 7.1414L10 9"/></svg><span class="sr-only@container(--max-xl)">Move</span></button>
+            <button type="button" class="btn btn-quiet btn-sm"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.6667" cy="8" r="1.6667"/><circle cx="12" cy="3.3333" r="1.6667"/><circle cx="12" cy="12.6667" r="1.6667"/><path d="M5.12 7.1867L10.5467 4.1467"/><path d="M5.12 8.8133L10.5467 11.8533"/></svg><span class="sr-only@container(--max-xl)">Share</span></button>
+            <button type="button" class="btn btn-quiet btn-sm btn-danger"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5L13.5 4.5"/><path d="M4 4.5L4.4501 13.0526A1 1 0 0 0 5.4488 14L10.5512 14A1 1 0 0 0 11.5499 13.0526L12 4.5"/><path d="M6 4.5L6 3A1 1 0 0 1 7 2L9 2A1 1 0 0 1 10 3L10 4.5"/><path d="M8 7.5L8 11"/></svg><span class="sr-only@container(--max-xl)">Delete</span></button>
+            <span class="toolbar-separator" role="separator" aria-orientation="vertical"></span>
+            <button type="button" class="btn btn-quiet btn-sm btn-square" aria-label="Clear the selection"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <dialog id="pocket-details" class="dialog dialog-drawer dialog-sheet-small" closedby="any" aria-labelledby="pocket-details-dialog-title">
+    <header class="dialog-header">
+      <h2 class="dialog-title" id="pocket-details-dialog-title">Details</h2>
+    </header>
+    <div class="dialog-body">
+      <div class="flex flex-col gap-lg">
+        <div class="grid (place-items:center) overflow-hidden r(10) bg-surface-inset fg-text-muted (aspect-ratio:16/9)" style="--icon-size: 2.5rem"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 11.6L5.5 4.5A1.5 1.5 0 0 1 7 3L13.3787 3A1.5 1.5 0 0 1 14.4393 3.4393L18.0607 7.0607A1.5 1.5 0 0 1 18.5 8.1213L18.5 11.6"/><path d="M14.75 3.75V6.75H17.75L18.1114 7.114A1.4997 1.4997 0 0 1 18.5 8.1213V8.25H14.6A1.35 1.35 0 0 1 13.25 6.9V3A1.9167 1.9167 0 0 1 13.5988 3.0162A1.501 1.501 0 0 1 14.4393 3.4393L14.75 3.75Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M4.25 21V15H6.15C9.2 15 9.2 18.5 6.15 18.5H4.25" stroke-width="1.32"/><path d="M10.55 15H11.7C15.4 15 15.4 21 11.7 21H10.55Z" stroke-width="1.32"/><path d="M20.2 15H16.9V21M16.9 18H19.6" stroke-width="1.32"/></svg></div>
+        <div class="flex flex-col gap-2xs">
+          <span class="sr-only" id="pocket-name-label">Name</span>
+          <div class="editable heading heading-sm">
+              <button type="button" class="editable-preview" id="pocket-name" aria-labelledby="pocket-name-label pocket-name">brand-guidelines-2026.pdf<svg class="icon editable-pencil" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6556 12.4849L3.2844 10.1793A0.7 0.7 0 0 1 3.4647 9.8686L10.505 2.8283A0.7 0.7 0 0 1 11.495 2.8283L13.1717 4.505A0.7 0.7 0 0 1 13.1717 5.495L6.1314 12.5353A0.7 0.7 0 0 1 5.8207 12.7156L3.5151 13.3444A0.7 0.7 0 0 1 2.6556 12.4849Z"/><path d="M9.6667 3.6667L12.3333 6.3333"/></svg></button>
+              
+            </div>
+        </div>
+        <dl class="data-list">
+          <div class="data-list-item"><dt class="data-list-term">Type</dt><dd class="data-list-value">PDF document</dd></div>
+          <div class="data-list-item"><dt class="data-list-term">Size</dt><dd class="data-list-value">8.9 MB</dd></div>
+          <div class="data-list-item"><dt class="data-list-term">Modified</dt><dd class="data-list-value"><time datetime="2026-11-10T03:15:00Z">10 Nov 2026, 03:15 UTC</time></dd></div>
+          <div class="data-list-item"><dt class="data-list-term">Owner</dt><dd class="data-list-value">Misaki Sato</dd></div>
+          <div class="data-list-item">
+            <dt class="data-list-term">Location</dt>
+            <dd class="data-list-value">
+              <nav aria-label="Location">
+                <ol class="breadcrumb">
+                  <li class="breadcrumb-item"><a class="breadcrumb-link" href="#">Atlas Drive</a></li>
+                  <li class="breadcrumb-item"><a class="breadcrumb-link" href="#">Brand</a></li>
+                </ol>
+              </nav>
+            </dd>
+          </div>
+        </dl>
+        <section class="flex flex-col gap-xs" aria-labelledby="pocket-sharing">
+          <div class="flex items-center justify-between gap-xs">
+            <h3 class="heading heading-xs" id="pocket-sharing">Who has access</h3>
+            <button type="button" class="btn btn-xs">Share</button>
+          </div>
+          <ul class="list">
+            <li class="list-row">
+              <span class="avatar avatar-sm list-media" aria-hidden="true"><img class="avatar-image" alt="" width="24" height="24" src="/demo/people/misaki-sato.webp"><span class="avatar-fallback">MS</span></span>
+              <div class="list-body"><p class="list-title">Misaki Sato</p></div>
+              <span class="list-end fg-text-muted">Owner</span>
+            </li>
+            <li class="list-row">
+              <span class="avatar avatar-sm list-media" aria-hidden="true"><img class="avatar-image" alt="" width="24" height="24" src="/demo/people/yiching-lin.webp"><span class="avatar-fallback">YL</span></span>
+              <div class="list-body"><p class="list-title">Yi-ching Lin (you)</p></div>
+              <span class="list-end fg-text-muted">Can view</span>
+            </li>
+            <li class="list-row">
+              <span class="avatar avatar-sm list-media" aria-hidden="true"><img class="avatar-image" alt="" width="24" height="24" src="/demo/people/seoyeon-kim.webp"><span class="avatar-fallback">SK</span></span>
+              <div class="list-body"><p class="list-title">Seo-yeon Kim</p></div>
+              <span class="list-end fg-text-muted">Can view</span>
+            </li>
+          </ul>
+        </section>
+        <section class="flex flex-col gap-xs" aria-labelledby="pocket-activity">
+          <h3 class="heading heading-xs" id="pocket-activity">Activity</h3>
+          <ol class="timeline">
+            <li class="timeline-item">
+              <span class="timeline-marker"></span>
+              <div class="timeline-body">
+                <p class="timeline-title">Misaki Sato changed it</p>
+                <time class="timeline-time" datetime="2026-11-10T03:15:00Z" title="10 Nov 2026, 03:15 UTC">2 days ago</time>
+              </div>
+            </li>
+          </ol>
+        </section>
+      </div>
+    </div>
+    <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="pocket-details" command="close" aria-label="Close details"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+  </dialog>
+  <dialog id="pocket-drawer" class="dialog dialog-drawer dialog-drawer-start" closedby="any" aria-label="Places and folders">
+    <div class="dialog-body flex flex-col">
+      <div class="flex flex-col gap-md grow(1) min-h(0)">
+        <a class="navbar-brand h(40) px-xs" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.0753 8.4838L4.0783 3.6193A1 1 0 0 1 5.003 3L10.997 3A1 1 0 0 1 11.9217 3.6193L13.9247 8.4838A1 1 0 0 1 14 8.8645L14 12.3333A1 1 0 0 1 13 13.3333L3 13.3333A1 1 0 0 1 2 12.3333L2 8.8645A1 1 0 0 1 2.0753 8.4838Z"/><path d="M2.2059 8.1667L2.0753 8.4838A1.0001 1.0001 0 0 0 2 8.8645V9.1667H14V8.8645A1.0001 1.0001 0 0 0 13.9247 8.4838L13.7941 8.1667H2.2059Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><circle cx="4.6667" cy="11" r="0.5" fill="currentColor" stroke="none"/></svg>Atlas Drive</a>
+        <nav class="nav" aria-label="Places">
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg>All files</a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.3333L8 7.8892A0.2 0.2 0 0 0 8.094 8.0588L10.6667 9.6667"/></svg>Recent</a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.25" cy="4.5" r="2"/><path d="M2.25 13.75V12.5C2.25 10.7 3.85 9.5 5.35 9.5H7.15C8.65 9.5 10.25 10.7 10.25 12.5V13.75"/><path d="M11.1 2.6C13.8 2.6 13.8 6.6 11.1 6.6"/><path d="M12 9.5C13.5 9.75 14.25 11.25 14.25 12.5V13.75"/></svg>Shared with me</a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.1818 3.0465L9.5695 6.0729A0.2 0.2 0 0 0 9.7282 6.1882L13.0353 6.5728A0.2 0.2 0 0 1 13.1477 6.9186L10.6982 9.1736A0.2 0.2 0 0 0 10.6376 9.3601L11.2938 12.6242A0.2 0.2 0 0 1 10.9996 12.8379L8.0981 11.2052A0.2 0.2 0 0 0 7.9019 11.2052L5.0004 12.8379A0.2 0.2 0 0 1 4.7062 12.6242L5.3624 9.3601A0.2 0.2 0 0 0 5.3018 9.1736L2.8523 6.9186A0.2 0.2 0 0 1 2.9647 6.5728L6.2718 6.1882A0.2 0.2 0 0 0 6.4305 6.0729L7.8182 3.0465A0.2 0.2 0 0 1 8.1818 3.0465Z"/></svg>Starred</a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5L13.5 4.5"/><path d="M4 4.5L4.4501 13.0526A1 1 0 0 0 5.4488 14L10.5512 14A1 1 0 0 0 11.5499 13.0526L12 4.5"/><path d="M6 4.5L6 3A1 1 0 0 1 7 2L9 2A1 1 0 0 1 10 3L10 4.5"/><path d="M8 7.5L8 11"/></svg>Trash<span class="nav-end">2</span></a>
+        </nav>
+        <section class="flex flex-col gap-2xs" aria-labelledby="pocket-folders">
+          <h2 class="eyebrow px-xs" id="pocket-folders">Folders</h2>
+          <ul class="tree" role="tree" aria-labelledby="pocket-folders">
+            <li role="none">
+              <div class="tree-item tree-toggle" role="treeitem" aria-selected="false" tabindex="-1"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Archive 2025</span></div>
+              <ul class="tree-sub" role="group"></ul>
+            </li>
+            <li role="none">
+              <div class="tree-item tree-toggle" role="treeitem" aria-selected="true" aria-expanded="true" tabindex="0"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Brand</span></div>
+              <ul class="tree-sub" role="group">
+                <li role="none">
+                  <div class="tree-item tree-toggle" role="treeitem" aria-selected="false" tabindex="-1"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Logos</span></div>
+                  <ul class="tree-sub" role="group"></ul>
+                </li>
+                <li role="none">
+                  <div class="tree-item tree-toggle" role="treeitem" aria-selected="false" aria-expanded="false" tabindex="-1"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Photography</span></div>
+                  <ul class="tree-sub" role="group">
+                    <li role="none">
+                      <div class="tree-item tree-toggle" role="treeitem" aria-selected="false" tabindex="-1"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">2026 autumn shoot</span></div>
+                      <ul class="tree-sub" role="group"></ul>
+                    </li>
+                  </ul>
+                </li>
+              </ul>
+            </li>
+            <li role="none">
+              <div class="tree-item tree-toggle" role="treeitem" aria-selected="false" aria-expanded="false" tabindex="-1"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Finance</span></div>
+              <ul class="tree-sub" role="group">
+                <li role="none">
+                  <div class="tree-item tree-toggle" role="treeitem" aria-selected="false" aria-expanded="false" tabindex="-1"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Invoices</span></div>
+                  <ul class="tree-sub" role="group">
+                    <li role="none">
+                      <div class="tree-item tree-toggle" role="treeitem" aria-selected="false" tabindex="-1"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">2026</span></div>
+                      <ul class="tree-sub" role="group"></ul>
+                    </li>
+                  </ul>
+                </li>
+              </ul>
+            </li>
+            <li role="none">
+              <div class="tree-item tree-toggle" role="treeitem" aria-selected="false" aria-expanded="false" tabindex="-1"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Launch 2.0</span></div>
+              <ul class="tree-sub" role="group">
+                <li role="none">
+                  <div class="tree-item tree-toggle" role="treeitem" aria-selected="false" tabindex="-1"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Press kit</span></div>
+                  <ul class="tree-sub" role="group"></ul>
+                </li>
+                <li role="none">
+                  <div class="tree-item tree-toggle" role="treeitem" aria-selected="false" tabindex="-1"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Recordings</span></div>
+                  <ul class="tree-sub" role="group"></ul>
+                </li>
+              </ul>
+            </li>
+            <li role="none">
+              <div class="tree-item tree-toggle" role="treeitem" aria-selected="false" tabindex="-1"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Partner handoff</span></div>
+              <ul class="tree-sub" role="group"></ul>
+            </li>
+            <li role="none">
+              <div class="tree-item tree-toggle" role="treeitem" aria-selected="false" aria-expanded="false" tabindex="-1"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Research</span></div>
+              <ul class="tree-sub" role="group">
+                <li role="none">
+                  <div class="tree-item tree-toggle" role="treeitem" aria-selected="false" tabindex="-1"><svg class="icon tree-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="tree-label">Customer interviews</span></div>
+                  <ul class="tree-sub" role="group"></ul>
+                </li>
+              </ul>
+            </li>
+          </ul>
+        </section>
+        <div class="flex flex-col gap-sm mt-auto">
+        
+        
+        <label class="field px-xs pb-xs">
+          <span>6.2 GB of 15 GB used</span>
+          <meter class="meter meter-sm" min="0" max="15" low="11" high="13.5" optimum="0" value="6.2">6.2 GB of 15 GB</meter>
+        </label>
+      </div>
+      </div>
+    </div>
+    <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="pocket-drawer" command="close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+  </dialog>
+</div>`} />
+
+- **侧边栏成为[抽屉](/components/dialog#drawer-start)。** 框架窄于 48rem 时，侧边栏离开，一个带 `shell-toggle` 的按钮会打开 `dialog-drawer dialog-drawer-start`。模块把同样的节点，即各个位置、树形视图和存储空间，移进抽屉，因此始终只有一棵树，已展开的文件夹也会保留。
+- **路径就是向上的途径。** 面包屑导航让位于一个低调的链接，指向当前打开的文件夹的上级文件夹，这里是“‹ Atlas Drive”。它下方的 `<h1>` 是当前文件夹。
+- **控件占两行。** 第一行是标题和视图切换；第二行是排序和搜索，搜索占据剩余的空间。
+- **详情成为[小屏幕上的底部面板](/components/dialog#sheet-small)。** 框架窄于 64rem 时，补充区域消失，同一个面板显示在对话框 `dialog-drawer dialog-sheet-small` 中：在平板上是末端的抽屉，在窄于 40rem 或矮于 30rem 的视口中是从底部升起的面板。由对话框自身的查询决定，因此宽度变化时不需要替换任何内容。
+- **选择操作栏位于底部。** 它仍在原来的位置，拇指可以够到，以图标显示，并为辅助技术保留各自的名称。
+- **长按会打开项目的菜单。** [上下文菜单](/components/menu#context-menu)行为脚本会计算手指静止按住的时长，并像右键点击一样打开菜单。每一行末尾的按钮会打开同一个菜单，而且始终存在。
+
+## 移动 \{#moving\}
+
+移动内容有四种方式，最后一种本身就是完整的。
+
+- **文件夹在树形视图中移动。** 文件夹中的子文件夹与列表中一样按名称排序，因此这是一个[自有顺序的树形视图](/components/tree#sorted)：移动只选择要移入的文件夹，该文件夹会被圈出。拖动时，指针下方的文件夹或包含它的文件夹会被圈出；树形视图自己的按键可以在各个文件夹之间移动：按 <kbd>Alt</kbd> 加 <kbd>Enter</kbd> 拿起获得焦点的行，用方向键选择文件夹，按 <kbd>Enter</kbd> 放下，按 <kbd>Esc</kbd> 放回原处。树形视图会在其 `tree-status` 中播报每一步。模块会取消树形视图的 `move`，把这次移动写入云盘，并把该行放到目标文件夹中按名称应在的位置，树形视图随后[在那里找到它](/components/tree#move-event)，让它获得焦点，并播报它所在的位置。文件夹不能移到已有同名文件夹的地方：这样的目标文件夹在被圈出之前就会被拒绝，按键也会跳过它。
+- **把一行或一个图块拖到侧边栏中的文件夹上。** 拖动已选项目之一时，会带上整个选择；拖动其他项目时，只带上那一个。标记由树形视图自己绘制：模块通过 [`target(row)`](/components/tree#target) 向树形视图请求标记，它会用 `tree-item-into` 圈出该文件夹；指针停在已折叠的文件夹上时，该文件夹会展开，因此可以到达其中的文件夹。
+- **把一行或一个图块拖到列表中的文件夹上。** 能接受放置的行会被 [`table-into`](/components/table#into) 圈出，这是表格用来表示拖动落点的状态。文件夹的图块使用 [`card-into`](/components/card#into)，这是卡片表示同一种落点的状态，绘制为同样墨色的同样轮廓。只有能接收所拖内容的文件夹才会被圈出：文件不会，所拖项目本身不会，会移入自身的文件夹也不会。拖动停在列表某一端附近时，浏览器会滚动列表。
+- **Move to… 是一个带有第二个树形视图的对话框。** 每个菜单和选择操作栏中都有它，这是使用键盘和触控时的移动方式。按下一个文件夹即可选中它，按钮会说明移到哪里：“Move to Brand”。文件夹不能移入自身。目标位置已有同名文件时，文件会加上一个编号，与 Keep both 的做法相同。
+
+无论项目放到了哪里，每次移动最后都会显示一条带 Undo 的轻提示；Delete 也一样，因为它只是把项目移到回收站。在回收站中，项目提供 Restore 和 Delete forever，后者会先询问。
+
+## 哪些操作需要脚本 \{#script\}
+
+即使页面没有自己的脚本，组件也能提供不少功能：对话框、菜单的打开和关闭、抽屉、灯箱、视图切换的单选按钮以及下拉选择框。库中的行为脚本按各自页面的说明绑定：两个树形视图使用 `tree`，菜单的按键使用 `menu`，右键点击和长按使用 `contextMenu`，选择操作栏使用 `toolbar`，轻提示区域使用 `toast`，详情中的名称使用 `editable`，灯箱中的图片使用 `carousel`。其余部分是示例自己的脚本，分成几个小模块，每个模块都以其负责的内容命名。
+
+| 文件 | 内容 |
+| --- | --- |
+| `data.js` | 初始数据：人员、文件夹、文件、活动 |
+| `format.js` | 大小、日期、类型、名称的两个部分、排序 |
+| `drive.js` | 数据模型：文件夹中有什么、路径、已被占用的名称、回收站 |
+| `rows.js` | 根据标记中的模板填写一行或一个图块 |
+| `main.js` | 其他模块共用的内容：页面的各个部分、状态、只播报一次的文字、地址 |
+| `listing.js` | 标题、路径、两种形式的列表，以及列表为空时的文字 |
+| `going.js` | 打开文件夹或位置、排序、搜索、视图 |
+| `selection.js` | 复选框、范围选择、全选复选框、操作栏 |
+| `folders.js` | 侧边栏的树形视图：打开、移动和重命名文件夹，以及接收从列表拖来的内容的文件夹 |
+| `actions.js` | 移动、移到回收站及其撤销、恢复、永久删除、加星标、打开 |
+| `menus.js` | 所有项目共用的一个菜单、右键点击、列表的按键 |
+| `details.js` | 详情面板、其中的重命名，以及它在各种宽度下的位置 |
+| `dialogs.js` | Move to、New folder、Share |
+| `receive.js` | 到达的文件：放到区域上的文件、已被占用的名称、唯一的那条轻提示 |
+| `uploads.js` | 上传的计时器：进度、失败、重试、取消 |
+
+`mount(root)` 构建一个对象 `app`，并依次交给每个模块；每个模块把其他模块要调用的内容添加到这个对象上。没有任何全局变量，`mount` 返回的函数会停止所有监听器、计时器和观察器，并把标记恢复原样。
+
+- **地址。** 文件夹写作 `?path=/Brand/Photography`，位置写作 `?place=starred`，通过 `history.pushState` 写入，因此按“返回”会回到上一个文件夹，也可以发送指向某个文件夹的链接。到达后，焦点移到 `<h1>` 上，屏幕阅读器随即朗读它。
+- **所有项目共用一个菜单。** 唯一的 `menu` 弹出层在显示之前填入内容，内容来自打开它的按钮所在的行，或右键点击位置下的项目。在回收站中，它只提供 Restore 和 Delete forever。
+- **在树形视图中按下文件夹会打开它。** 文件夹既是分支，也是可以前往的地方，因此树形视图的每一行都带有 `aria-selected`，这使它成为[可打开的分支](/components/tree#branches-that-open)：按下该行、按 <kbd>Enter</kbd> 或 <kbd>Space</kbd> 都会选中它，只有它的箭头和左右方向键才会展开或折叠它。模块监听树形视图的 `change` 并打开该文件夹；选中的行就是列表所显示的文件夹。Move to 对话框中的树形视图也以同样的方式选择文件夹。
+- **内容离开后的焦点。** 删除或移动之后，焦点移到下一行，或上一行，或标题上。从菜单项打开的对话框关闭时，会把焦点还给打开该菜单的控件，因为对话框关闭时菜单项本身已经不在了。
+- **面板的位置。** 框架上的 `ResizeObserver` 会在框架自身的阈值处，把各个位置和详情在各栏与对应的对话框之间移动。浏览器支持时使用 `moveBefore()`，因此字段在移动过程中会保留焦点。
+
+模块写出的标记保存在页面中的 `<template>` 元素里，每个部分都位于其组件的根元素之内，因此它用到的每个类名都在编译器读取、契约可以检查的源码中。
+
+## 键盘操作 \{#keyboard\}
+
+表格[没有自己的按键](/components/table#keyboard)：与表格页面所述一样，每个复选框、名称和菜单按钮都在 Tab 键顺序中。树形视图只占一个 Tab 键停靠点，其中的焦点用方向键移动，选择操作栏的工具栏也是如此。在树形视图中，<kbd>Enter</kbd> 打开获得焦点的文件夹，<kbd>ArrowRight</kbd> 和 <kbd>ArrowLeft</kbd> 展开和折叠它，<kbd>F2</kbd> 重命名它，<kbd>Alt</kbd> 加 <kbd>Enter</kbd> 拿起它；这些都是[树形视图的按键](/components/tree#keyboard)。页面为列表添加了几个按键，都作用于获得焦点的行或图块：
+
+| 按键 | 作用 |
+| --- | --- |
+| <kbd>Enter</kbd> | 打开该项：在其名称上按，名称是链接或按钮 |
+| <kbd>F2</kbd> | 在详情中重命名它 |
+| <kbd>Delete</kbd> | 把它，或它所在的选择，移到回收站 |
+| <kbd>Ctrl</kbd> 或 <kbd>⌘</kbd> 加 <kbd>A</kbd> | 选择列出的所有内容 |
+| <kbd>Shift</kbd> 加 <kbd>F10</kbd> | 像右键点击一样打开该项的菜单 |
+| <kbd>Esc</kbd> | 清除选择 |
+
+菜单在各项旁边以 `menu-shortcut` 显示同样的按键。
+
+## 无障碍 \{#accessibility\}
+
+- 地标包括：侧边栏，这是一个名为“Places and folders”的补充区域；主区域，以 `<h1>` 命名；以及详情，存在期间以其标题命名。第一个链接是通往主区域的[跳过链接](/components/skip)。
+- 各个位置是一个 `<nav>`，其中的当前链接带有 `aria-current="page"`。各个文件夹是一个 `role="tree"`；打开的文件夹是其中的选中行，带有 `aria-selected="true"`，通往它的路径都已展开。每个文件夹都带有 `aria-selected`，因此屏幕阅读器会听到这是一个可以选择的行，并通过 `aria-expanded` 得知它可以展开。
+- 每个只有图标的按钮都有名称：“Actions for launch-plan-2.0.pdf”“Cancel the upload of press-photos-batch-2.zip”“Close details”。
+- 选择状态有意表达两次：行上的 `aria-selected` 和该行的复选框。已勾选的复选框是一个形状，因此状态不依赖于底色，在强制颜色模式下也是如此。
+- 实时区域很少。一个礼貌播报的 `role="status"` 说明选择情况以及读者到达了哪里；每个树形视图都有自己的 `tree-status`；轻提示有自己的区域；灯箱会统计图片数量。`role="alert"` 只留给会让读者停下来的情况：文件夹加载失败和名称被拒绝。
+- 轻提示中的 Undo 只是一条捷径，而不是唯一的恢复途径：删除的内容在回收站中，移动的内容也可以再移回去。
+- 文件类型绝不只用图标表示。详情中用文字写明“PDF document”，名称也始终显示扩展名。
+- 对话框是原生的，因此焦点会被限制在其中，并在关闭时返回。模块补上了浏览器无从得知的情况：从菜单打开的对话框，以及已离开列表的项目。
+- 页面没有添加任何自己的动画。抽屉、底部面板、轻提示和骨架屏都与各自的组件一样遵循 `prefers-reduced-motion`。
+- 拖动绝不是唯一的方式。上传有按钮，移动有对话框，文件夹还可以用树形视图的按键在树形视图中移动。能接收放置的文件夹周围的轮廓是为拖动中的指针绘制的；移动了什么会在之后通过轻提示和树形视图的状态区域播报。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['tree', 'table', 'card', 'breadcrumb', 'menu', 'dropzone', 'progress', 'meter', 'lightbox', 'editable', 'toolbar', 'sticky-foot', 'dialog', 'toast', 'empty', 'skeleton', 'timeline', 'avatar', 'segmented', 'auto-grid']} />
+
+<ComponentLinks kind="blocks" slugs={['table-view', 'file-upload', 'share', 'empty-state', 'sidebar']} />
+
+<ComponentLinks kind="pages" slugs={['app-shell', 'master-detail', 'results']} />

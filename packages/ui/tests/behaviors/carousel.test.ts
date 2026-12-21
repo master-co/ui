@@ -217,3 +217,200 @@ test('carousel: a slide hidden when it attached and shown later is watched, and 
     delete (globalThis as any).IntersectionObserver
   }
 })
+
+const gallery = `<button type="button" id="open-tide" aria-controls="g-tide">Open the tide</button>
+<div class="carousel-view">
+  <div class="carousel" role="region" aria-label="Field notes" tabindex="0">
+    <figure class="carousel-slide" id="g-jetty" data-value="jetty"><img src="/jetty.webp" alt="A jetty" loading="lazy"></figure>
+    <figure class="carousel-slide" id="g-tide" data-value="tide"><img src="/tide.webp" alt="Low tide" loading="lazy"></figure>
+    <figure class="carousel-slide" id="g-light" data-value="light"><img src="/light.webp" alt="A lighthouse" loading="lazy"></figure>
+    <figure class="carousel-slide" id="g-pines" data-value="pines"><img src="/pines.webp" alt="Pines" loading="lazy"></figure>
+  </div>
+  <button type="button" class="btn btn-square carousel-previous" aria-label="Previous picture"></button>
+  <button type="button" class="btn btn-square carousel-next" aria-label="Next picture"></button>
+  <output class="badge carousel-status">1 of 4</output>
+  <nav class="carousel-thumbnails" aria-label="Choose a picture">
+    <a class="carousel-thumbnail" href="#g-jetty" aria-label="Show picture 1 of 4: the jetty"><img class="carousel-thumbnail-image" src="/jetty-s.webp" alt=""></a>
+    <a class="carousel-thumbnail" href="#g-tide" aria-label="Show picture 2 of 4: low tide"><img class="carousel-thumbnail-image" src="/tide-s.webp" alt=""></a>
+    <button type="button" class="carousel-thumbnail" aria-controls="g-light" aria-label="Show picture 3 of 4: the lighthouse"><img class="carousel-thumbnail-image" src="/light-s.webp" alt=""></button>
+    <a class="carousel-thumbnail" href="#g-pines" aria-label="Show picture 4 of 4: pines"><img class="carousel-thumbnail-image" src="/pines-s.webp" alt=""></a>
+  </nav>
+</div>`
+
+function stage(options = {}) {
+  const page = dom(gallery)
+  const scrolled: string[] = []
+  for (const slide of page.all('.carousel-slide')) slide.scrollIntoView = (init: any) => { scrolled.push(`${slide.id} ${init?.behavior}`) }
+  const followed: string[] = []
+  const focused: string[] = []
+  for (const thumbnail of page.all<HTMLElement>('.carousel-thumbnail')) {
+    thumbnail.scrollIntoView = (init: any) => { followed.push(`${thumbnail.getAttribute('aria-label')} ${init?.container}`) }
+    thumbnail.focus = () => { focused.push(thumbnail.getAttribute('aria-label')!) }
+  }
+  const heard: string[] = []
+  page.document.body.addEventListener('change', () => heard.push('change'))
+  const handle = carousel(page.one('.carousel-view'), options)
+  const thumbnails = () => page.all<HTMLElement>('.carousel-thumbnail')
+  const marked = () => thumbnails().map(thumbnail => `${thumbnail.getAttribute('aria-current') ?? '-'}/${thumbnail.getAttribute('tabindex')}`)
+  return { ...page, handle, scrolled, followed, focused, heard, thumbnails, marked, status: () => page.one('.carousel-status').textContent }
+}
+
+test('carousel: the thumbnail of the current slide is marked and is the one in the tab order', () => {
+  const { handle, marked } = stage()
+  assert.deepEqual(marked(), ['true/0', '-/-1', '-/-1', '-/-1'])
+  handle.value = 'light'
+  assert.deepEqual(marked(), ['-/-1', '-/-1', 'true/0', '-/-1'], 'a button that names its slide in aria-controls is a thumbnail too')
+})
+
+test('carousel: a thumbnail that is a link moves the track alone, and one asked for in a new tab is the browser\'s', () => {
+  const { handle, click, thumbnails, scrolled, heard, window } = stage()
+  assert.equal(click(thumbnails()[1]), false, 'the link is not followed: the page stays and the address does not change')
+  assert.equal(handle.value, 'tide')
+  assert.deepEqual(scrolled, ['g-tide smooth'])
+  assert.deepEqual(heard, ['change'])
+  const asked = new window.MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true })
+  assert.equal(thumbnails()[3].dispatchEvent(asked), true)
+  assert.equal(handle.value, 'tide', 'a click with a modifier chooses nothing')
+})
+
+test('carousel: the arrow keys, Home and End walk the strip, show each picture and take the focus along', () => {
+  const { handle, key, thumbnails, focused, marked } = stage()
+  assert.equal(key(thumbnails()[0], 'ArrowRight'), true)
+  assert.equal(handle.value, 'tide')
+  assert.deepEqual(focused, ['Show picture 2 of 4: low tide'])
+  key(thumbnails()[1], 'ArrowDown')
+  assert.equal(handle.value, 'light', 'down is after too, for a strip that stands in a column')
+  key(thumbnails()[2], 'End')
+  assert.equal(handle.value, 'pines')
+  assert.equal(key(thumbnails()[3], 'ArrowRight'), true, 'at the end the key is still the strip\'s')
+  assert.equal(handle.value, 'pines', 'and there is nowhere further to go')
+  key(thumbnails()[3], 'ArrowUp')
+  assert.equal(handle.value, 'light')
+  key(thumbnails()[2], 'Home')
+  assert.equal(handle.value, 'jetty')
+  assert.deepEqual(marked(), ['true/0', '-/-1', '-/-1', '-/-1'])
+  assert.equal(key(thumbnails()[0], 'a'), false, 'a key it does not handle is left alone')
+})
+
+test('carousel: right to left, the left arrow is the one that goes on', () => {
+  const page = stage()
+  const computed = globalThis.getComputedStyle
+  globalThis.getComputedStyle = ((element: any, pseudo?: string) => element === page.one('.carousel-view') ? { ...computed(element), direction: 'rtl' } : computed(element, pseudo)) as typeof getComputedStyle
+  try {
+    page.key(page.thumbnails()[0], 'ArrowLeft')
+    assert.equal(page.handle.value, 'tide')
+    page.key(page.one('.carousel'), 'ArrowRight')
+    assert.equal(page.handle.value, 'jetty')
+  } finally {
+    globalThis.getComputedStyle = computed
+  }
+})
+
+test('carousel: in a view the arrow keys step a slide from the track and its buttons, Home and End from the track', () => {
+  const { handle, key, one, heard } = stage()
+  const track = one('.carousel')
+  assert.equal(key(track, 'ArrowRight'), true)
+  assert.equal(handle.value, 'tide')
+  key(one('.carousel-next'), 'ArrowRight')
+  assert.equal(handle.value, 'light')
+  key(track, 'End')
+  assert.equal(handle.value, 'pines')
+  key(track, 'Home')
+  assert.equal(handle.value, 'jetty')
+  assert.equal(heard.length, 4, 'each of them is the reader\'s change')
+  assert.equal(key(one('.carousel-next'), 'End'), false, 'End on a button is not the track\'s')
+  assert.equal(key(track, 'ArrowDown'), false, 'a row leaves the up and down arrows to the page')
+  assert.equal(key(one('.carousel-slide img'), 'ArrowRight'), false, 'what a slide holds keeps its own keys')
+})
+
+test('carousel: the status says which slide of how many, in the page\'s words when it gives them', () => {
+  const first = stage()
+  assert.equal(first.status(), '1 of 4')
+  first.click(first.one('.carousel-next'))
+  assert.equal(first.status(), '2 of 4')
+  const named = stage({ value: 'light', status: (index: number, count: number, slide: HTMLElement) => `${index} / ${count}: ${slide.id}` })
+  assert.equal(named.status(), '3 / 4: g-light')
+  // The words of the last slide are handed to the stylesheet, which holds the badge at their width.
+  assert.equal(first.one<HTMLElement>('.carousel-status').style.getPropertyValue('--carousel-status-widest'), '"4 of 4"')
+  assert.equal(named.one<HTMLElement>('.carousel-status').style.getPropertyValue('--carousel-status-widest'), '"4 / 4: g-pines"')
+})
+
+test('carousel: a control outside the view that names a slide goes to it', () => {
+  const { handle, click, one, heard, marked } = stage()
+  click(one('#open-tide'))
+  assert.equal(handle.value, 'tide')
+  assert.deepEqual(heard, ['change'])
+  assert.deepEqual(marked(), ['-/-1', 'true/0', '-/-1', '-/-1'])
+  handle()
+  click(one('.carousel-next'))
+  assert.equal(handle.value, 'tide', 'detached, it hears nothing')
+})
+
+test('carousel: the current thumbnail is kept in view by the strip alone, never by a call that could move the page', () => {
+  const plain = stage()
+  const strip = plain.one<HTMLElement>('.carousel-thumbnails')
+  const moved: string[] = []
+  strip.scrollBy = ((init: any) => { moved.push(`${init.left} ${init.top} ${init.behavior}`) }) as typeof strip.scrollBy
+  strip.getBoundingClientRect = () => ({ left: 0, right: 200, top: 0, bottom: 64 }) as DOMRect
+  plain.thumbnails().forEach((thumbnail, index) => {
+    thumbnail.getBoundingClientRect = () => ({ left: index * 72, right: index * 72 + 64, top: 0, bottom: 64 }) as DOMRect
+  })
+  plain.click(plain.thumbnails()[3])
+  assert.deepEqual(plain.followed, [], 'a browser that does not read the container option is not asked')
+  assert.deepEqual(moved, ['80 0 smooth'], 'the strip is moved by what the thumbnail lacks')
+  plain.click(plain.thumbnails()[1])
+  assert.deepEqual(moved, ['80 0 smooth'], 'a thumbnail already in view moves nothing')
+  const page = stage()
+  const create = page.document.createElement.bind(page.document)
+  page.document.createElement = ((name: string) => {
+    const element = create(name)
+    if (name === 'div') element.scrollIntoView = (init: any) => { void init?.container }
+    return element
+  }) as typeof page.document.createElement
+  page.click(page.thumbnails()[3])
+  assert.deepEqual(page.followed, ['Show picture 4 of 4: pines nearest'])
+})
+
+test('carousel: a track that appears shows its slide at once, and only the pictures beside it stop waiting', () => {
+  let measure: (entries: { contentRect: { width: number, height: number } }[]) => void = () => {}
+  ;(globalThis as any).ResizeObserver = class {
+    constructor(callback: typeof measure) { measure = callback }
+    observe() {}
+    disconnect() {}
+  }
+  try {
+    const { handle, all, scrolled, click, one } = stage()
+    const waiting = () => all<HTMLImageElement>('.carousel-slide img').map(picture => picture.getAttribute('loading'))
+    // In a dialog that is closed the track is not drawn: nothing is fetched early.
+    measure([{ contentRect: { width: 0, height: 0 } }])
+    click(one('#open-tide'))
+    assert.deepEqual(waiting(), ['lazy', 'lazy', 'lazy', 'lazy'])
+    scrolled.length = 0
+    measure([{ contentRect: { width: 640, height: 480 } }])
+    assert.deepEqual(scrolled, ['g-tide instant'], 'the slide chosen while it was closed is shown without gliding')
+    assert.deepEqual(waiting(), ['eager', 'eager', 'eager', 'lazy'])
+    handle.value = 'light'
+    assert.deepEqual(waiting(), ['eager', 'eager', 'eager', 'eager'])
+    scrolled.length = 0
+    measure([{ contentRect: { width: 700, height: 500 } }])
+    assert.deepEqual(scrolled, [], 'a track that only changes size is left where it is')
+  } finally {
+    delete (globalThis as any).ResizeObserver
+  }
+})
+
+test('carousel: a track drawn from the start is not scrolled by its first measure', () => {
+  let measure: (entries: { contentRect: { width: number, height: number } }[]) => void = () => {}
+  ;(globalThis as any).ResizeObserver = class {
+    constructor(callback: typeof measure) { measure = callback }
+    observe() {}
+    disconnect() {}
+  }
+  try {
+    const { scrolled } = stage()
+    measure([{ contentRect: { width: 640, height: 480 } }])
+    assert.deepEqual(scrolled, [])
+  } finally {
+    delete (globalThis as any).ResizeObserver
+  }
+})

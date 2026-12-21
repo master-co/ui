@@ -2,11 +2,10 @@
 title: "スロープグラフ"
 description: "スロープチャートで二つの時点を比較します。線の両端の値から、上昇・下降した系列や順位の入れ替わりを読み取れます。"
 ---
-
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
-スロープグラフでは2つの時点を左右に並べ、系列ごとに値を直線で結びます。線の傾きと交差を見るだけで、値の増減や系列間の順位の入れ替わりが分かります。始点には値、終点には値と系列名を表示するため、目盛りや凡例は不要です。
+スロープグラフでは 2 つの時点を左右に並べ、系列ごとに値を直線で結びます。線の傾きと交差を見るだけで、値の増減や系列間の順位の入れ替わりが分かります。始点には値、終点には値と系列名を表示するため、目盛りや凡例は不要です。
 
 <ComponentPreview name="slope" height={396} narrowHeight={416} title="スロープグラフ" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
   <div class="card-header">
@@ -30,13 +29,113 @@ addEventListener('DOMContentLoaded', function () {
     format: function (value) { return value + '%' }
   })
 })
-</script>`} caption="線にポインターを合わせると、ほかの線が薄くなり、詳細表示にその線の値が並びます。" />
+</script>`} caption="線にポインターを合わせると、ほかの線が薄くなり、値表示にその線の値が並びます。" />
 
 Firefox の割合は 9% から 3% へ、6 ポイント低下しています。最初の 9% を基準にすると減少率は約 67% です。線は観測した 2 時点を結んでおり、その間の各年の値は記録されていません。
 
-このグラフでは、目盛りの各段階とは別に、系列全体を1つのデータ点として扱います。ポインターを合わせるか矢印キーを使うと線全体が選択され、ほかの線が薄くなります。端で重なりそうなラベルは、上にあるラベルとの間隔を確保しながら、それぞれの線にできるだけ近い位置にずらします。系列が6〜7本を超えると端が混み合うため、残りを1本にまとめるか、凡例付きの[折れ線グラフ](/charts/line)を使います。
+このグラフでは、目盛りの各段階とは別に、系列全体を 1 つのデータ点として扱います。ポインターを合わせるか矢印キーを使うと線全体が選択され、ほかの線が薄くなります。端で重なりそうなラベルは、上にあるラベルとの間隔を確保しながら、それぞれの線にできるだけ近い位置にずらします。系列が 6〜7 本を超えると端が混み合うため、残りを 1 本にまとめるか、凡例付きの[折れ線グラフ](/charts/line)を使います。
 
-ラベルは3つ以上指定でき、その場合は各ラベルの位置で線が折れ曲がります。スロープグラフは2時点を1本の直線で結ぶと変化が伝わりやすいため、ラベルが多い場合は[折れ線グラフ](/charts/line)のほうが読みやすくなります。
+ラベルは 3 つ以上指定でき、その場合は各ラベルの位置で線が折れ曲がります。スロープグラフは 2 時点を 1 本の直線で結ぶと変化が伝わりやすいため、ラベルが多い場合は[折れ線グラフ](/charts/line)のほうが読みやすくなります。
+
+## 注目すべき線 \{#emphasis\}
+
+7 本の線があっても、話の中心はたいてい 2 本です。最も大きく下がった線と、最も大きく上がった線です。その 2 本にそれぞれ `category` を指定し、残りには `category: 'gray'` を指定します。グレーの線は残るため、2 本はほかの線と比べて読まれ、どの線も引き続き値と名前で終わります。
+
+<ComponentPreview name="emphasis" height={428} narrowHeight={448} title="注目すべき線" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">Median in milliseconds, 2023 and 2025</p>
+  </div>
+  <figure class="chart" id="regions" style="--chart-height: 16rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('regions'), {
+    type: 'slope',
+    label: 'Median latency by region in 2023 and 2025, in milliseconds',
+    labels: ['2023', '2025'],
+    series: [
+      { name: 'Seoul', category: 'gray', values: [41, 43] },
+      { name: 'Tokyo', category: 'gray', values: [50, 49] },
+      { name: 'Singapore', category: 'gray', values: [57, 61] },
+      { name: 'Frankfurt', category: 'gray', values: [65, 67] },
+      { name: 'London', category: 'gray', values: [72, 73] },
+      { name: 'Virginia', category: 'blue', values: [82, 55] },
+      { name: 'São Paulo', category: 'orange', values: [96, 108] }
+    ]
+  })
+})
+</script>`} caption="グレーの線にポインターを合わせるか、矢印キーで移動すると、その線は色を保ったまま、ほかの線が薄くなります。" />
+
+グレーは、その線が常に背景であることを示します。すべての線が主題で、そのうち 2 本が話の中心である場合は、色を保ったまま `highlight` にその名前を指定します（`highlight: ['Virginia', 'São Paulo']`）。ほかの線は、どれかにポインターを合わせるまで薄くなり、位置と順序は保たれます。違いは[前面に出す系列](/components/chart#highlight)で説明しています。
+
+端が近い場合、ラベルは互いに離れるようずらされ、線上にぴったりとは置かれなくなります。ポインターを合わせると、線とその値表示でどれがどれかがわかります。系列名はプロットの後に省略せずに表示されるため、名前が長いほど線の幅が狭くなります。名前は短くし、数値も同様にしてください。単位は説明文で一度だけ伝えます。
+
+## 変化を表示する \{#change\}
+
+`change: true` を指定すると、各線の最初の値から最後の値までの変化を、符号付きで、`format` が値を整形するのと同じ形で、最後の値の後に表示します（`55 (-27)  Virginia`）。値が割合の場合、`format` は変化も割合として `-5%` と書いてしまいますが、実際は 5 ポイントの差です。そのように書き出す関数を `change` に指定すると、端は `77% (-5 pts)  Virginia` となります。値表示では変化が最後に示されます。
+
+<ComponentPreview name="change" height={396} title="変化を表示する" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Cache hits</h3>
+    <p class="card-description">Share of requests, 2024 and 2025</p>
+  </div>
+  <figure class="chart" id="hits"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('hits'), {
+    type: 'slope',
+    change: function (change) { return change + ' pts' },
+    label: 'Share of requests served from the cache by region in 2024 and 2025, in percent',
+    labels: ['2024', '2025'],
+    series: [
+      { name: 'Tokyo', values: [71, 84] },
+      { name: 'Virginia', values: [82, 77] },
+      { name: 'Frankfurt', values: [64, 79] },
+      { name: 'São Paulo', values: [48, 69] }
+    ],
+    format: function (value) { return value + '%' }
+  })
+})
+</script>`} />
+
+最も大きく伸びたのは São Paulo で 21 ポイント、下がった地域は Virginia だけです。ラベルが 3 つ以上でも、その間で線がどう動くかにかかわらず、変化は最初の値から最後の値までです。
+
+## 3 つの時点 \{#three\}
+
+3 つ目のラベルを加えると、前、最中、後のように、どの線にも折れ目ができます。数値は引き続き最初と最後の端にだけ表示されるため、中間の時点は折れ目から読み取り、正確な値は値表示で確認します。ラベルが 3、4 個を超えると折れ目は傾向になり、目盛りのある[折れ線グラフ](/charts/line)のほうが読みやすくなります。
+
+<ComponentPreview name="three" height={396} title="3 つの時点" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Accounts</h3>
+    <p class="card-description">Share by plan in 2021, 2023 and 2025</p>
+  </div>
+  <figure class="chart" id="plan-share"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('plan-share'), {
+    type: 'slope',
+    label: 'Share of accounts by plan in 2021, 2023 and 2025, in percent',
+    labels: ['2021', '2023', '2025'],
+    series: [
+      { name: 'Free', values: [68, 61, 47] },
+      { name: 'Pro', values: [24, 27, 34] },
+      { name: 'Team', values: [8, 12, 19] }
+    ],
+    format: function (value) { return value + '%' }
+  })
+})
+</script>`} />
+
+## アクセシビリティ \{#accessibility\}
+
+- 系列がグラフのデータ点になるため、プロットは系列のリストになり、各系列は「Firefox: 2019 9%, 2024 3%」のように各ラベルでの値を伝えます。矢印キーは `series` の順に線から線へ移動します。
+- リストは 2 つの値を伝え、[`change`](#change) を指定すると最後にその間の変化を「Virginia: 2024 82%, 2025 77%, Change -5 pts」のように伝えます。指定しない場合、変化が利用者に持ち帰ってほしい数値であれば、グラフの周りの文章で伝えてください。
+- どの線も値と名前で終わるため、[注目すべき線](#emphasis)のグレーの線も含め、色だけで線を区別することはありません。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
 
 ## オプション \{#options\}
 
@@ -45,11 +144,13 @@ Firefox の割合は 9% から 3% へ、6 ポイント低下しています。�
 | `label` | なし | グラフの内容と単位を示す、プロット領域のアクセシブルな名前 |
 | `labels` | `[]` | 軸に沿って、レーダーチャートの周囲に、またはヒートマップの各列の上に表示する名前 |
 | `series` | `[]` | 各系列に `name` と、形式に応じて `values`、`value`、`points`、`ranges`、`children` のいずれかを指定。`category`、`type`、`low` と `high`、リングの `max` は任意 |
-| `min`, `max` | 自動調整 | 2つの列が共有するスケールの両端 |
+| `min`, `max` | 自動調整 | 2 つの列が共有するスケールの両端 |
 | `format` | ロケールに従う | 値の表示形式 |
+| `change` | `false` | 各線の変化を最後の値の後に表示します。`true`、または変化を書き出す関数を指定します |
+| `highlight` | なし | 前面に出す線の名前、またはその配列。ほかの線は色と位置を保ったまま薄くなります |
 | `current` | なし | `aria-current` で示すデータ点のインデックス |
 
-詳細表示、キーボード操作、凡例、色、スケールはすべてのグラフ形式で共通です。[チャート](/components/chart) では、これらの機能とすべてのオプション、CSS クラス、カスタムプロパティを説明しています。
+値表示、キーボード操作、凡例、色、スケールはすべてのグラフ形式で共通です。[チャート](/components/chart) では、これらの機能とすべてのオプション、CSS クラス、カスタムプロパティを説明しています。
 
 ## 関連項目 \{#related\}
 

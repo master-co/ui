@@ -6,6 +6,8 @@
  * which the platform reads as a vertical range with its lowest value at the foot.
  * --slider-background is what the track is painted with under the fill: the well's tone, or a gradient such as
  * the hues of a color picker, which sets --slider-color to transparent so nothing covers it.
+ * A scale is a row of marks after the slider, one to a stop. Once appearance is none the browser draws no ticks
+ * for a datalist, so the scale is the page's own, and decoration: the input still says its value.
  */
 @property --slider-fill {
   syntax: '<percentage>';
@@ -250,7 +252,119 @@
     }
   }
 
-  :is(.slider, .slider-vertical)[hidden]:not([hidden="until-found" i]) {
+  /*
+   * The scale: marks spread from one end of the track to the other, under it. A thumb stops half its width short
+   * of each end, so a mark is a box as wide as the thumb: the first and the last stand where the thumb does at the
+   * lowest and the highest value, the ones between are spaced evenly, and each centers its tick and its words on
+   * the thumb's own center, from left to right or right to left. It stands 4px under the thumb.
+   * --slider-thumb is declared again here, since the input's own does not reach a sibling: a page that changes
+   * one changes both.
+   */
+  .slider-scale {
+    --slider-thumb: 1.125rem;
+    display: flex;
+    justify-content: space-between;
+    margin: .25rem 0 0;
+    padding: 0;
+    color: var(--color-text-muted);
+    font: 400 var(--font-size-label)/1.2 var(--font-family-figures, var(--font-family-sans));
+    font-feature-settings: inherit;
+    font-variant-numeric: tabular-nums;
+    /* Decoration: a press goes through to whatever is under it, which on touch is the slider's own reach. */
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* In a field, whose rows stand 8px apart, the scale keeps its 4px under the thumb. */
+  .field .slider-scale {
+    margin-block-start: -.25rem;
+  }
+
+  /*
+   * A mark: a tick, and under it the words of that stop, if it has any. The tick is drawn out of flow on the
+   * mark's center. The words stand in a column at least as wide as the mark, centered on it; a longer word at
+   * either end of the scale would reach past the track, so the first mark starts its column on the track's start
+   * and the last ends it on the track's end, and only their words move: the ticks stay on the stops.
+   */
+  .slider-mark {
+    position: relative;
+    display: grid;
+    flex: none;
+    grid-template-columns: minmax(max-content, 1fr);
+    justify-content: center;
+    justify-items: center;
+    inline-size: var(--slider-thumb);
+    padding-block-start: .4375rem;
+    white-space: nowrap;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: calc(50% - .5px);
+      inline-size: 1px;
+      block-size: .25rem;
+      background: var(--color-line-mark);
+    }
+
+    &:first-child {
+      justify-content: start;
+    }
+
+    &:last-child {
+      justify-content: end;
+    }
+
+    @media (forced-colors: active) {
+      &::before {
+        background: CanvasText;
+      }
+    }
+  }
+
+  /*
+   * Beside an upright slider the scale runs up the page, its first mark at the foot, where the lowest value is.
+   * A mark is as tall as the thumb, with its tick toward the track and its words on the tick's line.
+   */
+  .slider-vertical ~ .slider-scale {
+    flex-direction: column-reverse;
+    margin: 0;
+    margin-inline-start: .25rem;
+
+    .slider-mark {
+      grid-template-columns: none;
+      justify-content: start;
+      align-content: center;
+      inline-size: auto;
+      block-size: var(--slider-thumb);
+      padding-block-start: 0;
+      padding-inline-start: .4375rem;
+    }
+
+    .slider-mark::before {
+      inset-block-start: calc(50% - .5px);
+      inset-inline-start: 0;
+      inline-size: .25rem;
+      block-size: 1px;
+    }
+  }
+
+  /* The scale of a slider that cannot be used fades with it. */
+  .slider:disabled ~ .slider-scale {
+    opacity: .5;
+
+    @media (forced-colors: active) {
+      opacity: 1;
+      color: GrayText;
+
+      .slider-mark::before {
+        background: GrayText;
+      }
+    }
+  }
+
+  :is(.slider, .slider-vertical, .slider-scale, .slider-mark)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }

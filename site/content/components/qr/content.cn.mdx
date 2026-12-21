@@ -1,0 +1,262 @@
+---
+title: "二维码"
+description: "手机摄像头可以识别的码：浅色底板上的深色模块，在两种主题下都一样。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
+
+二维码把这块屏幕上的东西交给一部手机：身份验证器应用的设置密钥、让手机登录的链接、在门口出示的票券。`qr` 类是它所在的底板，在两种主题下都是浅色的；码本身是一个内联 `<svg>`，由 `qr` [行为脚本](/guide/behaviors)根据底板的 `data-value` 写出。摄像头不一定随手可用，手机也无法扫描自己的屏幕，因此码的旁边总要以文字形式给出同一个目标：一个可以点击的链接，或者一个带[复制](/components/copy)按钮的密钥。
+
+<ComponentPreview name="default" height={208} narrowHeight={351} title="二维码" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-lg">
+  <div class="qr" data-value="otpauth://totp/Atlas:mina%40atlas.dev?secret=JBSWY3DPEHPK3PXP&issuer=Atlas">
+    <svg class="qr-code" role="img" aria-label="QR code to add Atlas to an authenticator app"></svg>
+  </div>
+  <div class="grid gap-sm max-w(240)">
+    <p class="m(0) fg-text-strong font-medium">Scan with your authenticator app</p>
+    <p class="m(0) text-sm fg-text-muted">No camera at hand? Enter this setup key instead.</p>
+    <div class="flex items-center gap(6)">
+      <code class="code" id="qr-setup-key">JBSW Y3DP EHPK 3PXP</code>
+      <button type="button" class="btn btn-quiet btn-square btn-sm copy" commandfor="qr-setup-key" command="--copy" value="JBSWY3DPEHPK3PXP" aria-label="Copy the setup key">
+        <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+        <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      </button>
+      <output class="copy-status"></output>
+    </div>
+  </div>
+</div>`} caption="设置两步验证：码中包含一个 otpauth 地址，其中的密钥写在旁边，可以手动输入或复制。" />
+
+## 工作原理 \{#how-it-works\}
+
+- `qr` 是底板：一个边长为 `--qr-size` 的正方形，使用 `--color-surface-scan`，带有半像素的轮廓，没有阴影。底板上的 `data-value` 是码所包含的内容，`data-level` 是它的[纠错等级](#levels)。
+- `qr-code` 是图形，一个带有 `role="img"` 和 `aria-label` 的内联 `<svg>`，后者说明扫描后会发生什么。页面写出的是空的图形；行为脚本写入它的 `viewBox`，以及一条带有 `qr-modules` 类的 `<path>`，所有深色模块都在这条路径中。
+- 图形以模块为单位计量，摄像头所需的四周各四个模块宽的静区已经包含在 `viewBox` 中。因此底板不需要内边距，码随底板缩放，尺寸改变时也不需要运行任何脚本。这片边距中不得放置任何其他内容。
+- 模块以清晰的边缘、用 `--color-on-scan` 绘制，上面不叠加任何东西：没有阴影，没有模糊，也没有色调。底板可以放在任何表面上；表面不属于这个组件。
+
+二维码包含的是文本。手机如何处理它，由文本决定：`https://` 地址会被打开，`otpauth://` 地址会交给身份验证器应用，`WIFI:` 会连接网络，其他内容则以文本显示。
+
+## 行为脚本 \{#behavior\}
+
+`attach()` 找到每个 `qr` 并写出它的码。要单独绑定一个，或从脚本中提供值：
+
+```js name=app.js
+import { qr } from '@master/ui/behaviors/qr.js'
+
+const code = qr(document.querySelector('.qr'))
+
+code.value                                  // 'https://atlas.dev/signin/9f2c1a7e04'
+code.value = 'https://atlas.dev/signin/41c7' // writes another code
+```
+
+- **值。** 行为脚本读取 `data-value`，每当页面更改它或 `data-level` 时，都会重新写出码。它返回的函数上的 `value` 让脚本做同样的事；设置它不会派发任何事件，也不会改动属性。选项 `value` 和 `level` 可以代替这两个属性。
+- **它写出的内容。** 一个 QR Code Model 2 符号，也就是每部手机都能识别的那种：在四十个版本中，选择能以所设纠错等级容纳该值的最小版本；在整个值所允许的三种模式中，选择最紧凑的一种（纯数字、由大写字母和数字组成的字母数字字符集，或其 UTF-8 字节）；附上 Reed–Solomon 纠错码字，并采用按标准的四条罚分规则得分最低的掩模。
+- **已经存在的图形。** 对于[服务器绘制](#server)的码，行为脚本会进行比较，确认无误后保持不变：不写入任何属性。没有 `data-value` 的底板则完全不会被触碰。
+- **过长。** 最大的码在 L 级下可容纳 2,953 字节，在 H 级下可容纳 1,273 字节。更长的值会产生 `RangeError`：如果是脚本设置 `value`，就在那里抛出，图形保留原来的码；如果值来自属性，则作为未捕获的错误报告，页面的其余部分仍会继续绑定。这么长的码本来也无法从屏幕上扫描：在码中放一个短地址，把数据放在地址背后。
+
+调用行为脚本返回的函数，即可停止跟踪属性。图形保留不变。
+
+## 尺寸 \{#sizes\}
+
+`--qr-size` 是底板的边长，未设置时为 10rem。`qr-sm` 为 7.5rem，`qr-lg` 为 13rem。选择哪种尺寸，取决于码所包含的内容，而不是可用的空间：值越长，码的模块越多，而摄像头需要每个模块宽约 3 个 CSS 像素。
+
+<ComponentPreview name="sizes" height={293} mediumHeight={477} narrowHeight={621} title="尺寸" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-col items-center gap-md">
+  <div class="flex flex-col flex-row@media(min-width:30rem) flex-wrap items-center items-end@media(min-width:30rem) justify-center gap-lg">
+    <div class="qr qr-sm" data-value="https://atlas.dev/t/8F2K">
+      <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    </div>
+    <div class="qr" data-value="https://atlas.dev/t/8F2K">
+      <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    </div>
+    <div class="qr qr-lg" data-value="https://atlas.dev/t/8F2K">
+      <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    </div>
+  </div>
+  <a class="link" href="https://atlas.dev/t/8F2K">atlas.dev/t/8F2K</a>
+</div>`} caption="同一个短地址，分别使用 qr-sm、默认尺寸和 qr-lg。" />
+
+因此底板有一个下限：图形 `viewBox` 的宽度（包括静区）乘以三个像素。样式表无从得知码包含什么，因此不会强制执行这个下限；[`qrLayout()`](#server) 会给出模块数，即 `size + 8`。
+
+| 底板 | 边长 | 最大的码 | 在 L、M、Q、H 级下的容量 |
+| --- | --- | --- | --- |
+| `qr-sm` | 120px | 版本 3，29 个模块 | 53、42、32、24 字节 |
+| `qr` | 160px | 版本 7，45 个模块 | 154、122、86、64 字节 |
+| `qr-lg` | 208px | 版本 11，61 个模块 | 321、251、177、137 字节 |
+
+地址中的一个字符就是一个字节。纯数字可以容纳两倍以上的字符，大写字母加数字则大约多容纳一半。在纸上，码大约要从其边长十倍的距离识别：手持的码应保持 2cm 或更大，贴在墙上的码的宽度应为识别距离的十分之一。底板永远不会超出给它的空间，因此要在页面允许的最窄宽度下检查这个下限。
+
+## 纠错 \{#levels\}
+
+码带有冗余的码字，摄像头可以据此恢复它看不到的部分。`data-level` 设定冗余码字的多少。冗余越多，同一个值的码就越大、模块就越小，因此更高的等级是一种权衡，而不只是更安全。
+
+<ComponentPreview name="levels" height={247} mediumHeight={425} narrowHeight={425} title="纠错" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-col items-center gap-md">
+  <div class="grid grid-cols(2) grid-cols(4)@media(min-width:40rem) gap-md">
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="L">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level L"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">L</span> · 29 modules</figcaption>
+    </figure>
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="M">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level M"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">M</span> · 29 modules</figcaption>
+    </figure>
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="Q">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level Q"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">Q</span> · 33 modules</figcaption>
+    </figure>
+    <figure class="m(0) flex flex-col items-center gap-xs">
+      <div class="qr" style="--qr-size: 8.5rem" data-value="https://atlas.dev/invite/mina-okafor" data-level="H">
+        <svg class="qr-code" role="img" aria-label="QR code that opens the invitation, at level H"></svg>
+      </div>
+      <figcaption class="text-xs fg-text-muted"><span class="fg-text-strong font-medium">H</span> · 37 modules</figcaption>
+    </figure>
+  </div>
+  <a class="link" href="https://atlas.dev/invite/mina-okafor">atlas.dev/invite/mina-okafor</a>
+</div>`} caption="同一个地址在各个等级下：L 和 M 级为 29 个模块宽，Q 级为 33 个，H 级为 37 个。" />
+
+| 等级 | 大约可恢复 | 适用场景 |
+| --- | --- | --- |
+| `L` | 7% | 干净屏幕上的长值，此时模块的大小比损坏更要紧 |
+| `M` | 15% | 屏幕，以及大多数情况。默认等级 |
+| `Q` | 25% | 会被拿在手里、折叠或隔着玻璃查看的印刷品。写入[标志](#mark)时使用的最低等级 |
+| `H` | 30% | 带标志的码、贴纸、标签，以及任何会被刮花或部分遮挡的场合 |
+
+## 标志 \{#mark\}
+
+`qr-mark` 在码的中央放置一个标志：一个 `alt` 为空的 `<img>`，或一个容纳单个[图标](/components/icon)的框。标志会遮住模块，摄像头必须依靠纠错恢复其中的每一个。因此组件只在这样做站得住脚时才这样做：
+
+- 标志的宽度是底板的五分之一，不能更大。连同它周围的空白方块，它占码中模块的 5% 到 8%。
+- 底板中有 `qr-mark` 时，行为脚本以 H 级写出码，`data-level` 要求 Q 级时则用 Q 级，但绝不会更低。它会把标志下方的模块排除在图形之外，四周各再多留出半个模块，让标志位于一个空白方块上。
+- 然后，它选择最小的版本，使码中任何一个块损失的内容都不超过其纠错能力的一半。另一半留给摄像头。因此一个短地址会变成版本 6 的码，宽 41 个模块，而单用 M 级时只会写出版本 3：给它使用 `qr-lg`，至少也要用默认尺寸。
+
+<ComponentPreview name="mark" height={256} narrowHeight={391} title="标志" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-md">
+  <div class="qr qr-lg" data-value="https://atlas.dev/t/8F2K-QX41">
+    <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone"></svg>
+    <span class="qr-mark"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5H20Q21.5 5 21.5 6.5V9A3 3 0 0 0 21.5 15V17.5Q21.5 19 20 19H4Q2.5 19 2.5 17.5V15A3 3 0 0 0 2.5 9V6.5Q2.5 5 4 5Z"/><path d="M15 7.5L15 16.5" stroke-linecap="butt" stroke-dasharray="1.5 2.25"/></svg></span>
+  </div>
+  <div class="grid gap-sm max-w(208)">
+    <p class="m(0) fg-text-strong font-medium">Show this at the door</p>
+    <p class="m(0) text-sm fg-text-muted">Or open the ticket on the phone you will bring.</p>
+    <div class="flex items-center gap(6)">
+      <a class="link" id="qr-ticket-link" href="https://atlas.dev/t/8F2K-QX41">atlas.dev/t/8F2K-QX41</a>
+      <button type="button" class="btn btn-quiet btn-square btn-sm copy" commandfor="qr-ticket-link" command="--copy" value="https://atlas.dev/t/8F2K-QX41" aria-label="Copy the ticket link">
+        <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+        <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+      </button>
+      <output class="copy-status"></output>
+    </div>
+  </div>
+</div>`} caption="一张带有产品标志的票券：H 级，中央留空。" />
+
+让标志在底板上保持简洁的深色：它使用 `--color-on-scan`。行为脚本每次写出码时都会查找标志，因此之后才加上的标志，从值的下一次更改开始计入。把标志盖在一个并非为它而写的码上、使用更大的标志，或在角落再放第二个标志，都超出了组件的保证范围。四个角中的三个属于定位图案，摄像头只要丢失其中一个，就完全找不到码。
+
+## 已过期、已使用和加载中 \{#states\}
+
+让手机登录的码只在短时间内有效，而且只能使用一次。当它不应再被识别时，`qr-veil` 覆盖在底板上：模块退为摄像头无法识别的淡淡痕迹，标志隐去，遮罩说明发生了什么，并提供继续操作的途径。它是一个部件，而不是底板的一种状态，因为它所容纳的内容属于页面：几个字和一个[按钮](/components/button)。用 `hidden` 属性显示和移除它。
+
+<ComponentPreview name="expired" height={208} narrowHeight={361} title="已过期" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-lg">
+  <div class="qr" data-value="https://atlas.dev/signin/9f2c1a7e04">
+    <svg class="qr-code" role="img" aria-label="QR code that signs your phone in to Atlas"></svg>
+    <div class="qr-veil">
+      <span>This code expired</span>
+      <button type="button" class="btn btn-sm">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.1767 6.5674A5.9666 5.9666 0 0 1 12.3585 3.6514L13.7126 5.0075A0.5 0.5 0 0 1 13.8253 5.2444A0.7044 0.7044 0 0 1 13.2444 5.8253A0.5008 0.5008 0 0 1 12.9797 5.6869L11.6364 4.3432Q10.6813 3.3314 9.3396 2.9629Q7.9979 2.5945 6.66 2.9768Q5.3222 3.359 4.3776 4.3807Q3.4331 5.4023 3.1567 6.766A0.5 0.5 0 0 1 2.1667 6.6649A0.4988 0.4988 0 0 1 2.1767 6.5674Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M13.3333 2.3333L13.3333 5.1333A0.2 0.2 0 0 1 13.1333 5.3333L10.3333 5.3333"/><path d="M2.1747 10.7556A0.5008 0.5008 0 0 0 2.3131 11.0203L3.6415 12.3486A5.9659 5.9659 0 0 0 13.8276 9.4084A0.5 0.5 0 0 0 12.8631 9.1632L12.8433 9.234Q12.5669 10.5977 11.6224 11.6193Q10.6778 12.641 9.34 13.0232Q8.0021 13.4055 6.6604 13.0371Q5.3187 12.6686 4.3636 11.6568L2.9925 10.2874A0.5 0.5 0 0 0 2.7556 10.1747A0.7044 0.7044 0 0 0 2.1747 10.7556Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2.6667 13.6667L2.6667 10.8667A0.2 0.2 0 0 1 2.8667 10.6667L5.6667 10.6667"/></svg>
+        New code
+      </button>
+    </div>
+  </div>
+  <div class="grid gap-sm max-w(240)">
+    <p class="m(0) fg-text-strong font-medium">Sign in on your phone</p>
+    <p class="m(0) text-sm fg-text-muted">A code is good for two minutes. On the phone itself, open the link and sign in there.</p>
+    <a class="link w-fit" href="https://atlas.dev/signin">atlas.dev/signin</a>
+  </div>
+</div>`} caption="一个已过期的码：遮罩说明了这一点，并提供一个新码。" />
+
+遮罩是读者看到的；拒绝已过期码的是服务器。新码到达时，把它写入 `data-value` 并隐藏遮罩。隐藏遮罩也会移除其中的按钮：如果焦点原本在按钮上，就把焦点移到码旁边的链接或密钥上。
+
+生成新码期间，遮罩中放一个[加载指示器](/components/spinner)和一段状态文字。给这个遮罩加上 `role="status"`，让文字被播报，并对辅助技术隐藏加载指示器，因为文字已经说明了这一点。对于从未显示过的码，用一个同样尺寸的[骨架屏](/components/skeleton)预留底板的位置。
+
+<ComponentPreview name="loading" height={208} narrowHeight={361} title="生成新码期间" background="plain" bodyClass="p-lg" behaviors html={`<div class="flex flex-wrap items-center justify-center gap-lg">
+  <div class="qr" data-value="https://atlas.dev/signin/9f2c1a7e04">
+    <svg class="qr-code" role="img" aria-label="QR code that signs your phone in to Atlas"></svg>
+    <div class="qr-veil" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Making a new code</span>
+    </div>
+  </div>
+  <div class="grid gap-sm max-w(240)">
+    <p class="m(0) fg-text-strong font-medium">Sign in on your phone</p>
+    <p class="m(0) text-sm fg-text-muted">A code is good for two minutes. On the phone itself, open the link and sign in there.</p>
+    <a class="link w-fit" href="https://atlas.dev/signin">atlas.dev/signin</a>
+  </div>
+</div>`} caption="服务器生成另一个码期间的同一块底板。" />
+
+遮罩在两种主题下都使用浅色主题的令牌，因为它下方的底板在两种主题下都是浅色的：其中的按钮或加载指示器无需任何额外设置。
+
+## 在服务器上 \{#server\}
+
+`qrLayout(value, { level, mark })` 以数据形式返回图形，不读取任何元素，因此服务器、模板或构建步骤可以写出与行为脚本完全相同的码。这样页面就不需要为它运行脚本，码也会出现在最初的 HTML 中。
+
+```js name=ticket.js
+import { qrLayout } from '@master/ui/behaviors/qr.js'
+
+const { viewBox, d, version, size } = qrLayout('https://atlas.dev/t/8F2K-QX41')
+
+const html = `<div class="qr">
+  <svg class="qr-code" role="img" aria-label="QR code that opens your ticket on a phone" viewBox="${viewBox}"><path class="qr-modules" d="${d}"/></svg>
+</div>`
+```
+
+| 返回值 | 含义 |
+| --- | --- |
+| `viewBox` | 图形的边框：码以及四周各四个模块的静区 |
+| `d` | 所有深色模块，作为那一条路径的 `d` |
+| `size` | 码的宽度为多少个模块，不含静区 |
+| `version`、`level`、`mask`、`mode` | 从 1 到 40 的版本号、写入时所用的等级、所选的掩模，以及 `numeric`、`alphanumeric` 或 `byte` |
+| `modules` | 逐行排列的码，深色模块为 `true`，供页面自己的渲染器使用 |
+| `mark` | 为标志留出的空白方块，以 `viewBox` 的单位表示，或为 `null` |
+
+标记中有 `qr-mark` 时，传入 `mark: true`。服务器绘制的底板如果省略 `data-value`，就不会有任何脚本触碰它；如果保留它，行为脚本会确认图形无误，并从此开始跟踪这个属性。
+
+## 深色模式与主题 \{#dark-mode\}
+
+底板不跟随主题变化。扫码程序要找的是浅底上的深色模块，很多扫码程序无法识别反色的码，因此无论在 Moonstone 还是 Obsidian 上，`--color-surface-scan` 都是浅色，`--color-on-scan` 都是深色。在 Obsidian 上，底板是比白色低一级的珍珠白，因此放在深色表面旁边不会刺眼；两者的对比度仍然超过 15:1。主题像设置其他令牌一样设置这两个令牌，每个 `light-dark()` 的两侧都必须让底板保持浅色、模块保持深色。不要把码放在带色调或半透明的底板上。模块使用品牌色相与否由主题通过 `--color-on-scan` 决定，颜色要与正文一样深或更深。
+
+## 无障碍 \{#accessibility\}
+
+- 码是一张图像。以扫描后会发生什么为它命名，如“QR code to add Atlas to an authenticator app”（将 Atlas 添加到身份验证器应用的二维码），而绝不要以它包含的字符串命名：听到逐字母拼读的地址，读者什么有用的信息都没得到。
+- 始终在码旁边以文字形式给出同一个目标：地址用[链接](/components/link)，机密信息用带[复制](/components/copy)按钮的密钥。对于看不到码、没有第二台设备或者本来就在用手机的读者，这就是他们的途径。本页的每个示例都是这样做的。
+- 设置密钥按四个一组阅读，并整体复制：显示时加上空格分组，并把不带空格的密钥作为复制按钮的 `value`。
+- 底板不获取焦点，也没有自己的角色，因此遮罩中的按钮仍然是按钮。
+- 用文字说明码的变化。播报“This code expired”（此码已过期）的遮罩，或者说明新码已就绪的状态文字，把视力正常的读者看到的情况告诉屏幕阅读器。
+- 在强制颜色模式下，底板和模块保持自己的颜色。系统颜色可能会把码变成深底浅码，很多摄像头无法识别；而这里的颜色组合是固定的，在任一配色方案下都有足够对比度。底板增加一条 `CanvasText` 颜色的轮廓，遮罩则变成整块 `Canvas` 颜色的面，文字使用 `CanvasText`。
+- 在遮罩下，模块原地淡出而不移动；对于要求减少动态效果的读者，则完全不淡出。
+
+## React、Svelte 和 Vue \{#frameworks\}
+
+`qr` 组件在渲染时根据 `qrLayout()` 写出底板和图形，因此服务器会在最初的 HTML 中发送码，不需要绑定行为脚本。`value` 是码包含的内容，`label` 是图像的名称，`level` 是纠错等级。`mark` 接收标志，在 React 中是一个属性，在 Svelte 中是一个 snippet，在 Vue 中是一个插槽，此时组件会为标志写出码。子元素放在底板上：一个 `qr-veil`。对于码而言过长的值会在组件渲染时抛出错误。使用 `npx master-ui add qr` 将组件复制到项目中；[React、Svelte 和 Vue](/guide/frameworks) 介绍了这些组件的实现和用法。
+
+<FrameworkSource name="qr" />
+
+## 类名 \{#classes\}
+
+<ContractTable name="qr" />
+
+## 自定义属性 \{#custom-properties\}
+
+<ContractTable name="qr" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['copy', 'otp', 'ticket', 'link']} />
+
+## 源码 \{#source\}
+
+<ComponentSource name="qr" />

@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, type ComponentProps, type ReactNode, type Ref
 import { contextMenu, menu } from '@master/ui/behaviors/menu.js'
 
 export type MenuItem =
-  | { label: ReactNode, shortcut?: ReactNode, href?: string, onSelect?: () => void, danger?: boolean, disabled?: boolean }
+  /** `current`, on an item with `href`: the link to the page the reader is on, marked `aria-current="page"`. */
+  | { label: ReactNode, shortcut?: ReactNode, href?: string, current?: boolean, onSelect?: () => void, danger?: boolean, disabled?: boolean }
   | { separator: true }
 
 export interface MenuProps extends Omit<ComponentProps<'div'>, 'children' | 'ref'> {
@@ -47,7 +48,7 @@ export function Menu({ items, trigger, context, on, className, id, ...root }: Me
         {items.map((item, index) => 'separator' in item
           ? <hr className="menu-separator" key={index} />
           : item.href
-            ? <a className={item.danger ? 'menu-item menu-item-danger' : 'menu-item'} role="menuitem" key={index} href={item.disabled ? undefined : item.href} aria-disabled={item.disabled || undefined}>{item.label}{item.shortcut !== undefined && <span className="menu-shortcut">{item.shortcut}</span>}</a>
+            ? <a className={item.danger ? 'menu-item menu-item-danger' : 'menu-item'} role="menuitem" key={index} href={item.disabled ? undefined : item.href} aria-current={item.current ? 'page' : undefined} aria-disabled={item.disabled || undefined}>{item.label}{item.shortcut !== undefined && <span className="menu-shortcut">{item.shortcut}</span>}</a>
             : <button type="button" className={item.danger ? 'menu-item menu-item-danger' : 'menu-item'} role="menuitem" key={index} popoverTarget={name} popoverTargetAction="hide" onClick={item.onSelect} disabled={item.disabled}>{item.label}{item.shortcut !== undefined && <span className="menu-shortcut">{item.shortcut}</span>}</button>)}
       </div>
     </>

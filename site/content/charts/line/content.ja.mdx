@@ -2,7 +2,6 @@
 title: "折れ線グラフ"
 description: "連続する値を、点と点を結ぶ線で表します。"
 ---
-
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
@@ -104,9 +103,11 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
+今週と前週を比べる場合のように、1 本の線だけが集計中のときは、代わりにその系列に `partial` を指定します。破線になるのはその線だけで、値表示では「(so far)」がデータ点の名前ではなく系列の名前の後に付き、「This week (so far)」と表示されます。`partial: false` を指定した系列は、グラフ自体の指定があっても集計中として扱われません。[背景として示す系列](/components/chart#quiet)に、その両方の例があります。
+
 ## 値の範囲 \{#band\}
 
-系列の各ラベルに `low` と `high` を1つずつ指定すると、予測の幅や2回の実行結果のばらつきなど、値が取りうる範囲を示せます。この範囲は折れ線の背後に線と同系色の淡い帯で描かれ、値表示では値に続けて表示されます。
+系列の各ラベルに `low` と `high` を 1 つずつ指定すると、予測の幅や 2 回の実行結果のばらつきなど、値が取りうる範囲を示せます。この範囲は折れ線の背後に線と同系色の淡い帯で描かれ、値表示では値に続けて表示されます。
 
 <ComponentPreview name="band" height={396} narrowHeight={416} title="帯" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
   <div class="card-header">
@@ -131,6 +132,40 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} />
 
+## 時刻と桁違いの値 \{#scales\}
+
+デプロイのたびの記録のように、時点を表し等間隔でないデータ点には、`labels` の代わりに [`times`](/components/chart#time) を指定します。各データ点はその時刻の位置に置かれ、目盛りは時、日、月ごとに付きます。桁が大きく異なる値には [`scale: 'log'`](/components/chart#log) を指定すると、目盛りが 10 の累乗で付きます。データ点が伝えるのは高さだけなので、こうした目盛りを読むには折れ線が適しています。
+
+## 目標値 \{#objective\}
+
+折れ線は、サービスレベル、予算、上限など、守るべき値と比べて読まれます。[`references`](/components/chart#references) は、その値をプロット領域を横切る破線として名前を添えて描き、時点はそのラベルの位置でプロット領域を縦に貫く線として描きます。線がその値に届くかどうかにかかわらず、目盛りはその値を含み、各データ点は値のどちら側にあるかを伝えます。
+
+<ComponentPreview name="objective" height={412} title="目標値" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Availability</h3>
+    <p class="card-description">Requests answered, per month</p>
+  </div>
+  <figure class="chart" id="availability"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('availability'), {
+    type: 'line',
+    label: 'Availability per month, against the objective of 99.9%',
+    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    min: 99.5,
+    max: 100,
+    format: function (value) { return value + '%' },
+    tickFormat: function (value) { return value + '%' },
+    series: [{ name: 'Availability', values: [99.96, 99.98, 99.93, 99.97, 99.99, 99.95, 99.72, 99.91, 99.97, 99.98, 99.96, 99.99] }],
+    references: [
+      { value: 99.9, label: 'SLO 99.9%' },
+      { at: 'Jul', label: 'Region outage' }
+    ]
+  })
+})
+</script>`} caption="7 月は「Jul (Region outage): 99.72%, below SLO 99.9%」と伝えます。" />
+
 ## 棒に重ねる折れ線 \{#over-bars\}
 
 [棒グラフ](/charts/bar#many)で `type: 'line'` を指定した系列は、棒と同じ目盛りを使って折れ線として重ねて描画されます。目標値や移動平均を示すのに使えます。
@@ -141,13 +176,17 @@ addEventListener('DOMContentLoaded', function () {
 | --- | --- | --- |
 | `label` | なし | グラフが何をどの単位で示すかを伝える、プロットのアクセシブルな名前 |
 | `labels` | `[]` | 目盛りに沿って、レーダーチャートの周囲に、またはヒートマップの列の上に並ぶ名前 |
-| `series` | `[]` | 各系列に `name` と、グラフ形式に応じて `values`、単一の `value`、`points`、`ranges`、`children` のいずれかを指定。`category`、`type`、`low` と `high`、リングの `max` は任意 |
+| `times`, `timeZone` | なし、利用者のタイムゾーン | `labels` の代わりに[各データ点の時刻](/components/chart#time)を指定します。各データ点に `Date`、タイムスタンプ、日付文字列のいずれかを 1 つずつ指定すると、データ点はその時刻の位置に置かれます。2 つ目は、チャートがそれらの時刻を表すのに使う IANA タイムゾーンで、1 日の始まりと各時点の呼び方を決めます |
+| `series` | `[]` | 各系列に `name` と、グラフ形式に応じて `values`、単一の `value`、`points`、`ranges`、`children` のいずれかを指定。`category`、`type`、`low` と `high`、リングの `max`、[背景として示す系列](/components/chart#quiet)の `quiet`、系列独自の `partial` は任意 |
 | `curve` | `'smooth'` | `smooth`、`linear`、`step` のいずれか |
 | `min`, `max`, `ticks` | データに合わせる、`4` | 目盛りの下限と上限、およその目盛り数。散布図の横軸には `xMin`、`xMax`、`xTicks` を使用 |
+| `scale` | `'linear'` | `'log'` は目盛りを [10 の累乗](/components/chart#log)で付けます。散布図の横軸には `xScale` を使い、こちらは `'time'` も指定できます |
 | `format`, `tickFormat` | ロケールに従う | 値と目盛りの表示形式。散布図の横軸には `xFormat` を使用 |
 | `dots`, `values` | `false` | 折れ線のすべての点に印を付けるか、各棒の値を表示するか |
-| `partial` | なし | 集計中の期間のインデックス。その期間へ向かう線が破線になり、名前にもそのことが示されます |
-| `legend`, `toggle` | 2系列の場合、`true` | 凡例を表示するか、凡例の各項目をチェックボックスにするか |
+| `highlight` | なし | [前面に出す](/components/chart#highlight)系列の名前、またはその配列。ほかの系列は色と位置を保ったまま控えめになります |
+| `partial` | なし | 集計中の期間のインデックス。その期間へ向かう線が破線になり、名前にもそのことが示されます。系列に指定した `partial` はその系列だけに適用され、`partial: false` を指定した系列は集計中として扱われません |
+| `references` | `[]` | [プロット上に示す値や時点](/components/chart#references)。それぞれ `label` と、目盛り上の `value`、ラベルの位置を示す `at`、または `from` から `to` までの帯のいずれかを持ちます。`tone` は任意です |
+| `legend`, `toggle` | 2 系列の場合、`true` | 凡例を表示するか、凡例の各項目をチェックボックスにするか |
 
 値表示、キー操作、凡例、色、目盛りはすべてのグラフ形式で共通です。[チャート](/components/chart)に、すべてのオプション、クラス、カスタムプロパティとあわせて記載しています。
 

@@ -2,11 +2,10 @@
 title: "ダンベルチャート"
 description: "項目ごとに二つの値を線で結び、その長さで差を示します。"
 ---
-
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentLinks from '~/site/components/ComponentLinks.astro'
 
-ダンベルチャートは、前後、異なる年、異なるグループなど、項目ごとに二つの値を比較します。各系列の値を点で示し、同じラベルの点を線で結ぶため、差の大きさとどちらの値が大きいかがひと目でわかります。2本の棒を並べたグラフと同じ情報を少ない描画要素で示せます。軸をゼロから始める必要もありません。
+ダンベルチャートは、前後、異なる年、異なるグループなど、項目ごとに二つの値を比較します。各系列の値を点で示し、同じラベルの点を線で結ぶため、差の大きさとどちらの値が大きいかがひと目でわかります。2 本の棒を並べたグラフと同じ情報を少ない描画要素で示せます。軸をゼロから始める必要もありません。
 
 <ComponentPreview name="dumbbell" height={434} title="ダンベルチャート" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
   <div class="card-header">
@@ -33,7 +32,131 @@ addEventListener('DOMContentLoaded', function () {
 
 この例で差額が最大なのは Engineering で、112 から 84 を引くと 2 万 8 千ドルです。増加額順にするには、職種ごとに差額を計算してから、同じ順序で `labels` と両方の系列を並べ替えます。値の配列を別々に並べ替えると、異なる職種の給与が対になります。
 
-通常は `horizontal: true` で横向きにし、項目名を縦に並べて読みやすくします。差の大きさか、どちらか一方の系列の値でラベルを並べ替えてから渡します。並び順もグラフが伝える情報の一部です。3系列以上では、ラベルごとに各系列の点を表示し、最小値から最大値までを線で結びます。
+通常は `horizontal: true` で横向きにし、項目名を縦に並べて読みやすくします。差の大きさか、どちらか一方の系列の値でラベルを並べ替えてから渡します。並び順もグラフが伝える情報の一部です。3 系列以上では、ラベルごとに各系列の点を表示し、最小値から最大値までを線で結びます。
+
+## 差の大きさ順 \{#sorted\}
+
+変化が最も大きかったのはどこかを問う場合は、線を読む前に並び順がその答えになります。各項目の 2 つの値を 1 行にまとめて保持し、行を差で並べ替えてから、そこから `labels` と 2 つの系列を作ります。そうすると、線は最も長いものから最も短いものへと順に短くなり、ほとんど変わらなかった行が一番下に来ます。
+
+```js name=app.js
+import { chart } from '@master/ui/behaviors/chart.js'
+
+const regions = [
+  { name: 'Tokyo', before: 96, after: 88 },
+  { name: 'Frankfurt', before: 141, after: 98 },
+  { name: 'Virginia', before: 182, after: 121 },
+  // …
+]
+// One row to a region, so a region's two values can never be parted by the sort.
+regions.sort((a, b) => (b.before - b.after) - (a.before - a.after))
+
+chart(document.querySelector('.chart'), {
+  type: 'dumbbell',
+  horizontal: true,
+  labels: regions.map((region) => region.name),
+  series: [
+    { name: 'Before', values: regions.map((region) => region.before) },
+    { name: 'After', values: regions.map((region) => region.after) },
+  ],
+})
+```
+
+下のグラフには、その並べ替えを終えた順序の行を渡しています。
+
+<ComponentPreview name="sorted" height={434} narrowHeight={454} title="差の大きさ順" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Latency</h3>
+    <p class="card-description">95th percentile by region, before and after the edge cache</p>
+  </div>
+  <figure class="chart" id="cache"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('cache'), {
+    type: 'dumbbell',
+    horizontal: true,
+    label: '95th percentile latency by region before and after the edge cache, in milliseconds, largest fall first',
+    labels: ['São Paulo', 'Singapore', 'Virginia', 'Frankfurt', 'London', 'Tokyo'],
+    series: [
+      { name: 'Before', values: [240, 198, 182, 141, 128, 96] },
+      { name: 'After', values: [131, 112, 121, 98, 104, 88] }
+    ],
+    format: function (value) { return value + ' ms' }
+  })
+})
+</script>`} />
+
+プロット上で線の向きを示すのは両端の点の色だけで、差の大きさは表示されません。利用者はそれをスケールから読み取ります。上の例のように並び順を `label` で伝え、差そのものが知りたい数値である場合は、[差を表示](#change)してください。
+
+## 変化を表示する \{#change\}
+
+`change: true` を指定すると、各行の変化を、最初の系列から最後の系列への差として、線の外側の端の先に表示します。符号が付き、`format` が値を整形するのと同じ形で書かれるため、利用者は点の色だけでなく符号からも、線がどちら向きかを読み取れます。値表示ではそれが最後に示され、表にはその列が加わります。
+
+<ComponentPreview name="change" height={434} narrowHeight={454} title="変化を表示する" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">Median by project, before and after the remote cache</p>
+  </div>
+  <figure class="chart" id="build-time"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('build-time'), {
+    type: 'dumbbell',
+    horizontal: true,
+    change: true,
+    min: 0,
+    label: 'Median build time by project before and after the remote cache, in seconds, largest fall first',
+    labels: ['Dashboard', 'Docs', 'API', 'Marketing', 'Status'],
+    series: [
+      { name: 'Before', values: [214, 168, 131, 96, 48] },
+      { name: 'After', values: [92, 71, 88, 61, 41] }
+    ],
+    format: function (value) { return value + ' s' }
+  })
+})
+</script>`} />
+
+数値は最後の系列から最初の系列を引いたものなので、系列は変化の向きに沿って、前、後の順に指定します。2 つの割合の間のポイント差のように、値ではない変化は、`change` に関数を指定して書き出します（`change: function (change) { return change + ' pts' }`）。系列が 3 つ以上でも、変化は最初の系列から最後の系列までで、その間の系列は点として描かれるだけです。
+
+## 3 つ以上の値 \{#three\}
+
+各ラベルにはすべての系列の点があり、線は最小の点から最大の点まで伸びます。中央値と 90 パーセンタイル、99 パーセンタイルのように、いくつかの決まった位置で読む分布に適しています。線の長さは、遅いリクエストが典型的なリクエストからどれだけ遅れているかを表します。点が 4 つを超えると行は読みにくくなります。分布を 5 つの数値でまとめる場合は[箱ひげ図](/charts/box)を使います。
+
+<ComponentPreview name="three" height={410} narrowHeight={430} title="1 行に 3 つの値" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time</h3>
+    <p class="card-description">Median, p90 and p99 by endpoint, in ms</p>
+  </div>
+  <figure class="chart" id="percentiles" style="--chart-height: 12.5rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('percentiles'), {
+    type: 'dumbbell',
+    horizontal: true,
+    min: 0,
+    label: 'Response time by endpoint this week: the median, the 90th and the 99th percentile, in milliseconds',
+    labels: ['/search', '/checkout', '/feed', '/profile', '/login'],
+    series: [
+      { name: 'Median', values: [412, 318, 240, 132, 96] },
+      { name: 'p90', values: [640, 505, 390, 210, 150] },
+      { name: 'p99', values: [1180, 760, 720, 340, 260] }
+    ],
+    format: function (value) { return value + ' ms' }
+  })
+})
+</script>`} />
+
+スケールは値に合わせるため、最小値の近くから始まります。この例のように `min: 0` を指定すると、スケールは 0 から始まります。「2 倍遅い」のように、利用者が差だけでなく量として比べる値に使います。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各ラベルはリスト項目で、「Virginia: Before 182 ms, After 121 ms」のように、`series` の順にすべての系列の値を伝えます。[`change`](#change) を指定すると最後に差を「Change -61 ms」のように伝え、指定しない場合、差は利用者が読み取ることになります。
+- 矢印キーで行から行へ移動し、フォーカスのある行は点ではなく帯全体に輪郭が描かれます。
+- 両端は、各色に名前を付ける凡例で区別します。凡例の項目は系列を非表示にでき、点が 1 つだけ残った行には線がありません。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
 
 ## オプション \{#options\}
 
@@ -45,11 +168,14 @@ addEventListener('DOMContentLoaded', function () {
 | `horizontal` | `false` | 棒、範囲、ダンベル、箱ひげを横向きに表示 |
 | `min`, `max`, `ticks` | データに合わせて自動調整, `4` | 軸の両端の値と目盛りの数の目安。散布図の横軸には `xMin`、`xMax`、`xTicks` を使用 |
 | `format`, `tickFormat` | ロケールに準拠 | 値と目盛りの表示形式。散布図の横軸には `xFormat` を使用 |
+| `change` | `false` | 各行の、最初の系列から最後の系列への変化を、線の外側の端の先に表示します。`true`、または変化を書き出す関数を指定します |
 | `current` | なし | `aria-current` を付けるデータ点のインデックス |
-| `legend`, `toggle` | 2系列の場合に表示, `true` | 凡例を表示するかどうかと、凡例の項目をチェックボックスにするかどうか |
+| `legend`, `toggle` | 2 系列の場合に表示, `true` | 凡例を表示するかどうかと、凡例の項目をチェックボックスにするかどうか |
 
-値の表示、キー操作、凡例、色、スケールは、すべての形式で共通です。すべてのオプション、クラス、カスタムプロパティは [チャート](/components/chart) に記載しています。
+値表示、キー操作、凡例、色、スケールは、すべての形式で共通です。すべてのオプション、クラス、カスタムプロパティは [チャート](/components/chart) に記載しています。
 
 ## 関連項目 \{#related\}
 
-<ComponentLinks kind="charts" slugs={['range', 'slope', 'bar']} />
+<ComponentLinks kind="charts" slugs={['range', 'slope', 'bar', 'box', 'bullet']} />
+
+<ComponentLinks slugs={['table']} />

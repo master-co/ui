@@ -5,6 +5,7 @@ description: "在指令清單上方放置搜尋欄位的對話框。"
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 import FrameworkSource from '~/site/components/FrameworkSource.astro'
 
@@ -21,6 +22,7 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
     <input class="command-input" id="palette-input" type="search" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant="cmd-new" aria-autocomplete="list" aria-label="Search commands" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Type a command or search" autofocus>
     <kbd class="kbd">Esc</kbd>
   </label>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="palette" command="close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
   <div class="listbox command-list" id="palette-list" role="listbox" aria-label="Commands">
     <div class="listbox-group" role="group" aria-labelledby="group-suggestions">
     <div class="listbox-label" id="group-suggestions">Suggestions</div>
@@ -65,8 +67,53 @@ import FrameworkSource from '~/site/components/FrameworkSource.astro'
 - `command-input` 本身沒有獨立的背景，會顯示對話框的背景，並以一道細線與搜尋結果區隔。
 - 將 `command-list` 套用在清單方塊上。它會占用剩餘高度，並在對話框內捲動。
 - `command-footer` 容納多組 `command-hint`，每組先用 [`kbd`](/components/kbd) 標記按鍵，再說明按鍵的用途。
+- 搜尋列之後的 `dialog-close`，是[在觸控螢幕上](#phone)離開面板的方法，因為那裡沒有 <kbd>Esc</kbd>。其他情況下不會繪製。
+- `command-status` 是清單之後的空白 `role="status"`，用於結果[來自伺服器](#loading)的面板。
 
 面板會在靠近檢視區頂端的位置開啟，並向下延伸，因此下方清單的長度改變時，搜尋欄位的位置會保持固定。
+
+## 在手機上 \{#phone\}
+
+在手機上，面板面對的是狹窄的檢視區、遮住檢視區底部的鍵盤、手指操作，而且沒有 <kbd>Esc</kbd>。樣式表依裝置提供的資訊逐一因應，標記則維持與上方相同。
+
+<ComponentPreview name="phone" height={560} title="在手機上" responsive bodyClass="flex items-start justify-center p-lg min-h(560)" behaviors html={`<button type="button" class="btn" commandfor="phone-palette" command="show-modal">Search commands</button>
+
+<dialog id="phone-palette" class="dialog command" closedby="any" aria-label="Command palette">
+  <label class="command-search">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg>
+    <input class="command-input" type="search" role="combobox" aria-expanded="true" aria-controls="phone-list" aria-autocomplete="list" aria-label="Search commands" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Type a command or search" autofocus>
+    <kbd class="kbd">Esc</kbd>
+  </label>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="phone-palette" command="close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+  <div class="listbox command-list" id="phone-list" role="listbox" aria-label="Commands">
+    <div class="listbox-option" role="option" id="phone-new">New project</div>
+    <div class="listbox-option" role="option" id="phone-deploy">Deploy to production</div>
+    <div class="listbox-option" role="option" id="phone-invite">Invite a member</div>
+    <div class="listbox-option" role="option" id="phone-domains">Add a domain</div>
+    <div class="listbox-option" role="option" id="phone-logs">Open the logs</div>
+    <div class="listbox-option" role="option" id="phone-settings">Settings</div>
+    <div class="listbox-option" role="option" id="phone-billing">Billing</div>
+    <div class="listbox-option" role="option" id="phone-usage">Usage</div>
+    <div class="listbox-option" role="option" id="phone-team">Team</div>
+    <div class="listbox-option" role="option" id="phone-sign-out">Sign out</div>
+    <div class="listbox-empty">No commands match.</div>
+  </div>
+  <footer class="command-footer">
+    <span class="command-hint"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span>
+    <span class="command-hint"><kbd class="kbd">↵</kbd> to run</span>
+    <span class="command-hint"><kbd class="kbd">Esc</kbd> to close</span>
+  </footer>
+</dialog>`} caption="把檢視區縮窄到 640px 以下再開啟面板：它會成為貼齊頂端的面板。在觸控螢幕上，按鍵提示會改為關閉按鈕。" />
+
+- **貼齊頂端的面板。** 檢視區寬度小於 40rem 或高度小於 30rem 時，面板會與檢視區同寬，從頂端開始，上方兩角為直角；它從頂端向下滑入，偏好減少動態效果時則只會淡入。欄位必須位於頂端：底部會被鍵盤占去。
+- **避開硬體。** 面板以 `safe-area-inset-top` 加大頂端的內距，橫向時則保持在兩側的安全區域內。除非頁面的 viewport meta 設定了 `viewport-fit=cover`，否則這些安全區域的值都是零。
+- **位於鍵盤上方。** 面板的高度絕不超過檢視區減去底部 1rem，讓下方仍露出頁面，清單則在面板內捲動。在 iOS 上，沒有任何 CSS 單位會隨鍵盤改變，因此面板開啟期間，[行為](#behavior)會測量視覺檢視區，並把結果寫入 `--command-viewport-height`。沒有掛上行為時，請在 viewport meta 中加入 `interactive-widget=resizes-content`：如此一來，Android 上的 Chrome 和 Firefox 會因應鍵盤縮小 `100dvh`，而這個值正是上述自訂屬性的預設值。
+- **手指點得到的列。** 在粗略指標下，選項高 44px，與所有[清單方塊](/components/listbox)相同。
+- **離開的方法。** 觸控鍵盤上沒有 <kbd>Esc</kbd>，而與檢視區同寬的面板也幾乎沒有留下可以點按的遮罩。在粗略指標下，`dialog-close` 會繪製在搜尋列的末端，只有鍵盤才用得到的東西則不會繪製：搜尋列中的 `kbd` 和 `command-footer`。接上鍵盤的平板電腦仍是粗略指標，多了這個按鈕也不會有任何損失。
+
+```html name=index.html
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+```
 
 ## 行為 \{#behavior\}
 
@@ -86,6 +133,9 @@ document.getElementById('cmd-new').addEventListener('click', () => {
 - **篩選。** 在 `command-input` 中輸入文字時，會將不相符的選項設為 `hidden`，並將第一個相符項目設為作用中選項。[清單方塊](/components/listbox#filtering)會自動顯示空白狀態，也會隱藏所有指令都被篩除的群組。
 - **作用中選項**設為 `aria-selected="true"`，並由欄位上的 `aria-activedescendant` 指向。用方向鍵可切換作用中選項。面板一開啟就有作用中選項，因此可直接按 <kbd>Enter</kbd> 執行。
 - **執行指令。** <kbd>Enter</kbd> 會觸發作用中選項的點擊，效果與使用指標相同。若選項是連結，就會前往連結目的地。若選項有 `click` 事件監聽器，也會執行。無論透過 <kbd>Enter</kbd> 或指標點擊選項，面板都會關閉。應用程式可直接監聽 `click`，這個行為不會另外派發事件。
+- **動作。** 帶有 [`listbox-action`](/components/listbox#actions) 的選項永遠不會被篩除，因此「Search the documentation」會一直留在相符項目下方，或留在說明沒有相符項目的那行文字下方。它會像任何指令一樣執行並關閉面板。
+- **等待。** 清單帶有 `aria-busy="true"` 期間，行為不會選定作用中選項，<kbd>Enter</kbd> 也會等待，這正是[來自伺服器的結果](#loading)所需要的。
+- **手機的鍵盤。** 面板開啟期間，每當視覺檢視區的高度改變，行為都會把它寫入對話框上的 `--command-viewport-height`，並在面板關閉時移除。
 
 | 選項 | 設定內容 |
 | --- | --- |
@@ -135,7 +185,7 @@ document.getElementById('cmd-new').addEventListener('click', () => {
       <span class="listbox-body">
         <span>Theming</span>
         <span class="listbox-path"><span class="listbox-crumb">Guide</span><span class="listbox-crumb">Customizing</span></span>
-        <span class="listbox-excerpt">Override <mark class="mark">token</mark>s, define material recipes and build a theme of your own, with Paper as a working example.</span>
+        <span class="listbox-excerpt">Override <mark class="mark">token</mark>s, define material recipes and build a theme of your own, with Paper and Porcelain as working examples.</span>
       </span>
     </div>
     <div class="listbox-option" role="option" id="hit-customization">
@@ -161,6 +211,106 @@ document.getElementById('cmd-new').addEventListener('click', () => {
 - **`listbox-excerpt` 是符合搜尋的段落**，最多兩行。有了它，圖示會對齊標題，而不是置於整列的中央。
 - **符合的文字使用 [`mark`](/components/mark)。** 在選項裡它會採用標題的文字色，所以在淡色的文字行中也找得到。只標記輸入的文字，不要標記列中的其他內容。
 
+## 來自伺服器的結果 \{#loading\}
+
+搜尋專案、人員或文件的面板，會在讀者輸入時向伺服器發出請求。請以 `filter: false` 掛載行為，寫入回應中的選項，並在請求發出期間於 `command-list` 上設定 `aria-busy="true"`。這份清單就是[清單方塊](/components/listbox#loading)的忙碌清單；面板補上的是等待狀態顯示的位置，以及要告知的對象。
+
+<ComponentPreview name="remote" height={560} title="來自伺服器的結果" responsive bodyClass="flex items-start justify-center p-lg min-h(560)" behaviors html={`<button type="button" class="btn" commandfor="jump" command="show-modal">
+  Search projects
+  <kbd class="kbd">⌘K</kbd>
+</button>
+
+<dialog id="jump" class="dialog command" closedby="any" aria-label="Search projects">
+  <label class="command-search">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg>
+    <span class="spinner" aria-hidden="true"></span>
+    <input class="command-input" id="jump-input" type="search" role="combobox" aria-expanded="true" aria-controls="jump-list" aria-autocomplete="list" aria-label="Search projects" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Search projects" autofocus>
+    <kbd class="kbd">Esc</kbd>
+  </label>
+  <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="jump" command="close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+  <div class="listbox command-list" id="jump-list" role="listbox" aria-label="Projects">
+    <div class="listbox-busy">Searching projects…</div>
+    <div class="listbox-empty" id="jump-empty">No projects match.</div>
+    <hr class="listbox-separator">
+    <div class="listbox-option listbox-action" role="option" id="jump-create" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg><span id="jump-create-name">Create project</span></div>
+  </div>
+  <p class="command-status" role="status"></p>
+  <footer class="command-footer">
+    <span class="command-hint"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span>
+    <span class="command-hint"><kbd class="kbd">↵</kbd> to open</span>
+    <span class="command-hint"><kbd class="kbd">Esc</kbd> to close</span>
+  </footer>
+</dialog>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var palette = document.getElementById('jump')
+  var field = document.getElementById('jump-input')
+  var list = document.getElementById('jump-list')
+  var empty = document.getElementById('jump-empty')
+  var create = document.getElementById('jump-create')
+  var name = document.getElementById('jump-create-name')
+  var projects = ['atlas-api', 'atlas-docs', 'atlas-mobile', 'atlas-web', 'billing-worker', 'design-tokens', 'edge-cache', 'status-page']
+  var asked = 0
+  MasterUI.command(palette, { filter: false })
+
+  // Stands for a request to a server: the projects whose name holds the query, most of a second later.
+  // A search for 404 fails, as a request sometimes does.
+  function search(query) {
+    return new Promise(function (resolve, reject) {
+      setTimeout(function () {
+        if (query === '404') reject(new Error('Not found'))
+        else resolve(projects.filter(function (project) { return project.indexOf(query) > -1 }).slice(0, 5))
+      }, 700)
+    })
+  }
+
+  function write(matches) {
+    list.querySelectorAll('.listbox-option:not(.listbox-action)').forEach(function (option) { option.remove() })
+    matches.forEach(function (project) {
+      var option = document.createElement('div')
+      option.className = 'listbox-option'
+      option.setAttribute('role', 'option')
+      option.id = 'jump-' + project
+      option.textContent = project
+      list.insertBefore(option, list.querySelector('.listbox-busy'))
+    })
+  }
+
+  function load() {
+    var ticket = ++asked
+    var query = field.value.trim().toLowerCase()
+    list.setAttribute('aria-busy', 'true')
+    search(query).then(function (matches) {
+      // An answer to an older query that arrives late is dropped.
+      if (ticket !== asked) return
+      empty.textContent = 'No projects match.'
+      // The action offers what the search did not find.
+      create.hidden = !query || matches.indexOf(query) > -1
+      name.textContent = 'Create project “' + query + '”'
+      write(matches)
+      list.removeAttribute('aria-busy')
+    }, function () {
+      if (ticket !== asked) return
+      empty.textContent = 'Could not load projects. Type on to search again.'
+      create.hidden = true
+      write([])
+      list.removeAttribute('aria-busy')
+    })
+  }
+
+  field.addEventListener('input', load)
+  load()
+})
+</script>`} caption="輸入一個名稱：回應需要將近一秒，Enter 會等待它。沒有任何專案使用的名稱可以直接建立，搜尋 404 則會失敗。" />
+
+- **旋轉指示器位於搜尋列中。** 在圖示之後寫一個對輔助技術隱藏的 [`spinner`](/components/spinner)。清單忙碌期間，它會取代圖示的位置，也就是讀者正在看的地方，欄位的文字也不會移動。其他時候不會繪製。
+- **清單在等待期間絕不會說自己是空的。** 沒有結果可顯示時，它會顯示寫在 `listbox-empty` 之前的 `listbox-busy`，例如「Searching projects…」。舊回應的結果會淡化後保留，讓面板維持高度。
+- **<kbd>Enter</kbd> 會等待。** 忙碌中的清單不會有由行為選定的作用中選項，因此 <kbd>Enter</kbd> 無法執行舊回應中的結果。清單不再忙碌時，第一個結果會成為作用中選項。讀者以方向鍵移到的結果，仍由讀者決定是否執行。
+- **告知螢幕閱讀器。** 焦點留在欄位內，因此沒有東西會讀出清單中的那行文字。行為會在清單最後一次變動的 400ms 後，把 `listbox-busy` 的文字，或回應中沒有任何結果時 `listbox-empty` 的文字，寫入 `command-status`：很快送達的回應，以及讀者仍在輸入時的每一次按鍵，都不會播報任何內容。
+- **搜尋沒有找到的項目**是一個[動作](/components/listbox#actions)：放在 `listbox-separator` 之後的「Create project “edge”」，由頁面以 `hidden` 顯示和隱藏。執行它會關閉面板，就像執行任何指令一樣。因此這裡的失敗不提供 Retry 列：請在 `listbox-empty` 中說明發生的情況，並在讀者繼續輸入時重新請求。
+
+請為請求編號，除了最新一次請求的回應之外，其他全部捨棄，做法與[載入選項的組合方塊](/components/combobox#loading)相同。
+
 ## 鍵盤操作 \{#keyboard\}
 
 <ContractTable name="command" show="keyboard" />
@@ -170,16 +320,28 @@ document.getElementById('cmd-new').addEventListener('click', () => {
 - 用 `aria-label` 為對話框命名。在輸入欄位上加上 `autofocus`，讓使用者一開啟面板就能輸入。
 - 輸入欄位具有組合方塊角色，並控制清單方塊，做法與[組合方塊](/components/combobox#accessibility)相同。此處的清單會一直保持展開。
 - 面板中的每個指令都必須能透過其他方式執行。面板只是捷徑，不是唯一的入口。
+- 為面板加上一個具有無障礙名稱的 `dialog-close`。觸控螢幕沒有 <kbd>Esc</kbd>，在手機上使用螢幕閱讀器的讀者需要一個按鈕才能離開。
+- 結果來自伺服器時，請在[載入期間](#loading)於清單上設定 `aria-busy="true"`，並為對話框加入 `command-status`，讓等待和空白的回應都能被播報。
 
 ## React、Svelte 和 Vue \{#frameworks\}
 
-`command` 元件會根據指令清單產生面板、掛上行為，並在面板開啟或關閉時通知應用程式。用 `npx master-ui add command` 將元件複製到專案中。元件的建置與使用方式請參閱 [React、Svelte 和 Vue](/guide/frameworks)。
+`command` 元件會根據指令清單產生面板、掛上行為，並在面板開啟或關閉時通知應用程式。`closeLabel` 為觸控螢幕上顯示的關閉按鈕命名。若結果來自伺服器，請將 `filter` 設為 false，以 `items` 傳入相符項目，在請求發出期間設定 `busy`，並以 `loading` 傳入忙碌那行的文字：元件會寫入屬性、那行文字、旋轉指示器和狀態區域。帶有 `action` 的項目會以 `listbox-action` 寫出。用 `npx master-ui add command` 將元件複製到專案中。元件的建置與使用方式請參閱 [React、Svelte 和 Vue](/guide/frameworks)。
 
 <FrameworkSource name="command" />
 
 ## 類別 \{#classes\}
 
 <ContractTable name="command" />
+
+## 自訂屬性 \{#custom-properties\}
+
+<ContractTable name="command" show="properties" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['dialog', 'listbox', 'combobox', 'menu']} />
+
+<ComponentLinks kind="blocks" slugs={['search']} />
 
 ## 原始碼 \{#source\}
 

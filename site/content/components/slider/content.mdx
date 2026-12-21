@@ -1,5 +1,6 @@
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
 import ContractTable from '~/site/components/ContractTable.astro'
 
 A slider picks a value from a range where the position matters more than the exact number: volume, opacity, zoom. Use `.slider` on a native `<input type="range">`. The browser keeps the keys, the form value and touch dragging; the class draws a thin well and the same pearl thumb a [switch](/components/switch) has.
@@ -8,6 +9,42 @@ A slider picks a value from a range where the position matters more than the exa
   Volume
   <input type="range" class="slider" value="60">
 </label>`} />
+
+## Showing the value \{#value\}
+
+A slider does not print its number. Where the reader needs it, put the label and the value in one row over the track: the label at the start, and at the end an `<output>` in tabular figures, so the number does not shift as it counts. The row is a composition, `flex items-baseline justify-between`, in a `field` that is a `<div>`; the output takes the field's ink at the regular weight, and steps back with the label when the slider is disabled. Two lines of script keep it true: write the value, with its unit, on every `input`.
+
+A value that is not a plain number is also said to assistive technology: set `aria-valuetext` to the words the page prints, "1 h 30 min" and not "90".
+
+<ComponentPreview name="value" height={176} title="Showing the value" background="plain" bodyClass="p-lg" html={`<div class="flex flex-col gap-lg w-full max-w(360) mx-auto">
+  <div class="field">
+    <div class="flex items-baseline justify-between gap-sm">
+      <label for="slider-volume">Volume</label>
+      <output class="font-regular (font-variant-numeric:tabular-nums)" id="slider-volume-value" for="slider-volume">60%</output>
+    </div>
+    <input type="range" class="slider" id="slider-volume" name="volume" value="60">
+  </div>
+  <div class="field">
+    <div class="flex items-baseline justify-between gap-sm">
+      <label for="slider-break">Remind me to take a break after</label>
+      <output class="font-regular (font-variant-numeric:tabular-nums)" id="slider-break-value" for="slider-break">1 h 30 min</output>
+    </div>
+    <input type="range" class="slider" id="slider-break" name="break" min="15" max="180" step="15" value="90" aria-valuetext="1 hour 30 minutes">
+  </div>
+</div>
+<script>
+  var volume = document.getElementById('slider-volume')
+  volume.addEventListener('input', function () {
+    document.getElementById('slider-volume-value').value = volume.value + '%'
+  })
+
+  var rest = document.getElementById('slider-break')
+  rest.addEventListener('input', function () {
+    var hours = Math.floor(rest.value / 60), minutes = rest.value % 60
+    document.getElementById('slider-break-value').value = (hours ? hours + ' h ' : '') + (minutes ? minutes + ' min' : '')
+    rest.setAttribute('aria-valuetext', (hours ? hours + (hours > 1 ? ' hours ' : ' hour ') : '') + (minutes ? minutes + ' minutes' : ''))
+  })
+</script>`} caption="Drag a thumb, or focus one and use the arrow keys." />
 
 ## The fill \{#the-fill\}
 
@@ -19,8 +56,69 @@ The part of the track before the thumb fills with ink, without script. Firefox d
 </label>
 <label class="field">
   Opacity
-  <input type="range" class="slider" value="35" disabled>
+  <input type="range" class="slider" value="35">
 </label>`} />
+
+## A scale \{#scale\}
+
+`step` lets the thumb rest only on some values, and the browser draws no ticks for them once a range input is restyled. So the page writes the scale: a `slider-scale` after the slider, with one `slider-mark` to a stop, from the lowest value to the highest. A mark is a tick with the words it holds under it, and an empty mark is a tick alone.
+
+The marks are spaced evenly, each as wide as the thumb. The thumb stops half its width short of either end of the track, so every tick stands under the thumb's center at that stop, from left to right and from right to left. The first and the last mark keep their words inside the track's ends, and only the words move: their ticks stay on the stops.
+
+<ComponentPreview name="scale" height={216} title="A scale" background="plain" bodyClass="p-lg" html={`<div class="flex flex-col gap-lg w-full max-w(360) mx-auto">
+  <div class="field">
+    <label for="slider-zoom">Zoom</label>
+    <input type="range" class="slider" id="slider-zoom" name="zoom" min="50" max="200" step="50" value="100" aria-valuetext="100%">
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">50%</span>
+      <span class="slider-mark">100%</span>
+      <span class="slider-mark">150%</span>
+      <span class="slider-mark">200%</span>
+    </div>
+  </div>
+  <div class="field">
+    <label for="slider-brightness">Brightness</label>
+    <input type="range" class="slider" id="slider-brightness" name="brightness" value="50" list="slider-brightness-stops">
+    <datalist id="slider-brightness-stops"><option value="0"></option><option value="25"></option><option value="50"></option><option value="75"></option><option value="100"></option></datalist>
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">0</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">50</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">100</span>
+    </div>
+  </div>
+</div>
+<script>
+  var zoom = document.getElementById('slider-zoom')
+  zoom.addEventListener('input', function () {
+    zoom.setAttribute('aria-valuetext', zoom.value + '%')
+  })
+</script>`} caption="Zoom rests on four values. Brightness takes any value, and its ticks mark the quarters." />
+
+The scale is decoration, so it takes `aria-hidden="true"`: the slider says its own value, and a mark is not a second control for it. A press on the scale goes through to what is under it, which on a touch screen is the slider's own 44px reach.
+
+The stops of a slider that takes every value can also be listed in a `<datalist>` named by the slider's `list`. Chromium then pulls a thumb dragged close to a listed value onto it, and the values between stay reachable; other browsers ignore the list, and the scale is drawn the same. The scale has no value of its own: it is right when its marks are the values `min`, `max` and `step` give.
+
+## Labels at the ends \{#ends\}
+
+Words that name the two ends are a scale of two marks: the first begins on the track's start and the last ends on its end. An icon at each end is a composition instead: a row, `flex items-center gap-sm`, with the slider between two [icons](/components/icon) in muted ink, where the slider takes the room the icons leave.
+
+<ComponentPreview name="ends" height={176} title="Labels at the ends" background="plain" bodyClass="p-lg" html={`<div class="flex flex-col gap-lg w-full max-w(360) mx-auto">
+  <div class="field">
+    <label for="slider-reply">Reply length</label>
+    <input type="range" class="slider" id="slider-reply" name="reply" value="30">
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">Brief</span>
+      <span class="slider-mark">Thorough</span>
+    </div>
+  </div>
+  <div class="flex items-center gap-sm fg-text-muted">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6L4.4365 6A0.6 0.6 0 0 0 4.8378 5.846L6.9986 3.9013A0.6 0.6 0 0 1 8 4.3472L8 11.6528A0.6 0.6 0 0 1 6.9986 12.0987L4.8378 10.154A0.6 0.6 0 0 0 4.4365 10L2.6 10A0.6 0.6 0 0 1 2 9.4L2 6.6A0.6 0.6 0 0 1 2.6 6Z"/><path d="M10.3333 6C11.3333 7 11.3333 9 10.3333 10"/></svg>
+    <input type="range" class="slider" name="volume" value="60" aria-label="Volume">
+    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6L4.4365 6A0.6 0.6 0 0 0 4.8378 5.846L6.9986 3.9013A0.6 0.6 0 0 1 8 4.3472L8 11.6528A0.6 0.6 0 0 1 6.9986 12.0987L4.8378 10.154A0.6 0.6 0 0 0 4.4365 10L2.6 10A0.6 0.6 0 0 1 2 9.4L2 6.6A0.6 0.6 0 0 1 2.6 6Z"/><path d="M10.3333 6C11.3333 7 11.3333 9 10.3333 10"/><path d="M12.3333 3.6667C14.6667 6 14.6667 10 12.3333 12.3333"/></svg>
+  </div>
+</div>`} />
 
 ## Vertical \{#vertical\}
 
@@ -47,10 +145,62 @@ Its length is the height it is given, here with `h(160)`, or the platform's own 
 
 A browser that cannot turn a range input draws it level, at the length it was given, and it still works. Chromium, Safari 17.4 and Firefox turn it.
 
+A `slider-scale` written after an upright slider, in a row with it, runs up the page beside the track: its first mark is at the foot, where the lowest value is, and each tick stands level with the thumb's center at that stop.
+
+<ComponentPreview name="vertical-scale" height={248} title="Vertical with a scale" background="plain" bodyClass="flex items-end justify-center gap-xl p-lg" html={`<div class="field (justify-items:center)">
+  <div class="flex">
+    <input type="range" class="slider slider-vertical h(160)" id="slider-low" min="-12" max="12" step="6" value="6" aria-valuetext="+6 dB">
+    <div class="slider-scale" aria-hidden="true">
+      <span class="slider-mark">−12</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">0</span>
+      <span class="slider-mark"></span>
+      <span class="slider-mark">+12</span>
+    </div>
+  </div>
+  <label for="slider-low">Low shelf</label>
+</div>
+<script>
+  var shelf = document.getElementById('slider-low')
+  shelf.addEventListener('input', function () {
+    shelf.setAttribute('aria-valuetext', (shelf.value > 0 ? '+' : '') + shelf.value + ' dB')
+  })
+</script>`} />
+
+## Disabled \{#disabled\}
+
+A disabled slider fades as a whole, its fill and its thumb together, and a scale after it fades with it. In a `field` the label, and a value beside it, step back to disabled ink. The slider leaves the tab order and its value is not sent with the form, so say nearby why it cannot be changed when that is not plain.
+
+<ComponentPreview name="disabled" height={144} title="Disabled" background="plain" bodyClass="p-lg" html={`<div class="field w-full max-w(360) mx-auto">
+  <div class="flex items-baseline justify-between gap-sm">
+    <label for="slider-quality">Export quality</label>
+    <output class="font-regular (font-variant-numeric:tabular-nums)" for="slider-quality">80%</output>
+  </div>
+  <input type="range" class="slider" id="slider-quality" name="quality" step="20" value="80" disabled aria-describedby="slider-quality-hint">
+  <div class="slider-scale" aria-hidden="true">
+    <span class="slider-mark">0</span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark"></span>
+    <span class="slider-mark">100</span>
+  </div>
+  <span class="field-hint" id="slider-quality-hint">PNG is lossless, so it has no quality to set.</span>
+</div>`} />
+
+## Keyboard \{#keyboard\}
+
+The keys are the native range input's.
+
+<ContractTable name="slider" show="keyboard" />
+
 ## Accessibility \{#accessibility\}
 
-- Label the slider with a `field` label or `aria-label`.
-- A slider does not show its number. When the exact value matters, show it beside the slider or use an [input](/components/input) with `type="number"`.
+- Name the slider with a `field` label, a `<label for>` or `aria-label`.
+- A slider says its number and nothing else. When the value has a unit, or is not a number to the reader, set `aria-valuetext` to the words the page shows and keep it true as the value changes.
+- An `<output>` is a status, so a screen reader may read a new value twice: from the slider, then from the output. Where both say the same, `aria-hidden="true"` on the output leaves one.
+- When the exact value matters more than the position, pair the slider with a [stepper](/components/stepper), or use an [input](/components/input) with `type="number"` instead.
+- A scale is hidden from assistive technology and is no place for anything the slider's value does not already say.
 - On touch screens the thumb keeps its size, and the input reaches 44px across the track around it, so a finger has room without the slider changing.
 
 ## Classes \{#classes\}
@@ -60,6 +210,10 @@ A browser that cannot turn a range input draws it level, at the length it was gi
 ## Custom properties \{#custom-properties\}
 
 <ContractTable name="slider" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['range', 'stepper', 'dial', 'color-picker', 'player']} />
 
 ## Source \{#source\}
 

@@ -880,6 +880,9 @@ export function scopeMakes(mixin) {
  *   every token the scope would work out is a theme of its own and is not reported. Always a warning.
  * - `half-pair`: a rule that sets the first tone of a face the theme draws from two or three (a raised face from
  *   its high end to its low end) and leaves the others at the theme's, which draws a fall nobody chose. Always a warning.
+ * - `unread-contrast`: a rule for a class below the root that sets a token's `-more-contrast` property
+ *   (`--color-line-contour-more-contrast`) and not the token. The theme's token reads the property where the theme
+ *   declares it, on `:root` and `:host`, so a value set below changes nothing a reader sees. Always a warning.
  *
  * @param {{ file: string, styles: Styles, beside?: Map<string, Set<string>> }[]} files
  *   beside: for a template whose `<style>` is scoped to it (Svelte, Astro, Vue's `scoped`), what `beside()` found
@@ -945,6 +948,27 @@ export function checkStyles(files, index, options = {}) {
             message: `"${region}" sets ${names.join(', ')} for a region, but the theme's shadows and aliases made of ${names.length > 1 ? 'them' : 'it'} were worked out at the root and keep the root's value inside it: a contour drawn through a shadow does not change. Add the scope class to the element that has this class ("master-ui contract scope").`,
           })
         }
+      }
+      // A token reads its value for more contrast where the theme declares the token: at the root, unless the rule
+      // declares the token here too. A class is the region's; `:root`, `:host` and `html` are the root.
+      const unread = rule.declarations.filter(declaration => {
+        const token = /^(--[\w-]+)-more-contrast$/.exec(declaration.property)?.[1]
+        return token && !set.has(token)
+      })
+      const below = unread.length ? rule.selectors.find(selector => {
+        const compound = subject(selector)
+        return compoundClasses(compound).length > 0 && !/(?:^|[^\w-])(?::root|:host|html)(?![\w-])/.test(compound)
+      }) : undefined
+      if (below) {
+        const names = [...new Set(unread.map(declaration => declaration.property))]
+        const tokens = names.map(name => name.slice(0, -'-more-contrast'.length))
+        diagnostics.push({
+          code: 'unread-contrast',
+          severity: 'warning',
+          line: unread[0].line,
+          column: unread[0].column,
+          message: `"${below}" sets ${names.join(', ')} below the root, where nothing reads ${names.length > 1 ? 'them' : 'it'}: ${tokens.join(', ')} ${tokens.length > 1 ? 'read their' : 'reads its'} value for more contrast where the theme declares ${tokens.length > 1 ? 'them' : 'it'}, on :root and :host, so a reader who asks for more contrast sees no change here. Set ${names.length > 1 ? 'them' : 'it'} on :root, :host under @media (prefers-contrast: more), or declare ${tokens.join(', ')} in this rule as well, reading the property as the theme does.`,
+        })
       }
       /** @type {{ component: string, selector: string, drawn?: Set<string> }[]} */
       const targets = []

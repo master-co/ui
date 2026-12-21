@@ -1,0 +1,178 @@
+---
+title: "グローバル検索"
+description: "製品全体を対象にした、コマンドパレットでの検索です。最近の検索、一致箇所に印を付けて種類ごとにまとめた結果、後から届くドキュメント、結果がないときの次の手段を示します。"
+---
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+[コマンドパレット](/components/command)で行う、製品全体を対象にした検索です。ヘッダーのフィールドか <kbd class="kbd">⌘</kbd><kbd class="kbd">K</kbd> で、実際に入力できる唯一のフィールドを持つダイアログが開きます。何も入力していないうちは最近の検索を、入力すると一致するものを種類ごとにまとめて表示し、一致した部分に印を付けます。下端には、キー操作の対象の行で Enter キーを押すと何が起きるかを示します。
+
+<PagePreview name="default" title="グローバル検索" example="search" caption="「Search」を押すか、プレビューにフォーカスがある状態で ⌘K か Ctrl K を押します。「billing」と入力するとすべての種類の結果が、「kim」と入力すると人物と、その人の名前を含むドキュメントが表示され、つづりを誤った「invoce」では何も表示されません。ドキュメントはほかの結果より少し遅れて届きます。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。ここではコンテナーが 2 つあります。バーは検索を開くフィールドの描き方を決め、パレットはダイアログなので自身もコンテナーであり、下端に何を残すかを決めます。下の 3 つの状態のプレビューでは、操作しなくても各状態を読めるように、`open` を使ってパレットを背景の覆いなしでページ内に開いたままにしています。実際の製品では、ボタンでパレットを開きます。
+
+## 構成 \{#anatomy\}
+
+- **ヘッダーのフィールドはボタンです。** フィールドの見た目で描き、`commandfor` と `command="show-modal"` でダイアログを開きます。そのため、入力する場所は 1 つだけで、どこから検索を開いても同じです。名前は「Search」です。2 つの[キーキャップ](/components/kbd)はその名前から除き、`aria-keyshortcuts` でキーを伝えます。バーの幅が 28rem 未満では、虫眼鏡のアイコンを入れた正方形のボタンになります。
+- **パレットは、`command` を付けた[ダイアログ](/components/dialog)です。** フィールドを入れた `command-search` の行、ダイアログの中でスクロールする[リストボックス](/components/listbox)、キー操作のヒントを並べた `command-footer` で構成します。ウィンドウの上部近くに開き、その下のリストの長さが変わっても位置は動きません。
+- **何も入力していないうちは、最近の検索といくつかの操作を表示します。** クエリーを待つだけの空のパレットからは、何も学べません。最近の検索も、ほかと同じ選択肢です。Enter キーを押すとフィールドに戻して検索します。
+- **結果は種類ごとにまとめます。** 各種類は `listbox-label` の下の `listbox-group` で、何も入っていないグループは自動で消えます。プロジェクト、人物、操作が先に来るのは、ページがそれらを持っていて、キーを押した瞬間に結果を返せるからです。ドキュメントは後から届くため最後に置きます。そうすれば、ドキュメントが届いても上のものは何も動きません。
+- **行は、3 つの場所で自分が何かを伝えます。** アイコンは種類を示し、人物の場合は顔写真です。2 行目は、2 つの結果を見分けるための情報です。環境とその最新のデプロイ、チーム、ドキュメントならそこまでの `listbox-path` です。`listbox-end` は、ひと目で確かめる価値のある 1 つの事実です。プロジェクトが稼働中かどうか、人物の役割、ドキュメントが変更された日などです。
+- **一致箇所は [`mark`](/components/mark) です。** 行の中で入力した文字が最初に現れる場所に付けます。タイトル、その下の行、または `listbox-excerpt` です。抜粋はタイトルが一致しなかったときだけ表示します。一致したタイトルで十分に伝わるからです。
+- **フッターはキー操作に追従します。** Enter キーのヒントは、アクティブな選択肢に合わせて書き換わります。プロジェクトを開く、プロフィールを開く、実行する、もう一度検索する、などです。
+
+## Enter キーの動作 \{#enter\}
+
+Enter キーはアクティブな選択肢を押します。ポインターで押しても同じです。
+
+| 対象 | Enter キー | パレット |
+| --- | --- | --- |
+| プロジェクト、人物、ドキュメント | それを開きます。実際の製品では、これらの選択肢は `<a class="listbox-option" role="option" href>` のリンクなので、ブラウザーが移動し、⌘ か Ctrl を押しながら押すと新しいタブで開きます | 閉じて、クエリーが最近の検索に加わります |
+| 操作 | それを実行するか、必要なダイアログを開きます | 閉じます |
+| 最近の検索 | フィールドに入れて、もう一度検索します | 開いたままです |
+| Search help for “…” | 同じクエリーでヘルプを開きます。末尾の矢印が示すとおり、新しいタブで開きます | 閉じます |
+| Clear the search | フィールドを空にします。最近の検索が戻ります | 開いたままです |
+
+この例には移動先がないため、開いたものをバーの下のページに書き出します。
+
+## ドキュメントの到着待ち \{#waiting\}
+
+<PagePreview name="waiting" title="ドキュメントの到着待ち" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={500} tabletHeight={500} phoneHeight={440} html={`<dialog id="search-waiting" class="dialog command mt(16)@max-2xs" open aria-label="Search Atlas">
+  <label class="command-search">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg>
+    <input class="command-input" type="search" role="combobox" aria-expanded="true" aria-controls="search-waiting-list" aria-activedescendant="search-waiting-1" aria-autocomplete="list" aria-label="Search projects, people, docs and actions" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Search or run an action" value="bil">
+    <kbd class="kbd hidden@container(--max-lg)">Esc</kbd>
+    <button type="button" class="btn btn-quiet btn-sm mr(-8) hidden@container(--lg)" commandfor="search-waiting" command="close">Cancel</button>
+  </label>
+  <div class="listbox command-list" id="search-waiting-list" role="listbox" aria-label="Results" aria-busy="true">
+    <div class="listbox-group" role="group" aria-labelledby="search-waiting-projects">
+      <div class="listbox-label" id="search-waiting-projects">Projects</div>
+      <div class="listbox-option" role="option" id="search-waiting-1" aria-selected="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="listbox-body"><span><mark class="mark">Bil</mark>ling service</span><span class="listbox-description">Staging · build failed on 14 Oct</span></span><span class="listbox-end">Failing</span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-waiting-people">
+      <div class="listbox-label" id="search-waiting-people">People</div>
+      <div class="listbox-option" role="option" id="search-waiting-2"><span class="avatar avatar-sm"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="256" height="256"></span><span class="listbox-body"><span>Kenta Nakamura</span><span class="listbox-description"><mark class="mark">Bil</mark>ling and payments</span></span><span class="listbox-end">Member</span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-waiting-actions">
+      <div class="listbox-label" id="search-waiting-actions">Actions</div>
+      <div class="listbox-option" role="option" id="search-waiting-3"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.6667" y="3.3333" width="12.6667" height="9.3333" rx="1"/><path d="M1.6667 6.6667L14.3333 6.6667"/><path d="M4 10L6.6667 10"/></svg><span>Open <mark class="mark">bil</mark>ling</span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-waiting-docs">
+      <div class="listbox-label" id="search-waiting-docs">Docs</div>
+      <div class="listbox-option" role="option" aria-disabled="true"><span class="spinner spinner-inline" aria-hidden="true"></span>Searching docs…</div>
+    </div>
+  </div>
+  <footer class="command-footer hidden@container(--max-lg)">
+    <span class="command-hint"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span>
+    <span class="command-hint"><kbd class="kbd">↵</kbd> to open the project</span>
+    <span class="command-hint"><kbd class="kbd">Esc</kbd> to close</span>
+  </footer>
+</dialog>`} caption="「bil」の検索。プロジェクト、人物、操作はすぐに表示され、1 つの行がドキュメントの場所を確保しています。" />
+
+- **ページが持っているものを、サーバーが持っているもののために待たせません。** リストは最初のキーから役に立ち、Enter キーが妨げられることもありません。アクティブな選択肢は、表示されている行のどれかです。
+- **これから届くものの場所を、1 つの行が確保します。** これは `aria-disabled="true"` を持つ選択肢で、インラインの[スピナー](/components/spinner)を含みます。矢印キーはこの行を飛ばし、応答が書き込まれるまで、リストは `aria-busy="true"` を示します。応答が届くと、結果の行がこの行と入れ替わるか、グループが消えます。アクティブな選択肢は、利用者が選んだ位置に留まります。
+- **古い問い合わせは破棄します。** キーを押すたびに前のリクエストを中止するため、`bi` に対する遅い応答が `billing` に対する応答を上書きすることはありません。
+
+## 結果なし \{#none\}
+
+<PagePreview name="none" title="結果なし" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={380} tabletHeight={380} phoneHeight={320} html={`<dialog id="search-none" class="dialog command mt(16)@max-2xs" open aria-label="Search Atlas">
+  <label class="command-search">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg>
+    <input class="command-input" type="search" role="combobox" aria-expanded="true" aria-controls="search-none-list" aria-activedescendant="search-none-1" aria-autocomplete="list" aria-label="Search projects, people, docs and actions" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Search or run an action" value="invoce">
+    <kbd class="kbd hidden@container(--max-lg)">Esc</kbd>
+    <button type="button" class="btn btn-quiet btn-sm mr(-8) hidden@container(--lg)" commandfor="search-none" command="close">Cancel</button>
+  </label>
+  <div class="px(14) pt(16) pb(4)">
+    <p class="m(0) fg-text-strong font-medium">No results for “invoce”</p>
+    <p class="m(0) fg-text-muted">Check the spelling, or try a project, a name or the title of a doc.</p>
+  </div>
+  <div class="listbox command-list" id="search-none-list" role="listbox" aria-label="Suggestions">
+    <div class="listbox-group" role="group" aria-labelledby="search-none-out">
+      <div class="listbox-label" id="search-none-out">Try instead</div>
+      <div class="listbox-option" role="option" id="search-none-1" aria-selected="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.3333 5.6667C6.3333 3.8667 10 3.8667 10 5.8667C10 7.3333 8 7.3333 8 8.6667"/><circle cx="8" cy="11" r="0.5" fill="currentColor" stroke="none"/></svg><span>Search help for “invoce”</span><span class="listbox-end"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.0943 2.8333H3.6667A1.4999 1.4999 0 0 0 2.1667 4.3333V12.3333A1.4999 1.4999 0 0 0 3.6667 13.8333H11.6667A1.4999 1.4999 0 0 0 13.1667 12.3333V7.9057A1.2502 1.2502 0 0 1 12.1667 7.1156V12.3333A0.4998 0.4998 0 0 1 11.6667 12.8333H3.6667A0.4998 0.4998 0 0 1 3.1667 12.3333V4.3333A0.5 0.5 0 0 1 3.6667 3.8333H8.8844A1.2502 1.2502 0 0 1 8.0943 2.8333Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M13.2444 2.1747A0.5008 0.5008 0 0 0 12.9797 2.3131L6.2962 8.9975A0.5 0.5 0 0 0 6.9645 9.7349L7.0202 9.6869L13.7126 2.9925A0.5 0.5 0 0 0 13.8253 2.7556A0.7044 0.7044 0 0 0 13.2444 2.1747Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M9.3333 2.6667L13.1333 2.6667A0.2 0.2 0 0 1 13.3333 2.8667L13.3333 6.6667"/></svg></span></div>
+      <div class="listbox-option" role="option" id="search-none-2"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg>Clear the search</div>
+    </div>
+  </div>
+  <footer class="command-footer hidden@container(--max-lg)">
+    <span class="command-hint"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span>
+    <span class="command-hint"><kbd class="kbd">↵</kbd> to search help</span>
+    <span class="command-hint"><kbd class="kbd">Esc</kbd> to close</span>
+  </footer>
+</dialog>`} caption="「invoce」の検索。2 つの次の手段は選択肢なので、フィールドから矢印キーと Enter キーで届きます。" />
+
+- **クエリーを引用符で囲んでそのまま示します。** そのため、つづりの誤りがその場で目に入ります。その下の文で、検索の対象を伝えます。
+- **次の手段は、ボタンではなく選択肢です。** フォーカスはフィールドにあり、そこに留まります。リストの下のボタンでは、Tab キーでフィールドから離れる必要があります。選択肢なら矢印キーで届き、最初のものがアクティブになり、ステータスの行がその数を数えます。
+- **結果がないことは、確定してから伝えます。** ドキュメントがまだ届いていない間は、このメッセージではなく、ドキュメントの行がリストにあります。
+
+## すべての種類の結果 \{#results\}
+
+<PagePreview name="results" title="すべての種類の結果" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={600} tabletHeight={600} phoneHeight={520} html={`<dialog id="search-results" class="dialog command mt(16)@max-2xs" open aria-label="Search Atlas">
+  <label class="command-search">
+    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg>
+    <input class="command-input" type="search" role="combobox" aria-expanded="true" aria-controls="search-results-list" aria-activedescendant="search-results-1" aria-autocomplete="list" aria-label="Search projects, people, docs and actions" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Search or run an action" value="billing">
+    <kbd class="kbd hidden@container(--max-lg)">Esc</kbd>
+    <button type="button" class="btn btn-quiet btn-sm mr(-8) hidden@container(--lg)" commandfor="search-results" command="close">Cancel</button>
+  </label>
+  <div class="listbox command-list" id="search-results-list" role="listbox" aria-label="Results">
+    <div class="listbox-group" role="group" aria-labelledby="search-results-projects">
+      <div class="listbox-label" id="search-results-projects">Projects</div>
+      <div class="listbox-option" role="option" id="search-results-1" aria-selected="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12L2 4A1 1 0 0 1 3 3L6.5858 3A1 1 0 0 1 7.2929 3.2929L8.2071 4.2071A1 1 0 0 0 8.9142 4.5L13 4.5A1 1 0 0 1 14 5.5L14 12A1 1 0 0 1 13 13L3 13A1 1 0 0 1 2 12Z"/></svg><span class="listbox-body"><span><mark class="mark">Billing</mark> service</span><span class="listbox-description">Staging · build failed on 14 Oct</span></span><span class="listbox-end">Failing</span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-results-people">
+      <div class="listbox-label" id="search-results-people">People</div>
+      <div class="listbox-option" role="option" id="search-results-2"><span class="avatar avatar-sm"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="256" height="256"></span><span class="listbox-body"><span>Kenta Nakamura</span><span class="listbox-description"><mark class="mark">Billing</mark> and payments</span></span><span class="listbox-end">Member</span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-results-actions">
+      <div class="listbox-label" id="search-results-actions">Actions</div>
+      <div class="listbox-option" role="option" id="search-results-3"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.6667" y="3.3333" width="12.6667" height="9.3333" rx="1"/><path d="M1.6667 6.6667L14.3333 6.6667"/><path d="M4 10L6.6667 10"/></svg><span>Open <mark class="mark">billing</mark></span></div>
+    </div>
+    <div class="listbox-group" role="group" aria-labelledby="search-results-docs">
+      <div class="listbox-label" id="search-results-docs">Docs</div>
+      <div class="listbox-option" role="option" id="search-results-4"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 7.75L8.5 7.75"/><path d="M6 10.75L10 10.75"/></svg><span class="listbox-body"><span><mark class="mark">Billing</mark> FAQ</span><span class="listbox-path"><span class="listbox-crumb">Support</span><span class="listbox-crumb">Answers</span></span></span><span class="listbox-end">29 Sep</span></div>
+      <div class="listbox-option" role="option" id="search-results-5"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M6 7.75L8.5 7.75"/><path d="M6 10.75L10 10.75"/></svg><span class="listbox-body"><span>Incident review, 12 October</span><span class="listbox-path"><span class="listbox-crumb">Engineering</span><span class="listbox-crumb">Incidents</span></span><span class="listbox-excerpt">The <mark class="mark">billing</mark> service answered slowly for 41 minutes after a deploy changed its connection pool.</span></span><span class="listbox-end">13 Oct</span></div>
+    </div>
+  </div>
+  <footer class="command-footer hidden@container(--max-lg)">
+    <span class="command-hint"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span>
+    <span class="command-hint"><kbd class="kbd">↵</kbd> to open the project</span>
+    <span class="command-hint"><kbd class="kbd">Esc</kbd> to close</span>
+  </footer>
+</dialog>`} caption="「billing」の検索。名前で一致したプロジェクト、チームで一致した人物、操作、タイトルで一致したドキュメントと本文の一節で一致したドキュメントです。リストはパレットの中でスクロールします。" />
+
+## スマートフォンでの表示 \{#phone\}
+
+- **パレットは上部のシートになります。** ウィンドウの幅が 37.5rem 未満では、上端からの距離をウィンドウの 5 分の 1 ではなく 16px にするため、キーボードが残した場所をリストが使えます。ダイアログに付けるユーティリティは、この `mt(16)@max-2xs` だけです。幅はもともと、ウィンドウから余白を引いた値です。
+- **キー操作のヒントが消え、「Cancel」が現れます。** パレットの幅が 32rem 未満では、該当するキーがないため、フッターと Esc のキーキャップを隠し、フィールドの行の末尾に「Cancel」ボタンを置きます。
+- **タッチ操作では、行の高さは 44px です。** これはリストボックス自身の指定です。
+
+## スクリプトが必要な処理 \{#script\}
+
+ダイアログの開閉にスクリプトは不要です。[`command`](/components/command#behavior) ビヘイビアが、パレットにショートカット、矢印キー、Enter キー、押した後に閉じる動作を与えます。ページが選択肢を書き込み、ビヘイビアがそれを 1 つも非表示にしてはならないため、`filter: false` を指定して適用します。
+
+残りはこの例のスクリプトが行います。どの部分も、アプリケーションが残すか置き換えるかを決めるものです。
+
+- **リストの書き込み。** `input` のたびに、マークアップ内のテンプレートから各グループを埋めます。ビヘイビアを適用する前からイベントを受け取るため、ビヘイビアが最初の選択肢をアクティブにする時点で、リストはすでに書き込まれています。
+- **リクエスト。** `data.js` の `docs()` は、アプリケーションなら取得処理を行う場所に置いたタイマーです。サーバーに必要ならデバウンスし、前のリクエストを中止し、順位付けはサーバーで行います。この例は、見つけたものを保持している順に表示します。
+- **開いたままにする。** 最近の検索と「Clear」はパレットを閉じてはならないため、それらを押す操作はキャプチャフェーズで処理し、ビヘイビアに届く前に止めます。
+- **最初からやり直す。** ダイアログの `close` でフィールドを空にするため、パレットは前回のクエリーではなく、最近の検索で開きます。
+- **最近の検索**は、ここではメモリーに保持しています。製品が個人の設定を保存する場所に保存し、消去する手段を用意します。
+- **キーキャップ。** マークアップには ⌘ と書き、Apple 以外のプラットフォームではスクリプトが Ctrl に書き換えます。
+
+## アクセシビリティ \{#accessibility\}
+
+- フィールドは、リストボックスを制御するコンボボックスです。フォーカスはフィールドから離れません。矢印キーで `aria-selected` を移し、`aria-activedescendant` が選択肢をスクリーンリーダーに伝えます。そのため、どの選択肢にも `id` があります。付けずに書いた選択肢には、ビヘイビアが付けます。
+- 各グループは、キャプションを名前とする `role="group"` です。そのため、スクリーンリーダーは最初のプロジェクトの前に「Projects」と伝え、2 つ目では繰り返しません。
+- 件数は、リストが落ち着いてから 400ms 後に、ダイアログ内の `role="status"` の行で伝えます。「4 results.」や「No results for “invoce”. 2 suggestions.」のようになります。キーを押すたびには伝えず、ドキュメントを待つため、1 回の検索で伝える文は 1 つです。
+- `mark` は読み上げられません。それに依存するものは何もなく、行は全体として読み上げられます。
+- <kbd class="kbd">Esc</kbd> キーでパレットが閉じ、フォーカスは開いたボタンに戻ります。これはダイアログ自身の動作です。Chromium のように Esc キーで検索フィールドがクリアされる場合は、1 回目で入力したクエリーが空になり、2 回目で閉じます。
+- 入力メソッドの変換中は、Enter キーと矢印キーは入力メソッドのものです。ビヘイビアはそれらに触れないため、変換候補を選んでも結果が開くことはありません。
+- 「Searching docs…」という無効な行はキー操作で飛ばされ、アクティブな選択肢にはなりません。
+- パレットから届くものはすべて、パレットを使わなくても届くようにします。プロジェクトはプロジェクトのページから、操作はそのメニューからです。パレットは近道であり、唯一の道ではありません。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['command', 'dialog', 'listbox', 'mark', 'kbd', 'navbar', 'button', 'avatar', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['sidebar', 'header', 'empty-state']} />
+
+<ComponentLinks kind="pages" slugs={['results', 'app-shell']} />

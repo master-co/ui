@@ -43,7 +43,7 @@ addEventListener('DOMContentLoaded', function () {
 
 ## One bar that matters \{#quiet\}
 
-`chart-quiet` on the chart turns the bars into a tint and keeps the ink for the point marked `aria-current`: today in a week, the plan a reader is on. Give its index as `current`. `values: true` writes every bar's value at its end, for a few bars whose exact numbers are the point, or for a touch screen, where nothing hovers.
+`chart-quiet` on the chart turns the bars into a tint and keeps the ink for the point marked `aria-current`: today in a week, the plan a reader is on. Give its index as `current`. That marks one bar of every series; to bring one series of several forward, give its name as [`highlight`](/components/chart#highlight). `values: true` writes every bar's value at its end, for a few bars whose exact numbers are the point, or for a touch screen, where nothing hovers.
 
 <ComponentPreview name="quiet" height={348} title="Quiet, with values" bodyClass="p-lg" behaviors html={`<div class="card max-w(440) mx-auto">
   <div class="card-header">
@@ -64,6 +64,31 @@ addEventListener('DOMContentLoaded', function () {
   })
 })
 </script>`} />
+
+## A target \{#target\}
+
+A target the bars are read against is a [reference](/components/chart#references), not a series: a dashed line across the plot at its value, with its name on it, drawn over the bars. It has no bar, no key in the legend and no place in the readout, and each bar says which side of it it is on.
+
+<ComponentPreview name="target" height={364} title="A target" bodyClass="p-lg" behaviors html={`<div class="card max-w(440) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Tickets closed</h3>
+    <p class="card-description">Per week, against the team's target</p>
+  </div>
+  <figure class="chart" id="closed" style="--chart-height: 11rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('closed'), {
+    type: 'bar',
+    label: 'Tickets closed per week',
+    labels: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'],
+    series: [{ name: 'Closed', values: [96, 104, 88, 131, 142, 118, 127, 109] }],
+    references: [{ value: 120, label: 'Target 120' }]
+  })
+})
+</script>`} />
+
+A target that changes from bar to bar is a series: give it `type: 'line'` and it is drawn as [a line over the bars](#many). Where each bar is a measure of its own, held against its own target and read as poor or good, draw a [bullet chart](/charts/bullet). Where the bars are the causes of one count and the question is which few make most of it, a [Pareto chart](/charts/pareto) sorts them and adds up their shares.
 
 ## A period still running \{#partial\}
 
@@ -88,6 +113,8 @@ addEventListener('DOMContentLoaded', function () {
   })
 })
 </script>`} />
+
+Where only some series are still running, this year's December against last year's whole one, give `partial` to each of those instead: only their bars are hatched, and each says "so far" after its own name rather than after the month's. A series given `partial: false` stays whole under the chart's own. [A series that is context](/components/chart#quiet) shows it with bars.
 
 ## Side by side, or stacked \{#stacked\}
 
@@ -262,7 +289,7 @@ addEventListener('DOMContentLoaded', function () {
 
 ## Many bars, and a line over them \{#many\}
 
-Bands share the width, so a month fits where a week did, and at most a dozen names stand under the plot; every other one gives way when the plot is narrower than 24rem, or than 32rem when the names are long, such as dates, and names too long for that are thinned until they stand side by side. A series with `type: 'line'` is drawn as a line over the bars, on the same scale: a target, a moving average. Two measures of different scale are two charts, never one chart with a scale on each side.
+Bands share the width, so a month fits where a week did. At most a dozen names stand under the plot, and each is shown only where the plot has room for it beside its neighbors: as the card narrows, names too long for their room are cut after a word, then every other name gives way, then every other of those left, so no name is drawn over another at any width. Every bar is still a point with its whole name. [Names under the plot](/components/chart#names) has the policy in full. A series with `type: 'line'` is drawn as a line over the bars, on the same scale: a target, a moving average. Two measures of different scale are two charts, never one chart with a scale on each side.
 
 <ComponentPreview name="many" height={434} narrowHeight={504} title="Thirty days" bodyClass="p-lg" responsive behaviors html={`<div class="card max-w(600) mx-auto">
   <div class="card-header">
@@ -273,19 +300,13 @@ Bands share the width, so a month fits where a week did, and at most a dozen nam
 </div>
 <script>
 addEventListener('DOMContentLoaded', function () {
-  var requests = [49, 52, 58, 61, 44, 37, 56, 60, 64, 72, 75, 68, 45, 42, 69, 73, 81, 76, 78, 49, 48, 72, 80, 85, 83, 86, 58, 52, 82, 88]
-  var days = requests.map(function (value, index) { return 'Nov ' + (index + 1) })
-  var average = requests.map(function (value, index) {
-    var week = requests.slice(Math.max(0, index - 6), index + 1)
-    return Math.round(week.reduce(function (sum, next) { return sum + next }, 0) / week.length)
-  })
   MasterUI.chart(document.getElementById('november'), {
     type: 'bar',
     label: 'Requests per day in November, in thousands',
-    labels: days,
+    labels: Array.from({ length: 30 }, function (_, index) { return 'Nov ' + (index + 1) }),
     series: [
-      { name: 'Requests', values: requests },
-      { name: 'Weekly average', type: 'line', values: average, category: 'orange' }
+      { name: 'Requests', values: [49, 52, 58, 61, 44, 37, 56, 60, 64, 72, 75, 68, 45, 42, 69, 73, 81, 76, 78, 49, 48, 72, 80, 85, 83, 86, 58, 52, 82, 88] },
+      { name: 'Weekly average', type: 'line', category: 'orange', values: [49, 51, 53, 55, 53, 50, 51, 53, 54, 56, 58, 62, 63, 61, 62, 63, 65, 65, 66, 67, 68, 68, 69, 70, 71, 72, 73, 74, 75, 76] }
     ]
   })
 })
@@ -297,7 +318,7 @@ addEventListener('DOMContentLoaded', function () {
 | --- | --- | --- |
 | `label` | none | What the chart shows and in what unit: the plot's accessible name |
 | `labels` | `[]` | The names along the scale, around a radar or over a heatmap's columns |
-| `series` | `[]` | Each with a `name` and what its form reads: `values`, a `value`, `points`, `ranges` or `children`; optionally a `category`, a `type`, `low` and `high`, and a ring's `max` |
+| `series` | `[]` | Each with a `name` and what its form reads: `values`, a `value`, `points`, `ranges` or `children`; optionally a `category`, a `type`, `low` and `high`, a ring's `max`, `quiet` for [a series that is context](/components/chart#quiet), and a `partial` of its own |
 | `stacked` | `false` | Bars, or areas, stand on each other; `'percent'` makes every stack a whole, and `'stream'` centers stacked areas on a middle line |
 | `horizontal` | `false` | Bars, ranges, dumbbells and boxes run across |
 | `mark` | `'bar'` | `'lollipop'` draws a bar as a stem with a dot at its end |
@@ -306,13 +327,15 @@ addEventListener('DOMContentLoaded', function () {
 | `format`, `tickFormat` | the locale's | How a value and a tick are written; `xFormat` for a scatter's scale across |
 | `dots`, `values` | `false` | Mark every point of a line; write every bar's value |
 | `current` | none | The index of the point marked `aria-current` |
-| `partial` | none | The index of a period still running: its bars are hatched, the line into it is dashed and its name says so |
+| `highlight` | none | The name of a series, or a list of them, [in front](/components/chart#highlight): the others step back and keep their colors and places |
+| `partial` | none | The index of a period still running: its bars are hatched, the line into it is dashed and its name says so. A series' own `partial` holds for that series alone, and `partial: false` keeps it whole |
+| `references` | `[]` | [Values and moments named on the plot](/components/chart#references): each a `label` with a `value` of the scale, a place `at` a label, or a band `from` a value `to` another; optionally a `tone` |
 | `legend`, `toggle` | with two series, `true` | Whether a legend is written, and whether its entries are checkboxes |
 
 The readout, the keys, the legend, the colors and the scale are the same in every form: [Chart](/components/chart) holds them, with every option, class and custom property.
 
 ## Related \{#related\}
 
-<ComponentLinks kind="charts" slugs={['line', 'area', 'radar']} />
+<ComponentLinks kind="charts" slugs={['line', 'area', 'radar', 'bullet', 'pareto']} />
 
 <ComponentLinks slugs={['breakdown', 'meter']} />
