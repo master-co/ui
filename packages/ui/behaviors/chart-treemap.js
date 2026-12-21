@@ -1,8 +1,8 @@
 /**
  * Chart form: a treemap. Each series is a tile whose area is its value's share of the whole, laid out so the
  * tiles stay as near to squares as their sizes allow, the largest first. It holds more parts than a pie can, and
- * a small part stays a tile a reader can point at. A tile says its name, and its value where it has room; every
- * tile says both in words and in the readout.
+ * a small part stays a tile a reader can point at. A tile says its name, and its value under it, where the plot
+ * gives it the room; every tile says both in words and in the readout.
  */
 
 /** @typedef {import('./chart-core.js').ChartKit} ChartKit */
@@ -45,7 +45,7 @@ function squarify(areas, box) {
 }
 
 /** @param {ChartKit} kit */
-function form({ config, layout, shown, format, percent, real, width, numbers }) {
+function form({ config, layout, shown, format, percent, real, round, span, numbers }) {
   const items = shown.filter((series) => real(series.value) && series.value > 0).sort((a, b) => /** @type {number} */ (b.value) - /** @type {number} */ (a.value))
   const total = items.reduce((sum, series) => sum + /** @type {number} */ (series.value), 0)
   const share = numbers(config.locale, { style: 'percent', maximumFractionDigits: 1 })
@@ -59,10 +59,14 @@ function form({ config, layout, shown, format, percent, real, width, numbers }) 
     const wide = tile.width / aspect
     const value = /** @type {number} */ (series.value)
     const text = `${format(value, series)} (${share.format(value / total)})`
-    // A name is written only on a tile that holds it in a plot 20rem wide and 10rem tall, the least a card gives it.
-    const fits = wide * 320 >= width(series.name) * 7 + 22 && tile.height * 160 >= 26
-    if (fits) layout.values.push({ text: series.name, classes: 'chart-value chart-value-tile', x: percent(x), y: percent(tile.y) })
-    if (fits && tile.height * 160 >= 46 && wide * 320 >= width(format(value, series)) * 7 + 22) layout.values.push({ text: format(value, series), classes: 'chart-value chart-value-tile chart-value-quiet', x: percent(x), y: percent(tile.y) })
+    // A tile's name and its value are written where the tile holds them, which turns on the plot's size: each
+    // carries the width of plot its tile is wide enough from, `need` in em with the room before and after it, and
+    // the tile's share of the plot's height, `tall`, and the stylesheet shows it from there. The value is shown
+    // only under its name.
+    const need = (/** @type {string} */ words) => round((span(words) + 1.25) / wide, 2)
+    const tall = round(tile.height, 4)
+    layout.values.push({ text: series.name, classes: 'chart-value chart-value-tile', x: percent(x), y: percent(tile.y), need: need(series.name), tall })
+    layout.values.push({ text: format(value, series), classes: 'chart-value chart-value-tile chart-value-quiet', x: percent(x), y: percent(tile.y), need: Math.max(need(series.name), need(format(value, series))), tall })
     layout.points.push({
       index: series.index,
       series: series.index,

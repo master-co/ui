@@ -53,8 +53,8 @@
   })
   /** What a tick carries for the stylesheet: its place, and the widths of plot a name under it is written between. */
   const placed = (tick: ChartLayout['ticks'][number]) => [tick.at ? `--chart-x: ${tick.at[0]}; --chart-y: ${tick.at[1]}` : '', tick.need === undefined ? '' : `--chart-need: ${tick.need}`, tick.until === undefined ? '' : `--chart-until: ${tick.until}`].filter(Boolean).join('; ') || undefined
-  /** What a value, a label or a reference's line carries for the stylesheet: widths of plot and lengths, in em, and a share of the plot. */
-  const carried = (item: { rule?: number, room?: number, need?: number, until?: number, tone?: number }) => [item.tone === undefined ? '' : `--chart-tone: ${item.tone}%`, item.rule === undefined ? '' : `--chart-rule: ${item.rule}`, item.room === undefined ? '' : `--chart-room: ${item.room}`, item.need === undefined ? '' : `--chart-need: ${item.need}`, item.until === undefined ? '' : `--chart-until: ${item.until}`].filter(Boolean).join('; ') || undefined
+  /** What a value, a label or a reference's line carries for the stylesheet: widths of plot and lengths, in em, and shares of the plot. */
+  const carried = (item: { rule?: number, room?: number, need?: number, until?: number, tone?: number, tall?: number }) => [item.tone === undefined ? '' : `--chart-tone: ${item.tone}%`, item.rule === undefined ? '' : `--chart-rule: ${item.rule}`, item.room === undefined ? '' : `--chart-room: ${item.room}`, item.need === undefined ? '' : `--chart-need: ${item.need}`, item.until === undefined ? '' : `--chart-until: ${item.until}`, item.tall === undefined ? '' : `--chart-tall: ${item.tall}`].filter(Boolean).join('; ') || undefined
   const classes = (item: ChartMark | ChartLayout['paths'][number]) => (item.category ? `${item.classes} category-${item.category}` : item.classes)
   /** What only a mark knows, a share of its color or a bubble's size, goes on as a custom property. */
   const known = (item: { tone?: number, size?: number }) => [item.tone === undefined ? '' : `--chart-tone: ${item.tone}%`, item.size === undefined ? '' : `--chart-dot: ${item.size}px`].filter(Boolean).join('; ') || undefined
@@ -105,16 +105,17 @@
     <svg class={layout.classes} role={layout.points.length ? 'list' : 'img'} aria-label={layout.label || undefined}>
       <g aria-hidden="true">
         {#each layout.grid as line, index (index)}<line class={['chart-grid', line.base && 'chart-grid-base']} x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} />{/each}
-        {#each layout.ticks as tick, index (index)}<text class={tick.classes} x={tick.x} y={tick.y} style={placed(tick)}>{tick.text}</text>{/each}
+        {#each layout.ticks as tick, index (index)}{#if !tick.over}<text class={tick.classes} x={tick.x} y={tick.y} style={placed(tick)}>{tick.text}</text>{/if}{/each}
       </g>
       <svg class="chart-canvas" viewBox={layout.viewBox} preserveAspectRatio={layout.stretch ? 'none' : undefined} role={layout.radial ? 'presentation' : undefined} aria-hidden={layout.radial ? undefined : 'true'}>
         {#each layout.paths as path, index (index)}<path class={classes(path)} d={path.d} style={known(path)} />{/each}
         {#if layout.radial}{@render points()}{/if}
       </svg>
       {#if !layout.radial}{@render points()}{/if}
-      <!-- A reference's line stands over the marks, and under what is written. -->
-      {#if layout.rules.length || layout.values.length}
+      <!-- A figure among the marks and a reference's line stand over the marks, and under what is written. -->
+      {#if layout.ticks.some((tick) => tick.over) || layout.rules.length || layout.values.length}
         <g aria-hidden="true">
+          {#each layout.ticks as tick, index (index)}{#if tick.over}<text class={tick.classes} x={tick.x} y={tick.y} style={placed(tick)}>{tick.text}</text>{/if}{/each}
           {#each layout.rules.filter((rule) => !rule.frame) as rule, index (index)}<line class={rule.classes} x1={rule.x1} y1={rule.y1} x2={rule.x2} y2={rule.y2} style={carried(rule)} />{/each}
           <!-- A part of a line that is moved past a value is drawn in the plot's own box, which cuts what leaves the plot. -->
           {#if layout.rules.some((rule) => rule.frame)}
