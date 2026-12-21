@@ -1463,6 +1463,51 @@ test(`${engine}: a sortable item is carried at its own size, and the box a table
   } finally { await page.close() }
 })
 
+test(`${engine}: an editable schedule keeps the cursor its press made: a resize for the end, a hand for the body`, async () => {
+  const css = await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8')
+  const page = await browser.newPage({ viewport: { width: 1000, height: 800 } })
+  try {
+    const url = new URL('schedule-cursor', origin).href
+    await page.route(url, route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><html><head><style>${css}</style></head><body style="margin:24px">
+      <section class="schedule-view"><div class="schedule-view-header"><h2 class="schedule-view-title"></h2></div><div class="schedule-view-body"></div></section>
+      <div class="schedule-status" role="status"></div></body></html>` }))
+    await page.goto(url)
+    await page.evaluate(async path => {
+      const { schedule } = await import(path)
+      schedule(document.querySelector('.schedule-view'), {
+        locale: 'en-US', weekStart: 1, today: '2026-11-13', editable: true, from: 8, to: 18,
+        value: { date: '2026-11-13', view: 'week' },
+        events: [{ id: 'review', title: 'Design review', start: '2026-11-13T10:00', end: '2026-11-13T11:30' }],
+      })
+    }, `/@fs${fileURLToPath(new URL('../../behaviors/schedule.js', import.meta.url))}`)
+    const event = page.locator('.schedule-events .schedule-event[value="review"]')
+    // The schedule, the event that holds the pointer, and its lower edge, the grip a mouse presses.
+    const cursors = () => event.evaluate(element => [
+      getComputedStyle(element.closest('.schedule-editable')!).cursor,
+      getComputedStyle(element).cursor,
+      getComputedStyle(element, '::after').cursor,
+    ])
+    await event.scrollIntoViewIfNeeded()
+
+    const at = await box(event)
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height - 3)
+    await page.mouse.down()
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height + 40, { steps: 6 })
+    assert.equal(await event.evaluate(element => element.matches('.schedule-event-resizing[aria-busy="true"]')), true, 'the end is held')
+    assert.deepEqual(await cursors(), ['ns-resize', 'ns-resize', 'ns-resize'], 'a held end is a resize, though the event is busy too')
+    await page.mouse.up()
+    await until(() => event.evaluate(element => element.matches('.schedule-event-resizing, [aria-busy="true"]')), value => !value, 'the end is let go')
+
+    const body = await box(event)
+    await page.mouse.move(body.x + body.width / 2, body.y + 12)
+    await page.mouse.down()
+    await page.mouse.move(body.x + body.width / 2, body.y + 60, { steps: 6 })
+    assert.equal(await event.evaluate(element => element.matches('[aria-busy="true"]:not(.schedule-event-resizing)')), true, 'the event is carried')
+    assert.deepEqual(await cursors(), ['grabbing', 'grabbing', 'grabbing'], 'a carried event is held in the hand, over its grip as well')
+    await page.mouse.up()
+  } finally { await page.close() }
+})
+
 test(`${engine}: segmented selection honors a changed reduced-motion preference`, async () => {
   const page = await browser.newPage({ reducedMotion: 'no-preference' })
   try {
