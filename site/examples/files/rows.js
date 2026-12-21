@@ -76,7 +76,12 @@ export function rows(root, store) {
 
     const thumbnail = picture(item, '4x3')
     const link = part(node, 'link')
-    if (link) link.href = `?path=${encodeURIComponent(store.address(item))}`
+    if (link) {
+      // A folder's name links to its address, as each step of the path does, and names the folder, so a press opens
+      // it in place, as a row of the tree does. A click that asks for a new tab is still the browser's.
+      link.href = `?${new URLSearchParams({ path: store.address(item) })}`
+      link.dataset.folder = item.id
+    }
     const button = part(node, 'button')
     if (button && thumbnail) {
       // A picture opens in the lightbox, at its own slide: the carousel hears the press and shows it at once.
