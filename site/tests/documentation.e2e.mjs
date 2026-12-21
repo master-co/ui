@@ -864,6 +864,67 @@ test(`${engine}: the notification inbox draws its rows, its count and its empty 
   } finally { await page.close() }
 })
 
+/**
+ * The file manager in its preview, a `srcdoc` document whose relative links resolve against the documentation page:
+ * a folder's link that the page let the browser follow loaded that page inside the preview.
+ */
+test(`${engine}: the file manager opens a folder pressed in its list or its grid in place, and a file in its details or the lightbox`, { timeout: 60000 }, async () => {
+  const { page, frame, errors, focused } = await workingBlock('/pages/files')
+  try {
+    const away = []
+    page.on('framenavigated', each => { if (each === frame && each.url() !== 'about:srcdoc') away.push(each.url()) })
+    const example = frame.locator('[data-example="files"]')
+    const rows = example.locator('[data-files="rows"]'), tiles = example.locator('[data-files="tiles"]')
+    await frame.waitForFunction(() => document.querySelector('[data-files="rows"] [data-id]'))
+    /** Where the example is: still mounted in its own document, the folder its heading, its path and its tree name. */
+    async function at(name) {
+      const arrived = await frame.waitForFunction(name => document.querySelector('[data-files="title"]')?.textContent === name && document.querySelector('[data-files="region"]')?.getAttribute('aria-busy') === 'false', name, { timeout: 5000 }).then(() => true, () => false)
+      assert.deepEqual(away, [], 'The preview never leaves its document')
+      assert.ok(arrived, `${name} opens and its list arrives`)
+      assert.equal(frame.url(), 'about:srcdoc')
+      assert.equal(await example.locator('[data-files="path"] [aria-current="page"]').textContent(), name)
+      assert.equal(await example.locator('[data-files="tree"] [role="treeitem"][aria-selected="true"] .tree-label').textContent(), name, 'The tree selects the folder the list shows')
+      assert.ok(await example.locator('[data-files="rows"] [data-id], [data-files="tiles"] [data-id]').count() > 0, 'The folder is listed')
+    }
+    await at('Launch 2.0')
+
+    // A folder's name in the list is a link: a press opens it here, as the tree does, and focus goes to its heading.
+    const pressKit = rows.getByRole('link', { name: 'Press kit', exact: true })
+    assert.match(await pressKit.getAttribute('href'), /^\?path=/, 'The link keeps the folder’s address for a new tab')
+    await pressKit.press('Enter')
+    await at('Press kit')
+    assert.equal(await focused(), 'files-title')
+    /** A file's name is drawn in two parts, so it is found by its item. */
+    const nameOf = (holder, id) => holder.locator(`[data-id="${id}"] [data-part="button"]`)
+    assert.equal(await nameOf(rows, 'fact-sheet').textContent(), 'fact-sheet.pdf', 'The list is the folder that opened')
+    await example.locator('[data-files="path"]').getByRole('link', { name: 'Launch 2.0', exact: true }).press('Enter')
+    await at('Launch 2.0')
+
+    // The grid holds the same items as tiles. A file's name is a button: a picture opens the lightbox, any other file its details.
+    await example.getByRole('radio', { name: 'List' }).focus()
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await example.getByRole('radio', { name: 'Grid' }).isChecked(), true)
+    await tiles.locator('[data-id]').first().waitFor()
+    const plan = nameOf(tiles, 'launch-plan')
+    await plan.press('Enter')
+    assert.equal(await plan.getAttribute('aria-current'), 'true', 'The file whose details are open is the current one')
+    assert.equal(await example.locator('[data-files="aside"]').isVisible(), true, 'A desktop shows the details beside the list')
+    const lightbox = example.locator('[data-files="lightbox"]')
+    await nameOf(tiles, 'hero-desk').press('Enter')
+    await frame.waitForFunction(() => document.querySelector('[data-files="lightbox"]').matches(':modal'))
+    await page.keyboard.press('Escape')
+    await frame.waitForFunction(() => !document.querySelector('[data-files="lightbox"]').open)
+    assert.deepEqual(away, [], 'A file opens in the example')
+
+    await tiles.getByRole('link', { name: 'Recordings', exact: true }).press('Enter')
+    await at('Recordings')
+    assert.equal(await tiles.isVisible(), true, 'The folder opens in the grid it was pressed in')
+    assert.equal(await example.locator('[data-files="aside"]').isHidden(), true, 'Opening a folder closes the details of a file')
+    assert.equal(await lightbox.evaluate(dialog => dialog.open), false)
+    assert.deepEqual(errors, [])
+  } finally { await page.close() }
+})
+
 
 test(`${engine}: a working form cannot be sent before its script runs, and says where to write instead`, { timeout: 60000 }, async () => {
   const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 1280, height: 1000 } })
