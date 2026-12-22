@@ -16,6 +16,9 @@
   /*
    * Surfaces. A well sits a step below the page and a step above the tray in both themes, so a field reads as
    * a recess on a raised sheet and is still found on the page itself; any deeper and on obsidian it is a hole.
+   * On a tray that step is too small to see, so a well that stands on one takes -inset-tray instead, a step below
+   * the tray and mixed from it (see --well-face). A tone this near to grey is a matter of rounding: on moonstone the
+   * step is the one that takes as much from red, green and blue in 8 bits, or the well reads pinker than its tray.
    */
   --color-surface-base: light-dark(oklch(98.6% .0008 265), oklch(19.4% .0019 265));
   --color-surface-tray: light-dark(oklch(96% .0012 265), oklch(17.4% .0018 265));
@@ -23,8 +26,11 @@
   --color-surface-raised-low: light-dark(oklch(99.3% .0005 265), oklch(22.8% .0021 265));
   --color-surface-inset: light-dark(oklch(96.6% .0011 265), oklch(18.4% .0018 265));
   --color-surface-inset-hover: light-dark(oklch(95.8% .0012 265), oklch(17.2% .0017 265));
+  --color-surface-inset-tray: light-dark(color-mix(in oklab, var(--color-surface-tray), black 2.2%), color-mix(in oklab, var(--color-surface-tray), black 11%));
+  --color-surface-inset-tray-hover: light-dark(color-mix(in oklab, var(--color-surface-tray), black 3.5%), color-mix(in oklab, var(--color-surface-tray), black 17%));
   --color-surface-floating: light-dark(oklch(100% 0 none), oklch(26.4% .0024 265));
-  --color-surface-chip: light-dark(oklch(96.5% .0011 265), oklch(100% 0 none / .07));
+  /* The tone of a chip, a badge and a row under the pointer: a tint of ink or of white, so it is a step on any surface. */
+  --color-surface-chip: light-dark(oklch(22% .002 265 / .04), oklch(100% 0 none / .07));
   /*
    * The light a sheet's face catches at its top (a card, a composer, the bar of a window): none on moonstone,
    * whose sheets are white; on obsidian a faint glow, so a sheet is found by its lit face before its edge.
@@ -528,6 +534,8 @@
  */
 @mixin --scope {
   /* scope:start (written by scripts/scope.ts) */
+  --color-surface-inset-tray: light-dark(color-mix(in oklab, var(--color-surface-tray), black 2.2%), color-mix(in oklab, var(--color-surface-tray), black 11%));
+  --color-surface-inset-tray-hover: light-dark(color-mix(in oklab, var(--color-surface-tray), black 3.5%), color-mix(in oklab, var(--color-surface-tray), black 17%));
   --surface-glow: radial-gradient(120% 80% at 50% 0%, var(--color-surface-glow), transparent 70%);
   --color-control-high: light-dark(var(--color-surface-raised), oklch(100% 0 none / .075));
   --color-control-low: light-dark(var(--color-surface-raised-low), oklch(100% 0 none / .045));
@@ -592,6 +600,29 @@
  */
 @mixin --control-face {
   background: linear-gradient(180deg, var(--color-control-high), var(--color-control-low)) var(--surface-color, var(--color-surface-base));
+}
+
+/*
+ * A well's fill, at rest and under the pointer. On a page and on a sheet it is the inset tone. A tray is as dark as
+ * that tone, so a field or a segmented track laid straight on one had no edge to be found by: there, and inside
+ * another well, the fill is a step below the tray. The well asks the surface it stands on, which publishes its color
+ * as --surface-color, so a sheet that lies on the tray gives its own wells the inset tone back. A browser without
+ * style queries keeps the inset tone. A tray drawn with a utility publishes nothing: write --surface-color beside it.
+ */
+@mixin --well-face {
+  background-color: var(--color-surface-inset);
+
+  @container style(--surface-color: var(--color-surface-tray)) or style(--surface-color: var(--color-surface-inset)) {
+    background-color: var(--color-surface-inset-tray);
+  }
+}
+
+@mixin --well-face-hover {
+  background-color: var(--color-surface-inset-hover);
+
+  @container style(--surface-color: var(--color-surface-tray)) or style(--surface-color: var(--color-surface-inset)) {
+    background-color: var(--color-surface-inset-tray-hover);
+  }
 }
 
 /* A sheet of ink: the inverse surface, with the same fall of light as a raised sheet. */
@@ -719,12 +750,12 @@
  * shows a check or a dash. The checkbox and the checkable rows of a tree are drawn with it.
  */
 @mixin --check-well {
-  background: var(--color-surface-inset);
+  @apply --well-face;
   box-shadow: var(--shadow-pressed), inset 0 0 0 var(--contour-width) var(--color-line-strong);
 }
 
 @mixin --check-well-hover {
-  background: var(--color-surface-inset-hover);
+  @apply --well-face-hover;
   box-shadow: var(--shadow-pressed), inset 0 0 0 var(--contour-width) var(--color-text-muted);
 }
 

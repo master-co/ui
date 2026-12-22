@@ -1711,6 +1711,63 @@ test('a raised control reads on every surface, one of ink too, and nothing under
 })
 
 /**
+ * A well finds its edge on whatever holds it. The inset tone is as dark as a tray, so a track laid straight on one
+ * had no edge on moonstone: there and inside another well the fill is a step below the tray, and a sheet on that
+ * tray gives its own wells the inset tone back. A browser without style queries keeps the inset tone everywhere.
+ */
+test('a well is a step below the tray or the well that holds it, and keeps the inset tone on a sheet', async () => {
+  const wells = `<div class="segmented"><label class="segmented-item"><input type="radio" class="segmented-input" name="view" checked>Preview</label></div>
+    <input class="input" aria-label="Domain"><div class="input-group"><input class="input-group-field" aria-label="Search"></div>
+    <select class="select"><option>Week</option></select><div class="well">Notes</div><pre class="code-block"><code>bun add</code></pre>`
+  for (const sheet of ['standalone.css', 'themes/paper.css', 'themes/porcelain.css']) {
+    const css = await readFile(new URL(`../../dist/${sheet}`, import.meta.url), 'utf8')
+    for (const colorScheme of ['light', 'dark'] as const) {
+      const page = await browser.newPage({ colorScheme })
+      try {
+        await page.setContent(`<html class="${colorScheme}"><head><style>${css}
+          @container style(--probe: 1) { #probe { --asked: 1 } }</style></head><body>
+          <section id="page">${wells}</section>
+          <section id="tray" class="tray">${wells}</section>
+          <section id="sheet" class="tray"><div class="sheet">${wells}</div></section>
+          <section id="well" class="well">${wells}</section>
+          <div style="--probe: 1"><i id="probe"></i></div><i id="inset" style="background-color: var(--color-surface-inset)"></i></body></html>`)
+        const read = await page.evaluate(() => {
+          const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+          // A method, since the loader wraps a named function in a helper the page does not have.
+          const color = {
+            of(element: Element) {
+              context.clearRect(0, 0, 1, 1)
+              context.fillStyle = getComputedStyle(element).backgroundColor
+              context.fillRect(0, 0, 1, 1)
+              return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3)
+            },
+          }
+          return {
+            asked: getComputedStyle(document.querySelector('#probe')!).getPropertyValue('--asked') === '1',
+            inset: color.of(document.querySelector('#inset')!),
+            wells: [...document.querySelectorAll('section')].flatMap(section => [...section.querySelectorAll('.segmented, .input, .input-group, .select, .well, .code-block')].map(well => ({
+              in: section.id, well: well.className, fill: color.of(well), under: color.of(section),
+            }))),
+          }
+        })
+        assert.equal(read.wells.length, 4 * 6)
+        for (const each of read.wells) {
+          const where = `${sheet}, ${colorScheme}: ${JSON.stringify(each)}`
+          if (!read.asked || each.in === 'page' || each.in === 'sheet') assert.deepEqual(each.fill, read.inset, where)
+          // On obsidian the tray has little room under it, and the well's ring and its shade are drawn as well.
+          else {
+            assert.ok(each.under[1]! - each.fill[1]! >= (colorScheme === 'light' ? 4 : 2), where)
+            // Rounded to 8 bits, a step that takes more of one channel than of another turns a near grey pink or green.
+            // Porcelain's tray is plainly blue, where one step is not seen.
+            if (each.in === 'tray' && colorScheme === 'light' && !sheet.includes('porcelain')) assert.equal(new Set(each.under.map((channel, index) => channel - each.fill[index]!)).size, 1, `the well keeps the tray's hue: ${where}`)
+          }
+        }
+      } finally { await page.close() }
+    }
+  }
+})
+
+/**
  * More contrast, however the theme is compiled. Master CSS writes the @theme tokens as a :root rule of their own,
  * both where a documentation preview is compiled and where a project's stylesheet is (the same pipeline its Vite
  * plugin runs): from 2.2.1 in theme.tokens, which the theme layer's own rules outrank, before that in the theme
