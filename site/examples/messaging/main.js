@@ -4,9 +4,6 @@
  * in view. Sending, ordering and keeping the thread in step with others are the application's: here a sent turn
  * stays "Sent". The voice message plays on a timer that stands in for its audio. Returns the function that stops it.
  */
-const PLAY = 'M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6'
-const PAUSE = 'M6.5 6.25C6.5 5.56 7.06 5 7.75 5H9c.69 0 1.25.56 1.25 1.25v11.5c0 .69-.56 1.25-1.25 1.25H7.75c-.69 0-1.25-.56-1.25-1.25zM13.75 6.25c0-.69.56-1.25 1.25-1.25h1.25c.69 0 1.25.56 1.25 1.25v11.5c0 .69-.56 1.25-1.25 1.25H15c-.69 0-1.25-.56-1.25-1.25z'
-
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds) % 60).padStart(2, '0')}`
 const size = (bytes) => bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`
 
@@ -123,9 +120,12 @@ export function mount(root) {
     waveform.style.setProperty('--waveform-progress', String(at / length))
     time.textContent = clock(at > 0 ? at : length)
   }
+  // The button holds both drawings and shows the one for what a press would do.
   const playing = (on) => {
     play.setAttribute('aria-label', on ? 'Pause' : 'Play')
-    play.querySelector('path').setAttribute('d', on ? PAUSE : PLAY)
+    // An <svg> has no hidden property: the attribute is set itself.
+    play.querySelector('[data-play]').toggleAttribute('hidden', on)
+    play.querySelector('[data-pause]').toggleAttribute('hidden', !on)
   }
   const stop = () => { cancelAnimationFrame(frame); frame = 0; playing(false) }
   const tick = (moment) => {
