@@ -32,7 +32,8 @@ function form({ config, layout, shown, format, dim, tickFormat, legend, scale, r
   const levels = axis.ticks.filter((step) => step > axis.start)
   layout.paths.push({ kind: 'web', classes: 'chart-web', d: levels.map((step) => ring(axis.at(step))).join('') + Array.from({ length: count }, (_, index) => `M0 0L${place(index, 1).map((number) => round(number)).join(' ')}`).join('') })
   // The figures of the scale, up the first spoke. The outermost ring has none: the name at its end stands there.
-  for (const step of levels.slice(0, -1)) layout.ticks.push({ text: tick(step), classes: 'chart-tick chart-tick-around chart-tick-scale', x: '50%', y: '50%', at: [0.5, round(0.5 - (radius * axis.at(step)) / 100, 4)] })
+  // An outline passes wherever its value falls, so the figures are written over the outlines, not under them.
+  for (const step of levels.slice(0, -1)) layout.ticks.push({ text: tick(step), classes: 'chart-tick chart-tick-around chart-tick-scale', x: '50%', y: '50%', at: [0.5, round(0.5 - (radius * axis.at(step)) / 100, 4)], over: true })
   for (let index = 0; index < count; index++) {
     const [x, y] = place(index, 1.16)
     const side = Math.cos(angle(index))

@@ -315,6 +315,11 @@ test('chartLayout: a radar has a spoke to each name, a shape to each series and 
   assert.match(names[1].classes, /chart-tick-start/, 'a name to the right begins at its place')
   assert.match(names[3].classes, /chart-tick-end/)
   assert.deepEqual(radar.ticks.filter(tick => tick.classes.includes('chart-tick-scale')).map(tick => tick.text), ['25', '50', '75'])
+  assert.ok(radar.ticks.every(tick => Boolean(tick.over) === tick.classes.includes('chart-tick-scale')), 'only the figures of the scale stand among the marks')
+  // An outline passes the figures wherever its value falls: they are written after the canvas, over the outlines.
+  const markup = chartMarkup({ type: 'radar', max: 100, labels: ['Speed', 'Size', 'Docs', 'Safety'], series: [{ name: '2.4', values: [100, 50, 0, 50] }] })
+  assert.ok(markup.indexOf('Speed</text>') < markup.indexOf('class="chart-canvas"'), 'a name around the web is written under the marks')
+  assert.ok(markup.indexOf('>75</text>') > markup.lastIndexOf('</svg><g aria-hidden="true">'), 'a figure of the scale is written over them')
 })
 
 test('chartLayout: a scatter scales both ways around its points, and every dot is a point', () => {
@@ -900,7 +905,13 @@ test('chartLayout: a treemap\'s tiles share the plot by their values, the larges
   const areas = layout.points.map(point => parseFloat(point.marks[0].width!) * parseFloat(point.marks[0].height!) / 100)
   assert.deepEqual(areas.map(area => Math.round(area)), [60, 30, 10])
   assert.deepEqual([layout.points[0].marks[0].x, layout.points[0].marks[0].y, layout.points[0].marks[0].height], ['0%', '0%', '100%'])
-  assert.deepEqual(layout.values.map(value => value.text), ['react-dom', '60', 'editor', '30', 'icons'], 'a tile with room for one line says its name alone')
+  // Whether a tile holds its words turns on the plot's size: each carries the width of plot its tile holds it from
+  // and the tile's share of the plot's height, and the stylesheet shows it from there.
+  assert.deepEqual(layout.values.map(value => value.text), ['react-dom', '60', 'editor', '30', 'icons', '10'])
+  assert.deepEqual(layout.values.map(value => [value.need, value.tall]), [[10.77, 1], [10.77, 1], [10.42, 0.75], [10.42, 0.75], [9.88, 0.25], [9.88, 0.25]], 'a value is shown only where its name is')
+  const narrow = chartLayout({ type: 'treemap', series: [{ name: 'react-dom', value: 90 }, { name: 'react-dom', value: 10 }] })
+  assert.ok(narrow.values[2].need! > narrow.values[0].need! * 5, 'a narrower tile needs a wider plot for the same name')
+  assert.match(chartMarkup({ type: 'treemap', series: [{ name: 'react-dom', value: 60 }, { name: 'editor', value: 30 }] }), /<text class="chart-value chart-value-tile" x="0%" y="0%" style="--chart-need: [\d.]+; --chart-tall: 1">react-dom<\/text>/)
   assert.equal(layout.points[0].marks[0].category, undefined, 'tiles are a wash of ink unless a series names a category')
 })
 

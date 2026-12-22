@@ -182,10 +182,10 @@
  * @property {number} tail How many digits wide what is written after the plot is.
  * @property {boolean} foot Whether labels stand under the plot.
  * @property {{ x1: string, y1: string, x2: string, y2: string, base: boolean }[]} grid
- * @property {{ text: string, classes: string, x: string, y: string, at: [number, number] | null, need?: number, until?: number }[]} ticks A figure of the scale or a name along it. `at` is its place as shares of the plot, for what the stylesheet places: a name under the plot, which is kept inside it, and a name around a radar. A name under the plot is written from a plot `need` em wide, and only `until` it is that wide where a longer form of it takes its place.
+ * @property {{ text: string, classes: string, x: string, y: string, at: [number, number] | null, need?: number, until?: number, over?: boolean }[]} ticks A figure of the scale or a name along it. `at` is its place as shares of the plot, for what the stylesheet places: a name under the plot, which is kept inside it, and a name around a radar. A name under the plot is written from a plot `need` em wide, and only `until` it is that wide where a longer form of it takes its place. A figure that stands among the marks, as a radar's do up its first spoke, is written `over` them, so a line that passes it is cut by its halo instead of crossing it.
  * @property {{ kind: string, classes: string, d: string, category?: string, tone?: number }[]} paths What is drawn in the canvas and belongs to no point: a line, an area, a web.
  * @property {ChartPoint[]} points
- * @property {{ text: string, classes: string, x: string, y: string, rule?: number, room?: number, need?: number, until?: number, tone?: number }[]} values What is written on the plot: a bar's value, a line's name at its end, a tile's name, a cell's value, a reference's label. A value written on a heatmap's cell carries the cell's `tone`, so it is written in the color that is read on it. A bar's value with a reference's line beyond it carries how far the line is, `rule`, as a share of the plot, and the `room` in em it needs before the line: with less, the stylesheet writes it past the line. A reference's label in the plot is shown from a plot `need` em wide, and its key over the plot `until` then, `room` em before the plot's end; a label a line higher over the plot is there `until` the plot is that wide.
+ * @property {{ text: string, classes: string, x: string, y: string, rule?: number, room?: number, need?: number, until?: number, tone?: number, tall?: number }[]} values What is written on the plot: a bar's value, a line's name at its end, a tile's name, a cell's value, a reference's label. A value written on a heatmap's cell carries the cell's `tone`, so it is written in the color that is read on it. A tile's name and value are shown from a plot `need` em wide, where the tile, `tall` as a share of the plot's height, has the room of their lines. A bar's value with a reference's line beyond it carries how far the line is, `rule`, as a share of the plot, and the `room` in em it needs before the line: with less, the stylesheet writes it past the line. A reference's label in the plot is shown from a plot `need` em wide, and its key over the plot `until` then, `room` em before the plot's end; a label a line higher over the plot is there `until` the plot is that wide.
  * @property {{ classes: string, x1: string, y1: string, x2: string, y2: string, rule?: number, room?: number, need?: number, until?: number, frame?: boolean }[]} rules The lines of the references, drawn over the marks. A part of a line that stops short of a value is moved by `room` em, and by the share `rule` where the value steps past another line, drawn from a plot `need` em wide, where more than a stray dash of it is left, and in a `frame`, the plot's own box, which cuts it at the plot's edge; the sample of a key stands `room` em before the plot's end `until` the plot is that wide.
  * @property {{ name: string, category?: string, mark: string, hidden: boolean, value?: string }[]} legend
  * @property {{ low: string, high: string, steps: number[], label: string, category?: string, under?: { steps: number[], category: string } } | null} scale A scale of tone in place of the legend: what the lightest and the darkest of a form's marks stand for, the tones from one to the other, each as a mark's `tone` is, and the name it is read by, which says both ends. Around a midpoint the scale has two sides: `under` holds the tones from the low end down to the midpoint, in the color of the values under it, and they are written before `steps`, which go on from the midpoint to the high end.
@@ -1437,10 +1437,10 @@ function element(tag, attributes, inside) {
 }
 
 /**
- * What a value, a label or a reference's line carries for the stylesheet: widths of plot and lengths, in em, a share of the plot, and the tone of the cell a value is written on.
- * @param {{ rule?: number, room?: number, need?: number, until?: number, tone?: number }} item
+ * What a value, a label or a reference's line carries for the stylesheet: widths of plot and lengths, in em, shares of the plot, and the tone of the cell a value is written on.
+ * @param {{ rule?: number, room?: number, need?: number, until?: number, tone?: number, tall?: number }} item
  */
-const carried = (item) => [item.tone === undefined ? '' : `--chart-tone: ${item.tone}%`, item.rule === undefined ? '' : `--chart-rule: ${item.rule}`, item.room === undefined ? '' : `--chart-room: ${item.room}`, item.need === undefined ? '' : `--chart-need: ${item.need}`, item.until === undefined ? '' : `--chart-until: ${item.until}`].filter(Boolean).join('; ') || undefined
+const carried = (item) => [item.tone === undefined ? '' : `--chart-tone: ${item.tone}%`, item.rule === undefined ? '' : `--chart-rule: ${item.rule}`, item.room === undefined ? '' : `--chart-room: ${item.room}`, item.need === undefined ? '' : `--chart-need: ${item.need}`, item.until === undefined ? '' : `--chart-until: ${item.until}`, item.tall === undefined ? '' : `--chart-tall: ${item.tall}`].filter(Boolean).join('; ') || undefined
 
 /**
  * What a tick carries for the stylesheet: its place, and the widths of plot a name under it is written between.
@@ -1467,7 +1467,10 @@ function plotMarkup(layout) {
     return element('g', { class: 'chart-point', role: 'listitem', 'aria-label': point.text, 'aria-current': point.current ? 'true' : undefined, 'data-label': point.label, 'data-series': point.series, 'data-child': point.child, style: place }, hit + cursor + point.marks.map(mark).join(''))
   }).join('')
   const grid = layout.grid.map((line) => element('line', { class: line.base ? 'chart-grid chart-grid-base' : 'chart-grid', x1: line.x1, y1: line.y1, x2: line.x2, y2: line.y2 })).join('')
-  const ticks = layout.ticks.map((tick) => element('text', { class: tick.classes, x: tick.x, y: tick.y, style: tickStyle(tick) }, escape(tick.text))).join('')
+  const tick = (/** @type {ChartLayout['ticks'][number]} */ tick) => element('text', { class: tick.classes, x: tick.x, y: tick.y, style: tickStyle(tick) }, escape(tick.text))
+  const ticks = layout.ticks.filter((each) => !each.over).map(tick).join('')
+  // A figure among the marks stands over them, under what is written on them.
+  const over = layout.ticks.filter((each) => each.over).map(tick).join('')
   const paths = layout.paths.map((path) => element('path', { class: classed(path.classes, path.category), d: path.d, style: path.tone === undefined ? undefined : `--chart-tone: ${path.tone}%` })).join('')
   const values = layout.values.map((value) => element('text', { class: value.classes, x: value.x, y: value.y, style: carried(value) }, escape(value.text))).join('')
   // A reference's line stands over the marks, so it is read across a bar, and under what is written.
@@ -1477,7 +1480,7 @@ function plotMarkup(layout) {
   const rules = layout.rules.filter((rule) => !rule.frame).map(line).join('') + (framed ? element('svg', { class: 'chart-rule-frame', width: '100%', height: '100%' }, framed) : '')
   const canvas = element('svg', { class: 'chart-canvas', viewBox: layout.viewBox, preserveAspectRatio: layout.stretch ? 'none' : undefined, ...(layout.radial ? { role: 'presentation' } : { 'aria-hidden': 'true' }) }, paths + (layout.radial ? points : ''))
   // A list of nothing is no list: with no point to read, the plot is a picture with the chart's name.
-  return element('svg', { class: layout.classes, role: layout.points.length ? 'list' : 'img', 'aria-label': layout.label || undefined }, element('g', { 'aria-hidden': 'true' }, grid + ticks) + canvas + (layout.radial ? '' : points) + (rules || values ? element('g', { 'aria-hidden': 'true' }, rules + values) : ''))
+  return element('svg', { class: layout.classes, role: layout.points.length ? 'list' : 'img', 'aria-label': layout.label || undefined }, element('g', { 'aria-hidden': 'true' }, grid + ticks) + canvas + (layout.radial ? '' : points) + (over || rules || values ? element('g', { 'aria-hidden': 'true' }, over + rules + values) : ''))
 }
 
 /** @param {ChartLayout} layout */

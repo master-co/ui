@@ -144,8 +144,8 @@ const known = (item: { tone?: number, size?: number }) => {
   const style = [item.tone === undefined ? '' : `--chart-tone: ${item.tone}%`, item.size === undefined ? '' : `--chart-dot: ${item.size}px`].filter(Boolean).join('; ')
   return style ? { style } : undefined
 }
-/** What a value, a label or a reference's line carries for the stylesheet: widths of plot and lengths, in em, and a share of the plot. */
-const carried = (item: { rule?: number, room?: number, need?: number, until?: number, tone?: number }) => [item.tone === undefined ? '' : `--chart-tone: ${item.tone}%`, item.rule === undefined ? '' : `--chart-rule: ${item.rule}`, item.room === undefined ? '' : `--chart-room: ${item.room}`, item.need === undefined ? '' : `--chart-need: ${item.need}`, item.until === undefined ? '' : `--chart-until: ${item.until}`].filter(Boolean).join('; ') || undefined
+/** What a value, a label or a reference's line carries for the stylesheet: widths of plot and lengths, in em, and shares of the plot. */
+const carried = (item: { rule?: number, room?: number, need?: number, until?: number, tone?: number, tall?: number }) => [item.tone === undefined ? '' : `--chart-tone: ${item.tone}%`, item.rule === undefined ? '' : `--chart-rule: ${item.rule}`, item.room === undefined ? '' : `--chart-room: ${item.room}`, item.need === undefined ? '' : `--chart-need: ${item.need}`, item.until === undefined ? '' : `--chart-until: ${item.until}`, item.tall === undefined ? '' : `--chart-tall: ${item.tall}`].filter(Boolean).join('; ') || undefined
 /** What a tick carries for the stylesheet: its place, and the widths of plot a name under it is written between; any other tick has no style. */
 const place = (tick: ChartLayout['ticks'][number]) => {
   const style = [tick.at ? `--chart-x: ${tick.at[0]}; --chart-y: ${tick.at[1]}` : '', tick.need === undefined ? '' : `--chart-need: ${tick.need}`, tick.until === undefined ? '' : `--chart-until: ${tick.until}`].filter(Boolean).join('; ')
@@ -160,7 +160,7 @@ const place = (tick: ChartLayout['ticks'][number]) => {
       <svg :class="layout.classes" :role="layout.points.length ? 'list' : 'img'" :aria-label="layout.label || undefined">
         <g aria-hidden="true">
           <line v-for="(line, index) in layout.grid" :key="index" class="chart-grid" :class="{ 'chart-grid-base': line.base }" :x1="line.x1" :y1="line.y1" :x2="line.x2" :y2="line.y2" />
-          <text v-for="(tick, index) in layout.ticks" :key="index" :class="tick.classes" :x="tick.x" :y="tick.y" v-bind="place(tick)">{{ tick.text }}</text>
+          <template v-for="(tick, index) in layout.ticks" :key="index"><text v-if="!tick.over" :class="tick.classes" :x="tick.x" :y="tick.y" v-bind="place(tick)">{{ tick.text }}</text></template>
         </g>
         <svg class="chart-canvas" :viewBox="layout.viewBox" :preserveAspectRatio="layout.stretch ? 'none' : undefined" :role="layout.radial ? 'presentation' : undefined" :aria-hidden="layout.radial ? undefined : 'true'">
           <path v-for="(path, index) in layout.paths" :key="index" :class="classes(path)" :d="path.d" v-bind="known(path)" />
@@ -193,8 +193,9 @@ const place = (tick: ChartLayout['ticks'][number]) => {
             </template>
           </g>
         </template>
-        <!-- A reference's line stands over the marks, and under what is written. -->
-        <g v-if="layout.rules.length || layout.values.length" aria-hidden="true">
+        <!-- A figure among the marks and a reference's line stand over the marks, and under what is written. -->
+        <g v-if="layout.ticks.some((tick) => tick.over) || layout.rules.length || layout.values.length" aria-hidden="true">
+          <template v-for="(tick, index) in layout.ticks" :key="`over-${index}`"><text v-if="tick.over" :class="tick.classes" :x="tick.x" :y="tick.y" v-bind="place(tick)">{{ tick.text }}</text></template>
           <line v-for="(rule, index) in layout.rules.filter((rule) => !rule.frame)" :key="`rule-${index}`" :class="rule.classes" :x1="rule.x1" :y1="rule.y1" :x2="rule.x2" :y2="rule.y2" :style="carried(rule)" />
           <!-- A part of a line that is moved past a value is drawn in the plot's own box, which cuts what leaves the plot. -->
           <svg v-if="layout.rules.some((rule) => rule.frame)" class="chart-rule-frame" width="100%" height="100%">

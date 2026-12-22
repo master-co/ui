@@ -44,13 +44,14 @@ const placed = (tick: ChartLayout['ticks'][number]) => !tick.at && tick.need ===
   ...(tick.until === undefined ? null : { '--chart-until': tick.until }),
 })
 
-/** What a value, a label or a reference's line carries for the stylesheet: widths of plot and lengths, in em, and a share of the plot. */
-const carried = (item: { rule?: number, room?: number, need?: number, until?: number, tone?: number }) => item.rule === undefined && item.room === undefined && item.need === undefined && item.until === undefined && item.tone === undefined ? undefined : style({
+/** What a value, a label or a reference's line carries for the stylesheet: widths of plot and lengths, in em, and shares of the plot. */
+const carried = (item: { rule?: number, room?: number, need?: number, until?: number, tone?: number, tall?: number }) => item.rule === undefined && item.room === undefined && item.need === undefined && item.until === undefined && item.tone === undefined && item.tall === undefined ? undefined : style({
   ...(item.tone === undefined ? null : { '--chart-tone': `${item.tone}%` }),
   ...(item.rule === undefined ? null : { '--chart-rule': item.rule }),
   ...(item.room === undefined ? null : { '--chart-room': item.room }),
   ...(item.need === undefined ? null : { '--chart-need': item.need }),
   ...(item.until === undefined ? null : { '--chart-until': item.until }),
+  ...(item.tall === undefined ? null : { '--chart-tall': item.tall }),
 })
 
 const entry = (key: ChartLayout['legend'][number]) => (
@@ -107,13 +108,14 @@ export function Chart({ type, label, labels, series, stacked, horizontal, mark, 
         <svg className={layout.classes} role={layout.points.length ? 'list' : 'img'} aria-label={layout.label || undefined}>
           <g aria-hidden="true">
             {layout.grid.map((line, index) => <line className={line.base ? 'chart-grid chart-grid-base' : 'chart-grid'} x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} key={index} />)}
-            {layout.ticks.map((tick, index) => <text className={tick.classes} x={tick.x} y={tick.y} style={placed(tick)} key={index}>{tick.text}</text>)}
+            {layout.ticks.map((tick, index) => tick.over ? null : <text className={tick.classes} x={tick.x} y={tick.y} style={placed(tick)} key={index}>{tick.text}</text>)}
           </g>
           <svg className="chart-canvas" viewBox={layout.viewBox} preserveAspectRatio={layout.stretch ? 'none' : undefined} role={layout.radial ? 'presentation' : undefined} aria-hidden={layout.radial ? undefined : 'true'}>{paths}{layout.radial ? points : null}</svg>
           {layout.radial ? null : points}
-          {/* A reference's line stands over the marks, and under what is written. */}
-          {layout.rules.length || layout.values.length ? (
+          {/* A figure among the marks and a reference's line stand over the marks, and under what is written. */}
+          {layout.ticks.some(tick => tick.over) || layout.rules.length || layout.values.length ? (
             <g aria-hidden="true">
+              {layout.ticks.map((tick, index) => tick.over ? <text className={tick.classes} x={tick.x} y={tick.y} style={placed(tick)} key={`over-${index}`}>{tick.text}</text> : null)}
               {layout.rules.filter(rule => !rule.frame).map((rule, index) => <line className={rule.classes} x1={rule.x1} y1={rule.y1} x2={rule.x2} y2={rule.y2} style={carried(rule)} key={`rule-${index}`} />)}
               {/* A part of a line that is moved past a value is drawn in the plot's own box, which cuts what leaves the plot. */}
               {layout.rules.some(rule => rule.frame) ? (
