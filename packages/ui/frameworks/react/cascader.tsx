@@ -101,7 +101,8 @@ export function Cascader({ options, value, defaultValue, onValueChange, name, pl
         <span className="cascader-value" id={`${id}value`}>
           <span className="cascader-placeholder">{placeholder}</span>
           {first.names.length > 1 && <span className="cascader-lead">{lead}</span>}
-          {first.names.length > 0 && <span className="cascader-leaf">{(first.names.length > 1 ? separator : '') + first.names.at(-1)}</span>}
+          {first.names.length > 1 && <span className="cascader-separator">{separator}</span>}
+          {first.names.length > 0 && <span className="cascader-leaf">{first.names.at(-1)}</span>}
         </span>
         {chevron('rotate(90 8 8)')}
       </button>

@@ -49,7 +49,7 @@ function setup(html = markup(), options: Parameters<typeof cascader>[1] = {}) {
   const row = (id: string, value: string) => page.one(`#${id} [data-value="${value}"]`)
   const checked = () => page.all('[role="option"][aria-checked="true"]').map(each => each.getAttribute('data-value'))
   const active = (id: string) => page.one(`#${id}`).querySelector('[aria-selected="true"]')?.getAttribute('data-value') ?? null
-  const text = () => page.all('.cascader-lead, .cascader-leaf').map(each => each.textContent).join('')
+  const text = () => page.all('.cascader-lead, .cascader-separator, .cascader-leaf').map(each => each.textContent).join('')
   const focused = () => (page.document.activeElement as any)?.id || (page.document.activeElement as any)?.className
   return { ...page, root, panel, field, input, heard, handle, shown, row, checked, active, text, focused }
 }
@@ -81,7 +81,7 @@ test('choosing an option with children opens their column and moves into it; one
   assert.equal(handle.value, 'kix')
   assert.equal(input.value, 'kix')
   assert.equal(text(), 'Asia / Japan / Osaka')
-  assert.deepEqual([one('.cascader-lead').textContent, one('.cascader-leaf').textContent], ['Asia / Japan', ' / Osaka'])
+  assert.deepEqual([one('.cascader-lead').textContent, one('.cascader-separator').textContent, one('.cascader-leaf').textContent], ['Asia / Japan', ' / ', 'Osaka'])
   assert.deepEqual(heard, ['input', 'change'])
   assert.equal(isOpen(panel), false, 'the panel closes')
   assert.equal(document.activeElement, field, 'and focus returns to the field')
@@ -145,6 +145,7 @@ test('an option at the first level with no children is a value by itself', () =>
   assert.equal(handle.value, 'aq')
   assert.equal(text(), 'Antarctica')
   assert.equal(all('.cascader-lead').length, 0)
+  assert.equal(all('.cascader-separator').length, 0)
 })
 
 test('a disabled option opens nothing', () => {
@@ -260,7 +261,7 @@ test('value sets the path and says nothing; separator joins the levels', () => {
 })
 
 test('a value whose option is not in the page keeps the path the server wrote', () => {
-  const { handle, text, shown } = setup(markup({ value: 'scl', path: '<span class="cascader-lead">South America / Chile</span><span class="cascader-leaf"> / Santiago</span>' }))
+  const { handle, text, shown } = setup(markup({ value: 'scl', path: '<span class="cascader-lead">South America / Chile</span><span class="cascader-separator"> / </span><span class="cascader-leaf">Santiago</span>' }))
   assert.equal(handle.value, 'scl')
   assert.equal(text(), 'South America / Chile / Santiago')
   assert.deepEqual(shown(), ['c-0'])

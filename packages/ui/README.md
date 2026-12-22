@@ -159,7 +159,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Listbox | `listbox`, `listbox-option`, `listbox-body`, `listbox-description`, `listbox-path`, `listbox-crumb`, `listbox-excerpt`, `listbox-end`, `listbox-group`, `listbox-label`, `listbox-separator`, `listbox-empty`, `listbox-busy`, `listbox-action` |
 | Combobox | `combobox`, `combobox-toggle`, `combobox-status` |
 | Transfer | `transfer`, `transfer-pane`, `transfer-header`, `transfer-count`, `transfer-filter`, `transfer-list`, `transfer-unmatched`, `transfer-actions`, `transfer-move`, `transfer-status` |
-| Cascader | `cascader`, `cascader-field`, `cascader-value`, `cascader-placeholder`, `cascader-lead`, `cascader-leaf`, `cascader-clear`, `cascader-panel`, `cascader-column`, `cascader-chevron`, `cascader-busy`, `cascader-back`, `cascader-title` |
+| Cascader | `cascader`, `cascader-field`, `cascader-value`, `cascader-placeholder`, `cascader-lead`, `cascader-separator`, `cascader-leaf`, `cascader-clear`, `cascader-panel`, `cascader-column`, `cascader-chevron`, `cascader-busy`, `cascader-back`, `cascader-title` |
 | Command palette | `command`, `command-search`, `command-input`, `command-list`, `command-footer`, `command-hint`, `command-status` |
 | Emoji picker | `emoji`, `emoji-search`, `emoji-grid`, `emoji-group`, `emoji-label`, `emoji-option`, `emoji-empty`, `emoji-footer`, `emoji-tones`, `emoji-status` |
 | Tooltip | `tooltip`, `tooltip-bottom`, `tooltip-inline-end`, `tooltip-inline-start`, `tooltip-start`, `tooltip-end` |

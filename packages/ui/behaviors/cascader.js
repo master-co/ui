@@ -12,7 +12,8 @@
  * checks it, shows its column and gives that column focus. The arrow that points back, or the `cascader-back`
  * button, unchecks it again and returns to its own column. Choosing an option without children is the choice:
  * the panel closes, focus returns to the field, and the field shows the path, the words of each level joined
- * by the separator, in a `cascader-lead` and a `cascader-leaf` written into `cascader-value`. A parent that may
+ * by the separator, in a `cascader-lead`, a `cascader-separator` and a `cascader-leaf` written into
+ * `cascader-value`. A parent that may
  * be chosen itself has a row for it in its own column, an option with the parent's `data-value`: the path then
  * ends at the parent.
  *
@@ -194,9 +195,11 @@ export function cascader(root, { separator = ' / ' } = {}) {
       return element
     }
     const lead = part('cascader-lead', names.length > 1 ? names.slice(0, -1).join(separator) : null)
-    const leaf = part('cascader-leaf', names.length ? (names.length > 1 ? separator : '') + names[names.length - 1] : null)
-    if (lead && lead.nextElementSibling !== leaf) holder.append(lead)
-    if (leaf && (leaf.parentElement !== holder || leaf.nextElementSibling)) holder.append(leaf)
+    // The separator before the last level is a part of its own, in the lead's ink, and stays whole when the lead is cut.
+    const between = part('cascader-separator', names.length > 1 ? separator : null)
+    const leaf = part('cascader-leaf', names.length ? names[names.length - 1] : null)
+    const order = [lead, between, leaf].filter((each) => each !== null)
+    if (order.some((each, index) => each.parentElement !== holder || each.nextElementSibling !== (order[index + 1] ?? null))) holder.append(...order)
   }
 
   /** @type {string | null} */

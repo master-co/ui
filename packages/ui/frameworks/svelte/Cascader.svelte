@@ -100,7 +100,7 @@
 <div class={['cascader', className]} {@attach attach}>
   <!-- The field is read as its name and the path: a name given as `aria-label` is pointed at beside the path. -->
   <button type="button" class="btn cascader-field" popovertarget="{id}panel" aria-haspopup="dialog" {...field} id={fieldId} aria-label={label} aria-labelledby="{labelledby ?? fieldId} {id}value">
-    <span class="cascader-value" id="{id}value"><span class="cascader-placeholder">{placeholder}</span>{#if first.names.length > 1}<span class="cascader-lead">{first.names.slice(0, -1).join(first.separator)}</span>{/if}{#if first.names.length > 0}<span class="cascader-leaf">{(first.names.length > 1 ? first.separator : '') + first.names.at(-1)}</span>{/if}</span>
+    <span class="cascader-value" id="{id}value"><span class="cascader-placeholder">{placeholder}</span>{#if first.names.length > 1}<span class="cascader-lead">{first.names.slice(0, -1).join(first.separator)}</span><span class="cascader-separator">{first.separator}</span>{/if}{#if first.names.length > 0}<span class="cascader-leaf">{first.names.at(-1)}</span>{/if}</span>
     {@render chevron('rotate(90 8 8)')}
   </button>
   {#if clearLabel !== undefined}<button type="button" class="btn btn-quiet btn-square btn-xs cascader-clear" aria-label={clearLabel}><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12" /><path d="M4 12L12 4" /></svg></button>{/if}

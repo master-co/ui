@@ -2811,7 +2811,7 @@ export const scenarios: Record<string, Scenario> = {
     const field = page.one<HTMLButtonElement>('.cascader-field')
     const panel = page.one<HTMLElement>('.cascader-panel')
     const input = page.one<HTMLInputElement>('.cascader input[type="hidden"]')
-    const text = () => page.all('.cascader-lead, .cascader-leaf').map(part => part.textContent).join('')
+    const text = () => page.all('.cascader-lead, .cascader-separator, .cascader-leaf').map(part => part.textContent).join('')
     const column = (name: string) => page.one<HTMLElement>(`.cascader-column[aria-label="${name}"]`)
     const shown = () => page.all<HTMLElement>('.cascader-column').filter(each => !each.hidden).map(each => each.getAttribute('aria-label'))
     const checked = () => page.all('.cascader-column [aria-checked="true"]').map(option => option.getAttribute('data-value'))
