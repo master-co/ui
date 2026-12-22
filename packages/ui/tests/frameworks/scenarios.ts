@@ -2518,7 +2518,7 @@ export const scenarios: Record<string, Scenario> = {
     assert.deepEqual(page.all<SVGTextElement>('text.chart-note').map(note => [note.getAttribute('class'), note.style.getPropertyValue('--chart-need'), note.style.getPropertyValue('--chart-until'), note.style.getPropertyValue('--chart-room')]), [
       ['chart-note chart-note-start chart-note-under', '25.39', '', ''],
       ['chart-note chart-note-key chart-note-high', '', '25.39', '5.13'],
-      ['chart-note chart-note-start chart-note-under', '21.52', '', ''],
+      ['chart-note chart-note-start chart-note-under chart-note-wash', '21.52', '', ''],
       ['chart-note chart-note-key chart-note-high', '', '21.52', '10.51'],
       ['chart-note chart-note-over', '', '', ''],
     ], 'a label carries the width of plot it is clear from, its key the width it is written until, and the label of a line down the plot stands over the plot, on its line: the keys, which would stand at the line\'s top end, are the ones a line higher')

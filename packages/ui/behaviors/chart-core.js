@@ -1241,7 +1241,7 @@ export function chartLayout(config = {}) {
       const best = places[0]
       const need = best && best.need > least ? up(best.need) : undefined
       if (best) {
-        drawn.get(each.reference)?.values.push({ text: each.reference.label, classes: `chart-note${best.start ? ' chart-note-start' : ''}${best.under ? ' chart-note-under' : ''}`, x: percent(best.x), y: percent(each.place), ...(need ? { need } : null) })
+        drawn.get(each.reference)?.values.push({ text: each.reference.label, classes: `chart-note${best.start ? ' chart-note-start' : ''}${best.under ? ' chart-note-under' : ''}${best.under && each.kind === 'band' ? ' chart-note-wash' : ''}`, x: percent(best.x), y: percent(each.place), ...(need ? { need } : null) })
         // A label written later keeps clear of this one too.
         hold(best.x, best.from, best.x, best.to, best.start ? 0 : wide, best.start ? wide : 0)
       }

@@ -533,6 +533,9 @@ test('chartLayout: a reference is a band between two values, or a line at a labe
   // is a swatch of the wash, a line higher: in the narrowest plots it would stand at the top end of the line at Thu.
   assert.deepEqual(layout.values.filter(value => value.text === 'Normal range'), [{ text: 'Normal range', classes: 'chart-note chart-note-start', x: '0%', y: '37.5%', need: 21.6 }, { text: 'Normal range', classes: 'chart-note chart-note-key chart-note-high', x: '0', y: '0', room: 6.93, until: 21.6 }])
   assert.equal(layout.rules[0].classes, 'chart-rule chart-rule-key chart-rule-wash')
+  // Where the series rises past the band's top, its label reads from inside, under the edge, in a halo of the wash.
+  const inside = chartLayout({ type: 'line', label: 'Latency', labels: week, series: [{ name: 'Tokyo', values: [182, 195, 240, 310, 262, 201, 188] }], references: [{ from: 150, to: 250, label: 'Normal range' }, { at: 'Wed', label: 'Release' }, { value: 300, label: 'Limit 300 ms', tone: 'danger' }] })
+  assert.equal(inside.values.find(value => value.text === 'Normal range')?.classes, 'chart-note chart-note-start chart-note-under chart-note-wash')
   assert.equal(layout.points[3].label, 'Thu (Deploy)', 'the point there says it with its name')
   assert.equal(layout.points[3].text, 'Thu (Deploy): 310, above Normal range')
   assert.deepEqual(layout.points.map(point => point.text.split(', ')[1]), ['within Normal range', 'within Normal range', 'within Normal range', 'above Normal range', 'above Normal range', 'within Normal range', 'within Normal range'])
