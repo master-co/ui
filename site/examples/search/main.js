@@ -103,10 +103,14 @@ export function mount(root) {
   let request = new AbortController()
   let announcing = 0
 
-  /** @param {boolean} on The docs are on their way: the list says so to assistive technology, and a line in it to the eye. */
+  /**
+   * @param {boolean} on The docs are on their way: their group says so to assistive technology, and a line in it to
+   * the eye. The list is not busy: the rows it holds answer the query being typed, and a busy list steps its
+   * options back as the answer to an older one.
+   */
   const waiting = (on) => {
-    if (on) list.setAttribute('aria-busy', 'true')
-    else list.removeAttribute('aria-busy')
+    if (on) group('doc').setAttribute('aria-busy', 'true')
+    else group('doc').removeAttribute('aria-busy')
   }
 
   /** @param {string} query What the list holds is the whole answer: count it, and offer a way out of none. */

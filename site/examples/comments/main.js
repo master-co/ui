@@ -447,7 +447,7 @@ export function mount(root) {
   }, { signal })
 
   for (const item of list.querySelectorAll('.thread-item')) item.dataset.at = item.querySelector('time')?.dateTime ?? ''
-  if (/Mac|iPhone|iPad/.test(view.navigator.platform)) form.querySelector('[data-hint]').textContent = '⌘ Enter to post'
+  if (/Mac|iPhone|iPad/.test(view.navigator.platform)) form.querySelector('[data-hint]').textContent = '⌘+Enter to post'
   ready(root)
   detach.add(suggest(form))
   detach.add(emoji(picker))

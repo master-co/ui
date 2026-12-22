@@ -35,6 +35,8 @@ const days = (range) => Array.from({ length: length(range) }, (_, index) => shif
 const valid = (day) => /^\d{4}-\d{2}-\d{2}$/.test(day ?? '') && iso(local(day)) === day
 
 const whole = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' })
+// A date in a sentence is kept on one line: its spaces do not break.
+const kept = (date) => whole.format(local(date)).replaceAll(' ', '\u00a0')
 const brief = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' })
 const count = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
 const share = new Intl.NumberFormat(locale, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -161,7 +163,7 @@ export function mount(root) {
     from.value = range[0]
     to.value = both ? range[1] : ''
     select.value = chooser.value = both ? named(range, draft) : 'custom'
-    const words = long ? `A report covers up to ${limit} months. From ${whole.format(local(range[0]))} the last day can be ${whole.format(local(latest(range[0])))}.` : ''
+    const words = long ? `A report covers up to ${limit} months. From ${kept(range[0])} the last day can be ${kept(latest(range[0]))}.` : ''
     // The browser stops Apply and says the same words at the field; the line under the dates says them at once.
     to.setCustomValidity(words)
     if (long) to.setAttribute('aria-invalid', 'true')

@@ -18,7 +18,7 @@ export function mount(root) {
   function draw(applied) {
     const found = sort(filter(deployments, applied, fields), 'date', 'descending')
     summary.textContent = applied.length
-      ? `${found.length} of ${deployments.length} deployments match ${applied.length === 1 ? 'the filter' : `all ${applied.length} filters`}`
+      ? `${found.length} of ${deployments.length} deployments match ${applied.length === 1 ? 'the filter' : applied.length === 2 ? 'both filters' : `all ${applied.length} filters`}`
       : `${deployments.length} deployments in the last two weeks`
     results.replaceChildren(...(found.length ? found.slice(0, shown).map((deployment) => {
       const item = row('#fb-row')
