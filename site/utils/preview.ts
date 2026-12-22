@@ -16,10 +16,14 @@ html { background: transparent; }
 body { font-family: var(--font-family-sans); font-feature-settings: var(--font-feature-sans); font-weight: 350; -webkit-font-smoothing: antialiased; }
 </style>`
 
-/** Fill the reserved specimen stage without stretching grid rows or leaving compact controls at its top. */
+/**
+ * Fill the reserved specimen stage without stretching grid rows or leaving compact controls at its top. The stage
+ * publishes its color, as any surface does, so a raised control lays its step of light on what shows through here;
+ * a page paints and publishes its own.
+ */
 export const specimenHead = `${previewHead}<style>
 @layer theme,base,defaults,components,utilities;
-@layer defaults { body { align-content: safe center; } }
+@layer defaults { :root { --surface-color: var(--color-surface-raised-low); } body { align-content: safe center; } }
 body { min-height: 100dvh; }
 </style>`
 
