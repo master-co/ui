@@ -1655,6 +1655,61 @@ test('a scope works the theme\'s shadows out again from the tokens a region sets
   } finally { await page.close() }
 })
 
+test('a raised control reads on every surface, one of ink too, and nothing under it shows through', async () => {
+  const controls = '<button class="btn">Save</button><select class="select select-raised"><option>Week</option></select>'
+  const surfaces = {
+    page: controls,
+    card: `<div class="card">${controls}</div>`,
+    ink: `<div class="sheet sheet-inverse">${controls}</div>`,
+    sent: `<ol class="messages"><li class="message message-sent"><div class="message-bubble">${controls}</div></li></ol>`,
+    brand: `<div class="banner banner-brand">${controls}</div>`,
+    announcement: `<div class="banner banner-inverse">${controls}</div>`,
+  }
+  for (const sheet of ['standalone.css', 'themes/paper.css', 'themes/porcelain.css']) {
+    const css = await readFile(new URL(`../../dist/${sheet}`, import.meta.url), 'utf8')
+    for (const colorScheme of ['light', 'dark'] as const) {
+      const page = await browser.newPage({ colorScheme })
+      try {
+        await page.setContent(`<html class="${colorScheme}"><head><style>${css}</style></head><body>${Object.entries(surfaces).map(([name, html]) => `<section id="${name}">${html}</section>`).join('')}</body></html>`)
+        const read = await page.evaluate(() => {
+          const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+          // Methods, since the loader wraps a named function in a helper the page does not have.
+          const color = {
+            // The colors laid one over another, as the browser paints them.
+            paint(...layers: string[]) {
+              context.clearRect(0, 0, 1, 1)
+              for (const layer of layers) { context.fillStyle = layer; context.fillRect(0, 0, 1, 1) }
+              return [...context.getImageData(0, 0, 1, 1).data]
+            },
+            luminance(rgb: number[]) {
+              return rgb.slice(0, 3).map(each => each / 255).map(each => each <= .04045 ? each / 12.92 : ((each + .055) / 1.055) ** 2.4)
+                .reduce((sum, each, index) => sum + each * [.2126, .7152, .0722][index]!, 0)
+            },
+          }
+          return [...document.querySelectorAll<HTMLElement>('.btn, .select')].map(control => {
+            const style = getComputedStyle(control)
+            // The face's own stops: the last gradient, after a select's chevron.
+            const stops = style.backgroundImage.slice(style.backgroundImage.lastIndexOf('linear-gradient')).match(/(?:oklch|oklab|rgba?|color)\([^)]*\)/g) ?? []
+            const words = color.luminance(color.paint(style.color))
+            const faces = (stops.length ? stops : ['transparent']).map(stop => color.paint(style.backgroundColor, stop))
+            return {
+              where: `${control.closest('section')!.id} ${control.className}`,
+              solid: faces.every(face => face[3] === 255),
+              contrast: Math.min(...faces.map(face => color.luminance(face)).map(face => (Math.max(face, words) + .05) / (Math.min(face, words) + .05))),
+            }
+          })
+        })
+        assert.equal(read.length, Object.keys(surfaces).length * 2)
+        for (const each of read) {
+          const where = `${sheet}, ${colorScheme}: ${JSON.stringify(each)}`
+          assert.ok(each.solid, where)
+          assert.ok(each.contrast >= 4.5, where)
+        }
+      } finally { await page.close() }
+    }
+  }
+})
+
 /**
  * More contrast, however the theme is compiled. Master CSS writes the @theme tokens as a :root rule of their own,
  * both where a documentation preview is compiled and where a project's stylesheet is (the same pipeline its Vite
