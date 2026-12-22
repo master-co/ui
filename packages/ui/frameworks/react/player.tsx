@@ -108,8 +108,8 @@ export function Player({ src, video, poster, tracks = [], label, time, defaultTi
       </Media>
       <div className="player-controls">
         <button type="button" className="player-button player-play" aria-label={name.play} aria-pressed="false">
-          <svg className="icon player-off" viewBox="0 0 16 16" fill="currentColor" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6.1664 3.8652L11.8319 7.1338A1 1 0 0 1 11.8319 8.8662L6.1664 12.1348A1 1 0 0 1 4.6667 11.2686L4.6667 4.7314A1 1 0 0 1 6.1664 3.8652Z" /></svg>
-          <svg className="icon player-on" viewBox="0 0 16 16" fill="currentColor" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="3" width="2.6667" height="10" rx="0.8" /><rect x="9.3333" y="3" width="2.6667" height="10" rx="0.8" /></svg>
+          <svg className="icon player-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12.0818 6.7007L6.4163 3.4321A1.5 1.5 0 0 0 4.1667 4.7314V11.2686A1.5 1.5 0 0 0 6.4163 12.5679L12.0817 9.2993A1.5 1.5 0 0 0 12.0818 6.7007Z" fill="currentColor" stroke="none" fillRule="evenodd" /></svg>
+          <svg className="icon player-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="2.5" width="3.6667" height="11" rx="1.3" fill="currentColor" stroke="none" /><rect x="8.8333" y="2.5" width="3.6667" height="11" rx="1.3" fill="currentColor" stroke="none" /></svg>
         </button>
         <span className="player-elapsed">{clock(first)}</span>
         <input type="range" className="slider player-seek" min={0} max={0} step="any" defaultValue={first} aria-label={name.seek} />
