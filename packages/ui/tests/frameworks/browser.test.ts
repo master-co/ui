@@ -1664,13 +1664,16 @@ test('a raised control reads on every surface, one of ink too, and nothing under
     sent: `<ol class="messages"><li class="message message-sent"><div class="message-bubble">${controls}</div></li></ol>`,
     brand: `<div class="banner banner-brand">${controls}</div>`,
     announcement: `<div class="banner banner-inverse">${controls}</div>`,
+    notice: `<div class="alert">${controls}</div>`,
+    choice: `<div class="choice">${controls}</div>`,
+    composer: `<div class="composer">${controls}</div>`,
   }
   for (const sheet of ['standalone.css', 'themes/paper.css', 'themes/porcelain.css']) {
     const css = await readFile(new URL(`../../dist/${sheet}`, import.meta.url), 'utf8')
     for (const colorScheme of ['light', 'dark'] as const) {
       const page = await browser.newPage({ colorScheme })
       try {
-        await page.setContent(`<html class="${colorScheme}"><head><style>${css}</style></head><body>${Object.entries(surfaces).map(([name, html]) => `<section id="${name}">${html}</section>`).join('')}</body></html>`)
+        await page.setContent(`<html class="${colorScheme}"><head><style>${css}</style></head><body style="background-color: var(--color-surface-base)">${Object.entries(surfaces).map(([name, html]) => `<section id="${name}">${html}</section>`).join('')}</body></html>`)
         const read = await page.evaluate(() => {
           const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
           // Methods, since the loader wraps a named function in a helper the page does not have.
@@ -1688,12 +1691,19 @@ test('a raised control reads on every surface, one of ink too, and nothing under
           }
           return [...document.querySelectorAll<HTMLElement>('.btn, .select')].map(control => {
             const style = getComputedStyle(control)
-            // The face's own stops: the last gradient, after a select's chevron.
-            const stops = style.backgroundImage.slice(style.backgroundImage.lastIndexOf('linear-gradient')).match(/(?:oklch|oklab|rgba?|color)\([^)]*\)/g) ?? []
+            // The last two gradients, after a select's chevron: the face's own stops, and the tint its holder names under it.
+            const [face = '', under = ''] = style.backgroundImage.split('linear-gradient').slice(-2)
+            const colors = /(?:oklch|oklab|rgba?|color)\([^)]*\)/g
+            const stops = face.match(colors) ?? []
+            const tint = under.match(colors)?.[0] ?? 'transparent'
             const words = color.luminance(color.paint(style.color))
-            const faces = (stops.length ? stops : ['transparent']).map(stop => color.paint(style.backgroundColor, stop))
+            const faces = (stops.length ? stops : ['transparent']).map(stop => color.paint(style.backgroundColor, tint, stop))
+            const holder = getComputedStyle(control.parentElement!)
             return {
               where: `${control.closest('section')!.id} ${control.className}`,
+              // A holder of a flat fill: its own color over the page's.
+              under: color.luminance(color.paint(getComputedStyle(document.body).backgroundColor, holder.backgroundColor)),
+              low: Math.min(...faces.map(face => color.luminance(face))),
               solid: faces.every(face => face[3] === 255),
               contrast: Math.min(...faces.map(face => color.luminance(face)).map(face => (Math.max(face, words) + .05) / (Math.min(face, words) + .05))),
             }
@@ -1704,6 +1714,9 @@ test('a raised control reads on every surface, one of ink too, and nothing under
           const where = `${sheet}, ${colorScheme}: ${JSON.stringify(each)}`
           assert.ok(each.solid, where)
           assert.ok(each.contrast >= 4.5, where)
+          // Raised: on obsidian its face is lighter than what holds it, though a notice is only a tint.
+          // Paper's controls are flat paper, found by their ruled edge.
+          if (colorScheme === 'dark' && !sheet.includes('paper') && /^(notice|choice|composer)/.test(each.where)) assert.ok(each.low > each.under, where)
         }
       } finally { await page.close() }
     }
