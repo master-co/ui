@@ -306,3 +306,28 @@ test('cascader: Enter held down does not go on through the path', () => {
   assert.equal(key(one('#cities'), 'Enter', { repeat: true }), true)
   assert.equal(isOpen(one('#way')), true)
 })
+
+test('cascader: a value set while a deeper column holds focus leaves focus on the last column that is open', () => {
+  const { panel, handle, row, click, focused, shown } = setup()
+  panel.showPopover()
+  click(row('c-0', 'asia'))
+  click(row('c-asia', 'jp'))
+  assert.equal(focused(), 'c-jp')
+  handle.value = 'fra'
+  assert.deepEqual(shown(), ['c-0', 'c-europe'])
+  assert.equal(focused(), 'c-europe')
+})
+
+test('cascader: a value the page writes back while it hears the clear keeps its path checked', () => {
+  const { root, handle, checked, click, one, text } = setup(markup({ value: 'hnd' }))
+  root.addEventListener('change', (event: any) => { if (event.target === root) handle.value = 'fra' })
+  click(one('.cascader-clear'))
+  assert.equal(handle.value, 'fra')
+  assert.equal(text(), 'Europe / Frankfurt')
+  assert.deepEqual(checked(), ['europe', 'fra'])
+})
+
+test('cascader: the path holds an option\'s name, not the description and the hint beside it', () => {
+  const { text } = setup(markup({ value: 'fra' }).replace('>Frankfurt<', '><span class="listbox-body"><span>Frankfurt</span><span class="listbox-description">eu-central-1</span></span><span class="listbox-end">12 ms</span><'))
+  assert.equal(text(), 'Europe / Frankfurt')
+})

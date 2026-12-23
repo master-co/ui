@@ -59,6 +59,12 @@ export interface EmojiProps extends Omit<ComponentProps<'div'>, 'onSelect' | 'ch
 }
 
 /**
+ * The popover gives the field focus as it opens, by the field's attribute. React writes no `autofocus` in the page: its
+ * own `autoFocus` gives focus once, as the field is mounted, which is while the popover is closed.
+ */
+const opened = (field: HTMLInputElement | null) => { field?.setAttribute('autofocus', '') }
+
+/**
  * An emoji picker. React writes the search, the groups and the tones from data, each emoji in the chosen tone;
  * the emoji behavior walks the grid with the arrow keys, filters it and says which emoji was chosen. Give it
  * the `popover` attribute, an `id` and `className="popover"` to open it from a button with `popoverTarget`.
@@ -75,7 +81,7 @@ export function Emoji({ groups, onSelect, label, searchLabel, placeholder, empty
       {searchLabel !== undefined && (
         <label className="input-group input-group-sm emoji-search">
           <svg className="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.182 10.182L14 14"/></svg>
-          <input className="input-group-field" type="search" aria-label={searchLabel} placeholder={placeholder ?? searchLabel} autoComplete="off" spellCheck={false} autoFocus />
+          <input className="input-group-field" type="search" aria-label={searchLabel} placeholder={placeholder ?? searchLabel} autoComplete="off" spellCheck={false} ref={opened} />
         </label>
       )}
       <div className="emoji-grid" aria-label={label}>

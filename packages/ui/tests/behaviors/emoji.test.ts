@@ -377,3 +377,16 @@ test('emoji: a reset of the form around it shows every emoji again', async () =>
   assert.equal(search.value, '')
   assert.equal(shown(), every)
 })
+
+test('emoji: the field names no emoji once the page has taken the active one away', async () => {
+  const page = dom(markup)
+  const root = page.one('#picker')
+  emoji(root)
+  const search = page.one('input')
+  search.focus()
+  page.key(search, 'ArrowDown')
+  assert.equal(search.getAttribute('aria-activedescendant'), 'grin')
+  page.one('#grin').remove()
+  await new Promise(resolve => setTimeout(resolve))
+  assert.equal(search.hasAttribute('aria-activedescendant'), false)
+})

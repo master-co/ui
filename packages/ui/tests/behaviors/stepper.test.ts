@@ -526,3 +526,50 @@ test('stepper: the buttons follow a limit the page moves', async () => {
   assert.equal(more.disabled, false)
   detach()
 })
+
+test('stepper: a hold ends where a menu or another window takes the pointer, whose release never arrives', () => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  for (const lose of [
+    (page: any, button: any) => page.pointer(button, 'contextmenu'),
+    (page: any) => page.window.dispatchEvent(new page.window.Event('blur')),
+  ]) {
+    const page = setup()
+    page.pointer(page.more, 'pointerdown', { button: 0, pointerType: 'mouse' })
+    pass(480)
+    const { value } = page.field
+    assert.notEqual(value, '4', 'the hold steps')
+    lose(page, page.more)
+    pass(600)
+    assert.equal(page.field.value, value)
+    page.detach()
+  }
+})
+
+test('stepper: a scrub does nothing to a field that its fieldset disables', () => {
+  const { one, field, drag } = scrubbing()
+  // happy-dom reads only the field's own attribute; a browser matches the fieldset's too.
+  const matches = field.matches.bind(field)
+  field.matches = (selector: string) => selector === ':disabled' || matches(selector)
+  drag(one('.stepper-scrub'), [104, 112, 120])
+  assert.equal(field.value, '1250')
+})
+
+test('stepper: a scrub steps in a shadow root, where the document hears the press on the host', () => {
+  const page = dom('<div id="host"></div>')
+  const shadow = page.one('#host').attachShadow({ mode: 'open' })
+  shadow.innerHTML = `<label class="stepper-scrub" for="seats">Seats</label>${markup('id="seats" min="1" max="12" value="4"')}`
+  const field = shadow.querySelector('.stepper-field')
+  stepper(shadow.querySelector('.stepper'))
+  const label = shadow.querySelector('label')
+  // happy-dom gives the document the label itself; a browser gives it the host, and the label only in the path.
+  const host = page.one('#host')
+  const send = (type: string, clientX: number) => {
+    const event = new page.window.PointerEvent(type, { bubbles: true, button: 0, isPrimary: true, pointerId: 1, clientX, pointerType: 'pen' })
+    event.composedPath = () => [label, shadow, host, page.document] as any
+    host.dispatchEvent(event)
+  }
+  send('pointerdown', 0)
+  send('pointermove', 10)
+  send('pointermove', 22)
+  assert.equal(field.value, '7')
+})

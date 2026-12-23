@@ -330,3 +330,11 @@ test('suggest: attach finds a composer and leaves its lists to it', () => {
   assert.equal(page.one('#p-kenta').hasAttribute('aria-checked'), false, 'the listbox behavior did not take the list')
   detach()
 })
+
+test('suggest: an arrow with Shift held selects the field\'s text and is left to it', () => {
+  const { field, key, type, active } = setup()
+  type('@')
+  const first = active()
+  assert.equal(key(field, 'ArrowUp', { shiftKey: true }), false)
+  assert.equal(active(), first)
+})

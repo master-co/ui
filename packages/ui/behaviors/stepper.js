@@ -102,6 +102,8 @@ export function stepper(root, { format, locale, pixels = 4 } = {}) {
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer
   let repeated = false
+  /** Whether a mouse holds it: a finger held down asks for a menu too, and goes on holding. */
+  let mouse = false
   function release() {
     clearTimeout(timer)
     held = null
@@ -183,8 +185,11 @@ export function stepper(root, { format, locale, pixels = 4 } = {}) {
       release()
       repeated = false
       held = button
+      mouse = event.pointerType === 'mouse'
       repeat(button, DELAY)
     }, { signal })
+    // The menu that Control and a press open on a Mac takes the pointer: its release never comes here.
+    button.addEventListener('contextmenu', () => { if (mouse) release() }, { signal })
     for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, release, { signal })
     // One press is one step, from a pointer, a key or assistive technology. The click that ends a hold has
     // already been answered by its repeats; a click with no pointer behind it (detail 0) never ends one.
@@ -194,6 +199,9 @@ export function stepper(root, { format, locale, pixels = 4 } = {}) {
       if (!ended) step(button)
     }, { signal })
   }
+
+  // Nor does the release of a press that another window, or a dialog of the browser's, took over.
+  root.ownerDocument.defaultView?.addEventListener('blur', release, { signal })
 
   // Typing and the field's own arrow keys move the value too.
   field.addEventListener('input', sync, { signal })
@@ -225,15 +233,19 @@ export function stepper(root, { format, locale, pixels = 4 } = {}) {
 
   const page = root.ownerDocument
   page.addEventListener('pointerdown', (event) => {
-    const handle = handleOf(event.target)
-    if (!handle || event.button !== 0 || !event.isPrimary || field.disabled || field.readOnly) return
+    // The document hears a press inside a shadow root as one on its host: the path says where it was.
+    const handle = handleOf(event.composedPath()[0] ?? event.target)
+    // A field is disabled by the fieldset it stands in too, which its own `disabled` does not say.
+    if (!handle || event.button !== 0 || !event.isPrimary || field.matches(':disabled') || field.readOnly) return
+    /** The handle holds the pointer: asked of the tree it stands in, since the document names the host. */
+    const holds = () => /** @type {Document | ShadowRoot} */ (handle.getRootNode()).pointerLockElement === handle
     drag?.abort()
     const gesture = new AbortController()
     drag = gesture
     // Detaching ends a drag under way: it aborts this one too, and a pointer it locked is let go however it ends.
     const options = { signal: gesture.signal }
     gesture.signal.addEventListener('abort', () => {
-      if (locked && page.pointerLockElement === handle) page.exitPointerLock()
+      if (locked && holds()) page.exitPointerLock()
     })
     const start = event.clientX
     const sign = getComputedStyle(root).direction === 'rtl' ? -1 : 1
@@ -262,14 +274,14 @@ export function stepper(root, { format, locale, pixels = 4 } = {}) {
           locked = true
           // The lock arrives later than it is asked for: a drag that ended before it came lets it go at once.
           Promise.resolve(/** @type {any} */ (handle).requestPointerLock()).then(() => {
-            if (gesture.signal.aborted && page.pointerLockElement === handle) page.exitPointerLock()
+            if (gesture.signal.aborted && holds()) page.exitPointerLock()
           }, () => { locked = false })
         } else {
           try { /** @type {HTMLElement} */ (handle).setPointerCapture(event.pointerId) } catch {}
         }
         return
       }
-      const moved = page.pointerLockElement === handle ? move.movementX || 0 : move.clientX - last
+      const moved = holds() ? move.movementX || 0 : move.clientX - last
       last = move.clientX
       travel += moved * sign
       const count = Math.trunc(travel / pixels)

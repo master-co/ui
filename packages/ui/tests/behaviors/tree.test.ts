@@ -1795,3 +1795,15 @@ test('tree: a value set from outside selects one row, never a branch that only f
   tree(one('.tree')).value = 'src'
   assert.deepEqual(all('[aria-selected="true"]').map(row => row.textContent), ['index'])
 })
+
+test('tree: a row the page takes away while it is renamed does not keep the others from being renamed', async () => {
+  const page = dom(outline)
+  const root = page.one('.tree')
+  for (const row of page.all('.tree-item')) row.innerHTML = `<span class="tree-label">${row.textContent}</span>`
+  const control = tree(root, { rename: true }) as any
+  const rows = page.all('.tree-item')
+  assert.equal(control.edit(rows[1]), true)
+  rows[1].closest('li').remove()
+  await new Promise(resolve => setTimeout(resolve))
+  assert.equal(control.edit(rows[2]), true)
+})

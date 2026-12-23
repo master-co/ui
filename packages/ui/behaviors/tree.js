@@ -491,6 +491,8 @@ export function tree(root, { rename = false, renameLabel = (label) => `Rename ${
 
   /** @type {((back: boolean) => void) | null} Ends the rename under way. */
   let renaming = null
+  /** @type {HTMLElement | null} The editable that stands in for a label while a row is renamed. */
+  let editor = null
   /**
    * Turn a row's label into an editable in place. Returns whether it did.
    * @param {HTMLElement} item
@@ -519,10 +521,11 @@ export function tree(root, { rename = false, renameLabel = (label) => `Rename ${
     words.hidden = true
     words.after(holder)
     const control = editable(holder)
+    editor = holder
     const listening = new AbortController()
 
     renaming = (back) => {
-      renaming = null
+      renaming = editor = null
       listening.abort()
       control()
       holder.remove()
@@ -1393,6 +1396,8 @@ export function tree(root, { rename = false, renameLabel = (label) => `Rename ${
   function arrived() {
     // A carried row the page took away is not carried any more.
     if (carry && !carry.item.isConnected) release()
+    // Nor is a row renamed that went with its field: the others may be.
+    if (editor && !root.contains(editor)) renaming?.(false)
     /** @type {HTMLElement | null} A checked branch whose rows arrived, which checks them. */
     let checked = null
     for (const item of all()) {

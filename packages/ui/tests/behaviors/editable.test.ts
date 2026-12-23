@@ -199,3 +199,38 @@ test('editable: Enter held down saves once and does not open the field again fro
   assert.equal(editing(), true, 'does not save it as soon as it opens')
   assert.deepEqual(heard, ['input', 'change'])
 })
+
+test('editable: in a shadow root the keys that close the field give focus back to the preview', () => {
+  const page = dom('<div id="host"></div>')
+  const shadow = page.one('#host').attachShadow({ mode: 'open' })
+  shadow.innerHTML = markup
+  const field = shadow.querySelector('.editable-field')
+  const preview = shadow.querySelector('.editable-preview')
+  editable(shadow.querySelector('.editable'))
+  for (const name of ['Enter', 'Escape']) {
+    page.click(preview)
+    assert.ok(shadow.activeElement === field)
+    page.key(field, name)
+    assert.ok(shadow.activeElement === preview, name)
+  }
+})
+
+test('editable: detached while it is open, it closes on the saved value', () => {
+  const { root, field, preview, click, editing } = setup()
+  const detach = editable(root)
+  click(preview)
+  field.value = 'Half typed'
+  detach()
+  assert.equal(editing(), false)
+  assert.equal(editable(root).value, 'Quarterly report')
+  assert.match(preview.textContent!, /^Quarterly report/)
+})
+
+test('editable: the preview of an empty value follows a placeholder written again', async () => {
+  const { root, field, preview } = setup(markup.replace('value="Quarterly report"', 'value=""'))
+  editable(root)
+  field.setAttribute('placeholder', 'Titel hinzufügen')
+  await new Promise(resolve => setTimeout(resolve))
+  assert.equal(preview.querySelector('.editable-placeholder')?.textContent, 'Titel hinzufügen')
+  assert.equal(preview.querySelectorAll('.editable-pencil').length, 1)
+})

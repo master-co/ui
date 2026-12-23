@@ -42,6 +42,16 @@ import { listbox } from './listbox.js'
 const attached = new WeakMap()
 
 /**
+ * What an option is called in the path: its text, without the description under it and the hint at its end.
+ * @param {Element} option
+ */
+function nameOf(option) {
+  const copy = /** @type {Element} */ (option.cloneNode(true))
+  for (const extra of copy.querySelectorAll('.listbox-description, .listbox-end')) extra.remove()
+  return label(copy)
+}
+
+/**
  * @typedef {object} CascaderOptions
  * @property {string} [separator] What stands between two levels of the path in the field. " / " by default.
  */
@@ -118,7 +128,7 @@ export function cascader(root, { separator = ' / ' } = {}) {
     }
     const title = panel.querySelector('.cascader-title')
     const owner = ownerOf(shown[shown.length - 1])
-    const text = owner ? label(owner) : ''
+    const text = owner ? nameOf(owner) : ''
     if (title && title.textContent !== text) title.textContent = text
   }
 
@@ -179,7 +189,7 @@ export function cascader(root, { separator = ' / ' } = {}) {
     const holder = root.querySelector('.cascader-value')
     if (!holder) return
     const chain = chainOf(option)
-    const names = chain.map(label)
+    const names = chain.map(nameOf)
     // A row that stands for its parent ends the path at the parent.
     if (chain.length > 1 && valueOf(chain[chain.length - 1]) === valueOf(chain[chain.length - 2])) names.pop()
     // A part that is there already keeps its element and takes the words: what a server or a renderer wrote stays.
@@ -216,6 +226,19 @@ export function cascader(root, { separator = ' / ' } = {}) {
     activate(column, column, option ?? chosen(column) ?? options(column)[0] ?? null)
     focus(column)
     column.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+
+  /**
+   * Show other columns without taking the keys from the reader: a column that held focus and is hidden by it
+   * hands focus to the last one that is open.
+   * @param {() => void} change
+   */
+  const hold = (change) => {
+    const column = columns().find((each) => each === treeOf(root).activeElement)
+    change()
+    if (!column?.hidden || !isOpen(panel)) return
+    const shown = open()
+    enter(shown[shown.length - 1])
   }
 
   /** Take a value from the reader: an option without children, or none. */
@@ -272,8 +295,9 @@ export function cascader(root, { separator = ' / ' } = {}) {
   root.addEventListener('click', (event) => {
     const target = /** @type {Element} */ (event.target)
     if (target.closest('.cascader-clear') && root.contains(target)) {
-      commit(null)
+      // The checks go first: a page that answers the change with a value of its own keeps the path it wrote.
       show(null)
+      commit(null)
       return focus(field)
     }
     if (target.closest('.cascader-back')) {
@@ -337,7 +361,7 @@ export function cascader(root, { separator = ' / ' } = {}) {
       // The option of the value may be among them: the field takes its path, and a closed panel stands on it.
       const option = leafOf(value)
       if (option) write(option)
-      if (isOpen(panel)) reveal()
+      if (isOpen(panel)) hold(reveal)
       else show(value)
     })
     observer.observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] })
@@ -350,7 +374,7 @@ export function cascader(root, { separator = ' / ' } = {}) {
     if (input) input.value = value ?? ''
     const option = leafOf(value)
     if (option || value === null) write(option)
-    show(value)
+    hold(() => show(value))
   }
   const detach = valued(() => controller.abort(), () => value, take)
 

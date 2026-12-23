@@ -260,8 +260,10 @@ export function suggest(root, { filter: filtering = true, announce = (count) => 
     if (!token || !list || !isOpen(list)) return
     const current = active(list)
     switch (event.key) {
+      // With Shift held the arrows are the field's own: they select its text.
       case 'ArrowDown':
       case 'ArrowUp':
+        if (event.shiftKey) return
         event.preventDefault()
         moved = true
         activate(field, list, step(options(list), current, event.key === 'ArrowDown' ? 1 : -1))

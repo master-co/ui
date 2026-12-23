@@ -19,7 +19,7 @@
  * The function it returns has a `value`, the saved value, and `edit()`, which opens the field. Setting the
  * value writes the preview and the field and dispatches nothing.
  */
-import { afterReset, valued, write } from './internal.js'
+import { afterReset, treeOf, valued, write } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -73,7 +73,7 @@ export function editable(root, { blur = 'save' } = {}) {
   /** Close the field. Focus returns to the preview when it was in the field, never from elsewhere. */
   const close = () => {
     if (!field || !preview) return
-    const focused = root.ownerDocument.activeElement === field
+    const focused = treeOf(root).activeElement === field
     field.hidden = true
     preview.hidden = false
     if (focused) preview.focus()
@@ -126,6 +126,21 @@ export function editable(root, { blur = 'save' } = {}) {
   detach.edit = edit
   if (!field || !preview) return detach
 
+  // The placeholder may be written again, in another language: the preview of an empty value says it.
+  if (typeof MutationObserver === 'function') {
+    const observer = new MutationObserver(() => { if (!saved) show(saved) })
+    observer.observe(field, { attributes: true, attributeFilter: ['placeholder'] })
+    signal.addEventListener('abort', () => observer.disconnect())
+  }
+
+  // Detached while it is open, it closes on the saved value: nothing is left to close it, and attached again
+  // it would take the half-typed text for the saved one.
+  signal.addEventListener('abort', () => {
+    if (!editing()) return
+    write(field, saved)
+    close()
+  })
+
   // Autofill or a restored draft can already have changed the value before attachment.
   if (saved !== field.defaultValue) show(saved)
 
@@ -171,7 +186,7 @@ export function editable(root, { blur = 'save' } = {}) {
 
   // Leaving the field, for anything but the window losing focus, saves or cancels.
   field.addEventListener('blur', () => {
-    if (!editing() || root.ownerDocument.activeElement === field) return
+    if (!editing() || treeOf(root).activeElement === field) return
     if (blur === 'cancel' || !save()) cancel()
   }, { signal })
 

@@ -224,7 +224,9 @@ export function emoji(root, { groups, announce = (count) => `${count} emoji` } =
       prepare()
       filter()
       const current = active()
-      if (current && !enabled(current)) activate(owner, grid, null)
+      // The active emoji may have been hidden, or taken away with the name the field gives it: as after typing, a
+      // search leads to its first match, and with nothing typed the grid waits for an arrow.
+      if (!(current && enabled(current))) activate(owner, grid, words().length ? shown()[0] : null)
       say()
     })
     : null
