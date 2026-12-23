@@ -242,9 +242,12 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 ## Command line
 
 ```sh
+npx master-ui find pick a date    # what the library has for a job: components, charts, blocks and pages
+npx master-ui read dialog         # one contract as text, with what its script or its React, Svelte or Vue component takes
+npx master-ui example members     # ready markup: a block, a page, or one use of a component (table grid)
 npx master-ui list                # every contract, one line each
-npx master-ui contract dialog     # one contract as JSON; a class name works too
-npx master-ui check               # report markup that breaks a contract, and a rule that redraws a component
+npx master-ui contract dialog     # one contract as JSON, for a program
+npx master-ui check               # report markup that breaks a contract, a class that draws nothing, and a rule that redraws a component
 npx master-ui init                # write ui/index.css, one @import per stylesheet
 npx master-ui own menu            # copy a component's stylesheet, contract and behavior into ui/
 npx master-ui add combobox        # copy a React, Svelte or Vue component into ui/ (--framework=react)
@@ -253,7 +256,7 @@ npx master-ui diff menu           # what changed upstream since it was taken
 npx master-ui accept menu         # record that the change has been merged
 ```
 
-`check` reads HTML and templates that look like it (JSX, Svelte, Vue, Astro). It reports a modifier without its base, a part outside its root, two exclusive modifiers together, a class on the wrong element, a missing attribute or accessible name, and a class that looks like one of the library's but is in no contract, which is a warning unless `--strict` makes it an error. It also reads stylesheets and modules for how they load the library: a CSS `@import` of one component (`stylesheet-import`), the full library beside a module import of one stylesheet (`mixed-imports`), and the full library imported in more than one place (`repeated-import`, a warning). `--json` prints the diagnostics for a program. A project's own contracts are read too, from `ui/*.json` and the globs `contracts` lists in `master-ui.json`, and one with the name of a library contract replaces it.
+`check` reads HTML and templates that look like it (JSX, Svelte, Vue, Astro). It reports a modifier without its base, a part outside its root, two exclusive modifiers together, a class on the wrong element, a missing attribute or accessible name, and a class that looks like one of the library's but is in no contract, which is a warning unless `--strict` makes it an error. In a project with Master CSS it compiles the project's stylesheets and reports a class nothing defines (`undefined-class`), such as the misspelled utility `flex:col`, with the way to write it, and a utility that shows what should be hidden (`never-hidden`), such as `flex` on an element with the `hidden` attribute. It also reads stylesheets and modules for how they load the library: a CSS `@import` of one component (`stylesheet-import`), the full library beside a module import of one stylesheet (`mixed-imports`), no import at all in a project that writes its classes (`not-loaded`, a warning), and the full library imported in more than one place (`repeated-import`, a warning). When the project's stylesheets do not compile, `undefined-class` and `never-hidden` are left out and the command says why. `--json` prints the diagnostics for a program. A project's own contracts are read too, from `ui/*.json` and the globs `contracts` lists in `master-ui.json`, and one with the name of a library contract replaces it.
 
 It also reads the project's stylesheets and the `<style>` of its templates. A rule whose element is a component, by one of its classes or a class of the project's own beside it in markup, may set the component's public custom properties, tokens and where it stands; one that redeclares what the component's stylesheet draws there (its face, edge, shadow, corners, type or padding), applies a library mixin to it or sets a custom property the library keeps internal is reported as `material-override`, a warning that `--strict` makes an error. A box painted with the theme's surface tokens and an edge or a corner of its own is reported as `hand-made-material`, a warning: it is a sheet, a tray, a well or a card made by hand. A component's own stylesheet, the project's copy of one or a component it wrote beside its contract, is where that component is drawn and is not read.
 

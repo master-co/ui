@@ -5,7 +5,7 @@ description: "提供與專案版本相符的契約給代理程式，檢查代理
 
 import GuideFigure from '../../../components/GuideFigure.astro'
 
-將專案所用版本的契約提供給程式開發代理程式，再請它檢查自己變更的標記。契約列出類別名稱、必要元素、狀態屬性與公開自訂屬性。檢查工具無須呈現頁面，就能找出常見的結構錯誤。
+將專案所用版本的契約提供給程式開發代理程式，再請它檢查自己變更的標記。契約列出類別名稱、必要元素、狀態屬性與公開自訂屬性。檢查工具無須呈現頁面，就能找出結構錯誤，以及不會產生任何樣式的類別。
 
 若要請代理程式安裝這套程式庫，請將[設定提示詞](/guide/installation#set-up-with-an-ai-agent)貼給它。這個提示詞也會讓它安裝技能和下方的指引。
 
@@ -27,10 +27,13 @@ npx skills add master-co/ui --skill master-ui
 
 | 檔案 | 內容 |
 | --- | --- |
-| `SKILL.md` | 如何確認專案取得程式庫的方式及自行維護的元件、如何依契約撰寫標記、程式庫缺少所需功能時如何處理，以及如何驗證結果 |
+| `SKILL.md` | 用來查詢的指令、如何確認專案自行維護了哪些內容、如何以現成區塊和契約建構畫面、撰寫標記的規則、utility 的寫法、程式庫缺少所需功能時如何處理，以及如何驗證結果 |
 | `references/choosing.md` | 當多種元件都可能適用時，如何依用途挑選，例如在頁面上顯示浮層、傳達訊息、從多個選項中挑選、處理數值、導覽或呈現一組記錄 |
+| `references/charts.md` | 哪一種圖表適合某項需求、如何依資料序列撰寫圖表，以及如何指定圖表的顏色 |
 | `references/customizing.md` | [自訂的各個層級](/guide/customization)與自行維護元件的條件 |
 | `references/frameworks.md` | 在 [React、Svelte 和 Vue](/guide/frameworks) 中哪些部分仍以標記撰寫、哪些模式提供可複製的元件，以及如何實作元件 |
+| `references/loading.md` | [樣式表的各種載入途徑](/guide/installation#one-route)，以及專案為何只採用其中一種 |
+| `references/material.md` | 有專屬材質的專案如何在首次使用各元件時為它進行設計 |
 
 這項技能會指示代理程式在已匯入 Master UI 的專案中使用它。若專案已採用其他程式庫，這項技能不會引入 Master UI。
 
@@ -51,16 +54,31 @@ npx skills add master-co/ui --skill master-ui
 
 ## 查詢契約 \{#look-up-a-contract\}
 
-[安裝套件](/guide/installation)後，請從專案根目錄執行 CLI。CLI 會從已安裝的套件與專案讀取契約。請避免在尚未安裝 CLI 的情況下執行查詢，以免指令下載與專案無關的版本。
+[安裝套件](/guide/installation)後，請從專案根目錄執行 CLI。CLI 會從已安裝的套件與專案讀取契約和標記，不需要網路。請避免在尚未安裝 CLI 的情況下執行查詢，以免指令下載與專案無關的版本。
 
 ```bash
-npx master-ui list             # every contract, one line each
-npx master-ui contract dialog  # one contract as JSON
+npx master-ui find invite a teammate   # what the library has for a job, the closest first
+npx master-ui read dialog              # one contract as text
+npx master-ui contract dialog          # the same contract as JSON
+npx master-ui list                     # every contract, one line each
 ```
 
-可以用類別名稱查詢，例如 `npx master-ui contract btn-primary` 會輸出按鈕的契約。`npx master-ui list --json` 會以資料格式輸出清單。
+`find` 會搜尋契約（包括其他程式庫對元件的稱呼），以及本網站的圖表、區塊和頁面。`read` 以較精簡的文字呈現 `contract` 以 JSON 印出的內容，適合脈絡長度有限的代理程式，並補充該模式的腳本接受哪些選項；在使用 React、Svelte 或 Vue 的專案中，補充的則是該框架元件的 props。類別名稱可以當作契約名稱使用：`npx master-ui read table-stack` 會印出表格契約中該類別所屬的部分。查詢的契約合計長度超過代理程式能看到的指令輸出長度時，每項說明只保留第一句，仍放不下的契約則在最後列出名稱；`--full` 會印出全部內容。`find` 和 `list` 加上 `--json` 會以資料格式輸出。
 
-這兩個指令也會讀取 `master-ui.json` 中設定的目錄和其他契約路徑（預設目錄為 `ui/`）。[由專案自行維護的元件](/guide/customization#own-a-component)會以專案內的副本為準，[專案自行撰寫的元件](/guide/contracts#your-own)則會與程式庫的元件一併列出。
+這些指令也會讀取 `master-ui.json` 中設定的目錄和其他契約路徑（預設目錄為 `ui/`）。[由專案自行維護的元件](/guide/customization#own-a-component)會以專案內的副本為準，[專案自行撰寫的元件](/guide/contracts#your-own)則會與程式庫的元件一併列出。
+
+## 從現成標記開始 \{#start-from-markup\}
+
+套件包含本網站每個預覽的標記，內容與安裝的版本相符：完整的[區塊](/blocks)和[頁面](/pages)、每一種[圖表](/charts)，以及元件在契約所附的那一個範例之外的其他用法。
+
+```bash
+npx master-ui example members         # a block, whole
+npx master-ui example page/dashboard  # a page, whole
+npx master-ui example table           # a table, and the names of its other examples
+npx master-ui example table stack     # one of them; the class table-stack finds it too
+```
+
+代理程式從區塊著手，就能沿用區塊已經處理好的部分：各部件在手機上如何排列、沒有資料或發生錯誤時呈現什麼，以及每個控制項叫什麼名稱。在使用 React、Svelte 或 Vue 的專案中，或圖示的圖形會讓標記過長時，圖示會以它在 Master Icons 中的名稱印出，例如 `data-icon="16/plus"`，而不是圖形本身；可用 `--icons=drawn` 和 `--icons=names` 指定要哪一種。可實際運作的範例會在標記之後印出腳本；如果腳本很長，則只印出腳本檔案的名稱；`--files` 可單獨印出這些腳本。`/demo` 和 `/photos` 底下的圖片屬於本網站，請換成專案自己的圖片。
 
 ## 檢查標記 \{#check-the-markup\}
 
@@ -92,10 +110,12 @@ page.html:6:1 error element "dialog" goes on <dialog>, not <div>.
 
 每一列都會列出位置、嚴重程度、代碼和建議寫法，讓代理程式能修正標記並重新執行指令，直到沒有任何問題。[契約](/guide/contracts#diagnostics)列出了所有代碼。
 
-- **路徑。** 未指定引數時，會檢查工作目錄下所有的 `.html`、`.htm`、`.astro`、`.svelte`、`.vue`、`.jsx`、`.tsx`、`.mdx`、`.erb`、`.php`、`.njk`、`.liquid` 和 `.hbs` 檔案，並略過 `node_modules` 和建置輸出。也會讀取其中的樣式表以及 JavaScript 和 TypeScript 模組，檢查它們[匯入函式庫的方式](/guide/installation#one-route)。可指定檔案、目錄或 glob 模式來縮小檢查範圍。
-- **略過的情況。** 檢查工具直接讀取標籤、類別和屬性，無須執行瀏覽器。遇到無法判定的情況，例如由運算式產生的類別，或根元素位於另一個檔案的元件部位，就不會回報。
+- **路徑。** 未指定引數時，會檢查工作目錄下所有的 `.html`、`.htm`、`.astro`、`.svelte`、`.vue`、`.jsx`、`.tsx`、`.mdx`、`.erb`、`.php`、`.njk`、`.liquid` 和 `.hbs` 檔案，並略過 `node_modules` 和建置輸出。也會讀取其中的樣式表以及 JavaScript 和 TypeScript 模組，檢查它們[匯入程式庫的方式](/guide/installation#one-route)。可指定檔案、目錄或 glob 模式來縮小檢查範圍。
+- **略過的情況。** 檢查工具直接讀取標籤、類別和屬性，無須執行瀏覽器。遇到無法判定的情況，例如由運算式產生的類別，或根元素位於另一個檔案的部件，就不會回報。
 - **`--json`** 會以資料格式輸出結果，包含檔案數量，以及每個發現問題的檔案的診斷資訊。每筆診斷都包含 `code`、`severity`、`className`、`contract`、`message`、`line` 和 `column`。
-- **`--strict`** 會將 `unknown-class` 回報為錯誤。如果類別名稱以元件的根類別接上連字號開頭，但未出現在任何契約中，預設只會發出警告，因為它可能是 utility。若專案已安裝 Master CSS，檢查工具就能辨識預設集的 utility。也請檢視與專案自訂類別相關的診斷。即使檢查沒有回報問題，也無法保證每個自訂 utility 或動態計算出的類別都有效。
+- **不會產生任何樣式的類別。** `flex:col` 或 `w(full)` 這類拼錯的 utility 能通過型別檢查和建置，卻不會產生任何 CSS。在使用 Master CSS 的專案中，檢查工具會連同專案自己的 token 和 utility 一起編譯專案的樣式表，將沒有任何契約、utility 或樣式表定義的類別回報為 `undefined-class`，並附上正確寫法：`flex-col`、`w-full`。
+- **讓隱藏狀態失效的 utility。** utility 的優先順序高於程式庫和瀏覽器，因此 `flex` 會讓帶有 `hidden` 屬性的元素或已關閉的彈出面板顯示出來。檢查工具會將這種情況回報為 `never-hidden`。如果專案的樣式表無法編譯，檢查工具會略過這項規則和 `undefined-class`，並顯示原因；使用 `--json` 時，原因會放在 `skipped`。
+- **`--strict`** 會將三種警告升為錯誤：只是看起來像程式庫類別的類別（`unknown-class`）、並不存在的 utility（`undefined-class`），以及重新繪製元件的規則（`material-override`）。沒有任何定義的一般名稱仍只是警告，因為專案外的腳本或工具可能會查找它。即使檢查沒有回報問題，也無法保證框架動態計算出的類別有效。
 
 指令找到錯誤，或傳入的路徑或 glob 模式沒有對應到任何檔案時，會以狀態碼 1 結束，因此可直接用來讓 CI 步驟失敗，路徑已搬移的步驟也不會因為什麼都沒檢查而通過。請將每個路徑分別作為一個引數傳入：
 
@@ -107,7 +127,7 @@ page.html:6:1 error element "dialog" goes on <dialog>, not <div>.
 }
 ```
 
-若要在程式中執行檢查，請使用 `@master/ui/check`。[契約](/guide/contracts)說明了檢查工具會讀取的資料。請將瀏覽器驗證列入代理程式的完成條件，測試受影響的鍵盤操作、各種狀態、窄寬度下的版面配置與配色模式，並確認所需的行為均已掛載。
+若要在程式中執行檢查，檢查單一份原始碼請使用 `@master/ui/check`，檢查專案的檔案請使用 `@master/ui/check/project`。[契約](/guide/contracts)說明了檢查工具會讀取的資料。請將瀏覽器驗證列入代理程式的完成條件，測試受影響的鍵盤操作、各種狀態、窄寬度下的版面配置與配色模式，並確認所需的行為均已掛載。
 
 ## 提供指引給代理程式 \{#agents-md\}
 
@@ -118,20 +138,21 @@ page.html:6:1 error element "dialog" goes on <dialog>, not <div>.
 
 This project builds its interface with Master UI: classes on native elements, each described by a contract.
 
-- Read the contract before writing a component's markup: `npx master-ui contract <name>`, and `npx master-ui list` to find one. Do not write markup from memory.
-- Before building a screen, list its parts and give each one a contract. Do not rebuild a pattern the library has, even when this project already has a hand-made version of it.
+- Look before writing: `npx master-ui find <the job>` finds a component, a block or a page, `npx master-ui example <name>` prints ready markup, and `npx master-ui read <name>` prints a contract. Do not write markup from memory.
+- Before building a screen, start from the block or page that does its job when there is one, then list the parts and give each one a contract. Do not rebuild a pattern the library has, even when this project already has a hand-made version of it.
 - If `master-ui.json` names a `material`, design each component for it the first time it is used: give it the project's face with tokens and public properties, show it in the samples, then add it to `material.adopted`.
 - Never invent a Master UI component class. Use the installed or locally owned contract, and keep project-defined classes outside the library's class families.
 - Mark a state with the attribute the contract lists (`disabled`, `aria-pressed="true"`, `open`). Never add a class for a state.
 - A component is a class on a native element in any framework. Do not wrap one in a component to rename it. The patterns that hold state have a component to copy: `npx master-ui add` lists them, and `ui/` may already hold one.
 - To change how something looks, take the lowest step that works: a utility on the element, a theme token, a public custom property, a theme file, and only then `npx master-ui own <name>`. A project rule may select a library class to set its documented custom properties and where it stands; change what it draws through owned source.
 - Icons are Master Icons unless this project names another set. Look a name up before importing it (`node node_modules/@master/icons/skills/master-icons/scripts/search.mjs "<words>"`), pick the 16, 20 or 24 drawing by the size the component gives the icon, put `icon` on it and never set `stroke-width` in CSS.
-- Run `npx master-ui check` after changing markup. Fix every error and read each warning. Check the affected interactions in a browser, including the keyboard, a narrow viewport and both color schemes.
+- A utility is spelled one way (`flex-col`, `gap-md`, `w(320)`, `(flex:1)`), and a misspelled one draws nothing and fails no build.
+- Run `npx master-ui check --strict` after changing markup. Fix every error and read each warning. Check the affected interactions in a browser, including the keyboard, a narrow viewport and both color schemes.
 ```
 
 ## MCP \{#mcp\}
 
-Master UI 套件提供上述 CLI 和契約檔案。如果代理程式也連線到 Master CSS MCP 伺服器，請先確認該連線提供哪些工具，再用它查詢元件契約。可用工具取決於連線的伺服器。已安裝的 CLI 可直接讀取專案實際採用的契約。
+Master UI 套件提供上述 CLI 和契約檔案。連線到 [Master CSS MCP 伺服器](https://css.master.co/guide/ai-coding)的代理程式，也可以透過其 `mastercss_contract_list`、`mastercss_contract_get` 和 `mastercss_contract_check` 工具列出、讀取和檢查契約：這些工具會讀取已安裝套件所指定的契約，並執行套件的檢查工具。可用工具取決於連線的伺服器及其版本；已安裝的 CLI 仍可直接讀取專案實際採用的契約，也只有它會印出現成標記。
 
 ## 在聊天沙箱或聊天產出物中使用 \{#without-a-build\}
 

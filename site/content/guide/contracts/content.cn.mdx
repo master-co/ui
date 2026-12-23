@@ -9,7 +9,7 @@ import GuideFigure from '../../../components/GuideFigure.astro'
 
 检查器、自动生成的组件表格、可移植的组件页面和[注册表](/guide/registry)都读取这些契约。将类规则集中在一处可减少重复，包的测试会检查契约与样式表是否一致。契约描述支持的标记，交互、无障碍和视觉表现仍需在浏览器中验证。
 
-先运行 `npx master-ui contract button`，查看按钮的标记和公开属性。也可以用 `@master/ui/components/button.json` 导入这份契约，或从 `@master/ui/contracts.json` 或 `https://ui.master.co/contracts.json` 获取全部契约。契约的结构定义见 `https://ui.master.co/contract.schema.json`。
+先运行 `npx master-ui read button`，查看按钮的标记和公开属性；也可以运行 `npx master-ui contract button`，获取同一份契约的 JSON。还可以用 `@master/ui/components/button.json` 导入这份契约，或从 `@master/ui/contracts.json` 或 `https://ui.master.co/contracts.json` 获取全部契约。契约的结构定义见 `https://ui.master.co/contract.schema.json`。
 
 ## 契约包含哪些内容 \{#keys\}
 
@@ -17,6 +17,7 @@ import GuideFigure from '../../../components/GuideFigure.astro'
 | --- | --- |
 | `name`, `title`, `tier`, `category`, `description` | 标识符（即样式表的文件名）、面向读者的名称、`component` 或 `layout`、所属分组，以及一句简介 |
 | `use` | 适用场景 |
+| `keywords` | 组件的其他名称，例如用 `snackbar` 指轻提示：其他库和读者对它的叫法。`master-ui find` 会搜索这些名称，页面上不会显示 |
 | `instead` | 适用于其他场景的相关选项，每项包含一个 `when`，并在 `use` 中填写另一份契约的名称 |
 | `composes` | 标记中用到的其他类所属的契约，例如组合框用到的 `input` 和 `listbox`。这些契约对应的样式表也必须导入 |
 | `script` | `none`、`optional` 或 `required` |
@@ -63,7 +64,7 @@ import GuideFigure from '../../../components/GuideFigure.astro'
 | `elements` | 该类仅在指定的元素上生效。适用于任意元素时省略此键 | 用在 `["dialog"]` 上的 `dialog` |
 | `attributes` | 元素必须带有的属性。`true` 表示允许任意值，字符串表示只允许该字符串指定的值，数组表示允许其中任意一个值 | `switch`: `{ "type": "checkbox", "role": "switch" }` |
 | `label` | 元素必须有无障碍名称 | `btn-square`, `dialog-close` |
-| `exclusive` | 分组键。具有同一分组键的两个修饰类不能用在同一元素上 | `btn-sm` 和 `btn-lg` 都是 `"size"` |
+| `exclusive` | 分组键。具有同一分组键的两个类不能用在同一元素上 | `btn-sm` 和 `btn-lg` 都是 `"size"`；`table` 和 `table-grid` 都是 `"kind"` |
 
 第五个键可放宽一条规则。`"anywhere": true` 标记可放在根元素外的部件类。例如，`field-hint` 是 `field` 的部件类，也可以放在其根元素外。
 
@@ -115,7 +116,7 @@ combobox(document.querySelector('.combobox'))
 
 ## 为自己的组件编写契约 \{#your-own\}
 
-如果库中没有满足需求的组件，而项目需要特定的材质、状态、平台行为或各部分共享的几何规则，就可以添加自己的组件。在 `@layer components` 中用类选择器和令牌编写样式表，并将契约与样式表一同放在 `ui/` 目录中。契约采用与库相同的模式。
+如果库中没有满足需求的组件，而项目需要特定的材质、状态、平台行为或各部分共享的几何规则，就可以添加自己的组件。在 `@layer components` 中用类选择器和令牌编写样式表，并将契约与样式表一同放在 `ui/` 目录中。契约采用与库相同的结构定义。
 
 ```css name=ui/price-tag.css
 @layer components {
@@ -192,19 +193,23 @@ cart.html:3:1 warning unknown-class "price-tag-large" is not a class of price-ta
 三个细节：
 
 - **契约的读取位置。** 读取项目的 `ui/` 目录中所有同时包含 `name` 字段和 `classes` 数组的 `.json` 文件。`master-ui.json` 可在 `directory` 中指定其他目录，并在 `contracts` 数组中指定更多匹配模式。
-- **模式声明。** `"$schema": "https://ui.master.co/contract.schema.json"` 让编辑器在编写文件时即可验证其内容。
-- **与库中的契约同名。** 项目中的契约会替换库中的同名契约。这样，[由项目接管的组件](/guide/customization#own-a-component) 就由项目中的契约副本描述。
+- **结构定义声明。** `"$schema": "https://ui.master.co/contract.schema.json"` 让编辑器在编写文件时即可验证其内容。
+- **与库中的契约同名。** 项目中的契约会替换库中的同名契约。这样，[由项目自行维护的组件](/guide/customization#own-a-component) 就由项目中的契约副本描述。
 
 ## 诊断 \{#diagnostics\}
 
-`master-ui check` 为每条诊断输出一行，包含文件、行号、列号、严重级别、代码和消息。`unknown-class` 默认是警告，传入 `--strict` 后按错误处理；`repeated-import`、`hand-made-material`、`unscoped-token`、`half-pair`、`unread-contrast`、`busy-undrawn` 和 `bare-icon` 始终是警告；`material-override` 默认是警告，传入 `--strict` 后按错误处理。其余代码均为错误。`stylesheet-import`、`mixed-imports` 和 `repeated-import` 检查的是项目[加载库样式表的方式](/guide/installation#one-route)。`material-override` 和 `hand-made-material` 检查的是项目自己的样式表及其模板中的 `<style>`。`first-use` 和 `unsampled` 只适用于有[自有材质](/guide/customization#material)的项目。
+`master-ui check` 为每条诊断输出一行，包含文件、行号、列号、严重级别、代码和消息。除 `unknown-class`、`undefined-class` 和 `material-override` 在未传入 `--strict` 时是警告，以及 `not-loaded`、`repeated-import`、`hand-made-material`、`unscoped-token`、`half-pair`、`unread-contrast`、`busy-undrawn` 和 `bare-icon` 始终是警告外，其余代码均为错误。对于普通名称，例如供项目之外的脚本查找的钩子，`undefined-class` 即使传入 `--strict` 也仍是警告。`not-loaded`、`stylesheet-import`、`mixed-imports` 和 `repeated-import` 检查的是项目[加载库样式表的方式](/guide/installation#one-route)。`material-override` 和 `hand-made-material` 检查的是项目自己的样式表及其模板中的 `<style>`。`first-use` 和 `unsampled` 只适用于有[自有材质](/guide/customization#material)的项目。
 
 | 代码 | 含义 | 修复方法 |
 | --- | --- | --- |
 | `unknown-class` | 类名以根类名加连字符开头，但未在任何契约中声明 | 使用消息列出的任一类名。对于项目自有的类，可将其添加到 `ui/` 中的契约，或改用不带该组件前缀的类名 |
+| `undefined-class` | 任何地方都没有定义该类名：契约、工具类和项目的样式表中都没有。它不会绘制任何样式，构建也不会提示。检查器在使用 Master CSS 的项目中检查这一项，并会编译项目的样式表 | 按消息给出的写法编写工具类，例如将 `flex:col` 改为 `flex-col`。对于项目自有的类，为它编写规则；如果用作钩子，请改用 data 属性 |
+| `never-hidden` | `flex` 或 `grid` 等工具类用在了某些时候处于隐藏状态的元素上：带 `hidden` 属性的元素、弹出层或对话框，或者被其样式表从页面上移除的部件，例如手机上的 `shell-sidebar`。工具类优先，因此该元素始终显示 | 将工具类放到其内部的元素上，或为工具类写明状态：弹出层使用 `grid:popover-open`，对话框使用 `grid:open`；针对 `hidden` 属性，则在 `flex` 旁添加 `hidden[hidden]` |
+| `undrawn-icon` | 某个 `svg` 像 `master-ui example` 的输出那样在 `data-icon` 中写了图标名称，却没有图形 | 从图标包导入图形，或粘贴消息指定的文件 |
+| `not-loaded` | 项目使用了本库的类名，但没有任何文件加载本库，因此不会绘制任何样式。仅在检查整个项目时报告，且只报告一次 | 在项目的样式表中导入本库，并从页面或其入口导入该样式表 |
 | `missing-base` | 元素使用了修饰类，却缺少该修饰类所修饰的类 | 在同一元素上添加基础类：`class="btn btn-primary"` |
 | `outside-root` | 部件没有带对应根类的祖先元素 | 将部件移入根元素，或给容器添加根类 |
-| `exclusive` | 同一元素使用了同组的两个修饰类，例如两个尺寸修饰类 | 只保留一个 |
+| `exclusive` | 同一元素使用了同组的两个类：两个尺寸类，或同时使用 `table` 和用来替换它的 `table-grid` | 只保留一个 |
 | `element` | 类用在了其契约不允许的元素上 | 使用提示指定的元素，例如将 `dialog` 用在 dialog 元素上 |
 | `attribute` | 元素缺少该类要求的属性，或该属性的值不符合要求 | 添加提示指定的属性，例如 `role="switch"` |
 | `label` | 控件没有无障碍名称 | 为控件提供自身文本、`aria-label`、`aria-labelledby`，或使用包裹该控件或指向该控件的 label 元素 |

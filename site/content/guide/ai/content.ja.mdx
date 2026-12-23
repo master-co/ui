@@ -4,7 +4,7 @@ description: "プロジェクトのバージョンに合ったコントラクト
 ---
 import GuideFigure from '../../../components/GuideFigure.astro'
 
-コーディングエージェントには、プロジェクトで使っているバージョンのコントラクトを渡し、変更したマークアップを検査させます。コントラクトには、クラス名、必須要素、状態を示す属性、公開カスタムプロパティが定義されています。チェッカーは、ページをレンダリングせずに、よくある構造上の誤りを検出します。
+コーディングエージェントには、プロジェクトで使っているバージョンのコントラクトを渡し、変更したマークアップを検査させます。コントラクトには、クラス名、必須要素、状態を示す属性、公開カスタムプロパティが定義されています。チェッカーは、ページをレンダリングせずに、構造上の誤りと、何も描画しないクラスを検出します。
 
 エージェントにライブラリーをインストールさせるには、[セットアップ用プロンプト](/guide/installation#set-up-with-an-ai-agent)を貼り付けます。スキルと後述のガイダンスも併せて導入されます。
 
@@ -26,10 +26,13 @@ npx skills add master-co/ui --skill master-ui
 
 | ファイル | 内容 |
 | --- | --- |
-| `SKILL.md` | ライブラリーがどのように導入されているかと、どのコンポーネントをプロジェクトで管理しているかの調べ方、コントラクトに沿ったマークアップの書き方、ライブラリーに必要な機能がない場合の対処、検証方法 |
+| `SKILL.md` | 情報を調べるためのコマンド、プロジェクトで何を管理しているかの調べ方、用意されたブロックとコントラクトから画面を組み立てる方法、マークアップの書き方の規則、ユーティリティの綴り方、ライブラリーに必要な機能がない場合の対処、検証方法 |
 | `references/choosing.md` | 複数の候補があるときのコンポーネントの選び方。ページに重ねる表示、メッセージ、選択肢、数値、ナビゲーション、レコードの一覧 |
+| `references/charts.md` | 用途に合うチャートの形式、系列からチャートを記述する方法、色の指定方法 |
 | `references/customizing.md` | [カスタマイズの段階](/guide/customization)と、コンポーネントをプロジェクトで管理する条件 |
 | `references/frameworks.md` | [React、Svelte、Vue](/guide/frameworks) でそのままマークアップとして書ける部分、コピーできるコンポーネントがあるパターン、そのようなコンポーネントの作り方 |
+| `references/loading.md` | [スタイルシートを読み込む経路](/guide/installation#one-route)と、プロジェクトでそのうち一つだけを使う理由 |
+| `references/material.md` | 独自の質感を持つプロジェクトで、各コンポーネントを最初に使うときにデザインする方法 |
 
 このスキルは、すでに Master UI を読み込んでいるプロジェクトで Master UI を使うようエージェントに指示します。別のライブラリーを使っているプロジェクトに Master UI を導入することはありません。
 
@@ -50,16 +53,31 @@ npx skills add master-co/ui --skill master-ui
 
 ## コントラクトを調べる \{#look-up-a-contract\}
 
-[パッケージをインストール](/guide/installation)してから、プロジェクトのルートで CLI を実行します。CLI はインストール済みのパッケージとプロジェクトからコントラクトを読み取ります。未インストールのコマンドを実行して、参照時に別のバージョンを取得させないでください。
+[パッケージをインストール](/guide/installation)してから、プロジェクトのルートで CLI を実行します。CLI はネットワークを使わず、インストール済みのパッケージとプロジェクトからコントラクトとマークアップを読み取ります。未インストールのコマンドを実行して、参照時に別のバージョンを取得させないでください。
 
 ```bash
-npx master-ui list             # every contract, one line each
-npx master-ui contract dialog  # one contract as JSON
+npx master-ui find invite a teammate   # what the library has for a job, the closest first
+npx master-ui read dialog              # one contract as text
+npx master-ui contract dialog          # the same contract as JSON
+npx master-ui list                     # every contract, one line each
 ```
 
-名前にはクラス名を指定できます。たとえば `npx master-ui contract btn-primary` はボタンのコントラクトを出力します。`npx master-ui list --json` は一覧をデータ形式で出力します。
+`find` は、他のライブラリーでのコンポーネントの呼び名も含めてコントラクトを検索し、このサイトのチャート、ブロック、ページも検索します。`read` は、`contract` が JSON で出力する内容をより少ない言葉で示すため、コンテキストが限られたエージェントに適しています。また、そのパターンのスクリプトが受け取るオプションも示します。React、Svelte、Vue を使うプロジェクトでは、オプションの代わりに、そのフレームワーク用コンポーネントの props を示します。コントラクトの名前にはクラス名も指定できます。`npx master-ui read table-stack` は、テーブルのコントラクトのうち、そのクラスが属する部分を出力します。指定したコントラクトの合計が、エージェントに表示されるコマンド出力の長さを超える場合は、各説明が最初の一文に短縮され、それでも収まらないコントラクトは末尾に名前が示されます。`--full` を指定すると、すべての内容が出力されます。`find` と `list` は、`--json` を指定するとデータ形式で出力します。
 
-どちらのコマンドも、`master-ui.json` で設定したディレクトリー（既定は `ui/`）と、同ファイルで指定した追加のコントラクトパスからも読み取ります。プロジェクトで[管理するコンポーネント](/guide/customization#own-a-component)にはローカルコピーのコントラクトが使われ、[プロジェクト独自のコンポーネント](/guide/contracts#your-own)はライブラリーのコンポーネントと同じ一覧に表示されます。
+これらのコマンドは、`master-ui.json` で設定したディレクトリー（既定は `ui/`）と、同ファイルで指定した追加のコントラクトパスからも読み取ります。プロジェクトで[管理するコンポーネント](/guide/customization#own-a-component)にはローカルコピーのコントラクトが使われ、[プロジェクト独自のコンポーネント](/guide/contracts#your-own)はライブラリーのコンポーネントと同じ一覧に表示されます。
+
+## 用意されたマークアップから始める \{#start-from-markup\}
+
+パッケージには、インストールされているバージョンに対応する、このサイトのすべてのプレビューのマークアップが含まれています。[ブロック](/blocks)と[ページ](/pages)の全体、各[チャート](/charts)に加え、コンポーネントについても、コントラクトにある一つの例とは別の使用例が含まれます。
+
+```bash
+npx master-ui example members         # a block, whole
+npx master-ui example page/dashboard  # a page, whole
+npx master-ui example table           # a table, and the names of its other examples
+npx master-ui example table stack     # one of them; the class table-stack finds it too
+```
+
+ブロックから始めるエージェントは、ブロックですでに解決されている事柄をそのまま引き継げます。スマートフォンでのパーツの並び方、データがない場合やエラーがある場合の表示、各コントロールの名前などです。React、Svelte、Vue を使うプロジェクトの場合や、図案を含めるとマークアップが長くなりすぎる場合は、アイコンは図案の代わりに、`data-icon="16/plus"` のような Master Icons の名前として出力されます。`--icons=drawn` と `--icons=names` でどちらにするかを選べます。動作する例では、マークアップの後にスクリプトが出力されます。スクリプトが長い場合は、そのファイル名だけが出力されます。`--files` を指定すると、スクリプトだけを出力します。`/demo` と `/photos` にある画像はこのサイトのものです。プロジェクト独自の画像に置き換えてください。
 
 ## マークアップを検査する \{#check-the-markup\}
 
@@ -94,7 +112,9 @@ page.html:6:1 error element "dialog" goes on <dialog>, not <div>.
 - **検査対象のパス。** 引数を省略すると、作業ディレクトリー以下の `.html`、`.htm`、`.astro`、`.svelte`、`.vue`、`.jsx`、`.tsx`、`.mdx`、`.erb`、`.php`、`.njk`、`.liquid`、`.hbs` の各ファイルを検査します。`node_modules` とビルド出力は対象外です。同じ範囲のスタイルシートと JavaScript・TypeScript のモジュールも読み取り、[ライブラリーのインポート方法](/guide/installation#one-route)を検査します。ファイル、ディレクトリー、または glob パターンを渡して対象を絞り込めます。
 - **検査できる範囲。** ブラウザーを起動せず、タグ、クラス、属性を読み取ります。式から求めるクラスや、ルート要素が別のファイルにあるパーツなど、静的に判定できないものは報告しません。
 - **`--json`** は検査結果をデータ形式で出力します。ファイル数に加え、指摘のあったファイルごとに診断情報を出力します。各診断には `code`、`severity`、`className`、`contract`、`message`、`line`、`column` が含まれます。
-- **`--strict`** は `unknown-class` をエラーとして報告します。コンポーネントのルートクラス名にハイフンを続けた文字列で始まり、どのコントラクトにも含まれないクラスは、ユーティリティの可能性があるため、既定では警告になります。プロジェクトに Master CSS がインストールされていれば、チェッカーはプリセットのユーティリティを認識します。プロジェクト独自のクラスに対する診断も確認してください。指摘がなくても、すべてのカスタムユーティリティや動的に決まるクラスの妥当性が保証されるわけではありません。
+- **何も描画しないクラス。** `flex:col` や `w(full)` のような綴りを誤ったユーティリティは、型チェックもビルドも通過し、CSS を何も生成しません。Master CSS を使うプロジェクトでは、チェッカーがプロジェクト独自のトークンとユーティリティを使ってスタイルシートをコンパイルし、どのコントラクト、ユーティリティ、スタイルシートにも定義されていないクラスを、正しい書き方（`flex-col`、`w-full`）とともに `undefined-class` として報告します。
+- **非表示の状態を打ち消すユーティリティ。** ユーティリティはライブラリーとブラウザーより優先されるため、`flex` を指定すると、`hidden` 属性を持つ要素や閉じているポップオーバーが表示されます。チェッカーはこれを `never-hidden` として報告します。プロジェクトのスタイルシートをコンパイルできない場合、チェッカーはこのルールと `undefined-class` の検査を省き、その理由を表示します。`--json` では、理由が `skipped` に入ります。
+- **`--strict`** は 3 つの警告をエラーにします。ライブラリーのクラスに似ているだけのクラス（`unknown-class`）、存在しないユーティリティ（`undefined-class`）、コンポーネントを描き直すルール（`material-override`）です。どこにも定義されていない単純な名前は、プロジェクト外のスクリプトやツールが参照している可能性があるため、警告のままです。指摘がなくても、フレームワークが計算して決めるクラスの妥当性が保証されるわけではありません。
 
 エラーを検出したとき、または渡したパスや glob パターンのいずれかに該当するファイルが 1 つもないときは、終了コード 1 を返します。そのため、そのまま CI ステップに組み込めば、エラー時にステップが失敗し、パスが移動したステップが何も検査せずに成功することもありません。パスは 1 つずつ別の引数として渡します。
 
@@ -106,7 +126,7 @@ page.html:6:1 error element "dialog" goes on <dialog>, not <div>.
 }
 ```
 
-プログラムから検査するには `@master/ui/check` を使います。チェッカーが読み取るデータについては[コントラクト](/guide/contracts)を参照してください。エージェントの完了条件にはブラウザーでの確認も含め、変更の影響を受けるキーボード操作、状態、狭い画面でのレイアウト、各カラースキームでの表示を検証します。必要なビヘイビアが要素に適用されていることも確認します。
+プログラムから検査するには、ソース 1 件の場合は `@master/ui/check`、プロジェクトのファイルの場合は `@master/ui/check/project` を使います。チェッカーが読み取るデータについては[コントラクト](/guide/contracts)を参照してください。エージェントの完了条件にはブラウザーでの確認も含め、変更の影響を受けるキーボード操作、状態、狭い画面でのレイアウト、各カラースキームでの表示を検証します。必要なビヘイビアが要素に適用されていることも確認します。
 
 ## エージェントへの指示 \{#agents-md\}
 
@@ -117,20 +137,21 @@ page.html:6:1 error element "dialog" goes on <dialog>, not <div>.
 
 This project builds its interface with Master UI: classes on native elements, each described by a contract.
 
-- Read the contract before writing a component's markup: `npx master-ui contract <name>`, and `npx master-ui list` to find one. Do not write markup from memory.
-- Before building a screen, list its parts and give each one a contract. Do not rebuild a pattern the library has, even when this project already has a hand-made version of it.
+- Look before writing: `npx master-ui find <the job>` finds a component, a block or a page, `npx master-ui example <name>` prints ready markup, and `npx master-ui read <name>` prints a contract. Do not write markup from memory.
+- Before building a screen, start from the block or page that does its job when there is one, then list the parts and give each one a contract. Do not rebuild a pattern the library has, even when this project already has a hand-made version of it.
 - If `master-ui.json` names a `material`, design each component for it the first time it is used: give it the project's face with tokens and public properties, show it in the samples, then add it to `material.adopted`.
 - Never invent a Master UI component class. Use the installed or locally owned contract, and keep project-defined classes outside the library's class families.
 - Mark a state with the attribute the contract lists (`disabled`, `aria-pressed="true"`, `open`). Never add a class for a state.
 - A component is a class on a native element in any framework. Do not wrap one in a component to rename it. The patterns that hold state have a component to copy: `npx master-ui add` lists them, and `ui/` may already hold one.
 - To change how something looks, take the lowest step that works: a utility on the element, a theme token, a public custom property, a theme file, and only then `npx master-ui own <name>`. A project rule may select a library class to set its documented custom properties and where it stands; change what it draws through owned source.
 - Icons are Master Icons unless this project names another set. Look a name up before importing it (`node node_modules/@master/icons/skills/master-icons/scripts/search.mjs "<words>"`), pick the 16, 20 or 24 drawing by the size the component gives the icon, put `icon` on it and never set `stroke-width` in CSS.
-- Run `npx master-ui check` after changing markup. Fix every error and read each warning. Check the affected interactions in a browser, including the keyboard, a narrow viewport and both color schemes.
+- A utility is spelled one way (`flex-col`, `gap-md`, `w(320)`, `(flex:1)`), and a misspelled one draws nothing and fails no build.
+- Run `npx master-ui check --strict` after changing markup. Fix every error and read each warning. Check the affected interactions in a browser, including the keyboard, a narrow viewport and both color schemes.
 ```
 
 ## MCP \{#mcp\}
 
-Master UI パッケージには、前述の CLI とコントラクトファイルが含まれています。エージェントを Master CSS MCP サーバーにも接続している場合は、コンポーネントのコントラクトを検索する前に、その接続で使えるツールを確認します。利用できるツールは接続先のサーバーによって異なります。プロジェクトで実際に適用されるコントラクトは、インストール済みの CLI から直接参照できます。
+Master UI パッケージには、前述の CLI とコントラクトファイルが含まれています。[Master CSS MCP サーバー](https://css.master.co/guide/ai-coding)に接続したエージェントは、`mastercss_contract_list`、`mastercss_contract_get`、`mastercss_contract_check` の各ツールでも、コントラクトの一覧表示、読み取り、検査ができます。これらのツールは、インストール済みパッケージが指定するコントラクトを読み取り、そのパッケージのチェッカーを実行します。利用できるツールは、接続先のサーバーとそのバージョンによって異なります。インストール済みの CLI は、プロジェクトで実際に適用されるコントラクトを直接読み取る手段であり、用意されたマークアップを出力するのもこの CLI です。
 
 ## チャットのサンドボックスやアーティファクトで使う \{#without-a-build\}
 

@@ -10,6 +10,7 @@ The schema is `packages/ui/contract.schema.json`. `packages/ui/tests/contracts.t
 | --- | --- |
 | `name`, `title`, `tier`, `category`, `description` | The slug (the file name), what a reader calls it, `component` or `layout`, its group and one sentence on what it is |
 | `use` | When to reach for it, in one or two sentences |
+| `keywords` | Other names for the job, in lower case: what other libraries and readers call it (`snackbar`, `date picker`). `master-ui find` and the MCP search them and no page shows them. Leave out the title and the slug, which are searched already |
 | `instead` | Neighbors that are the right choice in another situation: `{ "when": …, "use": "<contract name>" }` |
 | `composes` | Other contracts whose classes its markup uses, such as `input` and `listbox` for a combobox |
 | `script` | `none`, `optional` or `required`; see below |
@@ -36,12 +37,12 @@ Four optional keys turn a rule of the page into something the checker enforces. 
 | `elements` | The class only works on these elements | `dialog` on `["dialog"]`, `switch` on `["input"]` |
 | `attributes` | Attributes the element must carry: `true` for any value, a string for one value, an array for one of several | `switch`: `{ "type": "checkbox", "role": "switch" }` |
 | `label` | The element needs an accessible name | `btn-square`, `combobox-toggle` |
-| `exclusive` | A group key; two modifiers with the same key do not share an element | `btn-sm` and `btn-lg` are both `"size"` |
+| `exclusive` | A group key; two classes with the same key do not share an element: modifiers of one group, or roots that replace one another | `btn-sm` and `btn-lg` are both `"size"`; `table` and `table-grid` are both `"kind"` |
 
 ## Script
 
 - `none`: every state works without script.
-- `optional`: a script adds a convenience (arrow keys in a menu, an indeterminate checkbox) and the page works without it.
+- `optional`: a script adds a convenience (arrow keys in a menu, an indeterminate checkbox) and the page works without it. Name the reference script in `behavior` when there is one.
 - `required`: the pattern has no native element, so a script moves its attributes. Name the reference script in `behavior`; the file must exist.
 
 ## States and properties

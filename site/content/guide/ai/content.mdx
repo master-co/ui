@@ -1,6 +1,6 @@
 import GuideFigure from '../../../components/GuideFigure.astro'
 
-Give a coding agent the contracts from the version your project uses, then have it check the markup it changes. The contract supplies class names, required elements, state attributes and public custom properties; the checker catches common structural mistakes without rendering the page.
+Give a coding agent the contracts from the version your project uses, then have it check the markup it changes. The contract supplies class names, required elements, state attributes and public custom properties; the checker catches structural mistakes, and classes that draw nothing, without rendering the page.
 
 To have an agent install the library, paste the [setup prompt](/guide/installation#set-up-with-an-ai-agent) into it; it also installs the skill and the guidance below.
 
@@ -22,10 +22,13 @@ npx skills add master-co/ui --skill master-ui
 
 | File | Holds |
 | --- | --- |
-| `SKILL.md` | How to find out how the project gets the library and what it owns, the rules for writing markup from a contract, what to do when the library lacks something, and how to verify |
+| `SKILL.md` | The commands that look things up, how to find out what the project owns, how to build a screen from ready blocks and contracts, the rules for writing markup, how a utility is spelled, what to do when the library lacks something, and how to verify |
 | `references/choosing.md` | Which component fits a job when several could: something over the page, a message, a choice among options, a number, navigation, a set of records |
+| `references/charts.md` | Which form of chart does a job, how one is written from its series, and how its colors are given |
 | `references/customizing.md` | The [customization ladder](/guide/customization) and the conditions for owning a component |
 | `references/frameworks.md` | What stays markup in [React, Svelte and Vue](/guide/frameworks), which patterns have a component to copy, and how one is built |
+| `references/loading.md` | The [routes the stylesheets arrive by](/guide/installation#one-route), and why a project takes one |
+| `references/material.md` | How a project with a material of its own designs each component the first time it uses it |
 
 The skill tells the agent to use Master UI where a project already imports it. It does not introduce the library into a project that uses another one.
 
@@ -46,16 +49,31 @@ An agent without a shell starts at `llms.txt` and reads the relevant component p
 
 ## Look up a contract \{#look-up-a-contract\}
 
-Run the CLI from the project root after [installing the package](/guide/installation). It reads contracts from that installed package and the project; do not let an uninstalled command fetch an unrelated version as part of a lookup.
+Run the CLI from the project root after [installing the package](/guide/installation). It reads contracts and markup from that installed package and the project, without the network; do not let an uninstalled command fetch an unrelated version as part of a lookup.
 
 ```bash
-npx master-ui list             # every contract, one line each
-npx master-ui contract dialog  # one contract as JSON
+npx master-ui find invite a teammate   # what the library has for a job, the closest first
+npx master-ui read dialog              # one contract as text
+npx master-ui contract dialog          # the same contract as JSON
+npx master-ui list                     # every contract, one line each
 ```
 
-A class name works as the name, so `npx master-ui contract btn-primary` prints the button's contract. `npx master-ui list --json` prints the list as data.
+`find` searches the contracts, with the names other libraries give a component, and the charts, blocks and pages of this site. `read` says in fewer words what `contract` prints as JSON, which suits an agent with a limited context, and adds the options the pattern's script takes or, in a project that uses React, Svelte or Vue, the props of that framework's component. A class name works as the name of a contract: `npx master-ui read table-stack` prints the part of the table's contract that class belongs to. Contracts that together are longer than an agent is shown of a command's output are shortened to the first sentence of each description, and those that still do not fit are named at the end; `--full` prints everything. `find` and `list` print data with `--json`.
 
-Both commands also read the directory and additional contract paths configured in `master-ui.json` (`ui/` by default). A component the project [owns](/guide/customization#own-a-component) is described by its copy, and a [component the project wrote](/guide/contracts#your-own) is listed beside the library's.
+These commands also read the directory and additional contract paths configured in `master-ui.json` (`ui/` by default). A component the project [owns](/guide/customization#own-a-component) is described by its copy, and a [component the project wrote](/guide/contracts#your-own) is listed beside the library's.
+
+## Start from ready markup \{#start-from-markup\}
+
+The package holds the markup of every preview on this site, for the version that is installed: whole [blocks](/blocks) and [pages](/pages), each [chart](/charts), and what else a component is used for besides the one example in its contract.
+
+```bash
+npx master-ui example members         # a block, whole
+npx master-ui example page/dashboard  # a page, whole
+npx master-ui example table           # a table, and the names of its other examples
+npx master-ui example table stack     # one of them; the class table-stack finds it too
+```
+
+An agent that starts from a block keeps what the block has already answered: how its parts stand together on a phone, what is empty or wrong, what each control is called. In a project that uses React, Svelte or Vue, or when its drawings would make the markup too long, an icon is printed as its name in Master Icons, `data-icon="16/plus"`, instead of its drawing; `--icons=drawn` and `--icons=names` choose. A working example prints its scripts after its markup, or, when they are long, only the names of their files; `--files` prints the scripts alone. Pictures under `/demo` and `/photos` belong to this site: put the project's own in their place.
 
 ## Check the markup \{#check-the-markup\}
 
@@ -90,7 +108,9 @@ Each line gives the place, the severity, a code and what to write instead, so an
 - **Paths.** Without arguments it checks every `.html`, `.htm`, `.astro`, `.svelte`, `.vue`, `.jsx`, `.tsx`, `.mdx`, `.erb`, `.php`, `.njk`, `.liquid` and `.hbs` file under the working directory, outside `node_modules` and build output. It also reads the stylesheets and the JavaScript and TypeScript modules there for [how they import the library](/guide/installation#one-route). Pass files, directories or globs to narrow it.
 - **What it leaves alone.** It reads tags, classes and attributes without running a browser. What it cannot know, such as a class that comes from an expression or a part whose root is in another file, it does not report.
 - **`--json`** prints the result as data: the number of files, and for each file with a finding its diagnostics, each with `code`, `severity`, `className`, `contract`, `message`, `line` and `column`.
-- **`--strict`** reports `unknown-class` as an error. A class that starts with a component's root class and a dash, and is in no contract, is a warning by default, because it may be a utility. When the project has Master CSS installed, the checker recognizes preset utilities. Review diagnostics for project-defined classes too; a clean result does not validate every custom utility or dynamically computed class.
+- **Classes that draw nothing.** A misspelled utility such as `flex:col` or `w(full)` passes the type check and the build and leaves no CSS behind. In a project with Master CSS the checker compiles the project's stylesheets, with its own tokens and utilities, and reports a class that no contract, utility or stylesheet defines as `undefined-class`, with the way to write it: `flex-col`, `w-full`.
+- **Utilities that undo a hidden state.** A utility wins over the library and over the browser, so `flex` shows an element with the `hidden` attribute, or a popover that is closed. The checker reports it as `never-hidden`. If the project's stylesheets do not compile, the checker leaves out this rule and `undefined-class` and prints why; `--json` gives the reason as `skipped`.
+- **`--strict`** makes three warnings errors: a class that only looks like one of the library's (`unknown-class`), a utility that does not exist (`undefined-class`) and a rule that redraws a component (`material-override`). A plain name that nothing defines stays a warning, because a script or a tool outside the project may look for it. A clean result does not validate a class the framework computes.
 
 The command exits with code 1 when it finds an error, or when a path or a glob it is given names no file, so it fails a CI step as it stands, and a step whose path has moved does not pass by checking nothing. Give each path as its own argument:
 
@@ -102,7 +122,7 @@ The command exits with code 1 when it finds an error, or when a path or a glob i
 }
 ```
 
-For programmatic checking, use `@master/ui/check`; [Contracts](/guide/contracts) documents the data the checker reads. Keep browser checks in the agent's completion criteria: test the affected keyboard actions, states, narrow layout and color schemes, including any required behavior attachment.
+For programmatic checking, use `@master/ui/check` for one source and `@master/ui/check/project` for a project's files; [Contracts](/guide/contracts) documents the data the checker reads. Keep browser checks in the agent's completion criteria: test the affected keyboard actions, states, narrow layout and color schemes, including any required behavior attachment.
 
 ## Tell your agent \{#agents-md\}
 
@@ -113,20 +133,21 @@ An agent follows the project's own instructions first. Paste this into `AGENTS.m
 
 This project builds its interface with Master UI: classes on native elements, each described by a contract.
 
-- Read the contract before writing a component's markup: `npx master-ui contract <name>`, and `npx master-ui list` to find one. Do not write markup from memory.
-- Before building a screen, list its parts and give each one a contract. Do not rebuild a pattern the library has, even when this project already has a hand-made version of it.
+- Look before writing: `npx master-ui find <the job>` finds a component, a block or a page, `npx master-ui example <name>` prints ready markup, and `npx master-ui read <name>` prints a contract. Do not write markup from memory.
+- Before building a screen, start from the block or page that does its job when there is one, then list the parts and give each one a contract. Do not rebuild a pattern the library has, even when this project already has a hand-made version of it.
 - If `master-ui.json` names a `material`, design each component for it the first time it is used: give it the project's face with tokens and public properties, show it in the samples, then add it to `material.adopted`.
 - Never invent a Master UI component class. Use the installed or locally owned contract, and keep project-defined classes outside the library's class families.
 - Mark a state with the attribute the contract lists (`disabled`, `aria-pressed="true"`, `open`). Never add a class for a state.
 - A component is a class on a native element in any framework. Do not wrap one in a component to rename it. The patterns that hold state have a component to copy: `npx master-ui add` lists them, and `ui/` may already hold one.
 - To change how something looks, take the lowest step that works: a utility on the element, a theme token, a public custom property, a theme file, and only then `npx master-ui own <name>`. A project rule may select a library class to set its documented custom properties and where it stands; change what it draws through owned source.
 - Icons are Master Icons unless this project names another set. Look a name up before importing it (`node node_modules/@master/icons/skills/master-icons/scripts/search.mjs "<words>"`), pick the 16, 20 or 24 drawing by the size the component gives the icon, put `icon` on it and never set `stroke-width` in CSS.
-- Run `npx master-ui check` after changing markup. Fix every error and read each warning. Check the affected interactions in a browser, including the keyboard, a narrow viewport and both color schemes.
+- A utility is spelled one way (`flex-col`, `gap-md`, `w(320)`, `(flex:1)`), and a misspelled one draws nothing and fails no build.
+- Run `npx master-ui check --strict` after changing markup. Fix every error and read each warning. Check the affected interactions in a browser, including the keyboard, a narrow viewport and both color schemes.
 ```
 
 ## MCP \{#mcp\}
 
-The Master UI package provides the CLI and contract files described above. If your agent also connects to a Master CSS MCP server, inspect that connection's available tools before relying on component-contract lookup. Tool availability depends on the connected server; the installed CLI remains a direct way to read the project's effective contracts.
+The Master UI package provides the CLI and contract files described above. An agent connected to the [Master CSS MCP server](https://css.master.co/guide/ai-coding) can also list, read and check contracts through its `mastercss_contract_list`, `mastercss_contract_get` and `mastercss_contract_check` tools: they read the contracts the installed package names and run its checker. Tool availability depends on the connected server and its version; the installed CLI remains a direct way to read the project's effective contracts, and the one that prints ready markup.
 
 ## In a chat sandbox or an artifact \{#without-a-build\}
 

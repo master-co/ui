@@ -5,24 +5,38 @@
  *   dist/themes/<name>.css       the same with another theme applied
  *   dist/base.css                the small reset the components assume (box-sizing, form control fonts)
  *   dist/contracts.json          every contract, with what was read from its stylesheet
+ *   dist/examples.json           the markup the documentation shows for each component, chart, block and page
  *   dist/theme.json              every token of the theme, with its value
  *   dist/behaviors/<name>.d.ts   the types of the behaviors, read from their JSDoc
  *
  * The source stays the CSS in this package; nothing here is written by hand twice.
  */
-import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, existsSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { basename, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { compileManifestSync } from '@master/css-compiler/node'
 import { createRenderSessionSync } from '@master/css/node'
 import preset from '@master/css-preset/default-manifest.json' with { type: 'json' }
+import { collectExamples } from './examples.ts'
 
 const root = new URL('../', import.meta.url)
 const read = (file: string) => readFileSync(new URL(file, root), 'utf8')
+/**
+ * Every file is there, whole, all through a build, since a test, a type check or a dev server may be reading `dist`:
+ * one that says the same is left alone, another takes its place in one step, and what is no longer built goes last.
+ */
+const built = new Set<string>()
 const write = (file: string, content: string) => {
   const url = new URL(`dist/${file}`, root)
-  mkdirSync(new URL('./', url), { recursive: true })
-  writeFileSync(url, content)
+  built.add(file)
+  if (!existsSync(url) || readFileSync(url, 'utf8') !== content) {
+    mkdirSync(new URL('./', url), { recursive: true })
+    const beside = new URL(`${url.href}.${process.pid}.tmp`)
+    writeFileSync(beside, content)
+    renameSync(beside, url)
+  }
   return `dist/${file} ${(content.length / 1024).toFixed(1)} kB`
 }
 const list = (directory: string, extension: string) => existsSync(new URL(`${directory}/`, root)) ? readdirSync(new URL(`${directory}/`, root)).filter(file => file.endsWith(extension)).sort() : []
@@ -68,7 +82,6 @@ function standalone(themes: string[] = []) {
 
 const banner = (what: string) => `/*! @master/ui${pkg.version ? ` ${pkg.version}` : ''} | ${what} | MIT License | https://ui.master.co */\n`
 const report: string[] = []
-rmSync(new URL('dist/', root), { recursive: true, force: true })
 
 const base = standalone()
 report.push(write('standalone.css', banner('Moonstone / Obsidian, every component, plain CSS') + base.css))
@@ -117,8 +130,7 @@ const program = ts.createProgram(behaviors, {
 })
 const declared: string[] = []
 const emitted = program.emit(undefined, (file, text) => {
-  mkdirSync(new URL('dist/behaviors/', root), { recursive: true })
-  writeFileSync(file, text)
+  write(`behaviors/${basename(file)}`, text)
   declared.push(file)
 })
 const typeErrors = [...ts.getPreEmitDiagnostics(program), ...emitted.diagnostics].filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error)
@@ -138,6 +150,14 @@ const marked = readme.replace(/<!-- contracts:start -->[\s\S]*<!-- contracts:end
 if (marked !== readme) {
   writeFileSync(new URL('README.md', root), marked)
   report.push('README.md: the table of classes was rewritten from the contracts')
+}
+
+report.push(write('examples.json', `${JSON.stringify({ name: pkg.name, version: pkg.version ?? null, ...collectExamples() })}\n`))
+
+for (const entry of readdirSync(new URL('dist/', root), { recursive: true, withFileTypes: true })) {
+  const file = relative(fileURLToPath(new URL('dist/', root)), join(entry.parentPath, entry.name)).replaceAll('\\', '/')
+  // What another build is about to put in place is its own.
+  if (entry.isFile() && !built.has(file) && !file.endsWith('.tmp')) rmSync(new URL(`dist/${file}`, root), { force: true })
 }
 
 console.log(report.join('\n'))

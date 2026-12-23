@@ -59,6 +59,16 @@ assert.equal(typeof check.check, 'function', '@master/ui/check exports no check(
 const contracts = JSON.parse(readFileSync(require.resolve('@master/ui/contracts.json'), 'utf8'))
 assert.ok(Object.keys(contracts.contracts ?? {}).length > 0, 'contracts.json lists no contracts')
 assert.match(run('npx', ['--no-install', 'master-ui', 'list'], project), /^button\s/m, 'master-ui list printed no button')
+// The commands an agent looks things up with read the examples and the source the archive carries, not the repository.
+const ask = (...args) => run('npx', ['--no-install', 'master-ui', ...args], project)
+assert.match(ask('find', 'snackbar'), /^toast\s/, 'master-ui find snackbar does not lead to toast')
+assert.match(ask('read', 'chart'), /^Its options, in chart\(element, options\):$/m, 'master-ui read chart prints no options')
+assert.match(ask('example', 'members'), /<svg class="[^"]*\bicon\b[^"]*" viewBox=/, 'master-ui example members prints no drawn icon')
+// What a tool that knows only the package's manifest reads, such as the Master CSS MCP server: the contracts and the checker of a project.
+for (const file of [manifest.masterCSS.contracts, manifest.masterCSS.check]) assert.ok(existsSync(join(root, file)), `masterCSS names ${file}, which the archive does not have`)
+const { checkProject, readContracts } = await import(require.resolve('@master/ui/check/project'))
+const [found] = checkProject([{ path: 'page.html', content: '<button type="button" class="btn-primary">Save</button>' }], readContracts(project), { root: project })
+assert.equal(found?.diagnostics[0]?.code, 'missing-base', '@master/ui/check/project does not check a project')
 
 if (spec) {
   const files = verifyPublishedSource(root, resolve('packages/ui'))

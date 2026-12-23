@@ -41,6 +41,110 @@ test('check reports what breaks a contract and fails the command', () => {
   } finally { remove() }
 })
 
+test('find answers a job with components and with the blocks and pages that have it ready', () => {
+  const { run, remove } = project()
+  try {
+    const first = (...words: string[]) => run('find', ...words, '--limit=4').out.split('\n').map(line => line.split(' ')[0])
+    assert.equal(first('snackbar')[0], 'toast', 'a name another library gives it')
+    assert.equal(first('date', 'picker')[0], 'calendar')
+    assert.equal(first('dropdown')[0], 'select')
+    assert.ok(first('invite', 'a', 'teammate').includes('block/members'), 'a job that is a block')
+    assert.ok(first('app', 'with', 'sidebar').includes('shell'))
+    assert.equal(run('find', 'xylophone').status, 1)
+    assert.match(run('find', 'phone', 'number', 'input').out, /^input .*Markup: example input phone\.$/m, 'an example that does the job is named')
+    assert.equal(JSON.parse(run('find', 'snackbar', '--json').out)[0].name, 'toast')
+  } finally { remove() }
+})
+
+test('read prints a contract as text, once for its name and a class of it, and names what else it is used for', () => {
+  const { run, write, remove } = project()
+  try {
+    const table = run('read', 'table', 'table-grid-row').out
+    assert.equal(table.match(/^# table: /gm)?.length, 1)
+    assert.match(table, /^- table-stack \(with table-grid; one stack at a time\): /m)
+    assert.match(table, /^Script: optional, @master\/ui\/behaviors\/table\.js$/m)
+    assert.match(table, /master-ui example table <name>.*grid \(Table grid\)/)
+    assert.match(run('read', 'alert').out, /<svg class="icon alert-icon" viewBox="0 0 16 16"/, 'markup to paste has its drawings')
+    write('package.json', '{ "dependencies": { "react": "19" } }')
+    const react = run('read', 'alert').out
+    assert.match(react, /<svg class="icon alert-icon" data-icon="16\/alert-triangle" aria-hidden="true"><\/svg>/, 'a project that imports icons reads their names')
+    assert.match(react, /@master\/icons-react\/native\/16\/soft\/plus/)
+    assert.match(run('read', 'members').err, /master-ui example members/)
+    const some = run('read', 'textarea', 'nothing-like-this', 'badge')
+    assert.equal(some.status, 1)
+    assert.match(some.out, /^# input: [\s\S]*^# badge: /m, 'one name that is not there does not keep the others from being read')
+    assert.match(some.err, /"textarea" is in input[\s\S]*No contract is named "nothing-like-this"/)
+  } finally { remove() }
+})
+
+test('read says what a script takes, and in a project with a framework what its component takes', () => {
+  const { run, write, remove } = project()
+  try {
+    const chart = run('read', 'chart').out
+    assert.match(chart, /^Its options, in chart\(element, options\):\n- type\?: ChartType/m)
+    assert.match(chart, /^ChartSeries:\n- name: string/m)
+    assert.match(chart, /written by the script or the component from its options.*chart-plot/)
+    assert.ok(chart.length < 24_000, 'an agent is shown it whole')
+    for (const [framework, version, said] of [['react', '19', /interface MenuProps[\s\S]*items: MenuItem\[\]/], ['svelte', '5', /type MenuItem =[\s\S]*context\?: HTMLElement \| null/], ['vue', '3', /defineProps<\{[\s\S]*items: MenuItem\[\][\s\S]*defineSlots/]] as const) {
+      write('package.json', JSON.stringify({ dependencies: { [framework]: version } }))
+      const menu = run('read', 'menu').out
+      assert.match(menu, /"npx master-ui add menu" copies/)
+      assert.match(menu, said, framework)
+      assert.doesNotMatch(menu, /useEffect|\$props\(\)|watchEffect/, `${framework}: the source is not printed`)
+    }
+    const password = run('read', 'password').out
+    assert.match(password, /^# input: /m, 'a component answers by its own name')
+    assert.match(password, /"npx master-ui add password"/)
+    assert.doesNotMatch(password, /"npx master-ui add field"/)
+  } finally { remove() }
+})
+
+test('read prints the part of a contract a class belongs to, and shortens a long one until it is asked for whole', () => {
+  const { run, remove } = project()
+  try {
+    const group = run('read', 'btn-group').out
+    assert.match(group, /This is the part you named\. The contract also has .*btn/)
+    assert.doesNotMatch(group, /^- btn-primary /m)
+    assert.match(run('read', 'btn-group', 'button').out, /^- btn-primary /m)
+    const whole = 'The nodes stay where they are in the document'
+    assert.ok(run('read', 'table').out.includes(whole), 'read by itself, a contract is whole')
+    const several = run('read', 'table', 'segmented', 'empty', 'skeleton').out
+    assert.ok(!several.includes(whole))
+    assert.match(several, /"master-ui read table --full" prints them whole/)
+    assert.ok(run('read', 'table', 'segmented', 'empty', 'skeleton', '--full').out.includes(whole))
+    const many = run('read', 'dialog', 'table', 'input', 'schedule', 'badge').out
+    assert.ok(many.length < 30_000, 'an agent is shown all of it')
+    assert.match(many, /Not printed, since the ones above are as much as is read at once: "master-ui read [a-z ]*badge"/)
+  } finally { remove() }
+})
+
+test('example prints a block whole, lists the examples of a component and prints the one that is named', () => {
+  const { run, remove } = project()
+  try {
+    const members = run('example', 'members')
+    assert.equal(members.status, 0, members.err)
+    assert.match(members.out, /<section class="container-inline/)
+    assert.doesNotMatch(members.out, /data-icon=/, 'the drawings are back')
+    assert.match(run('example', 'members', '--icons=names').out, /data-icon="16\/plus"/)
+    const list = run('example', 'table')
+    assert.equal(list.status, 0)
+    assert.match(list.out, /^  grid  Table grid$/m)
+    assert.match(list.out, /<table class="table"/, 'the first of them is there to copy')
+    for (const named of [['table', 'stack-sm'], ['table-stack-sm']]) assert.match(run('example', ...named).out, /^<!-- table [\w-]+: .+ -->[\s\S]*table-stack-sm/m, 'a class it shows names an example')
+    assert.match(run('example', 'table', 'grid').out, /class="table-grid/)
+    assert.match(run('example', 'page/calendar').out, /^# Calendar/m)
+    assert.match(run('example', 'table', 'nothing').err, /It has:/)
+    assert.equal(run('example', 'nothing-like-this').status, 1)
+    const chat = run('example', 'ai-chat', '--icons=names').out
+    assert.ok(chat.length < 24_000)
+    assert.match(chat, /Its scripts are left out for their length: ai-chat\/main\.js/)
+    const scripts = run('example', 'ai-chat', '--files').out
+    assert.match(scripts, /^\/\/ ai-chat\/main\.js$/m)
+    assert.doesNotMatch(scripts, /<section/)
+    assert.equal(run('example', 'members', '--files').status, 1)
+  } finally { remove() }
+})
+
 test('a command answers --help with its own lines and does nothing else', () => {
   const { run, remove } = project()
   try {
@@ -178,6 +282,32 @@ test('check says the same of a file by itself as of the whole project', () => {
       const { status, out, err } = run('check', ...paths)
       assert.equal(status, 0, `${paths}: ${out}${err}`)
       assert.match(out, /0 errors, 0 warnings/)
+    }
+  } finally { remove() }
+})
+
+test('a contract of the project\'s that leaves fields out is found and read', () => {
+  const { cwd, run, write, remove } = project()
+  try {
+    mkdirSync(join(cwd, 'ui'))
+    write('package.json', JSON.stringify({ dependencies: { react: '^19' } }))
+    write('ui/price-tag.json', JSON.stringify({ name: 'price-tag', title: 'Price tag', tier: 'component', keywords: 'cost', classes: [{ name: 'price-tag', kind: 'root' }] }))
+    assert.match(run('find', 'price', 'tag').out, /price-tag/)
+    assert.equal(run('find', 'dialog').status, 0)
+    const { out, status } = run('read', 'price-tag')
+    assert.equal(status, 0)
+    assert.ok(!out.includes('undefined'), out)
+    write('master-ui.json', JSON.stringify({ contracts: [null, 'ui'], material: { stylesheets: [], samples: ['ui'] } }))
+    assert.equal(run('check').status, 0)
+  } finally { remove() }
+})
+
+test('read prints each part of one contract that is named', () => {
+  const { run, remove } = project()
+  try {
+    for (const [a, b] of [['well', 'tray'], ['ins', 'del']]) {
+      const { out } = run('read', a, b)
+      for (const name of [a, b]) assert.match(out, new RegExp(`^- ${name}[ (:]`, 'm'), `${a} ${b}: ${name}`)
     }
   } finally { remove() }
 })

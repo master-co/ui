@@ -138,7 +138,8 @@ export default async function translationResources(): Promise<TranslationResourc
   for (const directory of ['components', 'layouts']) {
     const files = await readdir(path.join(uiRoot, directory))
     for (const file of files.filter(file => file.endsWith('.json')).sort()) {
-      const contract = JSON.parse(await readFile(path.join(uiRoot, directory, file), 'utf8'))
+      // What a contract is searched by is in no page and has no translation, so a review does not cover it.
+      const { keywords, ...contract } = JSON.parse(await readFile(path.join(uiRoot, directory, file), 'utf8'))
       const prose = new Set<string>()
       mapContractProse(contract, text => { prose.add(text); return text })
       contracts.push({ ...dictionaryResource(`contracts/${directory}/${file}`, [...prose], contractDictionaries), dependencies: { [file]: JSON.stringify(contract) } })

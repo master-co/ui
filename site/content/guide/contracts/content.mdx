@@ -4,7 +4,7 @@ Every stylesheet in the package has a contract beside it: `button.css` and `butt
 
 The checker, generated component tables, portable component pages and [registry](/guide/registry) read these contracts. Keeping the class rules in one source reduces duplication; package tests check that the contract and stylesheet agree. A contract describes the supported markup, but does not replace a browser check of interaction, accessibility or visual behavior.
 
-Start with `npx master-ui contract button` to find the markup and public properties of a button. You can also import it as `@master/ui/components/button.json`, or take all of them from `@master/ui/contracts.json` or `https://ui.master.co/contracts.json`. The schema is `https://ui.master.co/contract.schema.json`.
+Start with `npx master-ui read button` to find the markup and public properties of a button, or `npx master-ui contract button` for the same contract as JSON. You can also import it as `@master/ui/components/button.json`, or take all of them from `@master/ui/contracts.json` or `https://ui.master.co/contracts.json`. The schema is `https://ui.master.co/contract.schema.json`.
 
 ## What a contract holds \{#keys\}
 
@@ -12,6 +12,7 @@ Start with `npx master-ui contract button` to find the markup and public propert
 | --- | --- |
 | `name`, `title`, `tier`, `category`, `description` | The slug, which is the stylesheet's file name; the name a reader sees; `component` or `layout`; its group; one sentence on what it is |
 | `use` | When to reach for it |
+| `keywords` | Other names for it, such as `snackbar` for a toast: what other libraries and readers call it. `master-ui find` searches them, and no page shows them |
 | `instead` | Neighbors that are the right choice in another situation, each as a `when` and the name of another contract in `use` |
 | `composes` | Other contracts whose classes its markup uses, such as `input` and `listbox` for a combobox. Their stylesheets must be imported too |
 | `script` | `none`, `optional` or `required` |
@@ -58,7 +59,7 @@ The kind already gives the checker two rules: a modifier needs its base, and a p
 | `elements` | The class only works on these elements. Left out when any element will do | `dialog` on `["dialog"]` |
 | `attributes` | Attributes the element must carry: `true` for any value, a string for one value, an array for one of several | `switch`: `{ "type": "checkbox", "role": "switch" }` |
 | `label` | The element needs an accessible name | `btn-square`, `dialog-close` |
-| `exclusive` | A group key. Two modifiers with the same key do not share an element | `btn-sm` and `btn-lg` are both `"size"` |
+| `exclusive` | A group key. Two classes with the same key do not share an element | `btn-sm` and `btn-lg` are both `"size"`; `table` and `table-grid` are both `"kind"` |
 
 A fifth key loosens a rule. `"anywhere": true` marks a part that may stand outside its root, such as `field-hint`, a part of `field` that may also stand outside one.
 
@@ -192,14 +193,18 @@ Three details:
 
 ## Diagnostics \{#diagnostics\}
 
-`master-ui check` prints one line per finding: the file, line and column, the severity, a code and a message. Every code is an error, except `unknown-class`, which is a warning unless `--strict` is passed; `repeated-import`, `hand-made-material`, `unscoped-token`, `half-pair`, `unread-contrast`, `busy-undrawn` and `bare-icon`, which are always warnings; and `material-override`, which is a warning unless `--strict` is passed. `stylesheet-import`, `mixed-imports` and `repeated-import` are about how the project [loads the library's stylesheets](/guide/installation#one-route). `material-override` and `hand-made-material` are about the project's own stylesheets and the `<style>` of its templates. `first-use` and `unsampled` apply only to a project with a [material of its own](/guide/customization#material).
+`master-ui check` prints one line per finding: the file, line and column, the severity, a code and a message. Every code is an error, except `unknown-class`, `undefined-class` and `material-override`, which are warnings unless `--strict` is passed; and `not-loaded`, `repeated-import`, `hand-made-material`, `unscoped-token`, `half-pair`, `unread-contrast`, `busy-undrawn` and `bare-icon`, which are always warnings. `undefined-class` stays a warning with `--strict` for a plain name, such as a hook a script outside the project looks for. `not-loaded`, `stylesheet-import`, `mixed-imports` and `repeated-import` are about how the project [loads the library's stylesheets](/guide/installation#one-route). `material-override` and `hand-made-material` are about the project's own stylesheets and the `<style>` of its templates. `first-use` and `unsampled` apply only to a project with a [material of its own](/guide/customization#material).
 
 | Code | What it means | How to fix it |
 | --- | --- | --- |
 | `unknown-class` | A class starts with a root's name and a dash, and is in no contract | Use one of the classes the message lists. For a class of the project's own, add it to a contract in `ui/` or give it a name outside the component's |
+| `undefined-class` | Nothing defines the class: no contract, no utility and no stylesheet of the project. It draws nothing, and no build says so. The checker reads this in a project with Master CSS, whose stylesheets it compiles | Write the utility the message gives, such as `flex-col` for `flex:col`. For a class of the project's own, write its rule; for a hook, use a data attribute |
+| `never-hidden` | A utility such as `flex` or `grid` is on an element that is hidden at times: one with the `hidden` attribute, a popover or a dialog, or a part its stylesheet takes off the page, such as `shell-sidebar` on a phone. The utility wins, so the element always shows | Put the utility on an element inside it, or write the state with it: `grid:popover-open` on a popover, `grid:open` on a dialog, or `hidden[hidden]` beside `flex` for the `hidden` attribute |
+| `undrawn-icon` | An `svg` has the name of an icon in `data-icon`, as `master-ui example` prints it, and no drawing | Import the drawing from the icon package, or paste the file the message names |
+| `not-loaded` | The project writes the library's classes, and none of its files loads the library, so nothing is drawn. Reported once, when the whole project is checked | Import the library from the project's stylesheet, and that stylesheet from the page or its entry |
 | `missing-base` | A modifier is on an element without the class it modifies | Add the base beside it: `class="btn btn-primary"` |
 | `outside-root` | A part has no ancestor with its root class | Move it inside the root, or add the root class to the container |
-| `exclusive` | Two modifiers of the same group are on one element, such as two sizes | Keep one |
+| `exclusive` | Two classes of the same group are on one element: two sizes, or `table` and the `table-grid` that replaces it | Keep one |
 | `element` | A class is on an element its contract does not allow | Use the element the message names: `dialog` goes on a dialog element |
 | `attribute` | The element lacks an attribute the class requires, or has another value | Add the attribute the message names, such as `role="switch"` |
 | `label` | A control has no accessible name | Give it text of its own, `aria-label`, `aria-labelledby`, or a label that wraps it or points at it |

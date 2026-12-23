@@ -129,6 +129,11 @@ export function readLock(): Record<string, string> {
   return existsSync(lockFile) ? JSON.parse(readFileSync(lockFile, 'utf8')).drawings : {}
 }
 
+let locked: Record<string, string> | undefined
+/** The name a drawing in use has, as `16/plus`, by its geometry at the master's own stroke; nothing for one that is no icon. */
+export const iconNamed = (geometry: string, size: number): string | undefined =>
+  native[size] === undefined ? undefined : (locked ??= readLock())[hash(size, native[size]!, geometry)]
+
 /**
  * Reads every drawing, and with `write` redraws those the lock still names. `lock` is the record to read old
  * drawings from; the result's lock is the record of what is in use now.

@@ -106,6 +106,13 @@ test('a reference script named like a contract is named by it, optional or not',
   for (const item of all) if (exists(`behaviors/${item.name}.js`)) assert.equal(item.behavior, item.name, `behaviors/${item.name}.js is there and ${item.name}.json does not say so`)
 })
 
+test('keywords are other names: none repeats the contract, and what a reader asks for is found by them', () => {
+  for (const item of all) {
+    assert.ok(item.keywords?.length, `${item.name} has no keywords`)
+    for (const keyword of item.keywords as string[]) assert.ok(![item.name, item.title.toLowerCase()].includes(keyword), `${item.name}: "${keyword}" is its own name`)
+  }
+})
+
 test('the two tables do not mix: table is a display utility too and undoes the tracks of a table-grid', () => {
   const codes = (html: string) => check(html, index).map(diagnostic => `${diagnostic.code} ${diagnostic.className}`)
   assert.deepEqual(codes('<table class="table table-grid"></table>'), ['exclusive table-grid'])

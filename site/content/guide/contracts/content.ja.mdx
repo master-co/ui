@@ -8,7 +8,7 @@ import GuideFigure from '../../../components/GuideFigure.astro'
 
 チェッカー、自動生成されたコンポーネント表、別の環境でも使えるコンポーネントページ、[レジストリー](/guide/registry)は、コントラクトを参照します。クラスのルールを一か所にまとめて重複を減らし、パッケージのテストでコントラクトとスタイルシートの整合性を確認します。コントラクトが記述するのは、サポート対象のマークアップです。操作、アクセシビリティ、表示の挙動はブラウザーで確認してください。
 
-まず `npx master-ui contract button` で、ボタンのマークアップと公開プロパティを確認します。`@master/ui/components/button.json` としてインポートすることも、`@master/ui/contracts.json` または `https://ui.master.co/contracts.json` から全件取得することもできます。スキーマは `https://ui.master.co/contract.schema.json` です。
+まず `npx master-ui read button` で、ボタンのマークアップと公開プロパティを確認します。同じコントラクトを JSON で取得するには `npx master-ui contract button` を使います。`@master/ui/components/button.json` としてインポートすることも、`@master/ui/contracts.json` または `https://ui.master.co/contracts.json` から全件取得することもできます。スキーマは `https://ui.master.co/contract.schema.json` です。
 
 ## コントラクトの内容 \{#keys\}
 
@@ -16,6 +16,7 @@ import GuideFigure from '../../../components/GuideFigure.astro'
 | --- | --- |
 | `name`, `title`, `tier`, `category`, `description` | スラッグ（スタイルシートのファイル名）、表示名、`component` または `layout`、所属グループ、概要を示す一文 |
 | `use` | 使う場面 |
+| `keywords` | 別の呼び名。たとえばトーストに対する `snackbar` のような、他のライブラリーや読者が使う名前。`master-ui find` の検索対象で、どのページにも表示されない |
 | `instead` | 別の場面に適した関連コンポーネント。各項目では、使う場面を `when` に、別のコントラクトの名前を `use` に記述 |
 | `composes` | マークアップでクラスを使用する別のコントラクト。たとえばコンボボックスの場合は `input` と `listbox`。対応するスタイルシートもインポートが必要 |
 | `script` | `none`、`optional`、または `required` |
@@ -62,7 +63,7 @@ import GuideFigure from '../../../components/GuideFigure.astro'
 | `elements` | クラスが機能する要素をこの一覧に限定。どの要素でも使える場合は省略 | `["dialog"]` で指定した要素に付ける `dialog` |
 | `attributes` | 要素に必須の属性。値を問わない場合は `true`、特定の値は文字列、候補のいずれかを許す場合は配列で指定 | `switch`: `{ "type": "checkbox", "role": "switch" }` |
 | `label` | 要素にアクセシブルな名前が必要 | `btn-square`, `dialog-close` |
-| `exclusive` | グループキー。同じキーを持つ修飾子は同じ要素に併用不可 | `btn-sm` と `btn-lg` はどちらも `"size"` |
+| `exclusive` | グループキー。同じキーを持つクラスは同じ要素に併用不可 | `btn-sm` と `btn-lg` はどちらも `"size"`、`table` と `table-grid` はどちらも `"kind"` |
 
 5つ目のキーは制約を緩めます。`"anywhere": true` は、パーツをルートの外側にも配置できることを示します。たとえば、`field-hint` は `field` のパーツで、そのルートの外側にも配置できます。
 
@@ -196,14 +197,18 @@ cart.html:3:1 warning unknown-class "price-tag-large" is not a class of price-ta
 
 ## 診断 \{#diagnostics\}
 
-`master-ui check` は、検出項目ごとにファイル、行、列、重大度、コード、メッセージを1行で出力します。`unknown-class` は `--strict` を指定しない限り警告、`repeated-import`、`hand-made-material`、`unscoped-token`、`half-pair`、`unread-contrast`、`busy-undrawn`、`bare-icon` は常に警告です。`material-override` は `--strict` を指定しない限り警告です。これら以外のコードはすべてエラーです。`stylesheet-import`、`mixed-imports`、`repeated-import` は、プロジェクトが[ライブラリーのスタイルシートを読み込む方法](/guide/installation#one-route)に関するコードです。`material-override` と `hand-made-material` は、プロジェクト独自のスタイルシートと、テンプレート内の `<style>` に関するコードです。`first-use` と `unsampled` は、[独自の質感](/guide/customization#material)を持つプロジェクトにだけ適用されます。
+`master-ui check` は、検出項目ごとにファイル、行、列、重大度、コード、メッセージを1行で出力します。`unknown-class`、`undefined-class`、`material-override` は `--strict` を指定しない限り警告で、`not-loaded`、`repeated-import`、`hand-made-material`、`unscoped-token`、`half-pair`、`unread-contrast`、`busy-undrawn`、`bare-icon` は常に警告です。これら以外のコードはすべてエラーです。プロジェクト外のスクリプトが参照するフックのような単純な名前については、`--strict` を指定しても `undefined-class` は警告のままです。`not-loaded`、`stylesheet-import`、`mixed-imports`、`repeated-import` は、プロジェクトが[ライブラリーのスタイルシートを読み込む方法](/guide/installation#one-route)に関するコードです。`material-override` と `hand-made-material` は、プロジェクト独自のスタイルシートと、テンプレート内の `<style>` に関するコードです。`first-use` と `unsampled` は、[独自の質感](/guide/customization#material)を持つプロジェクトにだけ適用されます。
 
 | コード | 意味 | 修正方法 |
 | --- | --- | --- |
 | `unknown-class` | クラス名がルートクラス名とハイフンで始まるが、どのコントラクトにも定義されていない | メッセージに示されたクラスのいずれかを使います。プロジェクト独自のクラスなら、`ui/` 内のコントラクトに追加するか、コンポーネントの命名範囲外の名前を付けます。 |
+| `undefined-class` | クラスがどこにも定義されていない。コントラクトにも、ユーティリティにも、プロジェクトのスタイルシートにもないため、何も描画されず、ビルドでも通知されない。チェッカーは、Master CSS を使うプロジェクトでそのスタイルシートをコンパイルして、これを判定する | `flex:col` に対する `flex-col` のように、メッセージが示すユーティリティを書きます。プロジェクト独自のクラスならそのルールを書き、フックとして使う場合は data 属性を使います。 |
+| `never-hidden` | `flex` や `grid` などのユーティリティが、非表示になることがある要素に付いている。`hidden` 属性を持つ要素、ポップオーバーやダイアログ、またはスマートフォンでの `shell-sidebar` のように、スタイルシートがページから取り除くパーツが該当する。ユーティリティが優先されるため、要素は常に表示される | ユーティリティを内側の要素に付けるか、状態を併せて指定します。ポップオーバーでは `grid:popover-open`、ダイアログでは `grid:open` とし、`hidden` 属性に対しては `flex` と併せて `hidden[hidden]` を指定します。 |
+| `undrawn-icon` | `svg` の `data-icon` に、`master-ui example` が出力する形式のアイコン名はあるが、図案がない | アイコンパッケージから図案をインポートするか、メッセージに示されたファイルの内容を貼り付けます。 |
+| `not-loaded` | プロジェクトがライブラリーのクラスを使っているのに、どのファイルもライブラリーを読み込んでいないため、何も描画されない。プロジェクト全体を検査したときに一度だけ報告される | プロジェクトのスタイルシートからライブラリーをインポートし、そのスタイルシートをページまたはそのエントリーからインポートします。 |
 | `missing-base` | 修飾子が、修飾対象のクラスを持たない要素に付いている | 同じ要素に基底クラスも付けます。たとえば `class="btn btn-primary"` のように指定します。 |
 | `outside-root` | パーツの祖先要素に対応するルートクラスがない | パーツをルートの内側に移動するか、コンテナーにルートクラスを追加します。 |
-| `exclusive` | サイズ指定が二つあるなど、同じグループの修飾子が一つの要素に二つ付いている | どちらか一方だけを残します。 |
+| `exclusive` | サイズ指定が二つある、または `table` とそれを置き換える `table-grid` が併用されているなど、同じグループのクラスが一つの要素に二つ付いている | どちらか一方だけを残します。 |
 | `element` | コントラクトで許可されていない要素にクラスが付いている | メッセージが示す要素を使います。たとえば `dialog` はダイアログ要素に付けます。 |
 | `attribute` | クラスが要求する属性がない、または属性値が異なる | `role="switch"` など、メッセージで示された属性を指定します。 |
 | `label` | コントロールにアクセシブルな名前がない | コントロール自体のテキスト、`aria-label`、`aria-labelledby`、またはコントロールを囲むか参照するラベルで名前を付けます。 |

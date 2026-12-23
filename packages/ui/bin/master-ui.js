@@ -2,6 +2,16 @@
 /**
  * master-ui: read the contracts, check markup against them, and take ownership of a component's source.
  *
+ *   master-ui find <words…>             what the library has for a job, the closest first: components, charts,
+ *                                       and the blocks and pages whose markup is ready (--limit=12, --json)
+ *   master-ui read <name…>              one contract as text: what it is for, where each class goes, states,
+ *                                       properties, what its script or its React, Svelte or Vue component takes,
+ *                                       example; a class name prints its part of the contract; several at once
+ *                                       are shortened to what fits (--full: every sentence)
+ *   master-ui example <name> [variant…] ready markup: a whole block or page (members, page/calendar), or a use
+ *                                       of a component by its name or by a class (table grid, table-stack);
+ *                                       names the others (--files: its scripts alone; --icons=names or
+ *                                       --icons=drawn; --json)
  *   master-ui list [--json]             every contract, one line each
  *   master-ui contract <name…>          the same contracts as JSON, for a program
  *   master-ui check [paths…]            report markup that breaks a contract, a class that draws nothing, a
@@ -33,6 +43,7 @@ import { existsSync, globSync, mkdirSync, readFileSync, realpathSync, statSync, 
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createIndex, format } from '../check/index.js'
+import { drawIcons, family, find, nameIcons, props, readable, scriptOf } from './reference.js'
 import { checkProject, inside, isGenerated, patterns as everything, physical, readContracts, readSettings, readUtilities, stylesheets as imports } from '../check/project.js'
 
 const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -90,6 +101,21 @@ function take(/** @type {string} */ directory, /** @type {string} */ shown, /** 
 
 const stylesheetOf = (/** @type {string} */ name) => imports.find(file => file.endsWith(`/${name}.css`))
 
+/**
+ * The markup the documentation shows, built into the package.
+ * @returns {import('./reference.js').Examples}
+ */
+function examples() {
+  const file = join(pkgRoot, 'dist/examples.json')
+  return existsSync(file) ? JSON.parse(read(file)) : { icons: {}, pages: [] }
+}
+
+/** Whether icons are printed as names: in a project that renders with a framework, which imports each drawing. */
+const named = () => option('icons') ? option('icons') !== 'drawn' : detect() !== undefined
+const iconNote = 'Each <svg data-icon="16/plus"> names an icon of Master Icons and draws nothing by itself: render @master/icons-react/native/16/soft/plus (or -svelte, -vue) with class "icon", or paste the <svg> of node_modules/@master/icons/icons/16/soft/plus.svg, which a script imports as @master/icons/svg/16/soft/plus.svg. --icons=drawn prints the drawings.'
+/** An agent is shown about 30,000 characters of a command. What is longer is told in part, and says so. */
+const shownWhole = 24_000
+
 /** A line diff by longest common subsequence: enough to show what changed in a stylesheet. */
 function diff(/** @type {string} */ before, /** @type {string} */ after) {
   const a = before.split('\n')
@@ -144,8 +170,8 @@ function detect() {
 /** Why a name has no component in a framework, and what to do instead. */
 function without(/** @type {string} */ name, /** @type {string} */ framework) {
   return stylesheetOf(name)
-    ? `"${name}" has no ${manifest.frameworks[framework].title} component: it is a class on a native element, so its markup is the same in every framework. Read it with "master-ui contract ${name}".`
-    : `No component is named "${name}". "master-ui add" lists them.`
+    ? `"${name}" has no ${manifest.frameworks[framework].title} component: it is a class on a native element, so its markup is the same in every framework. Read it with "master-ui read ${name}".`
+    : `No component is named "${name}". "master-ui add" lists them, and "master-ui find" looks for one by its job.`
 }
 
 /**
@@ -189,6 +215,132 @@ function taken(/** @type {Settings} */ settings) {
 }
 
 const commands = {
+  find() {
+    if (!names.length) fail('Say what the job is: master-ui find invite a teammate')
+    const found = find(names.join(' '), contracts(), examples().pages).slice(0, Number(option('limit') ?? 12))
+    if (flags.has('--json')) return console.log(JSON.stringify(found.map(({ score, ...item }) => item), null, 2))
+    if (!found.length) fail(`Nothing in the library answers to "${names.join(' ')}". Try other words, or read "master-ui list".`)
+    const label = (/** @type {{ kind: string, name: string }} */ item) => item.kind === 'component' || item.kind === 'layout' ? item.name : `${item.kind}/${item.name}`
+    const width = Math.max(...found.map(item => label(item).length))
+    for (const item of found) console.log(`${label(item).padEnd(width)}  ${item.description}${item.example ? ` Markup: example ${item.name} ${item.example}.` : ''}`)
+    console.log('\n"master-ui read <name>" prints a contract, and "master-ui example <name>" markup that is ready: a block, a page, a chart, or a use of a component.')
+  },
+
+  read() {
+    if (!names.length) fail('Name a contract: master-ui read button')
+    const all = contracts()
+    const index = createIndex(all)
+    const { icons, pages } = examples()
+    const framework = detect()
+    const short = named()
+    /** @type {Map<string, { contract: import('./reference.js').Contract, others: string[], components: string[] }>} */
+    const found = new Map()
+    const missing = []
+    for (const name of names) {
+      const own = all.find(item => item.name === name)
+      const added = own ? undefined : all.find(item => item.name === manifest.components[name]?.contract)
+      const classed = own || added ? undefined : index.classes.get(name)?.contract
+      const page = pages.find(page => page.kind !== 'component' && (page.name === name || `${page.kind}/${page.name}` === name))
+      // A name another library gives it, such as `textarea` or `snackbar`, when only one contract answers to it.
+      const known = own || added || classed || page ? [] : all.filter(item => item.keywords?.includes(name.replaceAll('-', ' ').toLowerCase()))
+      const contract = own ?? added ?? classed ?? (known.length === 1 ? known[0] : undefined)
+      if (!contract) {
+        missing.push(page ? `"${name}" is a ${page.kind}: markup, with no contract of its own. Print it with "master-ui example ${name}".`
+          : known.length ? `"${name}" may be ${known.map(item => item.name).join(', ')}: read the one that fits.`
+            : `No contract is named "${name}" and no contract has a class "${name}". Try "master-ui find <words>".`)
+        continue
+      }
+      if (known.length) console.error(`"${name}" is in ${contract.name}.`)
+      const part = classed && !flags.has('--full') ? family(classed, name) : { contract, others: [] }
+      const kept = [contract.name, ...part.contract.classes.map(entry => entry.name)].join(' ')
+      const components = Object.keys(manifest.components).filter(each => manifest.components[each].contract === contract.name && (!added || each === name))
+      // Asked for whole and in part, a contract is printed whole.
+      if (!found.has(kept)) found.set(kept, { ...part, name, components })
+    }
+    if (!found.size) fail(missing.join('\n'))
+    const whole = new Set([...found.values()].filter(({ others }) => !others.length).map(({ contract }) => contract.name))
+    const printed = [...found.values()].filter(({ contract, others }) => !others.length || !whole.has(contract.name)).map(({ contract, others, components }) => {
+      const taking = components.map(name => {
+        const file = framework && manifest.components[name][framework]
+        return file ? { add: name, title: manifest.frameworks[framework].title, file, props: props(read(join(pkgRoot, 'frameworks', framework, file))) } : { add: name }
+      })
+      const declared = taking.map(({ props }) => props ?? '').join('\n').trim()
+      const source = (/** @type {string} */ file) => existsSync(join(pkgRoot, 'behaviors', file)) ? read(join(pkgRoot, 'behaviors', file)) : undefined
+      return readable(contract, {
+        others,
+        examples: pages.find(page => page.kind === 'component' && page.name === contract.name),
+        markup: short ? nameIcons(contract.example, icons) : contract.example,
+        components: taking,
+        script: contract.behavior ? scriptOf(contract.behavior, source, declared || undefined) : undefined,
+        full: flags.has('--full'),
+        room: shownWhole / found.size,
+      })
+    })
+    // What does not fit is named, where the end of a long output would be cut without a word.
+    let end = printed.length
+    if (!flags.has('--full')) while (end > 1 && printed.slice(0, end).join('').length > 28_000) end--
+    const later = [...found.values()].filter(({ contract, others }) => !others.length || !whole.has(contract.name)).slice(end).map(({ name }) => name)
+    printed.length = end
+    console.log(printed.join('\n\n---\n\n'))
+    if (later.length) console.log(`\n---\n\nNot printed, since the ones above are as much as is read at once: "master-ui read ${later.join(' ')}".`)
+    if (short && printed.some(text => text.includes('data-icon='))) console.log(`\n${iconNote}`)
+    // One name that is not there does not keep the others from being read, nor cuts their text off as it is written.
+    if (missing.length) {
+      console.error(missing.join('\n'))
+      process.exitCode = 1
+    }
+  },
+
+  example() {
+    const [name, ...variants] = names
+    const { icons, pages } = examples()
+    if (!name) fail('Name a block, a page, a chart or a component: master-ui example members')
+    const all = contracts()
+    const { classes } = createIndex(all)
+    const matches = pages.filter(page => page.name === name || `${page.kind}/${page.name}` === name)
+    // A class, `table-stack`, or the name a framework's component has, `password`: the page of its contract.
+    const classed = matches.length ? undefined : classes.get(name)?.contract.name ?? manifest.components[name]?.contract
+    const page = matches[0] ?? pages.find(page => page.kind === 'component' && page.name === classed)
+    if (!page) fail(`No markup is named "${name}". Try "master-ui find <words>".`)
+    const others = matches.slice(1).map(other => `${other.kind}/${other.name}`)
+    const listed = `${page.examples.map(example => `  ${example.name}  ${example.title}`).join('\n')}`
+    /** An example by its name, or by a class it shows: `stack-sm` and `table-stack-sm` are both the one with that class. */
+    const pick = (/** @type {string} */ variant) => page.examples.find(example => example.name === variant)
+      ?? [variant, `${page.name}-${variant}`].filter(each => classes.has(each)).map(each => page.examples.find(example => new RegExp(`[\\s"'\`]${each}[\\s"'\`]`).test(example.html))).find(Boolean)
+      ?? page.examples.find(example => variant.startsWith(`${example.name}-`) || variant.startsWith(`${page.name}-${example.name}`))
+    const unknown = variants.find(variant => !pick(variant))
+    if (unknown) fail(`${page.name} has no example named "${unknown}". It has:\n${listed}`)
+    // A component is many small things: without a name, the first of them and what the others are called.
+    const picked = variants.length ? variants.map(pick) : [classed && pick(name) || page.examples[0]]
+    const chosen = page.examples.filter(example => picked.includes(example))
+    if (flags.has('--json')) return console.log(JSON.stringify({ ...page, examples: (variants.length || page.kind !== 'component' ? chosen : page.examples).map(example => ({ ...example, html: drawIcons(example.html, icons) })) }, null, 2))
+    const said = [`# ${page.title}: ${page.description}`]
+    const files = (/** @type {typeof chosen[number]} */ example) => Object.entries(example.files ?? {})
+    const only = flags.has('--files')
+    if (only && !chosen.some(example => files(example).length)) fail(`${page.name} ${chosen.map(example => example.name).join(', ')} is markup alone: it has no files.`)
+    const drawn = chosen.map(example => drawIcons(example.html, icons))
+    // Drawings are most of a long page, and its structure is what is asked for.
+    const short = named() || !option('icons') && drawn.join('').length > shownWhole
+    const markup = short ? chosen.map(example => example.html) : drawn
+    const long = !only && markup.join('').length + chosen.flatMap(files).reduce((sum, [, content]) => sum + content.length, 0) > shownWhole
+    for (const [index, example] of chosen.entries()) {
+      if (!only) said.push(`<!-- ${page.name} ${example.name}: ${example.title} -->\n${markup[index]}`)
+      if (!long) for (const [file, content] of files(example)) said.push(`// ${file}\n${content}`)
+      if (example.dependencies) said.push(`Its modules import ${Object.entries(example.dependencies).map(([dependency, version]) => `${dependency}@${version}`).join(', ')}.`)
+    }
+    const left = long ? chosen.flatMap(files).map(([file, content]) => `${file} (${Math.ceil(content.length / 1000)} KB)`) : []
+    if (left.length) said.push(`Its scripts are left out for their length: ${left.join(', ')}. "master-ui example ${[name, ...variants].join(' ')} --files" prints them alone.`)
+    const framework = detect()
+    const ready = framework ? Object.keys(manifest.components).filter(each => manifest.components[each][framework] && manifest.components[each].contract === (page.kind === 'chart' ? 'chart' : page.name)) : []
+    if (framework && ready.length) said.push(`${manifest.frameworks[framework].title} has ${ready.length > 1 ? 'components' : 'a component'} for this, "npx master-ui add ${ready.join('", "npx master-ui add ')}"${page.kind === 'chart' || page.name === 'chart' ? ': the options of the call above are its props' : ''}. "master-ui read ${ready.length === 1 ? ready[0] : page.name}" says what ${ready.length > 1 ? 'each' : 'it'} takes.`)
+    const rest = page.examples.filter(example => !chosen.includes(example))
+    if (rest.length) said.push(`It also has (master-ui example ${page.name === name || matches.length ? name : page.name} <variant>):\n${rest.map(example => `  ${example.name}  ${example.title}`).join('\n')}`)
+    if (others.length) said.push(`Also named ${name}: ${others.join(', ')}.`)
+    if (!only && short && markup.some(html => html.includes('data-icon='))) said.push(iconNote)
+    if (chosen.some(example => /["'(]\/(?:demo|photos|videos)\//.test(example.html))) said.push('Pictures under /demo and /photos are the documentation\'s own: use the project\'s.')
+    console.log(said.join('\n\n'))
+  },
+
   list() {
     const all = contracts()
     if (flags.has('--json')) return console.log(JSON.stringify(all.map(({ name, title, tier, category, description, use, script }) => ({ name, title, tier, category, description, use, script })), null, 2))

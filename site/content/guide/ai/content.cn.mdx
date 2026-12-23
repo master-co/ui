@@ -5,7 +5,7 @@ description: "为智能体提供与项目版本一致的契约，检查它修改
 
 import GuideFigure from '../../../components/GuideFigure.astro'
 
-向编程智能体提供项目当前使用版本的契约，再让它检查自己修改的标记。契约列出类名、必需元素、状态属性和公开的自定义属性。检查器无需渲染页面即可发现常见的结构错误。
+向编程智能体提供项目当前使用版本的契约，再让它检查自己修改的标记。契约列出类名、必需元素、状态属性和公开的自定义属性。检查器无需渲染页面即可发现结构错误，以及不会绘制任何样式的类名。
 
 要让智能体安装库，请把[安装提示词](/guide/installation#set-up-with-an-ai-agent)粘贴给它。该提示词也会让智能体安装技能和下文的指导说明。
 
@@ -27,10 +27,13 @@ npx skills add master-co/ui --skill master-ui
 
 | 文件 | 内容 |
 | --- | --- |
-| `SKILL.md` | 如何确认项目通过什么方式引入库、哪些组件由项目自行维护，如何按契约编写标记，库缺少所需功能时如何处理，以及如何验证结果 |
+| `SKILL.md` | 用于查询的命令，如何确认哪些内容由项目自行维护，如何用现成的区块和契约搭建一个界面，编写标记的规则，工具类的写法，库缺少所需功能时如何处理，以及如何验证结果 |
 | `references/choosing.md` | 有多个组件可用时，如何为覆盖在页面上的浮层、消息、从多个选项中选择、数值、导航或一组记录选用合适的组件 |
-| `references/customizing.md` | [定制层级](/guide/customization)及由项目自行维护组件的条件 |
+| `references/charts.md` | 哪种图表形式适合某项任务，如何根据数据系列编写图表，以及如何为其指定颜色 |
+| `references/customizing.md` | [自定义层级](/guide/customization)及由项目自行维护组件的条件 |
 | `references/frameworks.md` | 在 [React、Svelte 和 Vue](/guide/frameworks) 中哪些模式仍用标记实现，哪些模式提供可复制的组件，以及如何构建这类组件 |
+| `references/loading.md` | 样式表的[几种引入途径](/guide/installation#one-route)，以及项目为什么只采用其中一种 |
+| `references/material.md` | 有自有材质的项目如何在首次使用每个组件时为其做设计 |
 
 技能指导智能体在已导入 Master UI 的项目中使用它。项目已使用其他库时，技能不会引入 Master UI。
 
@@ -51,16 +54,31 @@ npx skills add master-co/ui --skill master-ui
 
 ## 查阅契约 \{#look-up-a-contract\}
 
-[安装软件包](/guide/installation)后，从项目根目录运行 CLI。它会从已安装的包和项目中读取契约。查询时应使用已安装的命令，避免临时获取无关版本。
+[安装软件包](/guide/installation)后，从项目根目录运行 CLI。它会从已安装的包和项目中读取契约和标记，无需联网。查询时应使用已安装的命令，避免临时获取无关版本。
 
 ```bash
-npx master-ui list             # every contract, one line each
-npx master-ui contract dialog  # one contract as JSON
+npx master-ui find invite a teammate   # what the library has for a job, the closest first
+npx master-ui read dialog              # one contract as text
+npx master-ui contract dialog          # the same contract as JSON
+npx master-ui list                     # every contract, one line each
 ```
 
-可以用类名查询，因此 `npx master-ui contract btn-primary` 会输出按钮的契约。`npx master-ui list --json` 会以数据形式输出列表。
+`find` 会搜索契约（包括其他库对组件的叫法），以及本网站的图表、区块和页面。`read` 用更少的文字表达 `contract` 以 JSON 输出的内容，适合上下文有限的智能体，还会补充该模式的脚本接受哪些选项；在使用 React、Svelte 或 Vue 的项目中，补充的则是该框架组件的 props。类名可以当作契约名称使用：`npx master-ui read table-stack` 会输出表格契约中该类所属的部分。如果所查契约合起来超过智能体能看到的命令输出长度，每条描述就只保留第一句，仍放不下的契约会在末尾列出名称；`--full` 会输出全部内容。`find` 和 `list` 加上 `--json` 会以数据形式输出。
 
-两个命令也会读取 `master-ui.json` 中配置的目录（默认为 `ui/`）和额外契约路径。[由项目自行维护](/guide/customization#own-a-component)的组件以项目中的契约副本为准，[项目自行编写的组件](/guide/contracts#your-own)会和库中的组件一同列出。
+这些命令也会读取 `master-ui.json` 中配置的目录（默认为 `ui/`）和额外契约路径。[由项目自行维护](/guide/customization#own-a-component)的组件以项目中的契约副本为准，[项目自行编写的组件](/guide/contracts#your-own)会和库中的组件一同列出。
+
+## 从现成标记开始 \{#start-from-markup\}
+
+软件包包含本网站每个预览的标记，与已安装的版本一致：完整的[区块](/blocks)和[页面](/pages)、每种[图表](/charts)，以及组件在契约中那一个示例之外的其他用途。
+
+```bash
+npx master-ui example members         # a block, whole
+npx master-ui example page/dashboard  # a page, whole
+npx master-ui example table           # a table, and the names of its other examples
+npx master-ui example table stack     # one of them; the class table-stack finds it too
+```
+
+智能体从区块入手，就能保留区块已经解决好的问题：各个部分在手机上如何排布、空状态或出错时显示什么、每个控件叫什么。在使用 React、Svelte 或 Vue 的项目中，或图形会让标记过长时，图标不输出图形，而是输出它在 Master Icons 中的名称，例如 `data-icon="16/plus"`；可用 `--icons=drawn` 和 `--icons=names` 指定输出哪一种。可运行的示例会在标记之后输出脚本，脚本较长时则只输出脚本文件的名称；`--files` 会单独输出这些脚本。`/demo` 和 `/photos` 下的图片属于本网站，请换成项目自己的图片。
 
 ## 检查标记 \{#check-the-markup\}
 
@@ -95,7 +113,9 @@ page.html:6:1 error element "dialog" goes on <dialog>, not <div>.
 - **检查路径。** 不传参数时，命令检查工作目录下所有 `.html`、`.htm`、`.astro`、`.svelte`、`.vue`、`.jsx`、`.tsx`、`.mdx`、`.erb`、`.php`、`.njk`、`.liquid` 和 `.hbs` 文件，跳过 `node_modules` 和构建产物。命令还会读取其中的样式表以及 JavaScript 和 TypeScript 模块，检查它们[导入库的方式](/guide/installation#one-route)。可传入文件、目录或 glob 模式来缩小范围。
 - **检查范围。** 检查器直接读取标签、类名和属性，无需启动浏览器。对于无法判定的情况，例如通过表达式生成的类名，或根元素位于另一个文件中的组件部件，检查器不会报告。
 - **`--json`** 以数据形式输出结果，包括文件数量，以及每个发现问题的文件对应的诊断信息。每条诊断包含 `code`、`severity`、`className`、`contract`、`message`、`line` 和 `column`。
-- **`--strict`** 将 `unknown-class` 报告为错误。以组件根类名加连字符开头、且未列入任何契约的类名默认只触发警告，因为它可能是工具类。项目安装了 Master CSS 时，检查器可以识别预设工具类。也要查看涉及项目自定义类名的诊断信息。即使没有诊断信息，自定义工具类和动态计算的类名也可能存在未检出的问题。
+- **不绘制任何样式的类名。** `flex:col` 或 `w(full)` 这类拼错的工具类能通过类型检查和构建，却不会生成任何 CSS。在使用 Master CSS 的项目中，检查器会用项目自己的令牌和工具类编译项目的样式表，将没有任何契约、工具类或样式表定义的类名报告为 `undefined-class`，并给出正确写法：`flex-col`、`w-full`。
+- **使隐藏状态失效的工具类。** 工具类的优先级高于本库和浏览器，因此 `flex` 会让带 `hidden` 属性的元素或处于关闭状态的弹出层显示出来。检查器将这种情况报告为 `never-hidden`。如果项目的样式表无法编译，检查器会跳过这条规则和 `undefined-class`，并显示原因；使用 `--json` 时，原因放在 `skipped` 中。
+- **`--strict`** 将三种警告变为错误：只是看起来像本库类名的类（`unknown-class`）、并不存在的工具类（`undefined-class`），以及重绘组件的规则（`material-override`）。没有任何定义的普通名称仍然只是警告，因为项目之外的脚本或工具可能会查找它。即使没有诊断信息，也不代表框架动态计算出的类名通过了验证。
 
 命令发现错误，或传入的路径或 glob 模式没有匹配任何文件时，会以状态码 1 退出。因此可直接用于 CI，出错时相应步骤会失败；路径被移动后，相应步骤也不会因为什么都没检查而通过。每个路径都要作为单独的参数传入：
 
@@ -107,7 +127,7 @@ page.html:6:1 error element "dialog" goes on <dialog>, not <div>.
 }
 ```
 
-在程序中执行检查时，使用 `@master/ui/check`。[契约](/guide/contracts)说明了检查器读取的数据。将浏览器验证纳入智能体的验收标准：测试受影响的键盘操作、状态、窄屏布局和配色方案，并验证所需的行为脚本是否已绑定。
+在程序中执行检查时，检查单份源码使用 `@master/ui/check`，检查项目文件使用 `@master/ui/check/project`。[契约](/guide/contracts)说明了检查器读取的数据。将浏览器验证纳入智能体的验收标准：测试受影响的键盘操作、状态、窄屏布局和配色方案，并验证所需的行为脚本是否已绑定。
 
 ## 给智能体的指令 \{#agents-md\}
 
@@ -118,20 +138,21 @@ page.html:6:1 error element "dialog" goes on <dialog>, not <div>.
 
 This project builds its interface with Master UI: classes on native elements, each described by a contract.
 
-- Read the contract before writing a component's markup: `npx master-ui contract <name>`, and `npx master-ui list` to find one. Do not write markup from memory.
-- Before building a screen, list its parts and give each one a contract. Do not rebuild a pattern the library has, even when this project already has a hand-made version of it.
+- Look before writing: `npx master-ui find <the job>` finds a component, a block or a page, `npx master-ui example <name>` prints ready markup, and `npx master-ui read <name>` prints a contract. Do not write markup from memory.
+- Before building a screen, start from the block or page that does its job when there is one, then list the parts and give each one a contract. Do not rebuild a pattern the library has, even when this project already has a hand-made version of it.
 - If `master-ui.json` names a `material`, design each component for it the first time it is used: give it the project's face with tokens and public properties, show it in the samples, then add it to `material.adopted`.
 - Never invent a Master UI component class. Use the installed or locally owned contract, and keep project-defined classes outside the library's class families.
 - Mark a state with the attribute the contract lists (`disabled`, `aria-pressed="true"`, `open`). Never add a class for a state.
 - A component is a class on a native element in any framework. Do not wrap one in a component to rename it. The patterns that hold state have a component to copy: `npx master-ui add` lists them, and `ui/` may already hold one.
 - To change how something looks, take the lowest step that works: a utility on the element, a theme token, a public custom property, a theme file, and only then `npx master-ui own <name>`. A project rule may select a library class to set its documented custom properties and where it stands; change what it draws through owned source.
 - Icons are Master Icons unless this project names another set. Look a name up before importing it (`node node_modules/@master/icons/skills/master-icons/scripts/search.mjs "<words>"`), pick the 16, 20 or 24 drawing by the size the component gives the icon, put `icon` on it and never set `stroke-width` in CSS.
-- Run `npx master-ui check` after changing markup. Fix every error and read each warning. Check the affected interactions in a browser, including the keyboard, a narrow viewport and both color schemes.
+- A utility is spelled one way (`flex-col`, `gap-md`, `w(320)`, `(flex:1)`), and a misspelled one draws nothing and fails no build.
+- Run `npx master-ui check --strict` after changing markup. Fix every error and read each warning. Check the affected interactions in a browser, including the keyboard, a narrow viewport and both color schemes.
 ```
 
 ## MCP \{#mcp\}
 
-Master UI 软件包提供前文介绍的 CLI 和契约文件。如果智能体还连接了 Master CSS MCP 服务器，请先查看该连接提供的工具，再使用它查询组件契约。可用工具取决于连接的服务器。也可以直接使用已安装的 CLI 读取项目实际使用的契约。
+Master UI 软件包提供前文介绍的 CLI 和契约文件。连接了 [Master CSS MCP 服务器](https://css.master.co/guide/ai-coding)的智能体还可以通过其中的 `mastercss_contract_list`、`mastercss_contract_get` 和 `mastercss_contract_check` 工具列出、读取和检查契约：这些工具读取已安装软件包指定的契约，并运行该包的检查器。可用工具取决于连接的服务器及其版本；已安装的 CLI 仍是读取项目实际使用的契约的直接方式，现成标记也由它输出。
 
 ## 在聊天沙箱或交互产物中使用 \{#without-a-build\}
 

@@ -22,11 +22,11 @@ import GuideFigure from '../../../components/GuideFigure.astro'
 | 混入名称 | `theme.css` 中的 `@mixin` | `--surface-sheet`, `--focus-ring`, `--anchored`, `--anchored-beside` |
 | position-try 名称 | `theme.css` 中的 `@position-try` | `--anchored-room`, `--anchored-under`, `--anchored-over` |
 | 库的规则所在的层 | `components/` 与 `layouts/` 中的每个样式表；请参阅[你的规则所处的位置](/guide/customization#rule-layer) | `components.ui`，位于 `components` 之内：写在 `@layer components` 中的规则优先于库 |
-| 契约模式 | `@master/ui/contract.schema.json` | 契约的各个字段及其含义 |
+| 契约的结构定义 | `@master/ui/contract.schema.json` | 契约的各个字段及其含义 |
 | 行为脚本 | `@master/ui/behaviors` 的导出项 | `combobox(root)`、`attach()`、`calendarMonth()`，以及它们各自返回的函数和该函数的 `value` |
 | 框架组件的名称 | `master-ui add` 读取的 `frameworks/manifest.json` | `combobox`, `dialog`, `toast` |
-| 契约检查器 | `@master/ui/check` 的导出项 | `check`, `createIndex`, `parse`, `format`, `owners` |
-| 命令 | `master-ui` | `list`, `contract`, `check`, `init`, `own`, `add`, `status`, `diff`, `accept` |
+| 契约检查器 | `@master/ui/check` 的导出项，以及 `@master/ui/check/project` 面向项目提供的导出项 | `check`, `createIndex`, `parse`, `format`, `owners`; `checkProject`, `readContracts`, `readUtilities`, `patterns` |
+| 命令 | `master-ui` | `find`, `read`, `example`, `list`, `contract`, `check`, `init`, `own`, `add`, `status`, `diff`, `accept` |
 | 导入路径 | 软件包 `package.json` 中的 `exports` | 下表 |
 
 每份契约都列出一个组件在已安装版本中的接口。使用某个类或属性前，先打印契约：
@@ -52,7 +52,8 @@ npx master-ui contract button
 | `@master/ui/standalone.css` | 编译为纯 CSS 的主题和所有组件 |
 | `@master/ui/base.css` | 组件依赖的少量重置样式 |
 | `@master/ui/behaviors`, `@master/ui/behaviors/<name>.js` | 可导入所有行为脚本及 `attach()`，也可导入单个行为脚本，两种方式均提供 TypeScript 类型 |
-| `@master/ui/check` | 契约检查器模块 |
+| `@master/ui/check` | 契约检查器模块，用于检查单份源码 |
+| `@master/ui/check/project` | 针对项目文件运行的同一检查器，会结合 `master-ui.json` 和项目样式表提供的信息；`master-ui check` 运行的就是它 |
 
 编译产物也可通过 CDN 提供的 `@master/ui/dist/` 路径访问，包括 `dist/standalone.css`、`dist/base.css`、`dist/themes/<name>.css`、`dist/contracts.json` 和 `dist/theme.json`。
 
@@ -66,6 +67,7 @@ npx master-ui contract button
 | 样式表中声明和规则的顺序 | 两条规则中哪一条排在后面 | 文件外部没有任何内容依赖它 |
 | `behaviors/internal.js` | 组合框、命令面板、列表框和菜单的行为脚本共用的辅助函数。文件头部注明该文件并非行为脚本 | 行为脚本提供的函数，或[自行维护行为脚本](/guide/behaviors#own-a-behavior)，并在同一目录下保留该文件的副本 |
 | `dist/` 下本页未列出的文件 | 构建在该目录中生成的其他文件 | 上表列出的路径 |
+| `master-ui example` 输出的标记，以及保存这些标记的 `dist/examples.json` | 它跟随本网站的预览，任何版本发布都可能使其变化 | 无需改用其他内容：项目中的副本不会随版本发布而变化 |
 | `frameworks/` 下的文件 | 包中提供的 [React、Svelte 和 Vue 组件](/guide/frameworks)。这些源码供复制使用，并未作为模块提供，组件的 props 可能随版本变化 | `npx master-ui add <name>` 可复制其中一个组件。副本由项目自行维护，不会随包版本更新而变化 |
 
 实现细节可以在契约保持不变的情况下调整。例如，调整阴影或将标记移到另一个伪元素上，都可以保持组件接受的标记结构不变。外观仍可能变化，因此升级时仍需检查视觉效果。
@@ -141,11 +143,11 @@ npm install @master/ui --save-exact
 npx master-ui status
 ```
 
-如果项目自行维护的组件在上游发生变化，该命令会以状态码 2 退出，供升级后运行的任务报告。`npx master-ui diff button` 显示已保存基线与已安装包之间的差异。手动检查并合并变更后，使用 `npx master-ui accept button` 更新已保存的基线。该命令不会执行合并或修改工作副本。[自定义](/guide/customization#upstream-changes) 介绍这些命令的使用步骤。
+如果项目自行维护的组件在上游发生变化，该命令会以状态码 2 退出，供升级后运行的任务报告。`npx master-ui diff button` 显示已保存基准与已安装包之间的差异。手动检查并合并变更后，使用 `npx master-ui accept button` 更新已保存的基准。该命令不会执行合并或修改工作副本。[自定义](/guide/customization#upstream-changes) 介绍这些命令的使用步骤。
 
 <GuideFigure name="stability" title="合并上游变更">
 
-**先比较，再合并，最后记录新的基线。** `diff` 比较已保存的基线与已安装的包，工作副本不参与比较。将需要的更改合并到工作副本。随后，`accept` 将已安装包中的上游文件复制到已保存的基线中，并更新归属记录。合并后的工作副本保持原样。图中的文件标记仅作示意，并不代表某个具体版本的差异。
+**先比较，再合并，最后记录新的基准。** `diff` 比较已保存的基准与已安装的包，工作副本不参与比较。将需要的更改合并到工作副本。随后，`accept` 将已安装包中的上游文件复制到已保存的基准中，并更新归属记录。合并后的工作副本保持原样。图中的文件标记仅作示意，并不代表某个具体版本的差异。
 
 </GuideFigure>
 
@@ -153,7 +155,7 @@ npx master-ui status
 
 1. 阅读发行说明，更新锁定的依赖版本和锁文件。
 2. 对项目的标记运行 `npx master-ui check`，找出不再符合契约的类名、元素或属性。
-3. 对项目自行维护的组件和通过 add 添加的组件，查看 `status` 和 `diff`，先合并更改，再接受新的基线。
+3. 对项目自行维护的组件和通过 add 添加的组件，查看 `status` 和 `diff`，先合并更改，再接受新的基准。
 4. 构建应用，实际操作受影响的控件和浮层，并走一遍相关的键盘操作流程。比较浅色和深色模式下的外观，同时检查项目使用的任何本地主题。
 
 检查器只验证标记是否符合契约。应用行为和渲染结果是否发生变化，需要另行验证。
