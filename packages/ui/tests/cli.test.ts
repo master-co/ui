@@ -261,3 +261,125 @@ test('add writes where --directory says, and remembers the place', () => {
     assert.ok(has('src/lib/ui/behavior.svelte.ts'))
   } finally { remove() }
 })
+
+test('an argument that is not understood stops the command, and help writes nothing', () => {
+  const { run, has, remove } = project()
+  try {
+    assert.equal(run('toString').status, 1, 'a name every object has is no command')
+    const typo = run('check', '--stict')
+    assert.equal(typo.status, 1)
+    assert.match(typo.err, /--stict is not an option of master-ui check\. It has: --strict, --json\./)
+    const spaced = run('add', 'combobox', '--framework=react', '--directory', 'src/ui')
+    assert.equal(spaced.status, 1)
+    assert.match(spaced.err, /--directory=src\/ui/)
+    for (const help of ['--help', '-h']) assert.match(run('init', help).out, /master-ui own/)
+    assert.ok(!has('ui') && !has('master-ui.json'), 'nothing was written')
+  } finally { remove() }
+})
+
+test('a name that is not there stops add and own before the first file is written', () => {
+  const { run, has, remove } = project()
+  try {
+    assert.equal(run('add', 'combobox', 'nope', '--framework=react').status, 1)
+    assert.equal(run('own', 'menu', 'nope').status, 1)
+    assert.ok(!has('ui') && !has('master-ui.json'))
+  } finally { remove() }
+})
+
+test('a directory is one place however it is written', () => {
+  for (const written of ['./src/ui/', 'src//ui', 'absolute']) {
+    const { cwd, run, read, remove } = project()
+    try {
+      assert.equal(run('init', `--directory=${written === 'absolute' ? join(cwd, 'src/ui') : written}`).status, 0)
+      const { directory, entry } = JSON.parse(read('master-ui.json'))
+      assert.deepEqual([directory, entry], ['src/ui', 'src/ui/index.css'], written)
+      assert.equal(run('own', 'menu').status, 0)
+      const checked = run('check')
+      assert.equal(checked.status, 0, checked.out)
+      assert.match(checked.out, / 0 warnings/, 'the entry, the copy and its base are the project\'s own')
+    } finally { remove() }
+  }
+})
+
+test('the directory does not move from under what the project took', () => {
+  const { run, has, remove } = project()
+  try {
+    assert.equal(run('own', 'menu').status, 0)
+    const moved = run('add', 'dialog', '--framework=react', '--directory=lib/ui')
+    assert.equal(moved.status, 1)
+    assert.match(moved.err, /keeps menu in ui\//)
+    assert.ok(!has('lib'))
+    assert.equal(run('add', 'dialog', '--framework=react', '--directory=./ui').status, 0, 'the same place is no move')
+  } finally { remove() }
+})
+
+test('init --force keeps the copies the project owns in the entry, and own knows they are there', () => {
+  const { run, read, write, remove } = project()
+  try {
+    run('init')
+    write('ui/index.css', read('ui/index.css').replaceAll("'", '"'))
+    assert.match(run('own', 'menu').out, /now imports your copy/, 'a formatter turned the quotes')
+    assert.equal(run('init', '--force').status, 0)
+    assert.match(read('ui/index.css'), /@import '\.\/menu\.css';/)
+    assert.doesNotMatch(read('ui/index.css'), /@master\/ui\/components\/menu\.css/)
+    assert.doesNotMatch(run('own', 'menu').out, /Replace the library/)
+  } finally { remove() }
+})
+
+test('own and add keep the base of a copy they keep, so what changed upstream is still told', () => {
+  for (const [command, file, ...args] of [['own', 'menu.css', 'menu'], ['add', 'dialog.tsx', 'dialog', '--framework=react']]) {
+    const { run, read, write, remove } = project()
+    try {
+      assert.equal(run(command, ...args).status, 0)
+      const now = read(`ui/${file}`)
+      // The copy and its base are from an older version, and the copy was edited.
+      write(`ui/.base/${file}`, '/* older */\n')
+      write(`ui/${file}`, '/* older */\n/* ours */\n')
+      assert.match(run(command, ...args).out, /kept ui\//)
+      assert.equal(read(`ui/.base/${file}`), '/* older */\n')
+      const status = run('status')
+      assert.equal(status.status, 2)
+      assert.match(status.out, /upstream changed: .*edited here: /)
+      assert.equal(run('status', '--json').status, 2, 'as JSON too')
+      assert.equal(run(command, ...args, '--force').status, 0)
+      assert.equal(read(`ui/${file}`), now)
+      assert.equal(read(`ui/.base/${file}`), now)
+    } finally { remove() }
+  }
+})
+
+test('check reads the files a glob names and not its folders, and says what is wrong with the settings', () => {
+  const { cwd, run, write, remove } = project()
+  try {
+    mkdirSync(join(cwd, 'src/parts'), { recursive: true })
+    write('src/page.html', '<button class="btn-primary">Save</button>')
+    const every = run('check', 'src/**', '--json')
+    assert.equal(every.status, 1, every.err)
+    assert.equal(JSON.parse(every.out).files, 1)
+    write('master-ui.json', '{bad')
+    const broken = run('check')
+    assert.equal(broken.status, 1)
+    assert.match(broken.err, /^master-ui\.json cannot be read as JSON/)
+  } finally { remove() }
+})
+
+test('check reads a project that stands in a folder named as a build is', () => {
+  const { cwd, write, remove } = project()
+  try {
+    const inside = join(cwd, 'out/site')
+    mkdirSync(join(inside, 'views'), { recursive: true })
+    write('out/site/views/page.html', '<button class="btn-primary">Save</button>')
+    const result = spawnSync(process.execPath, [bin, 'check', join(inside, 'views/*.html')], { cwd: inside, encoding: 'utf8' })
+    assert.match(result.stdout, /missing-base/, result.stderr)
+  } finally { remove() }
+})
+
+test('check leaves alone the code of an MDX page, where a line keeps its number', () => {
+  const { run, write, remove } = project()
+  try {
+    write('page.mdx', '# Buttons\n\n```html\n<button class="btn-primary">Save</button>\n```\n\nWrite `<ul class="nav">` first.\n\n<button className={`btn-primary ${size}`} type="button">Save</button>\n<button class="btn-primary">Save</button>\n')
+    const { out } = run('check')
+    assert.match(out, /^page\.mdx:10:1 error missing-base/m)
+    assert.equal(out.match(/missing-base/g)?.length, 1)
+  } finally { remove() }
+})
