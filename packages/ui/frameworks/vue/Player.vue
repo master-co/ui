@@ -43,7 +43,7 @@ const playing = defineModel<boolean>('playing')
 const name = computed(() => ({ play: 'Play', seek: 'Seek', mute: 'Mute', volume: 'Volume', speed: 'Playback speed', captions: 'Captions', pip: 'Picture in picture', fullscreen: 'Full screen', ...labels }))
 const speeds = `${useId()}-speeds`
 const first = time.value ?? 0
-const rate = computed(() => (rates.includes(1) ? 1 : rates[0]))
+const rate = computed(() => (rates.includes(1) ? 1 : rates[0] ?? 1))
 const root = useTemplateRef<HTMLDivElement>('root')
 const media = useTemplateRef<HTMLMediaElement>('media')
 // The behavior finds its media as it attaches. Audio and video are two elements, so it attaches again when `video` changes.
@@ -63,7 +63,8 @@ const play = () => {
   if (playing.value === undefined) return
   said.playing = playing.value
   if (!element || playing.value === !element.paused) return
-  if (playing.value) element.play()?.catch?.(() => {})
+  // A browser that refuses to play says so only here: the owner hears that it is not playing after all.
+  if (playing.value) element.play()?.catch?.(() => told())
   else element.pause()
 }
 onMounted(() => { seek(); play() })
@@ -81,14 +82,16 @@ const told = () => {
   said.playing = !media.value.paused
   playing.value = said.playing
 }
+// Given another source while it plays, the media stops and says only that it was emptied.
+const emptied = () => { if (said.playing) told() }
 </script>
 
 <template>
   <div class="player" :class="{ 'player-video': video }" role="group" :aria-label="label" ref="root" v-bind="$attrs">
-    <video v-if="video" class="player-media" ref="media" :src="src" :poster="poster" controls preload="metadata" playsinline @timeupdate="tell" @seeked="tell" @play="told" @pause="told" @ended="told">
+    <video v-if="video" class="player-media" ref="media" :src="src" :poster="poster" controls preload="metadata" playsinline @timeupdate="tell" @seeked="tell" @play="told" @pause="told" @ended="told" @emptied="emptied">
       <track v-for="track in tracks" :key="track.src" :src="track.src" :kind="track.kind ?? 'captions'" :srclang="track.srclang" :label="track.label" :default="track.default">
     </video>
-    <audio v-else class="player-media" ref="media" :src="src" controls preload="metadata" @timeupdate="tell" @seeked="tell" @play="told" @pause="told" @ended="told" />
+    <audio v-else class="player-media" ref="media" :src="src" controls preload="metadata" @timeupdate="tell" @seeked="tell" @play="told" @pause="told" @ended="told" @emptied="emptied" />
     <div class="player-controls">
       <button type="button" class="player-button player-play" :aria-label="name.play" aria-pressed="false">
         <svg class="icon player-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.0818 6.7007L6.4163 3.4321A1.5 1.5 0 0 0 4.1667 4.7314V11.2686A1.5 1.5 0 0 0 6.4163 12.5679L12.0817 9.2993A1.5 1.5 0 0 0 12.0818 6.7007Z" fill="currentColor" stroke="none" fill-rule="evenodd" /></svg>
@@ -102,7 +105,7 @@ const told = () => {
         <svg class="icon player-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6L4.4365 6A0.6 0.6 0 0 0 4.8378 5.846L6.9986 3.9013A0.6 0.6 0 0 1 8 4.3472L8 11.6528A0.6 0.6 0 0 1 6.9986 12.0987L4.8378 10.154A0.6 0.6 0 0 0 4.4365 10L2.6 10A0.6 0.6 0 0 1 2 9.4L2 6.6A0.6 0.6 0 0 1 2.6 6Z" /><path d="M11 6.3333L14.3333 9.6667" /><path d="M14.3333 6.3333L11 9.6667" /></svg>
       </button>
       <input type="range" class="slider player-volume" min="0" max="1" step="0.05" value="1" :aria-label="name.volume">
-      <button type="button" class="player-button player-speed" :popovertarget="speeds" :aria-label="name.speed">{{ rate }}×</button>
+      <button type="button" class="player-button player-speed" :popovertarget="speeds" :aria-label="name.speed">{{ rateText ? rateText(rate) : `${rate}×` }}</button>
       <div :id="speeds" popover="auto" class="menu menu-top menu-end">
         <label v-for="each in rates" :key="each" class="menu-item">
           <input class="menu-input" type="radio" :name="speeds" :value="each" :checked="each === rate">

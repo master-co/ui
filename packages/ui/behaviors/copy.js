@@ -15,6 +15,8 @@
  * status that holds words, knows these are not the words of a copy. Without `refused` it says nothing.
  */
 
+import { treeOf } from './internal.js'
+
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
 
@@ -33,7 +35,7 @@ const attached = new WeakMap()
  */
 function source(button) {
   const id = button.getAttribute('commandfor')
-  const target = id ? button.ownerDocument.getElementById(id) : null
+  const target = id ? treeOf(button).getElementById(id) : null
   if (button.hasAttribute('value')) return { text: button.value, target }
   if (!target) return { text: '', target }
   if (target.matches('input, textarea')) return { text: /** @type {HTMLInputElement} */ (target).value, target }

@@ -69,6 +69,11 @@
       .player-controls {
         grid-area: 1 / 1;
         align-self: end;
+        /*
+         * A layer of its own over the picture. Safari gives a video one, so what is not positioned in the row (the
+         * tracks, the times) stood under it: a press on the seek track went to the picture and paused it.
+         */
+        isolation: isolate;
         /* 8px from the frame's edges, so a corner button's corner is concentric with the frame's 16. */
         padding: 2.5rem .5rem .5rem;
         background: linear-gradient(to top, var(--color-on-image-scrim), transparent);
@@ -129,7 +134,12 @@
       opacity: calc(1 - var(--player-idle));
     }
 
+    /* A control that cannot be seen does not take the tap that brings the row back: the tap falls to the picture. */
     @container style(--player-idle: 1) {
+      .player-video:has(.player-play[aria-pressed="true"]):not(:has(:focus-visible, .menu:popover-open)) .player-controls {
+        pointer-events: none;
+      }
+
       .player-video:has(.player-play[aria-pressed="true"]):not(:has(:focus-visible, .menu:popover-open)) .player-media {
         cursor: none;
       }
@@ -159,15 +169,30 @@
     margin: 0;
     border: 0;
     outline: 0;
+
+    /* With the browser's own controls the media takes the focus itself, inside the frame that would cut a ring around it. */
+    &[controls]:focus-visible {
+      @apply --focus-ring;
+      outline-offset: -2px;
+    }
   }
 
-  /* The row of controls: buttons, the times and the seek track between them. */
+  /*
+   * The row of controls: buttons, the times and the seek track between them. Where they do not fit, at a large text
+   * size or in a very narrow player, the last ones go on to a line of their own instead of out of the frame.
+   */
   .player-controls {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: .25rem;
     min-width: 0;
     margin: 0;
+
+    /* Two lines stand as far apart as the targets of their buttons reach. */
+    @media (pointer: coarse) {
+      row-gap: .75rem;
+    }
   }
 
   /*
@@ -229,7 +254,8 @@
       @apply --focus-ring;
     }
 
-    &:disabled {
+    /* Named with the toggle too: a disabled one that is on would keep the strong ink of its well. */
+    &:disabled, &:disabled[aria-pressed="true"]:not(:has(.player-on)) {
       color: var(--color-text-disabled);
       cursor: not-allowed;
     }
@@ -255,7 +281,7 @@
         outline-color: Highlight;
       }
 
-      &:disabled {
+      &:disabled, &:disabled[aria-pressed="true"]:not(:has(.player-on)) {
         color: GrayText;
       }
     }
@@ -296,7 +322,7 @@
     }
 
     .player-controls {
-      gap: 0;
+      column-gap: 0;
     }
   }
 

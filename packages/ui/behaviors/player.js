@@ -24,7 +24,7 @@
  * that dispatches nothing of its own, though the media says `seeking`, `seeked` and `timeupdate` as it always does.
  */
 
-import { clock } from './internal.js'
+import { clock, treeOf } from './internal.js'
 
 /** How a time is written on the controls, for a renderer that writes the first HTML itself: 0:05, 12:40, 1:02:09. */
 export { clock }
@@ -133,16 +133,20 @@ export function player(root, options = {}) {
   /** The first track a reader would call captions. */
   const track = () => [...(media.textTracks ?? [])].find((each) => each.kind === 'captions' || each.kind === 'subtitles')
   const doc = /** @type {Document & { webkitFullscreenElement?: Element | null }} */ (document)
-  const full = () => (doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null) === root
+  const full = () => (treeOf(root).fullscreenElement ?? doc.webkitFullscreenElement ?? null) === root
+  /** Inside a shadow root the document names the host as what is in the window; the shadow root names the media. */
+  const floating = () => treeOf(root).pictureInPictureElement === media
   const element = /** @type {HTMLElement & { webkitRequestFullscreen?: () => void }} */ (root)
   const screen = /** @type {HTMLVideoElement & { webkitEnterFullscreen?: () => void }} */ (media)
   const canFull = () => video && ((doc.fullscreenEnabled && typeof element.requestFullscreen === 'function') || typeof screen.webkitEnterFullscreen === 'function')
   const canPip = () => video && Boolean(doc.pictureInPictureEnabled) && typeof (/** @type {HTMLVideoElement} */ (media)).requestPictureInPicture === 'function' && !(/** @type {HTMLVideoElement} */ (media)).disablePictureInPicture
   /** The menu of speeds the speed button opens. */
-  const rates = () => (speed?.getAttribute('popovertarget') ? document.getElementById(/** @type {string} */ (speed.getAttribute('popovertarget'))) : null)
+  const rates = () => (speed?.getAttribute('popovertarget') ? treeOf(root).getElementById(/** @type {string} */ (speed.getAttribute('popovertarget'))) : null)
 
   /** While the reader drags the seek track, the media's time does not move the thumb under the finger. */
   let dragging = false
+  /** While a slider of the player is held, the controls stay, however still the pointer is and wherever it goes. */
+  let held = false
 
   function drawPlaying() {
     press(play, !media.paused)
@@ -207,7 +211,7 @@ export function player(root, options = {}) {
     if (fullscreen) fullscreen.hidden = !canFull()
     press(fullscreen, full())
     if (pip) pip.hidden = !canPip()
-    press(pip, Boolean(doc.pictureInPictureElement) && doc.pictureInPictureElement === media)
+    press(pip, floating())
   }
 
   function draw() {
@@ -262,7 +266,7 @@ export function player(root, options = {}) {
   }
   const togglePip = () => {
     if (!canPip()) return
-    if (doc.pictureInPictureElement === media) doc.exitPictureInPicture?.()?.catch?.(() => {})
+    if (floating()) doc.exitPictureInPicture?.()?.catch?.(() => {})
     else (/** @type {HTMLVideoElement} */ (media)).requestPictureInPicture()?.catch?.(() => {})
   }
 
@@ -272,22 +276,24 @@ export function player(root, options = {}) {
   const wake = () => {
     idle(false)
     clearTimeout(timer)
-    if (video) timer = setTimeout(() => idle(true), idleAfter)
+    if (video) timer = setTimeout(() => (held ? wake() : idle(true)), idleAfter)
   }
   idle(false)
 
   // The media says what it is; the controls follow.
   const listen = { signal }
-  for (const type of ['play', 'pause', 'playing', 'ended']) media.addEventListener(type, drawPlaying, listen)
+  // A media given another source stops without saying `pause`: it says it was emptied.
+  for (const type of ['play', 'pause', 'playing', 'ended', 'emptied']) media.addEventListener(type, drawPlaying, listen)
   media.addEventListener('play', wake, listen)
+  // A source that fails once play was asked for leaves the media neither paused nor playing: it is paused, and says so.
+  media.addEventListener('error', () => { if (media.error && !media.paused) media.pause() }, listen)
   media.addEventListener('volumechange', drawVolume, listen)
   for (const type of ['timeupdate', 'seeking', 'seeked']) media.addEventListener(type, drawTime, listen)
   for (const type of ['durationchange', 'loadedmetadata', 'emptied']) media.addEventListener(type, drawDuration, listen)
   media.addEventListener('progress', drawBuffered, listen)
   media.addEventListener('ratechange', drawRate, listen)
   for (const type of ['enterpictureinpicture', 'leavepictureinpicture']) media.addEventListener(type, drawScreens, listen)
-  media.textTracks?.addEventListener?.('addtrack', drawCaptions, listen)
-  media.textTracks?.addEventListener?.('change', drawCaptions, listen)
+  for (const type of ['addtrack', 'removetrack', 'change']) media.textTracks?.addEventListener?.(type, drawCaptions, listen)
   for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, drawScreens, listen)
 
   // The controls ask the media.
@@ -307,30 +313,42 @@ export function player(root, options = {}) {
   }, listen)
   seek?.addEventListener('change', () => { dragging = false; drawTime() }, listen)
   // A drag the browser takes back, for a scroll or a gesture, ends too: the thumb follows the media again.
-  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { dragging = false }, listen)
+  for (const type of ['pointerup', 'pointercancel']) {
+    document.addEventListener(type, () => {
+      dragging = false
+      if (!held) return
+      held = false
+      wake()
+    }, listen)
+  }
   volume?.addEventListener('input', () => setVolume(Number(volume.value)), listen)
   rates()?.addEventListener('change', (event) => {
     const radio = /** @type {HTMLInputElement} */ (event.target)
     if (radio.matches?.('.menu-input[type="radio"]') && Number.isFinite(Number(radio.value))) media.playbackRate = Number(radio.value)
   }, listen)
 
-  // The picture: a click plays or pauses, a double click fills the screen. A tap on faded controls only shows them.
+  // The picture: a click plays or pauses, a double click fills the screen. A tap on faded controls only shows them,
+  // once its click has come: shown as the finger lands, the control under it would take that click.
   let revealing = false
   root.addEventListener('pointerdown', (event) => {
     revealing = event.target === media && event.pointerType === 'touch' && !media.paused && root.style.getPropertyValue('--player-idle') === '1'
-    wake()
+    held = event.button === 0 && (event.target === seek || event.target === volume)
+    if (!revealing) wake()
   }, listen)
   root.addEventListener('pointermove', (event) => { if (event.pointerType !== 'touch') wake() }, listen)
   root.addEventListener('pointerleave', (event) => {
-    if (event.pointerType === 'touch' || !video) return
+    if (event.pointerType === 'touch' || !video || held) return
     clearTimeout(timer)
     idle(true)
   }, listen)
   if (video) {
     media.addEventListener('click', () => {
-      if (revealing) revealing = false
-      else toggle()
+      if (!revealing) return toggle()
+      revealing = false
+      wake()
     }, listen)
+    // A tap that became a scroll or a long press sends no click, and brings them back all the same.
+    for (const type of ['pointercancel', 'contextmenu']) media.addEventListener(type, () => { if (revealing) wake() }, listen)
     media.addEventListener('dblclick', toggleFullscreen, listen)
   }
 

@@ -19,7 +19,7 @@
  * returns has a `value`: whether it follows. Set it to true to scroll to the end and follow again, as an
  * application does when the reader sends a message; set it to false to stop. That dispatches nothing.
  */
-import { pressed } from './internal.js'
+import { pressed, treeOf } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -49,6 +49,8 @@ export function follow(root) {
   /** Where the region stood and how tall its content was when it was last looked at. */
   let top = 0
   let height = 0
+  /** Where the region stood when the application stopped it: a scroll that has not left that place is not the reader's. */
+  let stopped = NaN
   /** The element the reader is looking at, and how far it stood from the top of the region. */
   /** @type {{ element: Element, offset: number } | null} */
   let anchor = null
@@ -88,10 +90,27 @@ export function follow(root) {
   /** @param {boolean} next @param {boolean} [silent] */
   function set(next, silent = false) {
     // Heard on every scroll: a button that already says it is left untouched.
-    for (const button of buttons()) if (button.hidden !== next) button.hidden = next
+    for (const button of buttons()) {
+      if (button.hidden === next) continue
+      if (next) handOver(button)
+      button.hidden = next
+    }
     if (next === following) return
     following = next
     if (!silent) root.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+
+  /**
+   * The button hides once the region is back at its end, whether it was pressed or End was: focus it holds goes to
+   * the region, not to the page. A region that holds what takes focus has no tabindex of its own: it is given one
+   * out of the tab order.
+   * @param {HTMLElement} button
+   */
+  function handOver(button) {
+    if (!button.contains(treeOf(root).activeElement)) return
+    if (!root.hasAttribute('tabindex')) root.setAttribute('tabindex', '-1')
+    // After a press the region takes it without the keyboard's ring, which Safari would draw on it after a tap.
+    root.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(root.ownerDocument) ? { focusVisible: false } : {}) }))
   }
 
   /** @param {ScrollBehavior} [behavior] */
@@ -126,7 +145,8 @@ export function follow(root) {
     const shrank = root.scrollHeight < height
     // Toward the start is the reader leaving the end; content that shrank pulls the region back by itself.
     if (root.scrollTop < top - 1 && !shrank) set(false)
-    else if (distance() <= NEAR) set(true)
+    else if (distance() <= NEAR && root.scrollTop !== stopped) set(true)
+    if (root.scrollTop !== stopped) stopped = NaN
     remember()
   }, { signal, passive: true, capture: true })
 
@@ -149,13 +169,16 @@ export function follow(root) {
   }, { signal, passive: true })
 
   // So does a key that scrolls toward the start: a smooth scroll that has not yet moved would be pulled back to the
-  // end by the next content to arrive. A key in a field moves its caret instead, and a key a control inside has
-  // taken for itself scrolls nothing.
+  // end by the next content to arrive. A key in a field moves its caret instead, a key a control inside has taken
+  // for itself scrolls nothing, and one pressed in a scroller inside moves that one. Shift+Space is PageUp, except
+  // where Space presses what has focus.
   root.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || root.scrollHeight <= root.clientHeight) return
-    if (event.key !== 'ArrowUp' && event.key !== 'PageUp' && event.key !== 'Home') return
     const target = /** @type {Element} */ (event.target)
+    const space = event.key === ' ' && event.shiftKey && !target.closest?.('button, summary, [role="button"]')
+    if (event.key !== 'ArrowUp' && event.key !== 'PageUp' && event.key !== 'Home' && !space) return
     if (target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return
+    if (taken(event.target)) return
     set(false)
   }, { signal })
 
@@ -179,14 +202,8 @@ export function follow(root) {
   root.addEventListener('click', (event) => {
     const button = /** @type {Element} */ (event.target).closest?.('.scroll-area-latest')
     if (!button || button.closest('.scroll-area') !== root) return
-    // The button hides as it is pressed; the region keeps the focus it had.
-    // A region that holds what takes focus has no tabindex of its own: it is given one out of the tab order, so
-    // the focus the hidden button had does not fall to the page.
-    if (button.contains(root.ownerDocument.activeElement)) {
-      if (!root.hasAttribute('tabindex')) root.setAttribute('tabindex', '-1')
-      // After a press the region takes it without the keyboard's ring, which Safari would draw on it after a tap.
-      root.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(root.ownerDocument) ? { focusVisible: false } : {}) }))
-    }
+    // The button hides as it is pressed, and the region takes the focus it had.
+    handOver(/** @type {HTMLElement} */ (button))
     set(true)
     end(reduced() ? 'instant' : 'smooth')
   }, { signal })
@@ -226,6 +243,8 @@ export function follow(root) {
       set(Boolean(next), true)
       if (next) end()
       remember()
+      // The scroll this script made a moment ago may still be on its way, and it ends at the end.
+      stopped = next ? NaN : root.scrollTop
     }
   }))
 }

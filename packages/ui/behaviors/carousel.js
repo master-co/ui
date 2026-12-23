@@ -37,7 +37,7 @@
  * asked for, and no other is fetched early. A track that was not rendered when a slide was chosen, in a dialog
  * that was closed, shows that slide at once when it appears.
  */
-import { pressed } from './internal.js'
+import { pressed, treeOf } from './internal.js'
 
 /**
  * @typedef {object} CarouselOptions
@@ -103,11 +103,19 @@ export function carousel(root, options = {}) {
 
   /** @param {Element} slide */
   const key = (slide) => slide.getAttribute('data-value') ?? slide.id
-  const slides = () => /** @type {HTMLElement[]} */ ([...track.querySelectorAll('.carousel-slide')].filter((slide) => !(/** @type {HTMLElement} */ (slide)).hidden))
+  const slides = () => /** @type {HTMLElement[]} */ ([...track.querySelectorAll('.carousel-slide')].filter((slide) => !(/** @type {HTMLElement} */ (slide)).hidden && slide.closest('.carousel') === track))
+  /**
+   * The parts of this view, without those of a carousel inside one of its slides, which has its own script.
+   * @param {string} name
+   */
+  const parts = (name) => /** @type {HTMLElement[]} */ ([...root.querySelectorAll(name)]).filter((each) => {
+    const view = each.closest('.carousel-view')
+    return !view || view === root || !track.contains(view)
+  })
   /** @param {string} value */
   const find = (value) => slides().find((slide) => key(slide) === value) ?? null
-  const dots = () => /** @type {HTMLButtonElement[]} */ ([...root.querySelectorAll('.carousel-dot')])
-  const thumbnails = () => /** @type {HTMLElement[]} */ ([...root.querySelectorAll('.carousel-thumbnail')])
+  const dots = () => /** @type {HTMLButtonElement[]} */ (parts('.carousel-dot'))
+  const thumbnails = () => parts('.carousel-thumbnail')
   /**
    * The slide a control names: in `aria-controls`, or as a link to it.
    * @param {Element} control
@@ -132,7 +140,7 @@ export function carousel(root, options = {}) {
   let keeps = null
   // The view's own buttons, which stand outside the slides. A previous or next inside a slide is a link to the
   // slide beside it, for a page that runs no script: the browser follows it, and it is never disabled.
-  const own = (/** @type {string} */ name) => /** @type {HTMLButtonElement | null} */ ([...root.querySelectorAll(name)].find((each) => !each.closest('.carousel-slide')) ?? null)
+  const own = (/** @type {string} */ name) => /** @type {HTMLButtonElement | null} */ (parts(name).find((each) => !track.contains(each)) ?? null)
   const previous = own('.carousel-previous')
   const next = own('.carousel-next')
 
@@ -185,7 +193,7 @@ export function carousel(root, options = {}) {
       // The last slide's words are the longest a count writes. The stylesheet holds the badge at their width, so
       // going from "9 of 10" to "10 of 10" does not change its size.
       const widest = quoted(status(all.length, all.length, /** @type {HTMLElement} */ (all.at(-1))))
-      for (const each of root.querySelectorAll('.carousel-status')) {
+      for (const each of parts('.carousel-status')) {
         if (each.textContent !== words) {
           // Words a framework rendered are one text node, which it goes on writing to: the words go into it.
           const only = each.childNodes.length === 1 ? each.firstChild : null
@@ -203,7 +211,7 @@ export function carousel(root, options = {}) {
       // The other button stands beside it: focus moves there without scrolling the page, as a popover gives it back.
       // After a press it moves without the keyboard's ring, which Safari would draw on it after a tap; after a key
       // the browser draws the ring where focus went.
-      if (reached && root.ownerDocument.activeElement === button) (other && !other.disabled ? other : track)?.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(root.ownerDocument) ? { focusVisible: false } : {}) }))
+      if (reached && treeOf(root).activeElement === button) (other && !other.disabled ? other : track)?.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(root.ownerDocument) ? { focusVisible: false } : {}) }))
       button.disabled = reached
     }
     limit(previous, at <= 0, next)

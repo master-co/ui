@@ -286,3 +286,72 @@ test('transcript: hidden cues are passed over by the keys, and the stop is never
   assert.equal(key(times[3], 'ArrowUp'), true)
   assert.equal(document.activeElement, times[0])
 })
+
+test('transcript: the time of a cue whose words are selected still plays from it', () => {
+  const { root, document, media, click, all } = setup()
+  transcript(root)
+  document.getSelection()!.selectAllChildren(all('.transcript-text')[2])
+  click(all('.transcript-text')[2])
+  assert.equal(media.currentTime, 0, 'the words are being read')
+  click(all('.transcript-time')[2])
+  assert.equal(media.currentTime, 8.7)
+})
+
+test('transcript: a link in the words of a cue is followed, and does not seek', () => {
+  const { root, media, click, one, all } = setup()
+  all('.transcript-text')[2].innerHTML = 'See <a href="#notes">the notes</a>.'
+  transcript(root)
+  click(one('.transcript-text a'))
+  assert.equal(media.currentTime, 0)
+})
+
+test('transcript: a media the page hands over is followed when it stands outside the document', () => {
+  const { root, document, current } = setup()
+  const media = document.createElement('audio') as unknown as HTMLMediaElement
+  const control = stub(media, { duration: 25 })
+  transcript(root, { media })
+  control.advance(9)
+  assert.deepEqual(current(), ['The line being spoken is marked.'])
+})
+
+test('transcript: cues written or hidden while nothing plays move the mark and the tab stop', async () => {
+  const { root, list, control, current, stops, all } = setup({ currentTime: 9 })
+  transcript(root)
+  assert.deepEqual(stops(), ['-1', '-1', '0', '-1'])
+  all('.transcript-cue')[2].hidden = true
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.deepEqual(stops(), ['-1', '0', '-1', '-1'], 'a search that hides the current cue leaves a way into the list')
+  list.innerHTML = cueMarkup
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.deepEqual(current(), ['The line being spoken is marked.'], 'rows a renderer wrote anew')
+  assert.deepEqual(stops(), ['-1', '-1', '0', '-1'])
+  assert.equal(control.state.currentTime, 9)
+})
+
+test('transcript: the way back that goes because the list follows again gives its focus to the current time', () => {
+  const { root, list, document, control, back, all } = setup()
+  transcript(root)
+  const scroll = { top: 0 }
+  layout(list, scroll)
+  control.advance(9)
+  list.dispatchEvent(new Event('wheel'))
+  scroll.top = 300
+  list.dispatchEvent(new Event('scroll'))
+  assert.equal(back.hidden, false)
+  back.focus()
+  scroll.top = 40
+  list.dispatchEvent(new Event('scroll'))
+  assert.equal(back.hidden, true)
+  assert.ok(document.activeElement === all('.transcript-time')[2])
+})
+
+test('transcript: inside a shadow root it finds its media and hears it', () => {
+  const page = dom('<div id="host"></div>')
+  errors = page.errors
+  const shadow = page.one<any>('#host').attachShadow({ mode: 'open' })
+  shadow.innerHTML = markup()
+  const control = stub(shadow.querySelector('#episode'), { duration: 25 })
+  transcript(shadow.querySelector('.transcript'))
+  control.advance(5)
+  assert.equal(shadow.querySelector('.transcript-cue[aria-current="true"] .transcript-text')?.textContent, 'Each line is a cue.')
+})

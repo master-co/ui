@@ -318,8 +318,9 @@ test('player: a click on the picture plays and pauses it; a tap on faded control
   await new Promise(resolve => setTimeout(resolve, 20))
   assert.equal(root.style.getPropertyValue('--player-idle'), '1', 'still, the controls fade')
   pointer(media, 'pointerdown', { pointerType: 'touch' })
-  assert.equal(root.style.getPropertyValue('--player-idle'), '0')
+  assert.equal(root.style.getPropertyValue('--player-idle'), '1', 'shown before the click, the control under the finger would take it')
   click(media)
+  assert.equal(root.style.getPropertyValue('--player-idle'), '0')
   assert.equal(pressed('play'), 'true', 'the tap showed the controls and did not pause')
   pointer(media, 'pointerdown', { pointerType: 'touch' })
   click(media)
@@ -398,4 +399,84 @@ test('player: setting value to the time the media is at changes nothing', () => 
   assert.deepEqual(heard, [], 'the media is not asked to seek')
   handle.value = 20
   assert.deepEqual(heard, ['seeking', 'seeked'])
+})
+
+test('player: a tap on faded controls that turns into a scroll or a long press brings them back without a click', async () => {
+  for (const type of ['pointercancel', 'contextmenu']) {
+    const { root, media, click, pointer } = setup('video')
+    player(root, { idle: 5 })
+    click(media)
+    await new Promise(resolve => setTimeout(resolve, 20))
+    pointer(media, 'pointerdown', { pointerType: 'touch' })
+    pointer(media, type, { pointerType: 'touch' })
+    assert.equal(root.style.getPropertyValue('--player-idle'), '0', type)
+  }
+})
+
+test('player: the controls stay while a slider is held, however still the pointer is and wherever it goes', async () => {
+  const { root, document, part, pointer } = setup('video', { duration: 60 })
+  player(root, { idle: 5 })
+  const idle = () => root.style.getPropertyValue('--player-idle')
+  for (const name of ['seek', 'volume']) {
+    pointer(part(name), 'pointerdown', { pointerType: 'mouse', button: 0 })
+    await new Promise(resolve => setTimeout(resolve, 25))
+    assert.equal(idle(), '0', `${name} held still`)
+    pointer(root, 'pointerleave', { pointerType: 'mouse' })
+    assert.equal(idle(), '0', `${name} dragged past the edge`)
+    pointer(document.body, 'pointerup', { pointerType: 'mouse' })
+    await new Promise(resolve => setTimeout(resolve, 25))
+    assert.equal(idle(), '1', `${name} let go, they fade`)
+  }
+})
+
+test('player: a media given another source while it plays has stopped, and says it only by being emptied', () => {
+  const { root, control, pressed } = setup('audio', { duration: 60, paused: false })
+  player(root)
+  assert.equal(pressed('play'), 'true')
+  control.state.paused = true
+  control.fire('emptied')
+  assert.equal(pressed('play'), 'false')
+})
+
+test('player: a captions track taken away takes the captions button with it', () => {
+  const { root, media, control, part, window } = setup('video', { tracks: [{ kind: 'captions', mode: 'showing', cues: null }] })
+  player(root)
+  assert.equal(part('captions').hidden, false)
+  control.state.tracks.length = 0
+  media.textTracks.dispatchEvent(new window.Event('removetrack') as any)
+  assert.equal(part('captions').hidden, true)
+})
+
+test('player: inside a shadow root it finds its menu of speeds and knows its own full screen and window', () => {
+  const page = dom('<div id="host"></div>')
+  errors = page.errors
+  const shadow = page.one<any>('#host').attachShadow({ mode: 'open' })
+  shadow.innerHTML = markup('video')
+  const root = shadow.querySelector('.player')
+  const media = root.querySelector('.player-media')
+  stub(media, { duration: 60 })
+  player(root)
+  const radio = shadow.querySelector('.menu-input[value="1.5"]')
+  radio.checked = true
+  radio.dispatchEvent(new page.window.Event('change', { bubbles: true }))
+  assert.equal(media.playbackRate, 1.5)
+  // The document names the host in each case; the shadow root names what is really there.
+  Object.defineProperty(page.document, 'fullscreenElement', { value: page.one('#host'), configurable: true })
+  Object.defineProperty(shadow, 'fullscreenElement', { value: root, configurable: true })
+  Object.defineProperty(page.document, 'pictureInPictureElement', { value: page.one('#host'), configurable: true })
+  Object.defineProperty(shadow, 'pictureInPictureElement', { value: media, configurable: true })
+  page.document.dispatchEvent(new page.window.Event('fullscreenchange'))
+  assert.equal(root.querySelector('.player-fullscreen').getAttribute('aria-pressed'), 'true')
+  assert.equal(root.querySelector('.player-pip').getAttribute('aria-pressed'), 'true')
+})
+
+test('player: a source that fails once play was asked for is paused, so the button does not say it plays', () => {
+  const { root, media, control, pressed, click, part } = setup('audio')
+  player(root)
+  click(part('play'))
+  assert.equal(pressed('play'), 'true')
+  Object.defineProperty(media, 'error', { value: { code: 4 }, configurable: true })
+  control.fire('error')
+  assert.equal(media.paused, true)
+  assert.equal(pressed('play'), 'false')
 })

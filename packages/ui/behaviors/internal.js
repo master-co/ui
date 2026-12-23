@@ -113,6 +113,17 @@ export function step(items, from, by, wrap = true) {
   return items[Math.min(items.length - 1, Math.max(0, index + by))]
 }
 
+/**
+ * The document or the shadow root an element stands in now, where the ids it names and the element with focus are
+ * found. It is asked each time: an element in a fragment has the fragment as its root until it is inserted.
+ * @param {Element} element
+ * @returns {Document | ShadowRoot}
+ */
+export function treeOf(element) {
+  const root = element.getRootNode()
+  return /** @type {Document | ShadowRoot} */ (root.nodeType === 9 || 'host' in root ? root : element.ownerDocument)
+}
+
 let ids = 0
 
 /**
@@ -253,10 +264,12 @@ export function chipName(group) {
 }
 
 /**
- * Whether the caret stands at the start of a field with nothing selected, where the keys reach the chips.
+ * Whether the caret stands at the start of a field with nothing selected, where the keys reach the chips. An email
+ * field does not say where its caret is: it is known to be at the start only while the field is empty.
  * @param {HTMLInputElement} field
  */
 function atStart(field) {
+  if (field.selectionStart === null) return !field.value
   return field.selectionStart === 0 && field.selectionEnd === 0
 }
 

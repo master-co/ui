@@ -26,6 +26,8 @@
 
   let { media, cues, returnLabel = 'Back to current', class: className, ...root }: TranscriptProps = $props()
   const attach = behavior(transcript, () => ({ draw: false }))
+  // Every time in one form, with the hours once any cue is an hour in, as the behavior writes them from a track.
+  const hours = $derived(cues.some(cue => cue.start >= 3600))
 </script>
 
 <!--
@@ -36,7 +38,7 @@
   <ol class="transcript-list scroll-area">
     {#each cues as cue, index (`${cue.start}-${index}`)}
       <li class="transcript-cue" data-start={cue.start}>
-        <button type="button" class="transcript-time">{clock(cue.start)}</button>
+        <button type="button" class="transcript-time">{clock(cue.start, hours)}</button>
         <p class="transcript-text">
           {#if cue.speaker !== undefined}<span class="transcript-speaker">{cue.speaker}</span>{/if}
           {cue.text}

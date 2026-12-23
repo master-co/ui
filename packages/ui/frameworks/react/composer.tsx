@@ -90,6 +90,8 @@ export function Composer({ suggestions = [], filter = true, onSuggest, onAccept,
   const listed = suggestions.length
     ? { 'aria-autocomplete': 'list' as const, 'aria-haspopup': 'listbox' as const, 'aria-controls': suggestions.map((_, index) => `${id}list${index}`).join(' ') }
     : {}
+  // A condition that did not hold leaves null or false behind: that is nothing, and draws no empty row.
+  const holds = (part: ReactNode) => part !== undefined && part !== null && typeof part !== 'boolean'
   return (
     <form className={className ? `composer ${className}` : 'composer'} style={style} onSubmit={onSubmit} action={action} ref={ref}>
       {suggestions.map((list, index) => (
@@ -106,10 +108,10 @@ export function Composer({ suggestions = [], filter = true, onSuggest, onAccept,
           {list.empty !== undefined && <div className="listbox-empty">{list.empty}</div>}
         </div>
       ))}
-      {attachments !== undefined && <div className="composer-attachments">{attachments}</div>}
+      {holds(attachments) && <div className="composer-attachments">{attachments}</div>}
       <textarea className="composer-field" {...listed} {...field} />
       <div className="composer-status" role="status" />
-      {children !== undefined && <div className="composer-toolbar">{children}</div>}
+      {holds(children) && <div className="composer-toolbar">{children}</div>}
     </form>
   )
 }

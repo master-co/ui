@@ -12,7 +12,8 @@
  * the view, it stops following and shows `transcript-return`; that button, a cue the reader chooses, or the
  * reader scrolling the current cue back into view, starts it again.
  *
- * A press on a cue, or Enter on its time, sets the media's time to its start. The times are one tab stop:
+ * A press on a cue, or Enter on its time, sets the media's time to its start; a link in its words is followed instead.
+ * The times are one tab stop:
  * the arrow keys, Home and End move between them (a roving `tabindex`).
  *
  * The cues are the page's, written in the list, or a renderer's. When the list is empty the behavior writes
@@ -20,7 +21,7 @@
  * track loads its cues only once it is not disabled, so the behavior sets a disabled track to `hidden`, which
  * shows nothing over the picture, and removes the rows it wrote when it detaches.
  */
-import { clock, pressed } from './internal.js'
+import { clock, pressed, treeOf } from './internal.js'
 
 /** How a time is written on the controls, for a renderer that writes the first HTML itself: 0:05, 12:40, 1:02:09. */
 export { clock }
@@ -68,7 +69,7 @@ export function transcript(root, options = {}) {
   const find = () => {
     if (options.media) return options.media
     const id = root.getAttribute('aria-controls')
-    const named = id ? document.getElementById(id) : null
+    const named = id ? treeOf(root).getElementById(id) : null
     return /** @type {HTMLMediaElement | null} */ (named?.matches('audio, video') ? named : named?.querySelector('.player-media, audio, video') ?? null)
   }
   const list = /** @type {HTMLElement} */ (root.querySelector('.transcript-list') ?? root)
@@ -146,7 +147,13 @@ export function transcript(root, options = {}) {
   /** @param {boolean} value */
   const setAway = (value) => {
     away = value
-    if (back) back.hidden = !value
+    if (!back) return
+    // The button goes once the list follows again, whoever brought it back: focus it holds goes to the current time.
+    // After a press, without the keyboard's ring, which Safari would draw on it after a tap.
+    if (!value && !back.hidden && back.contains(treeOf(root).activeElement)) {
+      time(current)?.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(root.ownerDocument) ? { focusVisible: false } : {}) }))
+    }
+    back.hidden = !value
   }
 
   /** Scroll the list, and nothing around it, to put the current cue in its middle. */
@@ -162,7 +169,8 @@ export function transcript(root, options = {}) {
   const original = new Map()
   /** The time a reader enters the list at: the current cue's, or the one focus is on, or the first. */
   const rove = () => {
-    const inside = list.contains(document.activeElement) ? document.activeElement?.closest('.transcript-cue') : null
+    const focused = treeOf(root).activeElement
+    const inside = list.contains(focused) ? focused?.closest('.transcript-cue') : null
     // A hidden cue cannot take focus: the stop is then the nearest shown cue before it, or the first shown.
     const open = shown()
     const before = (/** @type {Element | null | undefined} */ cue) => {
@@ -200,10 +208,17 @@ export function transcript(root, options = {}) {
     if (!away) follow(!jump)
   }
 
-  // A media's events do not bubble; the document hears them on their way down.
+  // A media's events do not bubble; the document, or the shadow root, hears them on their way down. A media the page
+  // hands over may stand in neither, so it is heard itself.
+  const heard = options.media ?? treeOf(root)
   for (const type of ['timeupdate', 'seeked', 'loadedmetadata']) {
-    document.addEventListener(type, (event) => { if (event.target === find()) mark() }, { signal, capture: true })
+    heard.addEventListener(type, (event) => { if (event.target === find()) mark() }, { signal, capture: true })
   }
+
+  // Cues a renderer writes, or a search hides and shows, while nothing plays: the mark and the tab stop follow them.
+  const rows = new MutationObserver(() => mark())
+  rows.observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] })
+  signal.addEventListener('abort', () => rows.disconnect())
 
   // The reader scrolls: a scroll that follows their own input and leaves the current cue out of view stops the following.
   const reader = () => { intent = Date.now() }
@@ -229,11 +244,16 @@ export function transcript(root, options = {}) {
 
   // A cue plays from its time: a press anywhere on it, or Enter and Space on its time button.
   list.addEventListener('click', (event) => {
-    const cue = /** @type {Element} */ (event.target).closest?.('.transcript-cue')
+    const target = /** @type {Element} */ (event.target)
+    const cue = target.closest?.('.transcript-cue')
     if (!cue || !list.contains(cue)) return
-    // A reader selecting the words is reading, not seeking.
+    // A link or a button in the words does what it says, and does not seek too.
+    const control = target.closest('a[href], button, input, select, textarea, summary, label')
+    const asked = control?.matches('.transcript-time') ?? false
+    if (control && !asked && cue.contains(control)) return
+    // A reader selecting the words is reading, not seeking. The time is pressed to seek, whatever is selected.
     const selection = document.getSelection?.()
-    if (selection && !selection.isCollapsed && cue.contains(selection.anchorNode)) return
+    if (!asked && selection && !selection.isCollapsed && cue.contains(selection.anchorNode)) return
     if (!Number.isFinite(start(cue))) return
     const media = find()
     if (!media) return
@@ -264,10 +284,10 @@ export function transcript(root, options = {}) {
   }, { signal })
 
   back?.addEventListener('click', () => {
+    // A browser that does not focus a pressed button (Safari) still puts the reader back in the list.
+    back.focus({ preventScroll: true })
     setAway(false)
     follow()
-    // After a press, without the keyboard's ring, which Safari would draw on it after a tap.
-    time(current)?.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(root.ownerDocument) ? { focusVisible: false } : {}) }))
     rove()
   }, { signal })
 

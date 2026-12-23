@@ -33,9 +33,18 @@
     min-width: 0;
     /* Lets block-size travel from 0 to auto. */
     interpolate-size: allow-keywords;
+    /*
+     * What the state of a step gives its own line. Each step sets these anew, so a running or a failed one does not
+     * hand its ink to the steps nested in its detail.
+     */
+    --trace-ink: initial;
+    --trace-sign: initial;
+    --trace-dot: initial;
+    --trace-live: none;
+    --trace-ring: none;
 
     /* The line from under this marker to the next one. */
-    &:not(:last-child)::before {
+    &:not(:nth-last-child(1 of :not([hidden])))::before {
       content: '';
       position: absolute;
       inset-block: calc(var(--trace-padding) + var(--trace-marker) + .125rem) calc(-1 * var(--trace-padding) + .125rem);
@@ -45,11 +54,11 @@
     }
 
     /* A bare marker draws only its dot, 6px in the middle of the box: the line keeps 4px from the dot itself. */
-    &:not(:last-child):has(.trace-marker:empty)::before {
+    &:not(:nth-last-child(1 of :not([hidden]))):has(.trace-marker:empty)::before {
       inset-block-start: calc(var(--trace-padding) + (var(--trace-marker) + .375rem) / 2 + .25rem);
     }
 
-    &:not(:last-child):has(+ .trace-step .trace-marker:empty)::before {
+    &:not(:nth-last-child(1 of :not([hidden]))):has(+ .trace-step .trace-marker:empty)::before {
       inset-block-end: calc(.25rem - var(--trace-padding) - (var(--trace-marker) - .375rem) / 2);
     }
 
@@ -79,30 +88,15 @@
 
     /* Running: the words come forward and a bare dot sends out a ring. */
     &[aria-busy="true"] {
-      .trace-summary {
-        color: var(--color-text-strong);
-      }
-
-      .trace-marker:empty::before {
-        background: var(--color-text-strong);
-        animation: trace-live 1.8s var(--easing-glide) infinite;
-      }
+      --trace-ink: var(--color-text-strong);
+      --trace-dot: var(--color-text-strong);
+      --trace-live: trace-live;
     }
 
     /* Failed: the dot, an icon and the fact at the end of the line take the danger ink. */
     &.trace-failed {
-      .trace-marker {
-        --icon-color: var(--color-danger);
-        color: var(--color-danger);
-      }
-
-      .trace-marker:empty::before {
-        background: var(--color-danger);
-      }
-
-      .trace-meta {
-        color: var(--color-danger);
-      }
+      --trace-sign: var(--color-danger);
+      --trace-dot: var(--color-danger);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -110,24 +104,24 @@
         transition-property: opacity, content-visibility;
       }
 
-      &[aria-busy="true"] .trace-marker:empty::before {
-        box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-text-strong) 12%, transparent);
-        animation: none;
+      &[aria-busy="true"] {
+        --trace-live: none;
+        --trace-ring: 0 0 0 3px color-mix(in oklab, var(--color-text-strong) 12%, transparent);
       }
     }
 
     /* Colors that are not system colors turn to Canvas here, so the line and the dots of a running or failed step name one. */
     @media (forced-colors: active) {
-      &:not(:last-child)::before {
+      &:not(:nth-last-child(1 of :not([hidden])))::before {
         background: CanvasText;
       }
 
-      &[aria-busy="true"] .trace-marker:empty::before {
-        background: Highlight;
+      &[aria-busy="true"] {
+        --trace-dot: Highlight;
       }
 
-      &.trace-failed .trace-marker:empty::before {
-        background: CanvasText;
+      &.trace-failed {
+        --trace-dot: CanvasText;
       }
     }
   }
@@ -142,6 +136,8 @@
     padding: var(--trace-padding) 0;
     border-radius: calc((var(--radius-chip) - 2px) * var(--corner-scale));
     corner-shape: var(--corner-shape);
+    /* The ink of a running step, or the trace's own. */
+    color: var(--trace-ink);
     list-style: none;
     overflow-wrap: anywhere;
     -webkit-tap-highlight-color: transparent;
@@ -215,25 +211,27 @@
   /* The marker's column, as tall as the first line of words. Empty, it is a dot. */
   .trace-marker {
     --icon-size: .875rem;
-    --icon-color: var(--color-text-muted);
+    --icon-color: var(--trace-sign, var(--color-text-muted));
     display: grid;
     flex: none;
     place-items: center;
     width: var(--trace-marker);
     height: var(--trace-marker);
-    color: var(--color-text-muted);
+    color: var(--trace-sign, var(--color-text-muted));
 
     &:empty::before {
       content: '';
       width: .375rem;
       height: .375rem;
       border-radius: 999px;
-      background: var(--color-line-mark);
+      background: var(--trace-dot, var(--color-line-mark));
+      box-shadow: var(--trace-ring);
+      animation: var(--trace-live) 1.8s var(--easing-glide) infinite;
     }
 
     @media (forced-colors: active) {
       &:empty::before {
-        background: CanvasText;
+        background: var(--trace-dot, CanvasText);
       }
     }
   }
@@ -242,16 +240,20 @@
   .trace-meta {
     order: 2;
     flex: none;
+    /* A long fact in a narrow trace wraps in its own share of the line, and leaves the words the rest. */
+    max-width: 40%;
     margin-inline-start: auto;
     padding-inline-start: .5rem;
-    color: var(--color-text-muted);
+    color: var(--trace-sign, var(--color-text-muted));
     font-size: var(--font-size-meta);
     font-variant-numeric: tabular-nums;
+    text-align: end;
     font-family: var(--font-family-figures, inherit);
   }
 
   /* What stands behind the step, on the edge of its words. */
   .trace-detail {
+    margin: 0;
     margin-inline-start: calc(var(--trace-marker) + .5rem);
     padding: .125rem 0 .625rem;
     color: var(--color-text-muted);

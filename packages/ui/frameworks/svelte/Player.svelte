@@ -59,7 +59,7 @@
   const id = $props.id()
   const speeds = `${id}-speeds`
   const first = untrack(() => time) ?? 0
-  const rate = $derived(rates.includes(1) ? 1 : rates[0])
+  const rate = $derived(rates.includes(1) ? 1 : rates[0] ?? 1)
   let media = $state<HTMLMediaElement>()
   // The behavior finds its media as it attaches. Audio and video are two elements, so it attaches again when `video` changes.
   const seen = (element: HTMLElement, options?: { video?: boolean, valueText?: (time: number, duration: number) => string, rateText?: (rate: number) => string }) => player(element, { ...(options?.valueText && { valueText: options.valueText }), ...(options?.rateText && { rateText: options.rateText }) })
@@ -73,7 +73,8 @@
   $effect(() => {
     const play = playing
     if (!media || play === undefined || play === !media.paused) return
-    if (play) media.play()?.catch?.(() => {})
+    // A browser that refuses to play says so only here: the owner hears that it is not playing after all.
+    if (play) media.play()?.catch?.(() => { if (media?.paused) told() })
     else media.pause()
   })
 
@@ -90,6 +91,8 @@
     playing = now
     onPlayingChange?.(now)
   }
+  // Given another source while it plays, the media stops and says only that it was emptied.
+  const emptied = () => { if (playing) told() }
 </script>
 
 {#snippet controls()}
@@ -106,7 +109,7 @@
       <svg class="icon player-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6L4.4365 6A0.6 0.6 0 0 0 4.8378 5.846L6.9986 3.9013A0.6 0.6 0 0 1 8 4.3472L8 11.6528A0.6 0.6 0 0 1 6.9986 12.0987L4.8378 10.154A0.6 0.6 0 0 0 4.4365 10L2.6 10A0.6 0.6 0 0 1 2 9.4L2 6.6A0.6 0.6 0 0 1 2.6 6Z" /><path d="M11 6.3333L14.3333 9.6667" /><path d="M14.3333 6.3333L11 9.6667" /></svg>
     </button>
     <input type="range" class="slider player-volume" min="0" max="1" step="0.05" value="1" aria-label={name.volume} />
-    <button type="button" class="player-button player-speed" popovertarget={speeds} aria-label={name.speed}>{rate}×</button>
+    <button type="button" class="player-button player-speed" popovertarget={speeds} aria-label={name.speed}>{rateText ? rateText(rate) : `${rate}×`}</button>
     <div id={speeds} popover="auto" class="menu menu-top menu-end">
       {#each rates as each (each)}
         <label class="menu-item">
@@ -140,13 +143,13 @@
   {#if video}
     <!-- The captions are the page's to give, in `tracks`; a video without speech needs none. -->
     <!-- svelte-ignore a11y_media_has_caption -->
-    <video class="player-media" {src} {poster} controls preload="metadata" playsinline bind:this={media} ontimeupdate={tell} onseeked={tell} onplay={told} onpause={told} onended={told}>
+    <video class="player-media" {src} {poster} controls preload="metadata" playsinline bind:this={media} ontimeupdate={tell} onseeked={tell} onplay={told} onpause={told} onended={told} onemptied={emptied}>
       {#each tracks as track (track.src)}
         <track src={track.src} kind={track.kind ?? 'captions'} srclang={track.srclang} label={track.label} default={track.default} />
       {/each}
     </video>
   {:else}
-    <audio class="player-media" {src} controls preload="metadata" bind:this={media} ontimeupdate={tell} onseeked={tell} onplay={told} onpause={told} onended={told}></audio>
+    <audio class="player-media" {src} controls preload="metadata" bind:this={media} ontimeupdate={tell} onseeked={tell} onplay={told} onpause={told} onended={told} onemptied={emptied}></audio>
   {/if}
   {@render controls()}
 </div>

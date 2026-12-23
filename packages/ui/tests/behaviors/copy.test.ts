@@ -171,3 +171,15 @@ test('copy: detaching empties the status and stops copying', async () => {
   await tick()
   assert.deepEqual(written, ['pk_live_9f2c'])
 })
+
+test('copy: inside a shadow root it copies what stands there', async () => {
+  const page = dom('<div id="host"></div>')
+  const written = clipboard(page)
+  const shadow = page.one<any>('#host').attachShadow({ mode: 'open' })
+  shadow.innerHTML = '<code id="key">pk_live_9f2c</code><button type="button" class="btn copy" commandfor="key" command="--copy">Copy</button><output class="copy-status"></output>'
+  copy(shadow.querySelector('.copy'))
+  page.click(shadow.querySelector('.copy'))
+  await tick()
+  assert.deepEqual(written, ['pk_live_9f2c'])
+  assert.deepEqual(page.errors, [])
+})

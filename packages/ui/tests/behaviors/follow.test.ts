@@ -388,3 +388,57 @@ test('follow: a wheel held with Shift scrolls across and leaves the region follo
   root.dispatchEvent(across)
   assert.equal(handle.value, true)
 })
+
+test('follow: stopped by the application as it attaches, the scroll that attaching made does not start it again', () => {
+  const { root, scroll, latest, heard, max } = setup()
+  const handle = follow(root)
+  handle.value = false
+  scroll(max())
+  assert.equal(handle.value, false)
+  assert.equal(latest().hidden, false)
+  assert.deepEqual(heard, [])
+  scroll(300)
+  scroll(max())
+  assert.equal(handle.value, true, 'the reader who comes back to the end is followed')
+})
+
+test('follow: the way back that hides as End brings the region to its end gives its focus to the region', () => {
+  const { root, document, scroll, latest, max } = setup()
+  const handle = follow(root)
+  scroll(200)
+  latest().focus()
+  scroll(max())
+  assert.equal(latest().hidden, true)
+  assert.ok(document.activeElement === root)
+  scroll(200)
+  latest().focus()
+  handle.value = true
+  assert.ok(document.activeElement === root, 'and when the application follows again')
+})
+
+test('follow: Shift+Space scrolls toward the start and stops following, except on a button', () => {
+  const { root, key, document } = setup()
+  const handle = follow(root)
+  key(root, ' ')
+  assert.equal(handle.value, true, 'Space alone goes to the end')
+  const button = document.createElement('button')
+  root.querySelector('li')!.append(button as any)
+  key(button, ' ', { shiftKey: true })
+  assert.equal(handle.value, true)
+  key(root, ' ', { shiftKey: true })
+  assert.equal(handle.value, false)
+})
+
+test('follow: a key pressed in a scroller inside that takes it leaves the region following', () => {
+  const { root, key, document } = setup()
+  const handle = follow(root)
+  const code = document.createElement('pre') as any
+  code.style.overflowY = 'auto'
+  root.querySelector('li')!.append(code)
+  Object.defineProperty(code, 'scrollTop', { value: 40, writable: true, configurable: true })
+  key(code, 'ArrowUp')
+  assert.equal(handle.value, true)
+  code.scrollTop = 0
+  key(code, 'ArrowUp')
+  assert.equal(handle.value, false, 'at its own start the key goes on to the region')
+})

@@ -78,6 +78,8 @@ export function Player({ src, video, poster, tracks = [], label, time, defaultTi
     }
     for (const type of ['timeupdate', 'seeked']) element.addEventListener(type, tell, { signal: controller.signal })
     for (const type of ['play', 'pause', 'ended']) element.addEventListener(type, told, { signal: controller.signal })
+    // Given another source while it plays, the media stops and says only that it was emptied.
+    element.addEventListener('emptied', () => { if (said.current.playing) told() }, { signal: controller.signal })
     if (first && element.currentTime !== first) element.currentTime = first
     return () => controller.abort()
   // The media is another element once `video` changes: its events are heard on the one that is there.
@@ -95,12 +97,17 @@ export function Player({ src, video, poster, tracks = [], label, time, defaultTi
     if (playing === undefined) return
     said.current.playing = playing
     if (!element || playing === !element.paused) return
-    if (playing) element.play()?.catch?.(() => {})
+    // A browser that refuses to play says so only here: the owner hears that it is not playing after all.
+    if (playing) element.play()?.catch?.(() => {
+      if (media.current !== element || !element.paused || !said.current.playing) return
+      said.current.playing = false
+      live.current.onPlayingChange?.(false)
+    })
     else element.pause()
   }, [playing])
 
   const Media = video ? 'video' : 'audio'
-  const rate = rates.includes(1) ? 1 : rates[0]
+  const rate = rates.includes(1) ? 1 : rates[0] ?? 1
   return (
     <div className={[ 'player', video && 'player-video', className ].filter(Boolean).join(' ')} role="group" aria-label={label} ref={ref} {...root}>
       <Media className="player-media" src={src} poster={video ? poster : undefined} controls preload="metadata" playsInline={video || undefined} ref={media}>
@@ -119,7 +126,7 @@ export function Player({ src, video, poster, tracks = [], label, time, defaultTi
           <svg className="icon player-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.6 6L4.4365 6A0.6 0.6 0 0 0 4.8378 5.846L6.9986 3.9013A0.6 0.6 0 0 1 8 4.3472L8 11.6528A0.6 0.6 0 0 1 6.9986 12.0987L4.8378 10.154A0.6 0.6 0 0 0 4.4365 10L2.6 10A0.6 0.6 0 0 1 2 9.4L2 6.6A0.6 0.6 0 0 1 2.6 6Z" /><path d="M11 6.3333L14.3333 9.6667" /><path d="M14.3333 6.3333L11 9.6667" /></svg>
         </button>
         <input type="range" className="slider player-volume" min={0} max={1} step={0.05} defaultValue={1} aria-label={name.volume} />
-        <button type="button" className="player-button player-speed" popoverTarget={speeds} aria-label={name.speed}>{`${rate}×`}</button>
+        <button type="button" className="player-button player-speed" popoverTarget={speeds} aria-label={name.speed}>{rateText ? rateText(rate) : `${rate}×`}</button>
         <div id={speeds} popover="auto" className="menu menu-top menu-end">
           {rates.map(each => (
             <label className="menu-item" key={each}>

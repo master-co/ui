@@ -414,3 +414,29 @@ test('carousel: a track drawn from the start is not scrolled by its first measur
     delete (globalThis as any).ResizeObserver
   }
 })
+
+test('carousel: a carousel inside a slide keeps its own slides, dots, buttons and status', () => {
+  const inner = `<div class="carousel-view" id="inner">
+    <div class="carousel"><div class="carousel-slide" id="i-one">1</div><div class="carousel-slide" id="i-two">2</div></div>
+    <button type="button" class="carousel-previous"></button><button type="button" class="carousel-next"></button>
+    <div class="carousel-dots"><button type="button" class="carousel-dot" aria-controls="i-one"></button><button type="button" class="carousel-dot" aria-controls="i-two"></button></div>
+    <output class="carousel-status"></output>
+  </div>`
+  const page = dom(markup.replace('>Atlas<', `>${inner}<`))
+  const root = page.one<HTMLElement>('.carousel-view')
+  const nested = page.one<HTMLElement>('#inner')
+  const within = carousel(nested)
+  const handle = carousel(root)
+  const marked = () => [...nested.querySelectorAll('.carousel-dot')].map(dot => dot.getAttribute('aria-current'))
+  assert.deepEqual(marked(), ['true', null], 'the outer one leaves the inner dots alone')
+  assert.equal(nested.querySelector('.carousel-status')!.textContent, '1 of 2')
+  page.click(nested.querySelector('.carousel-next'))
+  assert.equal(within.value, 'i-two', 'the inner buttons are its own, though they stand in a slide')
+  assert.equal(handle.value, 'atlas')
+  const next = [...root.querySelectorAll('.carousel-next')].find(each => !nested.contains(each))
+  page.click(next)
+  assert.equal(handle.value, 'borealis', 'next goes to the next slide of the outer one')
+  assert.deepEqual(marked(), [null, 'true'])
+  assert.equal(nested.querySelector('.carousel-status')!.textContent, '2 of 2')
+  assert.deepEqual(page.errors, [])
+})
