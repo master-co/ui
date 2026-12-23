@@ -27,7 +27,7 @@
 /** @typedef {import('./chart-core.js').ChartData} ChartData */
 
 /** @param {ChartKit} kit */
-function form({ config, layout, shown, format, nameAxis, percent, clamp, real, round, span }) {
+function form({ config, layout, shown, format, nameAxis, percent, clamp, real, round, span, add }) {
   const labels = config.labels ?? []
   const columns = Math.max(labels.length, ...shown.map((series) => series.values?.length ?? 0), 0)
   const rows = shown.length
@@ -36,8 +36,8 @@ function form({ config, layout, shown, format, nameAxis, percent, clamp, real, r
   const most = config.max ?? (numbers.length ? Math.max(...numbers) : 1)
   // Around a midpoint the scale reaches as far under it as over it: the further of the two ends, on both sides.
   const middle = real(config.midpoint) ? config.midpoint : null
-  const reach = middle === null ? 0 : Math.max(Math.abs(most - middle), Math.abs(least - middle))
-  const [low, high] = middle === null ? [least, most] : [middle - reach, middle + reach]
+  const reach = middle === null ? 0 : Math.max(Math.abs(add(most, -middle)), Math.abs(add(least, -middle)))
+  const [low, high] = middle === null ? [least, most] : [add(middle, -reach), add(middle, reach)]
   /** The color of a row's cells over the midpoint, and under it: two that every common kind of color blindness tells apart. */
   const over = (/** @type {typeof shown[number]} */ series) => (middle === null ? series.category : series.category ?? 'blue')
   const under = (/** @type {typeof shown[number]} */ series) => (over(series) === 'orange' ? 'blue' : 'orange')
@@ -57,7 +57,8 @@ function form({ config, layout, shown, format, nameAxis, percent, clamp, real, r
     const categories = new Set(shown.map(over))
     const category = categories.size === 1 ? over(shown[0]) : middle === null ? undefined : 'blue'
     // An end under zero is parted from the other by a dash with room around it, which is not read as its sign.
-    const ends = high > low ? `${format(low)}${/^[-−]/.test(format(low)) ? ' – ' : '–'}${format(high)}` : format(low)
+    // Hebrew, Arabic and Persian write a mark of direction before the sign.
+    const ends = high > low ? `${format(low)}${/^[\u061c\u200e\u200f]*[-−]/.test(format(low)) ? ' – ' : '–'}${format(high)}` : format(low)
     layout.legendLabel = config.legendLabel ?? 'Scale'
     layout.scale = middle === null || !reach
       ? { low: format(low), high: format(high), steps: high > low ? [0, 0.25, 0.5, 0.75, 1].map(tone) : [tone(1)], label: `${layout.legendLabel}: ${ends}`, category }

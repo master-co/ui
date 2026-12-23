@@ -8,15 +8,15 @@
 /** @typedef {import('./chart-core.js').ChartMark} ChartMark */
 
 /** @param {ChartKit} kit */
-function form({ config, layout, shown, format, legend, valueAxis, nameAxis, scale, percent, real, numbers }) {
+function form({ config, layout, shown, format, legend, valueAxis, nameAxis, scale, percent, real, numbers, add }) {
   const labels = config.labels ?? []
   const count = Math.max(labels.length, ...shown.map((series) => series.values?.length ?? 0), 0)
   const value = (/** @type {typeof shown[number]} */ series, /** @type {number} */ index) => {
     const number = series.values?.[index]
     return real(number) && number > 0 ? number : 0
   }
-  const totals = Array.from({ length: count }, (_, index) => shown.reduce((sum, series) => sum + value(series, index), 0))
-  const grand = totals.reduce((sum, total) => sum + total, 0)
+  const totals = Array.from({ length: count }, (_, index) => shown.reduce((sum, series) => add(sum, value(series, index)), 0))
+  const grand = totals.reduce((sum, total) => add(sum, total), 0)
   const share = numbers(config.locale, { style: 'percent', maximumFractionDigits: 0 })
   const exact = numbers(config.locale, { style: 'percent', maximumFractionDigits: 1 })
   valueAxis(scale(0, 100, 4, 0, 100), { format: (step) => share.format(step / 100) })

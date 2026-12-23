@@ -177,7 +177,8 @@ export async function verifyComponentGeometry(browser: Browser, { theme, scheme,
     })
     for (const header of values.rowHeaders) assert.deepEqual(header, { weight: values.weight, align: 'start' }, 'native and ARIA row headers agree')
     assert.deepEqual(values.roleDisplays, ['table', 'table-row', 'table-cell', 'table-cell'], 'standalone CSS lays out role-based tables without generated utilities')
-    assert.equal(values.numeric, 'end', 'numeric cells retain their logical end alignment')
+    // From right to left a figure sets its own direction, so the cell names the end of the row by its side.
+    assert.equal(values.numeric, direction === 'rtl' ? 'left' : 'end', 'numeric cells retain their logical end alignment')
     const [wideGrid, narrowGrid] = values.grids
     assert.deepEqual({ name: wideGrid.name, display: wideGrid.display, headings: wideGrid.headings, label: wideGrid.label, aligned: wideGrid.aligned, stacked: wideGrid.stacked },
       { name: 'wide', display: 'grid', headings: 'grid', label: 'none', aligned: true, stacked: false }, 'a table grid lays its rows on the tracks it names, and a native table takes them without a utility')

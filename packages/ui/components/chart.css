@@ -775,6 +775,14 @@
      */
     &.chart-bar-partial {
       mask-image: repeating-linear-gradient(-45deg, black 0 1.5px, color-mix(in srgb, black 32%, transparent) 1.5px 5px);
+
+      /*
+       * WebKit masks no shape of an SVG with a gradient, and the bar would stand there as solid as a month that is
+       * over: it is an even tint, as strong as the stripes and their ground come to. Only WebKit reads this font.
+       */
+      @supports (font: -apple-system-body) {
+        fill: color-mix(in oklab, var(--chart-bar-color) 52%, var(--chart-surface));
+      }
     }
 
     /* A waterfall's step up and step down: the two status inks, beside the sign written with the value. */
@@ -1617,8 +1625,23 @@
     letter-spacing: -.02em;
   }
 
+  /*
+   * Words in the middle wrap before they reach the marks: at half the square's side they stand clear of a donut, and
+   * within rings, whose hole is smaller, at two fifths of it and a little.
+   */
+  .chart-body:has(.chart-center) {
+    --chart-center-room: calc(var(--chart-size) * .5);
+
+    &:has(.chart-track) {
+      --chart-center-room: calc(var(--chart-size) * .42);
+    }
+  }
+
   .chart-center-label {
+    max-width: var(--chart-center-room);
     margin: 0;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
     font-size: var(--font-size-caption);
     line-height: 1.3;
   }
@@ -1692,10 +1715,11 @@
   }
 
   /*
-   * Over bars that run across, the readout stands under the row in the upper half of the plot and over it in the
-   * lower half, clear of the bar by --chart-reach, and slides along its own width.
+   * Over rows that run across, bars, stems, spans or boxes, the readout stands under the row in the upper half of the
+   * plot and over it in the lower half, clear of the marks by --chart-reach, and slides along its own width. A row
+   * is told by its hit area, which runs from one side of the plot to the other whatever is drawn in it.
    */
-  .chart-body:has(.chart-bar-across) .chart-tip {
+  .chart-body:has(.chart-bar-across, .chart-hit[x='0'][width='100%']) .chart-tip {
     --chart-tip-gap: .375rem;
     --chart-tip-under: clamp(0, (.5 - var(--chart-y, 0)) * 1000, 1);
     top: calc((var(--chart-y, 0) + var(--chart-reach, 0) * (2 * var(--chart-tip-under) - 1)) * 100%);
@@ -1744,6 +1768,7 @@
     .chart-tip-value {
       grid-row: 1;
       grid-column: 1 / -1;
+      justify-self: center;
       padding: 0;
       color: var(--color-text-strong);
       font: 400 1.5rem/1.15 var(--font-family-figures, var(--font-family-sans));
@@ -1763,7 +1788,11 @@
 
     .chart-tip-name {
       grid-row: 2;
+      max-width: var(--chart-center-room);
       color: inherit;
+      text-wrap: balance;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
 
     &:has(.chart-tip:not([hidden])) .chart-center {
@@ -1812,7 +1841,10 @@
   }
 
   .chart-tip-value {
+    justify-self: end;
     padding-inline-start: .625rem;
+    /* A value keeps its own order in a page that runs from the right: a sign before its figure, 120 before the 100 it is held against. */
+    unicode-bidi: plaintext;
     font-weight: var(--font-weight-control);
     font-variant-numeric: tabular-nums;
     font-family: var(--font-family-figures, inherit);
@@ -1866,8 +1898,12 @@
       --chart-key-mark-width: .5rem;
     }
 
-    /* A scale of tone is one line: its steps give way first, and then the values at its ends. */
+    /*
+     * A scale of tone is one line: its steps give way first, and then the values at its ends. It runs the way the page
+     * does, from the low end, and each value keeps its own order, a sign before its figure.
+     */
     &:has(.chart-scale) {
+      unicode-bidi: plaintext;
       flex-wrap: nowrap;
       overflow-wrap: normal;
     }
@@ -1987,6 +2023,8 @@
   /* A figure after the name: a slice's share, a ring's value. */
   .chart-key-value {
     color: var(--color-text-muted);
+    /* As the readout's: a value keeps its own order whichever way the page runs. */
+    unicode-bidi: plaintext;
     font-variant-numeric: tabular-nums;
     font-family: var(--font-family-figures, inherit);
     /* A figure and its unit are read as one: a long name wraps, and the figure only where it is wider than the legend. */

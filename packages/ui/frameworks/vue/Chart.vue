@@ -5,7 +5,7 @@ export type { ChartConfig, ChartSeries }
 </script>
 
 <script setup lang="ts">
-import { computed, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { chart, chartLayout, type ChartLayout, type ChartMark, type ChartReference, type ChartType } from '@master/ui/behaviors/chart.js'
 import { useBehavior } from './use-behavior'
 
@@ -125,7 +125,11 @@ const root = useTemplateRef<HTMLElement>('root')
 let given: number | null | undefined
 // Attached again, the behavior starts from the point last chosen; `given` is no reactive value, so choosing does not attach it again.
 const behavior = useBehavior(root, chart, () => ({ hidden: first, draw: (next: string[]) => { hidden.value = next }, select, selected: given }), model, {
-  chartselect: (event) => { selected.value = given = (event as CustomEvent<{ index: number | null }>).detail.index },
+  chartselect: (event) => {
+    selected.value = given = (event as CustomEvent<{ index: number | null }>).detail.index
+    // A choice the owner did not take is put back, as a value is.
+    void nextTick(write)
+  },
 })
 const handle = () => behavior.handle() as ReturnType<typeof chart> | undefined
 /** The chosen point is the behavior's: it is written in once the behavior holds the chart, and again when the owner gives another. */

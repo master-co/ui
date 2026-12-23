@@ -405,6 +405,7 @@ function plain(locale) {
  * How the figures of a scale are written: compact once it reaches 10,000, and otherwise in full, with the
  * decimals its step needs, so two ticks of a scale of millionths are not both `0`. A scale that does not begin at
  * zero may run from 100,000 to 100,040: where the compact figures would all be `100K`, they are written in full.
+ * A compact figure keeps the decimals its tick has, two at most: a step of 250,000 is `1.25M`, where one would say `1.3M`.
  * @param {string | undefined} locale @param {number[]} ticks @returns {(value: number) => string}
  */
 function figures(locale, ticks) {
@@ -413,8 +414,9 @@ function figures(locale, ticks) {
   const digits = step > 0 ? clamp(Math.ceil(-Math.log10(step)) + 1, 6, 20) : 6
   const full = numbers(locale, { maximumFractionDigits: digits })
   if (!compact) return (value) => full.format(value)
-  const short = numbers(locale, { notation: 'compact', maximumFractionDigits: 1 })
-  const formatter = new Set(ticks.map((tick) => short.format(tick))).size < ticks.length ? full : short
+  const [tenths, hundredths, exact] = [1, 2, 6].map((places) => numbers(locale, { notation: 'compact', maximumFractionDigits: places }))
+  const short = ticks.every((tick) => tenths.format(tick) === exact.format(tick)) ? tenths : hundredths
+  const formatter = new Set(ticks.map((tick) => tenths.format(tick))).size < ticks.length ? full : short
   return (value) => formatter.format(value)
 }
 
@@ -1672,6 +1674,8 @@ export function chartCore(root, options = {}) {
     const index = /** @type {SVGElement} */ (point).style.getPropertyValue('--chart-index')
     return index === '' ? points().indexOf(/** @type {SVGElement} */ (point)) : Number(index)
   }
+  /** The point the focus is on, also where the chart stands in a shadow root, whose document names only the host. */
+  const focusedPoint = () => pointOf(/** @type {Document | ShadowRoot} */ (root.getRootNode()).activeElement ?? null)
   const chosen = () => (selected === null ? undefined : points().find((point) => indexOf(point) === selected))
 
   /**
@@ -1729,7 +1733,7 @@ export function chartCore(root, options = {}) {
     }
     // Writing takes the points away, and with them the reader's place: the focus and the readout go to the point
     // that now stands where theirs did.
-    const focused = pointOf(document.activeElement)
+    const focused = focusedPoint()
     const opened = reading()
     const place = focused ?? opened
     const index = place ? indexOf(place) : null
@@ -1739,15 +1743,26 @@ export function chartCore(root, options = {}) {
     body.innerHTML = bodyMarkup(layout)
     writing = false
     shown = null
-    // A legend is kept while it names the same series, so a checkbox keeps the focus through the writing.
+    // A legend is kept while it names the same series, so a checkbox keeps the focus through the writing. What
+    // stands beside each checkbox is written again: a share of what is shown, a color, a mark that steps back.
     const legend = root.querySelector('.chart-legend')
+    const holder = document.createElement('div')
+    holder.innerHTML = legendElement(layout)
+    const next = holder.firstElementChild
     const names = boxes().map((box) => box.value).join('\n')
     if (legend && layout.toggle && !layout.scale && layout.legend.length && names === layout.legend.map((key) => key.name).join('\n')) {
-      for (const box of boxes()) box.checked = !hidden.includes(box.value)
+      legend.setAttribute('aria-label', layout.legendLabel)
+      boxes().forEach((box, at) => {
+        box.checked = !hidden.includes(box.value)
+        const key = box.closest('.chart-key')
+        const drawn = next?.children[at]
+        if (!key || !drawn) return
+        key.className = drawn.className
+        // The box itself never leaves the page, or it would lose the focus.
+        for (const node of [...key.childNodes]) if (node !== box) node.remove()
+        key.append(...[...drawn.childNodes].slice(1))
+      })
     } else {
-      const holder = document.createElement('div')
-      holder.innerHTML = legendElement(layout)
-      const next = holder.firstElementChild
       if (!next) legend?.remove()
       else if (legend) legend.replaceWith(next)
       else root.append(next)
@@ -1798,7 +1813,7 @@ export function chartCore(root, options = {}) {
     if (readout) readout.hidden = true
     // The keys come back to the chosen point.
     const point = chosen()
-    if (point && !pointOf(root.ownerDocument.activeElement)) rove(point)
+    if (point && !focusedPoint()) rove(point)
   }
 
   /** The index of the point the readout is open for; null while it is closed. */
@@ -1821,7 +1836,7 @@ export function chartCore(root, options = {}) {
   /** Open the readout at a point from outside, or close it: nothing is said, and the focus stays where it is. @param {number | null} index */
   function read(index) {
     // With no point to open it at, the readout goes back to the point that has the focus, as it does when the pointer leaves.
-    const point = (Number.isInteger(index) ? points().find((each) => indexOf(each) === index) : undefined) ?? pointOf(root.ownerDocument.activeElement)
+    const point = (Number.isInteger(index) ? points().find((each) => indexOf(each) === index) : undefined) ?? focusedPoint()
     if (point) show(point)
     else hide()
     said = open()
@@ -1835,7 +1850,7 @@ export function chartCore(root, options = {}) {
   root.addEventListener('pointerover', (event) => {
     const point = pointOf(event.target)
     if (!point) return
-    const focused = pointOf(root.ownerDocument.activeElement)
+    const focused = focusedPoint()
     // A finger has no hover: the point it is on takes the focus, which marks it as the pointer would.
     if (event.pointerType === 'touch') /** @type {SVGElement} */ (point).focus({ preventScroll: true })
     else if (focused && focused !== point) /** @type {SVGElement} */ (focused).blur()
@@ -1847,14 +1862,14 @@ export function chartCore(root, options = {}) {
     if (pointOf(event.target) && event.target instanceof Element && event.target.hasPointerCapture?.(event.pointerId)) event.target.releasePointerCapture(event.pointerId)
   }, { signal })
   root.addEventListener('pointerleave', () => {
-    const focused = pointOf(root.ownerDocument.activeElement)
+    const focused = focusedPoint()
     if (focused) show(focused)
     else hide()
     tell()
   }, { signal })
   root.addEventListener('pointerout', (event) => {
     if (!pointOf(event.target) || pointOf(event.relatedTarget)) return
-    const focused = pointOf(root.ownerDocument.activeElement)
+    const focused = focusedPoint()
     if (focused) show(focused)
     else hide()
     tell()
@@ -1884,7 +1899,8 @@ export function chartCore(root, options = {}) {
     if (!point || event.altKey || event.ctrlKey || event.metaKey) return
     if (select && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault()
-      return pick(point)
+      // A key that is held chooses once: repeated, it would choose the point and let it go by turns.
+      return event.repeat ? undefined : pick(point)
     }
     const all = points()
     const index = all.indexOf(/** @type {SVGElement} */ (point))
@@ -1929,7 +1945,7 @@ export function chartCore(root, options = {}) {
   if (writes) write()
   // A chart found again with its readout open goes on from there.
   else shown = reading()
-  rove(shown ?? reading() ?? pointOf(root.ownerDocument.activeElement) ?? chosen())
+  rove(shown ?? reading() ?? focusedPoint() ?? chosen())
   mark()
 
   // A renderer may write the points again at any time. Whatever it wrote, one point is still a stop in the tab
@@ -1956,6 +1972,8 @@ export function chartCore(root, options = {}) {
   const detach = () => {
     controller.abort()
     hide()
+    // The charts kept on the same point close theirs too: no pointer will leave this one now.
+    tell()
     // The points the page wrote get back the tabindex they had, as the rows of a tree and the tabs do, and a
     // chart that could be chosen from is a list again.
     for (const element of [root.querySelector('.chart-plot'), ...points()]) if (element) restore(element)
@@ -1985,7 +2003,7 @@ export function chartCore(root, options = {}) {
         mark()
         // The keys come back to the chosen point, unless they are on another one now.
         const point = chosen()
-        if (point && !pointOf(root.ownerDocument.activeElement)) rove(point)
+        if (point && !focusedPoint()) rove(point)
       },
     },
   }))
@@ -2013,7 +2031,7 @@ export function chartSync(roots) {
   }
   return () => {
     controller.abort()
-    for (const root of all) if (!root.contains(root.ownerDocument.activeElement)) attached.get(root)?.point(null)
+    for (const root of all) if (!root.contains(/** @type {Document | ShadowRoot} */ (root.getRootNode()).activeElement ?? null)) attached.get(root)?.point(null)
   }
 }
 

@@ -1936,3 +1936,76 @@ test('chart: a form that is reset shows the series its legend shows', async () =
   for (const box of all('.chart-key-input') as HTMLInputElement[]) assert.equal(box.checked, true)
   assert.equal(root.querySelectorAll('.chart-point')[0].querySelectorAll('.chart-bar').length, 2, 'both series are drawn')
 })
+
+test('chartLayout: a compact figure of a scale is the tick it stands at, not one rounded beside it', () => {
+  const y = (config: Parameters<typeof chartLayout>[0]) => chartLayout(config).ticks.filter(tick => tick.classes.includes('chart-tick-y')).map(tick => tick.text)
+  assert.deepEqual(y({ type: 'line', labels: ['a', 'b'], series: [{ name: 'Requests', values: [0, 1.2e6] }] }), ['0', '250K', '500K', '750K', '1M', '1.25M'])
+  assert.deepEqual(y({ type: 'line', labels: ['a', 'b'], series: [{ name: 'Requests', values: [0, 12000] }] }), ['0', '2.5K', '5K', '7.5K', '10K', '12.5K'], 'and has no more decimals than the ticks need')
+})
+
+test('chartLayout: a sum, a quartile and the ends around a midpoint are written in decimals', () => {
+  const columns = chartLayout({ type: 'marimekko', labels: ['Q1'], format: String, series: [{ name: 'a', values: [0.1] }, { name: 'b', values: [0.2] }] })
+  assert.equal(columns.points[0].label, 'Q1: 0.3 (100%)')
+  const around = chartLayout({ type: 'heatmap', labels: ['a', 'b'], midpoint: 0.1, format: String, series: [{ name: 'x', values: [0.3, 0.2] }] })
+  assert.deepEqual([around.scale?.low, around.scale?.high], ['-0.1', '0.3'])
+  assert.equal(chartRows({ type: 'box', format: String, series: [{ name: 'x', values: [1.1, 1.3] }] }).rows[0][3].text, '1.2')
+  const arabic = chartLayout({ type: 'heatmap', labels: ['a', 'b'], locale: 'ar', series: [{ name: 'x', values: [-5, 3] }] })
+  assert.match(arabic.scale!.label, / – /, 'the dash between the ends is not read as a sign, also after a mark of direction')
+})
+
+test('chart: a kept legend writes the shares of what is shown and keeps the focus on its checkbox', () => {
+  const slices = [{ name: 'Direct', value: 1 }, { name: 'Search', value: 1 }, { name: 'Social', value: 2 }]
+  const { root, all, errors } = setup({ type: 'donut', series: slices, label: 'Visits' })
+  const shares = () => all('.chart-key').map((key: Element) => key.querySelector('.chart-key-value')?.textContent ?? null)
+  assert.deepEqual(shares(), ['25%', '25%', '50%'])
+  const box = all('.chart-key-input')[2] as HTMLInputElement
+  box.focus()
+  box.click()
+  assert.deepEqual(shares(), ['50%', '50%', null])
+  assert.equal(all('.chart-key-input')[2], box)
+  assert.equal(root.ownerDocument.activeElement, box)
+  chart(root, { type: 'donut', series: slices.map(slice => ({ ...slice, category: 'teal' as const })), label: 'Visits' })
+  assert.equal(all('.chart-key').every((key: Element) => key.classList.contains('category-teal')), true, 'and the colors its series take now')
+  assert.deepEqual(errors, [])
+})
+
+test('chart: with select a key that is held chooses once', () => {
+  const { root, all, key } = setup({ type: 'bar', labels: week, series: [regions[0]], label: 'Requests', select: true })
+  const said: (number | null)[] = []
+  root.addEventListener('chartselect', (event: any) => said.push(event.detail.index))
+  const point = all('.chart-point')[2]
+  point.focus()
+  key(point, 'Enter')
+  assert.equal(key(point, 'Enter', { repeat: true }), true, 'the page does not scroll or submit for the repeats')
+  key(point, ' ', { repeat: true })
+  assert.deepEqual(said, [2])
+})
+
+test('chart: in a shadow root the focused point keeps its readout and its place', () => {
+  const { document, pointer, errors } = dom('<div id="host"></div>')
+  const shadow = document.querySelector('#host')!.attachShadow({ mode: 'open' })
+  shadow.innerHTML = '<div class="chart"></div>'
+  const root = shadow.querySelector('.chart') as any
+  chart(root, { type: 'bar', labels: week, series: [regions[0]], label: 'Requests' })
+  const points = [...root.querySelectorAll('.chart-point')]
+  points[1].focus()
+  assert.equal(root.querySelector('.chart-tip').hidden, false)
+  pointer(root, 'pointerleave')
+  assert.equal(root.querySelector('.chart-tip').hidden, false, 'the pointer leaves and the focus stays')
+  chart(root, { type: 'bar', labels: week, series: [regions[1]], label: 'Requests' })
+  assert.equal(shadow.activeElement, root.querySelectorAll('.chart-point')[1])
+  assert.deepEqual(errors, [])
+})
+
+test('chartSync: a chart taken away with its readout open closes the ones it opened', () => {
+  const { document, pointer } = dom('<div class="chart"></div><div class="chart"></div>')
+  const [one, two] = [...document.querySelectorAll('.chart')] as any[]
+  const detach = chart(one, { type: 'bar', labels: week, series: [regions[0]], label: 'Tokyo' })
+  const other = chart(two, { type: 'bar', labels: week, series: [regions[1]], label: 'Osaka' })
+  const stop = chartSync([one, two])
+  pointer(one.querySelectorAll('.chart-hit')[3], 'pointerover')
+  assert.equal(other.point, 3)
+  detach()
+  assert.equal(other.point, null)
+  stop()
+})

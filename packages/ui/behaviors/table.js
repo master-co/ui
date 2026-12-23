@@ -172,6 +172,8 @@ export function table(root, { step = 16 } = {}) {
 
   root.addEventListener('pointermove', (event) => {
     if (!held || event.pointerId !== held.id) return
+    // The release was lost, over a dialog of the system or another window: a mouse with no button down drags nothing.
+    if (event.pointerType === 'mouse' && event.buttons === 0) return release(event)
     const by = event.clientX - held.x
     if (set(held.handle, held.width + (rtl() ? -by : by))) held.moved = true
   }, { signal })

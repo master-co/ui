@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState, type ComponentProps, type CSSProperties } from 'react'
 import { chart, chartLayout, type ChartConfig, type ChartLayout, type ChartMark, type ChartPoint, type ChartSeries } from '@master/ui/behaviors/chart.js'
 import { useBehavior } from './use-behavior'
 
@@ -75,6 +75,7 @@ export function Chart({ type, label, labels, series, stacked, horizontal, mark, 
   const known = useRef<number | null | undefined>(undefined)
   const told = useRef(onSelectedChange)
   told.current = onSelectedChange
+  const [, again] = useReducer((count: number) => count + 1, 0)
   const ref = useBehavior(chart, { hidden: first, draw: setHidden, select }, {
     value,
     defaultValue,
@@ -84,12 +85,19 @@ export function Chart({ type, label, labels, series, stacked, horizontal, mark, 
       handle.current = attached as ReturnType<typeof chart> | null
       if (handle.current && known.current !== undefined) handle.current.selected = known.current
     },
-    on: { chartselect: (event: Event) => told.current?.(known.current = (event as CustomEvent<{ index: number | null }>).detail.index) },
+    on: {
+      chartselect: (event: Event) => {
+        known.current = (event as CustomEvent<{ index: number | null }>).detail.index
+        told.current?.(known.current)
+        again()
+      },
+    },
   } as never)
+  // A choice the owner was told of and did not take is put back, as a value is.
   useEffect(() => {
     if (selected === undefined || selected === known.current || !handle.current) return
     handle.current.selected = known.current = selected
-  }, [selected])
+  })
 
   // The first point is the stop in the tab order of the first render; the behavior moves it from there.
   const points = layout.points.map((point, index) => (

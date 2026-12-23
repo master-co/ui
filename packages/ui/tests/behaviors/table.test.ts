@@ -180,6 +180,16 @@ test('table: a gesture the browser takes away ends the hold, and so does losing 
   }
 })
 
+test('table: a mouse that comes back with no button down let the handle go elsewhere', () => {
+  const { root, project, pointer, heard, width } = setup()
+  table(root)
+  pointer(project, 'pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientX: 300 })
+  pointer(project, 'pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 320 })
+  pointer(project, 'pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 400 })
+  assert.equal(width(project), '244px')
+  assert.equal(heard.at(-1), 'change Resize the Project column')
+})
+
 test('table: a head a renderer replaces is read at the next event, and a handle it took away holds nothing', () => {
   const { root, project, pointer, key, document } = setup()
   table(root)

@@ -20,7 +20,8 @@ function summary(series, real) {
   const quantile = (sorted, share) => {
     const place = (sorted.length - 1) * share
     const under = Math.floor(place)
-    return sorted[under] + (sorted[Math.min(sorted.length - 1, under + 1)] - sorted[under]) * (place - under)
+    // Read to twelve figures: halfway from 1.1 to 1.3 is 1.2, not 1.2000000000000002.
+    return Number((sorted[under] + (sorted[Math.min(sorted.length - 1, under + 1)] - sorted[under]) * (place - under)).toPrecision(12))
   }
   const sorted = (series.values ?? []).filter(real).sort((a, b) => a - b)
   if (!sorted.length) return { series, sorted, q1: 0, median: 0, q3: 0, low: 0, high: 0, outliers: /** @type {number[]} */ ([]) }
