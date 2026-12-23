@@ -8,7 +8,7 @@ import { scenarios, type Driver } from './scenarios.ts'
  */
 dom('')
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
-const { act, createElement } = await import('react')
+const { act, createElement, useState } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { fixtures, toast } = await import('./react/fixtures.tsx')
 
@@ -80,6 +80,14 @@ test('react: a choice in the combobox reaches onChange of the field, which React
     await act(async () => { page.key(field, 'Enter') })
     assert.deepEqual(typed, ['tok', 'Tokyo'])
   })
+})
+
+test('react: a condition that did not hold leaves no empty row in a composer', async () => {
+  for (const nothing of [false, null]) {
+    await rendered(createElement(fixtures.composer, { 'aria-label': 'Message', attachments: nothing, children: nothing }), async (page) => {
+      assert.equal(page.all('.composer-attachments, .composer-toolbar').length, 0)
+    })
+  }
 })
 
 test('react: in StrictMode, which attaches twice, one behavior answers', async () => {
@@ -182,4 +190,25 @@ test('react: the first HTML, rendered on a server, holds the state, and hydrates
     assert.deepEqual(complaints, [], `${name}: hydration`)
     assert.deepEqual(page.errors, [], `${name}: a listener threw`)
   }
+})
+
+test('react: a dial a form\'s reset turned back stays back when its owner renders again', async () => {
+  let again = () => {}
+  function Owner() {
+    const [count, setCount] = useState(0)
+    again = () => setCount(count + 1)
+    return createElement('form', null, createElement(fixtures.dial, { defaultValue: 40, label: 'Volume', name: 'volume', title: String(count), text: (value: number) => `${value}%` }))
+  }
+  await rendered(createElement(Owner), async (page) => {
+    const root = page.one<HTMLElement>('.dial')
+    const read = () => [root.getAttribute('aria-valuenow'), page.one('.dial-value').textContent, page.one<HTMLInputElement>('input[type="hidden"]').value]
+    await act(async () => { page.key(root, 'End') })
+    await act(async () => again())
+    assert.deepEqual(read(), ['100', '100%', '100'])
+    page.one<HTMLFormElement>('form').reset()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    assert.deepEqual(read(), ['40', '40%', '40'])
+    await act(async () => again())
+    assert.deepEqual(read(), ['40', '40%', '40'])
+  })
 })

@@ -426,6 +426,17 @@ async function comboboxSeveral(driver: Driver, page: Page) {
   assert.equal(heard.length, 2, 'and says nothing')
   conforms(page)
   await driver.act(() => mounted.unmount())
+
+  // The options answer one query at a time: what was chosen for an older one stays, and keeps its name.
+  const asked = await owned(driver, 'combobox', { options: regions, value: ['hnd'], multiple: true, filter: false, name: 'regions', form: 'external-regions', listLabel: 'Regions', toggleLabel: 'Show regions', 'aria-label': 'Regions' })
+  const search = page.one<HTMLInputElement>('[role="combobox"]')
+  await driver.act(() => asked.mounted.set({ options: regions.filter(region => region.value === 'fra') }))
+  await driver.act(() => page.type(search, 'frank'))
+  await driver.act(() => page.key(search, 'Enter'))
+  assert.deepEqual(asked.heard, [['hnd', 'fra']], 'a value whose option has left is still chosen')
+  assert.equal(page.one('.chip[data-value="hnd"]').firstChild?.textContent?.trim(), 'Tokyo', 'and its chip keeps its name')
+  assert.deepEqual(page.all<HTMLInputElement>('.chip input').map(input => input.getAttribute('form')), ['external-regions', 'external-regions'], 'each submitted value has the external form owner')
+  await driver.act(() => asked.mounted.unmount())
 }
 
 const continents = [
@@ -1698,6 +1709,18 @@ export const scenarios: Record<string, Scenario> = {
     assert.equal(media.paused, true, 'playing false pauses')
     assert.equal(play.getAttribute('aria-pressed'), 'false')
     assert.deepEqual(plays, [true])
+
+    // Another source while it plays: the media stops and says only that it was emptied.
+    await driver.act(() => play.click())
+    assert.deepEqual(plays, [true, true])
+    await driver.act(() => { control.state.paused = true; control.fire('emptied') })
+    assert.deepEqual(plays, [true, true, false], 'the owner hears that it stopped')
+    assert.equal(play.getAttribute('aria-pressed'), 'false')
+
+    // A browser that refuses to play, as one does before the reader has touched the page.
+    Object.defineProperty(media, 'play', { configurable: true, value: () => Promise.reject(new Error('NotAllowedError')) })
+    await driver.act(async () => { mounted!.set({ playing: true }); await new Promise(resolve => setTimeout(resolve, 10)) })
+    assert.deepEqual(plays, [true, true, false, false], 'and that it did not start')
     await driver.act(() => mounted!.unmount())
     assert.equal(page.all('.player').length, 0)
 
@@ -1737,6 +1760,8 @@ export const scenarios: Record<string, Scenario> = {
     assert.equal(page.all('.transcript-cue').length, 4)
     await driver.act(() => control.advance(14))
     assert.deepEqual(current(), ['13.1'], 'a cue that arrives later is followed')
+    await driver.act(() => mounted.set({ cues: [...cues, { start: 3725, text: 'An hour in.' }] }))
+    assert.deepEqual(page.all('.transcript-time').map(time => time.textContent), ['0:00:00', '0:00:04', '0:00:08', '1:02:05'], 'one form for every time once a cue is an hour in')
     await driver.act(() => mounted.unmount())
     assert.equal(page.all('.transcript').length, 0)
   },
@@ -1762,6 +1787,10 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => mounted.set({ error: 'Enter an email address.' }))
     assert.equal(control.getAttribute('aria-invalid'), 'true')
     assert.deepEqual(control.getAttribute('aria-describedby')?.split(' '), [page.one('.field-hint').id, page.one('.field-error').id])
+
+    await driver.act(() => mounted.set({ error: null }))
+    assert.equal(page.all('.field-error').length, 0, 'an error cleared with null leaves no empty part')
+    assert.equal(control.getAttribute('aria-describedby'), page.one('.field-hint').id, 'nor one in the description')
     await driver.act(() => mounted.unmount())
   },
 
@@ -2395,6 +2424,19 @@ export const scenarios: Record<string, Scenario> = {
     assert.equal(standup().style.getPropertyValue('--start'), '9', 'until it does, the event stays')
     await driver.act(() => mounted.set({ events: events.map(event => event.id === 'standup' ? { ...event, start: '2026-11-13T09:30', end: '2026-11-13T09:45' } : event) }))
     assert.equal(standup().style.getPropertyValue('--start'), '9.5', 'and the events it gives back are drawn')
+
+    // Carried by the pointer: the click that ends the drag does not open the event.
+    const list = standup().closest<HTMLElement>('.schedule-events')!
+    list.getBoundingClientRect = () => ({ left: 0, right: 100, width: 100, top: 0, bottom: 480, height: 480, x: 0, y: 0, toJSON() {} }) as DOMRect
+    const mouse = { pointerId: 1, isPrimary: true, button: 0, buttons: 1, pointerType: 'mouse', clientX: 10 }
+    await driver.act(() => {
+      page.pointer(standup(), 'pointerdown', { ...mouse, clientY: 75 })
+      page.pointer(page.document, 'pointermove', { ...mouse, clientY: 135 })
+      page.pointer(page.document, 'pointerup', { ...mouse, buttons: 0, clientY: 135 })
+      page.click(standup())
+    })
+    assert.equal(moves.length, 2)
+    assert.deepEqual(clicked, ['standup'], 'a drag is a move and not a press')
     conforms(page)
     await driver.act(() => mounted.unmount())
     assert.equal(page.all('.schedule-view').length, 0)
