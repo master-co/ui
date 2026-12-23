@@ -36,9 +36,13 @@ test('the frameworks guide lists every component and counts them', () => {
   assert.match(guide, new RegExp(`${words[0].toUpperCase()}${words.slice(1)} patterns pass it\\.`), `the guide says how many patterns pass the test: "${words}"`)
 })
 
+/** Native controls and markup that work without their script: it is one call on the root, with no value to pass out. */
+const attachedByHand = ['navbar', 'range', 'table', 'vote']
+
 test('every contract that names a behavior has a component, which is the reason it needs one', () => {
   const rendered = new Set(Object.values(manifest.components).map(entry => entry.contract))
-  for (const contract of all) if (contract.behavior) assert.ok(rendered.has(contract.name), `${contract.name} names a behavior and has no framework component`)
+  for (const name of attachedByHand) assert.equal(all.find(contract => contract.name === name)?.script, 'optional', `${name} needs its script: it has to have a component`)
+  for (const contract of all) if (contract.behavior && !attachedByHand.includes(contract.name)) assert.ok(rendered.has(contract.name), `${contract.name} names a behavior and has no framework component`)
 })
 
 for (const [framework, { package: dependency }] of Object.entries(manifest.frameworks)) {

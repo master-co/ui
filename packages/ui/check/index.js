@@ -8,7 +8,11 @@
  * @typedef {{ name: string, kind: 'root' | 'part' | 'modifier', of?: string | string[], description: string, elements?: string[], attributes?: Record<string, true | string | string[]>, label?: true, exclusive?: string, anywhere?: true }} ContractClass
  * @typedef {{ name: string, title: string, tier: string, classes: ContractClass[], [key: string]: unknown }} Contract
  * @typedef {{ code: string, severity: 'error' | 'warning' | 'info', message: string, line: number, column: number, className?: string, contract?: string }} Diagnostic
- * @typedef {{ tag: string, attributes: Map<string, string | true | null>, classes: string[], apart?: [string[], string[]][], dynamic: boolean, spread: boolean, line: number, column: number, parent: Element | null, text: boolean, opaque: boolean }} Element
+ * @typedef {{ tag: string, attributes: Map<string, string | true | null>, classes: string[], fixed?: string[], loose?: string[], others?: string[], apart?: [string[], string[]][], dynamic: boolean, spread: boolean, line: number, column: number, parent: Element | null, text: boolean, filled?: boolean, opaque: boolean }} Element
+ *   fixed: the classes it has whatever happens: written out, and under no condition of an expression or a template.
+ *   loose: strings of an expression that may be no class of it at all: what a function is asked, an option of a call.
+ *   filled: an svg with something between its tags that is no element, such as an expression that brings its drawing.
+ *   others: the words of a class attribute that are no class name as a contract or a utility is written, such as `[--x:1px]`.
  *   opaque: the element starts a piece of markup whose place is not known: one a script holds in an expression,
  *   or a template block that is rendered somewhere else.
  * @typedef {{ knows?: (className: string) => boolean, strict?: boolean, icons?: Set<string> }} CheckOptions
@@ -134,7 +138,7 @@ function literals(expression) {
     if (end === at) continue
     const before = expression.slice(0, at).trimEnd()
     const after = expression.slice(end + 1).trimStart()
-    if (!/[!=]=$/.test(before) && !/^[!=]==?/.test(after) && !(/[\w$)\]]\s*(?:\?\.)?\s*\[$/.test(before) && after.startsWith(']'))) {
+    if (!/[!=]=$|\bcase$/.test(before) && !/^[!=]==?/.test(after) && !(/[\w$)\]]\s*(?:\?\.)?\s*\[$/.test(before) && after.startsWith(']'))) {
       if (char === '`') {
         const { inner, text } = mixed(expression.slice(at + 1, end), /\$\{/g)
         found.push(text, ...inner.map(literals))
@@ -145,8 +149,140 @@ function literals(expression) {
   return found.join(' ')
 }
 
+/**
+ * Whether a word of an element's class is only ever a string that may be no class of it, as `loose` says.
+ * @param {Element} element
+ * @param {string} name
+ */
+export function isLoose(element, name) {
+  const count = (/** @type {string[]} */ words) => words.filter(word => word === name).length
+  return Boolean(element.loose?.includes(name)) && count(element.classes) <= count(/** @type {string[]} */ (element.loose))
+}
+
+/** The bracket that closes the one at `from`, or the end. */
+function closed(/** @type {string} */ text, /** @type {number} */ from) {
+  let depth = 0
+  for (let at = from; at < text.length; at++) {
+    const char = text[at]
+    if (char === '"' || char === '\'' || char === '`') at = quoted(text, at)
+    else if (char === '(' || char === '[' || char === '{') depth++
+    else if ((char === ')' || char === ']' || char === '}') && --depth === 0) return at
+  }
+  return text.length
+}
+
+/** The functions that put classes together, each of which keeps every string it is given. What any other is asked may be anything: `can("posts:edit")`. */
+const merging = /(?:^|[^\w$])(?:cn|cx|cls|clsx|classes|classnames|classNames|tw|twMerge|twJoin|concat|merge)$/
+
+/**
+ * How sure the strings of an expression are to be classes of the element. One is fixed when it is a whole argument
+ * or item under no condition (`cn("flex gap-md", open && "p-md")` has the first two always). It is loose when it may
+ * be no class at all: what a function is asked (`tabs.has("active")`), an option of a call (`button({ size: "sm" })`),
+ * a name that is looked for (`"side" in slots`).
+ * @param {string} expression
+ */
+function standing(expression) {
+  /** @type {string[]} */
+  const fixed = []
+  /** @type {string[]} */
+  const loose = []
+  // For each open bracket: under a condition all through (`base`) and at this item, asked of a method, an object
+  // of options (`options`), and past the colon of one of them (`valued`).
+  const stack = [{ base: false, maybe: false, asked: false, call: false, options: false, valued: false }]
+  for (let at = 0; at < expression.length; at++) {
+    const here = /** @type {typeof stack[number]} */ (stack.at(-1))
+    const char = expression[at]
+    if (char === '/') { at = Math.max(at, commented(expression, at) - 1); continue }
+    const asked = here.asked || (here.options && here.valued)
+    if (char === '"' || char === '\'' || char === '`') {
+      const end = quoted(expression, at)
+      if (end === at) continue
+      const before = expression.slice(0, at).trimEnd()
+      const after = expression.slice(end + 1).trimStart()
+      const { inner, text } = char === '`' ? mixed(expression.slice(at + 1, end), /\$\{/g) : { inner: [], text: expression.slice(at + 1, end) }
+      const each = inner.map(standing)
+      loose.push(...each.flatMap(item => item.loose))
+      if (asked || /^in\b/.test(after)) loose.push(...words(text), ...each.flatMap(item => item.fixed))
+      else if (!here.maybe && !before.endsWith('=') && (!after || /^[,)\]}]/.test(after))) fixed.push(...words(text), ...each.flatMap(item => item.fixed))
+      at = end
+    } else if (char === '(' || char === '[' || char === '{') {
+      const before = expression.slice(0, at).trimEnd()
+      // `{ sm: "btn-sm" }[size]` and `["flex", "grid"].at(1)` hold classes one of which is taken.
+      const taken = char !== '(' && !/^\s*(?:$|[,)\]}]|\.\s*(?:join|concat|flat|filter\(Boolean\)))/.test(expression.slice(closed(expression, at) + 1))
+      const call = char === '(' && /[\w$]$/.test(before)
+      // What another function does with what it is given is its own: `when(open, "flex")`.
+      const base = here.maybe || taken || char === '{' || (call && !merging.test(before))
+      stack.push({
+        base, maybe: base, valued: false,
+        asked: asked || (call && !merging.test(before)),
+        call,
+        options: char === '{' && here.call && !taken,
+      })
+    } else if (char === ')' || char === ']' || char === '}') {
+      if (stack.length > 1) stack.pop()
+    } else if (char === ',') {
+      here.maybe = here.base
+      here.valued = false
+    } else if (char === ':') here.valued = !/(?:^|[{,\s])(["']?)class(?:Name)?\1$/.test(expression.slice(0, at).trimEnd())
+    else if ((char === '?' && !(expression[at + 1] === '.' && !/\d/.test(expression[at + 2] ?? ''))) || (char === '&' && expression[at + 1] === '&') || (char === '|' && expression[at + 1] === '|') || (char === '=' && expression[at + 1] === '>')) here.maybe = true
+  }
+  return { fixed, loose }
+}
+
+/**
+ * The directives of Blade in a class: `flex @if ($open) p-md @endif`, its own and those an app adds, which take
+ * something in brackets or end with a word of their own. Any other word after an `@` is a condition of a utility.
+ */
+const directive = /@(?:else[a-zA-Z]*|end[a-zA-Z]+|if|unless|isset|empty|auth|guest|default|break|production|once|php|(?!(?:container|media|supports|layer)\b)[a-zA-Z]+(?=\s*\())(?![\w:/@-])/y
+
+/** Where the directive that begins at `at` ends, with what stands in brackets after it, or `at` when none does. */
+function directed(/** @type {string} */ text, /** @type {number} */ at) {
+  directive.lastIndex = at
+  if (text[at] !== '@' || !directive.test(text)) return at
+  const after = directive.lastIndex
+  const open = after + (/^\s*(?=\()/.exec(text.slice(after, after + 20))?.[0].length ?? 0)
+  return text[open] === '(' ? Math.min(text.length, closed(text, open) + 1) : after
+}
+
+/** Stands where a server's template chooses what follows: `{% if open %}`, `{{#if open}}`, `<% } %>`, `@if ($open)`. */
+const choice = '\u0001'
+const choices = /\{%[-+]?\s*(?:if|el[a-z]+|end[a-z]*|unless|for|case|when|with|switch)\b[^]*?%\}|\{\{~?\s*(?:[#/^]|else\b)[^]*?\}\}|<%-?\s*(?:\}|(?:if|else|elsif|end|unless|for|case|when)\b)[^]*?%>|<\?(?:php)?\s*(?:\}|(?:if|else[a-z]*|end[a-z]+|for|foreach|while|switch|case)\b)[^]*?\?>/g
+
+/**
+ * A value with a mark in the place of each tag of a server's template. A tag that chooses stands between words, also
+ * where nothing keeps it apart from one (`{% if open %}hidden{% endif %}`), unless it chooses a piece of a word.
+ */
+function untagged(/** @type {string} */ value) {
+  let text = value.replace(choices, choice).replace(/<%[^]*?%>|<\?[^]*?\?>|\{%[^]*?%\}/g, computed)
+  if (text.includes('@')) {
+    let rest = ''
+    for (let at = 0; at < text.length; at++) {
+      const end = /[\w-]/.test(text[at - 1] ?? '') ? at : directed(text, at)
+      rest += end > at ? choice : text[at]
+      if (end > at) at = end - 1
+    }
+    text = rest
+  }
+  return text.replace(/\S*\u0001\S*/g, word => {
+    const parts = word.split(choice).filter(Boolean)
+    return parts.length < 2 || (word.startsWith(choice) && word.endsWith(choice)) ? ` ${parts.join(' ')} ` : computed
+  })
+}
+
+/** The part of a value a server's template has not begun to choose in. */
+const certain = (/** @type {string} */ value) => {
+  const tag = value.search(/<[%?]|\{%|\{\{[#^]/)
+  const text = tag === -1 ? value : value.slice(0, tag)
+  for (let at = 0; at < text.length; at++) if (text[at] === '@' && !/[\w-]/.test(text[at - 1] ?? '') && directed(text, at) > at) return text.slice(0, at)
+  return text
+}
+
 /** The class names in a value. A word with a computed part is left out: only the framework knows what it is. */
 const words = (/** @type {string} */ value) => value.split(/\s+/).filter(word => /^[\w@:()./%#,!*-]+$/.test(word))
+/** The rest of them: what is written as a class and in no way a contract or a utility is, such as `[--x:1px]` or `flex@>=720`. */
+const oddWords = (/** @type {string} */ value) => value.split(/\s+/).filter(word => /^[\w([{:-][^%$\u0000]*$/.test(word) && !words(word).length)
+/** Those of an expression, where a string may be anything: only one in the shape of a utility with a value, a state or a condition. */
+const oddLiterals = (/** @type {string} */ value) => oddWords(value).filter(word => /^(?:[([]-{0,2}[a-z][\w-]*:|[a-z][a-z-]*(?:[@([]|:not\())[^"'`]+$/.test(word))
 
 /**
  * The two sides of each conditional in an expression: `open ? "a b" : "c d"`. The classes of one side are never
@@ -250,7 +386,11 @@ export function parse(source) {
       if (source[at] === quote) return at
       const end = templated(at)
       if (end > at) at = end - 1
-      else if (expressions && source[at] === '{') {
+      else if (expressions && source[at] === '@' && (at === from || /\s/.test(source[at - 1]))) {
+        // Blade reads what a directive takes before anything is HTML: `@if ($size == "lg") p-lg @endif`.
+        const to = directed(source, at)
+        if (to < length) at = Math.max(at, to - 1)
+      } else if (expressions && source[at] === '{') {
         const to = braces(at)
         if (to < length) at = to - 1
       }
@@ -272,6 +412,8 @@ export function parse(source) {
       else snippets.push(stack.length)
     }
     if (stack.length && /[^\s{}()[\];,]/.test(text)) mark()
+    const around = stack.at(-1)
+    if (around?.tag === 'svg' && /\S/.test(text)) around.filled = true
     if (open === -1) break
     advance(open + (skip ? skip[0].length : 0))
     if (skip) continue
@@ -359,7 +501,13 @@ export function parse(source) {
           // Astro's `class:list={[…]}` and Svelte's `class={[…]}` name their classes in an expression too.
           if (name === 'class' || name === 'className' || name === 'class:list') {
             element.dynamic = true
-            element.classes.push(...words(literals(expression)))
+            const strings = literals(expression)
+            element.classes.push(...words(strings))
+            const { fixed, loose } = standing(expression.slice(1, -1))
+            element.fixed = [...element.fixed ?? [], ...fixed]
+            element.loose = [...element.loose ?? [], ...loose]
+            const others = oddLiterals(strings)
+            if (others.length) element.others = others
             const sides = branches(expression)
             if (sides.length) element.apart = [...element.apart ?? [], ...sides]
           }
@@ -373,18 +521,27 @@ export function parse(source) {
       }
       if (name === 'class' || name === 'className') {
         if (typeof value === 'string') {
-          if (/\{|<[%?]/.test(value)) {
+          const known = certain(value)
+          if (/\{|<[%?]/.test(value) || known !== value) {
             element.dynamic = true
-            const { inner, text } = mixed(value.replace(/<%[^]*?%>|<\?[^]*?\?>|\{%[^]*?%\}/g, computed), /\$?\{/g)
+            const { inner, text } = mixed(untagged(value), /\$?\{/g)
             element.classes.push(...words(text), ...inner.flatMap(expression => words(literals(expression))))
+            element.fixed = words(mixed(known, /\$?\{/g).text)
+            element.loose = inner.flatMap(expression => standing(expression).loose)
             const sides = inner.flatMap(branches)
             if (sides.length) element.apart = [...element.apart ?? [], ...sides]
-          } else element.classes.push(...words(value))
+          } else {
+            element.classes.push(...words(value))
+            element.fixed = words(value)
+            const others = oddWords(value)
+            if (others.length) element.others = others
+          }
         }
       } else if (name === ':class' || name === 'v-bind:class' || name === 'x-bind:class' || name === 'class:list' || name === '[ngClass]' || name === '[class]') {
         element.dynamic = true
         if (typeof value === 'string') {
           element.classes.push(...words(literals(value)))
+          element.loose = [...element.loose ?? [], ...standing(value).loose]
           const sides = branches(value)
           if (sides.length) element.apart = [...element.apart ?? [], ...sides]
         }
@@ -475,6 +632,14 @@ export function check(source, contracts, options = {}) {
       }
     }
 
+    // An icon as `master-ui example` names it, copied as it was printed: a name draws nothing.
+    if (element.tag === 'svg' && !element.text && !element.filled && !element.spread && !elements.some(each => each.parent === element)) {
+      const name = /^(\d+)\/([\w-]+)$/.exec(String(element.attributes.get('data-icon')))
+      if (name && ![...filling].some(attribute => element.attributes.has(attribute))) {
+        report(element, { code: 'undrawn-icon', severity: 'error', className: 'icon', contract: 'icon', message: `data-icon="${name[0]}" names an icon and draws nothing. Put the drawing in its place: import "${name[2]}" from the icon package at size ${name[1]} (@master/icons-react/native/${name[1]}/soft/${name[2]}), or paste the <svg> of node_modules/@master/icons/icons/${name[1]}/soft/${name[2]}.svg.` })
+      }
+    }
+
     // An icon without the icon class inside a part that tunes its icon: it takes neither the size nor the ink.
     if (element.tag === 'svg' && options.icons && element.parent && !element.dynamic && !element.spread && !element.classes.includes('icon') && !element.classes.some(name => index.classes.has(name))) {
       const holder = element.parent.classes.find(name => options.icons?.has(name))
@@ -482,6 +647,7 @@ export function check(source, contracts, options = {}) {
     }
 
     for (const className of element.classes) {
+      if (isLoose(element, className)) continue
       const known = index.classes.get(className)
       if (!known) {
         const root = index.roots.filter(name => className.startsWith(`${name}-`)).sort((a, b) => b.length - a.length)[0]
@@ -666,9 +832,10 @@ export function checkImports(files, options = {}) {
 
 /**
  * @typedef {{ property: string, value: string, line: number, column: number }} Declaration
- * @typedef {{ selectors: string[], declarations: Declaration[], applies: { name: string, line: number, column: number }[], line: number, column: number }} StyleRule
+ * @typedef {{ selectors: string[], declarations: Declaration[], applies: { name: string, line: number, column: number }[], conditions: string[], line: number, column: number }} StyleRule
  *   selectors: the selector list with nesting resolved, `&` replaced by the rule it is nested in.
  *   applies: the mixins the rule brings in with `@apply`.
+ *   conditions: the at-rules it stands in, the outermost first, such as `@media print`.
  * @typedef {{ rules: StyleRule[], mixins: Map<string, Declaration[]> }} Styles
  */
 
@@ -773,7 +940,7 @@ export function styles(source, file) {
     return { line: low + 1, column: at - starts[low] + 1 }
   }
 
-  /** @typedef {{ kind: 'rule' | 'at' | 'mixin' | 'skip', selectors: string[], rule?: StyleRule, mixin?: Declaration[], at: number }} Block */
+  /** @typedef {{ kind: 'rule' | 'at' | 'mixin' | 'skip', selectors: string[], rule?: StyleRule, mixin?: Declaration[], condition?: string, at: number }} Block */
   /** @type {Block[]} */
   const stack = []
   const selectors = () => stack.at(-1)?.selectors ?? []
@@ -783,7 +950,7 @@ export function styles(source, file) {
     if (!open || open.kind === 'skip') return undefined
     if (open.kind === 'mixin') return open
     if (!open.selectors.length) return undefined
-    if (!open.rule) open.rule = { selectors: open.selectors, declarations: [], applies: [], ...position(open.at) }
+    if (!open.rule) open.rule = { selectors: open.selectors, declarations: [], applies: [], conditions: stack.flatMap(block => block.condition ?? []), ...position(open.at) }
     if (!result.rules.includes(open.rule)) result.rules.push(open.rule)
     return open
   }
@@ -834,7 +1001,7 @@ export function styles(source, file) {
           const mixin = /^@mixin\s+(--[\w-]+)/.exec(prelude)?.[1]
           if (mixin) result.mixins.set(mixin, declarations)
           stack.push({ kind: 'mixin', selectors: [], mixin: declarations, at: start })
-        } else if (transparentAt.has(name)) stack.push({ kind: 'at', selectors: selectors(), at: start })
+        } else if (transparentAt.has(name)) stack.push({ kind: 'at', selectors: selectors(), condition: prelude, at: start })
         else stack.push({ kind: 'skip', selectors: [], at: start })
       } else stack.push({ kind: 'rule', selectors: nest(selectors(), prelude), at: start })
       from = at + 1
@@ -946,6 +1113,29 @@ export function declared(stylesheets, mixins = new Map()) {
     }
   }
   return found
+}
+
+/**
+ * What the library's stylesheets take off the page at times: the selectors of their rules that say `display: none`,
+ * for a width, a state or what is around, each with the classes of the element it picks. One that asks for `hidden`
+ * is left out, and one for a page without scripts or on paper.
+ * @param {Styles[]} stylesheets The library's stylesheets, read by `styles()`.
+ */
+export function leaving(stylesheets) {
+  /** @type {Map<string, { names: string[], selector: string }>} */
+  const found = new Map()
+  for (const { rules } of stylesheets) {
+    for (const rule of rules) {
+      if (!rule.declarations.some(declaration => declaration.property === 'display' && declaration.value === 'none')) continue
+      if (rule.conditions.some(condition => /\bscripting\s*:\s*none\b|\bprint\b/.test(condition))) continue
+      for (const selector of rule.selectors) {
+        const compound = subject(selector)
+        const names = compoundClasses(compound)
+        if (names.length && !pseudoElement(compound) && !compound.includes('[hidden')) found.set(selector, { names, selector })
+      }
+    }
+  }
+  return [...found.values()]
 }
 
 /**

@@ -102,6 +102,16 @@ for (const file of [...components, ...layouts]) {
   })
 }
 
+test('a reference script named like a contract is named by it, optional or not', () => {
+  for (const item of all) if (exists(`behaviors/${item.name}.js`)) assert.equal(item.behavior, item.name, `behaviors/${item.name}.js is there and ${item.name}.json does not say so`)
+})
+
+test('the two tables do not mix: table is a display utility too and undoes the tracks of a table-grid', () => {
+  const codes = (html: string) => check(html, index).map(diagnostic => `${diagnostic.code} ${diagnostic.className}`)
+  assert.deepEqual(codes('<table class="table table-grid"></table>'), ['exclusive table-grid'])
+  assert.deepEqual(codes('<table class="table-grid"><tbody class="table-group"><tr class="table-grid-row table-row"><td class="table-grid-cell">1</td></tr></tbody></table>'), ['exclusive table-row'])
+})
+
 test('a class belongs to one contract', () => {
   const seen = new Map<string, string>()
   for (const item of all) {

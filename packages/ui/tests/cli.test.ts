@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -38,6 +38,164 @@ test('check reports what breaks a contract and fails the command', () => {
     const bad = run('check', 'bad.html', '--json')
     assert.equal(bad.status, 1)
     assert.deepEqual(JSON.parse(bad.out).results[0].diagnostics.map((diagnostic: { code: string }) => diagnostic.code).sort(), ['element', 'label', 'missing-base'])
+  } finally { remove() }
+})
+
+test('a command answers --help with its own lines and does nothing else', () => {
+  const { run, remove } = project()
+  try {
+    const help = run('check', '--help')
+    assert.equal(help.status, 0)
+    assert.match(help.out, /^master-ui check /)
+    assert.doesNotMatch(help.out, /files checked|master-ui init/)
+  } finally { remove() }
+})
+
+test('check reports a class that nothing defines and says how it is written', () => {
+  const { cwd, run, write, remove } = project()
+  try {
+    symlinkSync(fileURLToPath(new URL('../../../node_modules', import.meta.url)), join(cwd, 'node_modules'), 'dir')
+    write('package.json', '{ "dependencies": { "@master/css": "*" } }')
+    write('app.css', '@import \'@master/css\';\n@import \'@master/ui\';\n@theme { --color-lagoon: oklch(60% .1 200); }\n@utility glow { box-shadow: 0 0 1rem red; }\n.shelf { gap: 1rem; }')
+    write('app.js', 'document.querySelector(".hook").classList.add("found")')
+    write('good.html', '<div class="flex flex-col gap-md fg-lagoon glow shelf hook found js-tab fg-text-muted:hover@md (list-style:none)"></div>')
+    const good = run('check', '--strict')
+    assert.equal(good.status, 0, good.out)
+    write('bad.html', '<div class="flex:col gap:md w(full) h(7rem) [--x:1px] size(2rem)"><p class="flex:col ghost btn-lg@md fg-text-muted:hovr">a</p></div>')
+    const results = JSON.parse(run('check', 'bad.html', '--strict', '--json').out).results[0].diagnostics as { code: string, className: string, message: string, severity: string }[]
+    const said = (name: string) => results.find(diagnostic => diagnostic.className === name)!
+    assert.deepEqual([...new Set(results.map(diagnostic => diagnostic.code))], ['undefined-class'])
+    for (const [name, instead] of Object.entries({ 'flex:col': 'flex-col', 'gap:md': 'gap-md', 'w(full)': 'w-full', 'h(7rem)': 'h(112)', '[--x:1px]': '(--x:1px)', 'size(2rem)': 'w(32) h(32)' })) {
+      assert.match(said(name).message, new RegExp(`Write "${instead.replace(/[()]/g, '\\$&')}"`))
+      assert.equal(said(name).severity, 'error')
+    }
+    assert.match(said('flex:col').message, /and 1 more in this file/)
+    assert.match(said('btn-lg@md').message, /Only a utility takes a state or a condition/)
+    assert.match(said('fg-text-muted:hovr').message, /no state CSS has/)
+    assert.equal(said('ghost').severity, 'warning', 'a plain name may be a hook')
+    assert.equal(run('check', 'bad.html').status, 0, 'warnings alone do not fail a project that is not strict')
+  } finally { remove() }
+})
+
+test('check reports a utility that shows what is hidden, and an icon that was never drawn', () => {
+  const { cwd, run, write, remove } = project()
+  try {
+    symlinkSync(fileURLToPath(new URL('../../../node_modules', import.meta.url)), join(cwd, 'node_modules'), 'dir')
+    write('package.json', '{ "dependencies": { "@master/css": "*" } }')
+    write('app.css', '@import \'@master/css\';\n@import \'@master/ui\';')
+    const said = (markup: string) => {
+      write('page.html', markup)
+      return (JSON.parse(run('check', 'page.html', '--strict', '--json').out).results as { diagnostics: { code: string, className: string, message: string }[] }[]).flatMap(({ diagnostics }) => diagnostics)
+    }
+    for (const [markup, instead] of [
+      ['<div class="flex gap-md" hidden>a</div>', 'add "hidden\\[hidden\\]" beside it'],
+      ['<div class="popover grid" id="a" popover>a</div>', 'write "grid:popover-open"'],
+      ['<dialog class="dialog flex" aria-label="a">a</dialog>', 'write "flex:open"'],
+      ['<div class="shell"><aside class="shell-sidebar flex">a</aside><main class="shell-main">b</main></div>', '"shell-sidebar" where its stylesheet takes it off the page'],
+    ]) {
+      const found = said(markup)
+      assert.deepEqual(found.map(({ code }) => code), ['never-hidden'], markup)
+      assert.match(found[0].message, new RegExp(instead))
+    }
+    for (const markup of [
+      '<div class="flex hidden[hidden]" hidden>a</div>', '<div class="flex:not([hidden])" hidden>a</div>', '<div class="popover grid:popover-open" id="a" popover>a</div>',
+      '<div class="flex@md" hidden>a</div>', '<div class="flex" hidden="until-found">a</div>', '<div class="flex">a</div>', '<p class="own" hidden>a</p><style>.own { color: red }</style>',
+      '<style>[hidden] { display: none !important }</style><div class="flex" hidden>a</div>',
+    ]) assert.deepEqual(said(markup).map(({ code }) => code), [], markup)
+    const icon = said('<svg class="icon" data-icon="16/plus" aria-hidden="true"></svg>')
+    assert.deepEqual(icon.map(({ code }) => code), ['undrawn-icon'])
+    assert.match(icon[0].message, /@master\/icons\/icons\/16\/soft\/plus\.svg/)
+    assert.deepEqual(said('<svg class="icon" data-icon="16/plus" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10"/></svg>'), [])
+  } finally { remove() }
+})
+
+test('check says when no file of the project loads the library', () => {
+  const { run, write, remove } = project()
+  try {
+    const codes = (...paths: string[]) => (JSON.parse(run('check', ...paths, '--json').out).results as { diagnostics: { code: string, severity: string }[] }[]).flatMap(({ diagnostics }) => diagnostics.map(({ code, severity }) => `${severity} ${code}`))
+    write('page.html', '<button type="button" class="btn">Save</button>\n<button type="button" class="btn">Send</button>')
+    write('app.css', '')
+    write('app.js', 'import { menu } from \'@master/ui/behaviors/menu.js\'')
+    assert.deepEqual(codes(), ['warning not-loaded'], 'once, and the behaviors load no stylesheet')
+    assert.deepEqual(codes('page.html'), [], 'some of the files say nothing of the others')
+    for (const [file, content] of [['app.css', '@import \'@master/ui\';'], ['layout.html', '<link rel="stylesheet" href="/vendor/standalone.css">'], ['vite.config.js', 'export default { css: [\'@master/ui\'] }']]) {
+      write('app.css', '')
+      write(file, content)
+      assert.deepEqual(codes(), [], file)
+      write(file, '')
+    }
+    write('page.html', '<p class="intro">a</p>')
+    assert.deepEqual(codes(), [], 'a project without a class of the library needs nothing')
+  } finally { remove() }
+})
+
+test('check leaves the library\'s own built stylesheet alone, wherever a project copies it', () => {
+  const { cwd, run, write, remove } = project()
+  try {
+    mkdirSync(join(cwd, 'public/styles'), { recursive: true })
+    write('page.html', '<link rel="stylesheet" href="/styles/master-ui.css">\n<button type="button" class="btn">Save</button>')
+    write('public/styles/master-ui.css', readFileSync(new URL('../dist/standalone.css', import.meta.url), 'utf8'))
+    const { out, status } = run('check', '--strict')
+    assert.equal(status, 0, out.slice(0, 600))
+    assert.match(out, /0 errors, 0 warnings/)
+  } finally { remove() }
+})
+
+test('check says when the project\'s stylesheets do not compile, and what it left out', () => {
+  const { cwd, run, write, remove } = project()
+  try {
+    symlinkSync(fileURLToPath(new URL('../../../node_modules', import.meta.url)), join(cwd, 'node_modules'), 'dir')
+    write('package.json', '{ "dependencies": { "@master/css": "*" } }')
+    write('page.html', '<div class="flex:col">a</div>')
+    write('app.css', '@import \'@master/css\';\n@import \'@master/ui\';\n@import \'./gone.css\';')
+    const { out, err } = run('check', '--strict')
+    assert.match(out, /0 errors/)
+    assert.match(err, /stylesheets could not be compiled.*were not looked for/s)
+    const json = run('check', '--json')
+    assert.match(JSON.parse(json.out).skipped, /could not be compiled/, 'and stdout is still JSON alone')
+    write('app.css', '@import \'@master/css/index.css\';\n@import \'@master/ui\';')
+    assert.match(run('check', '--strict').err, /No \.css file has the line/, 'nor is one the compiler does not find')
+    write('app.css', '@import \'@master/ui/standalone.css\';')
+    assert.equal(run('check', '--strict').err, '', 'a project without Master CSS is told nothing of it')
+    write('app.css', '@import \'@master/css\';\n@import \'@master/ui\';')
+    const whole = run('check', '--strict')
+    assert.match(whole.out, /undefined-class.*flex-col/)
+    assert.equal(whole.err, '')
+  } finally { remove() }
+})
+
+test('check says the same of a file by itself as of the whole project', () => {
+  const { cwd, run, write, remove } = project()
+  try {
+    symlinkSync(fileURLToPath(new URL('../../../node_modules', import.meta.url)), join(cwd, 'node_modules'), 'dir')
+    write('package.json', '{ "dependencies": { "@master/css": "*" } }')
+    mkdirSync(join(cwd, 'src/themes.css'), { recursive: true })
+    symlinkSync(join(cwd, 'nowhere.css'), join(cwd, 'src/gone.css'))
+    write('app.css', '@import \'@master/css\';\n@import \'@master/ui\';')
+    write('src/App.vue', '<script setup>document.querySelector(\'.hook-a\')</script>\n<template><Child /></template>\n<style>.app-title { color: red }\n[hidden] { display: none !important }</style>')
+    write('src/Child.vue', '<template><p class="app-title hook-a">a</p><p class="flex" hidden>b</p></template>')
+    for (const paths of [[], ['src/Child.vue']]) {
+      const { status, out, err } = run('check', ...paths)
+      assert.equal(status, 0, `${paths}: ${out}${err}`)
+      assert.match(out, /0 errors, 0 warnings/)
+    }
+  } finally { remove() }
+})
+
+test('check reads a condition written as a comparison, in a static class and in an expression', () => {
+  const { cwd, run, write, remove } = project()
+  try {
+    symlinkSync(fileURLToPath(new URL('../../../node_modules', import.meta.url)), join(cwd, 'node_modules'), 'dir')
+    write('package.json', '{ "dependencies": { "@master/css": "*" } }')
+    write('app.css', '@import \'@master/css\';\n@import \'@master/ui\';')
+    write('page.html', '<p class="hidden@container(>=720)">a</p><p class="flex@>=720">b</p><p class="hidden@container(sm) text-base font-normal">c</p>')
+    write('page.tsx', 'export const Page = () => <p className={open ? \'hidden@container(>=45rem)\' : `gap-md ${label === \'a < b\' ? \'x\' : \'\'}`}>a</p>')
+    const results = (JSON.parse(run('check', '--strict', '--json').out).results as { diagnostics: { code: string, className: string, message: string }[] }[]).flatMap(({ diagnostics }) => diagnostics)
+    const instead = Object.fromEntries(results.map(({ className, message }) => [className, /Write "([^"]+)"/.exec(message)?.[1]]))
+    assert.deepEqual(instead, {
+      'hidden@container(>=720)': 'hidden@container(width>=720px)', 'flex@>=720': 'flex@media(width>=720px)', 'hidden@container(sm)': 'hidden@container(--sm)',
+      'text-base': 'text-md', 'font-normal': 'font-regular', 'hidden@container(>=45rem)': 'hidden@container(width>=45rem)', x: undefined,
+    })
   } finally { remove() }
 })
 
@@ -114,6 +272,7 @@ test('check reports a project rule that redraws a component, and a surface paint
   const { cwd, run, write, remove } = project()
   try {
     write('page.html', '<button type="button" class="btn action-outline">Save</button>')
+    write('app.css', '@import \'@master/ui\';')
     write('site.css', '.action-outline { background: none; margin-inline: auto; }\n.btn { --btn-height: 2rem; }\n.panel-box { background: var(--color-surface-tray); border-radius: 1rem; }')
     const loose = run('check', '--json')
     assert.equal(loose.status, 0, 'both are warnings without a material')
@@ -132,6 +291,7 @@ test('a material of the project\'s own: a component is adopted and shown before 
   try {
     write('master-ui.json', JSON.stringify({ material: { stylesheets: ['src/materials.css'], samples: ['src/Samples.astro'], adopted: ['button'] } }, null, 2))
     mkdirSync(join(cwd, 'src'))
+    write('src/app.css', '@import \'@master/ui\';')
     write('src/Samples.astro', '---\nimport Badge from \'./Badge.svelte\'\n---\n<button type="button" class="btn btn-primary">Save</button>\n<span class="badge">new</span>')
     write('src/Badge.svelte', '<span class="badge"><slot /></span>')
     write('src/Page.svelte', '<button type="button" class="btn">Go</button>\n<span class="badge">2</span>')
@@ -204,6 +364,7 @@ for (const framework of Object.keys(manifest.frameworks)) {
       assert.equal(run('add', 'combobox').status, 1, 'the framework is asked for when the project names none')
       const added = run('add', 'combobox', 'dialog', `--framework=${framework}`)
       assert.equal(added.status, 0, added.err)
+      assert.match(added.out, /Write master-ui\.json/, 'the file it writes is named')
       for (const name of ['combobox', 'dialog']) {
         const file = manifest.components[name][framework]
         assert.ok(has(`ui/${file}`), `ui/${file}`)
@@ -220,6 +381,10 @@ for (const framework of Object.keys(manifest.frameworks)) {
       const button = run('add', 'button')
       assert.equal(button.status, 1)
       assert.match(button.err, /class on a native element/, 'a contract without a component is markup')
+      const mixed = run('add', 'button', 'tooltip')
+      assert.equal(mixed.status, 1)
+      assert.ok(has(`ui/${manifest.components.tooltip[framework]}`), 'a contract without a component does not keep the others out')
+      assert.ok(JSON.parse(read('master-ui.json')).components.tooltip)
 
       assert.match(run('status').out, /combobox\s+upstream unchanged/)
       const file = manifest.components.combobox[framework]
@@ -272,7 +437,7 @@ test('an argument that is not understood stops the command, and help writes noth
     const spaced = run('add', 'combobox', '--framework=react', '--directory', 'src/ui')
     assert.equal(spaced.status, 1)
     assert.match(spaced.err, /--directory=src\/ui/)
-    for (const help of ['--help', '-h']) assert.match(run('init', help).out, /master-ui own/)
+    for (const help of ['--help', '-h']) assert.match(run('init', help).out, /^master-ui init/)
     assert.ok(!has('ui') && !has('master-ui.json'), 'nothing was written')
   } finally { remove() }
 })

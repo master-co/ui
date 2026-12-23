@@ -3,13 +3,12 @@
  * master-ui: read the contracts, check markup against them, and take ownership of a component's source.
  *
  *   master-ui list [--json]             every contract, one line each
- *   master-ui contract <name…>          one contract as JSON: classes, states, properties, example; a class
- *                                       name finds the contract it belongs to
- *   master-ui check [paths…]            report markup that breaks a contract, a stylesheet of the library that
- *                                       is loaded twice, and a project rule that redraws a component; with a
+ *   master-ui contract <name…>          the same contracts as JSON, for a program
+ *   master-ui check [paths…]            report markup that breaks a contract, a class that draws nothing, a
+ *                                       stylesheet of the library that is loaded twice, and a project rule that redraws a component; with a
  *                                       material in master-ui.json, a component used before it was adopted;
  *                                       accepts files, directories and globs (--strict: a class that only looks
- *                                       like one and a redrawn component are errors, --json)
+ *                                       like one, a misspelled utility and a redrawn component are errors, --json)
  *   master-ui init                      write ui/index.css, one @import per stylesheet (--directory=src/ui for
  *                                       another place than ui/, --force to write it again)
  *   master-ui own <name…>               copy a component's stylesheet, contract and behavior into the project
@@ -22,16 +21,19 @@
  *   master-ui diff <name…>              what changed upstream in an owned or added component
  *   master-ui accept <name…>            record that upstream's current version has been merged
  *
+ * `master-ui <command> --help` prints the lines above for one command.
+ *
  * It has no dependency. Where the project keeps its copies, which components it owns or added, where its own
  * contracts are (`contracts`, globs beside ui/*.json) and its material (`material`: the stylesheets that give
  * components the project's face, the samples that show them and the components it adopted) are read from
  * master-ui.json.
  */
 import { createHash } from 'node:crypto'
-import { existsSync, globSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, globSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { beside, check, checkImports, checkMaterial, checkStyles, createIndex, declared, format, iconHolders, imports as importsOf, parse, scopeMakes, scopeReads, styles as stylesOf } from '../check/index.js'
+import { createIndex, format } from '../check/index.js'
+import { checkProject, inside, isGenerated, patterns as everything, physical, readContracts, readSettings, readUtilities, stylesheets as imports } from '../check/project.js'
 
 const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const pkg = JSON.parse(readFileSync(join(pkgRoot, 'package.json'), 'utf8'))
@@ -46,41 +48,25 @@ const hash = (/** @type {string} */ text) => createHash('sha256').update(text).d
 /** @returns {never} */
 const fail = (/** @type {string} */ message) => { console.error(message); process.exit(1) }
 
-/**
- * @typedef {{ version: string | null, files: Record<string, string> }} Taken What was copied, and a hash of each file as it was.
- * @typedef {{ stylesheets?: string[], samples?: string[], adopted?: string[] }} Material A material of the project's own:
- *   the stylesheets that give components its face, the samples that show each one, and the components adopted.
- * @returns {{ directory: string, entry: string, contracts?: string[], framework?: string, material?: Material, owned: Record<string, Taken>, components: Record<string, Taken & { framework: string }> }}
- */
-function config() {
-  const defaults = { directory: 'ui', entry: 'ui/index.css', owned: {}, components: {} }
-  if (!existsSync(configFile)) return defaults
-  try {
-    const settings = { ...defaults, ...JSON.parse(read(configFile)) }
-    return { ...settings, directory: inside(settings.directory), entry: inside(settings.entry) }
-  } catch (error) { return fail(`master-ui.json cannot be read as JSON: ${/** @type {Error} */ (error).message}`) }
+/** @typedef {import('../check/project.js').Settings} Settings */
+/** @returns {Settings} */
+const config = () => {
+  try { return readSettings(cwd) } catch (error) { return fail(/** @type {Error} */ (error).message) }
 }
-/** A path as the project names it, from its root: `./src/ui/` and an absolute path come to `src/ui`, as a file found by a glob is written. */
-function inside(/** @type {string} */ path) {
-  return relative(cwd, physical(resolve(cwd, path))).replaceAll('\\', '/') || '.'
-}
-/** An absolute path with its links followed as far as it exists: macOS spells one folder /var and /private/var. */
-function physical(/** @type {string} */ path) {
-  if (existsSync(path)) return realpathSync(path)
-  const parent = dirname(path)
-  return parent === path ? path : join(physical(parent), path.slice(parent.length))
-}
+const contracts = () => { config(); return readContracts(cwd) }
+/** The entry is written once there is one: a project that imports the whole library has none, and nothing to look for. */
+const save = (/** @type {Settings} */ value) => writeFileSync(configFile, `${JSON.stringify(value, (key, item) => key === 'entry' && item === `${value.directory}/index.css` && !existsSync(join(cwd, item)) ? undefined : item, 2)}\n`)
 
 /**
  * Take the place `--directory` names. A project keeps its copies in one place: what it already took stays where
  * it is, and status, diff and the bases to merge from would look for it in the new one.
  */
-function move(/** @type {ReturnType<typeof config>} */ settings) {
+function move(/** @type {Settings} */ settings) {
   const named = option('directory')
-  if (!named || inside(named) === settings.directory) return false
+  if (!named || inside(cwd, named) === settings.directory) return false
   const kept = [...Object.keys(settings.owned), ...Object.keys(settings.components)]
-  if (kept.length) fail(`This project keeps ${kept.join(', ')} in ${settings.directory}/. Move that folder to ${inside(named)}/, .base with it, and set "directory" and "entry" in master-ui.json, then run this again.`)
-  settings.directory = inside(named)
+  if (kept.length) fail(`This project keeps ${kept.join(', ')} in ${settings.directory}/. Move that folder to ${inside(cwd, named)}/, .base with it, and set "directory" and "entry" in master-ui.json, then run this again.`)
+  settings.directory = inside(cwd, named)
   return true
 }
 
@@ -101,105 +87,8 @@ function take(/** @type {string} */ directory, /** @type {string} */ shown, /** 
     return [file, hash(read(base))]
   }))
 }
-const save = (/** @type {ReturnType<typeof config>} */ value) => writeFileSync(configFile, `${JSON.stringify(value, null, 2)}\n`)
 
-/** The stylesheets of the library in the order master.css imports them. */
-const imports = [...read(join(pkgRoot, 'master.css')).matchAll(/@import\s+['"]\.\/([^'"]+)['"]/g)].map(match => match[1])
 const stylesheetOf = (/** @type {string} */ name) => imports.find(file => file.endsWith(`/${name}.css`))
-
-/**
- * The custom properties the library keeps to itself: every one its stylesheets declare or read that is neither a
- * token of the theme nor a property a contract lists. A project rule that sets one restyles by an internal name.
- */
-function internals(/** @type {any[]} */ all) {
-  const strip = (/** @type {string} */ text) => text.replace(/\/\*[\s\S]*?\*\//g, '')
-  const theme = strip(read(join(pkgRoot, 'theme.css')))
-  const tokens = new Set([...theme.matchAll(/(--[a-z][\w-]*)\s*:/g)].map(match => match[1]))
-  const listed = new Set(all.flatMap(contract => (contract.properties ?? []).map((/** @type {{ name: string }} */ property) => property.name)))
-  const used = new Set(imports.flatMap(file => [...strip(read(join(pkgRoot, file))).matchAll(/--[a-z][\w-]*/g)].map(match => match[0])))
-  return new Set([...used].filter(name => !tokens.has(name) && !listed.has(name)))
-}
-
-/** The files a glob or a list of globs names, relative to the project. */
-const matching = (/** @type {string[] | string | undefined} */ patterns) => [...new Set([patterns ?? []].flat().flatMap(pattern => globSync(pattern, { cwd })))].map(file => file.replaceAll('\\', '/')).sort()
-
-/**
- * MDX with its code blanked, every line and column in place: a fenced example, or a tag named in a sentence, is
- * text of the page and not markup in it. A template literal in an expression has no tag in it and stays.
- */
-function prose(/** @type {string} */ source) {
-  const blank = (/** @type {string} */ text) => text.replace(/[^\n]/g, ' ')
-  return source
-    .replace(/^([ \t>]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t>]*\2[`~]*[ \t]*$|(?![\s\S]))/gm, blank)
-    .replace(/(?<!`)(`+)(?!`)([^`\n]*<[^`\n]*)\1(?!`)/g, blank)
-}
-
-/** Markup files a sample imports, and theirs: a sample shows what the components it renders render. */
-function reach(/** @type {string[]} */ files) {
-  const markup = ['.astro', '.svelte', '.vue', '.jsx', '.tsx', '.html']
-  const seen = new Set(files)
-  const pending = [...files]
-  while (pending.length) {
-    const file = /** @type {string} */ (pending.pop())
-    const source = read(join(cwd, file)).replace(/\/\*[\s\S]*?\*\//g, '')
-    for (const match of source.matchAll(/\b(?:import|from)\s*(?:[^'"\n;]*?\bfrom\s*)?['"](\.{1,2}\/[^'"?]+)['"]/g)) {
-      const base = join(dirname(join(cwd, file)), match[1])
-      const found = [base, ...markup.map(extension => `${base}${extension}`)].find(candidate => markup.some(extension => candidate.endsWith(extension)) && existsSync(candidate))
-      if (!found) continue
-      const path = relative(cwd, found).replaceAll('\\', '/')
-      if (path.startsWith('..') || seen.has(path)) continue
-      seen.add(path)
-      pending.push(path)
-    }
-  }
-  return [...seen]
-}
-
-/**
- * Every contract that applies to this project: the library's, then the project's own. A project contract
- * with the name of a library contract replaces it, which is what owning a component means.
- */
-function contracts() {
-  /** @type {Map<string, any>} */
-  const found = new Map()
-  for (const file of imports.filter(file => file !== 'theme.css')) {
-    const contract = JSON.parse(read(join(pkgRoot, file.replace(/\.css$/, '.json'))))
-    found.set(contract.name, { ...contract, source: `@master/ui/${file.replace(/\.css$/, '.json')}` })
-  }
-  const settings = config()
-  const patterns = [`${settings.directory}/*.json`, ...(settings.contracts ?? [])]
-  for (const file of patterns.flatMap(pattern => globSync(pattern, { cwd }))) {
-    try {
-      const contract = JSON.parse(read(join(cwd, file)))
-      if (contract?.name && Array.isArray(contract.classes)) found.set(contract.name, { ...contract, source: file.replaceAll('\\', '/') })
-    } catch { /* not a contract */ }
-  }
-  return [...found.values()]
-}
-
-/** Where a module is from one place, or nothing when it is not installed there. */
-function resolveFrom(/** @type {NodeJS.Require} */ require, /** @type {string} */ id) {
-  try { return require.resolve(id) } catch { return undefined }
-}
-
-/** Whether a class is a Master CSS preset utility, when the project has Master CSS installed. */
-async function utilities() {
-  try {
-    const { createRequire } = await import('node:module')
-    const require = createRequire(join(cwd, 'package.json'))
-    const engineFile = require.resolve('@master/css/node')
-    const { createRenderSessionSync } = await import(engineFile)
-    // An isolated install (bun, pnpm) links the preset where only @master/css finds it, so ask from there as well.
-    const preset = '@master/css-preset/default-manifest.json'
-    const manifest = JSON.parse(read(resolveFrom(require, preset) ?? createRequire(engineFile).resolve(preset)))
-    const engine = createRenderSessionSync({ manifest })
-    const cache = new Map()
-    return (/** @type {string} */ name) => {
-      if (!cache.has(name)) cache.set(name, !engine.ensureClassRules([name]).invalidClassNames.includes(name))
-      return cache.get(name)
-    }
-  } catch { return undefined }
-}
 
 /** A line diff by longest common subsequence: enough to show what changed in a stylesheet. */
 function diff(/** @type {string} */ before, /** @type {string} */ after) {
@@ -252,19 +141,21 @@ function detect() {
   } catch { return undefined }
 }
 
+/** Why a name has no component in a framework, and what to do instead. */
+function without(/** @type {string} */ name, /** @type {string} */ framework) {
+  return stylesheetOf(name)
+    ? `"${name}" has no ${manifest.frameworks[framework].title} component: it is a class on a native element, so its markup is the same in every framework. Read it with "master-ui contract ${name}".`
+    : `No component is named "${name}". "master-ui add" lists them.`
+}
+
 /**
  * The files of a framework component as the installed package has them: the component and what it imports
  * from beside it. A behavior the project owns is imported from the project's copy.
  */
 function shell(/** @type {string} */ name, /** @type {string} */ framework, /** @type {string} */ directory) {
   const entry = manifest.components[name]?.[framework]
-  const available = Object.keys(manifest.components).join(', ')
   if (!manifest.frameworks[framework]) fail(`"${framework}" is not a framework Master UI has components for. It has: ${Object.keys(manifest.frameworks).join(', ')}.`)
-  if (!entry) {
-    fail(stylesheetOf(name)
-      ? `"${name}" has no ${manifest.frameworks[framework].title} component: it is a class on a native element, so its markup is the same in every framework. Read it with "master-ui contract ${name}".\nThe components are: ${available}.`
-      : `No component is named "${name}". The components are: ${available}.`)
-  }
+  if (!entry) fail(without(name, framework))
   const from = join(pkgRoot, 'frameworks', framework)
   /** @type {Record<string, string>} */
   const files = {}
@@ -284,13 +175,13 @@ function shell(/** @type {string} */ name, /** @type {string} */ framework, /** 
 }
 
 /** The line of the entry that imports the project's own copy of a stylesheet. */
-const ownImport = (/** @type {ReturnType<typeof config>} */ settings, /** @type {string} */ name) => {
+const ownImport = (/** @type {Settings} */ settings, /** @type {string} */ name) => {
   const path = relative(dirname(join(cwd, settings.entry)), join(cwd, settings.directory, `${name}.css`)).replaceAll('\\', '/')
   return `@import '${path.startsWith('.') ? path : `./${path}`}';`
 }
 
 /** Everything the project took from the package: the components it owns and the framework components it added. */
-function taken(/** @type {ReturnType<typeof config>} */ settings) {
+function taken(/** @type {Settings} */ settings) {
   return [
     ...Object.entries(settings.owned).map(([name, record]) => ({ name, record, files: () => upstream(name).files })),
     ...Object.entries(settings.components).map(([name, record]) => ({ name, record, files: () => shell(name, record.framework, join(cwd, settings.directory)) })),
@@ -317,13 +208,7 @@ const commands = {
   },
 
   async check() {
-    // Markup is checked against the contracts; stylesheets and modules are read for how they import the library,
-    // and stylesheets and the <style> of templates for what they redraw.
-    const markup = 'html,htm,astro,svelte,vue,jsx,tsx,mdx,erb,php,njk,liquid,hbs'
-    const sources = `${markup},css,scss,sass,less,pcss,postcss,js,mjs,cjs,ts,mts,cts`
-    const isMarkup = (/** @type {string} */ file) => !/\.(?:css|scss|sass|less|pcss|postcss|[cm]?[jt]s)$/.test(file)
-    const settings = config()
-    const patterns = names.length ? names : [`**/*.{${sources}}`]
+    const patterns = names.length ? names : everything
     /** A path or a glob that was named and found nothing: a typo, or several paths passed as one argument. */
     const missing = []
     const found = [...new Set(patterns.flatMap(pattern => {
@@ -331,9 +216,9 @@ const commands = {
       const kind = statSync(path, { throwIfNoEntry: false })
       if (kind?.isFile()) return [path]
       const directory = kind?.isDirectory() ? path : cwd
-      const glob = kind?.isDirectory() ? `**/*.{${sources}}` : pattern
+      const globs = kind?.isDirectory() ? everything : [pattern]
       // Where the project itself stands is no reason to leave a file out: only the path inside it is read.
-      const matches = globSync(glob, { cwd: directory, exclude: file => /(^|[\\/])(node_modules|dist|out|build|\.git|\.astro|\.next|\.svelte-kit)([\\/]|$)/.test(isAbsolute(file) ? relative(physical(directory), physical(file)) : file) })
+      const matches = globSync(globs, { cwd: directory, exclude: file => isGenerated(isAbsolute(file) ? relative(physical(directory), physical(file)) : file) })
         .map(file => resolve(directory, file)).filter(file => statSync(file, { throwIfNoEntry: false })?.isFile())
       if (names.length && !kind && !matches.length) missing.push(pattern)
       return matches
@@ -348,59 +233,19 @@ const commands = {
     }))]
     // Checking nothing passes nothing: a CI step that names a path no longer there would report success.
     if (missing.length) fail(`${missing.map(pattern => JSON.stringify(pattern)).join(', ')} ${missing.length === 1 ? 'names' : 'name'} no file. Pass each path as its own argument.`)
-    const files = found.filter(isMarkup)
-    const all = contracts()
-    const index = createIndex(all)
-    const knows = await utilities()
-    const strict = flags.has('--strict')
-    /** @type {Map<string, import('../check/index.js').Diagnostic[]>} */
-    // What the library's own stylesheets draw, read once: which classes tune the icon they hold, and what a rule redraws.
-    const theme = stylesOf(read(join(pkgRoot, 'theme.css')), 'theme.css')
-    const drawnHere = declared(imports.filter(file => file !== 'theme.css').map(file => stylesOf(read(join(pkgRoot, file)), file)), theme.mixins)
-    const markupOf = (/** @type {string} */ file) => /\.mdx$/i.test(file) ? prose(read(resolve(cwd, file))) : read(resolve(cwd, file))
-    const byFile = new Map(files.map(file => [file, check(markupOf(file), index, { knows, strict, icons: iconHolders(drawnHere) })]))
-    const add = (/** @type {{ file: string, diagnostics: import('../check/index.js').Diagnostic[] }[]} */ results) => {
-      for (const { file, diagnostics } of results) byFile.set(file, [...byFile.get(file) ?? [], ...diagnostics])
-    }
-    const loaded = found.map(file => ({ file, imports: importsOf(read(resolve(cwd, file)), file) })).filter(item => item.imports.length)
-    add(checkImports(loaded, { entry: settings.entry }))
-
-    // What the project's own rules redraw. A component's own stylesheet, the project's copy of one or one it
-    // wrote beside its contract, is where that component is drawn, so it is not read, nor the bases kept to merge.
-    const library = new Set(imports.map(file => file.replace(/^.*\//, '').replace(/\.css$/, '')))
-    const ownSheets = new Set(all.filter(contract => !String(contract.source).startsWith('@master/ui/')).map(contract => String(contract.source).replace(/\.json$/, '.css')))
-    const documents = new Map(files.map(file => [file, parse(markupOf(file))]))
-    const styled = found.filter(file => /\.(?:css|scss|less|pcss|postcss|html?|astro|svelte|vue)$/i.test(file) && !ownSheets.has(file) && !file.startsWith(`${settings.directory}/.base/`))
-      .map(file => {
-        const source = read(resolve(cwd, file))
-        // Svelte and Astro scope a component's <style> to its own markup, and Vue does with `scoped`.
-        const scoped = /\.(?:svelte|astro)$/i.test(file) ? !/<style\b[^>]*\bis:global\b/i.test(source) : /\.vue$/i.test(file) && /<style\b[^>]*\bscoped\b/i.test(source)
-        return { file, styles: stylesOf(source, file), beside: scoped ? beside([documents.get(file) ?? []], index, knows) : undefined }
-      })
-      .filter(item => item.styles.rules.length || item.styles.mixins.size)
-    add(checkStyles(styled, index, { beside: beside([...documents.values()], index, knows), declared: drawnHere, internal: internals(all), mixins: theme.mixins.keys(), own: all.filter(contract => !library.has(contract.name)).map(contract => contract.name), scope: scopeReads(theme.mixins.get('--scope') ?? []), scopeMakes: scopeMakes(theme.mixins.get('--scope') ?? []), strict }))
-
-    // A material of the project's own: each component is adopted once, and shown, before a page uses it.
-    if (settings.material) {
-      const samples = matching(settings.material.samples)
-      const shown = reach(samples).map(file => ({ file, elements: documents.get(file) ?? parse(read(join(cwd, file))) }))
-      add(checkMaterial(files.filter(file => !samples.includes(file)).map(file => ({ file, elements: /** @type {any} */ (documents.get(file)) })), index, {
-        adopted: settings.material.adopted ?? [],
-        own: all.filter(contract => !library.has(contract.name)).map(contract => contract.name),
-        samples: shown,
-        stylesheets: [settings.material.stylesheets ?? []].flat(),
-        config: { file: 'master-ui.json', source: read(configFile) },
-      }))
-    }
-
-    const results = [...byFile].map(([file, diagnostics]) => ({ file, diagnostics: diagnostics.sort((a, b) => a.line - b.line || a.column - b.column) })).filter(result => result.diagnostics.length)
+    const utilities = await readUtilities(cwd)
+    // What is named is part of the project: the rest of it still says how the library is loaded.
+    const results = checkProject(found.map(path => ({ path, content: read(resolve(cwd, path)) })), contracts(), { root: cwd, ...utilities, strict: flags.has('--strict'), partial: names.length > 0 })
     const reported = results.flatMap(result => result.diagnostics)
-    if (flags.has('--json')) console.log(JSON.stringify({ files: found.length, results }, null, 2))
+    // A check that left something out says so: "0 errors" would be read as all of it.
+    const skipped = utilities?.reason && `The project's stylesheets could not be compiled, so what they define is not known: classes that draw nothing and utilities that show what is hidden were not looked for. ${utilities.reason}`
+    if (flags.has('--json')) console.log(JSON.stringify({ files: found.length, results, ...skipped && { skipped } }, null, 2))
     else {
       for (const { file, diagnostics } of results) console.log(format(diagnostics, file))
       const errors = reported.filter(diagnostic => diagnostic.severity === 'error').length
       console.log(`${results.length ? '\n' : ''}${found.length} files checked: ${errors} errors, ${reported.length - errors} warnings.`)
     }
+    if (skipped) console.error(`\n${skipped}`)
     if (reported.some(diagnostic => diagnostic.severity === 'error')) process.exitCode = 1
   },
 
@@ -468,14 +313,20 @@ const commands = {
       for (const [name, entry] of Object.entries(manifest.components)) console.log(`${name.padEnd(width)}  ${entry[framework]}`)
       return
     }
-    // Every name is known before the first file is written.
-    for (const { name, files } of names.map(name => ({ name, files: shell(name, /** @type {string} */ (framework), directory) }))) {
+    const created = !existsSync(configFile)
+    // A contract without a component is markup, and does not keep the others from being added. Any other name is
+    // a typo, and is known before the first file is written.
+    const markup = names.filter(name => !manifest.components[name]?.[framework] && stylesheetOf(name))
+    const wanted = names.filter(name => !markup.includes(name))
+    for (const { name, files } of wanted.map(name => ({ name, files: shell(name, /** @type {string} */ (framework), directory) }))) {
       const taken = take(directory, settings.directory, files)
       settings.framework = framework
       settings.components[name] = { framework: /** @type {string} */ (framework), version: pkg.version ?? null, files: taken }
       console.log(`Add ${name}: ${Object.keys(files).map(file => `${settings.directory}/${file}`).join(', ')}.\n  It renders the markup of "master-ui contract ${manifest.components[name].contract}" and needs that stylesheet from @master/ui.`)
     }
-    save(settings)
+    if (wanted.length) save(settings)
+    if (wanted.length && created) console.log('Write master-ui.json: it records what this project added, for "status" and "diff". Commit it.')
+    if (markup.length) fail(markup.map(name => without(name, /** @type {string} */ (framework))).join('\n'))
   },
 
   status() {
@@ -528,21 +379,32 @@ const commands = {
 
 /** The options each command reads. Any other is a typo, and a check that ignored `--stict` would pass what it should fail. */
 const options = {
+  find: ['--limit', '--json'], read: ['--full', '--icons'], example: ['--files', '--icons', '--json'],
   list: ['--json'], contract: ['--json'], check: ['--strict', '--json'], init: ['--directory', '--force'], own: ['--force'],
   add: ['--framework', '--directory', '--force'], status: ['--json'], diff: [], accept: [],
+}
+
+/** The usage of every command, or of one: the comment this file begins with. */
+function usage(/** @type {string} */ only = '') {
+  const source = read(fileURLToPath(import.meta.url)).split('\n')
+  const lines = source.slice(2, source.indexOf(' */')).map(line => line.replace(/^ \* ?/, ''))
+  if (!only) return lines.join('\n')
+  const at = lines.findIndex(line => line.startsWith(`  master-ui ${only} `))
+  const end = lines.findIndex((line, index) => index > at && (line.startsWith('  master-ui ') || !line.trim()))
+  return lines.slice(at, end).map(line => line.slice(2)).join('\n')
 }
 
 // Help is asked for in any place: `master-ui init --help` writes nothing.
 const help = !command || ['help', '--help', '-h'].includes(command) || flags.has('--help') || rest.includes('-h')
 if (help || !Object.hasOwn(commands, command)) {
   if (!help) console.error(`"${command}" is not a command of master-ui.\n`)
-  const source = read(fileURLToPath(import.meta.url)).split('\n')
-  console.log(source.slice(2, source.indexOf(' */')).map(line => line.replace(/^ \* ?/, '')).join('\n'))
+  console.log(usage(help && command && Object.hasOwn(commands, command) ? command : ''))
   process.exit(help ? 0 : 1)
 }
 const allowed = /** @type {string[]} */ (options[/** @type {keyof typeof options} */ (command)])
 for (const flag of flags) {
   if (!allowed.includes(flag)) fail(`${flag} is not an option of master-ui ${command}. ${allowed.length ? `It has: ${allowed.join(', ')}.` : 'It has none.'}`)
-  if (['--directory', '--framework'].includes(flag) && !option(flag.slice(2))) fail(`${flag} takes its value after an equals sign: ${flag}=${flag === '--directory' ? 'src/ui' : 'react'}.`)
+  const example = { '--directory': 'src/ui', '--framework': 'react', '--icons': 'names', '--limit': '12' }[flag]
+  if (example && !option(flag.slice(2))) fail(`${flag} takes its value after an equals sign: ${flag}=${example}.`)
 }
 await commands[/** @type {keyof typeof commands} */ (command)]()
