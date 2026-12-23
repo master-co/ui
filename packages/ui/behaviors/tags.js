@@ -141,6 +141,8 @@ export function tags(root, { delimiters = [','], max = Infinity, validate, name,
     write(field, [...refused, ...(rest ? [rest] : [])].join(`${written.find((each) => each.trim()) ?? '\t'} `))
     several = refused.length > 0 && splitter.test(field.value)
     if (refused.length) refuse()
+    // Refused before, and taken now that there is room: what is left in the field is not what was wrong.
+    else field.removeAttribute('aria-invalid')
   }
 
   /** Turn the field's text into values: emptied when all of it was taken, kept and invalid when not. */
@@ -150,8 +152,9 @@ export function tags(root, { delimiters = [','], max = Infinity, validate, name,
       return
     }
     if (several && splitter.test(field.value)) return split(`${field.value}\n`)
-    if (add([field.value]).length) refuse()
-    else write(field, '')
+    if (add([field.value]).length) return refuse()
+    write(field, '')
+    field.removeAttribute('aria-invalid')
   }
 
   /** @param {HTMLElement} chip */

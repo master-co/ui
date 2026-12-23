@@ -528,3 +528,12 @@ test('the Enter that opened the palette runs nothing while it is held', () => {
   page.key(page.one('.command-input'), 'Enter')
   assert.equal(ran, 1)
 })
+
+test('command: a page that hides the options itself never leaves a hidden one active', async () => {
+  const { root, one, active } = setup()
+  command(root, { filter: false })
+  assert.equal(active(), 'cmd-new')
+  one('#cmd-new').hidden = true
+  await new Promise((resolve) => setTimeout(resolve))
+  assert.equal(active(), 'cmd-deploy')
+})

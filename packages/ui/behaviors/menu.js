@@ -8,8 +8,12 @@
  * submenu opens it with the arrow that points into it, and the opposite arrow or Escape closes the submenu
  * and returns to that item. A submenu is a menu: attach the behavior to it too.
  *
- * Items stay native. A button, a link, and the checkbox or radio of a label item run with Enter and Space
- * as they always do, so the script sets no state. It adds no roles either: `role="menu"` and
+ * The items may change while the menu is open. When the one with focus is removed, hidden or disabled, focus moves
+ * to the item beside it, and a menu that opened empty, its items on their way, takes focus when they arrive.
+ *
+ * Items stay native. A button, a link, and the checkbox or radio of a label item run with Enter and Space, so the
+ * script sets no state: on a checkbox and a radio, which answer Space alone and would send a form with Enter, it
+ * makes Enter the same press. It adds no roles either: `role="menu"` and
  * `role="menuitem"` are the author's to write, together with this behavior. A link closes the menu by leaving
  * the page; a link to a place on the same page leaves nothing, so the behavior closes the whole menu for it.
  *
@@ -20,7 +24,7 @@
  * `contextMenu(target, menu)` opens a `menu-context` for a target: at the pointer on a right click or a
  * long press, and at the target from the keyboard.
  */
-import { enabled, inPage, isOpen, pressed, typeahead } from './internal.js'
+import { enabled, inPage, isOpen, pressed, treeOf, typeahead } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -45,7 +49,7 @@ function openerOf(root) {
   if (opener?.isConnected) return opener
   if (!outer.id) return null
   const points = (/** @type {Element} */ each) => (each.getAttribute('popovertarget') === outer.id && each.getAttribute('popovertargetaction') !== 'hide') || each.getAttribute('commandfor') === outer.id
-  return /** @type {HTMLElement | undefined} */ ([...outer.ownerDocument.querySelectorAll('[popovertarget], [commandfor]')].find((each) => points(each) && !outer.contains(each))) ?? null
+  return /** @type {HTMLElement | undefined} */ ([...treeOf(outer).querySelectorAll('[popovertarget], [commandfor]')].find((each) => points(each) && !outer.contains(each))) ?? null
 }
 
 /**
@@ -59,6 +63,9 @@ export function menu(root) {
   const controller = new AbortController()
   const { signal } = controller
   attached.set(root, controller)
+
+  /** What has focus: in the shadow root the menu stands in, or else in the page. */
+  const focused = () => /** @type {HTMLElement | null} */ (treeOf(root).activeElement ?? root.ownerDocument.activeElement)
 
   const seek = typeahead()
   /**
@@ -86,10 +93,53 @@ export function menu(root) {
     return by > 0 ? ring[0] : ring.at(-1)
   }
 
+  /** The item that has focus, and the items as they stood while it had it. @type {Element | null} */
+  let held = null
+  /** @type {Element[]} */
+  let order = []
+  /** What had focus as a menu with no item in it opened. @type {Element | null | undefined} */
+  let waiting
+  root.addEventListener('focusin', (event) => {
+    const item = /** @type {Element} */ (event.target).closest('.menu-item')
+    held = item?.closest('.menu') === root ? item : null
+    waiting = undefined
+  }, { signal })
+
+  // Watched while the menu is open. An item that leaves, or can no longer be focused, takes focus with it, and the
+  // keys would go nowhere: the browser closes nothing and moves focus to the page.
+  const observer = typeof MutationObserver === 'function' ? new MutationObserver(() => {
+    if (!isOpen(root)) return
+    const before = order
+    order = own()
+    const active = focused()
+    const lost = !active || active === root.ownerDocument.body
+    const list = items()
+    let to
+    if (waiting !== undefined) {
+      if (active === waiting || lost) to = list[0]
+    } else if (held && (lost || held.contains(active)) && !(root.contains(held) && enabled(control(held)) && !held.closest('[hidden]'))) {
+      const at = before.indexOf(held)
+      to = [...before.slice(at + 1), ...before.slice(0, Math.max(at, 0)).reverse()].find((item) => list.includes(item)) ?? list[0]
+      // With no item left, the next one to arrive takes focus.
+      if (!to) waiting = null
+    }
+    if (to) control(to).focus(/** @type {FocusOptions} */ ({ focusVisible: !pressed(root.ownerDocument) }))
+  }) : undefined
+  const watch = () => {
+    observer?.disconnect()
+    if (!isOpen(root)) return
+    order = own()
+    observer?.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled'] })
+  }
+  signal.addEventListener('abort', () => observer?.disconnect())
+  watch()
+
   root.addEventListener('toggle', (event) => {
     if (event.target !== root) return
     const document = root.ownerDocument
-    const active = /** @type {HTMLElement | null} */ (document.activeElement)
+    const active = focused()
+    held = null
+    watch()
     if (!isOpen(root)) return
     // What the menu was opened from is kept for the way back. The browser names the button; a menu that script
     // opened, a context menu, has what had focus.
@@ -98,8 +148,14 @@ export function menu(root) {
     else openers.delete(root)
     // An item with autofocus has taken focus as the browser opened the menu: it keeps it, as an action with
     // autofocus does in a coachmark and as focus already inside a panel does.
-    if (root.contains(active)) return
+    if (root.contains(active)) {
+      const item = active?.closest('.menu-item')
+      held = item?.closest('.menu') === root ? item : null
+      return
+    }
     const first = items()[0]
+    // Nothing to focus yet: what has it now keeps it until an item arrives.
+    waiting = first ? undefined : active
     // Opened by a press, the first item takes focus for the keys that may follow without a ring: Safari would
     // otherwise draw the keyboard's ring on it after a tap. Opened by a key, the ring shows where focus went.
     if (first) control(first).focus(/** @type {FocusOptions} */ ({ focusVisible: !pressed(document) }))
@@ -116,11 +172,11 @@ export function menu(root) {
     if (item?.closest('.menu') !== root) return
     setTimeout(() => {
       const document = root.ownerDocument
-      const dialog = document.activeElement?.closest('dialog')
+      const dialog = focused()?.closest('dialog')
       const back = dialog && !signal.aborted ? openerOf(root) : null
       if (!dialog || !back || dialog.contains(root) || dialog.contains(back)) return
       dialog.addEventListener('close', () => {
-        const now = document.activeElement
+        const now = focused()
         if (now && now !== document.body && !dialog.contains(now) && !root.contains(now)) return
         // As the browser gives it back: without scrolling the page, and after a press without the keyboard's ring.
         back.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(document) ? { focusVisible: false } : {}) }))
@@ -154,6 +210,14 @@ export function menu(root) {
     // then: a repeat runs nothing, or a long press of the key would run an action the reader never saw.
     if (event.key === 'Enter' && event.repeat) {
       event.preventDefault()
+      return
+    }
+
+    // Enter does nothing to a checkbox or a radio by itself, and sends the form around the menu.
+    const input = control(current)
+    if (event.key === 'Enter' && input.matches('.menu-input')) {
+      event.preventDefault()
+      if (enabled(current)) input.click()
       return
     }
 

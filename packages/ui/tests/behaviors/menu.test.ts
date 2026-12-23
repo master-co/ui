@@ -787,3 +787,74 @@ test('a long press that no click follows leaves the next click of the keys alone
   page.click(page.one('#inside'))
   assert.equal(ran, 1)
 })
+
+test('menu: a link to a place whose name holds a bare percent sign closes the menu, and throws nothing', () => {
+  const { root, one, click, isOpen, document } = setup(markup().replace('href="/settings"', 'href="#save-50%"') + '<section id="save-50%"></section>')
+  document.addEventListener('click', (event: any) => event.preventDefault())
+  menu(root)
+  root.showPopover()
+  click(one('#settings'))
+  assert.equal(isOpen(root), false)
+})
+
+const turn = () => new Promise((resolve) => setTimeout(resolve))
+
+test('menu: focus moves to the item beside one that is removed, hidden or disabled while it has focus', async () => {
+  for (const leave of [(item: any) => item.remove(), (item: any) => { item.hidden = true }, (item: any) => { item.disabled = true }]) {
+    const { root, one, focused, press } = setup()
+    const detach = menu(root)
+    root.showPopover()
+    press('ArrowDown')
+    assert.equal(focused(), 'duplicate')
+    leave(one('#duplicate'))
+    await turn()
+    assert.equal(focused(), 'settings')
+    detach()
+  }
+})
+
+test('menu: an item that leaves takes nothing from a reader who is somewhere else', async () => {
+  const { root, one, focused } = setup(markup() + '<input id="elsewhere">')
+  menu(root)
+  root.showPopover()
+  one('#elsewhere').focus()
+  one('#rename').remove()
+  await turn()
+  assert.equal(focused(), 'elsewhere')
+})
+
+test('menu: a menu that opened with no item focuses the first to arrive', async () => {
+  const page = dom('<button id="open" popovertarget="rows">Rows</button><div id="rows" popover class="menu"><div class="menu-label">Loading</div></div>')
+  menu(page.one('#rows'))
+  page.one('#open').focus()
+  page.one('#rows').showPopover()
+  assert.equal(page.document.activeElement?.id, 'open')
+  page.one('#rows').innerHTML = '<button class="menu-item" id="one">One</button><button class="menu-item" id="two">Two</button>'
+  await turn()
+  assert.equal(page.document.activeElement?.id, 'one')
+})
+
+test('menu: Enter presses a checkbox item, and sends no form', () => {
+  const { root, one, key } = setup()
+  menu(root)
+  root.showPopover()
+  one('#archived-input').focus()
+  assert.equal(key(one('#archived-input'), 'Enter'), true)
+  assert.equal(one('#archived-input').checked, false)
+})
+
+test('menu: in a shadow root, focus goes back to the button once a dialog an item opened closes', async () => {
+  const page = dom('<div id="host"></div>')
+  const shadow = page.one('#host').attachShadow({ mode: 'open' })
+  shadow.innerHTML = '<button id="open" popovertarget="rows">Rows</button><div id="rows" popover class="menu"><button class="menu-item" id="one">One</button></div><dialog id="ask"><button id="ok">OK</button></dialog>'
+  menu(shadow.getElementById('rows'))
+  shadow.getElementById('open').focus()
+  shadow.getElementById('rows').showPopover()
+  assert.equal(shadow.activeElement?.id, 'one')
+  page.click(shadow.getElementById('one'))
+  shadow.getElementById('ok').focus()
+  await turn()
+  shadow.getElementById('rows').hidePopover()
+  shadow.getElementById('ask').dispatchEvent(new page.window.Event('close'))
+  assert.equal(shadow.activeElement?.id, 'open')
+})

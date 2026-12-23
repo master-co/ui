@@ -240,3 +240,16 @@ test('a toolbar that is not drawn itself keeps a stop for when it shows', () => 
   toolbar(page.one('.toolbar'))
   assert.equal(page.one('#bold').tabIndex, 0)
 })
+
+test('a control moved into an overflow popover is given its tabindex back, so Tab reaches it there', async () => {
+  const page = dom(`<div class="toolbar" role="toolbar"><button id="bold">Bold</button><button id="italic">Italic</button><button id="code" tabindex="0">Code</button><button id="more" popovertarget="rest">More</button><div id="rest" popover class="popover"></div></div>`)
+  toolbar(page.one('.toolbar'))
+  assert.equal(page.one('#italic').getAttribute('tabindex'), '-1')
+  page.one('#rest').append(page.one('#italic'), page.one('#code'))
+  await new Promise((resolve) => setTimeout(resolve))
+  assert.equal(page.one('#italic').getAttribute('tabindex'), null)
+  assert.equal(page.one('#code').getAttribute('tabindex'), '0')
+  page.one('#bold').before(page.one('#italic'))
+  await new Promise((resolve) => setTimeout(resolve))
+  assert.equal(page.one('#italic').getAttribute('tabindex'), '-1', 'back in the row, it is the toolbar\'s again')
+})

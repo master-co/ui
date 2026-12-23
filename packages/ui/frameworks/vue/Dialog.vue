@@ -52,6 +52,12 @@ onMounted(() => {
   if (root.value) detach = drawer(root.value)
   sync()
 })
+// Taken out of the page while it is open, it closes first: a dialog that only leaves gives focus back to nothing.
+onBeforeUnmount(() => {
+  if (!root.value?.open) return
+  known = false
+  root.value.close()
+})
 onBeforeUnmount(() => detach?.())
 watch(open, sync, { flush: 'post' })
 </script>

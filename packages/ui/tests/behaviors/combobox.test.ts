@@ -734,3 +734,52 @@ test('combobox: with several values and options from the page, a value keeps its
   await new Promise(resolve => setTimeout(resolve, 5))
   assert.equal(away.getAttribute('aria-checked'), 'true', 'an option that comes back for a chosen value is checked')
 })
+
+test('combobox: an arrow with Shift held selects the field\'s text and is left to it', () => {
+  const { root, field, key, type, active, expanded } = setup()
+  combobox(root)
+  assert.equal(key(field, 'ArrowUp', { shiftKey: true }), false)
+  assert.equal(expanded(), false)
+  type(field, 'o')
+  const first = active()
+  assert.equal(key(field, 'ArrowDown', { shiftKey: true }), false)
+  assert.equal(active(), first)
+})
+
+test('combobox: the list closes when the page locks the field', async () => {
+  for (const name of ['disabled', 'readonly']) {
+    const { root, field, click, expanded, active } = setup()
+    combobox(root)
+    click(field)
+    assert.equal(expanded(), true)
+    field.setAttribute(name, '')
+    await new Promise(resolve => setTimeout(resolve))
+    assert.equal(expanded(), false, name)
+    assert.equal(active(), null)
+  }
+})
+
+test('combobox: detaching closes the list and shows the options the search hid', () => {
+  const { root, field, type, expanded, shown } = setup()
+  const detach = combobox(root)
+  const all = shown()
+  type(field, 'tok')
+  assert.deepEqual(shown(), ['region-hnd'])
+  detach()
+  assert.equal(expanded(), false)
+  assert.deepEqual(shown(), all)
+  assert.equal(field.value, 'tok')
+})
+
+test('combobox: Backspace held down to clear the search does not go on through the chips', () => {
+  const { root, field, key, document } = setup(several)
+  const handle = combobox(root)
+  field.focus()
+  assert.equal(key(field, 'Backspace', { repeat: true }), true)
+  assert.ok(document.activeElement === field)
+  key(field, 'Backspace')
+  const chip = document.activeElement
+  assert.ok(chip !== field)
+  key(chip, 'Backspace', { repeat: true })
+  assert.deepEqual(handle.value, ['region-hnd'])
+})

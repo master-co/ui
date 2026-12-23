@@ -9,7 +9,8 @@
  * reading direction; Home and End go to the first and the last control. Disabled and hidden controls are
  * skipped; a control with `aria-disabled="true"` stays reachable, as it should in a toolbar. When the control that
  * holds the stop is disabled, hidden or removed (a Delete that empties the selection), the first control takes
- * the stop, so the toolbar never drops out of the tab order.
+ * the stop, so the toolbar never drops out of the tab order. A control moved out of the row, into the popover of an
+ * overflow button, is given back the `tabindex` it had, or Tab would never reach it there.
  *
  * A native radio group counts as one control, its checked radio: the arrows leave it for the next control,
  * and Space chooses the focused radio. A select, a text field and a menu's list keep their own arrows.
@@ -106,17 +107,22 @@ export function toolbar(root) {
     const wanted = on ? '0' : '-1'
     if (control.getAttribute('tabindex') !== wanted) control.setAttribute('tabindex', wanted)
   }
+  /** Give a control back the `tabindex` it had. @param {HTMLElement} control */
+  const restore = (control) => {
+    const value = original.get(control)
+    if (value == null) control.removeAttribute('tabindex')
+    else control.setAttribute('tabindex', value)
+    original.delete(control)
+  }
   signal.addEventListener('abort', () => {
-    for (const [control, value] of original) {
-      if (value === null) control.removeAttribute('tabindex')
-      else control.setAttribute('tabindex', value)
-    }
+    for (const control of original.keys()) restore(control)
   })
 
   /** @type {HTMLElement | undefined} The control that holds the stop. */
   let current
   /** Make one control the toolbar's tab stop. Radios of a group keep the platform's own tab stop. */
   const rove = (/** @type {HTMLElement | undefined} */ to) => {
+    for (const control of original.keys()) if (!root.contains(control) || within(control, nested)) restore(control)
     const list = items()
     const stop = to && list.includes(to) ? to : list[0]
     current = stop

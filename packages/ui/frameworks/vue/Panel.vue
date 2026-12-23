@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue'
 import { panel, type PanelValue } from '@master/ui/behaviors/panel.js'
 import { useBehavior } from './use-behavior'
 
@@ -42,6 +42,15 @@ const generated = useId()
 const name = computed(() => id ?? generated)
 const first = model.value
 const root = useTemplateRef<HTMLDivElement>('root')
+/** What the owner knows: the last state it set or was told. */
+let known = false
+// Taken out of the page while it is open, it closes first: a panel that only leaves gives focus back to nothing.
+// Asked before the behavior is attached, so it is still there to give it back.
+onBeforeUnmount(() => {
+  if (!root.value?.matches(':popover-open')) return
+  known = false
+  root.value.hidePopover()
+})
 const current = useBehavior(root, panel, () => ({ step }), model, {
   // The panel says change once a move ends. A field in its body says change too.
   change: (event) => {
@@ -56,8 +65,6 @@ const place = () => {
   return { '--panel-x': px(held?.x), '--panel-y': px(held?.y), '--panel-width': px(held?.width), '--panel-height': px(held?.height) }
 }
 
-/** What the owner knows: the last state it set or was told. */
-let known = false
 const sync = () => {
   const popover = root.value
   if (!popover || open.value === undefined) return

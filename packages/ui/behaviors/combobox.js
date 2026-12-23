@@ -306,6 +306,13 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
     signal.addEventListener('abort', () => observer.disconnect())
   }
 
+  // A field the page locks while it saves a choice loses focus without a word of it: nothing else would close the list.
+  if (typeof MutationObserver === 'function') {
+    const observer = new MutationObserver(() => { if (locked()) close() })
+    observer.observe(field, { attributes: true, attributeFilter: ['disabled', 'readonly'] })
+    signal.addEventListener('abort', () => observer.disconnect())
+  }
+
   field.addEventListener('keydown', (event) => {
     // While an input method composes, Enter and the arrows belong to it. Safari ends the composition before the
     // Enter that commits it, which then says only keyCode 229.
@@ -313,8 +320,10 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
     const expanded = isOpen(list)
     const current = active()
     switch (event.key) {
+      // With Shift held the arrows are the field's own: they select its text.
       case 'ArrowDown':
       case 'ArrowUp':
+        if (event.shiftKey) return
         event.preventDefault()
         open()
         // A list that stays closed, on a read-only field, has no active option.
@@ -398,6 +407,15 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
     if (multiple() || initial !== null) handle.value = initial
     else for (const option of all()) option.setAttribute('aria-checked', 'false')
     if (filtering) filter(list, field.value)
+  })
+
+  // The list closes with the script, which alone could close it, and shows again what the search hid: attached again
+  // with `filter: false`, nothing would.
+  signal.addEventListener('abort', () => {
+    if (isOpen(list)) list.hidePopover()
+    field.setAttribute('aria-expanded', 'false')
+    activate(field, list, null)
+    if (filtering) filter(list, '')
   })
 
   sync()

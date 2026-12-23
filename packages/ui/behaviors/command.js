@@ -11,7 +11,7 @@
  * from anywhere and closes it again.
  *
  * With `filter: false` the script hides nothing: the page, or a server, decides which options the list
- * holds, and writes them while the reader types. Whenever the options change, the first of them becomes the
+ * holds, and writes them, or hides those that do not match, while the reader types. Whenever the options change, the first of them becomes the
  * active one unless one still is.
  *
  * While the options are on their way the page says so with `aria-busy="true"` on the list, and takes it
@@ -109,7 +109,9 @@ export function command(root, { shortcut = 'k', filter: filtering = true } = {})
       } else if (!current || !options(list).includes(current)) activate(field, list, options(list)[0])
       say()
     })
-    observer.observe(list, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] })
+    // A page that decides which options are held may keep them all and hide those that are not. The script's own
+    // filter hides options too, and is not to answer itself.
+    observer.observe(list, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['aria-busy', 'aria-disabled', ...(filtering ? [] : ['hidden'])] })
     signal.addEventListener('abort', () => observer.disconnect())
   }
 

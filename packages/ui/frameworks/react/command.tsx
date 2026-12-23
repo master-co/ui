@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useId, useReducer, useRef, type ComponentProps, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, type ComponentProps, type ReactNode } from 'react'
 import { command } from '@master/ui/behaviors/command.js'
 import { useBehavior } from './use-behavior'
 
@@ -69,6 +69,14 @@ export function Command({ items, open, onOpenChange, shortcut = 'k', filter = tr
     if (open && !root.open) root.showModal()
     else if (!open && root.open) root.close()
   }, [open, tick])
+
+  // Taken out of the page while it is open, it closes first: a dialog that only leaves gives focus back to nothing.
+  useLayoutEffect(() => () => {
+    const root = element.current
+    if (!root?.open) return
+    known.current = false
+    root.close()
+  }, [])
 
   useEffect(() => {
     const root = element.current

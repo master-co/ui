@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useId, useReducer, useRef, type ComponentProps, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useReducer, useRef, type ComponentProps, type ReactNode } from 'react'
 import { showFromPopoverTrigger } from '@master/ui/behaviors/internal.js'
 
 export interface PopoverProps extends Omit<ComponentProps<'div'>, 'popover' | 'ref'> {
@@ -43,6 +43,14 @@ export function Popover({ open, onOpenChange, trigger, mode = 'auto', className,
     if (open && !shown) showFromPopoverTrigger(popover)
     else if (!open && shown) popover.hidePopover()
   }, [open, tick])
+
+  // Taken out of the page while it is open, it closes first: a popover that only leaves gives focus back to nothing.
+  useLayoutEffect(() => () => {
+    const root = element.current
+    if (!root?.matches(':popover-open')) return
+    known.current = false
+    root.hidePopover()
+  }, [])
 
   useEffect(() => {
     const popover = element.current

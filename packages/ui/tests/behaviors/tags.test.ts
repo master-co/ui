@@ -369,3 +369,30 @@ test('tags: Tab as a delimiter adds a value, splits no word, and leaves an empty
   assert.equal(key(field, 'Tab'), true)
   assert.deepEqual(chips(), ['design', 'research', 'ops'])
 })
+
+test('tags: Enter that takes a refused value once there is room says the empty field is valid again', () => {
+  const { root, field, type, key, chips, removeOf, click } = setup()
+  tags(root, { max: 2 })
+  type(field, 'writing')
+  key(field, 'Enter')
+  assert.equal(field.getAttribute('aria-invalid'), 'true')
+  click(removeOf('design'))
+  key(field, 'Enter')
+  assert.deepEqual(chips(), ['research', 'writing'])
+  assert.equal(field.value, '')
+  assert.equal(field.hasAttribute('aria-invalid'), false, 'nothing refused is left in the field')
+})
+
+test('tags: Backspace held down to clear what was typed stops there, and takes one value at a time', () => {
+  const { root, field, key, chips, focused, removeOf } = setup()
+  tags(root)
+  field.focus()
+  assert.equal(key(field, 'Backspace', { repeat: true }), true)
+  assert.ok(focused() === field, 'the key that emptied the field does not go on to the values')
+  key(field, 'Backspace')
+  assert.ok(focused() === removeOf('research'))
+  key(removeOf('research'), 'Backspace', { repeat: true })
+  assert.deepEqual(chips(), ['design', 'research'])
+  field.value = 'typed'
+  assert.equal(key(field, 'Backspace', { repeat: true }), false, 'with text in the field it is the field\'s own')
+})

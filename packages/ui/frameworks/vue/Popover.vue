@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue'
 import { showFromPopoverTrigger } from '@master/ui/behaviors/internal.js'
 
 defineOptions({ inheritAttrs: false })
@@ -51,6 +51,12 @@ const report = () => {
   void nextTick(sync)
 }
 onMounted(sync)
+// Taken out of the page while it is open, it closes first: a popover that only leaves gives focus back to nothing.
+onBeforeUnmount(() => {
+  if (!root.value?.matches(':popover-open')) return
+  known = false
+  root.value.hidePopover()
+})
 watch(open, sync, { flush: 'post' })
 </script>
 

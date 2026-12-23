@@ -334,3 +334,20 @@ test('a tablist inside a hidden panel selects its first tab, and a hidden part o
   assert.equal(page.one('#panel-one').hidden, false)
   assert.equal(page.one('#panel-two').hidden, true)
 })
+
+test('a selected tab hidden or disabled later leaves the tab stop to the one beside it, and takes it back', async () => {
+  const { root, one, selected, stops, heard } = setup()
+  tabs(root)
+  const turn = () => new Promise((resolve) => setTimeout(resolve))
+  one('#tab-profile').disabled = true
+  await turn()
+  assert.deepEqual(stops(), ['tab-billing'])
+  assert.deepEqual(selected(), ['tab-profile'], 'what is selected does not change')
+  one('#tab-profile').disabled = false
+  await turn()
+  assert.deepEqual(stops(), ['tab-profile'])
+  one('#tab-profile').hidden = true
+  await turn()
+  assert.deepEqual(stops(), ['tab-billing'])
+  assert.deepEqual(heard, [])
+})

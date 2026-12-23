@@ -477,3 +477,12 @@ test('focus the page has moved, and focus that has left the toast, stay where th
   page.close()
   assert.equal(page.document.activeElement?.id, 'other')
 })
+
+test('a toast its owner closes or takes out, and a button that leaves with changed words, give focus back', async () => {
+  for (const leave of [(page: any) => page.one('#saved').removeAttribute('open'), (page: any) => page.one('#saved').remove(), (page: any) => page.one('#dismiss').remove()]) {
+    const page = focusable({ remove: false })
+    leave(page)
+    await new Promise(resolve => setTimeout(resolve))
+    assert.equal(page.document.activeElement?.id, 'name')
+  }
+})

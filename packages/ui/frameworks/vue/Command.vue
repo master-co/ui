@@ -18,7 +18,7 @@ export interface CommandItem {
 </script>
 
 <script setup lang="ts">
-import { computed, h, nextTick, onMounted, useId, useTemplateRef, watch, type FunctionalComponent } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, onMounted, useId, useTemplateRef, watch, type FunctionalComponent } from 'vue'
 import { command } from '@master/ui/behaviors/command.js'
 import { useBehavior } from './use-behavior'
 
@@ -76,6 +76,12 @@ const report = () => {
   void nextTick(sync)
 }
 onMounted(sync)
+// Taken out of the page while it is open, it closes first: a dialog that only leaves gives focus back to nothing.
+onBeforeUnmount(() => {
+  if (!root.value?.open) return
+  known = false
+  root.value.close()
+})
 watch(open, sync, { flush: 'post' })
 
 const groups = computed(() => [...new Set(items.map(item => item.group))])

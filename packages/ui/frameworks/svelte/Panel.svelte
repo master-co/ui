@@ -63,14 +63,30 @@
       onOpenChange?.(known)
     }
     popover.addEventListener('toggle', report)
+    /** What had focus as `open` opened it, and whether focus is in it since. */
+    let before: Element | null = null
+    let inside = false
+    const enter = () => { inside = true }
+    const leave = () => queueMicrotask(() => { if (popover.isConnected) inside = popover.contains(document.activeElement) })
+    popover.addEventListener('focusin', enter)
+    popover.addEventListener('focusout', leave)
     $effect(() => {
       if (open === undefined) return
       const shown = popover.matches(':popover-open')
       known = open
-      if (open && !shown) popover.showPopover()
+      if (open && !shown) {
+        before = document.activeElement
+        popover.showPopover()
+      }
       else if (!open && shown) popover.hidePopover()
     })
-    return () => popover.removeEventListener('toggle', report)
+    return () => {
+      popover.removeEventListener('toggle', report)
+      popover.removeEventListener('focusin', enter)
+      popover.removeEventListener('focusout', leave)
+      // Svelte has taken it out of the page by now: a panel that leaves without closing gives focus back to nothing.
+      if (known && inside && document.activeElement === document.body && before instanceof HTMLElement) before.focus({ preventScroll: true })
+    }
   }
 </script>
 

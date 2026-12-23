@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useId, useReducer, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import { panel, type PanelValue } from '@master/ui/behaviors/panel.js'
 import { useBehavior } from './use-behavior'
 
@@ -66,6 +66,14 @@ export function Panel({ title, handleLabel, open, onOpenChange, value, defaultVa
     if (open && !shown) popover.showPopover()
     else if (!open && shown) popover.hidePopover()
   }, [open, tick])
+
+  // Taken out of the page while it is open, it closes first: a panel that only leaves gives focus back to nothing.
+  useLayoutEffect(() => () => {
+    const root = element.current
+    if (!root?.matches(':popover-open')) return
+    known.current = false
+    root.hidePopover()
+  }, [])
 
   useEffect(() => {
     const popover = element.current

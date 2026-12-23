@@ -9,6 +9,9 @@
  * With `searchable`, a browser that supports `beforematch` can reveal an inactive panel for Find in Page
  * or a fragment link. A reveal selects the matching tab through the same path as a click.
  *
+ * A selected tab that is hidden or disabled later stays selected, but can take no focus: the tab beside it is the
+ * one in the tab order until it can, so the tablist is never out of the keys' reach.
+ *
  * A tablist with `aria-orientation="vertical"` is walked with the up and down arrows instead.
  *
  * Selecting another tab dispatches a bubbling `input` and then a `change` CustomEvent from the tablist, each
@@ -56,12 +59,14 @@ export function tabs(root, { searchable = false } = {}) {
   /** @param {Element} tab */
   const available = (tab) => !tab.hasAttribute('hidden') && !(/** @type {HTMLButtonElement} */ (tab).disabled) && tab.getAttribute('aria-disabled') !== 'true'
   /** @param {Element} tab */
-  const enabled = (tab) => {
+  const within = (tab) => {
     // Only a part of the tablist hides its tabs from each other. A tablist inside a hidden panel is hidden whole:
     // it still selects a tab, and shows it when the panel does.
     const outside = tab.parentElement?.closest('[hidden]')
-    return available(tab) && !(outside && outside !== root && root.contains(outside))
+    return !(outside && outside !== root && root.contains(outside))
   }
+  /** @param {Element} tab */
+  const enabled = (tab) => available(tab) && within(tab)
   /** @param {Element} tab */
   const valueOf = (tab) => tab.getAttribute('data-value') ?? (tab.textContent ?? '').replace(/\s+/g, ' ').trim()
   const selected = () => all().find((tab) => tab.getAttribute('aria-selected') === 'true')
@@ -102,6 +107,19 @@ export function tabs(root, { searchable = false } = {}) {
     }
   }
 
+  /** Put one tab in the tab order: the selected one, or the one beside it while it can take no focus. */
+  function rove() {
+    const list = all()
+    const at = current ? list.indexOf(current) : -1
+    const takes = current && !current.hasAttribute('hidden') && !(/** @type {HTMLButtonElement} */ (current).disabled) && within(current)
+    const stop = takes ? current : [...list.slice(at + 1), ...list.slice(0, Math.max(at, 0)).reverse()].find(enabled) ?? current
+    for (const tab of list) {
+      if (!original.has(tab)) original.set(tab, tab.getAttribute('tabindex'))
+      const index = tab === stop ? '0' : '-1'
+      if (tab.getAttribute('tabindex') !== index) tab.setAttribute('tabindex', index)
+    }
+  }
+
   /**
    * Mark one tab selected: the tab in the tab order, with its panel shown and the others hidden.
    * @param {HTMLElement | undefined} chosen
@@ -110,11 +128,10 @@ export function tabs(root, { searchable = false } = {}) {
   function mark(chosen, revealing) {
     current = chosen
     order = all()
+    rove()
     for (const tab of order) {
-      if (!original.has(tab)) original.set(tab, tab.getAttribute('tabindex'))
       const on = tab === chosen
       if (tab.getAttribute('aria-selected') !== String(on)) tab.setAttribute('aria-selected', String(on))
-      if (tab.getAttribute('tabindex') !== (on ? '0' : '-1')) tab.setAttribute('tabindex', on ? '0' : '-1')
       const shown = panel(tab)
       if (!shown) continue
       const discoverable = !on && findable && available(tab)
@@ -233,7 +250,7 @@ export function tabs(root, { searchable = false } = {}) {
   if (typeof MutationObserver === 'function') {
     const observer = new MutationObserver(() => {
       const list = all()
-      if (list.length === order.length && list.every((tab, index) => tab === order[index])) return
+      if (list.length === order.length && list.every((tab, index) => tab === order[index])) return rove()
       const removed = current && !list.includes(current)
       const previousValue = current ? valueOf(current) : null
       // Focus follows a tab that left with it: the selected one, or a disabled one that held focus and was closed.
@@ -260,7 +277,7 @@ export function tabs(root, { searchable = false } = {}) {
       if (restore) next?.focus()
       if (removed && previousValue !== (next ? valueOf(next) : null)) announce(next)
     })
-    observer.observe(root, { childList: true, subtree: true })
+    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled'] })
     signal.addEventListener('abort', () => observer.disconnect())
   }
 

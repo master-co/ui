@@ -22,7 +22,8 @@
  *
  * A toast dismissed with the keys takes focus with it. The browser gives focus back only for a dialog a script
  * showed, and a toast is there from its `open`, so focus fell to the page and the next Tab began at its top: the
- * script gives it back to what had it before the reader went into the region.
+ * script gives it back to what had it before the reader went into the region. It does so too for a toast its owner
+ * closes or takes out, and for a button that leaves a toast whose words change.
  *
  * And it lets a finger or a pen flick a toast away. A press on a toast, anywhere but on one of its controls, holds
  * the clocks of the region: the script says `aria-busy` on the region, which is what the stylesheet reads, until
@@ -87,14 +88,27 @@ export function toast(root, { remove: removes = true } = {}) {
   let origin = /** @type {HTMLElement | null} */ (null)
   /** The toast focus is in, or was in as it fell to the page. */
   let inside = /** @type {HTMLDialogElement | null} */ (null)
+  /** What in it had focus last. */
+  let at = /** @type {Element | null} */ (null)
   root.addEventListener('focusin', (event) => {
     const from = /** @type {HTMLElement | null} */ (event.relatedTarget)
     if (from && !root.contains(from)) origin = from
-    inside = toastOf(/** @type {Element} */ (event.target).closest('.toast'))
+    at = /** @type {Element} */ (event.target)
+    inside = toastOf(at.closest('.toast'))
   }, { signal })
   root.addEventListener('focusout', (event) => {
     if (event.relatedTarget) inside = null
   }, { signal })
+
+  // A toast its owner closes by taking `open` away, or takes out of the page, says no `close`, and the button with
+  // focus may leave with words that change: focus is given back all the same.
+  if (typeof MutationObserver === 'function') {
+    const observer = new MutationObserver(() => {
+      if (inside && (!inside.open || !inside.isConnected || !at?.isConnected)) giveFocusBack(inside)
+    })
+    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] })
+    signal.addEventListener('abort', () => observer.disconnect())
+  }
 
   /** Give focus back from a toast that closed with it, unless the page has moved it somewhere of its own. */
   const giveFocusBack = (/** @type {HTMLDialogElement} */ left) => {

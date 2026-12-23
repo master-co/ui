@@ -61,6 +61,8 @@
 
   const presence: Attachment<HTMLDialogElement> = (root) => {
     const controller = new AbortController()
+    /** What had focus as `open` opened it. */
+    let before: Element | null = null
     // The shortcut, Esc and a command that ran all open or close the dialog without asking: say so.
     const report = () => {
       if (root.open === known) return
@@ -71,10 +73,17 @@
     $effect(() => {
       if (open === undefined) return
       known = open
-      if (open && !root.open) root.showModal()
+      if (open && !root.open) {
+        before = document.activeElement
+        root.showModal()
+      }
       else if (!open && root.open) root.close()
     })
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      // Svelte has taken it out of the page by now: a dialog that leaves without closing gives focus back to nothing.
+      if (root.open && document.activeElement === document.body && before instanceof HTMLElement) before.focus({ preventScroll: true })
+    }
   }
 </script>
 

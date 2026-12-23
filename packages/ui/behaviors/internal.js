@@ -285,6 +285,11 @@ export function chipKeys(field, remove) {
   /** @param {KeyboardEvent} event */
   return (event) => {
     if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+    // Backspace held down to clear what was typed stops at the empty field, instead of going on through the values.
+    if (event.repeat && (event.key === 'Backspace' || event.key === 'Delete') && !(event.target === field && field.value)) {
+      event.preventDefault()
+      return
+    }
     const group = /** @type {HTMLElement} */ (event.currentTarget)
     const target = /** @type {HTMLElement} */ (event.target)
     const chips = chipsOf(group)
@@ -396,7 +401,9 @@ export function inPage(event) {
   const document = link.ownerDocument
   const to = new URL(href, document.baseURI)
   if (to.href.split('#')[0] !== document.URL.split('#')[0]) return null
-  const name = decodeURIComponent(to.hash.slice(1))
+  let name = to.hash.slice(1)
+  // A fragment with a bare percent sign, as in #save-50%, is no encoding: it is the name as it is written.
+  try { name = decodeURIComponent(name) } catch { /* It stands as it is. */ }
   return (name && (document.getElementById(name) ?? document.getElementsByName(name)[0])) || document.documentElement
 }
 
