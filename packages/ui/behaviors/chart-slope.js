@@ -14,7 +14,7 @@
 /** @typedef {import('./chart-core.js').ChartMark} ChartMark */
 
 /** @param {ChartKit} kit */
-function form({ config, layout, shown, format, dim, nameAxis, scale, round, percent, clamp, real, width }) {
+function form({ config, layout, shown, format, dim, nameAxis, scale, round, percent, clamp, real, width, brief, add }) {
   const labels = config.labels ?? []
   const count = Math.max(2, labels.length, ...shown.map((series) => series.values?.length ?? 0))
   const numbers = shown.flatMap((series) => (series.values ?? []).filter(real))
@@ -63,10 +63,10 @@ function form({ config, layout, shown, format, dim, nameAxis, scale, round, perc
     const start = points[0]
     const end = points[points.length - 1]
     // The change from the line's first value to its last, where it has two.
-    const delta = config.change && points.length > 1 ? end.number - start.number : null
+    const delta = config.change && points.length > 1 ? add(end.number, -start.number) : null
     const moved = delta === null ? '' : `${delta > 0 ? '+' : ''}${typeof config.change === 'function' ? config.change(delta) : format(delta, series)}`
     if (moved) marks.push({ kind: 'line', classes: 'chart-whisker', x1: '0', y1: '0', x2: '0', y2: '0', name: called, value: moved })
-    const named = `${format(end.number, series)}${moved ? ` (${moved})` : ''}  ${series.name}`
+    const named = `${format(end.number, series)}${moved ? ` (${moved})` : ''}  ${brief(series.name)}`
     if (start.step === 0) first.push({ y: start.y, text: format(start.number, series) })
     if (end.step === count - 1) last.push({ y: end.y, text: named })
     // A line a missing value ends early is named after its last point, so no series is left unnamed.

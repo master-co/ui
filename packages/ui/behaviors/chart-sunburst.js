@@ -10,7 +10,7 @@
 const tau = Math.PI * 2
 
 /** @param {ChartKit} kit */
-function form({ config, layout, all, shown, format, legend, sector, numbers, real }) {
+function form({ config, layout, all, shown, format, legend, sector, numbers, real, add }) {
   layout.classes = 'chart-plot chart-plot-radial'
   layout.radial = true
   layout.stretch = false
@@ -19,9 +19,9 @@ function form({ config, layout, all, shown, format, legend, sector, numbers, rea
   // A part is the sum of its children, unless it gives a value of its own.
   const parts = shown.map((series) => {
     const children = (series.children ?? []).map((child, order) => ({ ...child, order })).filter((child) => real(child.value) && child.value > 0)
-    return { series, children, value: real(series.value) && series.value > 0 ? series.value : children.reduce((sum, child) => sum + child.value, 0) }
+    return { series, children, value: real(series.value) && series.value > 0 ? series.value : children.reduce((sum, child) => add(sum, child.value), 0) }
   }).filter((part) => part.value > 0)
-  const total = parts.reduce((sum, part) => sum + part.value, 0)
+  const total = parts.reduce((sum, part) => add(sum, part.value), 0)
   const share = numbers(config.locale, { style: 'percent', maximumFractionDigits: 1 })
   const gap = parts.length > 1 ? 1.1 : 0
   let angle = -Math.PI / 2
@@ -93,7 +93,8 @@ function rows({ series, format, word, name, figure, share, real }) {
     // A part that gives a value of its own is that value, as it is drawn; its children are still its rows.
     return children.length ? children.map((child) => ({ path: `${each.name} / ${child.name}`, value: child.value, each })) : [{ path: each.name, value: /** @type {number} */ (each.value), each }]
   })
-  const total = leaves.reduce((sum, leaf) => sum + (real(leaf.value) && leaf.value > 0 ? leaf.value : 0), 0)
+  // The whole is the sum of the parts as they are drawn, so a share here is the share the slice says.
+  const total = series.reduce((sum, each) => sum + (real(each.value) && each.value > 0 ? each.value : (each.children ?? []).reduce((all, child) => all + (real(child?.value) && child.value > 0 ? child.value : 0), 0)), 0)
   return {
     columns: [{ name: word('name', 'Name'), numeric: false }, { name: word('value', 'Value'), numeric: true }, { name: word('share', 'Share'), numeric: true }],
     rows: leaves.map((leaf) => [name(leaf.path), figure(leaf.value, (value) => format(value, leaf.each)), share(real(leaf.value) && leaf.value >= 0 && total ? leaf.value / total : NaN)]),

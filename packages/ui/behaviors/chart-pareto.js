@@ -50,6 +50,8 @@ function form({ config, layout, shown, format, valueAxis, nameAxis, references, 
   order.forEach((cause, place) => {
     const part = total ? cause.count / total : 0
     sum += cause.count
+    // A share too small to see leaves a tick on the baseline, as nothing does.
+    const tall = Math.max(part, 0.006)
     const reached = total ? sum / total : 0
     const center = middle(place)
     line.push([center * 100, (1 - reached) * 100])
@@ -70,7 +72,7 @@ function form({ config, layout, shown, format, valueAxis, nameAxis, references, 
       hit: { x: percent(place * band), y: '0', width: percent(band), height: '100%' },
       cursor: null,
       marks: [
-        { kind: 'bar', classes: 'chart-bar', category: series?.category, name: series?.name ?? '', value: text, x: percent(center - group / 2), y: percent(1 - part), width: percent(group), height: percent(Math.max(part, cause.count === 0 ? 0.006 : 0)) },
+        { kind: 'bar', classes: 'chart-bar', category: series?.category, name: series?.name ?? '', value: text, x: percent(center - group / 2), y: percent(1 - tall), width: percent(group), height: percent(tall) },
         { kind: 'dot', classes: 'chart-dot', name: running, value: climbed, cx: percent(center), cy: percent(1 - reached), r: 4 },
       ],
     })

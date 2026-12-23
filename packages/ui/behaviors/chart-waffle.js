@@ -22,7 +22,8 @@ function form({ config, layout, shown, format, legend, percent, real, numbers })
   const share = numbers(config.locale, { style: 'percent', maximumFractionDigits: 1 })
   // A cell is a percent of the whole, or `unit` of what is counted: then the whole is as many cells as it has units.
   const unit = real(config.unit) && config.unit > 0 ? config.unit : null
-  const whole = unit ? Math.round(total / unit) : 100
+  // A whole smaller than half a unit still fills one cell: with none the chart would say it has no data.
+  const whole = unit ? Math.max(total ? 1 : 0, Math.round(total / unit)) : 100
   // In rows of ten, or as near a square as the cells make, or as `max` would make: the last row short.
   const room = unit && real(config.max) ? Math.max(whole, Math.round(config.max / unit)) : whole
   const columns = unit ? Math.max(1, Math.ceil(Math.sqrt(room))) : 10
@@ -49,14 +50,16 @@ function form({ config, layout, shown, format, legend, percent, real, numbers })
       sumY += row + 0.5
       marks.push({ kind: 'bar', classes: 'chart-unit', category: series.category, ...(count ? {} : { name: series.name, value: text }), x: percent(column * side), y: percent(row * side), width: percent(side), height: percent(side) })
     }
+    // A share that rounds to no cell has nothing to point at, and the keys still stop at it: a mark of no length says it.
+    if (!marks.length) marks.push({ kind: 'line', classes: 'chart-whisker', category: series.category, name: series.name, value: text, x1: '0', y1: '0', x2: '0', y2: '0' })
     layout.points.push({
       index: series.index,
       series: series.index,
       label: '',
       text: `${series.name}: ${text}`,
       current: config.current === series.index,
-      x: marks.length ? (sumX / marks.length) * side : 0.5,
-      y: marks.length ? (sumY / marks.length) * side : 0.5,
+      x: cells[index] ? (sumX / cells[index]) * side : 0.5,
+      y: cells[index] ? (sumY / cells[index]) * side : 0.5,
       reach: 0,
       hit: null,
       cursor: null,

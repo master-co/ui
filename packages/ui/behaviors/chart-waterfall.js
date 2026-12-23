@@ -20,7 +20,7 @@
 const subtotalsOf = (config) => new Set((config.subtotals ?? []).filter((index) => Number.isInteger(index) && index > 0))
 
 /** @param {ChartKit} kit */
-function form({ config, layout, shown, format, valueAxis, nameAxis, scale, round, percent, clamp, real, width }) {
+function form({ config, layout, shown, format, valueAxis, nameAxis, scale, round, percent, clamp, real, width, add }) {
   const series = shown[0]
   const across = !!config.horizontal
   const subtotals = subtotalsOf(config)
@@ -33,8 +33,9 @@ function form({ config, layout, shown, format, valueAxis, nameAxis, scale, round
   let level = 0
   steps.forEach((step, index) => {
     if (subtotals.has(index)) return void bars.push({ from: 0, to: level, whole: true, step: level, missing: false })
-    bars.push({ from: index ? level : 0, to: level + (step ?? 0), whole: index === 0, step: step ?? 0, missing: step === null })
-    level += step ?? 0
+    const next = add(level, step ?? 0)
+    bars.push({ from: index ? level : 0, to: next, whole: index === 0, step: step ?? 0, missing: step === null })
+    level = next
   })
   if (config.total && steps.length) bars.push({ from: 0, to: level, whole: true, step: level, missing: false })
   const count = bars.length
@@ -72,7 +73,9 @@ function form({ config, layout, shown, format, valueAxis, nameAxis, scale, round
       if (across) layout.tail = Math.max(layout.tail, width(signed))
       layout.values.push(across ? { text: signed, classes: 'chart-value chart-value-across', x: percent(high), y: percent(middle(index)) } : { text: signed, classes: 'chart-value', x: percent(middle(index)), y: percent(1 - high) })
     }
-    const length = percent(Math.max(high - low, 0.006))
+    // A bar of nothing at the foot of the plot is a tick on it, not one under it.
+    const length = Math.max(high - low, 0.006)
+    const start = clamp(low, 0, 1 - length)
     layout.points.push({
       index,
       label,
@@ -90,8 +93,8 @@ function form({ config, layout, shown, format, valueAxis, nameAxis, scale, round
         name: series?.name ?? '',
         value: said,
         ...(across
-          ? { x: percent(low), y: percent(middle(index) - thick / 2), width: length, height: percent(thick) }
-          : { x: percent(middle(index) - thick / 2), y: percent(1 - high), width: percent(thick), height: length }),
+          ? { x: percent(start), y: percent(middle(index) - thick / 2), width: percent(length), height: percent(thick) }
+          : { x: percent(middle(index) - thick / 2), y: percent(1 - start - length), width: percent(thick), height: percent(length) }),
       }],
     })
   })
@@ -103,7 +106,7 @@ function form({ config, layout, shown, format, valueAxis, nameAxis, scale, round
  * where the chart has one.
  * @param {ChartData} data
  */
-function rows({ config, series, format, word, name, figure, real }) {
+function rows({ config, series, format, word, name, figure, real, add }) {
   const each = series[0]
   const own = (/** @type {number} */ value) => format(value, each)
   const subtotals = subtotalsOf(config)
@@ -111,7 +114,7 @@ function rows({ config, series, format, word, name, figure, real }) {
   let level = 0
   const lines = steps.map((step, index) => {
     if (subtotals.has(index)) return [name(config.labels?.[index] ?? ''), figure(null), figure(level, own)]
-    if (real(step)) level += step
+    if (real(step)) level = add(level, step)
     return [name(config.labels?.[index] ?? ''), figure(step, own), figure(level, own)]
   })
   if (config.total && steps.length) lines.push([name(config.total), figure(null), figure(level, own)])

@@ -73,11 +73,11 @@
      * worse (an age, a severity), so the part that matters most is not the faintest. What is left takes no step.
      */
     &.breakdown-ascending .breakdown-item {
-      &:nth-last-child(1 of .breakdown-item:not(.breakdown-none, .breakdown-rest)) { --breakdown-tone: 100%; }
-      &:nth-last-child(2 of .breakdown-item:not(.breakdown-none, .breakdown-rest)) { --breakdown-tone: 60%; }
-      &:nth-last-child(3 of .breakdown-item:not(.breakdown-none, .breakdown-rest)) { --breakdown-tone: 36%; }
-      &:nth-last-child(4 of .breakdown-item:not(.breakdown-none, .breakdown-rest)) { --breakdown-tone: 21%; }
-      &:nth-last-child(n + 5 of .breakdown-item:not(.breakdown-none, .breakdown-rest)) { --breakdown-tone: 12%; }
+      &:nth-last-child(1 of .breakdown-item:not(.breakdown-none, .breakdown-rest, [hidden])) { --breakdown-tone: 100%; }
+      &:nth-last-child(2 of .breakdown-item:not(.breakdown-none, .breakdown-rest, [hidden])) { --breakdown-tone: 60%; }
+      &:nth-last-child(3 of .breakdown-item:not(.breakdown-none, .breakdown-rest, [hidden])) { --breakdown-tone: 36%; }
+      &:nth-last-child(4 of .breakdown-item:not(.breakdown-none, .breakdown-rest, [hidden])) { --breakdown-tone: 21%; }
+      &:nth-last-child(n + 5 of .breakdown-item:not(.breakdown-none, .breakdown-rest, [hidden])) { --breakdown-tone: 12%; }
     }
 
     /*
@@ -124,17 +124,18 @@
     display: contents;
 
     /* The steps are counted among the parts that have a segment, so the first one drawn is the darkest. */
-    &:nth-child(2 of .breakdown-item:not(.breakdown-none)) { --breakdown-tone: 60%; }
-    &:nth-child(3 of .breakdown-item:not(.breakdown-none)) { --breakdown-tone: 36%; }
-    &:nth-child(4 of .breakdown-item:not(.breakdown-none)) { --breakdown-tone: 21%; }
-    &:nth-child(n + 5 of .breakdown-item:not(.breakdown-none)) { --breakdown-tone: 12%; }
+    &:nth-child(2 of .breakdown-item:not(.breakdown-none, [hidden])) { --breakdown-tone: 60%; }
+    &:nth-child(3 of .breakdown-item:not(.breakdown-none, [hidden])) { --breakdown-tone: 36%; }
+    &:nth-child(4 of .breakdown-item:not(.breakdown-none, [hidden])) { --breakdown-tone: 21%; }
+    &:nth-child(n + 5 of .breakdown-item:not(.breakdown-none, [hidden])) { --breakdown-tone: 12%; }
     /* A part of nothing has no ink in the bar: the dot beside its name is the faintest step. */
     &.breakdown-none { --breakdown-tone: 12%; }
 
     /* The segment: its share of the bar. A share too small to see keeps a 2px tick; a part of nothing is breakdown-none. */
     &::before {
       content: '';
-      flex-grow: var(--value, 0);
+      /* Shares that add up to less than one, such as .3 and .2, would leave the rest of the bar empty: they are scaled up. */
+      flex-grow: calc(var(--value, 0) * 1000);
       flex-shrink: 0;
       flex-basis: 0;
       min-width: 2px;
@@ -214,16 +215,21 @@
 
   /*
    * The part's name in the legend, after a dot of its segment's color. A short name stays on one line; one longer
-   * than the legend wraps inside it rather than running out of the card, with the dot on its first line.
+   * than the legend wraps inside it rather than running out of the card, with the dot on its first line. Where the
+   * name and its figure do not fit side by side the figure goes under the name, so the dot stands in the label's
+   * padding, out of the line that wraps.
    */
   .breakdown-label {
+    position: relative;
     display: inline-flex;
+    flex-wrap: wrap;
     order: 2;
     align-items: flex-start;
     min-width: 0;
     max-width: 100%;
     margin-block: .625rem 0;
     margin-inline: 0 1.125rem;
+    padding-inline-start: .9375rem;
     overflow-wrap: anywhere;
     /* It answers the pointer, and it is not a line to select: the arrow stays an arrow over it. */
     cursor: default;
@@ -239,7 +245,6 @@
     }
 
     &:is([aria-pressed], :any-link) {
-      position: relative;
       border-radius: calc(var(--radius-chip) * var(--corner-scale));
       corner-shape: var(--corner-shape);
       cursor: pointer;
@@ -297,11 +302,11 @@
 
     &::before {
       content: '';
-      flex: none;
+      position: absolute;
+      inset-inline-start: 0;
       width: .5rem;
       height: .5rem;
       margin-block: calc((1lh - .5rem) / 2);
-      margin-inline-end: .4375rem;
       border-radius: calc(.125rem * var(--corner-scale));
       corner-shape: var(--corner-shape);
       background: var(--breakdown-back, var(--breakdown-fill));
@@ -317,15 +322,16 @@
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
     font-family: var(--font-family-figures, inherit);
-    /* A figure and its unit are read as one: a long name wraps, never the figure. */
-    white-space: nowrap;
+    /* A figure and its unit are read as one: a long name wraps, and the figure only where it is wider than the list. */
+    min-width: 0;
+    overflow-wrap: break-word;
 
     /*
      * It stands an en space after the name, written as one rather than kept by a gap, so a link's line runs under
-     * the name, the space and the figure without a break.
+     * the name, the space and the figure without a break. A word joiner keeps it with the figure where that wraps.
      */
     &::before {
-      content: '\2002';
+      content: '\2002\2060';
     }
   }
 

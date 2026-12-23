@@ -1812,3 +1812,127 @@ test('chartSync: charts move their readouts together, and stop when asked', () =
   assert.deepEqual(handles.map(handle => handle.point), [4, null, null])
   assert.deepEqual(page.errors, [])
 })
+
+const figures = (layout: Layout, axis = 'y') => layout.ticks.filter(tick => tick.classes.includes(`chart-tick-${axis}`)).map(tick => tick.text)
+const pct = (value: string | undefined) => parseFloat(value ?? '0')
+
+test('chartLayout: small values are written as what they are, on the scale, at the point and in the rows', () => {
+  const small = { labels: ['a', 'b', 'c'], series: [{ name: 'Error rate', values: [0.000001, 0.000003, 0.0000025] }] }
+  const line = chartLayout({ type: 'line', ...small })
+  assert.equal(new Set(figures(line)).size, figures(line).length, 'no two figures of the scale read the same')
+  assert.equal(line.points[1].marks[0].value, '0.000003')
+  assert.deepEqual(table({ type: 'line', ...small }).rows[1][1], [0.000003, '0.000003'])
+  assert.equal(chartLayout({ type: 'line', labels: ['a', 'b'], series: [{ name: 'Loss', values: [0.004, 1.234] }] }).points[0].marks[0].value, '0.004')
+  assert.equal(chartLayout({ type: 'line', labels: ['a', 'b'], series: [{ name: 'Loss', values: [0.004, 1.234] }] }).points[1].marks[0].value, '1.23', 'two decimals stay the most of a value over a hundredth')
+  assert.equal(chartLayout({ type: 'line', labels: ['a', 'b'], series: [{ name: 'Net', values: [-0, 1] }] }).points[0].marks[0].value, '0', 'nothing has no sign')
+  assert.deepEqual(figures(chartLayout({ type: 'line', min: 100000, max: 100040, labels: ['a', 'b'], series: [{ name: 'Seats', values: [100010, 100030] }] })), ['100,000', '100,010', '100,020', '100,030', '100,040'], 'a scale whose compact figures would all read 100K is written in full')
+  const log = figures(chartLayout({ type: 'line', scale: 'log', labels: ['a', 'b'], series: [{ name: 'p', values: [1e-9, 1e-6] }] }))
+  assert.ok(!log.includes('0'), `a power of ten is never written as nothing: ${log}`)
+  // Counted from a fixed sliver, this scale had thousands of ticks, and one a thousandth of it never ended.
+  assert.ok(figures(chartLayout({ type: 'line', labels: ['a', 'b'], series: [{ name: 'p', values: [1e-13, 3e-13] }] })).length < 12)
+})
+
+test('chartLayout: sums and changes are written in decimals, with no trace of a binary fraction', () => {
+  const waterfall = { type: 'waterfall' as const, labels: ['Start', 'Up', 'Down', 'Down again'], series: [{ name: 'Cash', values: [0.1, 0.2, -0.3, 0] }] }
+  assert.ok(!chartCsv(waterfall).includes('0000000'), chartCsv(waterfall))
+  const dumbbell = { type: 'dumbbell' as const, change: true, labels: ['a'], series: [{ name: 'Then', values: [0.1] }, { name: 'Now', values: [0.3] }] }
+  assert.match(chartCsv(dumbbell), /0\.2(\r|\n|$)/)
+  assert.deepEqual(table({ type: 'range', labels: ['a', 'b'], series: [{ name: 'Heat', values: [[null, 5], [2, 5]] as never }] }).rows[0].slice(1), [[null, ''], [null, '']], 'a span with one end is none, as on the plot')
+  const sun = { type: 'sunburst' as const, series: [{ name: 'Mobile', value: 100, children: [{ name: 'iOS', value: 30 }, { name: 'Android', value: 20 }] }, { name: 'Desktop', value: 100 }] }
+  assert.match(chartLayout(sun).points[1].text, /15%/)
+  assert.deepEqual(table(sun).rows[0][2][1], '15%', 'the table gives a child the share its slice says')
+  let total = 0
+  chartLayout({ type: 'donut', series: [{ name: 'a', value: 0.1 }, { name: 'b', value: 0.2 }], center: { value: (sum: number) => String(total = sum), label: 'Sum' } })
+  assert.equal(total, 0.3)
+})
+
+test('chartLayout: a mark too short to see leaves a tick, and it stands inside the plot', () => {
+  const within = (config: Parameters<typeof chartLayout>[0]) => {
+    for (const point of chartLayout(config).points) for (const mark of point.marks) {
+      if (mark.kind !== 'bar') continue
+      assert.ok(pct(mark.height) > 0 && pct(mark.width) > 0, `${config.type}: ${JSON.stringify(mark)} has no size`)
+      assert.ok(pct(mark.y) >= 0 && pct(mark.y) + pct(mark.height) <= 100.001, `${config.type}: ${JSON.stringify(mark)} leaves the plot`)
+      assert.ok(pct(mark.x) >= 0 && pct(mark.x) + pct(mark.width) <= 100.001, `${config.type}: ${JSON.stringify(mark)} leaves the plot`)
+    }
+  }
+  for (const values of [[0, 0, 0], [1, 100000, 0], [-1, -100000, 0]]) for (const horizontal of [false, true]) {
+    within({ type: 'bar', horizontal, labels: ['a', 'b', 'c'], series: [{ name: 'v', values }] })
+    within({ type: 'waterfall', horizontal, labels: ['a', 'b', 'c'], series: [{ name: 'v', values }] })
+    within({ type: 'range', horizontal, labels: ['a', 'b', 'c'], series: [{ name: 'v', values: values.map(value => [value, value]) as never }] })
+  }
+  within({ type: 'pareto', labels: ['a', 'b', 'c'], series: [{ name: 'v', values: [0, 1, 100000] }] })
+  within({ type: 'marimekko', labels: Array.from({ length: 120 }, (_, index) => `m${index}`), series: [{ name: 'v', values: Array.from({ length: 120 }, () => 1) }] })
+})
+
+test('chartLayout: a form keeps its shape at its limits: many rings, no hour, no readings but zeros, less than one cell', () => {
+  const rings = chartMarkup({ type: 'rings', label: 'r', series: Array.from({ length: 24 }, (_, index) => ({ name: `s${index}`, value: 1, max: 2 })) })
+  assert.ok(!/(?: r|stroke-width|--chart-[a-z]+)[=:]\s*"?-\d/.test(rings), 'no ring has a radius under nothing')
+  assert.doesNotThrow(() => chartLayout({ type: 'scatter', xScale: 'time', series: [{ name: 'a', points: [[1.7e18, 2], [1.8e18, 3]] }] } as never), 'nanoseconds are not a moment')
+  assert.deepEqual(figures(chartLayout({ type: 'histogram', series: [{ name: 'Wait', values: [0, 0, 0] }] }), 'x').slice(0, 2), ['0', '0.2'], 'zeros have a bin with two ends')
+  assert.equal(chartLayout({ type: 'radar', axis: false, labels: ['a', 'b', 'c'], series: [{ name: 'v', values: [1, 2, 3] }] }).ticks.some(tick => /^\d+$/.test(tick.text)), false, 'with no axis a radar has no figures')
+  const waffle = chartLayout({ type: 'waffle', unit: 100, series: [{ name: 'Few', value: 20 }] })
+  assert.equal(waffle.empty, '', 'a value under half a cell is not no data')
+  const share = chartLayout({ type: 'waffle', series: [{ name: 'All', value: 9999 }, { name: 'One', value: 1 }] })
+  assert.equal(share.points[1].marks[0]?.name, 'One', 'a share of no cell still says what it is')
+})
+
+test('chart: written again with new values, the focus and the readout stay at the point, and chartpoint is said when it is gone', () => {
+  const { root, all, handle, errors } = setup({ type: 'bar', labels: week, series: regions, label: 'Requests' })
+  const said: (number | null)[] = []
+  root.addEventListener('chartpoint', event => said.push((event as CustomEvent).detail.index))
+  ;(all('.chart-point')[2] as HTMLElement).focus()
+  assert.deepEqual(said, [2])
+  handle.value = ['Tokyo']
+  assert.ok(root.ownerDocument.activeElement === all('.chart-point')[2], 'the focus is on the point that took its place')
+  assert.equal((root.querySelector('.chart-tip') as HTMLElement).hidden, false)
+  assert.match(root.querySelector('.chart-tip')!.textContent!, /Osaka28$/)
+  chart(root, { type: 'bar', labels: week, label: 'Requests', series: [{ name: 'Tokyo', values: [1, 2, 3, 4, 5, 6, 7] }] })
+  assert.ok(root.ownerDocument.activeElement === all('.chart-point')[2], 'and through new series')
+  assert.match(root.querySelector('.chart-tip')!.textContent!, /Tokyo3$/)
+  assert.deepEqual(said, [2], 'the reader did not move')
+  chart(root, { type: 'bar', labels: ['Mon'], label: 'Requests', series: [{ name: 'Tokyo', values: [1] }] })
+  assert.equal((root.querySelector('.chart-tip') as HTMLElement).hidden, true)
+  assert.deepEqual(said, [2, null], 'charts kept on the same point are told it closed')
+  assert.deepEqual(errors, [])
+})
+
+test('chart: found again it keeps what the reader hid, and detach after gives the page its attributes back', () => {
+  const { root, all } = setup({ type: 'bar', labels: week, series: regions, label: 'Requests', select: true })
+  ;(all('.chart-key-input')[0] as HTMLInputElement).click()
+  const again = chart(root)
+  assert.deepEqual(again.value, ['Tokyo'])
+  assert.match(all('.chart-point')[0].getAttribute('aria-label') ?? all('.chart-point')[0].textContent ?? '', /^(?!.*Tokyo)/)
+  again()
+  const { root: page, all: every } = setup({ type: 'bar', labels: week, series: regions, label: 'Requests' })
+  const role = page.querySelector('.chart-plot')!.getAttribute('role')
+  chart(page)()
+  const draw = () => {}
+  chart(page, { draw, select: true })
+  chart(page, { draw })
+  assert.equal(page.querySelector('.chart-plot')!.getAttribute('role'), role, 'a chart with nothing to choose is a list again')
+  chart(page, { draw, select: true })
+  chart(page, { draw, select: true })()
+  assert.equal(page.querySelector('.chart-plot')!.getAttribute('role'), role)
+  assert.equal(every('.chart-point')[0].hasAttribute('aria-selected'), false)
+})
+
+test('chart: a point with nothing to say opens no empty box', () => {
+  const { root, all } = setup({ type: 'line', label: 'Latency', series: [{ name: 'p50', values: [1, null, 3] }] })
+  ;(all('.chart-point')[1] as HTMLElement)?.focus()
+  const tip = root.querySelector('.chart-tip') as HTMLElement
+  assert.equal(tip.hidden || tip.childElementCount > 0, true)
+})
+
+test('chart: a form that is reset shows the series its legend shows', async () => {
+  const { root, all } = setup({ type: 'bar', labels: week, series: regions, label: 'Requests' })
+  const form = root.ownerDocument.createElement('form')
+  root.replaceWith(form)
+  form.append(root)
+  const handle = chart(root, { type: 'bar', labels: week, series: regions, label: 'Requests' })
+  ;(all('.chart-key-input')[0] as HTMLInputElement).click()
+  assert.deepEqual(handle.value, ['Tokyo'])
+  form.reset()
+  await new Promise(done => setTimeout(done, 5))
+  for (const box of all('.chart-key-input') as HTMLInputElement[]) assert.equal(box.checked, true)
+  assert.equal(root.querySelectorAll('.chart-point')[0].querySelectorAll('.chart-bar').length, 2, 'both series are drawn')
+})

@@ -56,13 +56,16 @@ function form({ config, layout, shown, format, valueAxis, nameAxis, scale, perce
       : { kind: 'line', classes, category: series.category, x1: percent(center - half), y1: percent(1 - at(from)), x2: percent(center + half), y2: percent(1 - at(to)) })
     /** @type {ChartMark[]} */
     const marks = []
+    // Quartiles that are one value leave a box a line tall, within the plot where that value is its edge.
+    const tall = Math.max(at(group.q3) - at(group.q1), 0.004)
+    const foot = clamp(at(group.q1), 0, 1 - tall)
     if (group.sorted.length) {
       // The whiskers stop at the box, so neither shows through it when the box steps back under the pointer.
       marks.push(
         { ...line('chart-whisker', group.q3, group.high, 0), name: words.max, value: own(group.high) },
         across
-          ? { kind: 'bar', classes: 'chart-box', category: series.category, name: words.q3, value: own(group.q3), x: percent(at(group.q1)), y: percent(center - thick / 2), width: percent(Math.max(at(group.q3) - at(group.q1), 0.004)), height: percent(thick) }
-          : { kind: 'bar', classes: 'chart-box', category: series.category, name: words.q3, value: own(group.q3), x: percent(center - thick / 2), y: percent(1 - at(group.q3)), width: percent(thick), height: percent(Math.max(at(group.q3) - at(group.q1), 0.004)) },
+          ? { kind: 'bar', classes: 'chart-box', category: series.category, name: words.q3, value: own(group.q3), x: percent(foot), y: percent(center - thick / 2), width: percent(tall), height: percent(thick) }
+          : { kind: 'bar', classes: 'chart-box', category: series.category, name: words.q3, value: own(group.q3), x: percent(center - thick / 2), y: percent(1 - foot - tall), width: percent(thick), height: percent(tall) },
         { ...line('chart-median', group.median, group.median, thick / 2), name: words.median, value: own(group.median) },
         // The first quartile has no mark of its own: the box's foot says it. The lower whisker says the lowest.
         { kind: 'line', classes: 'chart-whisker', x1: '0', y1: '0', x2: '0', y2: '0', name: words.q1, value: own(group.q1) },

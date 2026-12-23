@@ -36,7 +36,8 @@ function form({ config, layout, all, shown, format, tickFormat, legend, valueAxi
   const y = measure('y', lowY, highY, config.ticks ?? 4, config.min, config.max)
   valueAxis(y)
   // The scale of time runs from the first moment to the last; a single moment has no scale, and stands in the middle.
-  const clock = timed ? time([lowX, highX, ...named('x')]) : null
+  // With no dot there is no moment to mark: a scale between two made-up ones would read as 1970.
+  const clock = timed && dots.length ? time([lowX, highX, ...named('x')]) : null
   const x = clock?.at ? { at: clock.at } : timed ? { at: () => 0.5 } : measure('x', lowX, highX, config.xTicks ?? 5, config.xMin, config.xMax)
   if (clock?.write) clock.write()
   else if ('ticks' in x) valueAxis(x, { across: true, format: 'log' in x && !config.xFormat ? undefined : tickFormat(x.ticks, config.xFormat) })

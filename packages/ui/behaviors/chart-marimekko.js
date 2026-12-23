@@ -21,8 +21,9 @@ function form({ config, layout, shown, format, legend, valueAxis, nameAxis, scal
   const exact = numbers(config.locale, { style: 'percent', maximumFractionDigits: 1 })
   valueAxis(scale(0, 100, 4, 0, 100), { format: (step) => share.format(step / 100) })
 
-  // The columns share the plot's width by their totals, less a gap between each two.
-  const gap = count > 1 ? 0.012 : 0
+  // The columns share the plot's width by their totals, less a gap between each two; all the gaps of many columns
+  // together take a fifth of the plot at most, or they would leave the columns nothing.
+  const gap = count > 1 ? Math.min(0.012, 0.2 / (count - 1)) : 0
   const room = 1 - gap * (count - 1)
   /** @type {number[]} */
   const starts = []

@@ -18,7 +18,7 @@
 /** @typedef {import('./chart-core.js').ChartConfig} ChartConfig */
 
 /** @param {ChartKit} kit */
-function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis, scale, percent, clamp, real, width }) {
+function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis, scale, percent, clamp, real, width, add }) {
   const labels = config.labels ?? []
   const dumbbell = type === 'dumbbell'
   const across = !!config.horizontal
@@ -66,9 +66,10 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
       said.push(shown.length > 1 ? `${series.name} ${text}` : text)
       if (dumbbell) return marks.push({ kind: 'dot', classes: 'chart-dot', category: series.category, name: series.name, value: text, cx: percent(across ? from : center), cy: percent(across ? center : 1 - from), r: 4 })
       const start = center - group / 2 + slot * (thick + space)
+      const length = Math.max(to - from, 0.006)
       marks.push(across
-        ? { kind: 'bar', classes: 'chart-bar chart-bar-floating', category: series.category, name: series.name, value: text, x: percent(from), y: percent(start), width: percent(Math.max(to - from, 0.006)), height: percent(thick) }
-        : { kind: 'bar', classes: 'chart-bar chart-bar-floating', category: series.category, name: series.name, value: text, x: percent(start), y: percent(1 - to), width: percent(thick), height: percent(Math.max(to - from, 0.006)) })
+        ? { kind: 'bar', classes: 'chart-bar chart-bar-floating', category: series.category, name: series.name, value: text, x: percent(clamp(from, 0, 1 - length)), y: percent(start), width: percent(length), height: percent(thick) }
+        : { kind: 'bar', classes: 'chart-bar chart-bar-floating', category: series.category, name: series.name, value: text, x: percent(start), y: percent(1 - clamp(from, 0, 1 - length) - length), width: percent(thick), height: percent(length) })
     })
     // The stem under a dumbbell's dots: the gap between its ends, in the ink of a line.
     if (dumbbell && marks.length > 1) {
@@ -78,7 +79,7 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
     }
     // The change from the first end to the last, where both are read: beyond the end further along, as a value
     // stands at a bar's end, and last in the readout, which a mark of no length orders there.
-    const delta = dumbbell && config.change ? change(shown, index, format, real, config.change) : null
+    const delta = dumbbell && config.change ? change(shown, index, format, real, add, config.change) : null
     if (delta !== null) {
       said.push(`${called} ${delta}`)
       marks.push({ kind: 'line', classes: 'chart-whisker', x1: '0', y1: '0', x2: '0', y2: '0', name: called, value: delta })
@@ -105,16 +106,16 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
 /**
  * A dumbbell's change at a label, from its first series' value to its last's, signed and written as the first
  * series writes its values; null where either end is missing or there is one series.
- * @param {ChartEntry[]} series @param {number} index @param {ChartKit['format']} format @param {ChartKit['real']} real
+ * @param {ChartEntry[]} series @param {number} index @param {ChartKit['format']} format @param {ChartKit['real']} real @param {ChartKit['add']} add
  * @param {ChartConfig['change']} [write] The chart's `change`: a function writes the change itself.
  */
-const change = (series, index, format, real, write = /** @type {ChartConfig['change']} */ (true)) => {
+const change = (series, index, format, real, add, write = /** @type {ChartConfig['change']} */ (true)) => {
   const first = series[0]
   const last = series[series.length - 1]
   const from = first?.values?.[index]
   const to = last?.values?.[index]
   if (series.length < 2 || !real(from) || !real(to)) return null
-  const delta = to - from
+  const delta = add(to, -from)
   return `${delta > 0 ? '+' : ''}${typeof write === 'function' ? write(delta) : format(delta, first)}`
 }
 
@@ -123,7 +124,7 @@ const change = (series, index, format, real, write = /** @type {ChartConfig['cha
  * its two ends already: a column to each, and with `change` one more of the change between them.
  * @param {ChartData} data
  */
-function rows({ type, config, series, format, word, name, figure, matrix, real }) {
+function rows({ type, config, series, format, word, name, figure, matrix, real, add }) {
   if (type === 'dumbbell') {
     const table = matrix()
     if (!config.change || series.length < 2) return table
@@ -134,7 +135,7 @@ function rows({ type, config, series, format, word, name, figure, matrix, real }
       rows: table.rows.map((row, index) => {
         const from = first.values?.[index]
         const to = last.values?.[index]
-        return [...row, real(from) && real(to) ? { value: to - from, text: /** @type {string} */ (change(series, index, format, real, config.change)) } : figure(null)]
+        return [...row, real(from) && real(to) ? { value: add(to, -from), text: /** @type {string} */ (change(series, index, format, real, add, config.change)) } : figure(null)]
       }),
     }
   }
@@ -148,7 +149,8 @@ function rows({ type, config, series, format, word, name, figure, matrix, real }
     rows: Array.from({ length: count }, (_, index) => [name(labels[index] ?? ''), ...series.flatMap((each) => {
       const range = each.ranges?.[index]
       const own = (/** @type {number} */ value) => format(value, each)
-      return range ? [figure(Math.min(range[0], range[1]), own), figure(Math.max(range[0], range[1]), own)] : [figure(null), figure(null)]
+      // A span with one end is none, here as on the plot: its other end would read as zero.
+      return range && real(range[0]) && real(range[1]) ? [figure(Math.min(range[0], range[1]), own), figure(Math.max(range[0], range[1]), own)] : [figure(null), figure(null)]
     })]),
   }
 }

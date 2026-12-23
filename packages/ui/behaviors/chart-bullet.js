@@ -70,9 +70,10 @@ function form({ config, layout, shown, format, valueAxis, nameAxis, scale, perce
     })
     const grade = value === null ? undefined : grades[bandOf(bands, value)]
     const text = value === null ? missing : `${format(value, series)}${grade ? ` (${grade})` : ''}`
-    // A row with no reading keeps its place in the readout, with nothing drawn: its bar is as long as nothing.
-    const length = value === null ? 0 : Math.max(Math.abs(at(value) - base), value === 0 ? 0.006 : 0)
-    const to = value !== null && value < 0 ? base - length : base + length
+    // A row with no reading keeps its place in the readout, with nothing drawn: its bar is as long as nothing. A
+    // value too small to see leaves a tick, as a zero does.
+    const length = value === null ? 0 : Math.max(Math.abs(at(value) - base), 0.006)
+    const to = value !== null && (value < 0 || base + length > 1) ? base - length : base + length
     marks.push({ kind: 'bar', classes: `chart-bar${across ? ' chart-bar-across' : ''}${value !== null && value < 0 ? ' chart-bar-down' : ''}${hush}`, category: series.category, name: called.value, value: text, ...span(base, to, center, bar) })
     if (target !== null) {
       const place = at(target)

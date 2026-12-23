@@ -235,6 +235,8 @@
  * @property {typeof clamp} clamp
  * @property {typeof real} real
  * @property {typeof width} width
+ * @property {typeof brief} brief
+ * @property {typeof add} add
  * @property {typeof span} span
  * @property {typeof numbers} numbers
  */
@@ -271,6 +273,7 @@
  * @property {typeof moment} moment
  * @property {typeof clamp} clamp
  * @property {typeof real} real
+ * @property {typeof add} add
  */
 
 /**
@@ -296,7 +299,7 @@ export function chartForms(...given) {
   return [...forms.keys()]
 }
 
-/** @type {WeakMap<Element, { controller: AbortController, options: object, selected: () => number | null, point: (index: number | null) => void }>} */
+/** @type {WeakMap<Element, { controller: AbortController, options: object, original: WeakMap<Element, Record<string, string | null>>, hidden: () => string[], said: () => number | null, selected: () => number | null, point: (index: number | null) => void }>} */
 const attached = new WeakMap()
 
 const tau = Math.PI * 2
@@ -388,6 +391,60 @@ function numbers(locale, options) {
 }
 
 /**
+ * How a value is written where the page gives no `format`: with two decimals at most, and one under a hundredth
+ * with its first two figures, since `0` for 0.004 says there is nothing. Nothing is never written as `-0`.
+ * @param {string | undefined} locale @returns {(value: number) => string}
+ */
+function plain(locale) {
+  const whole = numbers(locale, { maximumFractionDigits: 2 })
+  const small = numbers(locale, { maximumSignificantDigits: 2 })
+  return (value) => (value && Math.abs(value) < 0.01 ? small : whole).format(value + 0)
+}
+
+/**
+ * How the figures of a scale are written: compact once it reaches 10,000, and otherwise in full, with the
+ * decimals its step needs, so two ticks of a scale of millionths are not both `0`. A scale that does not begin at
+ * zero may run from 100,000 to 100,040: where the compact figures would all be `100K`, they are written in full.
+ * @param {string | undefined} locale @param {number[]} ticks @returns {(value: number) => string}
+ */
+function figures(locale, ticks) {
+  const compact = ticks.some((tick) => Math.abs(tick) >= 10000)
+  const step = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 0
+  const digits = step > 0 ? clamp(Math.ceil(-Math.log10(step)) + 1, 6, 20) : 6
+  const full = numbers(locale, { maximumFractionDigits: digits })
+  if (!compact) return (value) => full.format(value)
+  const short = numbers(locale, { notation: 'compact', maximumFractionDigits: 1 })
+  const formatter = new Set(ticks.map((tick) => short.format(tick))).size < ticks.length ? full : short
+  return (value) => formatter.format(value)
+}
+
+/**
+ * Two numbers added as they are written, in decimals: 0.1 and 0.2 are 0.3, not 0.30000000000000004, and what goes up
+ * by 0.3 and down again is back at nothing, not a trace of it with a sign. A level, a change and a total are read, and handed to the page, so.
+ * @param {number} a @param {number} b
+ */
+function add(a, b) {
+  const decimals = (/** @type {number} */ number) => {
+    const [figures, power = '0'] = String(number).split('e')
+    return (figures.split('.')[1]?.length ?? 0) - Number(power)
+  }
+  return Number((a + b).toFixed(clamp(Math.max(decimals(a), decimals(b)), 0, 100))) + 0
+}
+
+/**
+ * A name written beside the plot, whose room is taken from the plot: cut to about eighteen letters, a letter of a
+ * wide script counted as two. The point still says it whole.
+ * @param {string} text
+ */
+function brief(text) {
+  const letters = [...text]
+  const wide = (/** @type {string} */ letter) => ((letter.codePointAt(0) ?? 0) > 0x2e7f ? 2 : 1)
+  if (letters.reduce((sum, letter) => sum + wide(letter), 0) <= 18) return text
+  let room = 17
+  return `${letters.slice(0, letters.findIndex((letter) => (room -= wide(letter)) < 0)).join('')}…`
+}
+
+/**
  * A scale from a round number to a round number, with a tick at each round step between them. A scale of values
  * that are all whole numbers, counts of things, is not marked between whole numbers, and a scale of nothing but
  * zeros is marked at zero alone: a step above it would read as a value the data never had.
@@ -414,7 +471,8 @@ function scale(low, high, count, from, to, counted) {
   const start = real(from) ? from : exact(Math.floor(low / step + epsilon) * step)
   const end = real(to) ? to : exact(Math.ceil(high / step - epsilon) * step)
   const ticks = []
-  for (let index = Math.ceil(start / step - epsilon); exact(index * step) <= end + epsilon; index++) ticks.push(exact(index * step))
+  // What rounding leaves is counted in steps: a fixed sliver is thousands of them on a scale of billionths.
+  for (let index = Math.ceil(start / step - epsilon); exact(index * step) <= end + step * 1e-6; index++) ticks.push(exact(index * step))
   return { start, end, ticks, at: (/** @type {number} */ value) => (value - start) / (end - start) }
 }
 
@@ -473,7 +531,8 @@ const decade = (value) => value > 0 && Math.abs(Math.log10(value) - Math.round(M
 /** A moment in milliseconds: a `Date`, a timestamp or a date string; NaN for anything that is no time. @param {unknown} value */
 function moment(value) {
   const time = value instanceof Date ? value.getTime() : typeof value === 'number' ? value : typeof value === 'string' && value ? Date.parse(value) : NaN
-  return Number.isFinite(time) ? time : NaN
+  // Past 8.64e15 milliseconds either side of 1970 there is no date, and a formatter given one throws: a timestamp in nanoseconds.
+  return Math.abs(time) <= 8.64e15 ? time : NaN
 }
 
 /**
@@ -834,9 +893,9 @@ export function chartLayout(config = {}) {
   const all = given.map((series, index) => ({ ...series, index, category: series.quiet ? undefined : series.category ?? (colored ? palette[loud.indexOf(series) % palette.length] : undefined) }))
   const hiddenNames = new Set(config.hidden ?? [])
   const shown = all.filter((series) => !hiddenNames.has(series.name))
-  const whole = numbers(config.locale, { maximumFractionDigits: 2 })
+  const whole = plain(config.locale)
   /** @type {ChartKit['format']} */
-  const format = (value, series) => (series?.format ?? config.format ?? ((/** @type {number} */ number) => whole.format(number)))(value)
+  const format = (value, series) => (series?.format ?? config.format ?? whole)(value)
   // The series the chart is about: the others step back, while one of them is shown.
   const highlighted = new Set([config.highlight ?? []].flat().filter((name) => typeof name === 'string'))
   const lit = shown.some((series) => highlighted.has(series.name))
@@ -871,12 +930,7 @@ export function chartLayout(config = {}) {
   }
 
   /** @type {ChartKit['tickFormat']} */
-  const tickFormat = (ticks, own) => {
-    if (own) return own
-    const compact = ticks.some((tick) => Math.abs(tick) >= 10000)
-    const formatter = numbers(config.locale, compact ? { notation: 'compact', maximumFractionDigits: 1 } : { maximumFractionDigits: 6 })
-    return (value) => formatter.format(value)
-  }
+  const tickFormat = (ticks, own) => own ?? figures(config.locale, ticks)
 
   /** @type {ChartKit['legend']} */
   const legend = (describe) => {
@@ -894,15 +948,16 @@ export function chartLayout(config = {}) {
     // A scale of powers of ten holds figures far apart: each is written in full under 10,000 and compact above it.
     const short = numbers(config.locale, { notation: 'compact', maximumFractionDigits: 1 })
     const full = numbers(config.locale, { maximumFractionDigits: 6 })
-    const write = options.format ?? (axis.log ? config.tickFormat ?? ((/** @type {number} */ value) => (value >= 10000 ? short : full).format(value)) : tickFormat(axis.ticks, config.tickFormat))
+    const small = numbers(config.locale, { maximumSignificantDigits: 2 })
+    const write = options.format ?? (axis.log ? config.tickFormat ?? ((/** @type {number} */ value) => (value >= 10000 ? short : value < 1e-5 ? small : full).format(value)) : tickFormat(axis.ticks, config.tickFormat))
     /** @type {{ index: number, text: string, at: number }[]} */
-    const figures = []
+    const across = []
     for (const [order, step] of axis.ticks.entries()) {
       const share = clamp(axis.at(step), 0, 1)
       const base = step === 0 || (axis.start > 0 && step === axis.start) || (axis.end < 0 && step === axis.end)
       if (options.across) {
         if (options.lines !== false) layout.grid.push({ x1: percent(share), y1: '0', x2: percent(share), y2: '100%', base })
-        figures.push({ index: order, text: write(step), at: share })
+        across.push({ index: order, text: write(step), at: share })
       } else {
         if (options.lines !== false) layout.grid.push({ x1: '0', y1: percent(1 - share), x2: '100%', y2: percent(1 - share), base })
         if (config.axis !== false) layout.ticks.push({ text: write(step), classes: 'chart-tick chart-tick-y', x: '0', y: percent(1 - share), at: null })
@@ -911,7 +966,7 @@ export function chartLayout(config = {}) {
     // Across, the figures stand under the plot as names do, each on its hairline, and give way as names do: those on
     // the finest step first, all of them together, then those on the next rounder step, so what is left is still
     // a scale of round numbers evenly apart.
-    if (figures.length && config.axis !== false) foot(figures, { figures: true, weigh: (index) => options.weigh?.(axis.ticks[index]) ?? (axis.log ? Number(decade(axis.ticks[index])) : rounder(axis.ticks, axis.ticks[index])) }, -1)
+    if (across.length && config.axis !== false) foot(across, { figures: true, weigh: (index) => options.weigh?.(axis.ticks[index]) ?? (axis.log ? Number(decade(axis.ticks[index])) : rounder(axis.ticks, axis.ticks[index])) }, -1)
   }
 
   /** The names written along the plot, which stay when there is nothing to draw: the period is known, its values are not. */
@@ -1033,8 +1088,7 @@ export function chartLayout(config = {}) {
       for (let index = 0; index < count; index++) {
         const text = labels[index] ?? ''
         if (!text) continue
-        // Beside the plot a long name is cut; the point still says it whole.
-        const tick = { text: [...text].length > 18 ? `${[...text].slice(0, 17).join('')}…` : text, classes: 'chart-tick chart-tick-y', x: '0', y: percent(middle(index)), at: null }
+        const tick = { text: brief(text), classes: 'chart-tick chart-tick-y', x: '0', y: percent(middle(index)), at: null }
         named.add(tick)
         layout.ticks.push(tick)
       }
@@ -1383,7 +1437,21 @@ export function chartLayout(config = {}) {
     }
   }
 
-  form({ type, config, layout, all, shown, format, dim, tickFormat, legend, valueAxis, nameAxis, references, against, noted, time, scale, logScale, moment, curve, segments, runs, pen, sector, circle, round, percent, clamp, real, width, span, numbers })
+  form({ type, config, layout, all, shown, format, dim, tickFormat, legend, valueAxis, nameAxis, references, against, noted, time, scale, logScale, moment, curve, segments, runs, pen, sector, circle, round, percent, clamp, real, width, brief, add, span, numbers })
+
+  // Values over columns stand side by side as the names under them do, but at the heights of their bars. Two that are
+  // near one height and closer than they are wide would be written over each other: from the plot that parts the
+  // closest pair on, all are written, and in a narrower one none, since some without the others would mislead.
+  const over = layout.values.filter((value) => value.classes === 'chart-value').map((value) => ({ value, x: parseFloat(value.x) / 100, y: parseFloat(value.y) / 100, wide: span(value.text) }))
+  over.sort((a, b) => a.x - b.x)
+  let least = 0
+  over.forEach((one, order) => {
+    for (const other of over.slice(order + 1)) {
+      const wide = (one.wide + other.wide) / 2 + 0.1
+      if (Math.abs(other.y - one.y) < 0.1 && other.x > one.x) least = Math.max(least, wide / (other.x - one.x))
+    }
+  })
+  if (least) for (const { value } of over) value.need = round(least)
 
   // Nothing to draw: no series holds a value, or none of them made a mark. The plot keeps the line it stands on, a
   // baseline or the rim of a pie, and the names along it; the scale's figures go, since a scale of nothing would
@@ -1551,11 +1619,10 @@ export function chartMarkup(chart) {
 export function chartCore(root, options = {}) {
   const before = attached.get(root)
   before?.controller.abort()
-  // Found again with nothing to draw from, as `attach()` finds it, a chart keeps the series it was given and the
-  // point chosen.
-  if (before && options.series === undefined && !options.draw) options = { ...before.options, selected: before.selected() }
+  // Found again with nothing to draw from, as `attach()` finds it, a chart keeps the series it was given, those
+  // the reader hid and the point chosen.
+  if (before && options.series === undefined && !options.draw) options = { ...before.options, hidden: before.hidden(), selected: before.selected() }
   const controller = new AbortController()
-  attached.set(root, { controller, options, selected: () => selected, point: (index) => read(index) })
   const { signal } = controller
   const { draw, select = false, selected: first = null, ...config } = options
   const writes = !draw && config.series !== undefined
@@ -1564,13 +1631,18 @@ export function chartCore(root, options = {}) {
   let hidden = [...(config.hidden ?? [])]
   /** @type {Element | null} */
   let shown = null
+  /** @type {number | null} What `chartpoint` last said. */
+  let said = before?.said() ?? null
+  /** While the points are written again: a browser says the focus left one that is taken away, and it comes back. */
+  let writing = false
 
   const points = () => /** @type {SVGElement[]} */ ([...root.querySelectorAll('.chart-point')])
   const boxes = () => /** @type {HTMLInputElement[]} */ ([...root.querySelectorAll('.chart-key-input')])
   const tip = () => /** @type {HTMLElement | null} */ (root.querySelector('.chart-tip'))
 
-  /** @type {WeakMap<Element, Record<string, string | null>>} Each attribute the script wrote, as the page had it, given back on detach. */
-  const original = new WeakMap()
+  /** @type {WeakMap<Element, Record<string, string | null>>} Each attribute the script wrote, as the page had it, given back on detach. A chart that takes the place of another knows what the page had before both. */
+  const original = before?.original ?? new WeakMap()
+  attached.set(root, { controller, options, original, hidden: () => [...hidden], said: () => said, selected: () => selected, point: (index) => read(index) })
   /**
    * Write an attribute the script owns, keeping what the page had. Asked after every change a renderer makes, it
    * writes only what differs.
@@ -1580,6 +1652,19 @@ export function chartCore(root, options = {}) {
     const had = original.get(element) ?? {}
     if (!(name in had)) original.set(element, { ...had, [name]: element.getAttribute(name) })
     if (element.getAttribute(name) !== value) element.setAttribute(name, value)
+  }
+
+  /** Give an element the attributes the page had. @param {Element} element @param {string[]} [names] */
+  function restore(element, names) {
+    const had = original.get(element)
+    if (!had) return
+    for (const name of names ?? Object.keys(had)) {
+      if (!(name in had)) continue
+      const value = had[name]
+      if (value === null) element.removeAttribute(name)
+      else element.setAttribute(name, value)
+      delete had[name]
+    }
   }
 
   /** A point's index, counted as `current` is, which the point carries for its stagger. @param {Element} point */
@@ -1603,8 +1688,12 @@ export function chartCore(root, options = {}) {
 
   /** With `select`, the plot is a listbox and its points options, and the chosen one is marked. */
   function mark() {
-    if (!select) return
     const plot = root.querySelector('.chart-plot')
+    if (!select) {
+      // A chart before this one may have made the plot a listbox: it is what the page wrote again.
+      for (const element of [plot, ...points()]) if (element) restore(element, ['role', 'aria-selected'])
+      return
+    }
     // A plot with nothing to choose from stays the picture it is.
     if (plot && points().length) keep(plot, 'role', 'listbox')
     for (const point of points()) {
@@ -1638,9 +1727,17 @@ export function chartCore(root, options = {}) {
       body.className = 'chart-body'
       root.prepend(body)
     }
+    // Writing takes the points away, and with them the reader's place: the focus and the readout go to the point
+    // that now stands where theirs did.
+    const focused = pointOf(document.activeElement)
+    const opened = reading()
+    const place = focused ?? opened
+    const index = place ? indexOf(place) : null
     body.style.setProperty('--chart-gutter', String(layout.gutter))
     body.style.setProperty('--chart-tail', String(layout.tail))
+    writing = true
     body.innerHTML = bodyMarkup(layout)
+    writing = false
     shown = null
     // A legend is kept while it names the same series, so a checkbox keeps the focus through the writing.
     const legend = root.querySelector('.chart-legend')
@@ -1655,8 +1752,14 @@ export function chartCore(root, options = {}) {
       else if (legend) legend.replaceWith(next)
       else root.append(next)
     }
-    rove()
+    const point = points().find((each) => indexOf(each) === index)
+    rove(point ?? chosen())
     mark()
+    if (point && focused) point.focus({ preventScroll: true })
+    if (point && opened) show(point)
+    else hide()
+    // A point that is gone closes the readout, which the charts kept on the same point are told.
+    if (said !== null) tell()
   }
 
   /** Fill the readout from a point's marks and stand it by the point. @param {Element} point */
@@ -1683,7 +1786,8 @@ export function chartCore(root, options = {}) {
       for (const name of ['--chart-x', '--chart-y', '--chart-reach']) readout.style.setProperty(name, /** @type {SVGElement} */ (point).style.getPropertyValue(name) || '0')
       shown = point
     }
-    readout.hidden = false
+    // A point with no name and no value, a gap in readings with no names, has nothing to say: no empty box for it.
+    readout.hidden = !readout.childElementCount
     // The point the readout is open for is the stop in the tab order, which the stylesheet reads to mark it
     // where neither the pointer nor the focus is on it: a point another chart moved this one to.
     rove(point)
@@ -1702,8 +1806,11 @@ export function chartCore(root, options = {}) {
     const readout = tip()
     return readout && !readout.hidden && shown && root.contains(shown) ? indexOf(shown) : null
   }
-  /** @type {number | null} What `chartpoint` last said. */
-  let said = null
+  /** The point an open readout is for, as the page shows it: the stop in the tab order. */
+  const reading = () => {
+    const readout = tip()
+    return (readout && !readout.hidden && points().find((point) => point.getAttribute('tabindex') === '0')) || null
+  }
   /** Say where the readout is now, when the reader moved it. */
   function tell() {
     const index = open()
@@ -1768,7 +1875,7 @@ export function chartCore(root, options = {}) {
     tell()
   }, { signal })
   root.addEventListener('focusout', (event) => {
-    if (!pointOf(event.target) || pointOf(event.relatedTarget)) return
+    if (writing || !pointOf(event.target) || pointOf(event.relatedTarget)) return
     hide()
     tell()
   }, { signal })
@@ -1802,15 +1909,27 @@ export function chartCore(root, options = {}) {
       next.focus()
     }
   }, { signal })
-  root.addEventListener('change', (event) => {
-    if (!(event.target instanceof Element) || !event.target.matches('.chart-key-input')) return
+  /** Draw the series whose boxes are checked. */
+  function toggled() {
     hidden = boxes().filter((box) => !box.checked).map((box) => box.value)
     if (draw) draw([...hidden])
     else write()
+  }
+  root.addEventListener('change', (event) => {
+    if (event.target instanceof Element && event.target.matches('.chart-key-input')) toggled()
+  }, { signal })
+  // A form that is reset puts the legend's boxes back, after its event and with no word to the chart.
+  root.closest('form')?.addEventListener('reset', (event) => {
+    setTimeout(() => {
+      const checked = boxes()
+      if (!signal.aborted && !event.defaultPrevented && checked.some((box) => box.checked === hidden.includes(box.value))) toggled()
+    })
   }, { signal })
 
-  write()
-  rove(chosen())
+  if (writes) write()
+  // A chart found again with its readout open goes on from there.
+  else shown = reading()
+  rove(shown ?? reading() ?? pointOf(root.ownerDocument.activeElement) ?? chosen())
   mark()
 
   // A renderer may write the points again at any time. Whatever it wrote, one point is still a stop in the tab
@@ -1825,7 +1944,10 @@ export function chartCore(root, options = {}) {
       const point = shown
       shown = null
       if (root.contains(point)) show(point)
-      else hide()
+      else {
+        hide()
+        tell()
+      }
     })
     observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-name', 'data-value', 'data-label'] })
     signal.addEventListener('abort', () => observer.disconnect())
@@ -1836,14 +1958,7 @@ export function chartCore(root, options = {}) {
     hide()
     // The points the page wrote get back the tabindex they had, as the rows of a tree and the tabs do, and a
     // chart that could be chosen from is a list again.
-    for (const element of [root.querySelector('.chart-plot'), ...points()]) {
-      const had = element && original.get(element)
-      if (!had) continue
-      for (const [name, value] of Object.entries(had)) {
-        if (value === null) element.removeAttribute(name)
-        else element.setAttribute(name, value)
-      }
-    }
+    for (const element of [root.querySelector('.chart-plot'), ...points()]) if (element) restore(element)
     if (attached.get(root)?.controller === controller) attached.delete(root)
   }
   return /** @type {(() => void) & { value: string[], selected: number | null, point: number | null }} */ (Object.defineProperties(detach, {
@@ -1916,9 +2031,9 @@ export function chartRows(config = {}) {
   const type = /** @type {ChartType} */ (config.type ?? 'bar')
   const form = forms.get(type)
   if (!form) throw new Error(`No form draws a "${type}" chart. Pass its module to chartForms(), or import chart.js, which has every form.`)
-  const whole = numbers(config.locale, { maximumFractionDigits: 2 })
+  const whole = plain(config.locale)
   /** @type {ChartData['format']} */
-  const format = (value, series) => (series?.format ?? config.format ?? ((/** @type {number} */ number) => whole.format(number)))(value)
+  const format = (value, series) => (series?.format ?? config.format ?? whole)(value)
   const shares = numbers(config.locale, { style: 'percent', maximumFractionDigits: 1 })
   const words = /** @type {Record<string, string | undefined>} */ (config.words ?? {})
   /** @type {ChartData} */
@@ -1942,11 +2057,12 @@ export function chartRows(config = {}) {
     },
     when: (time) => (real(time) ? { value: new Date(time).toISOString(), text: '' } : { value: null, text: '' }),
     matrix: () => matrix(data),
-    tickFormat: (ticks, own) => own ?? ((value) => numbers(config.locale, ticks.some((tick) => Math.abs(tick) >= 10000) ? { notation: 'compact', maximumFractionDigits: 1 } : { maximumFractionDigits: 6 }).format(value)),
+    tickFormat: (ticks, own) => own ?? figures(config.locale, ticks),
     scale,
     moment,
     clamp,
     real,
+    add,
   }
   return { caption: config.label ?? '', ...(form.rows ?? matrix)(data) }
 }

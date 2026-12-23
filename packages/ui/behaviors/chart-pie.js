@@ -12,7 +12,7 @@
 const tau = Math.PI * 2
 
 /** @param {ChartKit} kit */
-function form({ type, config, layout, shown, format, dim, legend, sector, numbers, clamp, real }) {
+function form({ type, config, layout, shown, format, dim, legend, sector, numbers, clamp, real, add }) {
   // A square, with the slices drawn around its middle. A donut keeps a place there for the readout.
   layout.classes = 'chart-plot chart-plot-radial'
   layout.radial = true
@@ -20,7 +20,7 @@ function form({ type, config, layout, shown, format, dim, legend, sector, number
   layout.viewBox = '-50 -50 100 100'
   if (type === 'donut') layout.center ??= { value: '' }
   const items = shown.filter((series) => real(series.value) && series.value > 0)
-  const total = items.reduce((sum, series) => sum + /** @type {number} */ (series.value), 0)
+  const total = items.reduce((sum, series) => add(sum, /** @type {number} */ (series.value)), 0)
   const percentage = numbers(config.locale, { style: 'percent', maximumFractionDigits: 1 })
   const share = (/** @type {number} */ value) => percentage.format(total ? value / total : 0)
   // A figure that is a function of the total says the sum of the slices shown, so it follows the legend.

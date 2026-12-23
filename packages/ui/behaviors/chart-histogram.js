@@ -26,7 +26,8 @@ function bins(series, config, scale, clamp, real) {
   const places = (config.references ?? []).map((reference) => reference?.at).filter(real)
   const least = Math.min(...readings, ...places, real(config.xMin) ? config.xMin : Infinity)
   const most = Math.max(...readings, ...places, real(config.xMax) ? config.xMax : -Infinity)
-  const across = scale(Number.isFinite(least) ? least : 0, Number.isFinite(most) ? most : 1, wanted)
+  // Readings that are all zero, as no readings are, stand on a scale from zero to one: a bin has two ends.
+  const across = scale(Number.isFinite(least) ? least : 0, Number.isFinite(most) && (least || most) ? most : 1, wanted)
   const edges = across.ticks
   const counts = Array.from({ length: Math.max(1, edges.length - 1) }, () => 0)
   // A reading on an edge belongs to the bin that begins there; the last bin holds its upper edge too.

@@ -278,8 +278,11 @@ function form({ type, config, layout, shown, format, dim, legend, valueAxis, nam
         return next !== null && next !== 0 && next < 0 === number < 0
       })
       const start = center - group / 2 + (stacked ? 0 : slot * (thick + space))
-      const length = Math.max(Math.abs(to - from), number === 0 && !stacked ? 0.006 : 0)
-      const near = Math.min(from, to)
+      // A bar too short to see leaves a tick, as a zero does: one of a thousand is not nothing. It stands on the
+      // baseline, on the side its value goes, and within the plot where the baseline is the plot's own edge. A value
+      // under zero has no side to go to on a scale of powers of ten, and draws none.
+      const length = Math.max(Math.abs(to - from), stacked || (log && number < 0) ? 0 : 0.006)
+      const near = clamp(number < 0 ? from - length : from, 0, 1 - length)
       const mid = start + thick / 2
       const text = say(series, index, number)
       const named = { category: series.category, name: called(series), value: text }

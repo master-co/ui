@@ -77,6 +77,8 @@
     min-width: 0;
     margin: 0;
     padding: 0;
+    /* The legend's marks and the steps of a scale are backgrounds: a printed page keeps them, or its colors have no key. */
+    print-color-adjust: exact;
     color: var(--color-text-muted);
     font: 400 var(--font-size-label)/1.4 var(--font-family-figures, var(--font-family-sans));
     font-feature-settings: inherit;
@@ -105,7 +107,7 @@
 
       .chart-key-value {
         margin-inline-start: auto;
-        padding-inline-start: 1rem;
+        padding-inline-start: .5rem;
       }
     }
 
@@ -318,6 +320,14 @@
     .chart-point[tabindex='0'] {
       .chart-cursor, .chart-dot {
         opacity: 1;
+      }
+
+      .chart-cell {
+        clip-path: inset(0 round 3px);
+      }
+
+      .chart-tile {
+        fill: color-mix(in oklab, var(--category-mark, var(--chart-color)) 16%, var(--chart-surface));
       }
     }
 
@@ -562,6 +572,28 @@
       cursor: pointer;
     }
 
+    /*
+     * A chosen cell, tile or dot takes a ring of ink. Among them nothing steps back, since a cell's tone is its value
+     * and a dot stands at full ink as they all do, so the ring is what tells it from the others.
+     */
+    &[aria-selected='true'] {
+      .chart-cell, .chart-tile {
+        stroke: var(--color-text-strong);
+        stroke-width: 2px;
+        clip-path: none;
+        rx: 3px;
+      }
+
+      .chart-hit[r] {
+        stroke: var(--color-text-strong);
+      }
+
+      /* With the keys on it too, the focus ring is a step wider than on one that is not chosen. */
+      &:focus-visible :is(.chart-cell, .chart-tile, .chart-hit[r]) {
+        stroke-width: 4px;
+      }
+    }
+
     &:focus-visible {
       .chart-hit {
         stroke: var(--color-focus);
@@ -577,6 +609,7 @@
         stroke: var(--color-focus);
         stroke-width: 2px;
         clip-path: none;
+        rx: 3px;
       }
 
       /* A line's ring is a band of the focus color along it. */
@@ -593,6 +626,10 @@
     @media (forced-colors: active) {
       &[aria-selected='true'] .chart-bar {
         fill: Highlight;
+      }
+
+      &[aria-selected='true'] :is(.chart-cell, .chart-tile, .chart-hit[r]) {
+        stroke: Highlight;
       }
 
       &:focus-visible {
@@ -868,6 +905,13 @@
      */
     translate: 0 calc(-1 * clamp(0px, (var(--chart-room, 0) * 1em - var(--chart-rule, 0) * var(--chart-height)) * 999, var(--chart-rule, 0) * var(--chart-height)));
     pointer-events: none;
+
+    /* Over columns that stand closer than their values are wide, all are clipped away whole, as a cell's are. */
+    &:not(.chart-value-across, .chart-value-before, .chart-value-tile, .chart-value-cell) {
+      @supports (width: 1cqi) {
+        clip-path: inset(-.5em clamp(-.5em, (var(--chart-need, 0) * 1em - .5px - 100cqi) * 999, 200vw) -.5em -.5em);
+      }
+    }
 
     &.chart-value-across {
       text-anchor: start;
@@ -1599,7 +1643,8 @@
     align-items: center;
     width: max-content;
     min-width: 5.5rem;
-    max-width: 16rem;
+    /* Never wider than the chart: the plot and the room its figures and names take on either side. */
+    max-width: min(16rem, 100cqi + (var(--chart-gutter, 0) + var(--chart-tail, 0)) * 1ch);
     margin: 0;
     padding: .4375rem .625rem .5rem;
     border-radius: calc(var(--radius-control-sm) * var(--corner-scale));
@@ -1620,10 +1665,11 @@
     /*
      * A readout wider than the room on its side would leave the plot, and in a narrow card the card: it is held
      * between the plot's two edges, the body's width read as 100cqi, and covers the point's marks before it leaves.
+     * One wider than the plot itself stands over the names after the plot, and then over the figures before it.
      */
     @supports (width: 1cqi) {
       --chart-tip-at: calc((var(--chart-x, 0) + var(--chart-reach, 0) * (1 - 2 * var(--chart-tip-side))) * 100cqi);
-      translate: clamp(-1 * var(--chart-tip-at), var(--chart-tip-side) * (-100% - 2 * var(--chart-tip-gap)) + var(--chart-tip-gap), 100cqi - 100% - var(--chart-tip-at)) calc(var(--chart-y, 0) * -100%);
+      translate: clamp(min(0px, 100cqi + var(--chart-tail, 0) * 1ch - 100%) - var(--chart-tip-at), var(--chart-tip-side) * (-100% - 2 * var(--chart-tip-gap)) + var(--chart-tip-gap), 100cqi - 100% - var(--chart-tip-at)) calc(var(--chart-y, 0) * -100%);
     }
 
     @starting-style {
@@ -1654,7 +1700,7 @@
     --chart-tip-under: clamp(0, (.5 - var(--chart-y, 0)) * 1000, 1);
     top: calc((var(--chart-y, 0) + var(--chart-reach, 0) * (2 * var(--chart-tip-under) - 1)) * 100%);
     left: calc(var(--chart-x, 0) * 100%);
-    translate: calc(var(--chart-x, 0) * -100%) calc(var(--chart-tip-under) * (100% + 2 * var(--chart-tip-gap)) - 100% - var(--chart-tip-gap));
+    translate: clamp(min(0px, 100cqi + var(--chart-tail, 0) * 1ch - 100%) - var(--chart-x, 0) * 100cqi, var(--chart-x, 0) * -100%, 100cqi + var(--chart-tail, 0) * 1ch - 100% - var(--chart-x, 0) * 100cqi) calc(var(--chart-tip-under) * (100% + 2 * var(--chart-tip-gap)) - 100% - var(--chart-tip-gap));
   }
 
   /* In a square the readout stands on the point and slides along both of its sides. */
@@ -1730,6 +1776,9 @@
     margin: 0 0 .0625rem;
     color: color-mix(in oklab, currentColor 64%, transparent);
     font-size: var(--font-size-micro);
+    /* The point's name is said whole here, where the plot cut it: a long one takes another line. */
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   /* One series of the readout. Its parts stand in the readout's columns. */
@@ -1788,13 +1837,40 @@
 
   /* One entry. With a checkbox in it, it shows and hides its series. */
   .chart-key {
+    --chart-key-mark-width: .625rem;
     position: relative;
     display: inline-flex;
+    /*
+     * A name and its figure stand on one line where they fit, and the figure goes under the name where they do not.
+     * The mark is in the entry's padding, out of the line that wraps, so it never stands on a line of its own.
+     */
+    flex-wrap: wrap;
     align-items: center;
-    gap: .4375rem;
+    gap: 0 .4375rem;
+    min-width: 0;
+    max-width: 100%;
     min-height: 1.5rem;
     margin: 0;
     padding: 0;
+    overflow-wrap: anywhere;
+
+    &:has(.chart-key-mark) {
+      padding-inline-start: calc(var(--chart-key-mark-width) + .4375rem);
+    }
+
+    &:has(.chart-key-line) {
+      --chart-key-mark-width: .875rem;
+    }
+
+    &:has(.chart-key-dot) {
+      --chart-key-mark-width: .5rem;
+    }
+
+    /* A scale of tone is one line: its steps give way first, and then the values at its ends. */
+    &:has(.chart-scale) {
+      flex-wrap: nowrap;
+      overflow-wrap: normal;
+    }
 
     &:has(.chart-key-input) {
       border-radius: calc(var(--radius-chip) * var(--corner-scale));
@@ -1811,9 +1887,9 @@
       }
     }
 
-    /* A hidden series: its name steps back and its mark is an outline. */
+    /* A hidden series: its name steps back, no further than it can be read, since it is pressed to show it again, and its mark is an outline. */
     &:has(.chart-key-input:not(:checked)) {
-      color: var(--color-text-disabled);
+      color: var(--color-text-muted);
 
       .chart-key-mark {
         background: transparent;
@@ -1827,7 +1903,7 @@
       /* It can still be shown again: under the pointer its name comes a step forward, as a shown one's does. */
       @media (hover: hover) {
         &:hover {
-          color: var(--color-text-muted);
+          color: var(--color-text-body);
         }
       }
 
@@ -1879,7 +1955,8 @@
 
   /* The mark: a small block of the series' color, as a bar, an area or a slice is. */
   .chart-key-mark {
-    flex: none;
+    position: absolute;
+    inset-inline-start: 0;
     width: .625rem;
     height: .625rem;
     border-radius: calc(.1875rem * var(--corner-scale));
@@ -1912,6 +1989,8 @@
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
     font-family: var(--font-family-figures, inherit);
+    /* A figure and its unit are read as one: a long name wraps, and the figure only where it is wider than the legend. */
+    overflow-wrap: break-word;
   }
 
   /*
@@ -1920,12 +1999,14 @@
    */
   .chart-scale {
     display: inline-flex;
-    flex: none;
+    flex: 0 1000 auto;
     gap: 2px;
+    min-width: 1.25rem;
   }
 
   /* One step: as much of the color as --chart-tone says, mixed as a cell mixes it, so the two are always equal. */
   .chart-scale-step {
+    min-width: 0;
     width: .75rem;
     height: .625rem;
     border-radius: calc(.1875rem * var(--corner-scale));

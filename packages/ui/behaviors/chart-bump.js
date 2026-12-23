@@ -9,7 +9,7 @@
 /** @typedef {import('./chart-core.js').ChartMark} ChartMark */
 
 /** @param {ChartKit} kit */
-function form({ config, layout, shown, format, dim, nameAxis, round, percent, real, width }) {
+function form({ config, layout, shown, format, dim, nameAxis, round, percent, real, width, brief }) {
   const labels = config.labels ?? []
   const count = Math.max(2, labels.length, ...shown.map((series) => series.values?.length ?? 0))
   const places = Math.max(1, shown.length)
@@ -45,8 +45,9 @@ function form({ config, layout, shown, format, dim, nameAxis, round, percent, re
     // Its name stands after its last rank: beside the plot, or after the line where a missing value ends it early,
     // so a series is never left unnamed.
     const end = points[points.length - 1]
-    layout.values.push({ text: series.name, classes: 'chart-value chart-value-across', x: percent(end.x / 100), y: percent(end.y / 100) })
-    layout.tail = Math.max(layout.tail, width(series.name))
+    const name = brief(series.name)
+    layout.values.push({ text: name, classes: 'chart-value chart-value-across', x: percent(end.x / 100), y: percent(end.y / 100) })
+    layout.tail = Math.max(layout.tail, width(name))
     layout.points.push({
       index: series.index,
       series: series.index,

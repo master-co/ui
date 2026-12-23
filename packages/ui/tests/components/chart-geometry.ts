@@ -51,6 +51,11 @@ const references: ChartConfig[] = [
   { type: 'bar', mark: 'lollipop', values: true, label: 'Deployments', labels: week, series: [{ name: 'Deployments', values: [42, 58, 36, 47, 52, 49, 78] }], references: [{ value: 50, label: 'Target 50' }, { value: 30, label: 'Floor 30' }] },
   { type: 'pareto', label: 'Failures', labels: ['Tests', 'Build', 'Config', 'Timeout', 'Network', 'Disk'], series: [{ name: 'Failures', values: [148, 96, 41, 22, 14, 9] }], references: [{ value: 80, label: '80%' }] },
 ]
+/** Columns with their values over them: a dozen that stand too close for them in a narrow plot, and a few that never do. */
+const columns: ChartConfig[] = [
+  { type: 'bar', label: 'Requests', labels: months, values: true, series: [{ name: 'Requests', values: [1204, 1498, 1306, 1409, 1622, 1301, 1799, 1204, 1498, 1306, 1409, 1622] }] },
+  { type: 'bar', label: 'Orders', labels: week.slice(0, 4), values: true, series: [{ name: 'Orders', values: [42, 44, 43, 41] }] },
+]
 const figure = (config: ChartConfig, attributes = '') => `<div class="card"><div class="card-body"><figure class="chart" ${attributes}>${chartMarkup(config)}</figure></div></div>`
 
 export async function verifyChartGeometry(browser: Browser, css: string, { scheme = 'light', direction = 'ltr', forcedColors = false }: { scheme?: 'light' | 'dark', direction?: 'ltr' | 'rtl', forcedColors?: boolean } = {}) {
@@ -66,6 +71,8 @@ export async function verifyChartGeometry(browser: Browser, css: string, { schem
       ${figure(requests, 'data-busy="drawn"')}
       ${figure({ type: 'donut', label: 'Storage', series: [] }, 'data-busy="round" aria-busy="true"')}
       ${figure(heat, 'data-heat')}
+      ${columns.map(config => figure(config, 'data-columns')).join('')}
+      <div style="width:130px">${chartMarkup({ type: 'donut', label: 'Trials', series: [{ name: 'Extended by the sales team', value: 40 }, { name: 'Lapsed', value: 60 }] }).replace(/^/, '<figure class="chart chart-split" data-keys style="font-size:200%;--font-size-caption:1.5rem">')}</figure></div>
       ${references.map((config, index) => figure(config, `data-reference="${index}"`)).join('')}
     </main></body></html>`)
     await page.addStyleTag({ content: css })
@@ -111,6 +118,14 @@ export async function verifyChartGeometry(browser: Browser, css: string, { schem
       const hourly = read[axes.findIndex(axis => axis.config.type === 'line' && axis.config.labels === hours)].names
       const gaps = hourly.slice(1).map((name, at) => name.left - hourly[at].right)
       if (gaps.length > 1) assert.ok(Math.max(...gaps) - Math.min(...gaps) < 1.5, `hours stand evenly apart at ${width}px: ${gaps.map(gap => gap.toFixed(1)).join(', ')}`)
+
+      // Values over columns are all written or all left out, and those that are written never touch.
+      const over = await page.evaluate(() => [...document.querySelectorAll('[data-columns]')].map(chart => [...chart.querySelectorAll('.chart-value')].map(value => ({ shown: parseFloat(getComputedStyle(value).clipPath.split(' ')[1] ?? '0') <= 0, left: value.getBoundingClientRect().left, right: value.getBoundingClientRect().right, top: value.getBoundingClientRect().top, bottom: value.getBoundingClientRect().bottom }))))
+      for (const [index, each] of over.entries()) {
+        assert.equal(new Set(each.map(value => value.shown)).size, 1, `chart ${index} at ${width}px writes some of its values and not the others`)
+        if (index || width === 1280) assert.ok(each[0].shown, `chart ${index} at ${width}px writes its values`)
+        if (each[0].shown) each.forEach((value, at) => { for (const other of each.slice(at + 1)) assert.ok(value.right <= other.left || value.left >= other.right || value.bottom <= other.top + 3 || value.top >= other.bottom - 3, `chart ${index} at ${width}px writes one value over another`) })
+      }
 
       // A chart on its way holds the room of the chart that arrives.
       const rooms = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('[data-busy]')].map(chart => [chart.dataset.busy, chart.getBoundingClientRect().height])))
@@ -207,6 +222,10 @@ export async function verifyChartGeometry(browser: Browser, css: string, { schem
         if (index === 3) assert.deepEqual(notes.map(note => note.over), [true], `${where}: the budget's label stands over the first row`)
       }
     }
+
+    // A legend in a room narrower than its names and figures keeps both inside it.
+    const keys = await page.evaluate(() => { const legend = document.querySelector('[data-keys] .chart-legend')!; const room = legend.parentElement!.getBoundingClientRect(); return [...legend.querySelectorAll('.chart-key, .chart-key-value')].map(key => Math.max(key.getBoundingClientRect().right - room.right, room.left - key.getBoundingClientRect().left)) })
+    assert.ok(keys.length > 2 && keys.every(past => past <= 0.5), `the legend's entries leave it by ${keys.join(', ')}px`)
 
     const dashed = await page.evaluate(() => {
       const rule = getComputedStyle(document.querySelector('[data-reference] .chart-rule')!), grid = getComputedStyle(document.querySelector('[data-reference] .chart-grid:not(.chart-grid-base)')!), note = getComputedStyle(document.querySelector('[data-reference] .chart-note')!), base = getComputedStyle(document.querySelector('[data-reference] .chart-grid-base')!)

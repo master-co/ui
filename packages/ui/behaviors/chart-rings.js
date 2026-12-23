@@ -11,7 +11,7 @@
 const tau = Math.PI * 2
 
 /** @param {ChartKit} kit */
-function form({ config, layout, shown, format, legend, pen, circle, round, clamp, real, numbers }) {
+function form({ config, layout, shown, format, legend, pen, circle, round, clamp, real, add, numbers }) {
   layout.classes = 'chart-plot chart-plot-radial'
   layout.radial = true
   layout.stretch = false
@@ -19,9 +19,10 @@ function form({ config, layout, shown, format, legend, pen, circle, round, clamp
   layout.center ??= { value: '' }
   const items = shown.filter((series) => real(series.value))
   const count = Math.max(1, items.length)
-  const space = 2.4
+  // Many rings share the same room: the space between them narrows with them, or it would leave them none.
+  const space = Math.min(2.4, 19.2 / count)
   const thick = Math.min(8, (38 - (count - 1) * space) / count)
-  if (typeof config.center?.value === 'function') layout.center.value = config.center.value(items.reduce((sum, series) => sum + /** @type {number} */ (series.value), 0))
+  if (typeof config.center?.value === 'function') layout.center.value = config.center.value(items.reduce((sum, series) => add(sum, /** @type {number} */ (series.value)), 0))
   const percentage = numbers(config.locale, { style: 'percent', maximumFractionDigits: 0 })
   items.forEach((series, index) => {
     const full = series.max ?? config.max ?? 100
