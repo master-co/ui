@@ -1,0 +1,78 @@
+---
+title: "Master UI와 shadcn/ui 비교"
+description: "직접 작성하는 코드, 페이지가 불러오는 용량, 프로젝트에서 유지 관리할 대상을 기준으로 Master UI와 shadcn/ui를 비교하고, 컴포넌트 여섯 개의 실측 크기를 제시합니다."
+---
+
+import BenchmarkTable from '../../../components/BenchmarkTable.astro'
+
+Master UI와 shadcn/ui는 모두 소스를 직접 관리할 수 있는 인터페이스 컴포넌트를 제공합니다. 차이는 무엇이 컴포넌트를 렌더링하느냐에 있습니다. Master UI 컴포넌트는 네이티브 HTML 요소에 붙이는 클래스이며 스타일시트가 모양을 그립니다. shadcn/ui 컴포넌트는 프로젝트에 복사하는 React 소스로, 마크업을 렌더링하고 Tailwind CSS 클래스로 스타일을 지정합니다.
+
+같은 인터페이스가 어떤 서버나 프레임워크에서도 작동해야 하거나 첫 로드 용량이 중요하다면 Master UI를 선택하세요. 애플리케이션이 이미 React와 Tailwind CSS로 만들어져 있고 각 컴포넌트를 직접 수정할 React 코드로 두고 싶다면 shadcn/ui를 선택하세요.
+
+## 한눈에 비교 \{#at-a-glance\}
+
+| | Master UI | shadcn/ui |
+| --- | --- | --- |
+| 작성하는 코드 | `<button class="btn">` | `<Button>` |
+| 마크업을 렌더링하는 주체 | 직접 작성한 HTML. 템플릿이나 서버, 어떤 프레임워크에서든 출력할 수 있습니다 | React |
+| 스타일 | [Master CSS](https://css.master.co)로 빌드한 스타일시트와 테마 토큰 | 각 컴포넌트 소스에 작성된 Tailwind CSS 클래스, 그리고 CSS 변수 |
+| 상호작용 | 네이티브 요소. 대응하는 요소가 없는 패턴에는 [동작 스크립트](/guide/behaviors) | React 컴포넌트. 기반 프리미티브 라이브러리는 Base UI, Radix 등에서 선택 |
+| 도입 방식 | npm 패키지. 직접 관리하려면 [컴포넌트 소스를 복사](/guide/registry) | shadcn CLI가 소스를 프로젝트에 복사 |
+| 업데이트 | 패키지를 업그레이드합니다. [공개 이름은 유의적 버전을 따릅니다](/guide/stability) | 복사본은 직접 바꾸기 전까지 그대로입니다. CLI로 차이를 확인하거나 덮어쓸 수 있습니다 |
+| 코딩 에이전트용 | 컴포넌트별 [계약](/guide/contracts), 검사기, 스킬, Markdown 페이지 | 스킬, 레지스트리용 MCP 서버, 프로젝트 안의 소스 |
+
+shadcn/ui 열은 공식 [소개](https://ui.shadcn.com/docs), [CLI](https://ui.shadcn.com/docs/cli), [MCP](https://ui.shadcn.com/docs/mcp), [스킬](https://ui.shadcn.com/docs/skills) 문서와 아래 벤치마크를 위해 CLI로 만든 프로젝트를 바탕으로 작성했습니다.
+
+## 페이지가 불러오는 항목 \{#page-weight\}
+
+<BenchmarkTable show="summary" />
+
+이 벤치마크는 같은 컴포넌트 여섯 개를 각 라이브러리로 프로덕션 빌드한 다음, 페이지가 처음 불러오는 모든 파일, 즉 HTML과 스타일시트, 스크립트를 측정합니다.
+
+<BenchmarkTable show="components" />
+
+차이는 JavaScript에서 생깁니다. shadcn/ui는 컴포넌트를 React로 렌더링하므로 버튼이 하나뿐인 페이지도 React와 해당 컴포넌트, 그 기반이 되는 프리미티브를 불러옵니다. 같은 Master UI 버튼은 HTML과 CSS만으로 구성됩니다. 여섯 개 가운데 Master UI 스크립트를 불러오는 것은 제자리에서 패널을 전환하는 탭뿐입니다.
+
+<BenchmarkTable show="parts" />
+
+결정하기 전에 다음 두 행을 살펴보세요.
+
+- **CSS만 보면 여기서는 shadcn/ui가 더 작습니다.** Tailwind CSS는 소스에서 찾은 클래스의 규칙만 생성하며, 여기서는 페이지에서 사용하는 클래스가 이에 해당합니다. Master UI 페이지는 각 컴포넌트와 그 컴포넌트가 조합해 사용하는 컴포넌트마다 모든 상태와 변형이 담긴 스타일시트 전체를 가져옵니다.
+- **React가 이미 페이지에 있을 수 있습니다.** 애플리케이션이 다른 이유로 React를 불러온다면 그 행을 빼고 나머지를 비교하세요.
+
+이 수치는 전송 크기만 나타냅니다. 구문 분석, 하이드레이션, 레이아웃, 글꼴, 이미지는 측정하지 않았습니다. 두 라이브러리 모두 직접 관리하는 소스는 필요한 만큼 줄일 수 있습니다.
+
+<BenchmarkTable show="conditions" />
+
+[벤치마크](https://github.com/master-co/ui/tree/main/benchmarks/shadcn-cost)는 저장소에 있으며 측정 방법과 다시 실행하는 명령도 함께 제공합니다.
+
+## 프로젝트에서 유지 관리할 대상 \{#maintenance\}
+
+shadcn/ui에서는 컴포넌트가 첫날부터 여러분의 코드입니다. 무엇이든 바꿀 수 있고, 업스트림의 변경 사항을 언제 반영할지도 직접 결정합니다.
+
+Master UI에서는 [토큰, 속성, 테마](/guide/customization)로 바꿀 수 있는 범위를 넘어서는 수정이 필요해질 때까지 컴포넌트가 패키지에 남아 있습니다. 수정이 필요해지면 `npx master-ui own <name>`으로 스타일시트와 계약, 그리고 스크립트가 있다면 스크립트까지 프로젝트에 복사합니다. 이후 `npx master-ui status`를 실행하면 직접 관리하는 컴포넌트 중 업스트림에서 변경된 것을 확인할 수 있습니다.
+
+React, Svelte, Vue용으로 Master UI가 제공하는 [복사해 쓰는 컴포넌트](/guide/frameworks)는 콤보박스나 달력처럼 상태를 유지하는 패턴에만 있습니다. 버튼이나 카드는 어느 프레임워크에서나 마크업으로 작성합니다.
+
+## 브라우저 지원 \{#browser-support\}
+
+shadcn/ui가 스크립트로 처리하는 부분을 Master UI는 브라우저 기능으로 처리합니다. 네이티브 `<dialog>`와 `popover` 속성은 [기본 요구 사항](/guide/browser-support#baseline)이며 폴백이 없습니다. 최신 기능을 지원하지 않는 브라우저에서는 컴포넌트가 더 단순하게 동작합니다. 예를 들어 CSS 앵커 배치가 없으면 팝오버가 뷰포트 가운데에 열리고, 관심 호출자가 없으면 툴팁이 표시되지 않습니다. 호출자 명령을 지원하지 않는 브라우저에서는 `commandfor`로 여는 대화 상자를 위해 애플리케이션에서 클릭 핸들러를 제공해야 합니다. 지원하려는 브라우저를 기준으로 [브라우저 지원](/guide/browser-support)을 확인하세요. Tailwind CSS에도 [별도의 요구 사항](https://tailwindcss.com/docs/compatibility)이 있습니다.
+
+## 프로젝트에 맞게 선택 \{#choose\}
+
+| 프로젝트 | 먼저 고려할 선택지 |
+| --- | --- |
+| Rails, Laravel, Django 또는 정적 사이트처럼 서버에서 렌더링하는 페이지 | Master UI. 클라이언트 프레임워크를 추가할 필요가 없습니다 |
+| 서로 다른 프레임워크를 쓰지만 모양이 같아야 하는 여러 애플리케이션 | Master UI. 모든 애플리케이션에서 같은 클래스와 테마를 사용합니다 |
+| 첫 로드가 가장 중요한 랜딩 페이지와 문서 | Master UI |
+| 이미 Tailwind CSS를 사용하는 React 애플리케이션 | shadcn/ui. 기존 코드와 작성 방식이 일치합니다 |
+| 컴포넌트를 React 코드로 읽고 수정하려는 경우 | shadcn/ui |
+| React용 레지스트리의 블록과 컴포넌트를 쓰려는 경우 | shadcn/ui |
+
+## 함께 사용하거나 하나씩 교체하기 \{#together\}
+
+두 라이브러리는 한 프로젝트에서 함께 사용할 수 있습니다. Master UI 클래스는 별도의 [캐스케이드 레이어](/guide/customization#rule-layer)에 있으므로 기존 컴포넌트는 그대로 두고 새 인터페이스에 사용할 수 있습니다. 각 라이브러리의 스타일은 한 번만 불러오고, 한 페이지에 둘 다 나타난다면 리셋 스타일과 토큰을 확인하세요.
+
+Master UI 레지스트리는 shadcn 레지스트리 형식을 따르므로, 이미 shadcn CLI를 쓰는 프로젝트에서는 [그 CLI로 소스를 복사할 수 있습니다](/guide/registry#shadcn-cli).
+
+직접 사용해 보려면 [패키지를 설치](/guide/installation)하고 컴포넌트 하나를 교체한 뒤 애플리케이션에서 결과를 비교하세요.

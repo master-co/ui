@@ -1,4 +1,6 @@
-> Master UI 是搭配 Master CSS 使用的原生 HTML 與 CSS 介面元件庫。每個元件的契約都列出類別、套用位置、樣式表會呈現的狀態、公開自訂屬性，以及最精簡的正確標記。區塊和頁面也提供可直接複製的標記。
+> Master UI（npm 套件 `@master/ui`）是搭配 Master CSS 使用的開放原始碼介面元件庫，以原生 HTML 與 CSS 打造。每個元件的契約都列出類別、套用位置、樣式表會呈現的狀態、公開自訂屬性，以及最精簡的正確標記。區塊和頁面也提供可直接複製的標記。
+
+安裝指令為 `npm install @master/ui --save-exact`，接著請依照安裝指南完成設定。原始碼位於 [github.com/master-co/ui](https://github.com/master-co/ui)。另有其他產品也叫 Master UI，本文件說明的是 `@master/ui` 套件。
 
 撰寫 Master UI 標記時，請遵循以下規則。
 

@@ -23,6 +23,7 @@ import { previewMarkdown } from '../utils/preview-markdown.ts'
 import { anchorMarkdown } from '../utils/anchor-markdown.ts'
 import { figureMarkdown } from '../utils/figure-markdown.ts'
 import { promptMarkdown } from '../utils/prompt-markdown.ts'
+import { benchmarkMarkdown } from '../utils/benchmark.ts'
 import { locales, nameOfLocale } from '@master/internal-site/common/locales.js'
 import { readLocalizedDocument } from '@master/internal-site/build/localization.ts'
 import translations from '../i18n/translations.ts'
@@ -181,6 +182,7 @@ function mdxMarkdown(source: string, title: string, description: string, locale 
       return `[${target.title}](${origin}${target.url}.md)`
     })
     const embedded = related.replace(/^(?:import .*\n)+/, '')
+      .replace(/^<BenchmarkTable show="([^"]+)" \/>/gm, (_, show) => benchmarkMarkdown(show, text => t(locale, text)))
       .replace(/^<FrameworkPreview name="([^"]+)"[\s\S]*?\/>/gm, (_, name) => `\`\`\`svelte\n${exampleSource(name)}\n\`\`\``)
       .replace(/^<ComponentSource name="([^"]+)"(?: directory="([^"]+)")? \/>/gm, (_, name, directory = 'components') => `\`\`\`css\n${read(join(ui, directory, name + '.css')).trim()}\n\`\`\``)
       .replace(/^<Contract\w* [^>]*\/>/gm, '')

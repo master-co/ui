@@ -1,4 +1,6 @@
-> Master CSS용 네이티브 HTML·CSS 인터페이스 컴포넌트입니다. 각 계약에는 클래스와 적용 위치, 스타일시트가 표현하는 상태, 공개 사용자 지정 속성, 최소한의 올바른 마크업이 담겨 있습니다. 블록과 페이지는 마크업을 복사해 사용합니다.
+> Master UI(npm 패키지 `@master/ui`)는 네이티브 HTML과 CSS로 만든 Master CSS용 오픈 소스 인터페이스 컴포넌트 라이브러리입니다. 각 컴포넌트의 계약에는 클래스와 적용 위치, 스타일시트가 표현하는 상태, 공개 사용자 지정 속성, 최소한의 올바른 마크업이 담겨 있습니다. 블록과 페이지는 마크업을 복사해 사용합니다.
+
+`npm install @master/ui --save-exact`로 설치한 다음 설치 가이드에 따라 설정하세요. 소스는 [github.com/master-co/ui](https://github.com/master-co/ui)에 있습니다. Master UI라는 이름의 다른 제품도 있지만, 이 문서는 `@master/ui` 패키지를 다룹니다.
 
 Master UI 마크업 작성 규칙
 

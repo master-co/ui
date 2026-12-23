@@ -1,6 +1,6 @@
 # Master UI and shadcn/ui: what six components cost a page
 
-This benchmark builds the same six components (Button, Card, Dialog, Tabs, Select, Tooltip) with Master UI and with shadcn/ui, each the standard way, and measures what the built page loads first. The homepage reads [`results.json`](results.json) at build time; nothing on it is typed in by hand.
+This benchmark builds the same six components (Button, Card, Dialog, Tabs, Select, Tooltip) with Master UI and with shadcn/ui, each the standard way, and measures what the built page loads first. The homepage and the [comparison guide](https://ui.master.co/guide/comparison) read [`results.json`](results.json) at build time; no figure on them is typed in by hand. The guide also states in prose which library ships less CSS, where the difference comes from and which components load a script. `packages/ui/tests/site-exports.test.ts` holds those sentences to the results, so a run that changes one of them fails there.
 
 ## Run it
 

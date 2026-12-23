@@ -5,6 +5,7 @@ import { previewMarkdown } from '../../../site/utils/preview-markdown.ts'
 import { anchorMarkdown } from '../../../site/utils/anchor-markdown.ts'
 import { figureMarkdown } from '../../../site/utils/figure-markdown.ts'
 import { promptMarkdown } from '../../../site/utils/prompt-markdown.ts'
+import { benchmarkMarkdown, benchmarkTable } from '../../../site/utils/benchmark.ts'
 import { markdownReferences, preserveFences, relatedMarkdown } from '../../../site/utils/portable-links.ts'
 
 const page = (slug: string) => readFileSync(new URL(`../../../site/content/${slug}/content.mdx`, import.meta.url), 'utf8')
@@ -125,4 +126,29 @@ test('portable fragment resolution reads headings and real links outside example
   const { anchors, links } = markdownReferences(source)
   assert.deepEqual([...anchors], ['stable', 'read-this'])
   assert.deepEqual(links.map(({ start, end }) => source.slice(start, end)), ['/guide/ai#setup'])
+})
+
+test('the comparison guide exports the figures the benchmark committed', () => {
+  const same = (key: string) => key
+  const components = benchmarkMarkdown('components', same)
+  assert.match(components, /^\| First load, gzipped · kB \| Master UI \| shadcn\/ui \(Base UI\) \| shadcn\/ui \(Radix\) \|\n\| --- \| ---: \| ---: \| ---: \|\n/)
+  for (const { rows, columns } of [benchmarkTable('components', same), benchmarkTable('parts', same)])
+    for (const [name, ...figures] of rows) {
+      assert.equal(figures.length, columns.length, name)
+      for (const figure of figures) assert.match(figure, /^\d+(?:\.\d)?$/, name)
+    }
+  for (const show of ['summary', 'conditions']) assert.doesNotMatch(benchmarkMarkdown(show, same), /\{\w+\}/)
+  assert.throws(() => benchmarkMarkdown('unknown', same), /Unknown benchmark view/)
+})
+
+test('what the comparison guide says of the benchmark is still what it measured', () => {
+  const results = JSON.parse(readFileSync(new URL('../../../benchmarks/shadcn-cost/results.json', import.meta.url), 'utf8'))
+  const six = ['button', 'card', 'dialog', 'tabs', 'select', 'tooltip']
+  assert.deepEqual(six.filter(name => results.masterUi[name].js.gzip > 0), ['tabs'], '"Of the six, only tabs that switch panels in place load a Master UI script"')
+  const ours = results.masterUi.all
+  const total = (entry: Record<string, { gzip: number }>) => entry.html.gzip + entry.css.gzip + entry.js.gzip
+  for (const [base, cases] of Object.entries<any>(results.shadcn)) {
+    assert.ok(cases.all.css.gzip < ours.css.gzip, `"CSS alone, shadcn/ui is smaller here" (${base})`)
+    assert.ok(cases.all.js.gzip - ours.js.gzip >= total(cases.all) - total(ours), `"The difference is JavaScript" (${base})`)
+  }
 })

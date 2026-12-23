@@ -1,4 +1,6 @@
-> Native HTML and CSS interface components for Master CSS, with a contract for each: the classes, where they go, the states the stylesheet draws, the public custom properties and the smallest correct markup. Blocks and pages are markup to copy.
+> Master UI (npm `@master/ui`) is an open-source library of native HTML and CSS interface components for Master CSS, with a contract for each: the classes, where they go, the states the stylesheet draws, the public custom properties and the smallest correct markup. Blocks and pages are markup to copy.
+
+Install: `npm install @master/ui --save-exact`, then follow the installation guide. Source: [github.com/master-co/ui](https://github.com/master-co/ui). Other products are also called Master UI; this one is the package `@master/ui`.
 
 Rules for writing Master UI markup:
 

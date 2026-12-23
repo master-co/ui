@@ -17,7 +17,7 @@ Native HTML and CSS interface components crafted with [Master CSS](https://css.m
 <button type="button" class="btn btn-primary">Save changes</button>
 ```
 
-Read the documentation at [ui.master.co](https://ui.master.co).
+Read the documentation at [ui.master.co](https://ui.master.co), and how Master UI [compares with shadcn/ui](https://ui.master.co/guide/comparison) in what you write, what a page loads and what your project maintains.
 
 > [!NOTE]
 > Master UI follows semantic versioning: only a major release removes or renames a public name. A minor or patch release can still change how a component looks, so pin the version and review each upgrade; see [Stability](https://ui.master.co/guide/stability#upgrades).

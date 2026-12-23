@@ -1,0 +1,78 @@
+---
+title: "Master UI 与 shadcn/ui 对比"
+description: "从编写方式、页面加载体积和项目需要维护的内容对比 Master UI 与 shadcn/ui，并给出六个组件的实测大小。"
+---
+
+import BenchmarkTable from '../../../components/BenchmarkTable.astro'
+
+Master UI 和 shadcn/ui 都提供可以自行掌握源码的界面组件，区别在于由什么来呈现组件。Master UI 的组件是加在原生 HTML 元素上的类名，由样式表呈现。shadcn/ui 的组件是复制到项目中的 React 源码，负责渲染标记，并用 Tailwind CSS 类名设置样式。
+
+如果同一套界面需要在任意服务端或框架中使用，或者首次加载的体积很重要，选择 Master UI。如果应用已经使用 React 和 Tailwind CSS，并且你希望每个组件都是可以直接编辑的 React 代码，选择 shadcn/ui。
+
+## 要点对比 \{#at-a-glance\}
+
+| | Master UI | shadcn/ui |
+| --- | --- | --- |
+| 你编写的代码 | `<button class="btn">` | `<Button>` |
+| 由什么输出标记 | 你的 HTML，可以来自模板、服务端或任意框架 | React |
+| 样式 | 使用 [Master CSS](https://css.master.co) 构建的样式表和主题令牌 | 每个组件源码中的 Tailwind CSS 类名，以及 CSS 变量 |
+| 交互 | 原生元素；没有对应原生元素的交互使用[行为脚本](/guide/behaviors) | React 组件，底层的基础组件库可自行选择，例如 Base UI 或 Radix |
+| 获取方式 | npm 包；需要自行维护时，可以[复制组件源码](/guide/registry) | 由 shadcn CLI 将源码复制到项目中 |
+| 更新 | 升级软件包；[公开名称遵循语义化版本](/guide/stability) | 在你修改之前，副本保持不变；CLI 可以显示差异或直接覆盖 |
+| 面向编程智能体 | 每个组件都有[契约](/guide/contracts)，另有检查器、技能和 Markdown 页面 | 技能、用于访问注册表的 MCP 服务器，以及项目中的源码 |
+
+shadcn/ui 一列依据其官方的[简介](https://ui.shadcn.com/docs)、[CLI](https://ui.shadcn.com/docs/cli)、[MCP](https://ui.shadcn.com/docs/mcp) 和[技能](https://ui.shadcn.com/docs/skills)文档，以及用其 CLI 为下文基准测试创建的项目。
+
+## 页面加载什么 \{#page-weight\}
+
+<BenchmarkTable show="summary" />
+
+这项基准测试分别用两个库构建相同的六个组件，生成生产构建后，测量页面首次加载的全部文件，包括 HTML、样式表和脚本。
+
+<BenchmarkTable show="components" />
+
+差距来自 JavaScript。shadcn/ui 用 React 渲染组件，因此即使页面上只有一个按钮，也会加载 React、按钮组件及其底层的基础组件。同样的按钮在 Master UI 中只有 HTML 和 CSS。这六个组件中，只有原地切换面板的标签页会加载 Master UI 脚本。
+
+<BenchmarkTable show="parts" />
+
+做决定之前，请留意其中两行：
+
+- **只看 CSS，shadcn/ui 在这里更小。** Tailwind CSS 只为源码中找到的类名生成规则，在这里就是页面用到的类名。Master UI 的页面则为每个组件，以及与它组合的每个组件，导入包含全部状态和变体的完整样式表。
+- **页面上可能本来就有 React。** 如果应用因为其他原因已经加载 React，请去掉那一行，再比较其余部分。
+
+这些数字只反映传输体积，不包括解析、水合、布局、字体或图片。两个库中由你自行维护的源码都可以按需精简。
+
+<BenchmarkTable show="conditions" />
+
+[基准测试](https://github.com/master-co/ui/tree/main/benchmarks/shadcn-cost)位于代码仓库中，附有测试方法和重新运行的命令。
+
+## 项目需要维护什么 \{#maintenance\}
+
+使用 shadcn/ui 时，组件从第一天起就是你的代码。你可以修改其中的任何内容，也由你决定何时引入上游的变更。
+
+使用 Master UI 时，组件一直留在软件包中，直到你需要的改动超出[令牌、属性或主题](/guide/customization)所能调整的范围。这时运行 `npx master-ui own <name>`，把组件的样式表、契约以及可能附带的脚本复制到项目中。之后运行 `npx master-ui status`，可以列出你自行维护的组件中，哪些在上游已有变更。
+
+对于 React、Svelte 和 Vue，Master UI 只为需要管理状态的交互提供[可复制的组件](/guide/frameworks)，例如组合框或日历。按钮和卡片在任何框架中都只是标记。
+
+## 浏览器支持 \{#browser-support\}
+
+在 shadcn/ui 使用脚本的地方，Master UI 依靠浏览器平台自身的能力。原生 `<dialog>` 和 `popover` 属性属于[基础要求](/guide/browser-support#baseline)，没有回退方案。浏览器缺少较新的特性时，组件能做的会变少。例如，没有 CSS 锚点定位时，弹出层会在视口中央打开；没有兴趣触发器时，工具提示不会显示。浏览器不支持调用命令时，通过 `commandfor` 打开的对话框需要由应用提供点击事件处理函数。请根据你要支持的浏览器查看[浏览器支持](/guide/browser-support)。Tailwind CSS 也有[自己的浏览器要求](https://tailwindcss.com/docs/compatibility)。
+
+## 按项目选择 \{#choose\}
+
+| 你的项目 | 建议从这里开始 |
+| --- | --- |
+| 由 Rails、Laravel 或 Django 在服务端渲染的页面，或静态网站的页面 | Master UI：无需加入客户端框架 |
+| 使用不同框架、但外观必须一致的多个应用 | Master UI：所有应用都使用相同的类名和主题 |
+| 最看重首次加载的落地页和文档网站 | Master UI |
+| 已经使用 Tailwind CSS 的 React 应用 | shadcn/ui：与现有代码的写法一致 |
+| 希望以 React 代码的形式阅读和修改组件 | shadcn/ui |
+| 想使用面向 React 的注册表中的区块和组件 | shadcn/ui |
+
+## 同时使用，或逐个替换组件 \{#together\}
+
+两者可以共存于同一个项目。Master UI 的类名位于独立的[层叠层](/guide/customization#rule-layer)中，因此你可以在新界面中使用它，同时保留现有组件。每个库的样式只加载一次；如果两者出现在同一页面，请检查样式重置和令牌。
+
+Master UI 的注册表采用 shadcn 注册表格式，因此已经使用 shadcn CLI 的项目[可以用该 CLI 复制其源码](/guide/registry#shadcn-cli)。
+
+想要试用，请先[安装软件包](/guide/installation)，替换一个组件，再在自己的应用中比较结果。

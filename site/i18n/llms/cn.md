@@ -1,4 +1,6 @@
-> 基于 Master CSS 的原生 HTML 与 CSS 界面组件。每个组件都有一份契约，列出类名及其适用位置、样式表呈现的状态、公开的自定义属性，以及最精简的可用标记。区块和页面均提供可复制的标记。
+> Master UI（npm 包 `@master/ui`）是基于 Master CSS 的开源界面组件库，使用原生 HTML 与 CSS 构建。每个组件都有一份契约，列出类名及其适用位置、样式表呈现的状态、公开的自定义属性，以及最精简的正确标记。区块和页面均提供可复制的标记。
+
+使用 `npm install @master/ui --save-exact` 安装，然后按照安装指南完成配置。源码位于 [github.com/master-co/ui](https://github.com/master-co/ui)。还有其他产品也叫 Master UI，本文档介绍的是 `@master/ui` 包。
 
 编写 Master UI 标记时，请遵循以下规则。
 

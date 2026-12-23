@@ -1,0 +1,78 @@
+---
+title: "Master UI 與 shadcn/ui 的比較"
+description: "從撰寫方式、頁面載入量與專案需要維護的內容比較 Master UI 和 shadcn/ui，並附上六個元件的實測大小。"
+---
+
+import BenchmarkTable from '../../../components/BenchmarkTable.astro'
+
+Master UI 和 shadcn/ui 都提供你可以自行掌握原始碼的介面元件，差別在於由什麼來呈現元件。Master UI 的元件是加在原生 HTML 元素上的類別，由樣式表呈現。shadcn/ui 的元件是複製到專案中的 React 原始碼，負責渲染標記，並以 Tailwind CSS 類別設定樣式。
+
+如果同一套介面必須能在任何伺服器或框架上使用，或首次載入的大小很重要，請選擇 Master UI。如果應用程式已經使用 React 與 Tailwind CSS，而且你希望每個元件都是可以直接編輯的 React 程式碼，請選擇 shadcn/ui。
+
+## 重點比較 \{#at-a-glance\}
+
+| | Master UI | shadcn/ui |
+| --- | --- | --- |
+| 你要寫的程式碼 | `<button class="btn">` | `<Button>` |
+| 由什麼產生標記 | 你的 HTML，可以來自範本、伺服器或任何框架 | React |
+| 樣式 | 以 [Master CSS](https://css.master.co) 建構的樣式表與主題 token | 每個元件原始碼中的 Tailwind CSS 類別，以及 CSS 變數 |
+| 互動 | 原生元素；沒有對應原生元素的介面模式則使用[行為腳本](/guide/behaviors) | React 元件，底層的 primitive 元件庫可自行選擇，例如 Base UI 或 Radix |
+| 取得方式 | npm 套件；想自行維護時，可以[複製元件原始碼](/guide/registry) | 由 shadcn CLI 將原始碼複製到專案 |
+| 更新 | 升級套件；[公開名稱遵循語意化版本](/guide/stability) | 你的副本在你修改之前都不會改變；CLI 可以顯示差異或直接覆寫 |
+| 供 AI 代理使用 | 每個元件都有[契約](/guide/contracts)，另有檢查工具、技能與 Markdown 頁面 | 技能、用來存取登錄庫的 MCP 伺服器，以及專案中的原始碼 |
+
+shadcn/ui 欄位的內容依據其官方的[簡介](https://ui.shadcn.com/docs)、[CLI](https://ui.shadcn.com/docs/cli)、[MCP](https://ui.shadcn.com/docs/mcp) 與[技能](https://ui.shadcn.com/docs/skills)文件，以及用其 CLI 為下方效能測試建立的專案。
+
+## 頁面會載入什麼 \{#page-weight\}
+
+<BenchmarkTable show="summary" />
+
+這項效能測試分別用兩套元件庫建置相同的六個元件，產生正式版本後，量測頁面首次載入的所有檔案，包括 HTML、樣式表與腳本。
+
+<BenchmarkTable show="components" />
+
+差距來自 JavaScript。shadcn/ui 以 React 渲染元件，因此即使頁面只有一個按鈕，也會載入 React、按鈕元件，以及它底層的 primitive 元件。同樣的按鈕在 Master UI 中只有 HTML 和 CSS。這六個元件中，只有在原處切換面板的分頁標籤會載入 Master UI 腳本。
+
+<BenchmarkTable show="parts" />
+
+決定之前，請先留意其中兩列：
+
+- **只計 CSS，shadcn/ui 在這裡比較小。** Tailwind CSS 只為原始碼中找到的類別產生規則，在這裡就是頁面用到的類別。Master UI 的頁面則為每個元件，以及與它組合的每個元件，匯入包含所有狀態與變體的完整樣式表。
+- **頁面可能原本就會載入 React。** 如果應用程式因為其他原因已經載入 React，請扣除那一列，再比較其餘部分。
+
+這些數字只代表傳輸大小，不包含解析、hydration、版面計算、字型或圖片。兩套元件庫的原始碼由你自行維護後，也都能再精簡。
+
+<BenchmarkTable show="conditions" />
+
+[效能測試](https://github.com/master-co/ui/tree/main/benchmarks/shadcn-cost)放在儲存庫中，附有測試方法與重新執行的指令。
+
+## 專案需要維護什麼 \{#maintenance\}
+
+使用 shadcn/ui 時，元件從第一天起就是你的程式碼。你可以修改其中的任何內容，也由你決定何時納入上游的變更。
+
+使用 Master UI 時，元件會留在套件中，直到你需要的修改超出 [token、屬性或主題](/guide/customization)所能調整的範圍。這時可以執行 `npx master-ui own <name>`，將元件的樣式表、契約與可能附帶的腳本複製到專案。之後執行 `npx master-ui status`，就能列出你接手維護的元件中，有哪些在上游已經變更。
+
+在 React、Svelte 和 Vue 中，Master UI 只為需要管理狀態的介面模式提供[可複製的元件](/guide/frameworks)，例如組合方塊或月曆。按鈕或卡片在任何框架中都只是標記。
+
+## 瀏覽器支援 \{#browser-support\}
+
+在 shadcn/ui 使用腳本的地方，Master UI 仰賴瀏覽器平台本身的功能。原生 `<dialog>` 與 `popover` 屬性是[基本需求](/guide/browser-support#baseline)，沒有備援方式。瀏覽器缺少較新的功能時，元件能做的會變少。例如，沒有 CSS 錨點定位時，彈出面板會在檢視區中央開啟；沒有興趣觸發器時，工具提示不會出現。瀏覽器不支援觸發指令時，以 `commandfor` 開啟的對話框需要由應用程式提供點擊事件處理函式。請依你要支援的瀏覽器查看[瀏覽器支援](/guide/browser-support)。Tailwind CSS 也有[自己的瀏覽器需求](https://tailwindcss.com/docs/compatibility)。
+
+## 依專案選擇 \{#choose\}
+
+| 你的專案 | 建議從這裡開始 |
+| --- | --- |
+| 由 Rails、Laravel 或 Django 在伺服器端渲染的頁面，或靜態網站的頁面 | Master UI：不必加入用戶端框架 |
+| 使用不同框架、但外觀必須一致的多個應用程式 | Master UI：所有應用程式都使用相同的類別與主題 |
+| 最重視首次載入的到達頁面與文件網站 | Master UI |
+| 已經使用 Tailwind CSS 的 React 應用程式 | shadcn/ui：與現有程式碼的寫法一致 |
+| 希望以 React 程式碼閱讀和修改元件 | shadcn/ui |
+| 想使用 React 專用登錄庫中的區塊與元件 | shadcn/ui |
+
+## 同時使用，或逐一替換元件 \{#together\}
+
+兩者可以放在同一個專案。Master UI 的類別位於專屬的[串接層](/guide/customization#rule-layer)，因此你可以在新介面中使用它，並保留現有元件。每套元件庫的樣式請只載入一次；如果兩者出現在同一頁，請檢查樣式重設與 token。
+
+Master UI 的登錄庫採用 shadcn 登錄庫格式，因此已經使用 shadcn CLI 的專案[可以用該 CLI 複製其原始碼](/guide/registry#shadcn-cli)。
+
+想試用的話，請先[安裝套件](/guide/installation)，替換一個元件，再於自己的應用程式中比較結果。

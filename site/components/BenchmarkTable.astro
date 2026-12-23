@@ -1,0 +1,31 @@
+---
+import DocumentTableFrame from '@master/internal-site/components/DocumentTableFrame.astro'
+import { siteOf } from '@master/internal-site/astro/site-context'
+import { benchmarkConditions, benchmarkSummary, benchmarkTable, type BenchmarkView } from '~/site/utils/benchmark'
+
+interface Props {
+  /** `components` is one row per component, `parts` all six by file type, `summary` one sentence, `conditions` the run. */
+  show: BenchmarkView
+}
+
+/** What `benchmarks/shadcn-cost` measured, read from its committed results. See `utils/benchmark.ts`. */
+const { show } = Astro.props
+const { t } = siteOf(Astro)
+const table = show === 'components' || show === 'parts' ? benchmarkTable(show, t) : undefined
+---
+
+{show === 'summary' && <p><strong>{benchmarkSummary(t)}</strong></p>}
+{show === 'conditions' && <p>{benchmarkConditions(t)}</p>}
+{table && (
+  <DocumentTableFrame label={table.label}><table class="table">
+    <thead><tr class="table-row"><th class="table-heading whitespace-normal" scope="col">{table.label}</th>{table.columns.map(name => <th class="table-heading table-numeric whitespace-normal" scope="col">{name}</th>)}</tr></thead>
+    <tbody>
+      {table.rows.map(([name, ...figures]) => (
+        <tr class="table-row">
+          <th class="table-cell" scope="row">{name}</th>
+          {figures.map(figure => <td class="table-cell table-numeric">{figure}</td>)}
+        </tr>
+      ))}
+    </tbody>
+  </table></DocumentTableFrame>
+)}
