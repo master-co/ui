@@ -27,7 +27,11 @@ export function receive(app) {
     failed: (upload) => { for (const form of ['row', 'tile']) if (nodes[form].get(upload.id)?.isConnected) draw.progress(nodes[form].get(upload.id), upload) },
     done(upload) {
       // The file that this one replaces leaves as the new one arrives, so the name is never missing from the list.
-      if (upload.replaces) store.remove(upload.replaces)
+      if (upload.replaces) {
+        const freed = [store.get(upload.replaces), ...store.inside(upload.replaces)].reduce((sum, item) => sum + (item?.size ?? 0), 0)
+        state.used -= freed
+        store.remove(upload.replaces)
+      }
       const picture = upload.file.type?.startsWith('image/') ? view.URL.createObjectURL(upload.file) : undefined
       if (picture) pictures.add(picture)
       const item = store.add({ name: upload.name, parent: upload.folder, size: upload.size, ...(picture && { src: picture }) })

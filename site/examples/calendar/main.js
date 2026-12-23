@@ -89,7 +89,7 @@ export function mount(root) {
     const words = sought.trim()
     filtered.hidden = !words
     if (!words) return
-    const count = all.filter(matches).length
+    const count = shown().length
     filtered.querySelector('[data-matches]').textContent = `${count === 1 ? '1 event matches' : `${count || 'No'} events match`} “${words}”`
   }
   /** An agenda opens on today, where the month has it: what is past is a scroll away. */

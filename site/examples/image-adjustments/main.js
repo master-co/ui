@@ -4,7 +4,7 @@ import { cropper } from '@master/ui/behaviors/cropper.js'
  * Adjust a picture without changing it: crop it with the cropper, turn it a quarter at a time, and set its
  * brightness, contrast and saturation. What the page hands on is the original file and the adjustments as data;
  * cutting and encoding the picture is the application's image pipeline. The preview shows the adjustments with
- * the CSS filters that are exactly them; nothing here pretends to be a colour grade.
+ * the CSS filters that are exactly them; nothing here pretends to be a color grade.
  *
  * Returns the function that stops it, which releases the object URL of a chosen picture.
  */

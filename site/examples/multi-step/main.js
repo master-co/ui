@@ -151,9 +151,10 @@ export function mount(root) {
 
   next.addEventListener('click', advance, { signal })
   back.addEventListener('click', () => go(state.step - 1), { signal })
-  // Next is not a submit button, so Enter in a field is given the same meaning here.
+  // Next is not a submit button, so Enter in a field is given the same meaning here. The Enter that chooses the words
+  // of an input method is not one: Safari says so by the key code alone.
   form.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' || event.isComposing || !event.target.matches('input')) return
+    if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229 || !event.target.matches('input')) return
     event.preventDefault()
     advance()
   }, { signal })

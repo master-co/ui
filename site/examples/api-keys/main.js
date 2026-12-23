@@ -60,8 +60,10 @@ export function mount(root) {
     row.querySelector('[data-keys-name]').textContent = name
     row.querySelector('[data-keys-scopes]').replaceChildren(...granted.map(scope => Object.assign(document.createElement('span'), { className: 'badge badge-sm', textContent: scope })))
     const created = row.querySelector('time')
-    created.dateTime = new Date().toISOString().slice(0, 10)
-    created.textContent = date.format(new Date())
+    // Both say the reader's own day: `toISOString` would give the day in UTC, another one for part of every day.
+    const now = new Date()
+    created.dateTime = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, '0')).join('-')
+    created.textContent = date.format(now)
     row.querySelector('[data-keys-more]').setAttribute('popovertarget', id)
     row.querySelector('[data-keys-more]').setAttribute('aria-label', `Actions for ${name}`)
     row.querySelector('[popover]').id = id
@@ -74,6 +76,12 @@ export function mount(root) {
     scopes[0].setCustomValidity(scopes.some(input => input.checked) ? '' : 'Tick at least one scope.')
   }
   create.addEventListener('change', check, { signal })
+
+  // A name of spaces alone passes `required`, and would leave a key nobody can tell from another.
+  for (const dialog of [create, rename]) {
+    const name = dialog.querySelector('[name="name"]')
+    name.addEventListener('input', () => name.setCustomValidity(name.value && !name.value.trim() ? 'Fill in this field.' : ''), { signal })
+  }
 
   create.querySelector('form').addEventListener('submit', (event) => {
     const data = new FormData(event.target)
@@ -113,7 +121,10 @@ export function mount(root) {
     item.closest('[popover]').hidePopover()
     const name = nameOf(subject)
     if (intent === 'rename') {
-      rename.querySelector('[name="name"]').value = name
+      const field = rename.querySelector('[name="name"]')
+      field.value = name
+      field.setCustomValidity('')
+      rename.returnValue = ''
       rename.showModal()
       return
     }
@@ -129,8 +140,7 @@ export function mount(root) {
 
   rename.addEventListener('close', () => {
     const next = rename.querySelector('[name="name"]').value.trim()
-    if (rename.returnValue !== 'save' || !next) return
-    rename.returnValue = ''
+    if (rename.returnValue !== 'save') return
     subject.querySelector('[data-keys-name]').textContent = next
     subject.querySelector('[data-keys-more]').setAttribute('aria-label', `Actions for ${next}`)
     say(`Renamed to ${next}.`)

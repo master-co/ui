@@ -16,10 +16,14 @@ export function mount(root) {
     for (const figure of ['visitors', 'signups', 'bounce']) {
       const [value, change, up] = period[figure]
       part(figure).textContent = value
-      // The direction is a word as well as a color and an arrow: "Up 12.4%".
-      const way = Object.assign(root.ownerDocument.createElement('span'), { className: 'sr-only', textContent: up ? 'Up ' : 'Down ' })
-      part(`${figure}-change`).replaceChildren(way, change)
-      part(`${figure}-change`).className = `stat-delta ${up ? 'stat-delta-up' : 'stat-delta-down'}`
+      // The direction is a word as well as a color and an arrow: "Up 12.4%". A change given without one is a note in
+      // its own words, for a figure whose fall is the good news.
+      const mark = part(`${figure}-change`)
+      const way = up === undefined ? '' : up ? 'up' : 'down'
+      const arrow = way ? [part('arrows').content.querySelector(`[data-way="${way}"] svg`).cloneNode(true)] : []
+      const word = way ? [Object.assign(root.ownerDocument.createElement('span'), { className: 'sr-only', textContent: up ? 'Up ' : 'Down ' })] : []
+      mark.replaceChildren(...arrow, ...word, change)
+      mark.className = way ? `stat-delta stat-delta-${way}` : 'stat-delta'
     }
     for (const stop of detach) stop()
     detach = [

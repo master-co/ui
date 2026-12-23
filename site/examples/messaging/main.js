@@ -83,7 +83,8 @@ export function mount(root) {
 
   form.addEventListener('submit', (event) => { event.preventDefault(); submit() }, { signal })
   field.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    // Safari ends the composition before the Enter that chose its words, and tells it apart by the key code alone.
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
       event.preventDefault()
       submit()
     }

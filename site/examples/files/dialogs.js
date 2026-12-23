@@ -77,7 +77,7 @@ export function dialogs(app) {
       item.roles = { ...item.roles, [email.value]: role.value }
     }
     app.render()
-    app.notify({ title: `Shared ${app.named(app.chosen)}`, description: `${email.value} can ${role.value} it.` })
+    app.notify({ title: `Shared ${app.named(app.chosen)}`, description: `${email.value} can ${role.value} ${app.chosen.length === 1 ? 'it' : 'them'}.` })
   }, { signal })
 
   Object.assign(app, { choose, create, share })
