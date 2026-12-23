@@ -400,3 +400,44 @@ test('a tour with no step ends once, and says nothing after it has', () => {
   page.click(page.one('#start'))
   assert.deepEqual(heard, ['change null', 'end'])
 })
+
+test('tour: a target drawn again while its step is open is pointed at afresh, and focus the reader moved stays', async () => {
+  const { root, one, sources, wait, focused } = setup(markup + '<input id="note">')
+  const handle = tour(root)
+  handle.value = 0
+  one<HTMLElement>('#note').focus()
+  const again = one('#search').cloneNode(true) as Element
+  one('#search').replaceWith(again as never)
+  await wait()
+  assert.equal(handle.value, 0)
+  assert.equal(sources.get(one('#step-search')) === again, true)
+  assert.equal(focused(), 'note')
+})
+
+test('tour: an open step that leaves hands on to the one in its place, and the last one completes the tour', async () => {
+  const { root, one, open, wait, heard, spotlight, isOpen } = setup()
+  const handle = tour(root)
+  handle.value = 1
+  one('#step-filter').remove()
+  await wait()
+  assert.deepEqual(open(), ['step-share'])
+  assert.equal(handle.value, 1)
+  one('#step-share').remove()
+  await wait()
+  assert.equal(handle.value, null)
+  assert.equal(isOpen(spotlight), false)
+  assert.deepEqual(heard.at(-1), { type: 'end', detail: { completed: true } })
+})
+
+test('tour: a step written before the open one moves the place of the tour, so Next goes on', async () => {
+  const { root, one, open, wait, click } = setup()
+  const handle = tour(root)
+  handle.value = 1
+  const first = one('#step-search').cloneNode(true) as Element
+  first.id = 'step-new'
+  one('#step-search').before(first as never)
+  await wait()
+  assert.equal(handle.value, 2)
+  click(one('#next-2'))
+  assert.deepEqual(open(), ['step-share'])
+})

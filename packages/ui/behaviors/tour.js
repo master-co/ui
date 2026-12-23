@@ -25,6 +25,9 @@
  * A step may wait. A target that is not in the page, or not rendered, is waited for: the step opens as soon
  * as it appears, and is passed over when it has not appeared after `wait` milliseconds, so a tour never
  * stops on a step with nothing to point at. Back passes over a step whose target is gone without waiting.
+ * The page may change under an open step. When its target leaves the page, the step points at the one that takes
+ * its place, or waits for it as above; when the step itself leaves, the tour goes on with the step that stands
+ * there now, or is complete when none does. When a step is written before it, the tour's place moves with it.
  * A step with `data-advance` names an event on its target, such as `click`, that moves the tour on: the
  * reader does what the step asks, the page answers, and then the next step opens.
  *
@@ -89,6 +92,8 @@ export function tour(root, { target, wait = 3000 } = {}) {
   /** Stops waiting for a target, and stops listening for the action an open step asks for. */
   let waiting = () => {}
   let listening = new AbortController()
+  /** Stops watching the page for the open step, or its target, leaving it. */
+  let watching = () => {}
   /** The steps this script gave a `tabindex` to take focus, which it takes away again on detach. @type {Set<HTMLElement>} */
   const given = new Set()
 
@@ -104,6 +109,7 @@ export function tour(root, { target, wait = 3000 } = {}) {
   /** Close what is open: the step, then the spotlight under it. */
   function close() {
     listening.abort()
+    watching()
     const step = shown
     shown = null
     hide(step)
@@ -113,16 +119,20 @@ export function tour(root, { target, wait = 3000 } = {}) {
   const say = (/** @type {string} */ type, /** @type {object} */ detail) => root.dispatchEvent(new CustomEvent(type, { bubbles: true, detail }))
   const changed = () => say('change', { value: current })
 
-  /** @param {HTMLElement} step @param {Element} found */
-  function reveal(step, found) {
+  /** @param {HTMLElement} step @param {Element} found @param {boolean} [again] The step was open already: a reader who has left it for the page is not called back. */
+  function reveal(step, found, again = false) {
     waiting()
+    const active = /** @type {HTMLElement | null} */ (document.activeElement)
+    const away = again && active && active !== document.body && active.closest('.coachmark-tour') !== root ? active : null
     close()
     found.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     const light = spotlight()
     if (light) show(light, found)
     show(step, found)
     shown = step
-    if (!step.contains(document.activeElement)) {
+    if (away) {
+      if (document.activeElement !== away) away.focus({ preventScroll: true })
+    } else if (!step.contains(document.activeElement)) {
       // A step a press opened takes focus without the keyboard's ring, which Safari would draw after a tap.
       const quiet = /** @type {FocusOptions} */ (pressed(document) ? { focusVisible: false } : {})
       // The action with autofocus, or the way on: Next, or Done on the last step.
@@ -140,6 +150,24 @@ export function tour(root, { target, wait = 3000 } = {}) {
     }
     listening = new AbortController()
     const action = step.getAttribute('data-advance')
+    const observer = new MutationObserver(() => {
+      if (shown !== step || current === null) return
+      if (step.isConnected) {
+        const at = steps().indexOf(step)
+        if (at !== -1 && at !== current) {
+          current = at
+          changed()
+        }
+        // A target the step's own action took away has been answered: the tour is about to move on.
+        if (found.isConnected || (action && listening.signal.aborted)) return
+      }
+      open(current, true)
+    })
+    observer.observe(document.documentElement, { childList: true, subtree: true })
+    watching = () => {
+      observer.disconnect()
+      watching = () => {}
+    }
     if (!action) return
     // Heard as it starts, so a page that stops it still moves the tour, and answered once the page has had
     // its turn: what the action opens or adds is often the next step's target.
@@ -156,18 +184,19 @@ export function tour(root, { target, wait = 3000 } = {}) {
    * Open a step, or wait for its target. A step whose target does not appear in time is passed over; past
    * the last one the tour is complete.
    * @param {number} index
+   * @param {boolean} [again] The step was open already, and what it pointed at has left.
    */
-  function open(index) {
+  function open(index, again = false) {
     waiting()
     const list = steps()
     const step = list[index]
     if (!step) return end(true)
     const found = find(step, index)
-    if (present(found)) return reveal(step, /** @type {Element} */ (found))
+    if (present(found)) return reveal(step, /** @type {Element} */ (found), again)
     close()
     const look = () => {
       const appeared = find(step, index)
-      if (present(appeared)) reveal(step, /** @type {Element} */ (appeared))
+      if (present(appeared)) reveal(step, /** @type {Element} */ (appeared), again)
     }
     const observer = new MutationObserver(look)
     observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true })

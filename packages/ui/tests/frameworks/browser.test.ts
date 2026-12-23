@@ -618,6 +618,19 @@ for (const framework of ['react', 'svelte', 'vue']) {
       await said('popover', 'onOpenChange: false')
     })
 
+    // Safari's engine laid the page out without end once a closed coachmark still held its anchor's name.
+    await t.test('a tour goes from step to step and leaves the page answering', async () => {
+      const step = example('tour').locator('.coachmark:popover-open')
+      await example('tour').getByRole('button', { name: 'Take the tour' }).click()
+      await until(() => step.count(), count => count === 1, 'the tour opens its first step')
+      for (const title of ['Filter the list', 'Share a deployment']) {
+        await step.getByRole('button', { name: 'Next' }).click()
+        await until(async () => await step.count() === 1 && step.locator('.coachmark-title').innerText(), shown => shown === title, 'Next opens the step after it')
+      }
+      await step.getByRole('button', { name: 'Done' }).click()
+      await until(() => step.count(), count => count === 0, 'Done closes it')
+    })
+
     await t.test('a controlled popover opens from its declarative trigger', async () => {
       const controlled = await browser.newPage({ viewport: { width: 900, height: 800 } })
       try {
