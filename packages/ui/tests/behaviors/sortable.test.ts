@@ -826,3 +826,19 @@ test('sortable: a window that loses focus does not drop the item the keys hold',
   handle('billing').dispatchEvent(new window.FocusEvent('focusout', { bubbles: true }) as any)
   assert.deepEqual(pressed(), ['billing'])
 })
+
+test('sortable: in a shadow root the handle keeps focus as the keys move its item', async () => {
+  const page = dom('<div id="host"></div>')
+  const shadow = page.one('#host').attachShadow({ mode: 'open' })
+  shadow.innerHTML = markup
+  const root = shadow.querySelector('.sortable') as unknown as HTMLElement
+  const handle = sortable(root)
+  const grip = root.querySelector<HTMLButtonElement>('[data-value="billing"] .sortable-handle')!
+  grip.focus()
+  page.click(grip, { detail: 0 })
+  await settle()
+  page.key(grip, 'ArrowDown')
+  await settle()
+  assert.deepEqual(handle.value, ['onboarding', 'search', 'billing', 'exports'])
+  assert.equal(shadow.activeElement === grip, true)
+})

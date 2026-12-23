@@ -1032,3 +1032,81 @@ test('schedule: every event beside a day of the month is owned by one gridcell o
   }
   assert.ok(beside >= 5)
 })
+
+test('scheduleLayout: a day of a month counts the event that ran past midnight into it, as its list does', () => {
+  const layout = scheduleLayout({ date: '2026-11-14', view: 'month' }, { ...base, events: [{ id: 'night', title: 'Deploy', start: '2026-11-13T22:00', end: '2026-11-14T02:00' }] })
+  const cell = layout.weeks.flatMap(week => week.days).find(day => day.date === '2026-11-14')!
+  assert.equal(cell.count, 1)
+  assert.equal(cell.summary, layout.selected!.summary)
+})
+
+test('schedule: an event that still touches a day on show leaves the view there; one carried onto a hidden day takes it along', () => {
+  const night = { id: 'night', title: 'Deploy', start: '2026-11-13T22:00', end: '2026-11-14T02:00' }
+  const { page, handle } = editing(undefined, { events: [night], value: { date: '2026-11-14', view: 'day' } })
+  const event = () => page.one<HTMLButtonElement>('.schedule-events .schedule-event[value="night"]')
+  event().focus()
+  page.key(event(), 'ArrowDown', { altKey: true })
+  assert.equal(handle.events[0].end, '2026-11-14T02:30')
+  assert.deepEqual(handle.value, { date: '2026-11-14', view: 'day' })
+  assert.equal(page.document.activeElement, event())
+
+  // A narrow week draws the selected day alone.
+  handle.value = { date: '2026-11-13', view: 'week' }
+  const narrow = page.document.createElement('style')
+  narrow.textContent = '.schedule-day:not([data-value="2026-11-13"]) .schedule-events { display: none }'
+  page.document.head.append(narrow)
+  handle.events = [{ id: 'review', title: 'Review', start: '2026-11-13T10:00', end: '2026-11-13T11:00' }]
+  const review = page.one<HTMLButtonElement>('.schedule-events .schedule-event[value="review"]')
+  review.focus()
+  page.key(review, 'ArrowLeft', { altKey: true })
+  assert.deepEqual(handle.value, { date: '2026-11-12', view: 'week' })
+})
+
+test('schedule: a change a page takes itself brings the view along, and leaves focus with a reader who has gone on', () => {
+  const { page, root, handle } = editing('<input id="elsewhere">' + wide + view, { value: { date: '2026-11-13', view: 'day' } })
+  const review = () => page.one<HTMLButtonElement>('.schedule-events .schedule-event[value="review"]')
+  let asked: any
+  const changes: string[] = []
+  root.addEventListener('move', (event: any) => { event.preventDefault(); asked = event.detail })
+  root.addEventListener('change', () => changes.push(handle.value.date))
+  const take = () => handle.events.map(each => each.id === asked.id ? { ...each, start: asked.start, end: asked.end } : each)
+  review().focus()
+  page.key(review(), 'ArrowRight', { altKey: true })
+  handle.events = take()
+  assert.deepEqual(handle.value, { date: '2026-11-14', view: 'day' })
+  assert.deepEqual(changes, ['2026-11-14'])
+  assert.equal(page.document.activeElement, review())
+
+  page.key(review(), 'ArrowDown', { altKey: true })
+  const later = take()
+  page.one('#elsewhere').focus()
+  handle.events = later
+  assert.equal(page.document.activeElement, page.one('#elsewhere'), 'an answer that comes late takes no focus from a field')
+})
+
+test('schedule: the events already on show, given again, end no drag and answer no stretch', () => {
+  const { page, handle, slot } = editing()
+  const review = page.one<HTMLButtonElement>('.schedule-events .schedule-event[value="review"]')
+  page.pointer(review, 'pointerdown', { ...mouse(), clientX: 450, clientY: 110 })
+  page.pointer(page.document, 'pointermove', { ...mouse(), clientX: 450, clientY: 110 + HOUR })
+  handle.events = handle.events.map(each => ({ ...each }))
+  assert.equal(review.getAttribute('aria-busy'), 'true')
+  page.pointer(page.document, 'pointerup', { ...mouse(), buttons: 0, clientX: 450, clientY: 110 + HOUR })
+  assert.equal(handle.events.find(event => event.id === 'review')!.start, '2026-11-13T11:00')
+  page.key(slot(), 'Enter')
+  handle.events = handle.events.map(each => ({ ...each }))
+  assert.equal(slot().getAttribute('aria-busy'), 'true')
+})
+
+test('schedule: a drag that is let go puts the slot back where it stood', () => {
+  const { page, slot, place } = editing()
+  const before = place(slot())
+  const says = slot().getAttribute('aria-valuetext')
+  const review = page.one<HTMLButtonElement>('.schedule-events .schedule-event[value="review"]')
+  page.pointer(review, 'pointerdown', { ...mouse(), clientX: 450, clientY: 110 })
+  page.pointer(page.document, 'pointermove', { ...mouse(), clientX: 450, clientY: 110 + HOUR * 3 })
+  assert.notDeepEqual(place(slot()), before)
+  page.key(page.document, 'Escape')
+  assert.deepEqual(place(slot()), before)
+  assert.equal(slot().getAttribute('aria-valuetext'), says)
+})

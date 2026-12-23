@@ -339,3 +339,17 @@ test('gradient: a mouse whose release never arrived moves the stop no further, a
   assert.equal(handle.value.stops[1].offset, 50)
   assert.deepEqual(heard, ['input', 'change'])
 })
+
+test('gradient: a number committed empty or out of its range is put back to the one the gradient holds', () => {
+  const { all, handle, type, heard } = setup()
+  const number = all<HTMLInputElement>('.gradient-offset input')[1]
+  const [x] = all<HTMLInputElement>('.gradient-center input')
+  number.disabled = x.disabled = false
+  for (const [field, typed, held] of [[number, '150', '0'], [number, '', '0'], [x, '400', '50']] as const) {
+    type(field, typed)
+    assert.equal(field.value, typed, 'left as it is typed until it is committed')
+    field.dispatchEvent(new Event('change', { bubbles: true }))
+    assert.equal(field.value, held)
+  }
+  assert.deepEqual([handle.value.stops[0].offset, handle.value.center, heard], [0, [50, 50], []])
+})

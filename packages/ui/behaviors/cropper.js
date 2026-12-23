@@ -27,7 +27,7 @@
  * The function the behavior returns has a `value`: `{ x, y, width, height }` in the picture's pixels, with
  * `zoom` on a panned cropper. Set it to move the crop from outside; that dispatches nothing.
  */
-import { valued, write } from './internal.js'
+import { treeOf, valued, write } from './internal.js'
 
 /**
  * A crop: a rectangle in the picture's own pixels, from its top left corner. A panned crop also has its
@@ -175,7 +175,7 @@ export function cropper(root, { ratio, step, min, maxZoom = 4, describe = sayCro
   /** The range input that zooms a panned cropper: one whose aria-controls names the root. */
   const slider = () => {
     if (!root.id) return undefined
-    return /** @type {HTMLInputElement[]} */ ([...root.ownerDocument.querySelectorAll('input[type="range"][aria-controls]')])
+    return /** @type {HTMLInputElement[]} */ ([...treeOf(root).querySelectorAll('input[type="range"][aria-controls]')])
       .find((input) => (input.getAttribute('aria-controls') ?? '').split(/\s+/).includes(root.id))
   }
   /** @returns {[number, number]} */
@@ -242,7 +242,11 @@ export function cropper(root, { ratio, step, min, maxZoom = 4, describe = sayCro
   }
 
   read = () => rounded(current())
+  /** The words of another picture's crop, still to be said. */
+  let telling = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined)
+  signal.addEventListener('abort', () => clearTimeout(telling))
   take = (value) => {
+    clearTimeout(telling)
     if (!value || typeof value !== 'object') return
     if (JSON.stringify(rounded({ ...value })) === JSON.stringify(read())) return
     place(fitted(value), true)
@@ -255,6 +259,25 @@ export function cropper(root, { ratio, step, min, maxZoom = 4, describe = sayCro
     if (signal.aborted || panned()) return
     if (place(fitted(current(), true))) settled()
   })
+
+  // Another picture in the frame, or one whose size is known only once it has loaded: the crop keeps its place in it
+  // as shares, and takes the ratio again in the new proportions, where those shares are another shape. Its pixels are
+  // others now, so it says so, unless the page gives a crop for the new picture itself.
+  let known = picture()
+  const refit = () => {
+    const size = picture()
+    if (size.width === known.width && size.height === known.height) return
+    known = size
+    place(fitted(current(), true), true)
+    clearTimeout(telling)
+    telling = setTimeout(settled)
+  }
+  image.addEventListener('load', refit, { signal })
+  if (typeof MutationObserver === 'function') {
+    const observer = new MutationObserver(refit)
+    observer.observe(image, { attributes: true, attributeFilter: ['width', 'height'] })
+    signal.addEventListener('abort', () => observer.disconnect())
+  }
 
   /**
    * Move the edges of a crop toward a point, in the picture's pixels. A corner keeps the corner across from
@@ -498,19 +521,21 @@ export function cropper(root, { ratio, step, min, maxZoom = 4, describe = sayCro
     }, 250)
   }, { signal, passive: false })
 
+  /** Where the range input stands and is heard: a shadow root says its events as its host's outside. */
+  const tree = treeOf(root)
   // The range input that zooms: its moves zoom about the middle, and its change is the cropper's.
-  root.ownerDocument.addEventListener('input', (event) => {
+  tree.addEventListener('input', (event) => {
     const input = slider()
     if (!panned() || !input || event.target !== input || disabled()) return
     const zoom = parseFloat(input.value)
     if (Number.isFinite(zoom)) place(fitted(zoomed(current(), zoom)))
   }, { signal })
-  root.ownerDocument.addEventListener('change', (event) => {
+  tree.addEventListener('change', (event) => {
     const input = slider()
     if (panned() && input && event.target === input && !disabled()) settled()
   }, { signal })
   // A form's reset puts the range input back without an event: the picture follows its thumb, and says nothing.
-  root.ownerDocument.addEventListener('reset', (event) => {
+  tree.addEventListener('reset', (event) => {
     setTimeout(() => {
       const input = slider()
       if (signal.aborted || event.defaultPrevented || !panned() || !input || input.form !== event.target) return

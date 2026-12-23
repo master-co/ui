@@ -9,11 +9,15 @@
  * around the range, so every listener reads the corrected pair and the thumb never shows the value it was
  * refused. The thumb that stands still is never pushed.
  *
+ * Where both thumbs stand at the greatest value the end can go no further and the start lies under it. The
+ * stylesheet brings the start forward from its thumb's timeline; a browser that runs none, such as Safari, is
+ * told by `--range-front` on the root, or the pointer could never part the two again.
+ *
  * The distance is in the inputs' own units. Give a multiple of their `step`: the value is written and the
  * input rounds it to its step, so the thumb stops at the closest step that keeps the distance.
  */
 
-import { write } from './internal.js'
+import { afterReset, write } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -36,10 +40,20 @@ export function range(root, { distance = 0 } = {}) {
   if (!start || !end) return detach
   const gap = Math.max(0, Number(distance) || 0)
 
-  // In the capture phase, so the value is corrected before the input itself, or anything else, hears it.
-  root.addEventListener('input', (event) => {
-    const moved = event.target
-    if (moved !== start && moved !== end) return
+  /** Bring the start's thumb forward while it stands at the greatest value, where the end cannot leave it. */
+  const front = () => {
+    const most = Number(start.max === '' ? 100 : start.max)
+    const step = start.step === 'any' ? 0 : Number(start.step) || 1
+    const value = Number(start.value)
+    if (value >= most || value > most - step) root.style.setProperty('--range-front', '2')
+    else root.style.removeProperty('--range-front')
+  }
+  front()
+  afterReset(start.form, signal, front)
+  signal.addEventListener('abort', () => root.style.removeProperty('--range-front'))
+
+  /** @param {HTMLInputElement} moved */
+  const keep = (moved) => {
     if (Number(end.value) - Number(start.value) >= gap) return
     if (moved === start) {
       write(start, String(Number(end.value) - gap))
@@ -49,6 +63,14 @@ export function range(root, { distance = 0 } = {}) {
       write(end, String(Number(start.value) + gap))
       if (Number(end.value) - Number(start.value) < gap && Number(end.value) < Number(end.max || 100)) end.stepUp()
     }
+  }
+
+  // In the capture phase, so the value is corrected before the input itself, or anything else, hears it.
+  root.addEventListener('input', (event) => {
+    const moved = /** @type {HTMLInputElement} */ (event.target)
+    if (moved !== start && moved !== end) return
+    keep(moved)
+    front()
   }, { capture: true, signal })
 
   return detach

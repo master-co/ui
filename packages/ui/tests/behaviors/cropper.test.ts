@@ -538,3 +538,40 @@ test('cropper: panned, a form\'s reset that puts the range input back takes the 
   assert.equal(crop.value!.zoom, 1)
   assert.deepEqual(page.heard, [])
 })
+
+test('cropper: another picture in the frame keeps the box at its ratio, and the crop is said once in its pixels', async () => {
+  const { root, image, heard, shares, settle, status } = setup()
+  const crop = cropper(root, { ratio: 1 })
+  await settle()
+  heard.length = 0
+  image.setAttribute('width', '500')
+  image.setAttribute('height', '1000')
+  await settle()
+  await settle()
+  const { width, height } = crop.value!
+  assert.equal(width, height)
+  assert.notEqual(shares()[2], shares()[3])
+  assert.deepEqual(heard, ['change'])
+  assert.match(status(), new RegExp(`^${width} by ${height} pixels`))
+
+  // A crop the page gives for the new picture itself is taken without a word.
+  heard.length = 0
+  image.setAttribute('width', '800')
+  image.setAttribute('height', '800')
+  await Promise.resolve()
+  crop.value = { x: 100, y: 100, width: 300, height: 300 }
+  await settle()
+  await settle()
+  assert.deepEqual([crop.value, heard], [{ x: 100, y: 100, width: 300, height: 300 }, []])
+})
+
+test('cropper: panned in a shadow root, the range input beside it zooms the picture', () => {
+  const page = dom('<div id="host"></div>')
+  const shadow = page.one('#host').attachShadow({ mode: 'open' })
+  shadow.innerHTML = markup({ modifiers: 'cropper-pan', after: '<input type="range" min="1" max="4" step="any" value="1" aria-controls="crop">' })
+  const root = shadow.querySelector('.cropper') as unknown as HTMLElement
+  const input = shadow.querySelector('input') as unknown as HTMLInputElement
+  const crop = cropper(root)
+  page.type(input, '2')
+  assert.equal(crop.value!.zoom, 2)
+})

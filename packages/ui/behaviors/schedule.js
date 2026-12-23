@@ -41,8 +41,8 @@
  * dragged over empty time marks the stretch in the slot, which says `aria-busy="true"` meanwhile, and the release
  * dispatches the same `create`, once its own events are over, so a dialog opened for it stays open; a click or
  * a tap creates an hour where it lands. A finger that moves scrolls. A slot that was asked for stays
- * `aria-busy="true"`, and so drawn, while a dialog names it: until `events` is set, or focus, a press or a key
- * comes back to the schedule.
+ * `aria-busy="true"`, and so drawn, while a dialog names it: until `events` is set to others, or focus, a press or
+ * a key comes back to the schedule.
  * A click on the empty part of a day of a month creates an all-day event there.
  *
  * An event on the hours is carried by a mouse or a pen: by its body to move it, across days too, by its
@@ -332,6 +332,12 @@ function canonical(tag) {
   }
 }
 
+/** Whether two lists hold the same events, in what the schedule draws of them. @param {ScheduleEvent[]} one @param {ScheduleEvent[]} other */
+const alike = (one, other) => one.length === other.length && one.every((each, index) => {
+  const beside = other[index]
+  return each === beside || (/** @type {const} */ (['id', 'title', 'start', 'end', 'allDay', 'category', 'href'])).every((name) => each[name] === beside[name])
+})
+
 const views = /** @type {ScheduleViewName[]} */ (['day', 'week', 'month', 'agenda'])
 
 /**
@@ -543,12 +549,14 @@ export function scheduleLayout(given, options = {}) {
           continues: !short && item.last > tail
         })
         for (let index = column - 1; index < column - 1 + length; index++) {
-          days[index].count++
           if (lane >= lanes) days[index].hidden++
         }
         if (lane < lanes) days[column - 1].items.push(placed)
       }
       for (const entry of days) {
+        // A day counts what its list holds: the event that ran past midnight into it too, drawn on the day it began.
+        const date = /** @type {Date} */ (day(entry.date))
+        entry.count = inWeek.filter((item) => item.first <= date && item.last >= date).length
         if (entry.count) entry.summary = `${entry.label}, ${counted(entry.count)}`
         if (entry.hidden) entry.all = listed(/** @type {Date} */ (day(entry.date)))
       }
@@ -919,6 +927,9 @@ export function schedule(root, options = {}) {
   signal.addEventListener('abort', () => clearTimeout(settling))
   /** The first hour the hours showed when the body was last settled; none in a month or an agenda. */
   let opened = /** @type {number | null} */ (null)
+  /** Waits for a body that has no box yet to be given one. @type {ResizeObserver | null} */
+  let opening = null
+  signal.addEventListener('abort', () => opening?.disconnect())
   /**
    * A body that scrolls starts each view where it is read from: the hours an hour before the working day, the
    * month and the agenda at their top. Where it stood in the view before says nothing about this one. Within a
@@ -931,6 +942,15 @@ export function schedule(root, options = {}) {
     const first = !rested
     rested = value.view
     const settle = () => {
+      // Without a box, in a dialog or a tab that is still closed, there is nothing to measure: it settles once it is shown.
+      opening?.disconnect()
+      opening = null
+      if (typeof ResizeObserver === 'function' && !body.getClientRects().length) {
+        if (changed) rested = ''
+        opening = new ResizeObserver(() => { if (body.getClientRects().length) rest() })
+        opening.observe(body)
+        return
+      }
       const lists = /** @type {HTMLElement[]} */ ([...body.querySelectorAll('.schedule .schedule-events')])
       // A narrow week shows one day: the first list that takes room is the one to measure.
       const list = lists.find((each) => each.getBoundingClientRect().height > 0) ?? lists[0]
@@ -1066,15 +1086,23 @@ export function schedule(root, options = {}) {
 
   /** The change that waits for the event to arrive with its new times. @type {{ id: string, kind: 'move' | 'resize', quiet: boolean, start: string, end: string } | null} */
   let pending = null
+  /** Whether focus is in the schedule or nowhere: the reader has not gone on to another part of the page while the change was on its way. */
+  function stayed() {
+    const now = treeOf(root).activeElement ?? page.activeElement
+    return !now || now === page.body || root.contains(now)
+  }
 
-  /** The event has been drawn again: if it is the one that was changed, it takes focus and the change is said. */
-  function arrive() {
+  /**
+   * The event has been drawn again: if it is the one that was changed, it takes focus and the change is said.
+   * @param {boolean} [mine] Whether the event may take focus: not from another part of the page the reader has gone on to.
+   */
+  function arrive(mine = true) {
     if (!pending) return
     const { id, kind, quiet, start, end } = pending
     pending = null
     const now = events.find((each) => each.id === id)
     if (!now || (now.start === start && now.end === end)) return
-    seek(() => buttonOf(id), quiet)
+    if (mine) seek(() => buttonOf(id), quiet)
     const layout = scheduleLayout(value, settings())
     const label = layout.days.flatMap((entry) => entry.items).find((item) => item.id === id)?.label ?? now.title
     announce((kind === 'move' ? say.moved : say.resized)(label))
@@ -1093,18 +1121,30 @@ export function schedule(root, options = {}) {
     // A listener may have set the events already; then the change has arrived and there is nothing to take.
     if (!pending) return
     events = events.map((each) => each.id === item.id ? { ...each, start: next.start, end: next.end } : each)
-    const first = next.start.slice(0, 10)
-    const shown = [...root.querySelectorAll('.schedule-day')].map((each) => each.getAttribute('data-value'))
-    // An event carried past the days on show takes the view with it.
-    if (shown.length && !shown.includes(first) && value.view !== 'month' && value.view !== 'agenda') {
-      value = { ...value, date: first }
-      show()
-      root.dispatchEvent(new Event('input', { bubbles: true }))
-      root.dispatchEvent(new Event('change', { bubbles: true }))
-    } else {
-      show()
-    }
+    const gone = follows({ ...item, ...next })
+    show()
+    if (gone) went()
     arrive()
+  }
+
+  /**
+   * An event carried past the days on show takes the view with it, and so does one carried onto a day a narrow week
+   * hides. One that still touches a day on show, having begun the evening before, leaves the view where it is.
+   * @param {ScheduleEvent} item The event, with its new times.
+   * @returns {boolean} Whether the view is on another day now.
+   */
+  function follows(item) {
+    if (value.view === 'month' || value.view === 'agenda') return false
+    const now = span(item)
+    const shown = [...root.querySelectorAll('.schedule-day')].filter((each) => seen(each.querySelector('.schedule-events') ?? each)).map((each) => each.getAttribute('data-value') ?? '')
+    if (!now || !shown.length || shown.some((date) => date >= iso(now.first) && date <= iso(now.last))) return false
+    value = { ...value, date: iso(now.first) }
+    return true
+  }
+  /** The view went with an event the reader carried: say so. */
+  function went() {
+    root.dispatchEvent(new Event('input', { bubbles: true }))
+    root.dispatchEvent(new Event('change', { bubbles: true }))
   }
 
   /** @param {{ start: string, end: string, allDay: boolean }} detail */
@@ -1169,6 +1209,8 @@ export function schedule(root, options = {}) {
     }
   }
 
+  /** Where each slot stood before a pointer marked a stretch in it. @type {WeakMap<HTMLElement, { start: number, end: number }>} */
+  const stood = new WeakMap()
   /** Every slot back where it rests, and nothing marked as held. */
   function settleMarks() {
     for (const held of root.querySelectorAll('.schedule-event[aria-busy="true"]')) held.removeAttribute('aria-busy')
@@ -1177,8 +1219,8 @@ export function schedule(root, options = {}) {
       if (!slot.hasAttribute('aria-busy')) continue
       slot.removeAttribute('aria-busy')
       const [from, to] = scale(slot)
-      const rest = resting(from, to, null)
-      place(slot, cursor ? rest.start : read(slot, '--start', rest.start), cursor ? rest.end : read(slot, '--end', rest.end))
+      const rest = cursor ? resting(from, to, null) : stood.get(slot) ?? resting(from, to, null)
+      place(slot, rest.start, rest.end)
     }
   }
 
@@ -1213,7 +1255,11 @@ export function schedule(root, options = {}) {
     const slot = /** @type {HTMLElement | null} */ (list.querySelector('.schedule-slot'))
     for (const other of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('.schedule-slot[aria-busy="true"]'))) if (other !== slot) other.removeAttribute('aria-busy')
     if (!slot) return
-    const [, to] = scale(list)
+    const [from, to] = scale(list)
+    if (!slot.hasAttribute('aria-busy')) {
+      const rest = resting(from, to, null)
+      stood.set(slot, { start: read(slot, '--start', rest.start), end: read(slot, '--end', rest.end) })
+    }
     place(slot, start, Math.min(to, end), name)
     slot.setAttribute('aria-busy', 'true')
   }
@@ -1571,10 +1617,19 @@ export function schedule(root, options = {}) {
       enumerable: true,
       get: () => [...events],
       set: (/** @type {ScheduleEvent[]} */ next) => {
+        const given = Array.isArray(next) ? [...next] : []
+        const same = alike(given, events)
+        events = given
+        // A renderer hands over its events again each time it renders. The ones already on show are no news: they
+        // end no drag, and answer neither a stretch that is being named nor a change that is on its way.
+        if (same) return
         cancel()
-        events = Array.isArray(next) ? [...next] : []
+        const mine = stayed()
+        const carried = pending && events.find((each) => each.id === pending?.id)
+        const gone = carried && (carried.start !== pending?.start || carried.end !== pending?.end) && follows(carried)
         rewrite()
-        arrive()
+        if (gone) went()
+        arrive(mine)
       }
     }
   }))

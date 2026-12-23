@@ -1125,3 +1125,37 @@ test('kanban: the mover offers a place for each item that is seen, and the item\
   assert.deepEqual([...position.options].map(each => [each.value, each.textContent]), [['1', '1'], ['3', '2']])
   assert.equal(position.value, '1')
 })
+
+test('kanban: the mover offers no column and no place that allow refuses, and a refused drop is said as a cancelled one', async () => {
+  const { page, press, key, said, root, one, all, click, handle } = ((made) => ({ ...made, page: made }))(setup())
+  kanban(root, { allow: move => move.to !== 'done' && !(move.to === 'doing' && move.index === 0) })
+  click(all('[popovertarget="mover"]')[0])
+  const column = one<HTMLSelectElement>('.kanban-mover [name="column"]')
+  const position = one<HTMLSelectElement>('.kanban-mover [name="position"]')
+  assert.deepEqual([...column.options].map(each => each.value), ['todo', 'doing', 'review'])
+  column.value = 'doing'
+  column.dispatchEvent(new Event('change', { bubbles: true }))
+  assert.deepEqual([...position.options].map(each => each.textContent), ['2', '3'])
+  assert.equal(position.value, '3')
+
+  handle('brief').focus()
+  await press('brief')
+  await key('brief', 'ArrowRight')
+  await press('brief')
+  assert.match(await said() ?? '', /^Brief, move cancelled\. Still in To do, position 1 of 3/)
+  assert.equal(page.errors.length, 0)
+})
+
+test('kanban: in a shadow root a column is called by the heading that labels it, and an item keeps the focus a move takes away', async () => {
+  const page = dom('<div id="host"></div>')
+  const shadow = page.one('#host').attachShadow({ mode: 'open' })
+  shadow.innerHTML = markup.replace('>To do</h3>', '>To do <span hidden>list</span></h3>').replace('class="kanban-title" id="doing-title"', 'id="doing-title"')
+  const root = shadow.querySelector('.kanban') as unknown as HTMLElement
+  const board = kanban(root)
+  const note = root.querySelector<HTMLInputElement>('[data-value="brief"] input')!
+  note.focus()
+  board.move('brief', 'doing', 0)
+  assert.equal(shadow.activeElement === note, true)
+  page.click(root.querySelector('[data-value="copy"] [popovertarget]'))
+  assert.equal([...root.querySelectorAll('[name="column"] option')][1].textContent, 'In progress')
+})

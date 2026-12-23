@@ -138,8 +138,9 @@ export function splitter(root, { step = 5 } = {}) {
     const smaller = stacked() ? 'ArrowUp' : rtl() ? 'ArrowRight' : 'ArrowLeft'
     const larger = stacked() ? 'ArrowDown' : rtl() ? 'ArrowLeft' : 'ArrowRight'
     let value
-    if (event.key === smaller) value = now() - step
-    else if (event.key === larger) value = now() + step
+    // From the size itself: the number read out is whole, and a step of half a percent would round back onto it.
+    if (event.key === smaller) value = size() - step
+    else if (event.key === larger) value = size() + step
     else if (event.key === 'Home') value = least()
     else if (event.key === 'End') value = greatest()
     else return

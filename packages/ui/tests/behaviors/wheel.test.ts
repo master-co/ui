@@ -456,3 +456,38 @@ test('wheel: keys that turn there and back before the column moves leave it wher
   key(column, 'ArrowDown')
   assert.deepEqual(sent.map(each => each.top), [108, 72, 108], 'one option on from the one under the mark')
 })
+
+test('wheel: a column whose chosen option is taken away has the one under the mark chosen, and says so once', async () => {
+  const page = setup(many(9))
+  const { root, column, changes, selected, scroll } = page
+  const handle = wheel(root)
+  scroll(row * 4)
+  assert.deepEqual(handle.value, ['4'])
+  changes.length = 0
+  page.all('.wheel-option')[4].remove()
+  lay(page as any, column)
+  await Promise.resolve()
+  assert.deepEqual(handle.value, ['5'])
+  assert.deepEqual(selected(), ['5'])
+  assert.equal(page.one('#' + column.getAttribute('aria-activedescendant')).textContent, '5')
+  await new Promise(resolve => setTimeout(resolve, 160))
+  assert.deepEqual(changes.map(each => each.value), ['5'])
+
+  // The page chooses another by itself, in place of the one it took away: nothing is said.
+  page.all('.wheel-option')[4].remove()
+  lay(page as any, column)
+  await Promise.resolve()
+  handle.value = ['2']
+  await new Promise(resolve => setTimeout(resolve, 160))
+  assert.equal(changes.length, 1)
+
+  // A renderer writes back the option it first drew as chosen: the column stays on the one it is on.
+  column.insertAdjacentHTML('afterbegin', option('first', 'aria-selected="true"'))
+  await Promise.resolve()
+  assert.deepEqual(selected(), ['2'])
+  root.insertAdjacentHTML('beforeend', `<div class="wheel-column" role="listbox" tabindex="0">${option('a')}${option('b', 'aria-selected="true"')}</div>`)
+  await Promise.resolve()
+  const added = page.all('.wheel-column')[1]
+  assert.equal(page.one('#' + added.getAttribute('aria-activedescendant')).textContent, 'b')
+  assert.equal(changes.length, 1)
+})

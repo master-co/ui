@@ -123,6 +123,12 @@ import { pressed, treeOf } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
+/**
+ * What each calendar was left at: the value and the month it was asked for, the first month it showed and the days
+ * chosen in it. Attached again for another option, it goes on from there.
+ * @type {WeakMap<Element, { asked: string, anchor: Date, picked: string }>}
+ */
+const left = new WeakMap()
 
 /** @param {number} number @param {number} [length] */
 const pad = (number, length = 2) => String(number).padStart(length, '0')
@@ -374,6 +380,9 @@ export function calendar(root, options = {}) {
     return picked.join() !== before
   }
   take(options.value)
+  const asked = `${picked}|${options.month}`
+  /** What the calendar was left at, until its value is given: an adapter gives back the days it held then. */
+  let resumed = left.get(root)
   /** What was chosen before a range was begun: Escape gives it back while the range has one end. */
   let before = /** @type {string[]} */ ([])
   /** While a range has one end, the day that would be its other end: the one under the pointer or the keys. */
@@ -392,7 +401,11 @@ export function calendar(root, options = {}) {
         if (!grids().length || !take(next)) return
         before = []
         preview = null
-        if (picked.length) focused = settle(/** @type {Date} */ (parse(picked[0])))
+        // The days it held before it was attached again move the months no more than the same value does.
+        const again = resumed?.picked === picked.join()
+        resumed = undefined
+        const day = parse(picked[0])
+        if (day && (!again || within(day, anchor))) focused = settle(day)
         view = 'days'
         draw()
       }
@@ -400,7 +413,7 @@ export function calendar(root, options = {}) {
   )
 
   /** Whether a part is left out: it has `hidden`, or something between it and the calendar has. @param {Element} part */
-  const left = (part) => {
+  const omitted = (part) => {
     const hidden = part.closest('[hidden]')
     return Boolean(hidden) && hidden !== root && root.contains(hidden)
   }
@@ -408,7 +421,7 @@ export function calendar(root, options = {}) {
    * The grids, one for each month shown: a month with `hidden` is not one of them. They are read each time,
    * since a renderer may write them again and a page may show another number of months.
    */
-  const grids = () => /** @type {HTMLElement[]} */ ([...root.querySelectorAll('.calendar-grid')]).filter((grid) => !left(grid))
+  const grids = () => /** @type {HTMLElement[]} */ ([...root.querySelectorAll('.calendar-grid')]).filter((grid) => !omitted(grid))
   if (!grids().length) return detach
   const document = root.ownerDocument
   // Listen for how the reader acts from now on, so the first focus this moves already knows whether it was a press.
@@ -421,7 +434,7 @@ export function calendar(root, options = {}) {
   const jumper = () => (grids().length === 1 ? /** @type {HTMLButtonElement | null} */ (root.querySelector('.calendar-title-button')) : null)
   /** The month buttons: the first and the last button of the headers that is neither the title nor left out. */
   const turns = () => {
-    const buttons = /** @type {HTMLButtonElement[]} */ ([...root.querySelectorAll('.calendar-header button')]).filter((button) => !button.classList.contains('calendar-title-button') && !left(button))
+    const buttons = /** @type {HTMLButtonElement[]} */ ([...root.querySelectorAll('.calendar-header button')]).filter((button) => !button.classList.contains('calendar-title-button') && !omitted(button))
     return [buttons[0], buttons.length > 1 ? buttons[buttons.length - 1] : undefined]
   }
   const words = { previousYear: 'Previous year', nextYear: 'Next year', previousDecade: 'Previous decade', nextDecade: 'Next decade', ...options.labels }
@@ -466,7 +479,7 @@ export function calendar(root, options = {}) {
    * The day in the tab order. Its month is shown: the chosen day or today when the months shown first hold it,
    * or the first day of the first of them.
    */
-  const first = parse(`${options.month}-01`)
+  const first = resumed?.asked === asked ? resumed.anchor : parse(`${options.month}-01`)
   let focused = settle(
     [...(multiple ? picked : picked.slice(0, 1)).map(parse), today()].find((date) => date && (!first || within(date, first))) ?? /** @type {Date} */ (first)
   )
@@ -698,6 +711,7 @@ export function calendar(root, options = {}) {
 
   /** @param {Date} date */
   function choose(date) {
+    resumed = undefined
     const key = iso(date)
     if (multiple) picked = picked.includes(key) ? picked.filter((day) => day !== key) : [...picked, key].sort()
     else if (!range) picked = [key]
@@ -890,6 +904,7 @@ export function calendar(root, options = {}) {
   const authored = new Map([...turns(), jumper()].filter((button) => button).map((button) => [button, /** @type {HTMLButtonElement} */ (button).disabled]))
   signal.addEventListener('abort', () => {
     if (attached.get(root) === controller) attached.delete(root)
+    left.set(root, { asked, anchor, picked: picked.join() })
     const [previous, next] = turns()
     for (const button of [previous, next]) {
       if (!button) continue

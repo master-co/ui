@@ -111,6 +111,8 @@ export function signatureSvg(strokes, { viewBox = '0 0 400 160', weight = signat
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
+/** The strokes each root holds, which a behavior attached again to it goes on from. @type {WeakMap<Element, SignatureStroke[]>} */
+const signed = new WeakMap()
 
 /**
  * @param {HTMLElement} root The element with the `signature` class, a `<fieldset>`.
@@ -125,8 +127,9 @@ export function signature(root, { drawn = 'Signature drawn', cleared = 'Signatur
   const { signal } = controller
   attached.set(root, controller)
 
-  /** @type {SignatureStroke[]} */
-  let strokes = []
+  /** The strokes, and the paths they were drawn as: attached again, the drawing is still the reader's to undo. @type {SignatureStroke[]} */
+  let strokes = root.querySelector('.signature-stroke') ? signed.get(root) ?? [] : []
+  signal.addEventListener('abort', () => signed.set(root, strokes))
 
   const ink = () => /** @type {SVGSVGElement | null} */ (root.querySelector('.signature-ink'))
   const pad = () => /** @type {HTMLElement | null} */ (root.querySelector('.signature-pad'))
@@ -339,7 +342,11 @@ export function signature(root, { drawn = 'Signature drawn', cleared = 'Signatur
   }, { signal })
 
   // A form's reset takes the drawing with it, as it empties the typed name beside it.
-  afterReset(field()?.form, signal, () => {
+  const form = field()?.form ?? /** @type {HTMLFieldSetElement} */ (root).form ?? root.closest('form')
+  afterReset(form, signal, () => {
+    // What the status last said of the drawing is no longer true of the empty pad.
+    const status = root.querySelector('.signature-status')
+    if (status) status.textContent = ''
     if (!strokes.length) return
     letGo()
     strokes = []
@@ -347,7 +354,7 @@ export function signature(root, { drawn = 'Signature drawn', cleared = 'Signatur
   })
 
   // Strokes a server drew from the first value stay as they are, for the value that follows to find.
-  if (!root.querySelector('.signature-stroke')) draw()
+  if (strokes.length || !root.querySelector('.signature-stroke')) draw()
   signal.addEventListener('abort', give)
 
   /** @type {(() => void) & { value: SignatureStroke[], readonly svg: string }} */

@@ -71,7 +71,7 @@
  * This behavior measures: where the pointer is among the columns and the items, how far a list has to
  * scroll, and where the carried sheet stands. It writes only the three custom properties named above.
  */
-import { label, valued } from './internal.js'
+import { label, treeOf, valued } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -171,7 +171,7 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
 
   /** What a column is called: what names the section, or its title. */
   const titleOf = (/** @type {Element} */ column) => {
-    const named = (column.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean).map((id) => document.getElementById(id)).filter(Boolean)
+    const named = (column.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean).map((id) => treeOf(root).getElementById(id)).filter(Boolean)
     const text = named.map((element) => label(/** @type {Element} */ (element))).join(' ').trim()
     if (text) return text
     const own = column.getAttribute('aria-label')
@@ -388,7 +388,8 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
     if (allow && allow(told) === false) return false
     const value = valueOf(item)
     const before = written()
-    const active = /** @type {HTMLElement | null} */ (item.contains(document.activeElement) ? document.activeElement : null)
+    const had = treeOf(root).activeElement
+    const active = /** @type {HTMLElement | null} */ (item.contains(had) ? had : null)
 
     const after = () => {
       moving = false
@@ -402,7 +403,7 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
       if (carry) carry.written = written()
       if (focus) (shut ? toggleOf(home) : handleOf(moved))?.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(focus === 'pointer' ? { focusVisible: false } : {}) }))
       // A node inserted again loses focus; what had it gets it back without scrolling again.
-      else if (active?.isConnected && document.activeElement !== active && !root.contains(document.activeElement)) active.focus({ preventScroll: true })
+      else if (active?.isConnected && !root.contains(treeOf(root).activeElement)) active.focus({ preventScroll: true })
       const now = written() !== before
       if (now) changed()
       return now
@@ -538,16 +539,18 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
     if (!held) return
     const to = held.target ?? held.origin
     const moves = !same(to, held.origin)
+    let made = true
     try {
-      if (moves) await shift(held.item, to, focus)
+      if (moves) made = await shift(held.item, to, focus)
     } finally {
       // Whatever became of the move, the item is no longer held: a handle left pressed would fade it for good.
       held.handle.setAttribute('aria-pressed', 'false')
     }
     const item = find(valueOf(held.item)) ?? held.item
     handleOf(item)?.setAttribute('aria-pressed', 'false')
-    // A drop in the same place is said too: the reader hears that the item is no longer held.
-    if (told && item.isConnected) announce(say.drop(...spoken(item, placeOf(item))))
+    // A drop in the same place is said too: the reader hears that the item is no longer held. A place the owner
+    // did not allow is said as what it came to: the item is still where it was.
+    if (told && item.isConnected) announce((made ? say.drop : say.cancel)(...spoken(item, placeOf(item))))
   }
 
   root.addEventListener('click', (event) => {
@@ -570,7 +573,7 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
     settle()
     pick(item, handle)
     // The handle takes focus, so the arrows and Escape work from here and a press elsewhere drops the item.
-    if (document.activeElement !== handle) handle.focus({ preventScroll: true })
+    if (treeOf(root).activeElement !== handle) handle.focus({ preventScroll: true })
     announce(say.grab(...spoken(item, placeOf(item))))
   }, { signal })
 
@@ -878,9 +881,18 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
     // A place before each item that is seen, and the last. The item's own is where it is, hidden ones around it or not.
     const before = columnOf(item) === column ? rest.slice(0, own - 1).filter((each) => !each.hidden).length : -1
     const seen = [...rest.filter((each) => !each.hidden).map((each) => rest.indexOf(each) + 1), count].map((place, at) => (at === before ? own : place))
-    // A collapsed column has one place to offer, its end.
-    if (collapsed(column)) fill(position, [[String(count), String(seen.length)]], String(count))
-    else fill(position, seen.map((place, at) => [String(place), String(at + 1)]), String(own))
+    // A collapsed column has one place to offer, its end. A place the owner does not allow is not offered.
+    const rows = seen.map((place, at) => /** @type {[string, string]} */ ([String(place), String(at + 1)]))
+    const offered = collapsed(column) ? rows.slice(-1) : rows.filter(([place]) => enters(item, column, Number(place) - 1))
+    fill(position, offered, offered.some(([place]) => place === String(own)) ? String(own) : offered.at(-1)?.[0] ?? '')
+  }
+  /** Whether an item may go to a place of a column, or to any of them; it may always stay where it is. */
+  const enters = (/** @type {HTMLElement} */ item, /** @type {HTMLElement} */ column, /** @type {number} */ index = -1) => {
+    if (!allow) return true
+    const count = itemsOf(column).filter((each) => each !== item).length
+    const least = collapsed(column) ? count : 0
+    const ask = (/** @type {number} */ at) => same({ column, index: at }, placeOf(item)) || allowed(item, { column, index: at })
+    return index >= 0 ? ask(index) : Array.from({ length: count - least + 1 }, (_, at) => at + least).some(ask)
   }
 
   root.addEventListener('click', (event) => {
@@ -904,7 +916,7 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
     if (named) form.setAttribute('aria-label', named)
     const column = /** @type {HTMLSelectElement | null} */ (form.elements.namedItem('column'))
     const own = columnOf(item)
-    if (column && own) fill(column, open().map((each) => [valueOf(each), titleOf(each)]), valueOf(own))
+    if (column && own) fill(column, open().filter((each) => each === own || enters(item, each)).map((each) => [valueOf(each), titleOf(each)]), valueOf(own))
     places(form)
   }, { signal })
 

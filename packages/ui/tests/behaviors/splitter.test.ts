@@ -363,3 +363,15 @@ test('splitter: a size the page wrote in a length is not read as a percentage', 
   key(handle, 'ArrowRight')
   assert.equal(size(), '41%')
 })
+
+test('splitter: a step under one percent moves the size with every press, in either direction', () => {
+  const { root, handle, key, size, now } = setup()
+  splitter(root, { step: .5 })
+  key(handle, 'ArrowLeft')
+  key(handle, 'ArrowLeft')
+  assert.deepEqual([size(), now()], ['35%', '35'])
+  key(handle, 'ArrowRight')
+  assert.equal(size(), '35.5%')
+  key(handle, 'ArrowRight')
+  assert.equal(size(), '36%')
+})

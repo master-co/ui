@@ -4,8 +4,9 @@
  * The stylesheet draws the dial from its value; this script only passes the number on. Each change writes it
  * to the root's `aria-valuenow`, to `--dial-value` on the root, to the text of `dial-value` and to the value
  * of a hidden input inside the root, which is what a form submits. `aria-valuemin` and `aria-valuemax` are
- * the ends, 0 and 100 when they are left out; the behavior copies them to `--dial-min` and `--dial-max` once,
- * as it attaches. The value stays on a step from the least.
+ * the ends, 0 and 100 when they are left out; the behavior copies them to `--dial-min` and `--dial-max`, and
+ * brings a value they leave outside back between them when they change, as a native range does, without a word.
+ * The value stays on a step from the least, so the most it reaches is the last step the range holds.
  *
  * A drag reads the pointer's angle around the middle of the dial and turns it into a value with the two
  * angles the stylesheet draws with, `--dial-start` and `--dial-sweep`. A press on the track moves the value
@@ -30,6 +31,12 @@ import { afterReset, valued, write } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
+/**
+ * The value each dial started with, and the one it was left at. Attached again for another option, it still goes
+ * back to the first when its form is reset.
+ * @type {WeakMap<Element, { first: number, last: number }>}
+ */
+const started = new WeakMap()
 
 /**
  * How far a wheel scrolls before the dial turns a step, in pixels. A notch of a mouse wheel is more, whatever
@@ -111,7 +118,7 @@ export function dial(root, { step = 1, page, text, wheel = false } = {}) {
     if (!(span > 0)) return min
     let next = min + Math.round((value - min) / size) * size
     if (round()) next = min + (((next - min) % span) + span) % span
-    else next = Math.min(min + span, Math.max(min, next))
+    else next = Math.min(min + Math.floor(span / size + 1e-9) * size, Math.max(min, next))
     return Number(next.toFixed(Math.max(places(size), places(min))))
   }
 
@@ -275,13 +282,23 @@ export function dial(root, { step = 1, page, text, wheel = false } = {}) {
 
   // The first value is drawn everywhere it is read, so a style, a label or a field the markup left out is filled
   // in, and so are the ends, for a browser that cannot read them from the attributes.
-  if (root.hasAttribute('aria-valuemin')) root.style.setProperty('--dial-min', String(least()))
-  if (root.hasAttribute('aria-valuemax')) root.style.setProperty('--dial-max', String(greatest()))
-  draw(fit(now()))
+  const ends = () => {
+    if (root.hasAttribute('aria-valuemin')) root.style.setProperty('--dial-min', String(least()))
+    if (root.hasAttribute('aria-valuemax')) root.style.setProperty('--dial-max', String(greatest()))
+    draw(fit(now()))
+  }
+  ends()
+  if (typeof MutationObserver === 'function') {
+    const observer = new MutationObserver(ends)
+    observer.observe(root, { attributes: true, attributeFilter: ['aria-valuemin', 'aria-valuemax'] })
+    signal.addEventListener('abort', () => observer.disconnect())
+  }
 
   // A form's reset leaves a hidden input and the dial as they are: the value the dial started with is drawn again.
-  const first = now()
-  afterReset(field ? field.form : root.closest('form'), signal, () => draw(first))
+  const origin = started.get(root)
+  const first = origin && fit(origin.last) === now() ? origin.first : now()
+  signal.addEventListener('abort', () => started.set(root, { first, last: now() }))
+  afterReset(field ? field.form : root.closest('form'), signal, () => draw(fit(first)))
 
   return valued(() => controller.abort(), now, (value) => {
     if (!Number.isFinite(value)) return

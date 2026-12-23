@@ -398,6 +398,18 @@ export function gradient(root, options = {}) {
     }
   }, { signal })
 
+  /**
+   * A number the reader left empty or out of its range is not one the gradient takes: once it is committed, the
+   * field shows the one the gradient holds again, as the color's text field does.
+   * @param {HTMLInputElement} input @param {string} type @param {() => number} held
+   * @returns {boolean} Whether the number is one to take.
+   */
+  const takes = (input, type, held) => {
+    if (input.value !== '' && input.checkValidity()) return true
+    if (type === 'change') input.value = String(held())
+    return false
+  }
+
   /** @param {Event} event */
   const control = (event) => {
     const target = /** @type {HTMLInputElement} */ (event.target)
@@ -407,7 +419,7 @@ export function gradient(root, options = {}) {
       const color = picker?.value
       if (color) edit((next) => { /** @type {GradientStop} */ (next.stops.find((stop) => stop.id === hand)).color = normal(color) }, type, pickerRoot)
     } else if (target.closest('.gradient-offset')) {
-      if (target.value === '' || !target.checkValidity()) return
+      if (!takes(target, type, () => /** @type {GradientStop} */ (stopOf(hand)).offset)) return
       edit((next) => { /** @type {GradientStop} */ (next.stops.find((stop) => stop.id === hand)).offset = clamp(Number(target.value)) }, type, target)
     } else if (target.closest('.gradient-type') && target.checked) {
       edit((next) => { next.type = /** @type {GradientValue['type']} */ (target.value) }, 'change', target)
@@ -415,9 +427,9 @@ export function gradient(root, options = {}) {
       const dial = /** @type {HTMLElement | null} */ (target.closest('.dial'))
       if (dial) edit((next) => { next.angle = Number(dial.getAttribute('aria-valuenow')) }, type, dial)
     } else if (target.closest('.gradient-center')) {
-      if (target.value === '' || !target.checkValidity()) return
       const [x] = [...root.querySelectorAll('.gradient-center input')]
       const axis = target === x ? 0 : 1
+      if (!takes(target, type, () => value.center[axis])) return
       edit((next) => { next.center[axis] = clamp(Number(target.value)) }, type, target)
     } else {
       return

@@ -48,7 +48,7 @@
  * `move`, and the script moves no node: it calls `move(from, to)` with the two places, and waits for the
  * promise it returns, if any, before the view transition takes its second picture.
  */
-import { label, pressed, valued } from './internal.js'
+import { label, pressed, treeOf, valued } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -224,7 +224,7 @@ export function sortable(root, { messages = {}, move } = {}) {
   const shift = (item, to, after) => {
     const from = items().indexOf(item)
     const handle = /** @type {HTMLElement | null} */ (item.querySelector('.sortable-handle'))
-    const focused = handle && document.activeElement === handle
+    const focused = handle && treeOf(root).activeElement === handle
     return transition(async () => {
       if (from !== to) {
         if (move) await move(from, to)
@@ -235,7 +235,7 @@ export function sortable(root, { messages = {}, move } = {}) {
       const moved = move ? items()[to] : item
       const again = /** @type {HTMLElement | null} */ (moved?.querySelector('.sortable-handle'))
       // After a press, without the keyboard's ring, which Safari would draw on it after a tap.
-      if (focused && again && document.activeElement !== again) again.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(document) ? { focusVisible: false } : {}) }))
+      if (focused && again && treeOf(root).activeElement !== again) again.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(document) ? { focusVisible: false } : {}) }))
       moved?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     })
   }

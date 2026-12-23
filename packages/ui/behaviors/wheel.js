@@ -45,6 +45,13 @@ export function wheel(root) {
   const snapped = new WeakMap()
   /** @type {Map<Element, ReturnType<typeof setTimeout>>} */
   const timers = new Map()
+  /** Columns that lost their chosen option and have another now, which is said once they have settled. @type {Set<Element>} */
+  const unsaid = new Set()
+  /** Settle a column once it has stood still. @param {Element} column */
+  const wait = (column) => {
+    clearTimeout(timers.get(column))
+    timers.set(column, setTimeout(() => settle(column), still))
+  }
 
   /** @param {Element} column @returns {HTMLElement[]} */
   const options = (column) => [.../** @type {NodeListOf<HTMLElement>} */ (column.querySelectorAll('.wheel-option'))].filter((option) => !option.hidden)
@@ -118,7 +125,7 @@ export function wheel(root) {
       if (enabled) turn(column, enabled, motion())
       return
     }
-    const changed = option.getAttribute('aria-selected') !== 'true'
+    const changed = unsaid.delete(column) || option.getAttribute('aria-selected') !== 'true'
     select(column, option)
     if (!changed) return
     for (const type of ['input', 'change']) column.dispatchEvent(new CustomEvent(type, { bubbles: true, detail: { value: valueOf(option), option } }))
@@ -149,8 +156,7 @@ export function wheel(root) {
     root.addEventListener('scroll', (event) => {
       const column = columnOf(event.target)
       if (!column || column !== event.target) return
-      clearTimeout(timers.get(column))
-      timers.set(column, setTimeout(() => settle(column), still))
+      wait(column)
     }, { capture: true, signal })
   }
 
@@ -199,19 +205,50 @@ export function wheel(root) {
       [...root.querySelectorAll('.wheel-column')].forEach((column, index) => {
         const option = options(column).find((each) => valueOf(each) === next?.[index])
         if (!option || disabled(option)) return
+        unsaid.delete(column)
         select(column, option)
         turn(column, option)
       })
     }
   }))
 
-  const columns = [...root.querySelectorAll('.wheel-column')]
-  columns.forEach(align)
+  /**
+   * The options were written again: a column still has one chosen. The chosen one gone, it is the one that has come
+   * under the mark, which the column says once it has settled unless the page has chosen by then; a second one
+   * written as chosen, it stays the one the column was on.
+   * @param {Element} column
+   */
+  function keep(column) {
+    const all = options(column)
+    const chosen = all.filter((option) => option.getAttribute('aria-selected') === 'true')
+    if (chosen.length === 1) return
+    const named = column.getAttribute('aria-activedescendant')
+    const option = chosen.find((each) => each.id && each.id === named) ?? chosen[0] ?? nearest(column, all.filter((each) => !disabled(each)))
+    if (!option) return column.removeAttribute('aria-activedescendant')
+    select(column, option)
+    if (chosen.length) return
+    unsaid.add(column)
+    wait(column)
+  }
+
+  const columns = () => [...root.querySelectorAll('.wheel-column')]
+  columns().forEach(align)
   // A column laid out later, in a popover that opens, starts at its top: bring its chosen option back.
-  if (typeof ResizeObserver === 'function') {
-    const observer = new ResizeObserver((entries) => entries.forEach((entry) => align(entry.target)))
-    columns.forEach((column) => observer.observe(column))
-    signal.addEventListener('abort', () => observer.disconnect())
+  const laid = typeof ResizeObserver === 'function' ? new ResizeObserver((entries) => entries.forEach((entry) => align(entry.target))) : null
+  columns().forEach((column) => laid?.observe(column))
+  signal.addEventListener('abort', () => laid?.disconnect())
+  // The page may take options away, as a shorter month does its last days, or add a column.
+  if (typeof MutationObserver === 'function') {
+    /** @type {WeakSet<Element>} */
+    const known = new WeakSet(columns())
+    const written = new MutationObserver(() => columns().forEach((column) => {
+      if (known.has(column)) return keep(column)
+      known.add(column)
+      align(column)
+      laid?.observe(column)
+    }))
+    written.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] })
+    signal.addEventListener('abort', () => written.disconnect())
   }
   signal.addEventListener('abort', () => timers.forEach((timer) => clearTimeout(timer)))
 

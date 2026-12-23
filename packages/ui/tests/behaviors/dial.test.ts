@@ -499,3 +499,36 @@ test('dial: a form\'s reset turns it back to the value it started with, and says
   assert.deepEqual([now(), drawn(), shown(), field.value, handle.value], ['40', '40', '40%', '40', 40])
   assert.deepEqual(heard, [])
 })
+
+test('dial: a range that shrinks brings the value back between its ends, without a word', async () => {
+  const { root, heard, now, field, shown } = setup('aria-valuenow="80"')
+  const handle = dial(root)
+  root.setAttribute('aria-valuemax', '50')
+  await Promise.resolve()
+  assert.deepEqual([now(), field.value, shown(), handle.value], ['50', '50', '50%', 50])
+  assert.equal(root.style.getPropertyValue('--dial-max'), '50')
+  assert.deepEqual(heard, [])
+})
+
+test('dial: a range that ends between two steps ends the value on the last step, and no step is skipped on the way back', () => {
+  const { root, key, now } = setup('aria-valuenow="60"')
+  dial(root, { step: 30 })
+  key(root, 'End')
+  assert.equal(now(), '90')
+  key(root, 'ArrowUp')
+  assert.equal(now(), '90')
+  key(root, 'ArrowDown')
+  assert.equal(now(), '60')
+})
+
+test('dial: attached again for another option, a reset still goes back to the value it started with', async () => {
+  const { root, key, now, one } = setup()
+  dial(root)
+  key(root, 'ArrowUp')
+  dial(root, { step: 2 })
+  key(root, 'ArrowUp')
+  assert.equal(now(), '44')
+  one<HTMLFormElement>('form').reset()
+  await new Promise(resolve => setTimeout(resolve, 5))
+  assert.equal(now(), '40')
+})

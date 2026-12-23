@@ -1157,3 +1157,19 @@ test('calendar: a month with hidden is left out, with the button it holds, and c
   await new Promise((resolve) => setTimeout(resolve))
   assert.deepEqual(page.titles(), ['February 2027', 'March 2027'], 'detached, it follows nothing')
 })
+
+test('calendar: attached again for another option it stays on the month it was turned to, and another month is shown though a day is chosen', () => {
+  const { root, all, one, click } = setup({ month: '2026-11', value: '2026-11-13' })
+  const title = () => one('.calendar-title').textContent
+  click(all('.calendar-header button')[1])
+  const again = calendar(root, { month: '2026-11', value: '2026-11-13', min: '2026-02-01', locale: 'en-GB' })
+  assert.match(title()!, /December 2026/)
+  again.value = '2026-11-20'
+  assert.match(title()!, /November 2026/, 'a value set from outside shows its month')
+
+  // An adapter attaches with the value it first had, then gives back the one the calendar held.
+  const moved = calendar(root, { month: '2027-03', value: '2026-11-13', locale: 'en-GB' })
+  moved.value = '2026-11-20'
+  assert.match(title()!, /March 2027/)
+  assert.equal(moved.value, '2026-11-20')
+})
