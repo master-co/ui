@@ -64,6 +64,8 @@
       content: '';
       padding-inline-start: calc(.1875em + .6875em);
       background: currentColor;
+      /* The arrow is a background: it prints, or an empty room would follow the word on paper. */
+      print-color-adjust: exact;
       opacity: .6;
       mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 7.5 7.5 2.5M3.5 2.5h4v4'/%3E%3C/svg%3E") right center / .6875em .6875em no-repeat;
     }
@@ -108,11 +110,40 @@
     }
   }
 
+  /*
+   * On a surface of ink (an inverse sheet or banner, a sent message, a tip) or of the brand, the strong ink is the
+   * surface's own tone and the link would vanish: it takes the ink of its sentence there, and its line a part of it.
+   * Forced colors have no such surface: the system's own link color stands.
+   */
+  @media (forced-colors: none) {
+    @container style(--surface-color: var(--color-surface-inverse)) or style(--surface-color: var(--color-surface-tip)) or style(--surface-color: var(--color-brand)) {
+      .link {
+        &:not(.link-quiet) {
+          color: inherit;
+
+          &:not(:hover, :active) {
+            text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+          }
+        }
+
+        &.link-quiet:is(:hover, :active):not(:disabled, [aria-disabled="true"]) {
+          color: inherit;
+          text-decoration-color: currentColor;
+        }
+      }
+    }
+  }
+
   /* A link that cannot be followed now: no destination is promised, so it loses its ink and its line. */
   .link:is(:disabled, [aria-disabled="true"]) {
     color: var(--color-text-disabled);
-    text-decoration-color: transparent;
+    /* No line at all, not a transparent one: forced colors would draw that in the system's own ink. */
+    text-decoration-line: none;
     cursor: not-allowed;
+
+    @container style(--surface-color: var(--color-surface-inverse)) or style(--surface-color: var(--color-surface-tip)) or style(--surface-color: var(--color-brand)) {
+      color: color-mix(in oklab, currentColor 50%, transparent);
+    }
 
     @media (forced-colors: active) {
       color: GrayText;
