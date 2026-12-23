@@ -730,6 +730,12 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => page.click(inside('2026-11-13')))
     await driver.act(() => own.set({ min: '2026-01-01' }))
     assert.deepEqual(selected(), ['2026-11-13'], 'an option that changes leaves the chosen day')
+    // The month the reader turned to is theirs too, and another month the owner asks for is shown, though a day is chosen.
+    await driver.act(() => page.click(page.one<HTMLButtonElement>('.calendar-header .btn[aria-label="Next month"]')))
+    await driver.act(() => own.set({ min: '2026-02-01' }))
+    assert.deepEqual([title(), selected()], ['December 2026', []], 'an option that changes leaves the month the reader turned to')
+    await driver.act(() => own.set({ month: '2027-03' }))
+    assert.equal(title(), 'March 2027', 'another month is shown')
     await driver.act(() => own.unmount())
 
     // The title jumps to the months and the years; the framework writes them when the behavior asks.
@@ -964,6 +970,7 @@ export const scenarios: Record<string, Scenario> = {
     const shown = () => page.all<HTMLElement>('.emoji-option').filter(option => !option.hidden).map(option => option.textContent)
     assert.equal(grid.getAttribute('role'), 'listbox', 'the behavior makes the grid a list')
     assert.equal(search.getAttribute('aria-controls'), grid.id)
+    assert.ok(search.hasAttribute('autofocus'), 'a popover gives the search focus as it opens')
     assert.deepEqual(page.all('.emoji-group').map(group => page.document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent), ['Smileys', 'Gestures'], 'a group is named by its caption')
     assert.deepEqual(page.all('.emoji-option').map(option => option.getAttribute('aria-label')), ['grinning face', 'face with tears of joy', 'thumbs up', 'rocket'])
     assert.equal(page.one('.emoji-option').getAttribute('data-keywords'), 'happy smile')
@@ -1541,6 +1548,33 @@ export const scenarios: Record<string, Scenario> = {
     assert.equal(swiped.open, false, 'a press on the track beside the panel closes it, as closedby="any" does')
     assert.deepEqual(sheet.heard, [false], 'and the component says so')
     await driver.act(() => sheet.mounted.unmount())
+
+    // Taken out of the page while it is open, it gives focus back to what had it.
+    const button = page.document.createElement('button')
+    page.document.body.append(button)
+    // happy-dom gives no focus back when a dialog closes: what a browser does is done here.
+    let before: HTMLElement | null = null
+    const element = page.window.HTMLDialogElement.prototype as any
+    const { showModal, close } = element
+    element.showModal = function () {
+      before = page.document.activeElement as unknown as HTMLElement
+      showModal.call(this)
+      this.querySelector('button').focus()
+    }
+    element.close = function (value?: string) {
+      close.call(this, value)
+      if (this.isConnected) before?.focus()
+    }
+    try {
+      button.focus()
+      const opened = await driver.mount('dialog', { open: true })
+      assert.equal(page.one('dialog.dialog').contains(page.document.activeElement), true)
+      await driver.act(() => opened.unmount())
+      assert.equal(page.document.activeElement === button, true, 'focus is back on the button')
+    } finally {
+      element.showModal = showModal
+      element.close = close
+    }
   },
 
   async popover(driver, page) {
@@ -1731,6 +1765,38 @@ export const scenarios: Record<string, Scenario> = {
     assert.equal(page.all('.player-media track').length, 1)
     assert.equal(page.all('.player-captions, .player-pip, .player-fullscreen').length, 3)
     await driver.act(() => video.unmount())
+
+    // What comes after the first render: captions that were loaded, and other speeds, in the page's words.
+    const track = { src: '/demo/recording.vtt', kind: 'captions', srcLang: 'en', srclang: 'en', label: 'English' }
+    const later = await driver.mount('player', { src: '/demo/moonrise.mp4', video: true, label: 'Moonrise', rates: [1.25, 2], rateText: (rate: number) => `${rate} times` })
+    assert.equal(page.one('.player-speed').textContent, '1 times', 'the speed it starts at, though the menu does not offer it')
+    assert.deepEqual(page.all('.player .menu-item').map(item => item.textContent.trim()), ['1.25 times', '2 times'], 'the menu says a speed as the button does')
+    const tracks = [{ kind: 'captions', mode: 'disabled', cues: [] }]
+    const film = stub(page.one('.player-media'), { tracks })
+    await driver.act(() => later.set({ tracks: [track] }))
+    assert.equal(page.one<HTMLElement>('.player-captions').hidden, false)
+    await driver.act(() => page.one<HTMLButtonElement>('.player-captions').click())
+    assert.equal(tracks[0].mode, 'showing', 'a captions button that came later turns them on')
+    film.state.playbackRate = 2
+    await driver.act(() => later.set({ rates: [1, 2] }))
+    assert.deepEqual(page.all<HTMLInputElement>('.player .menu-input').map(radio => radio.checked), [false, true], 'other speeds have the current one checked')
+    await driver.act(() => later.unmount())
+
+    // A recording that turns out to have a picture is another element, which is told the time and to play.
+    const started: string[] = []
+    const { prototype } = (page.window as any).HTMLMediaElement
+    const native = prototype.play
+    prototype.play = function (this: HTMLMediaElement) { started.push(this.localName); return Promise.resolve() }
+    try {
+      const other = await driver.mount('player', { src: '/demo/recording.m4a', label: 'A short recording', time: 20, playing: true })
+      assert.deepEqual(started, ['audio'])
+      await driver.act(() => other.set({ src: '/demo/moonrise.mp4', video: true }))
+      assert.equal(page.one<HTMLMediaElement>('.player-media').currentTime, 20)
+      assert.deepEqual(started, ['audio', 'video'])
+      await driver.act(() => other.unmount())
+    } finally {
+      prototype.play = native
+    }
   },
 
   async transcript(driver, page) {
@@ -2363,6 +2429,27 @@ export const scenarios: Record<string, Scenario> = {
     assert.deepEqual(dots(), [false, true, false], 'the dots come back with the slide in view marked')
     await driver.act(() => mounted.unmount())
     assert.equal(page.all('.carousel-view').length, 0)
+
+    // The slide in view goes: the one that takes its place is current, and the counter stays and counts it.
+    ;(globalThis as any).IntersectionObserver = class {
+      observe() {}
+      disconnect() {}
+      takeRecords() { return [] }
+    }
+    try {
+      const items = ['atlas', 'borealis', 'cirrus', 'drift'].map(value => ({ value, name: value, line: value, thumbnail: '/demo/mark.svg', label: value }))
+      const shelf = await driver.mount('carousel', { items, status: (place: number, count: number) => `${place} of ${count}` })
+      await driver.act(() => page.click(page.one('.carousel-next')))
+      assert.equal(page.one('.carousel-status').textContent, '2 of 4')
+      await driver.act(() => shelf.set({ items: items.filter(item => item.value !== 'borealis') }))
+      assert.deepEqual(page.all('.carousel-status').map(status => status.textContent), ['2 of 3'])
+      assert.deepEqual(dots(), [false, true, false])
+      await driver.act(() => shelf.set({ status: (place: number, count: number) => `${place} / ${count}` }))
+      assert.equal(page.one('.carousel-status').textContent, '2 / 3')
+      await driver.act(() => shelf.unmount())
+    } finally {
+      delete (globalThis as any).IntersectionObserver
+    }
   },
 
   async schedule(driver, page) {
@@ -2505,6 +2592,14 @@ export const scenarios: Record<string, Scenario> = {
     assert.equal(chosen.heard.length, 2, 'and says nothing')
     conforms(page)
     await driver.act(() => chosen.mounted.unmount())
+
+    // An owner may not take a choice. In Svelte a prop that is not bound is the component's own from then on.
+    if (driver.framework !== 'svelte') {
+      const kept = await driver.mount('chart', { type: 'bar', label: 'Deployments per day', labels: ['Mon', 'Tue', 'Wed'], series: [series[0]], select: true, selected: 1, onSelectedChange: () => {} })
+      await driver.act(() => page.click(points()[2].querySelector('.chart-hit')))
+      assert.deepEqual(marked(), ['false', 'true', 'false'], 'a choice the owner does not take is put back')
+      await driver.act(() => kept.unmount())
+    }
 
     // The forms beyond the first eight: each is mounted on its own and holds what its layout says.
     const canvas = () => page.one('.chart-canvas')
