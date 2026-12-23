@@ -1,6 +1,6 @@
 # Charts
 
-`chart` draws more than twenty forms, from lines, areas and bars to a pie, a donut, rings, a radar, a scatter, a treemap and a sunburst, as one SVG that fits the width it is given. Read its contract first: `npx master-ui contract chart`, or `https://ui.master.co/components/chart.md`.
+`chart` draws more than twenty forms, from lines, areas and bars to a pie, a donut, rings, a radar, a scatter, a treemap and a sunburst, as one SVG that fits the width it is given. Read its contract first: `npx master-ui read chart`, which lists every option, or `https://ui.master.co/components/chart.md`.
 
 ## Is it a chart
 
@@ -36,7 +36,7 @@ One scale to a chart: two measures of different size are two charts, never a sca
 
 Do not write the SVG by hand. Three things write the same chart from the same options:
 
-- **In a framework**, the component: `npx master-ui add chart` copies it into `ui/`. Its props are the options below; its value is the names of the hidden series, and with `select` the chosen point's index is a second one (`selected`: `onSelectedChange` in React, `bind:selected` in Svelte, `v-model:selected` in Vue).
+- **In a framework**, the component: `npx master-ui add chart` copies it into `ui/`. Its props are the options below, and it draws again when one changes, so a filter only gives it other `series`; its value is the names of the hidden series, and with `select` the chosen point's index is a second one (`selected`: `onSelectedChange` in React, `bind:selected` in Svelte, `v-model:selected` in Vue).
 - **In a page with a script**, the behavior, on an element with the class `chart`:
 
   ```js

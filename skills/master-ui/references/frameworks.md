@@ -24,15 +24,19 @@ These hold a value, render rows from data, join parts by id or have a lifetime, 
 | `avatar` | avatar | Which of the photo and its fallback shows, as the photo loads or fails |
 | `calendar` | calendar | The value, the month it draws |
 | `carousel` | carousel | The current slide, the slides, the ids that join each dot to its slide |
+| `cascader` | cascader | The value, the options, the levels it loads as they open |
 | `chart` | chart | The series it is drawn from, and which of them are hidden |
 | `color-picker` | color-picker | The color, the format it is written in |
 | `combobox` | combobox | The value, the options |
 | `command` | command | Whether it is open, the commands |
 | `compare` | compare | The position |
+| `composer` | composer | The lists it suggests from, one for each sign |
+| `copy` | copy | The lifetime of the behavior that copies, the status beside the button |
 | `cropper` | cropper | The crop, and the zoom |
 | `dial` | dial | The value |
 | `dialog` | dialog | Whether it is open, the id its trigger names |
 | `editable` | editable | The saved value, the ids that name the preview |
+| `emoji` | emoji | The groups of emoji, the skin tone |
 | `field` | input (`field`) | The ids that join the label, the control, the hint and the error |
 | `gantt` | gantt | The ranges, the rows |
 | `gradient` | gradient | The gradient: its type, its angle or centre, and its stops |
@@ -42,6 +46,7 @@ These hold a value, render rows from data, join parts by id or have a lifetime, 
 | `menu` | menu | The items, the id its trigger names, the target of a context menu |
 | `otp` | otp | The code, the number of slots |
 | `panel` | panel | Whether it is open, its place, its size and whether it is minimized |
+| `password` | input | The id that joins the button to its field, the lifetime of its behavior |
 | `player` | player | The time, whether it plays, the tracks |
 | `popover` | popover | Whether it is open, the id its trigger names |
 | `qr` | qr | What the code holds; the drawing, written from `qrLayout()` as it renders |
@@ -57,6 +62,7 @@ These hold a value, render rows from data, join parts by id or have a lifetime, 
 | `tooltip` | tooltip | The id that joins the control and its label |
 | `tour` | coachmark | The step, the steps, the ids that join each to its target |
 | `transcript` | transcript | The cues |
+| `transfer` | transfer | The chosen values in their order, the options |
 | `tree` | tree | The selected row, the rows |
 | `wheel` | wheel | The value of each column, the options |
 
@@ -65,14 +71,15 @@ Get one with the command line, which copies it into the project's `ui/` director
 ```bash
 npx master-ui add combobox --framework=react   # the framework is remembered after the first time
 npx master-ui add                              # lists the components
+npx master-ui read combobox                    # what the component takes, with its contract
 npx master-ui status                           # which copies changed upstream since they were taken
 ```
 
-Before adding one, look in `ui/`: a copy that is already there is the project's, and may have been edited. Use it as it is.
+Before adding one, look in `ui/`: a copy that is already there is the project's, and may have been edited. Use it as it is. To take back one that was added and is not used, delete its file in `ui/` and in `ui/.base/`, and its entry under `components` in `master-ui.json`; leave `use-behavior`, which the others import.
 
 ## How a component is built, and how to edit one
 
-- It renders the markup of the contract. Read the contract (`npx master-ui contract combobox`) to know the classes and the attributes it must keep.
+- It renders the markup of the contract. Read the contract (`npx master-ui read combobox`) to know the classes and the attributes it must keep.
 - It attaches the behavior from `@master/ui/behaviors/<name>.js`. The keys, the focus and the state attributes are decided there, once, for every framework. To change them, own the behavior (`npx master-ui own <name>`), not the component.
 - The value goes in and out through the behavior: its `value`, and the `input` and `change` events that bubble to the root.
 

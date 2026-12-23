@@ -1,0 +1,13 @@
+# Loading the stylesheets one way
+
+A CSS `@import` is an include, not a module: a stylesheet that two files import, or that arrives with the whole library and again on its own, is written into the output twice, and which copy comes last changes from page to page. A bundler loads a module import once, however many modules name it. So a project takes one route and keeps to it.
+
+- **An application: the whole library, once.** One line, `@import '@master/ui';`, in one stylesheet, and nothing else in the project imports a stylesheet of the library. A project that ran `master-ui init` has `ui/index.css` in place of that line; it is then the one source, and the only stylesheet that imports the others.
+- **An application that loads on demand: one module import per stylesheet.** `import '@master/ui/components/<name>.css'` (or `layouts/<name>.css`) in the module that renders the component, for every class its markup uses. The theme, `@import '@master/ui/theme.css'`, stays in the app stylesheet after the preset.
+- **Declare the layers in the document for module imports.** Put `<style>@layer theme, base, defaults, components, utilities;</style>` in the page's head before any stylesheet. That sets the order even if a route's component styles arrive before the preset.
+- **Never both.** Do not add a module import of one stylesheet to a project that imports the whole library, or the whole library to a project that imports stylesheets one by one.
+- **Never a CSS `@import` of one component.** No stylesheet of the project writes `@import '@master/ui/components/<name>.css'`, in a `.css` file or in a `<style>` block. Only the entry does: the package's own, or `ui/index.css`.
+- **A library built on Master UI imports per stylesheet, from its modules.** An application that uses such a library is therefore on that route too: it imports each stylesheet it uses from its own modules and does not write `@import '@master/ui'`. Before adding either import, look at what the project's dependencies already import.
+- **A rule of the project does not depend on the order of the bundle.** A build does not promise that the order of module imports is the order of the CSS, and it does not have to: every rule of the library is in `components.ui`, a layer inside `components`, so a project rule in `@layer components` wins over a component wherever its stylesheet lands and whatever the two specificities are. Never double a class or lengthen a selector to win. [Customizing](customizing.md) says what such a rule may declare and what follows from the layer.
+
+`npx master-ui check` reports the three ways this goes wrong: `stylesheet-import`, `mixed-imports` and `repeated-import`.

@@ -1,8 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
-import { contracts, imports } from './support.ts'
+import { contracts, imports, utilities } from './support.ts'
+import { suggest } from '../check/utilities.js'
 import { chartForms } from '../behaviors/chart.js'
+import { library } from '../../../site/components/catalog.ts'
 
 /**
  * The public skill tells an agent which component to use and which commands to run. Both must exist: a
@@ -35,10 +37,44 @@ test('choosing.md names only components and classes that exist', () => {
   }
 })
 
+test('the skill lists every block, every page and every framework component, and no other', () => {
+  const text = readFileSync(new URL('SKILL.md', skill), 'utf8')
+  const listed = (label: RegExp) => label.exec(text)![1].split(', ')
+  assert.deepEqual(listed(/- Blocks: ([^.]+)\./), library.blocks.map(item => item.slug).sort())
+  assert.deepEqual(listed(/- Pages: ([^.]+)\./), library.pages.map(item => item.slug).sort())
+  const components = Object.keys(JSON.parse(readFileSync(new URL('../frameworks/manifest.json', import.meta.url), 'utf8')).components).sort()
+  assert.deepEqual(listed(/have a component to copy: ([^.]+)\./), components)
+  assert.deepEqual([...readFileSync(new URL('references/frameworks.md', skill), 'utf8').matchAll(/^\| `([a-z-]+)` \| [a-z-]+/gm)].map(match => match[1]).filter(name => components.includes(name)).sort(), components)
+})
+
+test('the utilities the skill teaches are ones, and the misspellings it warns of are not and are corrected', () => {
+  const text = readFileSync(new URL('SKILL.md', skill), 'utf8')
+  const rows = [...text.matchAll(/^\| (.+) \| (.+) \|$/gm)].slice(text.slice(0, text.indexOf('| Write | Not |')).match(/^\| .+ \| .+ \|$/gm)!.length).map(match => [match[1], match[2]]).slice(1)
+  const taught = rows.slice(0, rows.findIndex(([cell]) => cell.startsWith('A state, then'))+ 1).filter(([cell]) => !cell.startsWith('---'))
+  assert.equal(taught.length, 5)
+  const preset = utilities('library')
+  try {
+    const classes = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].flatMap(match => match[1].split(' ')).filter(name => !/^(?:_|\w+-)$/.test(name))
+    for (const [write, not] of taught) {
+      for (const name of classes(write)) assert.ok(preset.has(name), `"${name}" is taught and is no utility`)
+      for (const name of classes(not)) {
+        assert.ok(!preset.has(name) || name === 'flex:col', `"${name}" is a utility after all`)
+        if (!/\d\.\d|3xl$/.test(name)) assert.ok(suggest(name, className => preset.has(className)), `the checker has no correction for "${name}"`)
+      }
+    }
+    // The scales it lists are the ones there are, and the class it says is none is none.
+    const line = (start: string) => text.split('\n').find(line => line.startsWith(start))!
+    for (const [, name] of line('- Container sizes').matchAll(/`--((?:max-)?\w+)`/g)) assert.ok(preset.has(`flex@container(--${name})`), `no container is --${name}`)
+    for (const [, name] of line('- Type:').replace(/there is no .*?\./, '').matchAll(/`([^`]+)`/g)) assert.ok(preset.has(name), `"${name}" is taught and is no utility`)
+    assert.ok(!preset.has('text-base'))
+    for (const name of ['grid:popover-open', 'hidden[hidden]', 'flex@container(width>=45rem)', 'whitespace-nowrap', 'items-start']) assert.ok(preset.has(name), name)
+  } finally { preset.dispose() }
+})
+
 test('the skill names only commands the CLI has', () => {
   const cli = readFileSync(new URL('../bin/master-ui.js', import.meta.url), 'utf8')
   const commands = new Set([...cli.matchAll(/^  (?:async )?([a-z]+)\(\) \{/gm)].map(match => match[1]))
-  for (const file of ['SKILL.md', 'references/customizing.md', 'references/choosing.md', 'references/charts.md']) {
+  for (const file of ['SKILL.md', 'references/customizing.md', 'references/choosing.md', 'references/charts.md', 'references/frameworks.md', 'references/loading.md', 'references/material.md']) {
     const text = readFileSync(new URL(file, skill), 'utf8')
     for (const match of text.matchAll(/master-ui ([a-z]+)\b/g)) assert.ok(commands.has(match[1]), `${file}: "master-ui ${match[1]}" is not a command`)
   }
