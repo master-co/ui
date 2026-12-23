@@ -1,5 +1,5 @@
 import { test } from 'node:test'
-import assert from 'node:assert/strict'
+import assert from '../assert.ts'
 import { createHash } from 'node:crypto'
 import { dom } from './dom.ts'
 import { qr, qrLayout } from '../../behaviors/qr.js'

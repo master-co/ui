@@ -1,5 +1,5 @@
 import { afterEach, test } from 'node:test'
-import assert from 'node:assert/strict'
+import assert from '../assert.ts'
 import { dom } from './dom.ts'
 import { calendar, calendarMonth, calendarPeriods, combobox, command, compare, cropper, dial, gantt, listbox, otp, panel, player, signature, splitter, stepper, tour, tree, wheel } from '../../behaviors/index.js'
 import { stub } from './media.ts'

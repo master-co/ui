@@ -1,5 +1,5 @@
 import { test } from 'node:test'
-import assert from 'node:assert/strict'
+import assert from '../assert.ts'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dom } from './dom.ts'
 import * as behaviors from '../../behaviors/index.js'

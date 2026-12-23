@@ -1,5 +1,5 @@
 import { test } from 'node:test'
-import assert from 'node:assert/strict'
+import assert from '../assert.ts'
 import { dom } from './dom.ts'
 import { colorPicker, colorPickerState } from '../../behaviors/color-picker.js'
 

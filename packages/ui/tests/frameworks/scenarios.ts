@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict'
+import assert from '../assert.ts'
 import { check, createIndex } from '../../check/index.js'
 import { contracts, utilities } from '../support.ts'
 import { dom } from '../behaviors/dom.ts'

@@ -1,5 +1,5 @@
 import { test, mock, beforeEach, afterEach } from 'node:test'
-import assert from 'node:assert/strict'
+import assert from '../assert.ts'
 import { dom } from './dom.ts'
 import { calendar, calendarMonth, calendarPeriods, type CalendarFormat } from '../../behaviors/calendar.js'
 

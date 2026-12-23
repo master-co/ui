@@ -1,5 +1,5 @@
 import { test } from 'node:test'
-import assert from 'node:assert/strict'
+import assert from '../assert.ts'
 import { dom } from '../behaviors/dom.ts'
 import { scenarios, type Driver } from './scenarios.ts'
 

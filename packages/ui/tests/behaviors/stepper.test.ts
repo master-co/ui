@@ -1,5 +1,5 @@
 import { test, mock, afterEach } from 'node:test'
-import assert from 'node:assert/strict'
+import assert from '../assert.ts'
 import { dom } from './dom.ts'
 import { stepper } from '../../behaviors/stepper.js'
 

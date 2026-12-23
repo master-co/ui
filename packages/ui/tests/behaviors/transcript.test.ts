@@ -1,5 +1,5 @@
 import { afterEach, test } from 'node:test'
-import assert from 'node:assert/strict'
+import assert from '../assert.ts'
 import { dom } from './dom.ts'
 import { stub, type MediaState } from './media.ts'
 import { transcript } from '../../behaviors/transcript.js'
