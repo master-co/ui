@@ -28,7 +28,7 @@
  */
 import { colorPicker, colorPickerFormat } from './color-picker.js'
 import { dial } from './dial.js'
-import { pressed } from './internal.js'
+import { afterReset, pressed } from './internal.js'
 
 /**
  * @typedef {{ id: string, offset: number, color: string }} GradientStop
@@ -204,6 +204,12 @@ export function gradient(root, options = {}) {
     const angle = angleRoot
     if (turn && angle !== from && turn.value !== value.angle) turn.value = value.angle
     if (angle) mark(angle, 'aria-disabled', locked() || value.type === 'radial' ? 'true' : null)
+    // The color picker's own controls, likewise: one left to move would show a color the gradient does not take.
+    if (pickerRoot) {
+      const thumb = pickerRoot.querySelector('.color-picker-thumb')
+      if (thumb) mark(thumb, 'aria-disabled', locked() ? 'true' : null)
+      for (const control of /** @type {NodeListOf<HTMLInputElement>} */ (pickerRoot.querySelectorAll('.color-picker-hue, .color-picker-alpha, .color-picker-format, .color-picker-text'))) disable(control, locked())
+    }
     const [x, y] = /** @type {HTMLInputElement[]} */ ([...root.querySelectorAll('.gradient-center input')])
     fill(x, value.center[0])
     fill(y, value.center[1])
@@ -277,6 +283,8 @@ export function gradient(root, options = {}) {
 
   /* A handle: take it in hand, drag it, move it with the keys. */
   let held = /** @type {number | null} */ (null)
+  /** The stop the pointer took: once it is no longer in hand, removed or replaced, the pointer holds nothing. */
+  let taken = ''
   /** Whether the stop in hand has moved since the press: a press that moves nothing changes nothing. */
   let dragged = false
   /**
@@ -301,6 +309,7 @@ export function gradient(root, options = {}) {
     event.preventDefault()
     hand = handle.dataset.id ?? hand
     held = event.pointerId
+    taken = hand
     dragged = false
     frame = { box: /** @type {HTMLElement} */ (bar).getBoundingClientRect(), backward: rtl() }
     // A scripted event has no pointer to capture.
@@ -312,6 +321,11 @@ export function gradient(root, options = {}) {
   }, { signal })
   bar?.addEventListener('pointermove', (event) => {
     if (held !== event.pointerId) return
+    // A press whose release never arrived, as when a menu opened over it, is over once no button is down.
+    if (hand !== taken || (event.pointerType === 'mouse' && event.buttons === 0)) {
+      release(event)
+      return
+    }
     const offset = offsetAt(event)
     if (edit((next) => { /** @type {GradientStop} */ (next.stops.find((stop) => stop.id === hand)).offset = offset }, 'input')) dragged = true
   }, { signal })
@@ -319,7 +333,8 @@ export function gradient(root, options = {}) {
     if (held !== event.pointerId) return
     held = null
     frame = null
-    if (dragged) end()
+    // Unless something else, such as the removal of the stop, has said the change already.
+    if (dragged && pending) end()
     dragged = false
   }
   bar?.addEventListener('pointerup', release, { signal })
@@ -412,6 +427,23 @@ export function gradient(root, options = {}) {
   }
   root.addEventListener('input', control, { signal })
   root.addEventListener('change', control, { signal })
+
+  // A form's reset puts the controls back without an event, and the picker and the dial to what they started
+  // with: the gradient the behavior was given is taken again once they are done.
+  const first = value
+  afterReset(root.closest('form'), signal, () => {
+    value = first
+    hand = value.stops[0].id
+    pending = false
+    show()
+  })
+
+  // Locked or unlocked later, the handles and the controls follow.
+  if (typeof MutationObserver === 'function') {
+    const lock = new MutationObserver(() => paint())
+    lock.observe(root, { attributes: true, attributeFilter: ['aria-disabled', 'aria-readonly'] })
+    signal.addEventListener('abort', () => lock.disconnect())
+  }
 
   // A renderer that writes the handles may write them again at any time.
   if (options.draw && bar && typeof MutationObserver === 'function') {

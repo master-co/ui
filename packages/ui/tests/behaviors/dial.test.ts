@@ -468,3 +468,34 @@ test('dial: a disabled dial takes no focus from a press', () => {
   pointer(root, 'pointerdown', { pointerId: 1, ...toward(0) })
   assert.notEqual(document.activeElement, root)
 })
+
+test('dial: a mouse whose release never arrived turns the dial no further, and the turn it made is ended', () => {
+  const { root, pointer, heard, now, toward } = setup()
+  dial(root)
+  pointer(root, 'pointerdown', { pointerId: 1, pointerType: 'mouse', buttons: 1, ...toward(0) })
+  assert.equal(now(), '50')
+  pointer(root, 'pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 0, ...toward(90) })
+  assert.equal(now(), '50')
+  assert.deepEqual(heard, ['input', 'change'])
+})
+
+test('dial: a dial disabled while it is turned turns no further', () => {
+  const { root, pointer, now, toward } = setup()
+  dial(root)
+  pointer(root, 'pointerdown', { pointerId: 1, ...toward(0) })
+  root.setAttribute('aria-disabled', 'true')
+  pointer(root, 'pointermove', { pointerId: 1, ...toward(90) })
+  assert.equal(now(), '50')
+})
+
+test('dial: a form\'s reset turns it back to the value it started with, and says nothing', async () => {
+  const { root, key, heard, now, drawn, shown, field, one } = setup()
+  const handle = dial(root)
+  key(root, 'End')
+  assert.equal(field.value, '100')
+  heard.length = 0
+  one<HTMLFormElement>('form').reset()
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.deepEqual([now(), drawn(), shown(), field.value, handle.value], ['40', '40', '40%', '40', 40])
+  assert.deepEqual(heard, [])
+})

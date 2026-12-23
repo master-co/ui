@@ -513,3 +513,28 @@ test('cropper: a key held down while focus leaves the box says its change as foc
   box.dispatchEvent(new window.KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }))
   assert.equal(heard.length, 4)
 })
+
+test('cropper: a mouse whose release never arrived moves the crop no further, and the change it made is said', () => {
+  const { root, box, pointer, heard } = setup()
+  const crop = cropper(root)
+  pointer(box, 'pointerdown', { pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: 1, clientX: 300, clientY: 150 })
+  pointer(box, 'pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 310, clientY: 150 })
+  assert.equal(crop.value!.x, 120)
+  pointer(box, 'pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 350, clientY: 150 })
+  assert.equal(crop.value!.x, 120)
+  assert.deepEqual(heard, ['input', 'change'])
+})
+
+test('cropper: panned, a form\'s reset that puts the range input back takes the zoom with it, and says nothing', async () => {
+  const page = setup({ root: '', modifiers: 'cropper-pan', after: '<form><input type="range" class="slider" min="1" max="3" step="any" value="1" aria-controls="crop" aria-label="Zoom"></form>' })
+  const crop = cropper(page.root)
+  const slider = page.one<HTMLInputElement>('.slider')
+  page.type(slider, '2')
+  assert.equal(crop.value!.zoom, 2)
+  page.heard.length = 0
+  page.one<HTMLFormElement>('form').reset()
+  await page.settle()
+  assert.equal(slider.value, '1')
+  assert.equal(crop.value!.zoom, 1)
+  assert.deepEqual(page.heard, [])
+})

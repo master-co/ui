@@ -1066,3 +1066,62 @@ test('kanban: move() and value place an item anywhere in a collapsed column, and
   assert.deepEqual(marked(), [])
   assert.deepEqual(board.value[0].items, ['copy', 'press'], 'the item stays where it was')
 })
+
+test('kanban: a picture an item holds does not start the browser\'s own drag while the item is pressed', () => {
+  const { root, one, pointer, window } = setup()
+  kanban(root)
+  const title = one('.kanban-item[data-value="brief"] .card-title')
+  const drag = () => {
+    const event = new window.Event('dragstart', { bubbles: true, cancelable: true })
+    title.dispatchEvent(event as any)
+    return event.defaultPrevented
+  }
+  assert.equal(drag(), false, 'a drag the board did not begin is the page\'s')
+  pointer(title, 'pointerdown', { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 20, clientY: 60 })
+  assert.equal(drag(), true)
+})
+
+test('kanban: a hidden item is passed over by the keys, is not counted, and never carries the line', async () => {
+  const { root, one, handle, press, key, marked, said } = setup()
+  one<HTMLElement>('.kanban-item[data-value="copy"]').hidden = true
+  const board = kanban(root)
+  handle('brief').focus()
+  await press('brief')
+  await key('brief', 'ArrowDown')
+  assert.deepEqual(marked(), ['end of todo'], 'past the one item shown')
+  assert.equal(await said(), 'Brief: To do, position 2 of 2.')
+  await key('brief', 'ArrowUp')
+  await key('brief', 'ArrowRight')
+  assert.deepEqual(marked(), ['before site'])
+  await key('brief', 'Escape')
+  one<HTMLElement>('.kanban-item[data-value="site"]').hidden = true
+  await press('brief')
+  await key('brief', 'ArrowRight')
+  assert.deepEqual(marked(), ['before video'], 'the line stands on an item that is seen')
+  await press('brief')
+  assert.equal(await said(), 'Brief, dropped in In progress, position 1 of 2.')
+  assert.equal(board.value[1].items.includes('brief'), true)
+})
+
+test('kanban: setting value leaves an item already in its place alone', () => {
+  const { root } = setup(markup.replace(/<\/li><li/g, '</li>\n    <li'))
+  const board = kanban(root)
+  const list = root.querySelector('.kanban-items')!
+  const moved: string[] = []
+  const insert = list.insertBefore.bind(list)
+  list.insertBefore = ((node: any, before: any) => { moved.push(node.getAttribute('data-value')); return insert(node, before) }) as any
+  ;(list as any).moveBefore = undefined
+  board.value = [{ value: 'todo', items: ['brief', 'press', 'copy'] }]
+  assert.deepEqual(board.value[0].items, ['brief', 'press', 'copy'])
+  assert.deepEqual(moved, ['press'])
+})
+
+test('kanban: the mover offers a place for each item that is seen, and the item\'s own', () => {
+  const { root, one, click } = setup()
+  one<HTMLElement>('.kanban-item[data-value="copy"]').hidden = true
+  kanban(root)
+  click(one('.kanban-item[data-value="brief"] [popovertarget]'))
+  const position = one<HTMLSelectElement>('[name="position"]')
+  assert.deepEqual([...position.options].map(each => [each.value, each.textContent]), [['1', '1'], ['3', '2']])
+  assert.equal(position.value, '1')
+})

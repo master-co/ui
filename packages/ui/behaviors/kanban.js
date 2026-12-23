@@ -65,6 +65,9 @@
  * there is out of sight, so focus goes to the column's toggle. `move` and `value` are the page's and place an
  * item anywhere in it.
  *
+ * An item that is `hidden`, such as one a filter leaves out, keeps its place in the arrangement and is not
+ * counted: a key passes over it, the line of a place is never drawn on it, and the mover offers no place for it.
+ *
  * This behavior measures: where the pointer is among the columns and the items, how far a list has to
  * scroll, and where the carried sheet stands. It writes only the three custom properties named above.
  */
@@ -221,7 +224,8 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
   const put = (list, item, index) => {
     const others = /** @type {HTMLElement[]} */ ([...list.querySelectorAll('.kanban-item')]).filter((each) => each !== item && each.closest('.kanban-items') === list)
     const before = others[index] ?? others.at(-1)?.nextSibling ?? null
-    if (before === item || (item.parentNode === list && item.nextSibling === before && before !== null)) return
+    // Inserted again where it is, a node would lose the focus it holds: words between two items are no matter.
+    if (before === item || (item.closest('.kanban-items') === list && itemsOf(/** @type {HTMLElement} */ (columnOf(item)))[Math.min(index, others.length)] === item)) return
     const host = /** @type {any} */ (list)
     if (typeof host.moveBefore === 'function') {
       try {
@@ -277,8 +281,14 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
   }
   const others = (/** @type {Place} */ place, /** @type {HTMLElement} */ item) => itemsOf(place.column).filter((each) => each !== item)
   const same = (/** @type {Place | null} */ a, /** @type {Place | null} */ b) => !!a && !!b && a.column === b.column && a.index === b.index
+  /** How many of the items shown stand before a place. */
+  const rank = (/** @type {Place} */ place, /** @type {HTMLElement} */ item) => others(place, item).slice(0, place.index).filter((each) => !each.hidden).length
+  /** The item a place is before, as it is seen: the next one shown, or none at the end. */
+  const ahead = (/** @type {Place} */ place, /** @type {HTMLElement} */ item) => others(place, item).slice(place.index).find((each) => !each.hidden)
+  /** A place with only hidden items between it and the item's own is the item's own: it looks the same. */
+  const settled = (/** @type {Place} */ place, /** @type {HTMLElement} */ item, /** @type {Place} */ origin) => (place.column === origin.column && rank(place, item) === rank(origin, item) ? origin : place)
   /** The words a place is said with: the column's name, the place from 1 and how many the column would hold. */
-  const spoken = (/** @type {HTMLElement} */ item, /** @type {Place} */ place) => /** @type {[string, string, number, number]} */ ([nameOf(item), titleOf(place.column), place.index + 1, others(place, item).length + 1])
+  const spoken = (/** @type {HTMLElement} */ item, /** @type {Place} */ place) => /** @type {[string, string, number, number]} */ ([nameOf(item), titleOf(place.column), rank(place, item) + 1, others(place, item).filter((each) => !each.hidden).length + 1])
 
   /* The mark of a place. */
 
@@ -300,7 +310,7 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
   const mark = () => {
     unmark()
     if (!carry?.target || same(carry.target, carry.origin) || !allowed(carry.item, carry.target)) return
-    const before = others(carry.target, carry.item)[carry.target.index]
+    const before = ahead(carry.target, carry.item)
     if (before) before.classList.add('kanban-item-target')
     else listOf(carry.target.column)?.classList.add('kanban-items-target')
   }
@@ -512,9 +522,9 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
   /** Bring the place chosen into view: its column across the board, then the item it stands before. */
   const reveal = () => {
     if (!carry?.target) return
-    const list = others(carry.target, carry.item)
+    const list = others(carry.target, carry.item).filter((each) => !each.hidden)
     carry.target.column.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-    ;(list[carry.target.index] ?? list.at(-1))?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    ;(ahead(carry.target, carry.item) ?? list.at(-1))?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }
 
   /**
@@ -574,10 +584,15 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
     }
     const { item, target } = carry
     const count = (/** @type {HTMLElement} */ column) => itemsOf(column).filter((each) => each !== item).length
+    const list = others(target, item)
     /** @type {Place | null} */
     let next = null
-    if (event.key === 'ArrowUp') next = { column: target.column, index: Math.max(0, target.index - 1) }
-    else if (event.key === 'ArrowDown') next = { column: target.column, index: Math.min(count(target.column), target.index + 1) }
+    // Up and down pass one item that is seen, and the hidden ones on the way to it.
+    if (event.key === 'ArrowUp') next = { column: target.column, index: Math.max(0, list.findLastIndex((each, at) => at < target.index && !each.hidden)) }
+    else if (event.key === 'ArrowDown') {
+      const passed = list.findIndex((each, at) => at >= target.index && !each.hidden)
+      next = { column: target.column, index: passed < 0 ? count(target.column) : passed + 1 }
+    }
     else if (event.key === 'Home') next = { column: target.column, index: 0 }
     else if (event.key === 'End') next = { column: target.column, index: count(target.column) }
     else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
@@ -592,6 +607,7 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
     if (!next) return
     // A collapsed column is one place, its end, whichever key chose it.
     if (collapsed(next.column)) next.index = count(next.column)
+    next = settled(next, item, carry.origin)
     event.preventDefault()
     if (same(next, target)) return
     carry.target = next
@@ -652,7 +668,7 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
         return y < box.top + box.height / 2 + (current < 0 ? 0 : at < current ? -hysteresis : hysteresis)
       })
       if (index < 0) index = list.length
-      carry.target = { column, index }
+      carry.target = settled({ column, index }, carry.item, carry.origin)
     }
     mark()
   }
@@ -769,6 +785,11 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
     drag = { item, handle, whole, id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, dx: 0, dy: 0, dragging: false, frame: 0 }
   }, { signal })
 
+  // A picture in the item, or words selected in it, would start the browser's own drag, which takes the pointer away.
+  root.addEventListener('dragstart', (event) => {
+    if (drag?.whole) event.preventDefault()
+  }, { signal })
+
   document.addEventListener('pointermove', (event) => {
     if (!drag || event.pointerId !== drag.id) return
     // A press whose release never arrived, as when a menu opened over it, is not a drag once no button is down.
@@ -851,11 +872,15 @@ export function kanban(root, { messages = {}, arrange, allow } = {}) {
     const column = open().find((each) => valueOf(each) === /** @type {HTMLSelectElement | undefined} */ (form.elements.namedItem('column'))?.value)
     const position = /** @type {HTMLSelectElement | null} */ (form.elements.namedItem('position'))
     if (!item || !column || !position) return
-    const count = itemsOf(column).filter((each) => each !== item).length + 1
+    const rest = itemsOf(column).filter((each) => each !== item)
+    const count = rest.length + 1
     const own = columnOf(item) === column ? itemsOf(column).indexOf(item) + 1 : count
+    // A place before each item that is seen, and the last. The item's own is where it is, hidden ones around it or not.
+    const before = columnOf(item) === column ? rest.slice(0, own - 1).filter((each) => !each.hidden).length : -1
+    const seen = [...rest.filter((each) => !each.hidden).map((each) => rest.indexOf(each) + 1), count].map((place, at) => (at === before ? own : place))
     // A collapsed column has one place to offer, its end.
-    if (collapsed(column)) fill(position, [[String(count), String(count)]], String(count))
-    else fill(position, Array.from({ length: count }, (_, at) => [String(at + 1), String(at + 1)]), String(own))
+    if (collapsed(column)) fill(position, [[String(count), String(seen.length)]], String(count))
+    else fill(position, seen.map((place, at) => [String(place), String(at + 1)]), String(own))
   }
 
   root.addEventListener('click', (event) => {

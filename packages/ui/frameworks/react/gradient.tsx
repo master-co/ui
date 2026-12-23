@@ -85,7 +85,7 @@ export function Gradient({ value, defaultValue, onValueChange, readOnly, disable
           <fieldset className="gradient-offset">
             <legend className="mb(6) text-xs font-medium fg-text-muted">{words.position}</legend>
             <input type="range" className="slider" min={0} max={100} step={1} defaultValue={first.stops[0]!.offset} aria-label={words.position} />
-            <input type="number" className="input input-sm w(72)" min={0} max={100} step={0.1} defaultValue={first.stops[0]!.offset} aria-label={`${words.position}, %`} />
+            <input type="number" className="input input-sm (width:4.5rem)" min={0} max={100} step={0.1} defaultValue={first.stops[0]!.offset} aria-label={`${words.position}, %`} />
           </fieldset>
           <fieldset className="gradient-type">
             <legend className="mb(6) text-xs font-medium fg-text-muted">{words.type}</legend>
@@ -105,8 +105,8 @@ export function Gradient({ value, defaultValue, onValueChange, readOnly, disable
             </fieldset>
             <fieldset className="gradient-center">
               <legend className="mb(6) text-xs font-medium fg-text-muted">{words.center}</legend>
-              <input type="number" className="input input-sm w(72)" min={0} max={100} defaultValue={first.center[0]} aria-label={words.centerX} />
-              <input type="number" className="input input-sm w(72)" min={0} max={100} defaultValue={first.center[1]} aria-label={words.centerY} />
+              <input type="number" className="input input-sm (width:4.5rem)" min={0} max={100} defaultValue={first.center[0]} aria-label={words.centerX} />
+              <input type="number" className="input input-sm (width:4.5rem)" min={0} max={100} defaultValue={first.center[1]} aria-label={words.centerY} />
             </fieldset>
           </div>
         </div>

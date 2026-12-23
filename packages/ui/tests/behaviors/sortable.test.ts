@@ -673,3 +673,156 @@ test('sortable: a page that scrolls under a pointer holding still keeps the carr
     detach()
   }
 })
+
+/** Lay the items out 40 apart, and give the pointer's moves and release, which the document hears. */
+function dragging(html?: string) {
+  const page = setup(html)
+  page.all<HTMLElement>('.sortable-item').forEach((each, index) => {
+    each.getBoundingClientRect = () => ({ top: index * 40, bottom: index * 40 + 40, left: 0, right: 200, width: 200, height: 40 } as DOMRect)
+  })
+  const take = (value: string, clientY: number) => page.pointer(page.handle(value), 'pointerdown', { button: 0, isPrimary: true, pointerId: 1, clientY })
+  const send = (type: string, clientY = 0) => page.document.dispatchEvent(new page.window.PointerEvent(type, { bubbles: true, pointerId: 1, clientY }) as any)
+  return { ...page, take, send }
+}
+
+test('sortable: setting value during a drag or while an item is picked up ends the move first', async () => {
+  const { root, handle, order, pressed, heard, take, send, press, key, all } = dragging()
+  const list = sortable(root)
+  take('onboarding', 20)
+  send('pointermove', 120)
+  assert.deepEqual(pressed(), ['onboarding'])
+  list.value = ['exports', 'search', 'billing', 'onboarding']
+  assert.deepEqual(pressed(), [], 'the drag is over')
+  assert.deepEqual(all('.sortable-item-back, .sortable-item-forward'), [])
+  send('pointerup', 120)
+  await settle()
+  assert.deepEqual([order(), heard], [['exports', 'search', 'billing', 'onboarding'], []])
+  handle('search').focus()
+  await press('search')
+  await key('search', 'ArrowDown')
+  list.value = ['onboarding', 'billing', 'search', 'exports']
+  assert.deepEqual(pressed(), [])
+  await key('search', 'Escape')
+  assert.deepEqual([order(), heard], [['onboarding', 'billing', 'search', 'exports'], []], 'Escape has nothing left to put back')
+})
+
+test('sortable: an item already in its place is not inserted again, so what it holds keeps focus', () => {
+  const { root, handle, order, document } = setup()
+  const list = sortable(root)
+  const moved: string[] = []
+  const insert = root.insertBefore.bind(root)
+  root.insertBefore = ((node: any, before: any) => { moved.push(node.getAttribute('data-value')); return insert(node, before) }) as any
+  ;(root as any).moveBefore = undefined
+  handle('onboarding').focus()
+  list.value = ['onboarding', 'search', 'billing', 'exports']
+  assert.deepEqual(order(), ['onboarding', 'search', 'billing', 'exports'])
+  assert.deepEqual(moved, ['search'])
+  assert.equal(document.activeElement, handle('onboarding'))
+})
+
+test('sortable: Space on a handle the pointer is dragging picks nothing up', async () => {
+  const { root, order, pressed, heard, take, send, press, key } = dragging()
+  sortable(root)
+  take('onboarding', 20)
+  send('pointermove', 70)
+  await press('onboarding')
+  send('pointerup', 70)
+  await settle()
+  assert.deepEqual(order(), ['billing', 'onboarding', 'search', 'exports'])
+  assert.deepEqual([pressed(), heard], [[], ['change']])
+  await key('onboarding', 'ArrowDown')
+  assert.deepEqual(order(), ['billing', 'onboarding', 'search', 'exports'], 'nothing is held after the release')
+})
+
+test('sortable: Escape and Enter wait for the move an arrow began', async () => {
+  for (const [name, expected, events] of [['Escape', ['onboarding', 'billing', 'search', 'exports'], []], ['Enter', ['onboarding', 'search', 'billing', 'exports'], ['change']]] as const) {
+    const { root, handle, order, pressed, heard, press, key } = setup()
+    const waiting: (() => void)[] = []
+    sortable(root, {
+      move: (from, to) => new Promise<void>((resolve) => {
+        waiting.push(() => {
+          const list = [...root.querySelectorAll('.sortable-item')]
+          const [moved] = list.splice(from, 1)
+          list.splice(to, 0, moved)
+          root.append(...list)
+          resolve()
+        })
+      }),
+    })
+    handle('billing').focus()
+    await press('billing')
+    await key('billing', 'ArrowDown')
+    if (name === 'Escape') await key('billing', 'Escape')
+    else await press('billing')
+    while (waiting.length) {
+      waiting.shift()!()
+      await settle()
+    }
+    assert.deepEqual([order(), pressed(), heard], [[...expected], [], [...events]], name)
+  }
+})
+
+test('sortable: a picked item taken out of the list is let go, and the next press picks up afresh', async () => {
+  const { root, one, handle, pressed, press, take, send } = dragging()
+  sortable(root)
+  await press('billing')
+  one('.sortable-item[data-value="billing"]').remove()
+  take('search', 100)
+  send('pointermove', 110)
+  assert.deepEqual(pressed(), ['search'], 'a drag begins')
+  send('pointercancel')
+  await press('exports')
+  assert.deepEqual(pressed(), ['exports'])
+  void handle
+})
+
+test('sortable: items added or taken away during a drag leave the carried item where it was', async () => {
+  const { root, one, order, heard, take, send } = dragging()
+  sortable(root)
+  take('onboarding', 20)
+  send('pointermove', 110)
+  one('.sortable-item[data-value="billing"]').remove()
+  send('pointerup', 110)
+  await settle()
+  assert.deepEqual([order(), heard], [['onboarding', 'search', 'exports'], []])
+})
+
+test('sortable: a hidden item is passed over by the keys and is not counted', async () => {
+  const { root, one, handle, order, press, key, said } = setup()
+  one<HTMLElement>('.sortable-item[data-value="billing"]').hidden = true
+  sortable(root)
+  handle('onboarding').focus()
+  await press('onboarding')
+  await key('onboarding', 'ArrowDown')
+  assert.deepEqual(order(), ['billing', 'search', 'onboarding', 'exports'], 'one press is one place seen')
+  assert.equal(await said(), 'Onboarding, position 2 of 3.')
+  await key('onboarding', 'ArrowUp')
+  assert.equal(await said(), 'Onboarding, position 1 of 3.')
+})
+
+test('sortable: a drag past a hidden item makes the room of the shown ones', async () => {
+  const { root, one, all, order, take, send } = dragging()
+  one<HTMLElement>('.sortable-item[data-value="billing"]').hidden = true
+  const shown = all<HTMLElement>('.sortable-item').filter(each => !each.hidden)
+  shown.forEach((each, index) => { each.getBoundingClientRect = () => ({ top: 400 + index * 40, bottom: 440 + index * 40, left: 0, right: 200, width: 200, height: 40 } as DOMRect) })
+  one<HTMLElement>('.sortable-item[data-value="billing"]').getBoundingClientRect = () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 } as DOMRect)
+  sortable(root)
+  take('onboarding', 420)
+  send('pointermove', 426)
+  assert.equal((root as HTMLElement).style.getPropertyValue('--sortable-size'), '40px')
+  assert.deepEqual(all('.sortable-item-back, .sortable-item-forward'), [], 'nothing has been passed yet')
+  send('pointermove', 470)
+  send('pointerup', 470)
+  await settle()
+  assert.deepEqual(order(), ['billing', 'search', 'onboarding', 'exports'])
+})
+
+test('sortable: a window that loses focus does not drop the item the keys hold', async () => {
+  const { root, handle, press, pressed, document, window } = setup()
+  sortable(root)
+  handle('billing').focus()
+  await press('billing')
+  document.hasFocus = () => false
+  handle('billing').dispatchEvent(new window.FocusEvent('focusout', { bubbles: true }) as any)
+  assert.deepEqual(pressed(), ['billing'])
+})

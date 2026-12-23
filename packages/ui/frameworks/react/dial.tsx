@@ -45,23 +45,28 @@ export interface DialProps extends Omit<ComponentProps<'div'>, 'defaultValue' | 
 export function Dial({ value, defaultValue, onValueChange, onValueCommit, min = 0, max, step = 1, page, full, label, text, name, ticks, marks, wheel = false, disabled, className, style, ...root }: DialProps) {
   const greatest = max ?? (full ? 360 : 100)
   const [first] = useState(value ?? defaultValue ?? min)
-  /** The value the dial holds: what `text` is written for, since a `text` given later is not for the first value. */
-  const held = useRef(first)
+  const handle = useRef<ReturnType<typeof dial> | null>(null)
+  /**
+   * The value the dial holds, read from the behavior, since a form's reset turns it back without a word: what
+   * `text` is written for, as a `text` given later is not for the first value.
+   */
+  const held = value ?? handle.current?.value ?? first
   const ref = useBehavior(dial, { step, page, text, wheel }, {
     value,
     defaultValue,
-    onValueChange: (next: number) => { held.current = next; onValueChange?.(next) },
+    onValueChange,
+    attached: (attached: unknown) => { handle.current = attached as ReturnType<typeof dial> | null },
     // The dial says change once a drag ends or a key or the wheel turned it, after the value has come out.
     on: { change: (event) => { if (event.target === event.currentTarget) onValueCommit?.(Number((event.currentTarget as Element).getAttribute('aria-valuenow'))) } },
   })
   return (
-    <div className={['dial', full && 'dial-full', className].filter(Boolean).join(' ')} role="slider" tabIndex={disabled ? -1 : 0} aria-label={label} aria-valuenow={first} aria-valuemin={min} aria-valuemax={greatest} aria-valuetext={text?.(value ?? held.current)} aria-disabled={disabled || undefined} style={{ '--dial-value': first, '--dial-min': min, '--dial-max': greatest, ...style } as CSSProperties} ref={ref} {...root}>
+    <div className={['dial', full && 'dial-full', className].filter(Boolean).join(' ')} role="slider" tabIndex={disabled ? -1 : 0} aria-label={label} aria-valuenow={first} aria-valuemin={min} aria-valuemax={greatest} aria-valuetext={text?.(held)} aria-disabled={disabled || undefined} style={{ '--dial-value': first, '--dial-min': min, '--dial-max': greatest, ...style } as CSSProperties} ref={ref} {...root}>
       {ticks !== undefined && <span className="dial-ticks" style={{ '--dial-ticks': ticks } as CSSProperties} />}
       {marks?.map(mark => <span className="dial-mark" key={mark.value} style={{ '--dial-at': mark.value } as CSSProperties}>{mark.label ?? String(mark.value)}</span>)}
-      <span className="dial-value">{text ? text(value ?? held.current) : String(value ?? held.current)}</span>
+      <span className="dial-value">{text ? text(held) : String(held)}</span>
       <span className="dial-thumb" />
       {/* React writes a field's value with every render, so it writes the value the dial holds. */}
-      {name !== undefined && <input type="hidden" name={name} value={value ?? held.current} disabled={disabled} />}
+      {name !== undefined && <input type="hidden" name={name} value={held} disabled={disabled} />}
     </div>
   )
 }

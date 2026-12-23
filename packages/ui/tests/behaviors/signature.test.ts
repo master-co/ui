@@ -47,7 +47,7 @@ function setup(root?: State, name?: string) {
   const status = () => page.one('.signature-status').textContent
   /** Draw a stroke through these points of the page, a millisecond apart, with the mouse unless said otherwise. */
   const stroke = (points: [number, number][], init: Record<string, unknown> = {}) => {
-    const base = { pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse', ...init }
+    const base = { pointerId: 1, isPrimary: true, button: 0, buttons: 1, pointerType: 'mouse', ...init }
     points.forEach(([clientX, clientY], index) => page.pointer(pad, index === 0 ? 'pointerdown' : 'pointermove', { ...base, clientX, clientY }))
     page.pointer(pad, 'pointerup', { ...base, clientX: points.at(-1)![0], clientY: points.at(-1)![1] })
   }
@@ -72,7 +72,7 @@ test('signature: a pointer draws a stroke in the units of the viewBox, says inpu
 test('signature: a mouse that moves slowly draws a heavier line than one that moves fast; a pen gives its own pressure', () => {
   const { root, pad, pointer } = setup()
   const handle = signature(root)
-  const base = { pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse' }
+  const base = { pointerId: 1, isPrimary: true, button: 0, buttons: 1, pointerType: 'mouse' }
   pointer(pad, 'pointerdown', { ...base, clientX: 120, clientY: 100 })
   // happy-dom stamps events with the time they are made: these two are made a few milliseconds apart at most.
   for (let x = 121; x < 130; x++) pointer(pad, 'pointermove', { ...base, clientX: x, clientY: 100 })
@@ -265,4 +265,57 @@ test('signature: a stroke reads the layout and the weight once as it begins, not
   }
   assert.equal(boxes, 1, 'the drawing\'s box is read as the stroke begins')
   assert.equal(styles, 1, 'and its weight')
+})
+
+test('signature: a mouse whose release never arrived draws no further, and the pad takes the next stroke', () => {
+  const { root, pad, pointer, heard, stroke } = setup()
+  const handle = signature(root)
+  const mouse = { pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse' }
+  pointer(pad, 'pointerdown', { ...mouse, buttons: 1, clientX: 150, clientY: 100 })
+  pointer(pad, 'pointermove', { ...mouse, buttons: 1, clientX: 200, clientY: 110 })
+  // A menu opened over the pad took the release.
+  pointer(pad, 'pointermove', { ...mouse, buttons: 0, clientX: 300, clientY: 130 })
+  assert.equal(handle.value[0].length, 2)
+  assert.deepEqual(heard, ['input', 'input', 'change'])
+  stroke([[150, 100], [200, 110]])
+  assert.equal(handle.value.length, 2)
+})
+
+test('signature: a press starts afresh when the release of the one before was never heard; a palm beside a pen draws nothing', () => {
+  const { root, pad, pointer } = setup()
+  const handle = signature(root)
+  pointer(pad, 'pointerdown', { pointerId: 5, isPrimary: true, button: 0, pointerType: 'pen', clientX: 150, clientY: 100 })
+  pointer(pad, 'pointerdown', { pointerId: 6, isPrimary: true, button: 0, pointerType: 'touch', clientX: 300, clientY: 150 })
+  assert.equal(handle.value.length, 1, 'a palm takes nothing from the pen')
+  pointer(pad, 'pointerdown', { pointerId: 7, isPrimary: true, button: 0, pointerType: 'pen', clientX: 200, clientY: 100 })
+  pointer(pad, 'pointermove', { pointerId: 7, pointerType: 'pen', clientX: 220, clientY: 100 })
+  assert.deepEqual(handle.value.map(each => each.length), [1, 2])
+})
+
+test('signature: a reset, or a value set, while a stroke is drawn ends the stroke', async () => {
+  const { root, pad, pointer, heard, one, value } = setup()
+  const handle = signature(root)
+  const pen = { pointerId: 1, isPrimary: true, button: 0, pointerType: 'pen' }
+  pointer(pad, 'pointerdown', { ...pen, clientX: 150, clientY: 100 })
+  one<HTMLFormElement>('form').reset()
+  await new Promise(resolve => setTimeout(resolve, 0))
+  heard.length = 0
+  pointer(pad, 'pointermove', { ...pen, clientX: 200, clientY: 100 })
+  pointer(pad, 'pointerup', { ...pen, clientX: 200, clientY: 100 })
+  assert.deepEqual([handle.value, value.value, heard], [[], '', []], 'after a reset')
+  pointer(pad, 'pointerdown', { ...pen, clientX: 150, clientY: 100 })
+  handle.value = [[[10, 10, .5], [20, 20, .5]]]
+  heard.length = 0
+  pointer(pad, 'pointermove', { ...pen, clientX: 200, clientY: 100 })
+  assert.deepEqual([handle.value.length, handle.value[0].length, heard], [1, 2, []], 'after a value')
+})
+
+test('signature: a pad locked while a stroke is drawn takes no more of it', () => {
+  const { root, pad, pointer } = setup()
+  const handle = signature(root)
+  const pen = { pointerId: 1, isPrimary: true, button: 0, pointerType: 'pen' }
+  pointer(pad, 'pointerdown', { ...pen, clientX: 150, clientY: 100 })
+  root.classList.add('signature-readonly')
+  pointer(pad, 'pointermove', { ...pen, clientX: 200, clientY: 100 })
+  assert.equal(handle.value[0].length, 1)
 })

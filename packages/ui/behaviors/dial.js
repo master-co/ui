@@ -24,9 +24,9 @@
  * wheel moved it. Both bubble.
  *
  * The function the behavior returns has a `value`: the number. Set it to turn the dial from outside; that
- * dispatches nothing.
+ * dispatches nothing. A form's reset turns it back to the value it had when the behavior was attached.
  */
-import { valued, write } from './internal.js'
+import { afterReset, valued, write } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -218,6 +218,11 @@ export function dial(root, { step = 1, page, text, wheel = false } = {}) {
 
   root.addEventListener('pointermove', (event) => {
     if (event.pointerId !== held) return
+    // A press whose release never arrived, as when a menu opened over it, is over once no button is down.
+    if (disabled() || (event.pointerType === 'mouse' && event.buttons === 0)) {
+      release(event)
+      return
+    }
     const degrees = pointed(event)
     if (degrees !== null) set(at(degrees + offset, share()))
   }, { signal })
@@ -273,6 +278,10 @@ export function dial(root, { step = 1, page, text, wheel = false } = {}) {
   if (root.hasAttribute('aria-valuemin')) root.style.setProperty('--dial-min', String(least()))
   if (root.hasAttribute('aria-valuemax')) root.style.setProperty('--dial-max', String(greatest()))
   draw(fit(now()))
+
+  // A form's reset leaves a hidden input and the dial as they are: the value the dial started with is drawn again.
+  const first = now()
+  afterReset(field ? field.form : root.closest('form'), signal, () => draw(first))
 
   return valued(() => controller.abort(), now, (value) => {
     if (!Number.isFinite(value)) return

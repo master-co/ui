@@ -91,7 +91,7 @@ useBehavior(root, gradient, () => ({ value: first, draw: (next: GradientValue) =
         <fieldset class="gradient-offset">
           <legend class="mb(6) text-xs font-medium fg-text-muted">{{ words.position }}</legend>
           <input type="range" class="slider" min="0" max="100" step="1" :value.attr="first.stops[0]!.offset" :aria-label="words.position" />
-          <input type="number" class="input input-sm w(72)" min="0" max="100" step="0.1" :value.attr="first.stops[0]!.offset" :aria-label="`${words.position}, %`" />
+          <input type="number" class="input input-sm (width:4.5rem)" min="0" max="100" step="0.1" :value.attr="first.stops[0]!.offset" :aria-label="`${words.position}, %`" />
         </fieldset>
         <fieldset class="gradient-type">
           <legend class="mb(6) text-xs font-medium fg-text-muted">{{ words.type }}</legend>
@@ -109,8 +109,8 @@ useBehavior(root, gradient, () => ({ value: first, draw: (next: GradientValue) =
           </fieldset>
           <fieldset class="gradient-center">
             <legend class="mb(6) text-xs font-medium fg-text-muted">{{ words.center }}</legend>
-            <input type="number" class="input input-sm w(72)" min="0" max="100" :value.attr="first.center[0]" :aria-label="words.centerX" />
-            <input type="number" class="input input-sm w(72)" min="0" max="100" :value.attr="first.center[1]" :aria-label="words.centerY" />
+            <input type="number" class="input input-sm (width:4.5rem)" min="0" max="100" :value.attr="first.center[0]" :aria-label="words.centerX" />
+            <input type="number" class="input input-sm (width:4.5rem)" min="0" max="100" :value.attr="first.center[1]" :aria-label="words.centerY" />
           </fieldset>
         </div>
       </div>

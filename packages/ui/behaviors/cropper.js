@@ -413,6 +413,11 @@ export function cropper(root, { ratio, step, min, maxZoom = 4, describe = sayCro
 
   root.addEventListener('pointermove', (event) => {
     if (!pointers.has(event.pointerId) || !gesture) return
+    // A press whose release never arrived, as when a menu opened over it, is over once no button is down.
+    if (event.pointerType === 'mouse' && event.buttons === 0) {
+      release(event)
+      return
+    }
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
     const { kind, start, from, frame, edges } = gesture
     const { middle, distance } = spread()
@@ -503,6 +508,15 @@ export function cropper(root, { ratio, step, min, maxZoom = 4, describe = sayCro
   root.ownerDocument.addEventListener('change', (event) => {
     const input = slider()
     if (panned() && input && event.target === input && !disabled()) settled()
+  }, { signal })
+  // A form's reset puts the range input back without an event: the picture follows its thumb, and says nothing.
+  root.ownerDocument.addEventListener('reset', (event) => {
+    setTimeout(() => {
+      const input = slider()
+      if (signal.aborted || event.defaultPrevented || !panned() || !input || input.form !== event.target) return
+      const zoom = parseFloat(input.value)
+      if (Number.isFinite(zoom)) place(fitted(zoomed(current(), zoom)), true)
+    })
   }, { signal })
 
   return detach

@@ -39,6 +39,10 @@
  * as far as it, a press on a handle beyond it sets the carried item down beside it, and a drag stops against it:
  * the carried item goes no further than the last place it may take, however far the pointer goes on. Each time
  * the status region says which item is locked. Setting `value` is the page's own order, and no lock holds it.
+ * It ends a move in progress first, since the places that move was between are the old order's.
+ *
+ * An item that is `hidden`, such as one a filter leaves out, keeps its place in the order and is not counted: a
+ * key passes over it, and nothing makes room for it.
  *
  * Items may be written by something else, such as a framework that renders them from its own list. Give
  * `move`, and the script moves no node: it calls `move(from, to)` with the two places, and waits for the
@@ -107,6 +111,8 @@ export function sortable(root, { messages = {}, move } = {}) {
     }
     return label(item)
   }
+  /** The items on show: a hidden one has its place in the order, and none for the reader. */
+  const shown = () => items().filter((item) => !item.hidden)
   const row = () => root.classList.contains('sortable-row')
   /**
    * The status region: inside the root, right after it, or, for the body of a table, which holds only rows and
@@ -125,10 +131,11 @@ export function sortable(root, { messages = {}, move } = {}) {
    * @param {number} index
    */
   const place = (item, index) => {
+    // Inserted again where it is, a node would lose the focus it holds.
+    if (items()[index] === item) return
     const others = items().filter((each) => each !== item)
     const container = /** @type {HTMLElement} */ (item.parentElement)
     const before = others[index] ?? others.at(-1)?.nextSibling ?? null
-    if (before === item) return
     const host = /** @type {any} */ (container)
     if (typeof host.moveBefore === 'function') {
       try {
@@ -148,6 +155,8 @@ export function sortable(root, { messages = {}, move } = {}) {
       const order = [next ?? []].flat().map(String)
       const current = items()
       if (current.map(valueOfItem).join('\n') === order.join('\n')) return
+      // The order an owner sets while it carries out a move is that move.
+      if (!moving) letGo()
       const ranked = [...current].sort((a, b) => {
         const at = (/** @type {Element} */ item) => {
           const index = order.indexOf(valueOfItem(item))
@@ -201,6 +210,8 @@ export function sortable(root, { messages = {}, move } = {}) {
     const made = /** @type {Promise<unknown>} */ (running.updateCallbackDone)
     // Whoever waits for the change hears of its failure; nobody has to.
     made.catch(() => {})
+    // A transition the next one cuts short still made its change: only its animation is given up.
+    running.ready?.catch(() => {})
     return Object.assign(running.finished.catch(() => {}).finally(done), { made })
   }
 
@@ -240,12 +251,14 @@ export function sortable(root, { messages = {}, move } = {}) {
   let grabbed = null
   /** True while a key's move is running: the blur it may cause is not leaving the handle. */
   let moving = false
+  /** The key's move that is running, for what has to come after it. */
+  let running = /** @type {Promise<unknown>} */ (Promise.resolve())
   /** True once a drag has ended, until the next press: the click its release makes is not a press. */
   let released = false
 
   const handleOf = (/** @type {Element | null} */ item) => /** @type {HTMLElement | null} */ (item?.querySelector('.sortable-handle') ?? null)
   /** @returns {[number, number]} */
-  const position = (/** @type {HTMLElement} */ item) => [items().indexOf(item) + 1, items().length]
+  const position = (/** @type {HTMLElement} */ item) => [shown().indexOf(item) + 1, shown().length]
 
   /** An item the reader may not move, its handle disabled: it keeps its place, and no move crosses it. */
   const locked = (/** @type {Element} */ item) => Boolean(/** @type {HTMLButtonElement | null} */ (handleOf(item))?.disabled)
@@ -297,14 +310,25 @@ export function sortable(root, { messages = {}, move } = {}) {
     announce(say.cancel(nameOf(current), ...position(current)))
   }
 
+  /** Forget an item picked up that has left the list since: nothing says so when it goes. */
+  const forget = () => {
+    if (grabbed && !moving && !root.contains(grabbed.item)) grabbed = null
+  }
+
   root.addEventListener('click', async (event) => {
     const handle = /** @type {HTMLElement | null} */ (/** @type {Element} */ (event.target).closest('.sortable-handle'))
     const item = /** @type {HTMLElement | null} */ (handle?.closest('.sortable-item') ?? null)
     if (!handle || !item || item.closest('.sortable') !== root) return
     if (/** @type {HTMLButtonElement} */ (handle).disabled) return
-    // Enter and Space: pick up and drop where it is.
+    forget()
+    // Enter and Space: pick up and drop where it is. Not under a pointer that is dragging: it has the item.
     if (/** @type {MouseEvent} */ (event).detail === 0) {
-      if (grabbed?.item === item) drop(item)
+      if (drag?.dragging) return
+      if (grabbed?.item === item) {
+        // Pressed before an arrow's move is made, it drops the item where that move puts it.
+        if (moving) await running
+        if (grabbed) drop(grabbed.item)
+      }
       else {
         if (grabbed) drop(grabbed.item)
         pick(item)
@@ -360,7 +384,9 @@ export function sortable(root, { messages = {}, move } = {}) {
       : /** @type {Record<string, number>} */ ({ ArrowDown: 1, ArrowUp: -1 })
     if (event.key === 'Escape') {
       event.preventDefault()
-      await cancel(item)
+      // Pressed before an arrow's move is made, it takes that move back too.
+      if (moving) await running
+      if (grabbed) await cancel(grabbed.item)
       return
     }
     if (!(event.key in steps) && event.key !== 'Home' && event.key !== 'End') return
@@ -368,7 +394,10 @@ export function sortable(root, { messages = {}, move } = {}) {
     if (moving) return
     const list = items()
     const from = list.indexOf(item)
-    const wanted = event.key === 'Home' ? 0 : event.key === 'End' ? list.length - 1 : from + steps[event.key]
+    let wanted = event.key === 'Home' ? list.indexOf(shown()[0]) : event.key === 'End' ? list.indexOf(shown()[shown().length - 1]) : from + steps[event.key]
+    // A place is one the reader sees: a step goes on past the hidden items, and past the last shown one there is none.
+    while (event.key in steps && list[wanted]?.hidden) wanted += steps[event.key]
+    if (!list[wanted]) wanted = from
     // No further than a locked item: the step that would cross it moves nothing, and Home and End stop beside it.
     const { least, most, before, after } = reach(item)
     const to = Math.min(most, Math.max(least, wanted))
@@ -382,7 +411,9 @@ export function sortable(root, { messages = {}, move } = {}) {
     // A `move` that throws or rejects leaves the list as it was and still able to move. The next key waits for
     // the item to be in its place, not for the glide to end: three presses of an arrow are three places.
     try {
-      await shift(item, to).made
+      const { made } = shift(item, to)
+      running = made.catch(() => {})
+      await made
     } finally {
       moving = false
     }
@@ -396,6 +427,8 @@ export function sortable(root, { messages = {}, move } = {}) {
   root.addEventListener('focusout', (event) => {
     if (!grabbed || moving) return
     if (/** @type {Element} */ (event.target).closest('.sortable-item') !== grabbed.item) return
+    // A window that loses focus has not left the handle: the item is still held when the reader comes back.
+    if (document.hasFocus?.() === false) return
     drop(grabbed.item)
   }, { signal })
 
@@ -478,7 +511,12 @@ export function sortable(root, { messages = {}, move } = {}) {
     drag.from = list.indexOf(drag.item)
     drag.to = drag.from
     drag.others = list.filter((each) => each !== drag?.item)
-    drag.middles = drag.others.map((each) => settled(each, origin))
+    // A hidden item has no box. It stands with the shown one before it, or with the first when it leads the list,
+    // so it is passed as that one is.
+    let middle = NaN
+    drag.middles = drag.others.map((each) => (each.hidden ? middle : middle = settled(each, origin)))
+    const first = drag.middles.find(Number.isFinite) ?? 0
+    drag.middles = drag.middles.map((each) => (Number.isFinite(each) ? each : first))
     drag.middle = settled(drag.item, origin)
     drag.rtl = row() && getComputedStyle(root)?.direction === 'rtl'
     // Between locked items: the places it may take, and how far along the screen the last of them is on each
@@ -486,7 +524,8 @@ export function sortable(root, { messages = {}, move } = {}) {
     const { least, most, before, after } = reach(drag.item)
     Object.assign(drag, { least, most, before, after })
     const own = laid(drag.item)
-    const ends = [laid(list[least]), laid(list[most])]
+    const within = list.slice(least, most + 1).filter((each) => !each.hidden)
+    const ends = [laid(within[0]), laid(within[within.length - 1])]
     const [low, high] = drag.rtl ? [after, before] : [before, after]
     drag.min = low ? Math.min(...ends.map((each) => each.start)) - own.start : -Infinity
     drag.max = high ? Math.max(...ends.map((each) => each.start + each.size)) - (own.start + own.size) : Infinity
@@ -581,7 +620,7 @@ export function sortable(root, { messages = {}, move } = {}) {
    * @param {HTMLElement} item
    */
   const room = (item) => {
-    const list = items()
+    const list = shown()
     const index = list.indexOf(item)
     const next = list[index + 1]
     const before = list[index - 1]
@@ -593,7 +632,10 @@ export function sortable(root, { messages = {}, move } = {}) {
 
   const end = (/** @type {boolean} */ keep) => {
     if (!drag) return
-    const { item, handle, dragging, to, frame } = drag
+    const { item, handle, dragging, to, frame, others } = drag
+    const list = items()
+    // Items added, taken away or put in another order since it was picked up: the place it was aimed at is gone.
+    if (list[drag.from] !== item || list.length !== others.length + 1 || list.filter((each) => each !== item).some((each, index) => each !== others[index])) keep = false
     // Let go while a locked item held it back: the status says which one, read before anything moves.
     const stopped = keep && drag.past ? stoppedBy((drag.wall > 0) === !drag.rtl ? drag.after : drag.before) : ''
     cancelAnimationFrame(frame)
@@ -607,7 +649,7 @@ export function sortable(root, { messages = {}, move } = {}) {
       item.style.removeProperty('--sortable-offset')
       handle.setAttribute('aria-pressed', 'false')
       root.style.removeProperty('--sortable-size')
-      if (!keep) announce(say.cancel(nameOf(item), ...position(item)))
+      if (!keep && item.isConnected) announce(say.cancel(nameOf(item), ...position(item)))
       // It never left its place, and the reader hears what kept it there.
       else if (stopped) announce(say.move(nameOf(item), ...position(item)) + stopped)
       return
@@ -621,12 +663,17 @@ export function sortable(root, { messages = {}, move } = {}) {
       root.style.removeProperty('--sortable-size')
       return current
     }
-    shift(item, to, () => {
+    // Another press waits for the item to be in its place, not for the glide to end.
+    moving = true
+    const free = () => { moving = false }
+    const carried = shift(item, to, () => {
       unmark()
       item.style.removeProperty('--sortable-offset')
       // The item is in its place: the page hears of the order it can now read.
       changed()
-    }).then(() => {
+    })
+    carried.made.then(free, free)
+    carried.then(() => {
       const current = settle()
       if (current) announce(say.drop(nameOf(current), ...position(current)) + stopped)
     }, () => {
@@ -640,9 +687,10 @@ export function sortable(root, { messages = {}, move } = {}) {
   root.addEventListener('pointerdown', (event) => {
     const handle = /** @type {HTMLElement | null} */ (/** @type {Element} */ (event.target).closest('.sortable-handle'))
     const item = /** @type {HTMLElement | null} */ (handle?.closest('.sortable-item') ?? null)
-    if (!handle || !item || item.closest('.sortable') !== root || event.button !== 0 || !event.isPrimary || drag) return
+    if (!handle || !item || item.closest('.sortable') !== root || event.button !== 0 || !event.isPrimary || drag || moving) return
     if (/** @type {HTMLButtonElement} */ (handle).disabled) return
     released = false
+    forget()
     // With an item picked up, a press on a handle chooses where it goes: focus stays on the picked handle, so
     // the item is not dropped before the click.
     if (grabbed) {
@@ -671,6 +719,8 @@ export function sortable(root, { messages = {}, move } = {}) {
     drag.last = axis(event)
     if (!drag.dragging) {
       if (Math.abs(drag.last - drag.start) < threshold) return
+      // An item the keys picked up since the press is dropped where it is before this one is carried.
+      if (grabbed) drop(grabbed.item)
       drag.dragging = true
       // Measured before anything is carried or makes room.
       measure()
@@ -709,11 +759,12 @@ export function sortable(root, { messages = {}, move } = {}) {
     if (drag?.dragging && event.pointerId === drag.id && event.target === drag.handle) end(false)
   }, { signal })
 
-  // Detached while an item is carried or held: everything the drag and the pick wrote is taken back, without a word.
-  signal.addEventListener('abort', () => {
+  /** Let go of an item that is carried or held: everything the drag and the pick wrote is taken back, without a word. */
+  const letGo = () => {
     if (drag) {
       cancelAnimationFrame(drag.frame)
       if (drag.dragging) {
+        released = true
         unmark()
         drag.item.style.removeProperty('--sortable-offset')
         drag.handle.setAttribute('aria-pressed', 'false')
@@ -723,7 +774,8 @@ export function sortable(root, { messages = {}, move } = {}) {
     drag = null
     if (grabbed) handleOf(grabbed.item)?.setAttribute('aria-pressed', 'false')
     grabbed = null
-  })
+  }
+  signal.addEventListener('abort', letGo)
 
   return detach
 }

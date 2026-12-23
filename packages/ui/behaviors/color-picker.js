@@ -450,6 +450,11 @@ export function colorPicker(root, { valueText = describe } = {}) {
 
   root.addEventListener('pointermove', (event) => {
     if (event.pointerId !== held || disabled()) return
+    // A press whose release never arrived, as when a menu opened over it, is over once no button is down.
+    if (event.pointerType === 'mouse' && event.buttons === 0) {
+      release(event)
+      return
+    }
     const area = part('area')
     if (area) follow(event, area)
   }, { signal })

@@ -55,8 +55,9 @@ export function splitter(root, { step = 5 } = {}) {
   const now = () => number('aria-valuenow', 50)
   /** The size the stylesheet lays out from, which is finer than the whole number assistive technology reads. */
   const size = () => {
-    const own = parseFloat(root.style.getPropertyValue('--splitter-size'))
-    return Number.isFinite(own) ? own : now()
+    // A length the page wrote, such as 240px, is no share of the container: the handle's own number stands for it.
+    const own = root.style.getPropertyValue('--splitter-size').trim()
+    return /^[\d.]+%$/.test(own) ? parseFloat(own) : now()
   }
   const changed = () => handle.dispatchEvent(new Event('change', { bubbles: true }))
 
@@ -97,8 +98,10 @@ export function splitter(root, { step = 5 } = {}) {
   }
 
   handle.addEventListener('pointerdown', (event) => {
-    // One pointer holds the handle: a second finger that lands on it while the first drags takes nothing.
-    if (event.button !== 0 || disabled() || (held !== null && held !== event.pointerId)) return
+    if (event.button !== 0 || disabled()) return
+    // One pointer holds the handle: a second finger that lands on it while the first drags takes nothing. A
+    // primary pointer always starts afresh, even if the release of the one before was never heard.
+    if (held !== null && held !== event.pointerId && !event.isPrimary) return
     held = event.pointerId
     moved = false
     // The handle stays where it was taken hold of under the pointer, so a press beside the line does not jump.
@@ -110,6 +113,11 @@ export function splitter(root, { step = 5 } = {}) {
 
   handle.addEventListener('pointermove', (event) => {
     if (event.pointerId !== held) return
+    // A press whose release never arrived, as when a menu opened over it, is over once no button is down.
+    if (disabled() || (event.pointerType === 'mouse' && event.buttons === 0)) {
+      release(event)
+      return
+    }
     const at = place(event)
     if (Number.isFinite(at) && set(at - grip)) moved = true
   }, { signal })

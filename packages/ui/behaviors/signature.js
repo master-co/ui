@@ -204,6 +204,8 @@ export function signature(root, { drawn = 'Signature drawn', cleared = 'Signatur
 
   /** The pointer drawing a stroke, the time of its last point, and the stroke. */
   let held = /** @type {number | null} */ (null)
+  /** What kind of pointer that is: a palm that lands beside a pen is a touch, and takes nothing from it. */
+  let kind = ''
   let time = 0
   /** @type {SignatureStroke} */
   let stroke = []
@@ -262,13 +264,23 @@ export function signature(root, { drawn = 'Signature drawn', cleared = 'Signatur
     return [round(x), round(y), Math.round(pressure * 100) / 100]
   }
 
+  /** Forget the pointer that draws: the strokes are no longer the ones it was drawing on. */
+  const letGo = () => {
+    held = null
+    frame = null
+  }
+
   const surface = pad()
   if (surface && ink()) {
     surface.addEventListener('pointerdown', (event) => {
-      if (held !== null || !event.isPrimary || event.button !== 0 || locked()) return
+      if (!event.isPrimary || event.button !== 0 || locked()) return
+      if (held !== null && event.pointerId !== held && event.pointerType !== kind) return
       // A button in the pad keeps its click.
       if (/** @type {Element} */ (event.target).closest('button, input, a, .signature-actions')) return
+      // A primary pointer of the same kind starts afresh: the release of the one before was never heard.
+      finish()
       held = event.pointerId
+      kind = event.pointerType
       frame = { map: measure(), weight: weight() }
       time = event.timeStamp
       stroke = []
@@ -282,6 +294,11 @@ export function signature(root, { drawn = 'Signature drawn', cleared = 'Signatur
 
     surface.addEventListener('pointermove', (event) => {
       if (event.pointerId !== held) return
+      // A press whose release never arrived, as when a menu opened over it, is over once no button is down.
+      if (locked() || (event.pointerType === 'mouse' && event.buttons === 0)) {
+        finish()
+        return
+      }
       // A fast hand moves further than one event a frame says: the events the browser merged are points too.
       const events = event.getCoalescedEvents?.() ?? []
       for (const each of events.length ? events : [event]) {
@@ -293,13 +310,16 @@ export function signature(root, { drawn = 'Signature drawn', cleared = 'Signatur
       dispatch('input')
     }, { signal })
 
-    /** @param {PointerEvent} event */
-    const release = (event) => {
-      if (event.pointerId !== held) return
-      held = null
-      frame = null
+    /** End the stroke under way, if there is one, and say so. */
+    const finish = () => {
+      if (held === null) return
+      letGo()
       dispatch('change')
       if (strokes.length === 1) say(drawn)
+    }
+    /** @param {PointerEvent} event */
+    const release = (event) => {
+      if (event.pointerId === held) finish()
     }
     surface.addEventListener('pointerup', release, { signal })
     surface.addEventListener('pointercancel', release, { signal })
@@ -321,6 +341,7 @@ export function signature(root, { drawn = 'Signature drawn', cleared = 'Signatur
   // A form's reset takes the drawing with it, as it empties the typed name beside it.
   afterReset(field()?.form, signal, () => {
     if (!strokes.length) return
+    letGo()
     strokes = []
     draw()
   })
@@ -337,6 +358,7 @@ export function signature(root, { drawn = 'Signature drawn', cleared = 'Signatur
     set: (/** @type {SignatureStroke[]} */ next) => {
       const given = Array.isArray(next) ? next.filter((each) => Array.isArray(each) && each.length).map((each) => each.map((point) => /** @type {[number, number, number]} */ ([Number(point[0]), Number(point[1]), Number(point[2] ?? .5)]))) : []
       if (JSON.stringify(given) === JSON.stringify(strokes)) return
+      letGo()
       strokes = given
       draw()
     },

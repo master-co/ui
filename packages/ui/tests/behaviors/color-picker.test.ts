@@ -423,3 +423,14 @@ test('color picker: a move writes only what changed, and the hue it did not move
   assert.ok(!names.includes('aria-valuemin') && !names.includes('aria-valuemax'), `the ends are not written again: ${names}`)
   assert.ok(names.includes('aria-valuenow'))
 })
+
+test('color picker: a mouse whose release never arrived moves the thumb no further, and the change it made is said', () => {
+  const { root, area, pointer, heard, channels } = setup()
+  colorPicker(root)
+  pointer(area, 'pointerdown', { pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: 1, clientX: 100 + 185, clientY: 50 + 40 })
+  const held = channels()
+  heard.length = 0
+  pointer(area, 'pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 110, clientY: 60 })
+  assert.deepEqual(channels(), held)
+  assert.deepEqual(heard, ['change:color-picker-thumb'])
+})

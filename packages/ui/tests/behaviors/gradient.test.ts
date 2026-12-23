@@ -270,3 +270,72 @@ test('gradient: a move of a stop leaves the controls it does not change alone', 
   assert.deepEqual(observer.takeRecords().map((record: any) => `${record.target.className}:${record.attributeName}`), [], 'no control is written again')
   observer.disconnect()
 })
+
+const withPicker = `<form>${markup.replace('<div class="gradient-offset">', `<fieldset class="gradient-color"><legend>Color</legend>
+      <div class="color-picker">
+        <div class="color-picker-area"><div class="color-picker-thumb" role="slider" tabindex="0" aria-label="Lightness and chroma"></div></div>
+        <input type="range" class="slider color-picker-hue" min="0" max="360" aria-label="Hue">
+        <select class="select color-picker-format" aria-label="Format"><option value="hex">Hex</option></select>
+        <input class="input color-picker-text" value="#ff0000" aria-label="Color">
+      </div>
+    </fieldset>
+    <div class="gradient-offset">`)}</form>`
+
+test('gradient: locked, the color picker of the stop is locked with it, and the controls follow a lock put on or lifted later', async () => {
+  const page = dom(withPicker)
+  const root = page.one<HTMLElement>('.gradient')
+  gradient(root, { value })
+  const thumb = page.one('.color-picker-thumb')
+  const controls = () => page.all<HTMLInputElement>('.color-picker-hue, .color-picker-format, .color-picker-text').map(each => each.disabled)
+  for (const name of ['aria-disabled', 'aria-readonly']) {
+    root.setAttribute(name, 'true')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    assert.deepEqual([thumb.getAttribute('aria-disabled'), controls()], ['true', [true, true, true]], name)
+    assert.equal(page.one<HTMLButtonElement>('.gradient-add').disabled, true, 'and so are the others')
+    assert.equal(page.one('.gradient-stop').getAttribute('aria-disabled'), 'true')
+    root.removeAttribute(name)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    assert.deepEqual([thumb.getAttribute('aria-disabled'), controls()], [null, [false, false, false]], name)
+  }
+})
+
+test('gradient: a form\'s reset gives it back the value it started with, and says nothing', async () => {
+  const page = dom(withPicker)
+  const root = page.one<HTMLElement>('.gradient')
+  const handle = gradient(root, { value })
+  const heard: string[] = []
+  for (const type of ['input', 'change']) root.addEventListener(type, () => heard.push(type))
+  page.key(page.one('.gradient-stop[data-id="b"]'), 'Home')
+  page.click(page.one('.gradient-add'))
+  heard.length = 0
+  page.one<HTMLFormElement>('form').reset()
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.deepEqual(handle.value, gradientValue(value))
+  assert.equal(page.all('.gradient-stop').length, 2)
+  assert.equal(page.one<HTMLInputElement>('.gradient-type input[value="linear"]').checked, true)
+  assert.equal(page.one<HTMLInputElement>('.color-picker-text').value, '#ff0000')
+  assert.deepEqual(heard, [])
+})
+
+test('gradient: a stop removed under the pointer that drags it ends the drag: its neighbor does not follow', () => {
+  const { stop, pointer, key, handle, one, click } = setup()
+  one<HTMLElement>('.gradient-bar').getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 20, right: 200, bottom: 20, x: 0, y: 0 }) as DOMRect
+  click(one('.gradient-add'))
+  const id = handle.value.stops[2].id
+  pointer(stop(id), 'pointerdown', { button: 0, pointerId: 1, isPrimary: true })
+  pointer(stop(id), 'pointermove', { pointerId: 1, clientX: 100 })
+  key(stop(id), 'Delete')
+  const left = handle.value
+  pointer(one('.gradient-bar'), 'pointermove', { pointerId: 1, clientX: 40 })
+  assert.deepEqual(handle.value, left)
+})
+
+test('gradient: a mouse whose release never arrived moves the stop no further, and the change it made is said', () => {
+  const { stop, pointer, handle, one, heard } = setup()
+  one<HTMLElement>('.gradient-bar').getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 20, right: 200, bottom: 20, x: 0, y: 0 }) as DOMRect
+  pointer(stop('b'), 'pointerdown', { button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true })
+  pointer(stop('b'), 'pointermove', { buttons: 1, pointerId: 1, pointerType: 'mouse', clientX: 100 })
+  pointer(stop('b'), 'pointermove', { buttons: 0, pointerId: 1, pointerType: 'mouse', clientX: 20 })
+  assert.equal(handle.value.stops[1].offset, 50)
+  assert.deepEqual(heard, ['input', 'change'])
+})

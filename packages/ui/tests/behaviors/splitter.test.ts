@@ -331,3 +331,35 @@ test('splitter: a second pointer that lands on the handle while one drags it tak
   pointer(handle, 'pointerup', { pointerId: 1 })
   assert.deepEqual(heard, ['input', 'change'])
 })
+
+test('splitter: a mouse whose release never arrived moves the line no further, and the drag it made is ended', () => {
+  const { root, handle, pointer, heard, size } = setup()
+  splitter(root)
+  pointer(handle, 'pointerdown', { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 244 })
+  pointer(handle, 'pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 300 })
+  assert.equal(size(), '50%')
+  // A menu opened over the page took the release.
+  pointer(handle, 'pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 400 })
+  assert.equal(size(), '50%')
+  assert.deepEqual(heard, ['input', 'change'])
+})
+
+test('splitter: a new primary pointer takes the handle when the release of the one before was never heard', () => {
+  const { root, handle, pointer, size } = setup()
+  splitter(root)
+  pointer(handle, 'pointerdown', { pointerId: 1, isPrimary: true, clientX: 244 })
+  pointer(handle, 'pointerdown', { pointerId: 2, isPrimary: false, clientX: 244 })
+  pointer(handle, 'pointermove', { pointerId: 2, clientX: 300 })
+  assert.equal(size(), '36%', 'a second finger takes nothing')
+  pointer(handle, 'pointerdown', { pointerId: 3, isPrimary: true, clientX: 244 })
+  pointer(handle, 'pointermove', { pointerId: 3, clientX: 300 })
+  assert.equal(size(), '50%')
+})
+
+test('splitter: a size the page wrote in a length is not read as a percentage', () => {
+  const { root, handle, key, size } = setup('', '--splitter-size: 240px')
+  const handleOf = splitter(root)
+  assert.equal(handleOf.value, 36, 'the value assistive technology reads')
+  key(handle, 'ArrowRight')
+  assert.equal(size(), '41%')
+})
