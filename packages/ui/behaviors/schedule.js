@@ -68,7 +68,7 @@
  * the day the clocks change too, and a move keeps an event as long on the clock as it was. Converting between
  * zones and repeating events are the application's to resolve before the events arrive here.
  */
-import { pressed } from './internal.js'
+import { pressed, treeOf } from './internal.js'
 
 /**
  * @typedef {object} ScheduleEvent
@@ -629,15 +629,16 @@ export function scheduleLayout(given, options = {}) {
     entry.count = spans.filter((item) => item.first <= date && item.last >= date).length
     if (entry.count) entry.summary = `${entry.label}, ${counted(entry.count)}`
     entry.off = rest.includes(date.getDay())
-    // The pieces of the short events on this day's hours, a piece past midnight on each day it touches.
+    // The pieces of the short events on this day's hours, a piece past midnight on each day it touches. One that
+    // ends at midnight touches no other: it ends with its own day.
     const pieces = spans
-      .filter((item) => item.timed && !item.long && item.first <= date && /** @type {Date} */ (item.toDate) >= date)
+      .filter((item) => item.timed && !item.long && item.first <= date && item.last >= date)
       .map((item) => {
         const start = iso(item.first) === iso(date) ? item.from / 60 : 0
         const finish = iso(/** @type {Date} */ (item.toDate)) === iso(date) ? item.to / 60 : 24
-        return { item, finish, start, end: Math.max(finish, Math.min(24, start + least)), continued: item.first < date, continues: iso(/** @type {Date} */ (item.toDate)) !== iso(date) }
+        return { item, finish, start, end: Math.max(finish, Math.min(24, start + least)), continued: item.first < date, continues: item.last > date }
       })
-      .filter((entry) => entry.end > entry.start && !(entry.start === 0 && entry.continued && entry.end <= 0))
+      .filter((entry) => entry.end > entry.start)
       .sort((a, b) => (a.start - b.start) || (b.end - a.end) || a.item.event.id.localeCompare(b.item.event.id))
     // Events that overlap share the width: a cluster takes as many lanes as it needs at once.
     /** @type {{ entry: typeof pieces[number], lane: number }[]} */
@@ -953,6 +954,47 @@ export function schedule(root, options = {}) {
     else settle()
   }
 
+  /**
+   * Show a change that came from outside, not from what the reader pressed: what held focus in the body is written
+   * again with the rest, so what stands in its place takes the focus over.
+   */
+  function rewrite() {
+    const held = /** @type {HTMLElement | null} */ (treeOf(root).activeElement)
+    const again = !options.draw && held && body?.contains(held) ? standIn(held) : null
+    show()
+    const next = again?.()
+    if (next) next.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(pressed(page) ? { focusVisible: false } : {}) }))
+  }
+
+  /**
+   * How to find an element of the body once the body is written again: a slot and a number by their day, an event by
+   * what it opens, and what belongs to a day's more button by that day.
+   * @param {HTMLElement} held @returns {() => HTMLElement | null | undefined}
+   */
+  function standIn(held) {
+    if (held.matches('.schedule-slot')) {
+      const date = dateOf(held)
+      return () => slotOf(date)
+    }
+    if (held.matches('.schedule-date-number')) return () => numberOf(/** @type {HTMLButtonElement} */ (held).value)
+    const list = held.closest('.schedule-week [popover]')
+    if (list || held.matches('.schedule-more')) {
+      const id = list ? `${list.id}-more` : held.id
+      const owner = (/** @type {string} */ name) => [...root.querySelectorAll('.schedule-date')].find((each) => each.getAttribute('aria-owns')?.split(' ').includes(name))
+      const date = /** @type {HTMLButtonElement | null | undefined} */ (owner(id)?.querySelector('.schedule-date-number'))?.value ?? ''
+      return () => {
+        const cell = numberOf(date)?.closest('.schedule-date')
+        const buttons = /** @type {HTMLElement[]} */ ([...root.querySelectorAll('.schedule-more')])
+        return buttons.find((each) => owner(each.id) === cell) ?? numberOf(date)
+      }
+    }
+    const opens = (/** @type {Element} */ each) => each.getAttribute('href') ?? each.getAttribute('value')
+    // An event in pieces, over two weeks or past midnight, goes back to the piece that was held.
+    const pieces = () => /** @type {HTMLElement[]} */ ([...root.querySelectorAll('.schedule-event')]).filter((each) => !each.closest('.schedule-week [popover]') && opens(each) === opens(held))
+    const at = pieces().indexOf(held)
+    return () => pieces()[at] ?? pieces()[0]
+  }
+
   /* Focus, on something that was just written, or that a renderer is about to write. */
 
   /** @type {MutationObserver | null} */
@@ -972,7 +1014,7 @@ export function schedule(root, options = {}) {
     const go = () => {
       const found = find()
       if (!found || !found.isConnected) return false
-      if (page.activeElement !== found) found.focus(/** @type {FocusOptions} */ (quiet ? { focusVisible: false } : {}))
+      if (treeOf(root).activeElement !== found) found.focus(/** @type {FocusOptions} */ (quiet ? { focusVisible: false } : {}))
       return true
     }
     if (go() || !options.draw || typeof MutationObserver !== 'function') return
@@ -1077,8 +1119,9 @@ export function schedule(root, options = {}) {
 
   /**
    * What the pointer holds, from the press until the release: empty time, or an event by its body or its end.
+   * `hour` is the hour it was pressed at, which stays the same when the hours scroll under the pointer.
    * @type {{
-   *   kind: 'create' | 'move' | 'resize', pointer: number, touch: boolean, x: number, y: number, list: HTMLElement,
+   *   kind: 'create' | 'move' | 'resize', pointer: number, touch: boolean, x: number, y: number, hour: number, list: HTMLElement,
    *   held: HTMLButtonElement | null, item: ScheduleEvent | null, moving: boolean,
    *   to: { list: HTMLElement, start: number, end: number } | null, next: { start: string, end: string } | null
    * } | null}
@@ -1181,7 +1224,7 @@ export function schedule(root, options = {}) {
     const { from, to, per, at } = measure(drag.list)
     if (!(per > 0)) return
     if (drag.kind === 'create') {
-      const anchor = Math.max(from, Math.min(to - unit, Math.floor(at(drag.y) / unit) * unit))
+      const anchor = Math.max(from, Math.min(to - unit, Math.floor(drag.hour / unit) * unit))
       const here = Math.max(from, Math.min(to, snap(at(event.clientY))))
       const start = Math.min(anchor, here)
       const end = Math.max(anchor + unit, here)
@@ -1191,13 +1234,13 @@ export function schedule(root, options = {}) {
     }
     const item = /** @type {ScheduleEvent} */ (drag.item)
     const held = /** @type {HTMLButtonElement} */ (drag.held)
-    const by = Math.round((event.clientY - drag.y) / per / unit) * step
+    const by = Math.round((at(event.clientY) - drag.hour) / unit) * step
     const begins = read(held, '--start', from)
     const ends = read(held, '--end', begins + unit)
     if (drag.kind === 'resize') {
-      // Never shorter than a step, and never past the hours on show.
+      // Never shorter than a step, or than it already is, and never past the hours on show.
       const length = lasting(item.start, item.end)
-      const change = Math.max(step - length, Math.min(by, Math.round((to - ends) * 60)))
+      const change = Math.max(Math.min(0, step - length), Math.min(by, Math.round((to - ends) * 60)))
       drag.next = { start: item.start, end: later(item.end, 0, change) }
       drag.to = { list: drag.list, start: begins, end: Math.max(begins + unit, ends + change / 60) }
       mark(drag.list, drag.to.start, drag.to.end, item.title)
@@ -1237,7 +1280,7 @@ export function schedule(root, options = {}) {
     } catch {
       // A pointer the browser no longer knows cannot be captured; the document still hears it.
     }
-    drag = { kind, pointer: event.pointerId, touch: event.pointerType === 'touch', x: event.clientX, y: event.clientY, list, held, item, moving: false, to: null, next: null }
+    drag = { kind, pointer: event.pointerId, touch: event.pointerType === 'touch', x: event.clientX, y: event.clientY, hour: measure(list).at(event.clientY), list, held, item, moving: false, to: null, next: null }
   }, { signal })
 
   page.addEventListener('pointermove', (event) => {
@@ -1263,10 +1306,10 @@ export function schedule(root, options = {}) {
       let to = done.moving ? done.to : null
       if (!done.moving) {
         // A click, or a tap: an hour from the step it landed in.
-        const { from, to: last, per, at } = measure(done.list)
+        const { from, to: last, per } = measure(done.list)
         if (per > 0) {
           const length = Math.min(last - from, Math.max(unit, 1))
-          const start = Math.max(from, Math.min(last - length, Math.floor(at(done.y) / unit) * unit))
+          const start = Math.max(from, Math.min(last - length, Math.floor(done.hour / unit) * unit))
           to = { list: done.list, start, end: start + length }
         }
       }
@@ -1388,8 +1431,8 @@ export function schedule(root, options = {}) {
     if (!along && !across) return
     event.preventDefault()
     if (event.shiftKey) {
-      // The end moves, and the event stays at least a step long.
-      const change = Math.max(step - lasting(item.start, item.end), along)
+      // The end moves, and the event stays at least a step long, or as long as it is when that is shorter.
+      const change = Math.max(Math.min(0, step - lasting(item.start, item.end)), along)
       commit('resize', item, { start: item.start, end: later(item.end, 0, change) }, false)
       return
     }
@@ -1432,7 +1475,7 @@ export function schedule(root, options = {}) {
   let gave = false
   signal.addEventListener('abort', () => {
     // Not while the title holds focus, as it may when a renderer attaches again: taking it would drop the focus.
-    if (!gave || !title || title.getAttribute('tabindex') !== '-1' || page.activeElement === title) return
+    if (!gave || !title || title.getAttribute('tabindex') !== '-1' || treeOf(root).activeElement === title) return
     title.removeAttribute('tabindex')
   })
 
@@ -1496,11 +1539,16 @@ export function schedule(root, options = {}) {
       const next = today()
       if (next !== date) {
         date = next
-        show()
+        rewrite()
         return
       }
-      const box = /** @type {HTMLElement | null} */ (root.querySelector('.schedule.schedule-now'))
-      if (box) box.style.setProperty('--now', String(Math.min(scale(box)[1], Math.round(present(options.timeZone).minutes / 60 * 1000) / 1000)))
+      // The line comes when the clock reaches the hours on show and goes when it leaves them.
+      const box = /** @type {HTMLElement | null} */ (root.querySelector('.schedule-day[aria-current="date"]')?.closest('.schedule') ?? null)
+      if (!box) return
+      const [from, to] = scale(box)
+      const hour = present(options.timeZone).minutes / 60
+      box.classList.toggle('schedule-now', hour >= from && hour <= to)
+      box.style.setProperty('--now', String(Math.round(hour * 1000) / 1000))
     }, 30000))
     // In a test or on a server the clock must not keep the process alive.
     ticking.unref?.()
@@ -1516,7 +1564,7 @@ export function schedule(root, options = {}) {
         if (settled.date === value.date && settled.view === value.view) return
         cancel()
         value = settled
-        show()
+        rewrite()
       }
     },
     events: {
@@ -1525,7 +1573,7 @@ export function schedule(root, options = {}) {
       set: (/** @type {ScheduleEvent[]} */ next) => {
         cancel()
         events = Array.isArray(next) ? [...next] : []
-        show()
+        rewrite()
         arrive()
       }
     }

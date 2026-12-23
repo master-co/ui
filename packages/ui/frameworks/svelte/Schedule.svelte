@@ -87,6 +87,8 @@
       if (handle) handle.events = untrack(() => events)
     },
     on: {
+      // The behavior's own event and not a click: the click that ends a drag is not a press of the event.
+      select: (pressed) => { const { detail } = pressed as CustomEvent<{ event: ScheduleEvent } | undefined>; if (detail?.event) onEventClick?.(detail.event) },
       create: asked => onCreate?.((asked as CustomEvent<ScheduleStretch>).detail),
       move: (asked) => { asked.preventDefault(); onEventMove?.((asked as CustomEvent<ScheduleChange>).detail) },
       resize: (asked) => { asked.preventDefault(); onEventResize?.((asked as CustomEvent<ScheduleChange>).detail) },
@@ -122,7 +124,7 @@
   {#if item.event.href}
     <a id={name} class={['schedule-event', item.classes]} {style} href={item.event.href} aria-label={item.label}><span class="schedule-title">{item.title}</span>{#if item.time && !item.allDay}<span class="schedule-time">{item.time}</span>{/if}</a>
   {:else}
-    <button type="button" id={name} class={['schedule-event', item.classes]} {style} value={item.id} aria-label={item.label} onclick={() => onEventClick?.(item.event)}><span class="schedule-title">{item.title}</span>{#if item.time && !item.allDay}<span class="schedule-time">{item.time}</span>{/if}</button>
+    <button type="button" id={name} class={['schedule-event', item.classes]} {style} value={item.id} aria-label={item.label}><span class="schedule-title">{item.title}</span>{#if item.time && !item.allDay}<span class="schedule-time">{item.time}</span>{/if}</button>
   {/if}
 {/snippet}
 

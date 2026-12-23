@@ -22,10 +22,14 @@
     /* The width of a month button, which a title with a button on one side only keeps free on the other. */
     --calendar-turn: 2rem;
     display: inline-grid;
+    /* As wide as its seven cells, and no wider than its holder. */
+    grid-template-columns: minmax(0, auto);
     gap: .5rem;
     min-width: 0;
+    max-width: 100%;
     color: var(--color-text-strong);
-    font: 400 var(--font-size-secondary)/1 var(--font-family-figures, var(--font-family-sans));
+    /* On a phone enlarged text stops growing where two figures would fill a seventh of the screen and run together. */
+    font: 400 min(var(--font-size-secondary), 4.4vw)/1 var(--font-family-figures, var(--font-family-sans));
     font-feature-settings: inherit;
     font-variant-numeric: tabular-nums;
     user-select: none;
@@ -89,6 +93,8 @@
     font: var(--font-weight-title, var(--font-weight-control)) var(--font-size-body)/1.4 var(--font-family-title, var(--font-family-sans));
     font-feature-settings: inherit;
     text-align: center;
+    /* Where the reader's text leaves a name no room it breaks, and the month buttons beside it stay in the calendar. */
+    overflow-wrap: anywhere;
 
     /*
      * In a month of several the title may have a month button on one side only; it stays over the middle. A
@@ -162,11 +168,13 @@
 
   /*
    * Seven columns; rows keep 2px apart so a range reads as one band per week. The grid is as tall as the weekday
-   * names and six weeks, whatever the month holds, and its rows stand from the top.
+   * names and six weeks, whatever the month holds, and its rows stand from the top. Where the room is narrower than
+   * seven cells, in a small popover or with the reader's text enlarged, the columns share it and the cells keep
+   * their height.
    */
   .calendar-grid {
     display: grid;
-    grid-template-columns: repeat(7, var(--calendar-cell));
+    grid-template-columns: repeat(7, minmax(0, var(--calendar-cell)));
     align-content: start;
     row-gap: 2px;
     min-height: calc(var(--calendar-cell) * 6 + 1.75rem + 12px);
@@ -175,6 +183,7 @@
     &:has(.calendar-period) {
       grid-template-columns: repeat(3, 1fr);
       width: calc(var(--calendar-cell) * 7);
+      max-width: 100%;
       gap: 4px;
     }
   }
@@ -188,10 +197,13 @@
 
   .calendar-weekday {
     display: grid;
-    place-items: center;
+    /* A name wider than a shared column loses its end, and never lies over the next one. */
+    place-items: center safe center;
+    min-width: 0;
+    overflow: clip;
     height: 1.75rem;
     color: var(--color-text-muted);
-    font-size: var(--font-size-label);
+    font-size: min(var(--font-size-label), 3.75vw);
     font-weight: 400;
   }
 
@@ -219,15 +231,15 @@
     font-variant-numeric: tabular-nums;
     font-family: var(--font-family-figures, inherit);
 
-    /* A day answers at once, like a row in a menu. */
+    /* A day answers at once, like a row in a menu. The end of a range half made has a face of its own already. */
     @media (hover: hover) {
-      &:hover:not(:disabled, [aria-disabled="true"], [aria-selected="true"], [aria-pressed="true"]) {
+      &:hover:not(:disabled, [aria-disabled="true"], [aria-selected="true"], [aria-pressed="true"], .calendar-day-range-start, .calendar-day-range-end) {
         background: var(--color-surface-chip);
       }
     }
 
     /* Pressed: a step deeper than the pointer's tone. */
-    &:active:not(:disabled, [aria-disabled="true"], [aria-selected="true"], [aria-pressed="true"]) {
+    &:active:not(:disabled, [aria-disabled="true"], [aria-selected="true"], [aria-pressed="true"], .calendar-day-range-start, .calendar-day-range-end) {
       @apply --well-face-hover;
     }
 
@@ -258,6 +270,8 @@
       background: var(--color-surface-inverse);
       color: var(--color-text-inverse);
       box-shadow: var(--shadow-ink-mark);
+      /* Its number is the paper's color: it prints with the ink it stands on, and so do the ends of a range. */
+      print-color-adjust: exact;
     }
 
     /* Inside a range: a chip-toned band that runs from cell to cell, rounded where a week ends. */

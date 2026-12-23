@@ -445,3 +445,14 @@ test('wheel: a root without a column, and a column without options, attach witho
   one('#bare .wheel-column').dispatchEvent(new window.Event('scrollend') as any)
   detach()
 })
+
+test('wheel: keys that turn there and back before the column moves leave it where it rests', () => {
+  const { root, column, sent, key } = setup(interval, '', { arrive: false })
+  wheel(root)
+  column.scrollTop = 72
+  sent.length = 0
+  key(column, 'ArrowDown')
+  key(column, 'ArrowUp')
+  key(column, 'ArrowDown')
+  assert.deepEqual(sent.map(each => each.top), [108, 72, 108], 'one option on from the one under the mark')
+})

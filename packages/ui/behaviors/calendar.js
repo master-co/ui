@@ -47,8 +47,7 @@
  *
  * Days are local and Gregorian, kept at noon so that no daylight-saving change moves one to the day before.
  */
-import { pressed } from './internal.js'
-
+import { pressed, treeOf } from './internal.js'
 
 /** @typedef {'days' | 'months' | 'years'} CalendarView What the grid shows: the days of a month, the months of a year, or the years of a decade. */
 
@@ -577,7 +576,7 @@ export function calendar(root, options = {}) {
    */
   function limit(button, reached) {
     if (!button) return
-    if (reached && document.activeElement === button) cells.get(stop())?.focus(quiet())
+    if (reached && treeOf(root).activeElement === button) cells.get(stop())?.focus(quiet())
     button.disabled = reached
   }
 
@@ -658,7 +657,7 @@ export function calendar(root, options = {}) {
     }
     const shown = wanted()
     if (grids().some((grid, at) => holds(grid) !== shown[at])) {
-      if (inGrid(document.activeElement)) follow = true
+      if (inGrid(treeOf(root).activeElement)) follow = true
       // A renderer that writes the grid is asked for it; the cells are marked once it has written them.
       if (options.draw) return options.draw(iso(view === 'days' ? anchor : focused).slice(0, 7), view)
       build()
@@ -746,7 +745,7 @@ export function calendar(root, options = {}) {
    * @param {CalendarView} next
    */
   function show(next) {
-    if (inGrid(document.activeElement)) follow = true
+    if (inGrid(treeOf(root).activeElement)) follow = true
     if (view === 'days') resume = focused
     else if (next === 'days') focused = resume
     view = next
@@ -809,7 +808,7 @@ export function calendar(root, options = {}) {
   }, { signal })
   /** The day in the grids that has focus, which a range half made reaches to when the pointer is away. */
   const held = () => {
-    const cell = /** @type {HTMLButtonElement | null} */ (document.activeElement)
+    const cell = /** @type {HTMLButtonElement | null} */ (treeOf(root).activeElement)
     return cell && inGrid(cell) && cell.classList.contains('calendar-day') && !cell.disabled && parse(cell.value) ? cell.value : null
   }
   root.addEventListener('pointerleave', () => look(held()), { signal })
@@ -867,7 +866,9 @@ export function calendar(root, options = {}) {
 
     const from = dateOf(cell)
     if (!from) return
-    const weekday = (from.getDay() - weekStart + 7) % 7
+    // A week ends where its row does: a renderer may have drawn the weeks from another day than this script would.
+    const row = [...(cell.closest('.calendar-week')?.querySelectorAll('.calendar-day') ?? [])]
+    const weekday = row.length === 7 ? row.indexOf(cell) : (from.getDay() - weekStart + 7) % 7
     let to, step
     switch (event.key) {
       case 'ArrowLeft': step = -forward; to = shift(from, step); break
@@ -876,8 +877,9 @@ export function calendar(root, options = {}) {
       case 'ArrowDown': step = 7; to = shift(from, step); break
       case 'Home': step = 1; to = shift(from, -weekday); break
       case 'End': step = -1; to = shift(from, 6 - weekday); break
-      case 'PageUp': step = -1; to = months(from, event.shiftKey ? -12 : -1); break
-      case 'PageDown': step = 1; to = months(from, event.shiftKey ? 12 : 1); break
+      // The month is what is turned to: where its same day cannot be chosen, the nearest one in it that can.
+      case 'PageUp': step = -1; to = settle(months(from, event.shiftKey ? -12 : -1)); break
+      case 'PageDown': step = 1; to = settle(months(from, event.shiftKey ? 12 : 1)); break
       default: return
     }
     event.preventDefault()

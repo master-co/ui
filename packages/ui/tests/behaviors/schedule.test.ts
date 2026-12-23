@@ -1,4 +1,4 @@
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { dom } from './dom.ts'
@@ -932,4 +932,103 @@ test('schedule: events set from outside are drawn and say nothing', () => {
   assert.equal(handle.events.length, 5)
   assert.equal(page.all('.schedule-weeks .schedule-event[value="retro"]').length, 1)
   assert.deepEqual(heard, [])
+})
+
+test('scheduleLayout: an event that ends at midnight ends with its own day', () => {
+  const late = { id: 'late', title: 'Late shift', start: '2026-11-12T22:00', end: '2026-11-13T00:00' }
+  const layout = scheduleLayout({ date: '2026-11-12', view: 'week' }, { ...base, events: [late] })
+  const [thursday, friday] = ['2026-11-12', '2026-11-13'].map(date => layout.days.find(day => day.date === date)!)
+  assert.deepEqual(thursday.items.map(item => [item.start, item.end, item.continues]), [[22, 24, false]], 'whole, so its lower edge changes its end')
+  assert.deepEqual([friday.items.length, friday.count], [0, 0], 'and nothing of it stands at the start of the day after')
+  assert.deepEqual([layout.from, layout.to], [8, 24], 'nor do the hours reach back to midnight for it')
+})
+
+test('schedule: the line of now comes with the hours on show and goes with them', () => {
+  mock.timers.enable({ apis: ['Date', 'setInterval'], now: new Date(2026, 10, 13, 7, 30) })
+  try {
+    const page = dom(wide + view)
+    const detach = schedule(page.one('.schedule-view'), { locale: 'en-US', weekStart: 1, events: daytime, from: 8, to: 18, value: { date: '2026-11-13', view: 'week' } })
+    const box = page.one<HTMLElement>('.schedule')
+    assert.equal(box.classList.contains('schedule-now'), false, 'half past seven is before the hours')
+    mock.timers.tick(60 * 60000)
+    assert.equal(box.classList.contains('schedule-now'), true)
+    assert.equal(box.style.getPropertyValue('--now'), '8.5')
+    mock.timers.tick(10 * 60 * 60000)
+    assert.equal(box.classList.contains('schedule-now'), false, 'half past six is after them')
+    detach()
+  } finally {
+    mock.timers.reset()
+  }
+})
+
+test('schedule: events set while something in the body has focus leave focus on what stands in its place', () => {
+  const { page, handle, slot } = editing()
+  const other = [...daytime, { id: 'retro', title: 'Retro', start: '2026-11-13T17:00', end: '2026-11-13T17:45' }]
+  const active = () => page.document.activeElement as unknown as HTMLElement
+  const review = () => page.one<HTMLButtonElement>('.schedule-events .schedule-event[value="review"]')
+  review().focus()
+  handle.events = other
+  assert.ok(active() === review(), 'an event, by its id')
+  slot().focus()
+  handle.events = daytime
+  assert.ok(active() === slot(), 'a slot, by its day')
+  handle.value = { date: '2026-11-13', view: 'month' }
+  assert.ok(active() === page.document.body, 'a view without it has nothing to give focus to')
+  const number = () => page.one<HTMLButtonElement>('.schedule-date-number[value="2026-11-13"]')
+  number().focus()
+  handle.events = other
+  assert.ok(active() === number(), 'a day, by its date')
+  handle()
+
+  const many = schedule(page.one('.schedule-view'), { ...base, lanes: 1, events: daytime, value: { date: '2026-11-13', view: 'month' } })
+  page.one<HTMLElement>('.schedule-more').focus()
+  many.events = other
+  assert.ok(active() === page.one('.schedule-more'), 'a day\'s more button, by the day')
+  page.one<HTMLElement>('.schedule-week .popover .schedule-event').focus()
+  many.events = daytime
+  assert.ok(active() === page.one('.schedule-more'), 'and the list it opened, which closes, gives it back to the button')
+})
+
+test('schedule: the hours that scroll under a held event are part of the way it goes', () => {
+  const { page, handle, slot, place } = editing()
+  const review = () => page.one<HTMLButtonElement>('.schedule-events .schedule-event[value="review"]')
+  const top = (10 - 8) * HOUR
+  page.pointer(review(), 'pointerdown', { ...mouse(), clientX: 450, clientY: top + 10 })
+  page.pointer(page.document, 'pointermove', { ...mouse(), clientX: 450, clientY: top + 20 })
+  // The wheel turns: the body scrolls two hours on, so the lists stand two hours higher.
+  for (const list of page.all<HTMLElement>('.schedule-events')) {
+    const box = list.getBoundingClientRect()
+    list.getBoundingClientRect = () => ({ ...box, top: box.top - 2 * HOUR, bottom: box.bottom - 2 * HOUR, y: box.y - 2 * HOUR }) as DOMRect
+  }
+  page.pointer(page.document, 'pointermove', { ...mouse(), clientX: 450, clientY: top + 10 })
+  assert.deepEqual(place(slot()), [12, 13.5])
+  page.pointer(page.document, 'pointerup', { ...mouse(), buttons: 0, clientX: 450, clientY: top + 10 })
+  assert.equal(handle.events.find(event => event.id === 'review')!.start, '2026-11-13T12:00')
+})
+
+test('schedule: an event shorter than a step is not made longer by a key or a press that shortens it', () => {
+  const { page, heard, handle } = editing()
+  const standup = () => page.one<HTMLButtonElement>('.schedule-events .schedule-event[value="standup"]')
+  const end = () => handle.events.find(event => event.id === 'standup')!.end
+  page.key(standup(), 'ArrowUp', { altKey: true, shiftKey: true })
+  assert.equal(end(), '2026-11-13T09:15')
+  assert.equal(heard.length, 0)
+  page.key(standup(), 'ArrowDown', { altKey: true, shiftKey: true })
+  assert.equal(end(), '2026-11-13T09:45')
+})
+
+test('schedule: every event beside a day of the month is owned by one gridcell of its row', () => {
+  const page = dom(wide + view)
+  schedule(page.one('.schedule-view'), { ...base, lanes: 1, events: team })
+  let beside = 0
+  for (const week of page.all('.schedule-week')) {
+    const owned = [...week.children].filter(each => each.getAttribute('role') === 'gridcell').flatMap(cell => cell.getAttribute('aria-owns')?.split(' ') ?? [])
+    // What is not a cell is a child of the row in the markup alone: a cell of the same row takes it in.
+    for (const button of [...week.children].filter(each => each.matches('button'))) {
+      beside++
+      assert.equal(owned.filter(id => id === button.id).length, 1, `${button.getAttribute('aria-label')} belongs to one day`)
+    }
+    assert.ok(owned.every(id => week.contains(page.document.getElementById(id) as unknown as Element)))
+  }
+  assert.ok(beside >= 5)
 })

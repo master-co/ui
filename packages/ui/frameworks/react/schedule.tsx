@@ -86,8 +86,8 @@ export function Schedule({ events, value, defaultValue, onValueChange, onEventCl
   // The events are the owner's. The behavior is told of them, so it can carry one, and a change it asks for is
   // the owner's to take: it is cancelled here, and arrives when `events` come back with the new times.
   const handle = useRef<ReturnType<typeof schedule> | null>(null)
-  const heard = useRef({ onCreate, onEventMove, onEventResize, events })
-  heard.current = { onCreate, onEventMove, onEventResize, events }
+  const heard = useRef({ onEventClick, onCreate, onEventMove, onEventResize, events })
+  heard.current = { onEventClick, onCreate, onEventMove, onEventResize, events }
   const ref = useBehavior(schedule, { ...settings, editable, step, value: first, draw: setShown }, {
     value,
     defaultValue,
@@ -97,6 +97,8 @@ export function Schedule({ events, value, defaultValue, onValueChange, onEventCl
       if (handle.current) handle.current.events = heard.current.events
     },
     on: {
+      // The behavior's own event and not a click: the click that ends a drag is not a press of the event.
+      select: pressed => { const { detail } = pressed as CustomEvent<{ event: ScheduleEvent } | undefined>; if (detail?.event) heard.current.onEventClick?.(detail.event) },
       create: asked => heard.current.onCreate?.((asked as CustomEvent<ScheduleStretch>).detail),
       move: (asked) => { asked.preventDefault(); heard.current.onEventMove?.((asked as CustomEvent<ScheduleChange>).detail) },
       resize: (asked) => { asked.preventDefault(); heard.current.onEventResize?.((asked as CustomEvent<ScheduleChange>).detail) },
@@ -114,7 +116,7 @@ export function Schedule({ events, value, defaultValue, onValueChange, onEventCl
     const shared = { id: name, className: `schedule-event ${item.classes}`.trim(), style: place && style(Object.fromEntries(Object.entries(place).map(([name, number]) => [`--${name}`, number]))), 'aria-label': item.label }
     return item.event.href
       ? <a {...shared} href={item.event.href} key={`${item.id}${item.column}${item.day ? 'day' : ''}`}>{content}</a>
-      : <button type="button" {...shared} value={item.id} onClick={() => onEventClick?.(item.event)} key={`${item.id}${item.column}${item.day ? 'day' : ''}`}>{content}</button>
+      : <button type="button" {...shared} value={item.id} key={`${item.id}${item.column}${item.day ? 'day' : ''}`}>{content}</button>
   }
   const listed = (items: ScheduleItem[]) => <ol className="schedule-list">{items.map(item => <li key={item.id}>{event(item)}</li>)}</ol>
 

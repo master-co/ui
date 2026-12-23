@@ -400,6 +400,51 @@ test('calendar: the keys pass over the days that disabled() refuses', () => {
   assert.deepEqual(heard, [])
 })
 
+test('calendar: a page turns to the month beside, whatever day of it can be chosen', () => {
+  const weekend = (date: Date) => date.getDay() === 0 || date.getDay() === 6
+  const later = setup({ value: '2026-01-30', disabled: weekend })
+  later.key(later.day(30), 'PageDown')
+  assert.equal(later.focus(), 'Friday, February 27, 2026', '28 February is a Saturday, and March is not the month after')
+  const earlier = setup({ value: '2026-04-01', disabled: weekend })
+  earlier.key(earlier.day(1), 'PageUp')
+  assert.equal(earlier.focus(), 'Monday, March 2, 2026', '1 March is a Sunday, and February is not the month before')
+  const last = setup({ value: '2026-11-30', max: '2026-12-27', disabled: weekend })
+  last.key(last.day(30), 'PageDown')
+  assert.equal(last.focus(), 'Friday, December 25, 2026', 'max is a Sunday, and the days before it can be chosen')
+})
+
+test('calendar: Home and End go to the ends of the row a renderer drew, from whatever day its weeks start', () => {
+  const page = dom(markup())
+  const root = page.one('.calendar')
+  const grid = page.one('.calendar-grid')
+  const draw = (month: string) => {
+    grid.innerHTML = calendarMonth(month, { weekStart: 0, locale: 'en-US' }).weeks.map((week) => `<div class="calendar-week" role="row">${week.map((day) =>
+      `<button type="button" class="calendar-day${day.outside ? ' calendar-day-outside' : ''}" role="gridcell" value="${day.date}">${day.text}</button>`).join('')}</div>`).join('')
+  }
+  draw('2026-11')
+  const detach = calendar(root, { locale: 'en-US', weekStart: 1, draw })
+  const day = (value: string) => page.one<HTMLButtonElement>(`.calendar-day[value="${value}"]`)
+  const at = () => (page.document.activeElement as unknown as HTMLButtonElement).value
+  page.key(day('2026-11-11'), 'Home')
+  assert.equal(at(), '2026-11-08', 'the Sunday its row begins with')
+  page.key(day('2026-11-08'), 'End')
+  assert.equal(at(), '2026-11-14')
+  detach()
+})
+
+test('calendar: in a shadow root a month button that reaches its limit hands its focus to the grid', () => {
+  const page = dom('<div id="host"></div>')
+  const shadow = page.one('#host').attachShadow({ mode: 'open' })
+  shadow.innerHTML = markup()
+  const root = shadow.querySelector('.calendar') as unknown as HTMLElement
+  calendar(root, { locale: 'en-US', max: '2026-12-20' })
+  const next = root.querySelector<HTMLButtonElement>('[aria-label="Next month"]')!
+  next.focus()
+  next.click()
+  assert.equal(next.disabled, true)
+  assert.equal((shadow.activeElement as unknown as HTMLButtonElement)?.value, '2026-12-11')
+})
+
 test('calendar: the keys do not move when no day in their direction can be chosen', () => {
   const { day, key, focus } = setup({ disabled: (date: Date) => date > new Date(2026, 10, 11, 23) })
   assert.equal(key(day(11), 'ArrowRight'), true)

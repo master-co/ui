@@ -370,3 +370,28 @@ test('gantt: a row written after the script attached is given what a slider need
   assert.equal(document.getElementById(added.getAttribute('aria-labelledby')!)?.textContent, 'Test')
   assert.equal(bar('research').getAttribute('tabindex'), '0')
 })
+
+test('gantt: hiding the row that has the one tab stop gives the stop to a bar that shows', async () => {
+  const { one, all, root, bar } = setup()
+  gantt(root)
+  assert.equal(bar('research').getAttribute('tabindex'), '0')
+  one<HTMLElement>('.gantt-row[data-value="research"]').hidden = true
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.deepEqual(all('.gantt-bar[tabindex="0"]').map(each => each.closest('.gantt-row')!.getAttribute('data-value')), ['design'])
+})
+
+test('gantt: the limits the script wrote follow the scale, and the ones the page wrote stay', () => {
+  const { key, root, bar, range } = setup()
+  bar('design').setAttribute('aria-valuemax', '7')
+  gantt(root)
+  assert.equal(bar('research').getAttribute('aria-valuemax'), '10')
+  root.style.setProperty('--gantt-to', '14')
+  key(bar('research'), 'End')
+  assert.deepEqual(range('research'), [11, 14], 'four more days to go to')
+  assert.equal(bar('research').getAttribute('aria-valuemax'), '14')
+  key(bar('design'), 'End')
+  assert.deepEqual(range('design'), [3, 7])
+  gantt(root)
+  assert.equal(bar('launch').getAttribute('aria-valuemax'), '14', 'attached again, too')
+  assert.equal(bar('design').getAttribute('aria-valuemax'), '7')
+})

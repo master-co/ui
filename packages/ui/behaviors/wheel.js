@@ -89,7 +89,9 @@ export function wheel(root) {
    */
   function turn(column, option, behavior = 'instant') {
     const top = rest(column, option)
+    // Already under the mark, so nothing will scroll and settle: a target the keys left before it is given up.
     if (top !== column.scrollTop) heading.set(column, option)
+    else heading.delete(column)
     column.scrollTo({ top, behavior })
   }
 

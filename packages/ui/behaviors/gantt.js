@@ -45,6 +45,13 @@ const attached = new WeakMap()
  */
 const written = new WeakMap()
 
+/**
+ * The limits a behavior wrote on each bar from the scale. One the page wrote is kept; one a behavior wrote follows
+ * the scale, so a chart that is given more days lets its bars go to them.
+ * @type {WeakMap<Element, { 'aria-valuemin'?: string, 'aria-valuemax'?: string }>}
+ */
+const bounds = new WeakMap()
+
 /** @typedef {[start: number, end: number]} GanttRange */
 /** @typedef {Record<string, GanttRange>} GanttValue Each bar's range, keyed by its row's id. */
 
@@ -127,9 +134,24 @@ export function gantt(root, { step = 1, format = (start, end) => (start === end 
     const start = read(row, '--from', 0)
     return [start, milestone(barOf(row)) ? start : read(row, '--to', 1)]
   }
+  /**
+   * Write the scale's ends as a bar's limits, where the page wrote none of its own.
+   * @param {Element} bar @param {number} least @param {number} most
+   */
+  const bound = (bar, least, most) => {
+    const mine = bounds.get(bar) ?? {}
+    for (const [name, number] of /** @type {['aria-valuemin' | 'aria-valuemax', number][]} */ ([['aria-valuemin', least], ['aria-valuemax', most]])) {
+      const told = bar.getAttribute(name)
+      if (told !== null && told !== mine[name]) continue
+      mine[name] = String(number)
+      if (told !== mine[name]) bar.setAttribute(name, mine[name])
+    }
+    bounds.set(bar, mine)
+  }
   /** @returns {GanttRange} The earliest start and the latest end a bar may take. */
   const limits = (/** @type {Element} */ bar) => {
     const [from, to] = scale()
+    bound(bar, from, to)
     const least = parseFloat(bar.getAttribute('aria-valuemin') ?? '')
     const most = parseFloat(bar.getAttribute('aria-valuemax') ?? '')
     return [Number.isFinite(least) ? least : from, Number.isFinite(most) ? most : to]
@@ -214,9 +236,7 @@ export function gantt(root, { step = 1, format = (start, end) => (start === end 
     const bars = sliders()
     for (const bar of bars) {
       const row = rowOf(bar)
-      const [least, most] = scale()
-      if (!bar.hasAttribute('aria-valuemin')) bar.setAttribute('aria-valuemin', String(least))
-      if (!bar.hasAttribute('aria-valuemax')) bar.setAttribute('aria-valuemax', String(most))
+      bound(bar, ...scale())
       const [start, end] = rangeOf(row)
       if (bar.getAttribute('aria-valuenow') !== String(start)) bar.setAttribute('aria-valuenow', String(start))
       const told = bar.getAttribute('aria-valuetext')
@@ -431,10 +451,11 @@ export function gantt(root, { step = 1, format = (start, end) => (start === end 
   })
 
   // Rows written after the script attached, by a page that adds a task, are given what a slider needs as the
-  // first ones were. What the script itself writes, a bar's text, changes nothing then; nor does a drag.
+  // first ones were. So is a chart whose rows are filtered or whose scale is given other ends: the one stop in the
+  // tab order goes on to a bar that shows. What the script itself writes changes nothing then; nor does a drag.
   if (typeof MutationObserver === 'function') {
     const observer = new MutationObserver(() => { if (!drag?.dragging) prepare() })
-    observer.observe(root, { childList: true, subtree: true })
+    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-disabled', 'style'] })
     signal.addEventListener('abort', () => observer.disconnect())
   }
 
