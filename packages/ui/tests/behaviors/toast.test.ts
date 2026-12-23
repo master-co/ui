@@ -26,7 +26,8 @@ function setup() {
     target.removeAttribute('open')
     target.dispatchEvent(new page.window.Event('close') as never)
   }
-  const settle = () => new Promise(resolve => setTimeout(resolve, 30))
+  // The frame after the one the exit waits for, and a turn for what follows it: a busy machine draws a frame late.
+  const settle = () => new Promise(resolve => page.window.requestAnimationFrame(() => setTimeout(resolve)))
   return { ...page, root, timed: timed!, plain: plain!, end, close, settle, detach: toast(root) }
 }
 
@@ -87,7 +88,8 @@ ${markup}`)
   ;(modal as any).requestClose = () => { requests.push('confirm'); modal.close() }
   const escape = () => page.window.document.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }) as never)
   const cancel = (target: Element) => target.dispatchEvent(new page.window.Event('cancel', { cancelable: true }) as never)
-  const settle = () => new Promise(resolve => setTimeout(resolve, 30))
+  // The frame after the one the exit waits for, and a turn for what follows it: a busy machine draws a frame late.
+  const settle = () => new Promise(resolve => page.window.requestAnimationFrame(() => setTimeout(resolve)))
   return { ...page, root, modal, timed: timed!, plain: plain!, requests, escape, cancel, settle, detach: toast(root) }
 }
 
