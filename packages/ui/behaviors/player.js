@@ -13,7 +13,8 @@
  * - The seek track's `max` is the duration and its `value` the current time, with an `aria-valuetext` in words;
  *   the elapsed time and the duration are written into their parts. What has loaded around the current time
  *   is `--player-buffered` on the root, from 0 to 1.
- * - The volume slider holds the volume, the speed button says the playback rate, and the radios of its menu
+ * - The volume slider holds the volume, the speed button says the playback rate, in its words and after its name as
+ *   an `aria-description`, and the radios of its menu
  *   (`menu-input` in the popover its `popovertarget` names) set the rate.
  * - Over a video, `--player-idle` turns 1 when the pointer has been still for a while, or left, and 0 when it
  *   moves; the stylesheet fades the controls while the video plays, unless something in the player has
@@ -115,6 +116,7 @@ export function player(root, options = {}) {
     clearTimeout(timer)
     if (native) media.setAttribute('controls', '')
     if (video && tabindex === null) media.removeAttribute('tabindex')
+    speed?.removeAttribute('aria-description')
     root.style.removeProperty('--player-buffered')
     root.style.removeProperty('--player-idle')
   })
@@ -143,6 +145,8 @@ export function player(root, options = {}) {
   /** The menu of speeds the speed button opens. */
   const rates = () => (speed?.getAttribute('popovertarget') ? treeOf(root).getElementById(/** @type {string} */ (speed.getAttribute('popovertarget'))) : null)
 
+  /** Whether a length has been written into the duration, over the page's own figure. */
+  let measured = false
   /** While the reader drags the seek track, the media's time does not move the thumb under the finger. */
   let dragging = false
   /** While a slider of the player is held, the controls stay, however still the pointer is and wherever it goes. */
@@ -177,7 +181,10 @@ export function player(root, options = {}) {
 
   function drawDuration() {
     const total = length()
-    if (duration) duration.textContent = Number.isFinite(total) ? clock(total) : duration.textContent
+    // The page's own figure stands until the media says how long it is. After that a media that no longer has a length,
+    // given another source or one that is live, does not keep the length of the one before.
+    if (duration && (Number.isFinite(total) || measured)) duration.textContent = clock(Number.isFinite(total) ? total : 0)
+    measured ||= Number.isFinite(total)
     if (seek) seek.max = String(Number.isFinite(total) ? total : 0)
     drawTime()
   }
@@ -195,7 +202,10 @@ export function player(root, options = {}) {
   }
 
   function drawRate() {
-    if (speed) speed.textContent = rateText(media.playbackRate)
+    const text = rateText(media.playbackRate)
+    if (speed) speed.textContent = text
+    // The button's name says what it is for, and stands in place of its words: the rate is said after it.
+    if (speed?.hasAttribute('aria-label')) speed.setAttribute('aria-description', text)
     for (const radio of /** @type {NodeListOf<HTMLInputElement>} */ (rates()?.querySelectorAll('.menu-input[type="radio"]') ?? [])) {
       radio.checked = Number(radio.value) === media.playbackRate
     }

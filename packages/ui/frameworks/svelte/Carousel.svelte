@@ -64,7 +64,15 @@
   const counted = (place: number, count: number) => `${place} of ${count}`
   // The counter's words are written for the slide the carousel holds, since words given later are not for the
   // first slide. The behavior writes into the text Svelte rendered, so what Svelte writes next is seen.
-  const words = $derived((typeof status === 'function' ? status : counted)(items.findIndex(item => item.value === current.value) + 1, items.length))
+  // When its item goes, the behavior holds the one that takes its place.
+  let held: { value?: string | null } | null = null
+  let stood = 1
+  const place = () => {
+    const found = items.findIndex(item => item.value === (held?.value ?? current.value)) + 1
+    if (found) stood = found
+    return found || Math.min(stood, items.length)
+  }
+  const words = $derived((typeof status === 'function' ? status : counted)(place(), items.length))
   // The behavior marks the thumbnails and holds the counter's width as it attaches: it attaches again when
   // either is written or taken away.
   const told = (root: HTMLDivElement, options?: CarouselOptions & { thumbnails?: boolean, counted?: boolean }) => carousel(root, { value: options?.value, status: options?.status })
@@ -72,7 +80,8 @@
     value: () => value,
     // The behavior's value is null only for a carousel with no slides, which never reports a change.
     change: (next) => { if (next === null) return; current.value = next; value = next; onValueChange?.(next) },
-    settled: (held) => { if (held !== null) current.value = held },
+    settled: (value) => { if (value !== null) current.value = value },
+    attached: (handle) => { held = handle },
   })
 </script>
 

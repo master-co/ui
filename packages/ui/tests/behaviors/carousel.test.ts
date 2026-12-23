@@ -440,3 +440,29 @@ test('carousel: a carousel inside a slide keeps its own slides, dots, buttons an
   assert.equal(nested.querySelector('.carousel-status')!.textContent, '2 of 2')
   assert.deepEqual(page.errors, [])
 })
+
+test('carousel: when the current slide goes, the one that takes its place is current and next keeps its focus', async () => {
+  let answer: (entries: any[]) => void = () => {}
+  ;(globalThis as any).IntersectionObserver = class {
+    constructor(callback: (entries: any[]) => void) { answer = callback }
+    observe() {}
+    disconnect() {}
+    takeRecords() { return [] }
+  }
+  try {
+    const { handle, one, all, next, previous, current, document, heard } = setup({ value: 'borealis' })
+    next.focus()
+    one('#s-borealis').remove()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    assert.equal(handle.value, 'cirrus')
+    assert.equal(current(), 2)
+    assert.equal(previous.disabled, false, 'there is a slide before it')
+    assert.equal(document.activeElement, previous, 'the last slide is current, so next hands its focus to previous')
+    // The browser shows another than the one that took the place: the observer has the last word.
+    answer(all('.carousel-slide').map((target, index) => ({ target, intersectionRatio: index === 0 ? 1 : 0 })))
+    assert.equal(handle.value, 'atlas')
+    assert.deepEqual(heard, [], 'the reader changed nothing')
+  } finally {
+    delete (globalThis as any).IntersectionObserver
+  }
+})

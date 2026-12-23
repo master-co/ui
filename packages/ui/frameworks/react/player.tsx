@@ -42,8 +42,8 @@ export interface PlayerProps extends Omit<ComponentProps<'div'>, 'children' | 'r
   rateText?: (rate: number) => string
 }
 
-/** The behavior finds its media as it attaches. Audio and video are two elements, so it attaches again when `video` changes. */
-const seen = (root: HTMLElement, options?: { video?: boolean, valueText?: (time: number, duration: number) => string, rateText?: (rate: number) => string }) => player(root, { ...(options?.valueText && { valueText: options.valueText }), ...(options?.rateText && { rateText: options.rateText }) })
+/** The behavior finds its media and its controls as it attaches, so it attaches again when `video` makes them others, when the captions button comes or goes, and when the speeds are others. */
+const seen = (root: HTMLElement, options?: { video?: boolean, captions?: boolean, rates?: number[], valueText?: (time: number, duration: number) => string, rateText?: (rate: number) => string }) => player(root, { ...(options?.valueText && { valueText: options.valueText }), ...(options?.rateText && { rateText: options.rateText }) })
 
 const names = { play: 'Play', seek: 'Seek', mute: 'Mute', volume: 'Volume', speed: 'Playback speed', captions: 'Captions', pip: 'Picture in picture', fullscreen: 'Full screen' }
 
@@ -53,7 +53,7 @@ export function Player({ src, video, poster, tracks = [], label, time, defaultTi
   const speeds = `${useId()}-speeds`
   const [first] = useState(time ?? defaultTime)
   const media = useRef<HTMLVideoElement & HTMLAudioElement>(null)
-  const ref = useBehavior(seen, { video, valueText, rateText })
+  const ref = useBehavior(seen, { video, captions: tracks.length > 0, rates, valueText, rateText })
   const live = useRef({ onTimeChange, onPlayingChange })
   live.current = { onTimeChange, onPlayingChange }
   /** What the owner and this component last agreed on: what was said, either way, is not said again. */
@@ -85,13 +85,14 @@ export function Player({ src, video, poster, tracks = [], label, time, defaultTi
   // The media is another element once `video` changes: its events are heard on the one that is there.
   }, [first, video])
 
-  // What the owner sets goes in: a time a quarter second or more from the media's seeks, and playing plays.
+  // What the owner sets goes in: a time a quarter second or more from the media's seeks, and playing plays. Another
+  // element, once `video` changes, is told both.
   useEffect(() => {
     const element = media.current
     if (time === undefined) return
     said.current.time = time
     if (element && Math.abs(element.currentTime - time) >= 0.25) element.currentTime = time
-  }, [time])
+  }, [time, video])
   useEffect(() => {
     const element = media.current
     if (playing === undefined) return
@@ -104,10 +105,11 @@ export function Player({ src, video, poster, tracks = [], label, time, defaultTi
       live.current.onPlayingChange?.(false)
     })
     else element.pause()
-  }, [playing])
+  }, [playing, video])
 
   const Media = video ? 'video' : 'audio'
-  const rate = rates.includes(1) ? 1 : rates[0] ?? 1
+  /** The speed a media starts at, whether or not the menu offers it. */
+  const rate = 1
   return (
     <div className={[ 'player', video && 'player-video', className ].filter(Boolean).join(' ')} role="group" aria-label={label} ref={ref} {...root}>
       <Media className="player-media" src={src} poster={video ? poster : undefined} controls preload="metadata" playsInline={video || undefined} ref={media}>
@@ -131,7 +133,7 @@ export function Player({ src, video, poster, tracks = [], label, time, defaultTi
           {rates.map(each => (
             <label className="menu-item" key={each}>
               <input className="menu-input" type="radio" name={speeds} value={each} defaultChecked={each === rate} />
-              {`${each}×`}
+              {rateText ? rateText(each) : `${each}×`}
             </label>
           ))}
         </div>

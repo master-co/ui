@@ -15,9 +15,11 @@
  * the content above moved. It looks once the browser has laid the change out, so where the browser has
  * anchored, nothing has moved and it does nothing.
  *
- * The region dispatches `change` each time the reader makes it follow or stop. The function the behavior
- * returns has a `value`: whether it follows. Set it to true to scroll to the end and follow again, as an
- * application does when the reader sends a message; set it to false to stop. That dispatches nothing.
+ * The region dispatches `change` each time the reader makes it follow or stop, and when what it holds is
+ * cleared, or fits the view again, while the reader had left the end: there is nothing to come back from, so it
+ * follows. The function the behavior returns has a `value`: whether it follows. Set it to true to scroll to the
+ * end and follow again, as an application does when the reader sends a message; set it to false to stop. That
+ * dispatches nothing.
  */
 import { pressed, treeOf } from './internal.js'
 
@@ -46,9 +48,10 @@ export function follow(root) {
   const reduced = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
   let following = true
-  /** Where the region stood and how tall its content was when it was last looked at. */
+  /** Where the region stood, and how tall its content and its view were, when it was last looked at. */
   let top = 0
   let height = 0
+  let view = 0
   /** Where the region stood when the application stopped it: a scroll that has not left that place is not the reader's. */
   let stopped = NaN
   /** The element the reader is looking at, and how far it stood from the top of the region. */
@@ -59,6 +62,7 @@ export function follow(root) {
   const remember = () => {
     top = root.scrollTop
     height = root.scrollHeight
+    view = root.clientHeight
     anchor = following ? null : look()
   }
 
@@ -129,6 +133,9 @@ export function follow(root) {
 
   /** What the region holds has been laid out anew: follow it to the end, or keep the reader's place. */
   function settle() {
+    // Content that was cleared, or fits its view now, leaves the reader nowhere to scroll back from: what arrives next
+    // is followed. An application that stopped the region starts it again itself.
+    if (!following && Number.isNaN(stopped) && root.clientHeight > 0 && root.scrollHeight <= root.clientHeight) set(true)
     if (following) end()
     else if (anchor?.element.isConnected) {
       const moved = anchor.element.getBoundingClientRect().top - root.getBoundingClientRect().top - anchor.offset
@@ -142,8 +149,9 @@ export function follow(root) {
   root.addEventListener('scroll', (event) => {
     // Listening in the capture phase hears every scroller inside too, such as a code block that scrolls across.
     if (event.target !== root) return
-    const shrank = root.scrollHeight < height
-    // Toward the start is the reader leaving the end; content that shrank pulls the region back by itself.
+    // Toward the start is the reader leaving the end; content that shrank pulls the region back by itself, and so does
+    // a view that grew, as over a field that gives back a line once its message is sent.
+    const shrank = root.scrollHeight < height || root.clientHeight > view
     if (root.scrollTop < top - 1 && !shrank) set(false)
     else if (distance() <= NEAR && root.scrollTop !== stopped) set(true)
     if (root.scrollTop !== stopped) stopped = NaN

@@ -887,3 +887,19 @@ test('qr: attach finds every qr', () => {
   assert.deepEqual(page.all('.qr-modules').map(path => path.getAttribute('d')), [qrLayout('one').d, qrLayout('two', { level: 'Q' }).d])
   detach()
 })
+
+test('qr: a mark laid over the code later, or taken away, writes the code for it', async () => {
+  const value = 'https://atlas.dev/t/8F2K-QX41'
+  const page = dom(markup(`data-value="${value}"`))
+  const root = page.one<HTMLElement>('.qr')
+  qr(root)
+  assert.equal(page.one('.qr-modules').getAttribute('d'), qrLayout(value).d)
+  const mark = page.document.createElement('span')
+  mark.className = 'qr-mark'
+  root.append(mark)
+  await tick()
+  assert.equal(page.one('.qr-modules').getAttribute('d'), qrLayout(value, { mark: true }).d)
+  mark.remove()
+  await tick()
+  assert.equal(page.one('.qr-modules').getAttribute('d'), qrLayout(value).d)
+})

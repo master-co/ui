@@ -79,14 +79,18 @@ export function Carousel<T extends CarouselItem>({ items, value, defaultValue, o
   // Drawn into the first render only; after that the behavior marks the buttons, and a render with other items
   // does not draw the first state over the one it gave.
   const [at] = useState(() => items.findIndex(item => item.value === first))
-  /** The slide the carousel holds: what the counter's words are written for, since words given later are not for the first slide. */
-  const held = useRef(first)
+  /** The behavior, which knows the slide the carousel holds: what the counter's words are written for, since words given later are not for the first slide. */
+  const held = useRef<{ value?: string | null } | null>(null)
+  /** Where that slide stood in the last render. When its item goes, the behavior holds the one that takes its place. */
+  const stood = useRef(1)
   const words = useRef(counted)
   words.current = typeof status === 'function' ? status : counted
   // The behavior's value is null only for a carousel with no slides, which never reports a change.
-  const ref = useBehavior<HTMLDivElement, Told, string | null>(told, { value: first, words, thumbnails: !!thumbnails, counted: !!status }, { value, defaultValue, onValueChange: (next) => { if (next !== null) { held.current = next; onValueChange?.(next) } } })
+  const ref = useBehavior<HTMLDivElement, Told, string | null>(told, { value: first, words, thumbnails: !!thumbnails, counted: !!status }, { value, defaultValue, onValueChange: (next) => { if (next !== null) onValueChange?.(next) }, attached: (handle) => { held.current = handle } })
   const track = ['carousel', vertical && 'carousel-vertical', trackClassName].filter(Boolean).join(' ')
-  const place = items.findIndex(item => item.value === (value ?? held.current)) + 1
+  const found = items.findIndex(item => item.value === (value ?? held.current?.value ?? first)) + 1
+  if (found) stood.current = found
+  const place = found || Math.min(stood.current, items.length)
   return (
     <div className={['carousel-view', split && 'carousel-view-split', className].filter(Boolean).join(' ')} ref={ref} {...root}>
       <div className={track} role="region" aria-label={label} tabIndex={0}>

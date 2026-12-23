@@ -183,3 +183,20 @@ test('copy: inside a shadow root it copies what stands there', async () => {
   assert.deepEqual(written, ['pk_live_9f2c'])
   assert.deepEqual(page.errors, [])
 })
+
+test('copy: words are copied as they read, a broken line as a line and the lines of the markup as spaces', async () => {
+  const page = dom(`<address id="address">Atlas Ltd.<br>
+    12 Harbour Street,
+    Taipei 100</address>
+  <button type="button" class="btn copy" commandfor="address" command="--copy">Copy</button>
+  <pre id="block">one<br>  two</pre>
+  <button type="button" class="btn copy" commandfor="block" command="--copy">Copy</button>`)
+  const written = clipboard(page)
+  for (const button of page.all('.copy')) {
+    copy(button as HTMLButtonElement)
+    page.click(button)
+  }
+  await tick()
+  assert.deepEqual(written, ['Atlas Ltd.\n12 Harbour Street, Taipei 100', 'one\n  two'])
+  assert.equal(page.all('#address br').length, 1, 'the page keeps its own')
+})

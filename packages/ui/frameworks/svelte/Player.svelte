@@ -59,11 +59,13 @@
   const id = $props.id()
   const speeds = `${id}-speeds`
   const first = untrack(() => time) ?? 0
-  const rate = $derived(rates.includes(1) ? 1 : rates[0] ?? 1)
+  /** The speed a media starts at, whether or not the menu offers it. */
+  const rate = 1
   let media = $state<HTMLMediaElement>()
-  // The behavior finds its media as it attaches. Audio and video are two elements, so it attaches again when `video` changes.
-  const seen = (element: HTMLElement, options?: { video?: boolean, valueText?: (time: number, duration: number) => string, rateText?: (rate: number) => string }) => player(element, { ...(options?.valueText && { valueText: options.valueText }), ...(options?.rateText && { rateText: options.rateText }) })
-  const attach = behavior(seen, () => ({ video, valueText, rateText }))
+  // The behavior finds its media and its controls as it attaches, so it attaches again when `video` makes them others, when the
+  // captions button comes or goes, and when the speeds are others.
+  const seen = (element: HTMLElement, options?: { video?: boolean, captions?: boolean, rates?: number[], valueText?: (time: number, duration: number) => string, rateText?: (rate: number) => string }) => player(element, { ...(options?.valueText && { valueText: options.valueText }), ...(options?.rateText && { rateText: options.rateText }) })
+  const attach = behavior(seen, () => ({ video, captions: tracks.length > 0, rates, valueText, rateText }))
 
   // What the owner sets goes in: a time a quarter second or more from the media's seeks, and playing plays.
   $effect(() => {
@@ -114,7 +116,7 @@
       {#each rates as each (each)}
         <label class="menu-item">
           <input class="menu-input" type="radio" name={speeds} value={each} checked={each === rate} />
-          {each}×
+          {rateText ? rateText(each) : `${each}×`}
         </label>
       {/each}
     </div>

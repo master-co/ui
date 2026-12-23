@@ -442,3 +442,59 @@ test('follow: a key pressed in a scroller inside that takes it leaves the region
   key(code, 'ArrowUp')
   assert.equal(handle.value, false, 'at its own start the key goes on to the region')
 })
+
+test('follow: a view that grew pulls the region back, and the region goes on following', () => {
+  const { root, document, latest, heard } = setup()
+  const handle = follow(root)
+  // The field under the region gives back a line: the view is 80 taller, and the browser clamps the scroll to the new end.
+  Object.defineProperty(root, 'clientHeight', { get: () => 280, configurable: true })
+  root.scrollTop = 1000 - 280
+  root.dispatchEvent(new (document.defaultView as any).Event('scroll'))
+  assert.equal(handle.value, true)
+  assert.equal(latest().hidden, true)
+  assert.deepEqual(heard, [], 'nobody scrolled')
+})
+
+/** A size observer a test answers for: `resize()` says that a layout came. */
+function sizes() {
+  const callbacks = new Set<() => void>()
+  ;(globalThis as any).ResizeObserver = class {
+    constructor(private callback: () => void) {}
+    observe() { callbacks.add(this.callback) }
+    disconnect() { callbacks.delete(this.callback) }
+  }
+  return { resize: () => { for (const callback of callbacks) callback() }, restore: () => { delete (globalThis as any).ResizeObserver } }
+}
+
+test('follow: content cleared under a reader who had scrolled back is followed again', () => {
+  const size = sizes()
+  try {
+    const { root, scroll, latest, heard } = setup()
+    const handle = follow(root)
+    scroll(0)
+    assert.equal(handle.value, false)
+    assert.equal(latest().hidden, false)
+    // The log is cleared: the region is at its start already, so no scroll says so.
+    Object.defineProperty(root, 'scrollHeight', { get: () => 200, configurable: true })
+    size.resize()
+    assert.equal(handle.value, true, 'there is nothing to scroll back from')
+    assert.equal(latest().hidden, true, 'nor a way back to offer')
+    assert.deepEqual(heard, ['change', 'change'])
+  } finally {
+    size.restore()
+  }
+})
+
+test('follow: content that fits does not start a region the application stopped', () => {
+  const size = sizes()
+  try {
+    const { root } = setup()
+    const handle = follow(root)
+    handle.value = false
+    Object.defineProperty(root, 'scrollHeight', { get: () => 200, configurable: true })
+    size.resize()
+    assert.equal(handle.value, false)
+  } finally {
+    size.restore()
+  }
+})

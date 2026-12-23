@@ -129,16 +129,27 @@ export function transcript(root, options = {}) {
     const disabled = source.mode === 'disabled'
     if (disabled) source.mode = 'hidden'
     const element = [...media.querySelectorAll('track')].find((each) => each.track === source)
-    element?.addEventListener('load', write, { signal })
+    // A track given another file loads again: the rows of the one before go first.
+    element?.addEventListener('load', () => {
+      for (const row of written.splice(0)) row.remove()
+      write()
+    }, { signal })
     signal.addEventListener('abort', () => {
       for (const row of written) row.remove()
       if (disabled && source.mode === 'hidden') source.mode = 'disabled'
     })
   }
 
-  /** @param {HTMLElement | null} cue Whether the cue is at least partly inside the list's view. */
+  /** Whether the cue has a box: a search may hide it, and the whole transcript may stand in a closed panel. @param {HTMLElement} cue */
+  const drawn = (cue) => cue.getClientRects().length > 0
+
+  /**
+   * Whether the cue is at least partly inside the list's view. One that is not drawn has no place to go back to, so
+   * the reader has not left it.
+   * @param {HTMLElement | null} cue
+   */
   const visible = (cue) => {
-    if (!cue) return true
+    if (!cue || !drawn(cue)) return true
     const view = list.getBoundingClientRect()
     const row = cue.getBoundingClientRect()
     return row.bottom > view.top && row.top < view.bottom
@@ -158,7 +169,7 @@ export function transcript(root, options = {}) {
 
   /** Scroll the list, and nothing around it, to put the current cue in its middle. */
   const follow = (smooth = true) => {
-    if (!current || typeof list.scrollTo !== 'function') return
+    if (!current || !drawn(current) || typeof list.scrollTo !== 'function') return
     const view = list.getBoundingClientRect()
     const row = current.getBoundingClientRect()
     const top = list.scrollTop + (row.top - view.top) - (list.clientHeight - row.height) / 2
@@ -216,9 +227,21 @@ export function transcript(root, options = {}) {
   }
 
   // Cues a renderer writes, or a search hides and shows, while nothing plays: the mark and the tab stop follow them.
-  const rows = new MutationObserver(() => mark())
+  // Rows that come back, and a list that is shown or takes another size, may leave the current cue out of view with
+  // nobody having scrolled: it is brought back at once.
+  const regain = () => { if (!away && !visible(current)) follow(false) }
+  const rows = new MutationObserver(() => {
+    const before = current
+    mark()
+    if (current === before) regain()
+  })
   rows.observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] })
-  signal.addEventListener('abort', () => rows.disconnect())
+  const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(regain) : null
+  sizes?.observe(list)
+  signal.addEventListener('abort', () => {
+    rows.disconnect()
+    sizes?.disconnect()
+  })
 
   // The reader scrolls: a scroll that follows their own input and leaves the current cue out of view stops the following.
   const reader = () => { intent = Date.now() }

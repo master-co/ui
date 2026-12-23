@@ -39,10 +39,16 @@ function source(button) {
   if (button.hasAttribute('value')) return { text: button.value, target }
   if (!target) return { text: '', target }
   if (target.matches('input, textarea')) return { text: /** @type {HTMLInputElement} */ (target).value, target }
-  const text = target.textContent ?? ''
-  // A block keeps its lines and their indents; a value in a line of words is copied as it reads.
+  // A line the markup breaks, as in an address, is a line of the text: a vertical tab, which no page holds, stands for
+  // it while the spaces are put right.
+  const words = /** @type {HTMLElement} */ (target.cloneNode(true))
+  for (const line of words.querySelectorAll('br')) line.replaceWith('\v')
+  const text = words.textContent ?? ''
+  // A block keeps its lines and their indents; a value in a line of words is copied as it reads, without the lines and
+  // the indents of the markup it is written in.
   const kept = getComputedStyle(target).whiteSpace.startsWith('pre') || target.matches('pre, pre *')
-  return { text: kept ? text.replace(/\s+$/, '') : text.trim(), target }
+  if (kept) return { text: text.replaceAll('\v', '\n').replace(/\s+$/, ''), target }
+  return { text: text.replace(/[ \t\n\r\f]+/g, ' ').replace(/ ?\v ?/g, '\n').trim(), target }
 }
 
 /**

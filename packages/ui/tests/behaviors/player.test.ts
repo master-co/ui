@@ -480,3 +480,26 @@ test('player: a source that fails once play was asked for is paused, so the butt
   assert.equal(media.paused, true)
   assert.equal(pressed('play'), 'false')
 })
+
+test('player: a media given another source does not keep the length of the one before', () => {
+  const { root, control, part } = setup('audio')
+  part('duration').textContent = '12:34'
+  player(root)
+  assert.equal(part('duration').textContent, '12:34', 'the page\'s own figure stands until the media knows')
+  control.load(754)
+  assert.equal(part('duration').textContent, '12:34')
+  control.state.duration = Infinity
+  control.fire('emptied')
+  assert.equal(part('duration').textContent, '0:00', 'a live stream has no length')
+})
+
+test('player: the speed button says the rate after its name', () => {
+  const { root, media, part } = setup('audio')
+  const detach = player(root)
+  assert.equal(part('speed').getAttribute('aria-description'), '1×')
+  media.playbackRate = 1.5
+  assert.equal(part('speed').getAttribute('aria-label'), 'Playback speed')
+  assert.equal(part('speed').getAttribute('aria-description'), '1.5×')
+  detach()
+  assert.equal(part('speed').hasAttribute('aria-description'), false)
+})

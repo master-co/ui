@@ -43,12 +43,14 @@ const playing = defineModel<boolean>('playing')
 const name = computed(() => ({ play: 'Play', seek: 'Seek', mute: 'Mute', volume: 'Volume', speed: 'Playback speed', captions: 'Captions', pip: 'Picture in picture', fullscreen: 'Full screen', ...labels }))
 const speeds = `${useId()}-speeds`
 const first = time.value ?? 0
-const rate = computed(() => (rates.includes(1) ? 1 : rates[0] ?? 1))
+/** The speed a media starts at, whether or not the menu offers it. */
+const rate = 1
 const root = useTemplateRef<HTMLDivElement>('root')
 const media = useTemplateRef<HTMLMediaElement>('media')
-// The behavior finds its media as it attaches. Audio and video are two elements, so it attaches again when `video` changes.
-const seen = (element: HTMLElement, options?: { video?: boolean, valueText?: (time: number, duration: number) => string, rateText?: (rate: number) => string }) => player(element, { ...(options?.valueText && { valueText: options.valueText }), ...(options?.rateText && { rateText: options.rateText }) })
-useBehavior(root, seen, () => ({ video, valueText, rateText }))
+// The behavior finds its media and its controls as it attaches, so it attaches again when `video` makes them others, when the
+// captions button comes or goes, and when the speeds are others.
+const seen = (element: HTMLElement, options?: { video?: boolean, captions?: boolean, rates?: number[], valueText?: (time: number, duration: number) => string, rateText?: (rate: number) => string }) => player(element, { ...(options?.valueText && { valueText: options.valueText }), ...(options?.rateText && { rateText: options.rateText }) })
+useBehavior(root, seen, () => ({ video, captions: tracks.length > 0, rates, valueText, rateText }))
 
 // What the owner sets goes in: a time a quarter second or more from the media's seeks, and playing plays.
 /** What the owner and this component last agreed on: what was said, either way, is not said again. */
@@ -70,6 +72,8 @@ const play = () => {
 onMounted(() => { seek(); play() })
 watch(time, seek, { flush: 'post' })
 watch(playing, play, { flush: 'post' })
+// Another element, once `video` changes, is told both.
+watch(() => video, () => { seek(); play() }, { flush: 'post' })
 
 // What the media does comes out: its time and whether it plays. What the owner set is not said back.
 const tell = () => {
@@ -109,7 +113,7 @@ const emptied = () => { if (said.playing) told() }
       <div :id="speeds" popover="auto" class="menu menu-top menu-end">
         <label v-for="each in rates" :key="each" class="menu-item">
           <input class="menu-input" type="radio" :name="speeds" :value="each" :checked="each === rate">
-          {{ each }}×
+          {{ rateText ? rateText(each) : `${each}×` }}
         </label>
       </div>
       <button v-if="video && tracks.length" type="button" class="player-button player-captions" :aria-label="name.captions" aria-pressed="false">

@@ -355,3 +355,73 @@ test('transcript: inside a shadow root it finds its media and hears it', () => {
   control.advance(5)
   assert.equal(shadow.querySelector('.transcript-cue[aria-current="true"] .transcript-text')?.textContent, 'Each line is a cue.')
 })
+
+/** A cue a search hides: it has no box, and stands at the top of the window. */
+const hide = (cue: any) => {
+  cue.hidden = true
+  cue.getClientRects = () => []
+  cue.getBoundingClientRect = () => ({ top: 0, bottom: 0, height: 0, left: 0, right: 0, width: 0 })
+}
+
+test('transcript: a current cue that a search hides moves nothing and offers no way back to it', () => {
+  const { root, list, all, control, back, document } = setup()
+  const scroll = { top: 0 }
+  const scrolled = layout(list, scroll)
+  transcript(root)
+  control.advance(9)
+  const followed = scrolled.length
+  hide(all('.transcript-cue')[3])
+  control.advance(14)
+  assert.equal(scrolled.length, followed, 'the list stays where the reader has it')
+  scroll.top = 200
+  list.dispatchEvent(new (document.defaultView as any).Event('wheel'))
+  list.dispatchEvent(new (document.defaultView as any).Event('scroll'))
+  assert.equal(back.hidden, true)
+})
+
+test('transcript: a list that is shown, or whose rows come back, has its current cue in view', async () => {
+  const callbacks: (() => void)[] = []
+  ;(globalThis as any).ResizeObserver = class {
+    constructor(callback: () => void) { callbacks.push(callback) }
+    observe() {}
+    disconnect() {}
+  }
+  try {
+    const { root, list, all, control } = setup()
+    const cues = all<any>('.transcript-cue')
+    const scroll = { top: 0 }
+    const scrolled = layout(list, scroll)
+    for (const cue of cues) cue.getClientRects = () => []
+    transcript(root)
+    control.advance(14)
+    assert.equal(scrolled.length, 0, 'a list in a closed panel is not scrolled')
+    for (const cue of cues) cue.getClientRects = () => [{}]
+    for (const callback of callbacks) callback()
+    assert.deepEqual(scrolled, [{ top: 120 - 32, behavior: 'instant' }])
+    // A search is cleared, and the rows above come back over the list.
+    scroll.top = 0
+    cues[0].hidden = true
+    cues[0].hidden = false
+    await new Promise(resolve => setTimeout(resolve, 0))
+    assert.equal(scrolled.length, 2)
+  } finally {
+    delete (globalThis as any).ResizeObserver
+  }
+})
+
+test('transcript: a track given another file writes its cues in place of the ones before', () => {
+  const tracks = [{ kind: 'captions', mode: 'hidden', cues: [{ startTime: 1, endTime: 2, text: 'The first episode' }] }]
+  const { root, media, control, all, document } = setup({ tracks }, { cues: '' })
+  const element = document.createElement('track') as any
+  const [source] = media.textTracks as any
+  Object.defineProperty(element, 'track', { value: source })
+  Object.defineProperty(media, 'textTracks', { value: [source] })
+  media.append(element)
+  const detach = transcript(root)
+  assert.deepEqual(all('.transcript-text').map(text => text.textContent), ['The first episode'])
+  control.state.tracks[0].cues = [{ startTime: 3, endTime: 4, text: 'The second' }, { startTime: 5, endTime: 6, text: 'episode' }]
+  element.dispatchEvent(new (document.defaultView as any).Event('load'))
+  assert.deepEqual(all('.transcript-text').map(text => text.textContent), ['The second', 'episode'])
+  detach()
+  assert.equal(all('.transcript-cue').length, 0)
+})

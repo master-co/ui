@@ -85,6 +85,10 @@ export function carousel(root, options = {}) {
   const track = /** @type {HTMLElement | null} */ (root.classList.contains('carousel') ? root : root.querySelector('.carousel'))
   /** @type {string | null} */
   let current = null
+  /** Where the current slide stood among the slides, for when it goes. */
+  let place = 0
+  /** Whether the current slide only took the place of one that went: the observer then says which is in view. */
+  let guessed = false
 
   const detach = /** @type {(() => void) & { value: string | null }} */ (Object.defineProperty(() => controller.abort(), 'value', {
     enumerable: true,
@@ -171,6 +175,7 @@ export function carousel(root, options = {}) {
   function paint() {
     const all = slides()
     const at = all.findIndex((slide) => key(slide) === current)
+    if (at !== -1) place = at
     for (const dot of dots()) {
       const slide = all.find((each) => each.id && each.id === dot.getAttribute('aria-controls'))
       if (slide && key(slide) === current) dot.setAttribute('aria-current', 'true')
@@ -383,7 +388,8 @@ export function carousel(root, options = {}) {
   if (typeof IntersectionObserver === 'function') {
     observer = new IntersectionObserver((entries) => {
       for (const entry of entries) seen.set(entry.target, entry.intersectionRatio)
-      if (current === null) {
+      if (current === null || guessed) {
+        guessed = false
         const slide = primary()
         if (slide) commit(key(slide), false)
       } else {
@@ -404,7 +410,14 @@ export function carousel(root, options = {}) {
       const mutations = new MutationObserver((records) => {
         if (!records.some((record) => record.target === track || (record.type === 'attributes' && /** @type {Element} */ (record.target).classList.contains('carousel-slide')))) return
         watch()
-        if (current !== null && !find(current)) current = null
+        if (current !== null && !find(current)) {
+          // The slide that took its place is the one in view: with none current, both buttons would be disabled until
+          // the observer answers, and the one that has focus would lose it.
+          const all = slides()
+          const after = all[Math.min(place, all.length - 1)]
+          current = after ? key(after) : null
+          guessed = true
+        }
         paint()
       })
       mutations.observe(track, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] })

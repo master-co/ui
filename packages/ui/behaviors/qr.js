@@ -583,7 +583,9 @@ export function qr(root, options = {}) {
       if (records.some((record) => record.attributeName === 'data-value')) given = null
       follow()
     })
-    observer.observe(root, { attributes: true, attributeFilter: ['data-value', 'data-level'] })
+    // A mark laid over the code later covers modules the code has to leave out, and a drawing the page puts in place of
+    // the one before is empty: both are children of the root. What this writes is inside the drawing, and is not heard.
+    observer.observe(root, { attributes: true, attributeFilter: ['data-value', 'data-level'], childList: true })
     signal.addEventListener('abort', () => observer.disconnect())
   }
   signal.addEventListener('abort', () => { if (attached.get(root) === controller) attached.delete(root) })
