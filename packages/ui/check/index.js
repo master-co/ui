@@ -23,12 +23,17 @@
 
 const voidElements = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'])
 const rawText = new Set(['script', 'style'])
+/** Attributes that fill an element with content this file cannot see: Vue, Alpine, Astro, React and the DOM's own. */
+const filling = new Set(['v-text', 'v-html', 'x-text', 'x-html', 'set:text', 'set:html', 'dangerouslysetinnerhtml', 'children', 'innerhtml', 'textcontent', 'bind:innerhtml', 'bind:textcontent'])
 /** Elements a word may run straight into, as in `Save<kbd>`. Any other `word<name` is read as a generic or a comparison. */
 const inlineElements = new Set(['a', 'abbr', 'b', 'bdi', 'bdo', 'br', 'button', 'cite', 'code', 'data', 'del', 'dfn', 'em', 'i', 'img', 'input', 'ins', 'kbd', 'label', 'mark', 'q', 's', 'samp', 'small', 'span', 'strong', 'sub', 'sup', 'svg', 'time', 'u', 'var', 'wbr', 'div', 'p', 'ul', 'ol', 'li', 'select', 'textarea'])
 /** Attributes whose value is a list of tokens, so a required value is one of them. */
 /** What follows the name of a component that a word runs straight into: an attribute with a value, or the end of an empty tag. */
 const componentAfter = /\s+[A-Za-z_:@][\w:.-]*=["'{]|\s*\/>/y
 const tokenLists = new Set(['rel'])
+/** A comment between tags: JSX's, and outside every element a script's, on a line or in a block. */
+const jsxComment = /\{\s*\/\*(?:(?!\*\/)[\s\S])*\*\/\s*\}/g
+const comment = /\{\s*\/\*(?:(?!\*\/)[\s\S])*\*\/\s*\}|(?<![^\s;,{}()])\/(?:\*[\s\S]*?\*\/|\/[^\n]*)/g
 const tagName = /[A-Za-z][\w.:-]*/y
 const attributeName = /[^\s=/>{}"']+/y
 
@@ -55,11 +60,87 @@ export function createIndex(contracts) {
 /** Stands where an expression was, so that a word it is part of (`toast-${status}`) is known to be computed. */
 const computed = '\u0000'
 
-/** String literals inside an expression: the classes it can produce. */
-function literals(/** @type {string} */ expression) {
+/** The closing quote of the string that opens at `at`: on its own line, or it was an apostrophe and `at` comes back. */
+function quoted(/** @type {string} */ text, /** @type {number} */ at) {
+  const quote = text[at]
+  if (quote !== '`' && /\w/.test(text[at - 1] ?? '')) return at
+  for (let to = at + 1; to < text.length; to++) {
+    if (text[to] === '\\') to++
+    else if (text[to] === quote) return to
+    else if (quote !== '`' && text[to] === '\n') return at
+    else if (quote === '`' && text[to] === '$' && text[to + 1] === '{') to = braced(text, to + 1) - 1
+  }
+  return quote === '`' ? text.length : at
+}
+
+/** Where the comment that starts at `at` ends, or `at` when none does. A `//` after a colon is an address. */
+function commented(/** @type {string} */ text, /** @type {number} */ at) {
+  if (text[at] !== '/') return at
+  if (text[at + 1] === '*') {
+    const end = text.indexOf('*/', at + 2)
+    return end === -1 ? at : end + 2
+  }
+  if (text[at + 1] !== '/' || !/[\s;,{}()]/.test(text[at - 1] ?? ' ')) return at
+  const end = text.indexOf('\n', at)
+  return end === -1 ? text.length : end
+}
+
+/** The end of a braced expression that starts at `from`, strings, comments and nested braces skipped. */
+function braced(/** @type {string} */ text, /** @type {number} */ from) {
+  let depth = 0
+  for (let at = from; at < text.length; at++) {
+    const char = text[at]
+    if (char === '"' || char === '\'' || char === '`') at = quoted(text, at)
+    else if (char === '/') at = Math.max(at, commented(text, at) - 1)
+    else if (char === '{') depth++
+    else if (char === '}' && --depth === 0) return at + 1
+  }
+  return text.length
+}
+
+/**
+ * The expressions in a value that mixes words and `${…}` or `{…}`, and the value with a mark in the place of each.
+ * One that is part of a word (`toast-${status}`) is not among them: what it holds is a piece of a name.
+ */
+function mixed(/** @type {string} */ value, /** @type {RegExp} */ opening) {
+  const inner = []
+  let text = ''
+  let from = 0
+  opening.lastIndex = 0
+  for (let match = opening.exec(value); match; match = opening.exec(value)) {
+    const open = match.index + match[0].length - 1
+    const end = braced(value, open)
+    if (!/\S/.test(value[match.index - 1] ?? ' ') && !/\S/.test(value[end] ?? ' ')) inner.push(value.slice(open + 1, end - 1))
+    text += value.slice(from, match.index) + computed
+    from = opening.lastIndex = end
+  }
+  return { inner, text: text + value.slice(from) }
+}
+
+/**
+ * String literals inside an expression: the classes it can produce. A string that is compared (`tab === 'nav-home'`)
+ * or that names a member (`styles['card-wrap']`, a CSS module) is no class of the element.
+ * @param {string} expression
+ * @returns {string}
+ */
+function literals(expression) {
+  /** @type {string[]} */
   const found = []
-  for (const match of expression.matchAll(/"([^"\\]*(?:\\.[^"\\]*)*)"|'([^'\\]*(?:\\.[^'\\]*)*)'|`([^`\\]*(?:\\.[^`\\]*)*)`/g)) {
-    found.push((match[1] ?? match[2] ?? match[3] ?? '').replace(/\$\{[^}]*\}/g, computed))
+  for (let at = 0; at < expression.length; at++) {
+    const char = expression[at]
+    if (char === '/') { at = Math.max(at, commented(expression, at) - 1); continue }
+    if (char !== '"' && char !== '\'' && char !== '`') continue
+    const end = quoted(expression, at)
+    if (end === at) continue
+    const before = expression.slice(0, at).trimEnd()
+    const after = expression.slice(end + 1).trimStart()
+    if (!/[!=]=$/.test(before) && !/^[!=]==?/.test(after) && !(/[\w$)\]]\s*(?:\?\.)?\s*\[$/.test(before) && after.startsWith(']'))) {
+      if (char === '`') {
+        const { inner, text } = mixed(expression.slice(at + 1, end), /\$\{/g)
+        found.push(text, ...inner.map(literals))
+      } else found.push(expression.slice(at + 1, end))
+    }
+    at = end
   }
   return found.join(' ')
 }
@@ -79,18 +160,15 @@ function branches(expression) {
   /** @type {[string[], string[]][]} */
   const found = []
   const length = expression.length
-  /** The closing quote of the string that opens at `at`. */
-  const quoted = (/** @type {number} */ at) => {
-    const quote = expression[at]
-    for (at++; at < length && expression[at] !== quote; at++) if (expression[at] === '\\') at++
-    return at
-  }
   /** Whether the `?` at `at` chooses between two sides: not `??`, and not the `?.` of an optional member. */
   const chooses = (/** @type {number} */ at) => expression[at + 1] !== '?' && expression[at - 1] !== '?' && !(expression[at + 1] === '.' && !/\d/.test(expression[at + 2] ?? ''))
   for (let at = 0; at < length; at++) {
     const char = expression[at]
     if (char === '"' || char === '\'' || char === '`') {
-      at = quoted(at)
+      const end = quoted(expression, at)
+      // A template chooses inside its own expressions: `day ${open ? "day-open" : "day-shut"}`.
+      if (char === '`') for (const inner of mixed(expression.slice(at + 1, end), /\$\{/g).inner) found.push(...branches(inner))
+      at = end
       continue
     }
     if (char !== '?' || !chooses(at)) continue
@@ -102,7 +180,7 @@ function branches(expression) {
     let end = length
     for (let to = at + 1; to < length; to++) {
       const next = expression[to]
-      if (next === '"' || next === '\'' || next === '`') to = quoted(to)
+      if (next === '"' || next === '\'' || next === '`') to = quoted(expression, to)
       else if (next === '(' || next === '[' || next === '{') depth++
       else if (next === ')' || next === ']' || next === '}') {
         if (depth === 0) { end = to; break }
@@ -149,28 +227,45 @@ export function parse(source) {
     }
     index = to
   }
-  const mark = () => {
-    for (const open of stack) {
-      if (open.tag === 'svg') return
-    }
+  const hides = (/** @type {Element} */ element) => element.attributes.get('aria-hidden') === 'true' || element.attributes.get('aria-hidden') === true
+  /** Words name what is around them, unless they are hidden from a screen reader or drawn; an svg's title is read. */
+  const mark = (named = false) => {
+    if (stack.some(hides)) return
+    if (!named && stack.some(open => open.tag === 'svg') && stack.at(-1)?.tag !== 'title') return
     for (const open of stack) open.text = true
   }
 
-  /** The end of a braced expression that starts at `from`, strings and nested braces skipped. */
-  const braces = (/** @type {number} */ from) => {
-    let depth = 0
+  const braces = (/** @type {number} */ from) => braced(source, from)
+
+  /** The end of a server template's tag that starts at `at` (`<%= … %>`, `<? … ?>`, `{{ … }}`, `{% … %}`), or `at`. */
+  const templated = (/** @type {number} */ at) => {
+    const pair = { '<%': '%>', '<?': '?>', '{{': '}}', '{%': '%}' }[source.slice(at, at + 2)]
+    const end = pair ? source.indexOf(pair, at + 2) : -1
+    return end === -1 ? at : end + 2
+  }
+
+  /** The quote that closes a value: one inside a template's tag, or inside an expression in a class, does not. */
+  const closing = (/** @type {number} */ from, /** @type {string} */ quote, /** @type {boolean} */ expressions) => {
     for (let at = from; at < length; at++) {
-      const char = source[at]
-      if (char === '"' || char === '\'' || char === '`') {
-        for (at++; at < length && source[at] !== char; at++) if (source[at] === '\\') at++
-      } else if (char === '{') depth++
-      else if (char === '}' && --depth === 0) return at + 1
+      if (source[at] === quote) return at
+      const end = templated(at)
+      if (end > at) at = end - 1
+      else if (expressions && source[at] === '{') {
+        const to = braces(at)
+        if (to < length) at = to - 1
+      }
     }
-    return length
+    return -1
   }
 
   while (index < length) {
-    const open = source.indexOf('<', index)
+    let open = source.indexOf('<', index)
+    // A comment of a script or of JSX (`{/* … */}`) holds no markup, and says no word of the element it is in.
+    const note = stack.length ? jsxComment : comment
+    note.lastIndex = index
+    const noted = note.exec(source)
+    const skip = noted && (open === -1 || noted.index < open) ? noted : null
+    if (skip) open = skip.index
     const text = source.slice(index, open === -1 ? length : open)
     for (const [block] of text.matchAll(/\{#snippet\b|\{\/snippet\}/g)) {
       if (block === '{/snippet}') snippets.pop()
@@ -178,7 +273,8 @@ export function parse(source) {
     }
     if (stack.length && /[^\s{}()[\];,]/.test(text)) mark()
     if (open === -1) break
-    advance(open)
+    advance(open + (skip ? skip[0].length : 0))
+    if (skip) continue
 
     if (source.startsWith('<!--', index)) {
       const end = source.indexOf('-->', index + 4)
@@ -203,17 +299,18 @@ export function parse(source) {
     // A `<` that opens no tag: a comparison or an arrow. A generic such as `Map<string, number>` is told apart
     // by the word character right before it and a name that is no inline element. Inside an element, a name that
     // goes on as a tag does (an attribute with a value, or `/>`) is one: a component a word runs into, as in
-    // `Next<ArrowRightIcon className="icon" />`.
+    // `Next<ArrowRightIcon className="icon" />`. The parameter of a generic arrow (`<T,>`, `<T extends Row>`) is none.
     componentAfter.lastIndex = index + 1 + (tag?.length ?? 0)
-    if (!tag || (/[\w)\]]/.test(source[index - 1] ?? '') && !inlineElements.has(tag) && !(stack.length && componentAfter.test(source)))) {
+    if (!tag || /^(?:\s*,|\s+extends\s)/.test(source.slice(index + 1 + tag.length, index + 24 + tag.length)) || (/[\w)\]]/.test(source[index - 1] ?? '') && !inlineElements.has(tag) && !(stack.length && componentAfter.test(source)))) {
       advance(index + 1)
       continue
     }
 
     // Markup with no element around it that follows an operator, a bracket, `return` or the end of a template
     // block (`{/if}`, `{#snippet row()}`) is a value: a script or a template puts it where this file cannot see.
+    // So does what a `<template id>` holds, which a script clones by that id.
     const before = stack.length ? '' : source.slice(Math.max(0, index - 12), index).trimEnd()
-    const opaque = /[(?:&|=,[}]$|=>$|\breturn$/.test(before) || snippets.at(-1) === stack.length
+    const opaque = /[(?:&|=,[}]$|=>$|\breturn$/.test(before) || snippets.at(-1) === stack.length || (tag === 'template' && /^\s(?:[^>]*\s)?id\s*=/.test(source.slice(index + 1 + tag.length)))
     /** @type {Element} */
     const element = { tag, attributes: new Map(), classes: [], dynamic: false, spread: false, line, column: index - lineStart + 1, parent: stack.at(-1) ?? null, text: false, opaque }
     let at = index + 1 + tag.length
@@ -223,9 +320,20 @@ export function parse(source) {
       while (at < length && /\s/.test(source[at])) at++
       if (source[at] === '>') { at++; closed = true; break }
       if (source[at] === '/' && source[at + 1] === '>') { at += 2; closed = true; selfClosing = true; break }
-      if (source[at] === '{') {
+      const tagged = templated(at)
+      if (tagged > at) {
         element.spread = true
-        at = braces(at)
+        at = tagged
+        continue
+      }
+      if (source[at] === '{') {
+        // `{disabled}` is one attribute with a value nobody can read here, an attachment or a comment is none, and
+        // anything else (`{...props}`) may bring every attribute.
+        const end = braces(at)
+        const inside = source.slice(at + 1, end - 1).trim()
+        if (/^[A-Za-z_$][\w$]*$/.test(inside)) element.attributes.set(inside.toLowerCase(), null)
+        else if (!inside.startsWith('@attach') && !/^\/\*[^]*\*\/$/.test(inside)) element.spread = true
+        at = end
         continue
       }
       attributeName.lastIndex = at
@@ -234,11 +342,14 @@ export function parse(source) {
       at += name.length
       /** @type {string | true | null} */
       let value = true
-      if (source[at] === '=') {
-        at++
+      // HTML and JSX both allow room around the sign.
+      const sign = /\s*=\s*/y
+      sign.lastIndex = at
+      if (sign.test(source)) {
+        at = sign.lastIndex
         const quote = source[at]
         if (quote === '"' || quote === '\'') {
-          const end = source.indexOf(quote, at + 1)
+          const end = closing(at + 1, quote, name === 'class' || name === 'className')
           value = source.slice(at + 1, end === -1 ? length : end)
           at = end === -1 ? length : end + 1
         } else if (quote === '{') {
@@ -262,30 +373,35 @@ export function parse(source) {
       }
       if (name === 'class' || name === 'className') {
         if (typeof value === 'string') {
-          if (/\$\{|\{\{|\{/.test(value)) {
+          if (/\{|<[%?]/.test(value)) {
             element.dynamic = true
-            element.classes.push(...words(value.replace(/\$?\{[^}]*\}\}?/g, computed)))
+            const { inner, text } = mixed(value.replace(/<%[^]*?%>|<\?[^]*?\?>|\{%[^]*?%\}/g, computed), /\$?\{/g)
+            element.classes.push(...words(text), ...inner.flatMap(expression => words(literals(expression))))
+            const sides = inner.flatMap(branches)
+            if (sides.length) element.apart = [...element.apart ?? [], ...sides]
           } else element.classes.push(...words(value))
         }
-      } else if (name === ':class' || name === 'v-bind:class' || name === 'class:list' || name === '[ngClass]' || name === '[class]') {
+      } else if (name === ':class' || name === 'v-bind:class' || name === 'x-bind:class' || name === 'class:list' || name === '[ngClass]' || name === '[class]') {
         element.dynamic = true
         if (typeof value === 'string') {
           element.classes.push(...words(literals(value)))
           const sides = branches(value)
           if (sides.length) element.apart = [...element.apart ?? [], ...sides]
         }
-      } else if (name.startsWith('class:')) {
+      } else if (name.startsWith('class:') || /^\[class\.[^\]]+\]$/.test(name)) {
         element.dynamic = true
-        element.classes.push(name.slice(6))
-      } else if (name === 'v-bind') {
-        // `v-bind="$attrs"` is Vue's spread: any attribute may arrive through it.
+        element.classes.push(name.startsWith('[') ? name.slice(7, -1) : name.slice(6))
+      } else if (name === 'v-bind' || name === 'x-bind') {
+        // `v-bind="$attrs"` is Vue's spread, and Alpine's: any attribute may arrive through it.
         element.spread = true
       } else {
         // A bound attribute (`:tabindex`, `v-bind:tabindex`) is there, with a value only the framework knows.
         // Names are compared in lower case, which is how HTML reads them and what JSX's `tabIndex` stands for.
-        const bound = /^(?::|v-bind:)(.+)$/.exec(name)
-        const plain = bound ? bound[1] : name
-        element.attributes.set(plain === 'htmlFor' ? 'for' : plain.toLowerCase(), bound ? null : value)
+        // So is one with a template's expression in its value (`tabindex="{index}"`, `role="<%= role %>"`).
+        const bound = /^(?:(?::|v-bind:|x-bind:)(.+)|\[(?:attr\.)?([\w-]+)\])$/.exec(name)
+        const plain = bound ? bound[1] ?? bound[2] : name
+        const known = !bound && !(typeof value === 'string' && /\{[^]*\}|<[%?]/.test(value))
+        element.attributes.set(plain === 'htmlFor' ? 'for' : plain.toLowerCase(), known ? value : null)
       }
     }
     if (!closed) {
@@ -295,14 +411,24 @@ export function parse(source) {
     advance(at)
     elements.push(element)
 
-    if (tag === 'img' && typeof element.attributes.get('alt') === 'string' && element.attributes.get('alt') !== '') mark()
-    if (selfClosing || voidElements.has(tag)) continue
-    if (rawText.has(tag)) {
-      const end = source.toLowerCase().indexOf(`</${tag}`, index)
-      advance(end === -1 ? length : end)
-      continue
-    }
+    // What names an element from inside: an image's alt and any aria-label, known or bound, and a slot, whose
+    // content is written where the component is used.
+    const says = (/** @type {string} */ name) => element.attributes.has(name) && element.attributes.get(name) !== true && element.attributes.get(name) !== ''
+    if (!hides(element) && ((tag === 'img' && says('alt')) || says('aria-label') || tag === 'slot')) mark(true)
     stack.push(element)
+    if ([...element.attributes.keys()].some(name => filling.has(name))) mark()
+    if (selfClosing || voidElements.has(tag)) stack.pop()
+    else if (rawText.has(tag) || ((tag === 'textarea' || tag === 'title') && !stack.some(open => open.tag === 'svg'))) {
+      // What a script, a style, a textarea or the page's title holds is text, whatever it looks like.
+      const end = new RegExp(`</${tag}`, 'gi')
+      end.lastIndex = index
+      const at = end.exec(source)?.index
+      // A script never closed runs to the end; a <textarea> that prose names, never closed, is a word of it.
+      if (at !== undefined || rawText.has(tag)) {
+        stack.pop()
+        advance(at ?? length)
+      }
+    }
   }
   return elements
 }
@@ -396,7 +522,7 @@ export function check(source, contracts, options = {}) {
       if (entry.exclusive && !element.dynamic) {
         const key = `${contract.name}/${entry.exclusive}`
         const other = groups.get(key)
-        if (other) report(element, { code: 'exclusive', severity: 'error', className, contract: contract.name, message: `"${other}" and "${className}" are both in the "${entry.exclusive}" group of ${contract.name}: keep one.` })
+        if (other && other !== className) report(element, { code: 'exclusive', severity: 'error', className, contract: contract.name, message: `"${other}" and "${className}" are both in the "${entry.exclusive}" group of ${contract.name}: keep one.` })
         else groups.set(key, className)
       }
 
@@ -424,8 +550,11 @@ export function check(source, contracts, options = {}) {
           return value === null || (typeof value === 'string' && value.trim() !== '')
         })
         const id = element.attributes.get('id')
-        let wrapped = element.opaque
+        // A drawing hidden from assistive technology asks for no name, nor does what it holds.
+        const unheard = (/** @type {Element} */ each) => each.attributes.get('aria-hidden') === 'true'
+        let wrapped = element.opaque || unheard(element)
         for (let ancestor = element.parent; ancestor; ancestor = ancestor.parent) {
+          if (unheard(ancestor)) wrapped = true
           if (ancestor.tag === 'label' && ancestor.text) wrapped = true
           if (!isNative(ancestor.tag) || ancestor.opaque) wrapped = true
         }

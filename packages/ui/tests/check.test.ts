@@ -447,3 +447,98 @@ test('a rule that sets an internal property is told what the component publishes
   assert.equal(found.code, 'material-override')
   assert.match(found.message, /sets the internal --tone \(button publishes --btn-height/)
 })
+
+test('a comment of a script or of JSX holds no markup, and names nothing', () => {
+  assert.deepEqual(codes('// <button className="btn-primary">\n/** <button className="btn-primary"> */\n<button className="btn btn-primary">Save</button>'), [])
+  assert.deepEqual(codes('<div>{/* <button className="btn-primary">Save</button> */}</div>'), [])
+  assert.deepEqual(codes('<button type="button" className="btn btn-square">{/* close */}<svg className="icon" /></button>'), ['label'])
+  assert.deepEqual(codes('interface Props {\n  /** One. */\n  a: string\n  /** Two. */\n}\n<button className="btn-primary">Save</button>'), ['missing-base'], 'a comment ends where it ends')
+  assert.deepEqual(codes('<p>https://ui.master.co <button class="btn-primary">Save</button></p>'), ['missing-base'], 'an address is no comment')
+})
+
+test('an apostrophe or a comment inside an expression does not run past it', () => {
+  const card = (attribute: string) => codes(`<Row action={<i>x</i>}><section className="card" ${attribute}><h3 className="card-title">Atlas</h3></section></Row>\n<b className="card">it's</b>`)
+  for (const attribute of ["onClick={() => { // don't\n go() }}", "onClick={() => { /* it's */ go() }}", "title={<b>Don't</b>}"]) assert.deepEqual(card(attribute), [], attribute)
+  const [, section] = parse(`<main><section onClick={() => { // don't\n go() }} className="card">it's</section></main>`)
+  assert.deepEqual(section.classes, ['card'])
+})
+
+test('room around the equals sign of an attribute is allowed', () => {
+  assert.deepEqual(codes('<input class = "switch" type = "checkbox" role = "switch" aria-label = "Alerts">'), [])
+  assert.deepEqual(codes('<button class = "btn-primary">Save</button>'), ['missing-base'])
+})
+
+test('the classes a template literal chooses between are read, and the pieces of a name are not', () => {
+  assert.deepEqual(codes('<button className={`btn ${big ? "btn-loud" : ""}`}>Save</button>'), ['unknown-class'])
+  assert.deepEqual(codes('<button class="btn {big ? \'btn-loud\' : \'\'}">Save</button>'), ['unknown-class'], 'Svelte, inside the quotes')
+  assert.deepEqual(codes('<button class="btn {big ? "btn-lg" : "btn-sm"}" type="button">Save</button>'), [])
+  assert.deepEqual(parse('<i className={`btn-${big ? "badge" : "card"} btn`}>x</i>')[0].classes, ['btn'])
+  const [element] = parse('<i className={`day ${open ? "day-open" : "schedule-event"}`}>x</i>')
+  assert.equal(together(element, 'day-open', 'schedule-event'), false)
+})
+
+test('a string that is compared or names a member is no class of the element', () => {
+  assert.deepEqual(codes('<a className={cn("nav-item", tab === "nav-home" && active)} href="/">Home</a>'), [])
+  assert.deepEqual(codes('<header className={styles["card-wrap"]}>Atlas</header>'), [], 'a CSS module')
+  assert.deepEqual(codes('<button :class="[\'btn\', \'btn-loud\']">Save</button>'), ['unknown-class'], 'a list is still read')
+})
+
+test('a server template is read around its tags', () => {
+  assert.deepEqual(codes('<button class="btn <% if big %> btn-lg <% else %> btn-sm <% end %>">Save</button>'), [], 'ERB chooses')
+  assert.deepEqual(codes('<button class="<%= base %> btn-primary">Save</button>'), [])
+  assert.deepEqual(codes('<button type="button" class="btn btn-square" <?= $attrs ?>><svg class="icon"></svg></button>'), [], 'attributes a tag writes')
+  assert.deepEqual(parse('<button <?= $attrs ?> class="btn btn-square">x</button>')[0].classes, ['btn', 'btn-square'])
+  assert.deepEqual(parse('<i class="btn <%= big ? "btn-lg" : "btn-sm" %> btn-pill">x</i>')[0].classes, ['btn', 'btn-pill'], 'a quote inside a tag does not close the value')
+})
+
+test('an attribute whose value holds an expression is not compared', () => {
+  const handle = (tabindex: string) => codes(`<div class="splitter"><div class="splitter-handle" role="separator" tabindex="${tabindex}" aria-label="Resize" aria-valuenow="1"></div></div>`)
+  for (const value of ['{disabled ? -1 : 0}', '{{ index }}', '<%= index %>']) assert.deepEqual(handle(value), [], value)
+  assert.deepEqual(handle('2'), ['attribute'])
+})
+
+test('Svelte: a shorthand attribute is one attribute, and an attachment is none', () => {
+  assert.deepEqual(codes('<button type="button" class="btn btn-square" {disabled}><svg class="icon"></svg></button>'), ['label'])
+  assert.deepEqual(codes('<button type="button" class="btn btn-square" {@attach tip}><svg class="icon"></svg></button>'), ['label'])
+  assert.deepEqual(codes('<button type="button" class="btn btn-square" {title}><svg class="icon"></svg></button>'), [])
+  assert.deepEqual(codes('<button type="button" class="btn btn-square" {...rest}><svg class="icon"></svg></button>'), [])
+})
+
+test('Alpine and Angular bind attributes and classes too', () => {
+  assert.deepEqual(codes('<button type="button" class="btn btn-square" x-bind:aria-label="label"><svg class="icon"></svg></button>'), [])
+  assert.deepEqual(codes('<button type="button" class="btn btn-square" [attr.aria-label]="label"><svg class="icon"></svg></button>'), [])
+  assert.deepEqual(codes('<button type="button" class="btn" [class.btn-loud]="loud">Save</button>'), ['unknown-class'])
+})
+
+test('what names an element from inside: an alt, a title or a label of a drawing, a slot, and content written by a directive', () => {
+  const square = (inside: string, attributes = '') => codes(`<button type="button" class="btn btn-square" ${attributes}>${inside}</button>`)
+  for (const inside of ['<img alt={name}>', '<svg class="icon"><title>Close</title></svg>', '<svg class="icon" role="img" aria-label="Close"></svg>', '<slot />']) assert.deepEqual(square(inside), [], inside)
+  for (const attribute of ['v-text="label"', 'v-html="label"', 'x-text="label"', 'set:html={label}', 'dangerouslySetInnerHTML={{ __html: label }}', 'children="Close"']) assert.deepEqual(square('', attribute), [], attribute)
+  assert.deepEqual(square('<span aria-hidden="true">×</span>'), ['label'], 'words hidden from a screen reader name nothing')
+  assert.deepEqual(square('<svg class="icon" aria-hidden="true"><title>Close</title></svg>'), ['label'])
+  assert.deepEqual(codes('<div aria-hidden="true"><button type="button" class="btn btn-square"><svg class="icon"></svg></button></div>'), [], 'a drawing needs no name')
+})
+
+test('what a textarea and the title of a page hold is text', () => {
+  assert.deepEqual(codes('<title>Use <button class="btn-primary"></title><textarea class="input" aria-label="Markup"><button class="btn-primary"></textarea>'), [])
+  assert.deepEqual(codes('<p>A <textarea> grows.</p><button class="btn-primary">Save</button>'), ['missing-base'], 'one never closed is not all that follows')
+})
+
+test('what a template with an id holds is placed by a script', () => {
+  const list = '<ul class="tree"></ul>'
+  assert.deepEqual(codes(`<template id="row"><li><div class="tree-item">Row</div></li></template>${list}`), [])
+  assert.deepEqual(codes(`<template><section><div class="tree-item">Row</div></section>${list}</template>`), ['outside-root'], 'a Vue file is one template, and is placed')
+})
+
+test('the parameter of a generic arrow is not a tag', () => {
+  assert.deepEqual(parse('const first = <T,>(list: T[]) => list[0]\nconst last = <T extends Row>(list: T[]) => list.at(-1)').length, 0)
+})
+
+test('a class written twice is not two of a group', () => {
+  assert.deepEqual(codes('<button class="btn btn-sm btn-sm">Save</button>'), [])
+})
+
+test('a script after a letter that grows in lower case is still skipped whole', () => {
+  const [diagnostic, ...more] = check(`<p>${'İ'.repeat(12)}</p><script>x</script><button class="btn-primary">Save</button>`, index)
+  assert.deepEqual([diagnostic?.code, more.length], ['missing-base', 0])
+})
