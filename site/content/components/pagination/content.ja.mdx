@@ -35,8 +35,8 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 ページ数が不明な場合や、ページ数が重要でない場合は、ラベル付きのボタン 2 つで十分です。リンク自体は無効化できないため、最初のページでは「前へ」に `aria-disabled="true"` を指定し、`href` を外してください。
 
-<ComponentPreview name="simple" height={96} title="「前へ」と「次へ」のみ" background="plain" html={`<nav class="flex items-center gap-xs" aria-label="Pagination">
-  <a class="btn btn-sm" aria-disabled="true">Previous</a>
+<ComponentPreview name="simple" height={96} title="「前へ」と「次へ」のみ" background="plain" html={`<nav class="flex flex-wrap items-center gap-xs" aria-label="Pagination">
+  <a class="btn btn-sm" role="link" aria-disabled="true">Previous</a>
   <span class="pagination-meta px-xs text-center (min-width:12ch)">Page 1 of 24</span>
   <a class="btn btn-sm" href="#page-2">Next</a>
 </nav>`} />
@@ -72,7 +72,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 長いテーブルの下で利用者が知りたいのは、1 ページに何行あるか、いま表示しているのはどの行か、ほかの行にはどう移動するか、の 3 つです。これには組み合わせで答え、専用のクラスは 1 つだけで済みます。`select select-sm` を含むラベル、表示範囲を示す 1 行、ページネーションを、折り返せる 1 行に並べます。`pagination-meta` は、ラベルと表示範囲をページ番号の横に添える控えめな文字として表示し、ページ番号と同じ等幅数字を使います。そのため「1–20」が「281–300」に変わっても、横の要素は動きません。
 
 <ComponentPreview name="rows" height={96} mediumHeight={128} narrowHeight={128} title="1 ページの行数と表示範囲" background="plain" html={`<div class="flex flex-wrap items-center justify-end gap-sm">
-  <label class="pagination-meta flex items-center gap-xs mr-auto">Rows per page
+  <label class="pagination-meta flex items-center gap-xs mxe-auto">Rows per page
     <select class="select select-sm" id="rows-size">
       <option>10</option>
       <option selected>20</option>
@@ -109,8 +109,8 @@ addEventListener('DOMContentLoaded', function () {
   // Seven places whatever the page, so the row keeps its width: the first page, the last, and those around the current one.
   function places(count) {
     var list = [1]
-    var from = count > 7 ? Math.max(2, Math.min(page - 1, count - 4)) : 2
-    var to = count > 7 ? Math.min(count - 1, Math.max(page + 1, 5)) : count - 1
+    var from = count > 7 && page > 4 ? Math.min(page - 1, count - 4) : 2
+    var to = count > 7 && page < count - 3 ? Math.max(page + 1, 5) : count - 1
     if (from > 2) list.push(0)
     for (var number = from; number <= to; number++) list.push(number)
     if (to < count - 1) list.push(0)
@@ -169,7 +169,7 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} caption="ページや 1 ページの行数を変えてみてください。表示範囲がそれに合わせて変わり、スクリーンリーダーが読み上げます。" />
 
-- **順序**　マークアップは、利用者の問いと同じ順に並びます。何行か、どの行か、そしてページです。ラベルは `mr-auto` で先頭に寄り、表示範囲は末尾のページ番号の直前に置くため、表示範囲の桁が増えても何も押し出されません。「次へ」に `btn-hang-end` を指定すると、矢印が表示範囲と同じ端にそろいます。
+- **順序**　マークアップは、利用者の問いと同じ順に並びます。何行か、どの行か、そしてページです。ラベルは `mxe-auto` で先頭に寄り、表示範囲は末尾のページ番号の直前に置くため、表示範囲の桁が増えても何も押し出されません。「次へ」に `btn-hang-end` を指定すると、矢印が表示範囲と同じ端にそろいます。
 - **スマートフォン**　利用者に必要なものは何も省きません。行は折り返し、セレクトと表示範囲が 1 行目に並び、ページ番号は表示範囲の下に独立した行として続きます。表示する位置を、最初のページ、最後のページ、現在のページとその前後を合わせた 7 か所に抑えれば、ページ番号は両側の矢印を含めて幅 360px に収まります。下の[テーブルの下](#under-a-table)の例のように「前へ」と「次へ」だけの場合は、折り返さずに 1 行を保ち、そのためにラベルから 2 語（per page）を省きます。
 - **その場で切り替えるか、URL で移動するか**　この例のように、スクリプトがその場で切り替えるページはボタンにし、両端では「前へ」と「次へ」を `disabled` にします。URL を持つページは、上の各例のようにリンクにします。どちらの場合も、現在のページには `aria-current="page"` を指定します。
 - **表示範囲を読み上げる**　スクリプトがその場で行を切り替える場合は、表示範囲を `role="status"` にします。こうすると、フォーカスを動かさずに新しい表示範囲が読み上げられます。フォーカスは、利用者がもう一度押すかもしれない矢印に残ります。その矢印が端に達して無効になると、フォーカスは現在のページに移ります。ダッシュを読み上げないスクリーンリーダーもあるため、この行には 2 通りの表記を入れます。スクリーンリーダー向けの「Rows 21 to 40 of 312」を `sr-only` で、目で読む「21–40 of 312」を `aria-hidden="true"` で記述します。ページごとに新しいドキュメントを読み込む場合、表示範囲にロールは不要です。ページ自体が読み上げられるためです。
@@ -179,7 +179,7 @@ addEventListener('DOMContentLoaded', function () {
 
 [テーブル](/components/table)にはこのための部品がなく、必要もありません。`sheet` の中では、この行をシートの最後の子要素とし、極細線の下に置きます。`px-md` を指定するとテーブル自身の `--table-padding-x` と同じ余白になり、ラベルは 1 列目の文字と同じ位置から始まります。さらに `btn-hang-end` によって、「次へ」ボタンはシートの端から 8px、つまり下端からと同じ距離に置かれます。`table-compact` の下では `px-sm` を使います。表示範囲で現在位置がすでに分かる場合は、「前へ」と「次へ」だけにすればフッターが控えめになり、スマートフォンでも 1 行に収まります。シートはサイズコンテナーで、幅が 24rem 未満になると、`sr-only@container(--max-sm)` により「per page」の語はスクリーンリーダー向けにだけ残ります。
 
-<ComponentPreview name="under-a-table" height={368} title="テーブルの下" bodyClass="p-lg" html={`<div class="sheet container-inline overflow-hidden max-w(560) mx-auto">
+<ComponentPreview name="under-a-table" height={368} title="テーブルの下" bodyClass="p-lg" html={`<div class="sheet container-inline overflow-x-auto max-w(560) mx-auto">
   <table class="table">
     <thead>
       <tr class="table-row">
@@ -217,7 +217,7 @@ addEventListener('DOMContentLoaded', function () {
     </tbody>
   </table>
   <div class="flex flex-wrap items-center justify-end gap-sm px-md py-xs bt(1) bt-solid b-line-hair">
-    <label class="pagination-meta flex items-center gap-xs mr-auto"><span>Rows<span class="sr-only@container(--max-sm)"> per page</span></span>
+    <label class="pagination-meta flex items-center gap-xs mxe-auto"><span>Rows<span class="sr-only@container(--max-sm)"> per page</span></span>
       <select class="select select-sm">
         <option selected>5</option>
         <option>10</option>
@@ -227,7 +227,7 @@ addEventListener('DOMContentLoaded', function () {
     <p class="pagination-meta"><span class="sr-only">Rows 1 to 5 of 312</span><span aria-hidden="true">1–5 of 312</span></p>
     <nav aria-label="Pagination">
       <ol class="pagination">
-        <li><a class="btn btn-quiet btn-square btn-sm" aria-disabled="true" aria-label="Previous page"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></a></li>
+        <li><a class="btn btn-quiet btn-square btn-sm" role="link" aria-disabled="true" aria-label="Previous page"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></a></li>
         <li><a class="btn btn-quiet btn-square btn-sm btn-hang-end" href="#page-2" aria-label="Next page"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></a></li>
       </ol>
     </nav>

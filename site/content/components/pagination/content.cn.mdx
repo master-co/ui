@@ -36,8 +36,8 @@ import ContractTable from '~/site/components/ContractTable.astro'
 
 总页数未知或无关紧要时，两个带标签的按钮就够了。链接无法禁用，因此在第一页为“上一页”添加 `aria-disabled="true"`，并移除它的 `href`。
 
-<ComponentPreview name="simple" height={96} title="仅显示上一页和下一页" background="plain" html={`<nav class="flex items-center gap-xs" aria-label="Pagination">
-  <a class="btn btn-sm" aria-disabled="true">Previous</a>
+<ComponentPreview name="simple" height={96} title="仅显示上一页和下一页" background="plain" html={`<nav class="flex flex-wrap items-center gap-xs" aria-label="Pagination">
+  <a class="btn btn-sm" role="link" aria-disabled="true">Previous</a>
   <span class="pagination-meta px-xs text-center (min-width:12ch)">Page 1 of 24</span>
   <a class="btn btn-sm" href="#page-2">Next</a>
 </nav>`} />
@@ -73,7 +73,7 @@ import ContractTable from '~/site/components/ContractTable.astro'
 在长表格下方，读者想知道三件事：一页有多少行、眼前是哪几行、怎样查看其余的行。答案是一个组合，只需要一个专属类名：包含 `select select-sm` 的标签、一行说明范围的文字，再加上分页，放在同一个可换行的行中。`pagination-meta` 将标签和范围设为页码旁的低调文字，并使用与页码相同的等宽数字，因此“1–20”变成“281–300”时，旁边的内容不会移动。
 
 <ComponentPreview name="rows" height={96} mediumHeight={128} narrowHeight={128} title="每页行数与范围" background="plain" html={`<div class="flex flex-wrap items-center justify-end gap-sm">
-  <label class="pagination-meta flex items-center gap-xs mr-auto">Rows per page
+  <label class="pagination-meta flex items-center gap-xs mxe-auto">Rows per page
     <select class="select select-sm" id="rows-size">
       <option>10</option>
       <option selected>20</option>
@@ -110,8 +110,8 @@ addEventListener('DOMContentLoaded', function () {
   // Seven places whatever the page, so the row keeps its width: the first page, the last, and those around the current one.
   function places(count) {
     var list = [1]
-    var from = count > 7 ? Math.max(2, Math.min(page - 1, count - 4)) : 2
-    var to = count > 7 ? Math.min(count - 1, Math.max(page + 1, 5)) : count - 1
+    var from = count > 7 && page > 4 ? Math.min(page - 1, count - 4) : 2
+    var to = count > 7 && page < count - 3 ? Math.max(page + 1, 5) : count - 1
     if (from > 2) list.push(0)
     for (var number = from; number <= to; number++) list.push(number)
     if (to < count - 1) list.push(0)
@@ -170,7 +170,7 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} caption="切换页码或每页行数，范围随之更新，屏幕阅读器也会朗读新的范围。" />
 
-- **顺序。** 标记的顺序与读者提问的顺序一致：先是行数，再是哪几行，最后是页码。标签通过 `mr-auto` 占据起始端，范围紧挨在末端的页码之前，因此范围多出一位数字时不会推挤其他内容。在“下一页”上使用 `btn-hang-end`，可让其箭头与范围文字结束处的边缘对齐。
+- **顺序。** 标记的顺序与读者提问的顺序一致：先是行数，再是哪几行，最后是页码。标签通过 `mxe-auto` 占据起始端，范围紧挨在末端的页码之前，因此范围多出一位数字时不会推挤其他内容。在“下一页”上使用 `btn-hang-end`，可让其箭头与范围文字结束处的边缘对齐。
 - **在手机上。** 读者需要的内容一样不少。这一行会换行：下拉选择框和范围共用第一行，页码在末尾单独占一行，位于范围下方。页码保持七个位置，即第一页、最后一页以及当前页前后的几页，这样页码连同两个箭头能放进 360px 的宽度。如果只有“上一页”和“下一页”而没有页码，如下文[表格下方](#under-a-table)的示例，整行则保持在一行内，为此标签会省去两个词。
 - **原地切换或按网址切换。** 像这里这样由脚本原地切换的页码使用按钮，到达两端时，“上一页”或“下一页”设置 `disabled`。有各自网址的页码使用上文示例中的链接。无论哪种方式，当前页都带有 `aria-current="page"`。
 - **范围会被朗读。** 由脚本原地更换行时，范围设为 `role="status"`，这样新范围会被朗读，而焦点不必移动，仍停在读者可能再次按下的箭头上；该箭头到达一端而被禁用时，焦点移到当前页。并非所有屏幕阅读器都会读出短横线，因此这一行包含两种写法：放在 `sr-only` 中、供屏幕阅读器朗读的“Rows 21 to 40 of 312”，以及带 `aria-hidden="true"`、供视觉阅读的“21–40 of 312”。如果每一页都是新文档，范围不需要设置 role，因为页面加载时会自行朗读。
@@ -180,7 +180,7 @@ addEventListener('DOMContentLoaded', function () {
 
 [表格](/components/table)没有用于此处的部件，也不需要：在 `sheet` 面板中，这一行是面板的最后一个子元素，位于一条细线下方。`px-md` 赋予它与表格相同的 `--table-padding-x`，因此标签与第一列文字的起点对齐；加上 `btn-hang-end` 后，“下一页”按钮与面板边缘相距 8px，与它到底边的距离相同。在 `table-compact` 下方改用 `px-sm`。如果范围已经说明读者所在的位置，只保留“上一页”和“下一页”可让底栏保持简洁，在手机上也能保持一行：面板是尺寸容器，宽度小于 24rem 时，“per page”两个词通过 `sr-only@container(--max-sm)` 只留给屏幕阅读器。
 
-<ComponentPreview name="under-a-table" height={368} title="表格下方" bodyClass="p-lg" html={`<div class="sheet container-inline overflow-hidden max-w(560) mx-auto">
+<ComponentPreview name="under-a-table" height={368} title="表格下方" bodyClass="p-lg" html={`<div class="sheet container-inline overflow-x-auto max-w(560) mx-auto">
   <table class="table">
     <thead>
       <tr class="table-row">
@@ -218,7 +218,7 @@ addEventListener('DOMContentLoaded', function () {
     </tbody>
   </table>
   <div class="flex flex-wrap items-center justify-end gap-sm px-md py-xs bt(1) bt-solid b-line-hair">
-    <label class="pagination-meta flex items-center gap-xs mr-auto"><span>Rows<span class="sr-only@container(--max-sm)"> per page</span></span>
+    <label class="pagination-meta flex items-center gap-xs mxe-auto"><span>Rows<span class="sr-only@container(--max-sm)"> per page</span></span>
       <select class="select select-sm">
         <option selected>5</option>
         <option>10</option>
@@ -228,7 +228,7 @@ addEventListener('DOMContentLoaded', function () {
     <p class="pagination-meta"><span class="sr-only">Rows 1 to 5 of 312</span><span aria-hidden="true">1–5 of 312</span></p>
     <nav aria-label="Pagination">
       <ol class="pagination">
-        <li><a class="btn btn-quiet btn-square btn-sm" aria-disabled="true" aria-label="Previous page"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></a></li>
+        <li><a class="btn btn-quiet btn-square btn-sm" role="link" aria-disabled="true" aria-label="Previous page"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(180 8 8)"/></svg></a></li>
         <li><a class="btn btn-quiet btn-square btn-sm btn-hang-end" href="#page-2" aria-label="Next page"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg></a></li>
       </ol>
     </nav>
