@@ -151,6 +151,21 @@ for (const file of [...components, ...layouts]) {
 }
 
 /**
+ * A well asks the surface it stands on for its tone (`@apply --well-face`): the inset tone itself is as light as a tray,
+ * so a track or a disabled button filled with it there had no edge to be found by. These stand only on a surface that
+ * publishes its own color (a menu, a window's bar, a player) or behind a picture.
+ */
+const onOwnSurface = ['cascader', 'command', 'device', 'emoji', 'input', 'lightbox', 'menu', 'player', 'table', 'window'].map(name => `components/${name}.css`)
+
+for (const file of components.filter(file => !onOwnSurface.includes(file))) {
+  test(`${file} fills a well by what it stands on`, () => {
+    for (const [at, line] of code(file).split('\n').entries()) {
+      assert.ok(!/(^|\s)background(-color)?:\s*var\(--color-surface-inset(-hover)?\);/.test(line), `${file}:${at + 1}: "${line.trim()}"; use @apply --well-face or --well-face-hover`)
+    }
+  })
+}
+
+/**
  * A control is drawn the same at every pointer: on touch only its target grows. Its type is part of the drawing, so no
  * stylesheet raises it on a coarse pointer, not even to the 16px below which iOS zooms the page onto a focused field:
  * the page stops that zoom with its viewport (`/guide/installation#set-the-viewport`), once for every field.

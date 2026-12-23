@@ -1731,7 +1731,11 @@ test('a raised control reads on every surface, one of ink too, and nothing under
 test('a well is a step below the tray or the well that holds it, and keeps the inset tone on a sheet', async () => {
   const wells = `<div class="segmented"><label class="segmented-item"><input type="radio" class="segmented-input" name="view" checked>Preview</label></div>
     <input class="input" aria-label="Domain"><div class="input-group"><input class="input-group-field" aria-label="Search"></div>
-    <select class="select"><option>Week</option></select><div class="well">Notes</div><pre class="code-block"><code>bun add</code></pre>`
+    <select class="select"><option>Week</option></select><div class="well">Notes</div><pre class="code-block"><code>bun add</code></pre>
+    <progress class="progress" value="3" max="5"></progress><meter class="meter" value="0.7"></meter><span class="icon-frame"></span><div class="wheel"></div>
+    <label class="dropzone">Drop files</label><button class="btn" disabled>Save</button><button class="btn btn-quiet" aria-current="page">2</button>
+    <input type="range" class="slider" aria-label="Volume"><label class="choice"><input type="radio" class="radio" name="plan"></label>`
+  const parts = '.segmented, .input, .input-group, .select, .well, .code-block, .progress, .meter, .icon-frame, .wheel, .dropzone, .btn, .slider, .radio'
   for (const sheet of ['standalone.css', 'themes/paper.css', 'themes/porcelain.css']) {
     const css = await readFile(new URL(`../../dist/${sheet}`, import.meta.url), 'utf8')
     for (const colorScheme of ['light', 'dark'] as const) {
@@ -1744,13 +1748,19 @@ test('a well is a step below the tray or the well that holds it, and keeps the i
           <section id="sheet" class="tray"><div class="sheet">${wells}</div></section>
           <section id="well" class="well">${wells}</section>
           <div style="--probe: 1"><i id="probe"></i></div><i id="inset" style="background-color: var(--color-surface-inset)"></i></body></html>`)
-        const read = await page.evaluate(() => {
+        const read = await page.evaluate(parts => {
           const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
           // A method, since the loader wraps a named function in a helper the page does not have.
           const color = {
             of(element: Element) {
               context.clearRect(0, 0, 1, 1)
-              context.fillStyle = getComputedStyle(element).backgroundColor
+              // A slider paints its track, a part no script can read, from this property.
+              const track = document.createElement('i')
+              if (element.matches('.slider')) {
+                track.style.backgroundColor = getComputedStyle(element).getPropertyValue('--slider-background')
+                document.body.append(track)
+              }
+              context.fillStyle = getComputedStyle(track.isConnected ? track : element).backgroundColor
               context.fillRect(0, 0, 1, 1)
               return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3)
             },
@@ -1758,12 +1768,13 @@ test('a well is a step below the tray or the well that holds it, and keeps the i
           return {
             asked: getComputedStyle(document.querySelector('#probe')!).getPropertyValue('--asked') === '1',
             inset: color.of(document.querySelector('#inset')!),
-            wells: [...document.querySelectorAll('section')].flatMap(section => [...section.querySelectorAll('.segmented, .input, .input-group, .select, .well, .code-block')].map(well => ({
-              in: section.id, well: well.className, fill: color.of(well), under: color.of(section),
+            wells: [...document.querySelectorAll('section')].flatMap(section => [...section.querySelectorAll(parts)].map(well => ({
+              // A choice is a sheet, whatever it stands on, so its radio keeps the inset tone.
+              in: well.matches('.choice *') ? 'sheet' : section.id, well: well.className, fill: color.of(well), under: color.of(section),
             }))),
           }
-        })
-        assert.equal(read.wells.length, 4 * 6)
+        }, parts)
+        assert.equal(read.wells.length, 4 * 15)
         for (const each of read.wells) {
           const where = `${sheet}, ${colorScheme}: ${JSON.stringify(each)}`
           if (!read.asked || each.in === 'page' || each.in === 'sheet') assert.deepEqual(each.fill, read.inset, where)
