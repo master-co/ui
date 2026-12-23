@@ -737,3 +737,53 @@ test('menu: a dialog the menu stands in is not one its item opened, and a detach
   dialog.close()
   assert.equal(document.activeElement, document.body, 'detached before the dialog closed')
 })
+
+test('the Enter that opened the menu runs nothing while it is held, and pressed anew it runs the item', () => {
+  const page = dom(markup())
+  menu(page.one('#project-menu'))
+  page.one('#project-menu').showPopover()
+  assert.equal(page.document.activeElement?.id, 'rename')
+  assert.equal(page.key(page.one('#rename'), 'Enter', { repeat: true }), true)
+  assert.equal(page.key(page.one('#rename'), 'Enter'), false)
+})
+
+test('the keys pass over an item a class leaves out', () => {
+  const page = dom(markup())
+  menu(page.one('#project-menu'))
+  page.one('#project-menu').showPopover()
+  // happy-dom draws nothing: a browser says an item with display: none is not visible.
+  page.one('#duplicate').checkVisibility = () => false
+  page.key(page.one('#rename'), 'ArrowDown')
+  assert.equal(page.document.activeElement?.id, 'settings')
+  page.key(page.one('#settings'), 'ArrowUp')
+  assert.equal(page.document.activeElement?.id, 'rename')
+})
+
+test('ArrowLeft and ArrowRight choose no radio of a menu, and leave a checkbox alone', () => {
+  const page = dom(`<div id="view" popover class="menu">
+    <label class="menu-item"><input type="radio" class="menu-input" name="view" id="list" checked>List</label>
+    <label class="menu-item"><input type="radio" class="menu-input" name="view" id="board">Board</label>
+    <label class="menu-item"><input type="checkbox" class="menu-input" id="archived">Archived</label>
+  </div>`)
+  menu(page.one('#view'))
+  page.one('#view').showPopover()
+  // Not prevented, the browser checks the next radio of the group.
+  assert.equal(page.key(page.one('#list'), 'ArrowRight'), true)
+  assert.equal(page.key(page.one('#list'), 'ArrowLeft'), true)
+  assert.equal(page.key(page.one('#archived'), 'ArrowRight'), false)
+})
+
+test('a long press that no click follows leaves the next click of the keys alone', async () => {
+  const page = dom('<div id="card" tabindex="0"><button type="button" id="inside">Open</button></div><div id="card-menu" popover class="menu menu-context"></div>')
+  contextMenu(page.one('#card'), page.one('#card-menu'))
+  const touch = { pointerType: 'touch', isPrimary: true, pointerId: 1, clientX: 10, clientY: 10 }
+  page.pointer(page.one('#inside'), 'pointerdown', touch)
+  await new Promise((resolve) => setTimeout(resolve, 520))
+  page.pointer(page.one('#inside'), 'pointerup', touch)
+  assert.equal(page.isOpen(page.one('#card-menu')), true)
+  let ran = 0
+  page.one('#inside').addEventListener('click', () => { ran += 1 })
+  page.key(page.one('#inside'), 'Enter')
+  page.click(page.one('#inside'))
+  assert.equal(ran, 1)
+})

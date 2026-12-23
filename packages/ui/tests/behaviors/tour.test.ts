@@ -390,3 +390,13 @@ test('tour: detach takes away the tabindex it gave a step to take focus, and lea
   assert.equal(one('#step-plan').hasAttribute('tabindex'), false, 'what the script added goes')
   assert.equal(one('#step-seat').getAttribute('tabindex'), '-1', 'what the page wrote stays')
 })
+
+test('a tour with no step ends once, and says nothing after it has', () => {
+  const page = dom('<button type="button" id="start" commandfor="empty-tour" command="--start">Start</button><div class="coachmark-tour" id="empty-tour"></div>')
+  const root = page.one('#empty-tour')
+  const heard: string[] = []
+  for (const type of ['change', 'end']) root.addEventListener(type, (event: any) => heard.push(type === 'change' ? `change ${event.detail.value}` : 'end'))
+  tour(root)
+  page.click(page.one('#start'))
+  assert.deepEqual(heard, ['change null', 'end'])
+})

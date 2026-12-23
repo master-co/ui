@@ -68,8 +68,10 @@ export function menu(root) {
   const control = (item) => /** @type {HTMLElement} */ (item.querySelector('.menu-input') ?? item)
   /** The items of this menu, the items of a submenu being that submenu's. */
   const own = () => [...root.querySelectorAll('.menu-item')].filter((item) => item.closest('.menu') === root)
+  /** Whether an item is drawn: one a class leaves out at this width takes no focus, so the keys would stop at it. */
+  const drawn = (/** @type {Element} */ item) => item.checkVisibility?.() ?? true
   /** The items of this menu the keys may land on. */
-  const items = () => own().filter((item) => enabled(item) && enabled(control(item)))
+  const items = () => own().filter((item) => enabled(item) && enabled(control(item)) && drawn(item))
   /**
    * The item the keys land on a step from another, wrapping at the ends. Counted from where that one stands
    * among all of them, so an item a press focused that the keys pass over, one with aria-disabled, goes to
@@ -148,6 +150,13 @@ export function menu(root) {
     const current = /** @type {Element} */ (event.target).closest('.menu-item')
     if (current?.closest('.menu') !== root) return
 
+    // The Enter that opened the menu goes on repeating while it is held, and focus has moved to the first item by
+    // then: a repeat runs nothing, or a long press of the key would run an action the reader never saw.
+    if (event.key === 'Enter' && event.repeat) {
+      event.preventDefault()
+      return
+    }
+
     // The arrow that points into a submenu follows the direction of the text.
     const rtl = getComputedStyle(root).direction === 'rtl'
     const into = rtl ? 'ArrowLeft' : 'ArrowRight'
@@ -159,7 +168,7 @@ export function menu(root) {
       // or a hover, opens no more: focus is moved into it here.
       if (!isOpen(sub)) /** @type {HTMLElement} */ (sub).showPopover({ source: control(current) })
       else {
-        const first = [...sub.querySelectorAll('.menu-item')].find((item) => item.closest('.menu') === sub && enabled(item) && enabled(control(item)))
+        const first = [...sub.querySelectorAll('.menu-item')].find((item) => item.closest('.menu') === sub && enabled(item) && enabled(control(item)) && drawn(item))
         if (first) control(first).focus()
       }
       return
@@ -169,6 +178,13 @@ export function menu(root) {
       event.preventDefault()
       root.hidePopover()
       if (opener?.matches('.menu-item')) control(opener).focus()
+      return
+    }
+
+    // A radio answers these two on its own, by checking the next one in its group. In a menu they open and close
+    // submenus and choose nothing.
+    if (event.key === into || event.key === out) {
+      if (control(current).matches('input[type="radio"]')) event.preventDefault()
       return
     }
 
@@ -325,7 +341,8 @@ export function contextMenu(target, menu, { on } = {}) {
     event.stopPropagation()
   }, { capture: true, signal })
   // A press that is not followed by a click (a release off the target) leaves nothing to swallow on the next one.
-  target.addEventListener('pointerdown', () => { swallow = false }, { capture: true, signal })
+  // Nor does it leave one for the keys: the click that Enter or Space makes is the reader's own.
+  for (const type of ['pointerdown', 'keydown']) target.addEventListener(type, () => { swallow = false }, { capture: true, signal })
 
   target.addEventListener('contextmenu', (event) => {
     // Outside every item the browser's own menu stays.

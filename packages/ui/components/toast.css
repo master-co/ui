@@ -32,6 +32,8 @@
     inset-block-end: var(--toast-edge-bottom);
     inset-inline-end: var(--toast-edge-inline);
     z-index: 100;
+    /* A toast answers to the width of its stack. */
+    container: toast-region / inline-size;
     display: flex;
     flex-direction: column;
     gap: var(--toast-gap);
@@ -342,13 +344,49 @@
    * from the end as from the top, whether it is the part or a form around it; and that button's corner is the
    * toast's less the inset, so its chip, or the action's face, is concentric with the toast.
    */
-  .toast:has(.toast-action, .toast-close) {
+  .toast:has(:is(.toast-action, .toast-close):not(:where([hidden]))) {
     padding-inline-end: calc(.75rem + (var(--font-size-control) * 1.5 - var(--height-control-xs)) / 2);
   }
 
   :is(.toast-action, .toast-close):nth-last-child(1 of .toast-action, .toast-close) .btn,
   :is(.toast-action, .toast-close):nth-last-child(1 of .toast-action, .toast-close):is(.btn) {
     --btn-radius: calc(var(--radius-control-lg) - (.75rem + (var(--font-size-control) * 1.5 - var(--btn-height)) / 2) / var(--corner-scale));
+  }
+
+  /*
+   * On touch both targets reach 44px, and across those 4px the cross's lay over the action's face: a tap on the end
+   * of Undo dismissed the toast. The cross's stops half way to the action, and at the toast's edge.
+   */
+  @media (pointer: coarse) {
+    .toast-action:not([hidden]) + .toast-close .btn::after, .toast-action:not([hidden]) + .toast-close.btn::after {
+      inset-inline: -.125rem -.5rem;
+    }
+  }
+
+  /*
+   * A stack of a few words' width, a phone with its text at twice the size: beside the icon and the buttons the
+   * words were a column of one word. They take a line of their own under the icon and the button that dismisses,
+   * which stays in the corner, and the action a line under them.
+   */
+  @container toast-region (inline-size < 14rem) {
+    .toast {
+      flex-wrap: wrap;
+    }
+
+    .toast-body:not(:first-child) {
+      flex-basis: 100%;
+      order: 1;
+    }
+
+    .toast-action {
+      flex-basis: 100%;
+      order: 2;
+      justify-content: flex-end;
+    }
+
+    .toast-close, .toast-action:not([hidden]) + .toast-close {
+      margin-inline-start: auto;
+    }
   }
 
   :is(.toast-region, .toast, .toast-body, .toast-action, .toast-close)[hidden]:not([hidden="until-found" i]) {

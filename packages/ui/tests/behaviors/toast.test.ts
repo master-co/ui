@@ -444,3 +444,36 @@ test('toast: with remove off, a swiped toast is closed for its owner to take out
   assert.equal(offset(plain), '', 'and a toast it shows again stands in its place')
   assert.deepEqual(errors, [])
 })
+
+/** A page with a field before a region of one toast that holds a button. */
+function focusable(options?: { remove?: boolean }) {
+  const page = dom(`<input id="name"><button type="button" id="other">Other</button>
+<div class="toast-region" role="region" aria-label="Notifications">
+  <dialog open class="toast" id="saved" aria-label="Saved"><button type="button" id="dismiss">Dismiss</button></dialog>
+</div>`)
+  toast(page.one('.toast-region'), options)
+  // happy-dom leaves relatedTarget out of the events focus() sends; a browser says where focus came from.
+  page.one('#name').focus()
+  page.one('#dismiss').focus()
+  page.one('#dismiss').dispatchEvent(new page.window.FocusEvent('focusin', { bubbles: true, relatedTarget: page.one('#name') }))
+  const close = () => {
+    page.one('#saved').removeAttribute('open')
+    page.one('#saved').dispatchEvent(new page.window.Event('close') as never)
+  }
+  return { ...page, close }
+}
+
+test('a toast dismissed with focus in it gives focus back to what had it, whoever removes the toast', () => {
+  for (const remove of [true, false]) {
+    const page = focusable({ remove })
+    page.close()
+    assert.equal(page.document.activeElement?.id, 'name')
+  }
+})
+
+test('focus the page has moved, and focus that has left the toast, stay where they are', () => {
+  const page = focusable()
+  page.one('#other').focus()
+  page.close()
+  assert.equal(page.document.activeElement?.id, 'other')
+})

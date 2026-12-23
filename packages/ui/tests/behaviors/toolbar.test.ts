@@ -220,3 +220,23 @@ test('toolbar: a toggle inside a popover the toolbar holds still presses, and ar
   click(one('#locked'))
   assert.equal(heard, 0)
 })
+
+test('a control a class leaves out holds no stop and is passed over by the arrows', () => {
+  const page = dom(markup)
+  const hide = (id: string) => { page.one(id).checkVisibility = () => false }
+  hide('#bold')
+  toolbar(page.one('.toolbar'))
+  assert.equal(page.one('#italic').tabIndex, 0)
+  page.one('#italic').focus()
+  page.key(page.one('#italic'), 'ArrowLeft')
+  assert.equal(page.document.activeElement?.id, 'link')
+  page.key(page.one('#link'), 'ArrowRight')
+  assert.equal(page.document.activeElement?.id, 'italic')
+})
+
+test('a toolbar that is not drawn itself keeps a stop for when it shows', () => {
+  const page = dom(markup)
+  for (const each of page.all<any>('.toolbar, .toolbar *')) each.checkVisibility = () => false
+  toolbar(page.one('.toolbar'))
+  assert.equal(page.one('#bold').tabIndex, 0)
+})

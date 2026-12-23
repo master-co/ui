@@ -144,6 +144,12 @@ export function command(root, { shortcut = 'k', filter: filtering = true } = {})
       // In a busy list with no active option Enter waits: the answer to what was typed is on its way, and
       // neither an older command nor a form around the palette is what the reader meant.
       case 'Enter':
+        // The Enter that opened the palette goes on repeating while it is held, with focus in the field by then:
+        // a repeat runs nothing, or a long press of the key would run the first command.
+        if (event.repeat) {
+          event.preventDefault()
+          return
+        }
         if (!current || !items.includes(current)) {
           if (busy()) event.preventDefault()
           return

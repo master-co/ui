@@ -20,6 +20,10 @@
  * task: nothing is drawn between, so no toast enters again or restarts its clock, and each is listed after the
  * dialog.
  *
+ * A toast dismissed with the keys takes focus with it. The browser gives focus back only for a dialog a script
+ * showed, and a toast is there from its `open`, so focus fell to the page and the next Tab began at its top: the
+ * script gives it back to what had it before the reader went into the region.
+ *
  * And it lets a finger or a pen flick a toast away. A press on a toast, anywhere but on one of its controls, holds
  * the clocks of the region: the script says `aria-busy` on the region, which is what the stylesheet reads, until
  * the press ends. Once the press has moved a few pixels sideways it carries the toast, and the script writes how
@@ -34,6 +38,8 @@
  * setting `open` leaves this script out, and `attach()` does not attach it. An owner that takes its toasts out
  * itself, as a framework's list does, passes `remove: false` and keeps the close request handed on.
  */
+
+import { pressed as byPointer } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -60,6 +66,8 @@ const recent = 100
  * @returns {() => void} Removes the listeners. Toasts that are in the region stay.
  */
 export function toast(root, { remove: removes = true } = {}) {
+  // Listen for how the reader acts from now on, so the first focus this gives back already knows whether it was a press.
+  byPointer(root.ownerDocument)
   attached.get(root)?.abort()
   const controller = new AbortController()
   const { signal } = controller
@@ -74,6 +82,28 @@ export function toast(root, { remove: removes = true } = {}) {
   }, { signal })
 
   const page = root.ownerDocument
+
+  /** What had focus before it came into the region. */
+  let origin = /** @type {HTMLElement | null} */ (null)
+  /** The toast focus is in, or was in as it fell to the page. */
+  let inside = /** @type {HTMLDialogElement | null} */ (null)
+  root.addEventListener('focusin', (event) => {
+    const from = /** @type {HTMLElement | null} */ (event.relatedTarget)
+    if (from && !root.contains(from)) origin = from
+    inside = toastOf(/** @type {Element} */ (event.target).closest('.toast'))
+  }, { signal })
+  root.addEventListener('focusout', (event) => {
+    if (event.relatedTarget) inside = null
+  }, { signal })
+
+  /** Give focus back from a toast that closed with it, unless the page has moved it somewhere of its own. */
+  const giveFocusBack = (/** @type {HTMLDialogElement} */ left) => {
+    const active = page.activeElement
+    if (inside !== left || !(left.contains(active) || !active || active === page.body)) return
+    inside = null
+    // As the browser gives it back: without scrolling the page, and after a press without the keyboard's ring.
+    if (origin?.isConnected) origin.focus(/** @type {FocusOptions} */ ({ preventScroll: true, ...(byPointer(page) ? { focusVisible: false } : {}) }))
+  }
 
   /**
    * The press on a toast, from the pointer going down to its release: the toast, the pointer and where it went
@@ -110,6 +140,7 @@ export function toast(root, { remove: removes = true } = {}) {
     const left = toastOf(event.target)
     if (!left) return
     if (hold?.toast === left) letGo()
+    giveFocusBack(left)
     if (!removes && !left.style.getPropertyValue('--toast-swipe')) return
     const settle = () => {
       if (signal.aborted) return

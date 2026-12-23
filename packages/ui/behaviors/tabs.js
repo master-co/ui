@@ -56,7 +56,12 @@ export function tabs(root, { searchable = false } = {}) {
   /** @param {Element} tab */
   const available = (tab) => !tab.hasAttribute('hidden') && !(/** @type {HTMLButtonElement} */ (tab).disabled) && tab.getAttribute('aria-disabled') !== 'true'
   /** @param {Element} tab */
-  const enabled = (tab) => available(tab) && !tab.parentElement?.closest('[hidden]')
+  const enabled = (tab) => {
+    // Only a part of the tablist hides its tabs from each other. A tablist inside a hidden panel is hidden whole:
+    // it still selects a tab, and shows it when the panel does.
+    const outside = tab.parentElement?.closest('[hidden]')
+    return available(tab) && !(outside && outside !== root && root.contains(outside))
+  }
   /** @param {Element} tab */
   const valueOf = (tab) => tab.getAttribute('data-value') ?? (tab.textContent ?? '').replace(/\s+/g, ' ').trim()
   const selected = () => all().find((tab) => tab.getAttribute('aria-selected') === 'true')

@@ -214,7 +214,8 @@ export function tour(root, { target, wait = 3000 } = {}) {
     if (current === null) origin = from ?? /** @type {HTMLElement | null} */ (document.activeElement)
     current = 0
     open(0)
-    changed()
+    // A tour with no step has ended by now, and has said so.
+    if (current !== null) changed()
   }
 
   /**

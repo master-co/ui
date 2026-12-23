@@ -317,3 +317,20 @@ test('tabs: after detach a close button and Delete are the page\'s again', () =>
   click(one('#tab-orders').nextElementSibling)
   assert.equal(all('[role="tab"]').length, 4)
 })
+
+test('a tablist inside a hidden panel selects its first tab, and a hidden part of a tablist does not', () => {
+  const page = dom(`<div hidden>
+    <div class="tabs" role="tablist" aria-label="Account">
+      <span hidden><button type="button" class="tabs-item" role="tab" id="tab-old" aria-controls="panel-old">Old</button></span>
+      <button type="button" class="tabs-item" role="tab" id="tab-one" aria-controls="panel-one">One</button>
+      <button type="button" class="tabs-item" role="tab" id="tab-two" aria-controls="panel-two">Two</button>
+    </div>
+    <div role="tabpanel" id="panel-old">Old</div>
+    <div role="tabpanel" id="panel-one">One</div>
+    <div role="tabpanel" id="panel-two">Two</div>
+  </div>`)
+  assert.equal(tabs(page.one('.tabs')).value, 'One')
+  assert.equal(page.one('#tab-one').tabIndex, 0)
+  assert.equal(page.one('#panel-one').hidden, false)
+  assert.equal(page.one('#panel-two').hidden, true)
+})

@@ -70,8 +70,14 @@ export function toolbar(root) {
   // The browser's focusgroup moves focus by itself; a second roving tabindex would fight it.
   if ('focusGroup' in HTMLElement.prototype && root.hasAttribute('focusgroup')) return detach
 
-  /** @param {HTMLElement} element */
-  const available = (element) => !within(element, `[hidden], [inert], ${nested}`) && !element.matches(':disabled, input[type="hidden"]')
+  /** Whether an element is drawn, where the browser says. @param {HTMLElement} element */
+  const drawn = (element) => element.checkVisibility?.() ?? true
+  /**
+   * A control a class leaves out at this width takes no focus, so it can hold no stop. In a toolbar that is itself
+   * not drawn, one in a closed dialog, nothing is: there each control counts as it will when the toolbar shows.
+   * @param {HTMLElement} element
+   */
+  const available = (element) => !within(element, `[hidden], [inert], ${nested}`) && !element.matches(':disabled, input[type="hidden"]') && (drawn(element) || !drawn(root))
 
   /** The controls the keys land on, in the order of the document: one per radio group. */
   const items = () => {
@@ -170,6 +176,12 @@ export function toolbar(root) {
     const observer = new MutationObserver(() => rove(current && itemOf(current)))
     observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'inert', 'name', 'form'] })
     signal.addEventListener('abort', () => observer.disconnect())
+  }
+  // A control that a class shows or leaves out at another width changes no attribute, but the toolbar's size does.
+  if (typeof ResizeObserver === 'function') {
+    const sizes = new ResizeObserver(() => rove(current && itemOf(current)))
+    sizes.observe(root)
+    signal.addEventListener('abort', () => sizes.disconnect())
   }
   return detach
 }

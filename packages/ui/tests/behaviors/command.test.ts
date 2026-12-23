@@ -517,3 +517,14 @@ test('command: an open palette is told the height of the visual viewport, and a 
   view.dispatchEvent(new (window as any).Event('resize'))
   assert.equal(told(), '', 'and hears the viewport no longer')
 })
+
+test('the Enter that opened the palette runs nothing while it is held', () => {
+  const page = dom(markup)
+  command(page.one('#palette'))
+  let ran = 0
+  page.one('#cmd-new').addEventListener('click', () => { ran += 1 })
+  assert.equal(page.key(page.one('.command-input'), 'Enter', { repeat: true }), true)
+  assert.equal(ran, 0)
+  page.key(page.one('.command-input'), 'Enter')
+  assert.equal(ran, 1)
+})
