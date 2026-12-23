@@ -29,6 +29,7 @@ import { readLocalizedDocument } from '@master/internal-site/build/localization.
 import translations from '../i18n/translations.ts'
 import { localizedContract } from '../i18n/contract-copy.ts'
 import { editionOf } from './seo.mjs'
+import { datesOf } from './page-dates.mjs'
 import siteConfig from '../site.config.ts'
 import { markdownReferences, preserveFences, relatedMarkdown } from '../utils/portable-links.ts'
 import { documentSections } from '../i18n/sections.ts'
@@ -203,6 +204,23 @@ for (const entry of editions.values()) {
   const text = contract?.tier === 'component' ? reference : mdxMarkdown(content, entry.title, entry.description, locale) + (reference ? '\n---\n\n' + reference : '')
   documents.set(entry.url, { text, ...markdownReferences(text) })
 }
+/**
+ * What a document is, before its text: a reader that arrives from a search or a copied link learns which page it
+ * came from, when that page last changed, and where the list of every other page is. The keys are the same in every
+ * language.
+ */
+function frontMatter(pathname: string) {
+  const { locale, identity } = editionOf(pathname)
+  const { title, description } = editions.get(pathname)!
+  const dates = datesOf(identity, locale)
+  return ['---',
+    `title: ${JSON.stringify(title)}`,
+    `description: ${JSON.stringify(description)}`,
+    `url: ${origin}${pathname}`,
+    ...dates ? [`updated: ${dates.modified}`] : [],
+    `index: ${origin}${prefixOf(locale)}/llms.txt`,
+    '---'].join('\n') + '\n\n'
+}
 for (const [pathname, document] of documents) {
   const { locale } = editionOf(pathname)
   let text = document.text
@@ -217,7 +235,7 @@ for (const [pathname, document] of documents) {
     const href = origin + path + suffix + target.search + target.hash
     text = text.slice(0, start) + href + text.slice(end)
   }
-  write(pathname.slice(1) + '.md', text)
+  write(pathname.slice(1) + '.md', frontMatter(pathname) + text)
 }
 
 // Keep the guide's reading order and the catalog's grouping in every portable index.

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { completeGraph, editionOf, headTitleOf, pageOf, pngSize, renderSitemap, withHeadTitle } from '../scripts/seo.mjs'
+import { datesOf, readHistory } from '../scripts/page-dates.mjs'
+import { describe, openingOf, widthOf } from '../scripts/page-description.mjs'
+import { completeGraph, descriptionsOf, editionOf, headTitleOf, pageOf, pngSize, renderSitemap, withDescription, withHeadTitle } from '../scripts/seo.mjs'
+import { structuredData } from '../scripts/structured-data.mjs'
 
 const origin = 'https://ui.master.co'
 const page = (head, body = '') => `<!doctype html><html><head>${head}</head><body>${body}</body></html>`
@@ -27,6 +30,7 @@ test('the Open Graph identity is completed once, from the canonical URL', () => 
   assert.match(completed, /<meta property="og:url" content="https:\/\/ui\.master\.co\/tw\/guide\/theme">/)
   assert.match(completed, /<meta property="og:type" content="article">/)
   assert.match(completed, /<meta property="og:locale" content="zh_TW"><\/head>/)
+  assert.match(completed, /<meta name="robots" content="max-image-preview:large">/)
   assert.equal(completeGraph(completed, pageOf(completed, origin)), completed)
   const component = page('<link rel="canonical" href="https://ui.master.co/components/button">')
   assert.match(completeGraph(component, pageOf(component, origin)), /og:type" content="website"/)
@@ -69,6 +73,93 @@ test('sitemap bytes do not depend on the order in which pages and locales were f
   ])
   assert.equal(xml.match(/hreflang="x-default" href="https:\/\/ui\.master\.co\/z"/g)?.length, 2)
   assert.equal(xml.match(/hreflang="ja"/g)?.length, 2)
+})
+
+test('the sitemap dates a URL whose history is known and leaves the others undated', () => {
+  const groups = new Map([['/a', new Map([['en', 'https://ui.master.co/a'], ['tw', 'https://ui.master.co/tw/a']])]])
+  const xml = renderSitemap(groups, new Map([['https://ui.master.co/tw/a', '2026-12-01']]))
+  assert.match(xml, /<loc>https:\/\/ui\.master\.co\/tw\/a<\/loc>\n {4}<lastmod>2026-12-01<\/lastmod>/)
+  assert.equal(xml.match(/<lastmod>/g).length, 1)
+})
+
+test('a page is dated by the files that hold its words, not by the build', () => {
+  const files = readHistory(['@2026-12-20', '', 'site/content/components/button/content.mdx', 'packages/ui/components/button.json',
+    '@2026-12-10', '', 'site/content/components/button/content.tw.mdx', 'site/content/components/chip/content.mdx',
+    '@2026-11-01', '', 'site/content/components/button/content.mdx', 'site/content/components/page.astro', 'site/content/page.astro', ''].join('\n'))
+  assert.deepEqual(files.get('site/content/components/button/content.mdx'), { published: '2026-11-01', modified: '2026-12-20' })
+  assert.deepEqual(datesOf('/components/button', 'en', files), { published: '2026-11-01', modified: '2026-12-20' })
+  // A translation is published with its own file; the contract it is written from still changes it.
+  assert.deepEqual(datesOf('/components/button', 'tw', files), { published: '2026-12-10', modified: '2026-12-20' })
+  assert.equal(datesOf('/components/button', 'ja', files), undefined)
+  // An overview changes when a page joins its section, not when one of its pages is edited.
+  assert.deepEqual(datesOf('/components', 'en', files), { published: '2026-11-01', modified: '2026-12-10' })
+  assert.deepEqual(datesOf('/', 'ko', files), { published: '2026-11-01', modified: '2026-11-01' })
+  assert.equal(datesOf('/components/button', 'en', new Map()), undefined)
+})
+
+test('a short description is completed with whole sentences from the page, never cut or invented', () => {
+  const markdown = (opening, label = '') => `---\ntitle: "Switch"\n---\n\n# Switch\n\nA native checkbox drawn as a switch.\n\n${label}${opening}\n`
+  const use = 'A setting that takes effect at once, such as [notifications](/a). Use a `checkbox` for a choice that is submitted.'
+  const component = markdown(use, '**Use it for**\n\n')
+  assert.deepEqual(openingOf(component), { text: 'A setting that takes effect at once, such as notifications. Use a checkbox for a choice that is submitted.', labelled: true })
+  assert.equal(describe('A native checkbox drawn as a switch.', component, 'en'),
+    'A native checkbox drawn as a switch. A setting that takes effect at once, such as notifications. Use a checkbox for a choice that is submitted.')
+  // An opening paragraph says the subject itself, so it replaces a shorter description instead of following it.
+  assert.equal(describe('Short.', markdown('A pricing table sets plans side by side. Each has one button.'), 'en'), 'A pricing table sets plans side by side. Each has one button.')
+  // A sentence that does not fit is left out whole, and full-width sentences are joined without a space.
+  assert.equal(describe('Short.', markdown(`First sentence. A second ${'very '.repeat(40)}long one.`), 'en'), 'First sentence.')
+  // The first sentence may pass the width a result shows, up to 200 columns; a sentence after it may not.
+  const first = `First ${'very '.repeat(33)}long.`, second = `Then ${'very '.repeat(26)}long.`
+  assert.equal(describe('Short.', markdown(first), 'en'), first)
+  assert.equal(describe('Short.', markdown(`First. ${second} ${second}`), 'en'), `First. ${second}`)
+  assert.equal(describe('Short.', markdown(`First ${'very '.repeat(50)}long.`), 'en'), 'Short.')
+  assert.equal(widthOf('開關 on'), 7)
+  assert.equal(describe('以開關呈現的核取方塊。', markdown('立即生效的設定。', '**適用情境**\n\n'), 'tw'), '以開關呈現的核取方塊。立即生效的設定。')
+  const long = 'A description that already fills the two lines a search result gives it is left exactly as its author wrote it, whatever follows.'
+  assert.equal(describe(long, component, 'en'), long)
+  for (const opening of ['## Heading', '| a | b |', '- item', '<div>']) assert.equal(describe('Short.', markdown(opening), 'en'), 'Short.')
+})
+
+test('only a library article has its description completed, and only for the search result', () => {
+  const head = path => `<title>FAQ - Master UI</title><meta name="description" content="Say &quot;why&quot;."><link rel="canonical" href="https://ui.master.co${path}"><meta property="og:description" content="Say &quot;why&quot;.">`
+  const markdown = '# FAQ\n\nSay "why".\n\nQuestions & answers a visitor opens one at a time, "in place".'
+  const pagesOf = paths => new Map(paths.map(path => [path, pageOf(page(head(path)), origin)]))
+  const pages = pagesOf(['/blocks/faq', '/guide/faq', '/blocks', '/'])
+  const descriptions = descriptionsOf(pages, () => markdown)
+  const completed = withDescription(page(head('/blocks/faq')), pages.get('/blocks/faq'), descriptions.get('/blocks/faq'))
+  assert.match(completed, /<meta name="description" content="Questions &amp; answers a visitor opens one at a time, &quot;in place&quot;\.">/)
+  assert.match(completed, /<meta property="og:description" content="Say &quot;why&quot;\.">/)
+  for (const path of ['/guide/faq', '/blocks', '/']) {
+    const other = page(head(path))
+    assert.equal(withDescription(other, pages.get(path), descriptions.get(path)), other)
+  }
+  // Two pages that open with the same paragraph would read the same in a list of results, so each keeps its own line;
+  // the same words in another language are another list.
+  const shared = descriptionsOf(pagesOf(['/charts/pie', '/charts/donut', '/tw/charts/pie']), () => markdown)
+  assert.deepEqual([...shared.values()], ['Say "why".', 'Say "why".', 'Questions & answers a visitor opens one at a time, "in place".'])
+  assert.deepEqual([...descriptionsOf(pagesOf(['/charts/pie']), () => undefined).values()], ['Say "why".'])
+})
+
+test('structured data names one page, one site, one package and one publisher, joined by their identifiers', () => {
+  const url = origin + '/tw/components/button'
+  const graph = structuredData({ origin, kind: 'article', url, title: '按鈕', description: '說明', image: origin + '/og/a.png', locale: 'tw',
+    dates: { published: '2026-11-01', modified: '2026-12-20' }, crumbs: [{ name: 'Master UI', url: origin + '/tw' }, { name: '按鈕', url }] })['@graph']
+  const of = type => graph.filter(node => node['@type'] === type)
+  for (const type of ['TechArticle', 'BreadcrumbList', 'WebSite', 'SoftwareSourceCode', 'Organization']) assert.equal(of(type).length, 1, type)
+  const [article] = of('TechArticle'), [site] = of('WebSite'), [software] = of('SoftwareSourceCode'), [publisher] = of('Organization')
+  assert.equal(article.inLanguage, 'zh-TW')
+  assert.deepEqual([article.datePublished, article.dateModified], ['2026-11-01', '2026-12-20'])
+  assert.equal(article.isPartOf['@id'], site['@id'])
+  assert.equal(article.about['@id'], software['@id'])
+  assert.equal(article.publisher['@id'], publisher['@id'])
+  // Other products share the name, so the package and the repository identify this one.
+  assert.equal(software.alternateName, '@master/ui')
+  assert.equal(software.codeRepository, 'https://github.com/master-co/ui')
+  assert.ok(software.sameAs.includes('https://www.npmjs.com/package/@master/ui'))
+  const home = structuredData({ origin, kind: 'home', url: origin + '/', title: 'Master UI', description: 'x', locale: 'en' })['@graph']
+  assert.equal(home[0]['@type'], 'WebPage')
+  assert.ok(!('dateModified' in home[0]) && !home.some(node => node['@type'] === 'BreadcrumbList'))
+  assert.equal(structuredData({ origin, kind: 'overview', url: origin + '/blocks', title: 'Blocks', description: 'x', locale: 'en', crumbs: [] })['@graph'][0]['@type'], 'CollectionPage')
 })
 
 test('a section article names what it is in its document title, not in its heading', () => {

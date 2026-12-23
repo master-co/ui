@@ -1002,7 +1002,7 @@ test('localized catalogs, articles and portable exports agree', async () => {
       const index = await readFile(resolve(output, locale, 'llms.txt'), 'utf8')
       assert.match(index, new RegExp(`/${locale}/components/button\\.md`))
       const markdown = await readFile(resolve(output, locale, 'components/button.md'), 'utf8')
-      assert.ok(markdown.startsWith(`# ${button}\n`))
+      assert.match(markdown, new RegExp(`^---\\ntitle: "${button}"\\n[\\s\\S]*?\\n---\\n\\n# ${button}\\n`))
       await visit(page, prefix + '/components')
       const tile = page.locator(`.component-index a[href="${prefix}/components/button"]`)
       assert.ok((await tile.textContent())?.includes(button))

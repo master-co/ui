@@ -17,10 +17,10 @@ const graphLocale = { en: 'en_US', tw: 'zh_TW', ja: 'ja_JP', ko: 'ko_KR', cn: 'z
 function sitemapEntries(xml) {
   const entries = new Map()
   const parser = sax.parser(true, { xmlns: true })
-  let entry, loc = false
+  let entry, field
   parser.onopentag = node => {
-    if (node.local === 'url') entry = { url: '', languages: new Map() }
-    if (node.local === 'loc') loc = true
+    if (node.local === 'url') entry = { url: '', modified: '', languages: new Map() }
+    field = { loc: 'url', lastmod: 'modified' }[node.local]
     if (node.local === 'link') {
       assert.equal(node.uri, 'http://www.w3.org/1999/xhtml')
       const { hreflang, href, rel } = node.attributes
@@ -29,12 +29,12 @@ function sitemapEntries(xml) {
       entry.languages.set(hreflang.value, href.value)
     }
   }
-  parser.ontext = text => { if (loc) entry.url += text }
+  parser.ontext = text => { if (field) entry[field] += text }
   parser.onclosetag = name => {
-    if (name === 'loc') loc = false
+    field = undefined
     if (name === 'url') {
       assert.ok(!entries.has(entry.url), 'Duplicate sitemap URL ' + entry.url)
-      entries.set(entry.url, entry.languages)
+      entries.set(entry.url, entry)
     }
   }
   parser.write(xml).close()
@@ -64,7 +64,8 @@ test('published HTML, sitemap, language indexes and portable documents agree', a
   const sitemap = sitemapEntries(await read('sitemap.xml'))
   assert.ok((await read('robots.txt')).split('\n').includes('Sitemap: ' + origin + '/sitemap.xml'))
   const pages = new Map(), anchors = new Map(), outbound = new Map(), groups = new Map()
-  const titles = new Set(), descriptions = new Set()
+  const titles = new Set(), descriptions = new Set(), dates = new Map()
+  const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10)
   const articlePath = /^\/(?:tw\/|ja\/|ko\/|cn\/)?(?:guide|components|charts|blocks|pages)\/[^/]+$/
   for (const file of files) {
     if (!file.endsWith('.html') || file.startsWith('demo/')) continue
@@ -102,13 +103,31 @@ test('published HTML, sitemap, language indexes and portable documents agree', a
     const alternateTags = head.filter(tag => tag.hreflang)
     const alternates = new Map(alternateTags.map(tag => [tag.hreflang, tag.href]))
     assert.equal(alternates.size, alternateTags.length, pathname)
-    assert.deepEqual(alternates, sitemap.get(url), pathname)
+    assert.deepEqual(alternates, sitemap.get(url)?.languages, pathname)
     if (!groups.has(identity)) groups.set(identity, new Map())
     groups.get(identity).set(lang, url)
-    const schemas = head.filter(tag => tag.type === 'application/ld+json').map(tag => JSON.parse(tag.text))
-    if (pathname === '/') assert.ok(schemas.some(schema => schema['@type'] === 'WebSite' && schema.name === 'Master UI' && schema.url === url))
+    // One graph to a page, in which each thing is described once and every reference resolves.
+    const graph = JSON.parse(only(tag => tag.type === 'application/ld+json').text)['@graph']
+    const node = type => {
+      const nodes = graph.filter(item => item['@type'] === type)
+      assert.equal(nodes.length, 1, pathname + ' ' + type)
+      return nodes[0]
+    }
+    const described = node(identity === '/' ? 'WebPage' : articlePath.test(pathname) ? 'TechArticle' : 'CollectionPage')
+    assert.equal(described.url, url)
+    assert.equal(described.inLanguage, lang, pathname)
+    assert.deepEqual([node('WebSite').name, node('WebSite').url], ['Master UI', origin + '/'])
+    assert.equal(node('SoftwareSourceCode').alternateName, '@master/ui')
+    const identifiers = new Set(graph.map(item => item['@id']))
+    for (const key of ['isPartOf', 'about', 'publisher']) if (described[key]) assert.ok(identifiers.has(described[key]['@id']), pathname + ' ' + key)
+    // The page and the sitemap give the same day, read from the history; a page not committed yet has none.
+    assert.equal(described.dateModified ?? '', sitemap.get(url).modified, pathname)
+    if (described.dateModified) {
+      assert.ok(described.datePublished <= described.dateModified && described.dateModified <= tomorrow, pathname + ' ' + described.dateModified)
+      dates.set(url, described.dateModified)
+    }
     if (identity !== '/') {
-      const trail = schemas.find(schema => schema['@type'] === 'BreadcrumbList')?.itemListElement
+      const trail = node('BreadcrumbList').itemListElement
       assert.ok(trail?.length >= 2, pathname)
       assert.equal(trail.at(-1).item, url)
       trail.forEach((item, i) => assert.ok(item.name && item.position === i + 1 && sitemap.has(item.item), item.item))
@@ -118,16 +137,18 @@ test('published HTML, sitemap, language indexes and portable documents agree', a
     outbound.set(pathname, links)
   }
   assert.equal(pages.size, sitemap.size)
+  // Dates that are all one day are the day of a build, which search engines learn to ignore.
+  if (dates.size) assert.ok(new Set(dates.values()).size > 1, 'Every page has the same date')
   for (const editions of groups.values()) {
     const expected = new Map(editions)
     if (expected.has('en')) expected.set('x-default', expected.get('en'))
-    for (const url of editions.values()) assert.deepEqual(sitemap.get(url), editions.size === 1 ? new Map() : expected, url)
+    for (const url of editions.values()) assert.deepEqual(sitemap.get(url).languages, editions.size === 1 ? new Map() : expected, url)
   }
 
   for (const locale of locales) {
     const prefix = locale === 'en' ? '' : '/' + locale
     const indexPath = prefix + '/llms.txt'
-    const index = markdownReferences(await read(indexPath.slice(1))).links.map(link => new URL(link.url, origin).pathname)
+    const index = markdownReferences(await read(indexPath.slice(1))).links.map(link => new URL(link.url, origin)).filter(url => url.origin === origin).map(url => url.pathname)
     const search = JSON.parse(await read('search/' + locale + '.json'))
     const searchable = [...pages].filter(([path, lang]) => lang === locale && editionOf(path).identity !== '/').map(([path]) => path)
     assert.deepEqual(search.map(entry => entry.url).sort(), searchable.sort(), 'Search routes for ' + locale)
@@ -141,6 +162,13 @@ test('published HTML, sitemap, language indexes and portable documents agree', a
     const pathname = '/' + file
     assert.ok(pages.has(pathname.slice(0, -3)), 'Orphan Markdown ' + pathname)
     const markdown = await read(file)
+    // A document read on its own says which page it is, when that page changed and where the others are listed.
+    const page = origin + pathname.slice(0, -3)
+    const { locale } = editionOf(pathname)
+    const about = /^---\ntitle: (".+")\ndescription: (".+")\nurl: (.+)\n(?:updated: (.+)\n)?index: (.+)\n---\n\n# (.+)\n/.exec(markdown)
+    assert.ok(about, 'Front matter of ' + pathname)
+    assert.deepEqual([about[3], about[4] ?? '', about[5]], [page, sitemap.get(page).modified, origin + (locale === 'en' ? '' : '/' + locale) + '/llms.txt'], pathname)
+    assert.ok(JSON.parse(about[1]) && JSON.parse(about[2]), pathname)
     preserveFences(markdown, prose => { assert.doesNotMatch(prose, /^<ComponentLinks\b/m, file); return prose })
     const refs = markdownReferences(markdown)
     anchors.set(pathname, refs.anchors)

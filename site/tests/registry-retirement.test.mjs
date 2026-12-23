@@ -99,6 +99,22 @@ test('the actual Workers dispatch retires a stale asset while preserving static 
                 if (method === 'GET') assert.equal(await response.text(), await readFile(path.join(output, pathname), 'utf8'))
             }
         }
+        // A Markdown edition names its web page as the one to list; the sample pictures' credits have none.
+        const header = async (pathname, name) => {
+            const response = await fetch(origin + pathname)
+            assert.equal(response.status, 200, pathname)
+            await response.arrayBuffer()
+            return response.headers.get(name)
+        }
+        assert.equal(await header('/guide/design.md', 'link'), '<https://ui.master.co/guide/design>; rel="canonical"')
+        assert.equal(await header('/tw/components/button.md', 'link'), '<https://ui.master.co/tw/components/button>; rel="canonical"')
+        assert.equal(await header('/demo/CREDITS.md', 'link'), null)
+        for (const pathname of ['/llms.txt', '/tw/llms.txt', '/robots.txt']) assert.equal((await header(pathname, 'content-type')).toLowerCase(), 'text/plain; charset=utf-8', pathname)
+        // A panel's highlighted code is part of a page and is not listed; pages and their documents are not held back.
+        const [code] = await readdir(path.join(output, 'preview-code'))
+        assert.equal(await header('/preview-code/' + code, 'x-robots-tag'), 'noindex')
+        assert.equal(await header('/preview-code/' + code, 'cache-control'), 'public, max-age=31536000, immutable')
+        for (const pathname of ['/guide/design', '/guide/design.md', '/llms.txt']) assert.equal(await header(pathname, 'x-robots-tag'), null, pathname)
         const guide = await fetch(origin + '/tw/guide', { redirect: 'manual' })
         assert.equal(guide.status, 302)
         assert.equal(new URL(guide.headers.get('location'), origin).pathname, '/tw/guide/introduction')

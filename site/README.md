@@ -38,9 +38,20 @@ Until 2.5.0 the site was delivered through Cloudflare Pages' Git integration, wh
 
 The HTML canonical URLs are listed in `/sitemap.xml`. Each page identifies its language’s `llms.txt` with `rel="describedby"`. Documents also advertise the matching Markdown edition with `rel="alternate" type="text/markdown"`. The root index links to all language editions and to the contracts, schema, tokens and registry. An article link opens the HTML section when that section is only available in the web edition.
 
+`scripts/seo.mjs` completes each built page's head after Astro writes it, and writes the sitemap and `robots.txt`:
+
+- **Titles.** A library article's document title says what the page holds (`headTitlePhrases`: “Dialog UI component”, “Dashboard layout”); its heading, links and social card keep the bare name.
+- **Descriptions.** A component, chart, block or page whose description leaves room in a search result has it completed in `<meta name="description">` with whole sentences of the page: a component's “Use it for” from its contract, otherwise the opening paragraph (`page-description.mjs`). To change what a result says, edit the description, the contract's `use` or that paragraph. Guides and overviews keep the description they were given, and so do two pages that would end up with the same one.
+- **Structured data.** Each page has one JSON-LD graph (`structured-data.mjs`): the page, its breadcrumbs, the site, the package and its publisher, joined by `@id`. Unrelated products share the name Master UI, so the package, the repository and the npm page identify this one. Say in the graph only what the page, the package or the history says.
+- **Dates.** `dateModified`, the sitemap's `lastmod` and a Markdown edition's `updated` are the same day, read from the Git history of the files that hold the page's words (`page-dates.mjs`), never the day of a build. A checkout without its full history, or a page not committed yet, has no date. CI and the release fetch the whole history (`fetch-depth: 0`).
+
+Each Markdown edition starts with front matter (its title, description, web address, date and language index), so a copied or fetched document says where it came from. `public/_headers` names the web page as the canonical address of its Markdown edition and keeps `/preview-code/*`, the highlighted code a page loads by itself, out of search results.
+
+The [comparison with shadcn/ui](https://ui.master.co/guide/comparison) reads its figures from [`benchmarks/shadcn-cost/results.json`](../benchmarks/shadcn-cost/results.json), as the home page does. Run the benchmark again before a claim about size is changed; the review ledger covers that file, so new figures ask for a new review of the guide's translations.
+
 Clients fetching these resources from Cloudflare should identify their application in the HTTP `User-Agent` header, for example `Master-UI-Docs-Audit/1.0`. Python urllib’s default identifier returned HTTP 403 with Cloudflare error 1010 on the production domain. Both curl and a named application received HTTP 200. [Cloudflare documents the browser integrity check](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1010/).
 
-Run `bun run test:site-hosting` against the production build to verify canonical routes, locale alternates, structured data, portable links, response types and uncompressed HTML sizes. After release, Search Console’s sitemap and URL Inspection reports show Google’s crawl and indexing decisions.
+Run `bun run test:site-hosting` against the production build to verify canonical routes, locale alternates, structured data, dates, portable links, response types and headers, and uncompressed HTML sizes. After release, Search Console’s sitemap and URL Inspection reports show Google’s crawl and indexing decisions.
 
 ## Documentation regressions
 

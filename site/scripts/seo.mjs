@@ -3,6 +3,9 @@ import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseFragment } from 'parse5'
 import { languageOf, locales } from '@master/internal-site/common/locales.js'
+import { datesOf } from './page-dates.mjs'
+import { describe } from './page-description.mjs'
+import { structuredData } from './structured-data.mjs'
 
 const graphLocales = { en: 'en_US', tw: 'zh_TW', ja: 'ja_JP', ko: 'ko_KR', cn: 'zh_CN' }
 const escape = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
@@ -32,7 +35,9 @@ export function pageOf(html, origin) {
   const url = new URL(href, origin)
   if (url.origin !== origin) return
   const title = attr(meta('property', 'og:title'), 'content')
-  return { url: url.href, title, ...editionOf(url.pathname), metadata, end: head.index + head[0].length - '</head>'.length }
+  const description = attr(meta('name', 'description'), 'content')
+  const image = attr(meta('property', 'og:image'), 'content')
+  return { url: url.href, title, description, image, ...editionOf(url.pathname), metadata, end: head.index + head[0].length - '</head>'.length }
 }
 
 /**
@@ -43,6 +48,8 @@ export function completeGraph(html, page, sizeOf = () => undefined) {
   const has = (key, name) => page.metadata.includes(`${key}="${name}"`)
   const content = name => new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)"`).exec(page.metadata)?.[1]
   const tags = [
+    // Let a result show the page's card at full size; without it the size is the engine's choice.
+    ['name', 'robots', 'max-image-preview:large'],
     ['property', 'og:url', escape(page.url)],
     ['property', 'og:type', page.identity.startsWith('/guide/') ? 'article' : 'website'],
     ['property', 'og:locale', graphLocales[page.locale]]
@@ -67,15 +74,19 @@ export function pngSize(bytes) {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
 }
 
-/** One `<url>` per edition, each listing every edition of the page; the order never depends on the file walk. */
-export function renderSitemap(groups) {
+/**
+ * One `<url>` per edition, each listing every edition of the page; the order never depends on the file walk.
+ * `modified` holds the day each URL's text last changed; a URL without one is listed without a date.
+ */
+export function renderSitemap(groups, modified = new Map()) {
   const sorted = [...groups].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
   const entries = sorted.flatMap(([, editions]) => {
     const present = locales.flatMap(locale => editions.has(locale) ? [[locale, editions.get(locale)]] : [])
-    if (present.length === 1) return [`  <url>\n    <loc>${escape(present[0][1])}</loc>\n  </url>`]
+    const location = url => `    <loc>${escape(url)}</loc>\n${modified.has(url) ? `    <lastmod>${modified.get(url)}</lastmod>\n` : ''}`
+    if (present.length === 1) return [`  <url>\n${location(present[0][1])}  </url>`]
     const alternates = present.map(([locale, url]) => `    <xhtml:link rel="alternate" hreflang="${languageOf(locale)}" href="${escape(url)}"/>`)
     if (editions.has('en')) alternates.push(`    <xhtml:link rel="alternate" hreflang="x-default" href="${escape(editions.get('en'))}"/>`)
-    return present.map(([, url]) => `  <url>\n    <loc>${escape(url)}</loc>\n${alternates.join('\n')}\n  </url>`)
+    return present.map(([, url]) => `  <url>\n${location(url)}${alternates.join('\n')}\n  </url>`)
   })
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
@@ -89,7 +100,7 @@ ${entries.join('\n')}
  * What an article of each section is, as searchers name it. The phrase goes into the document title only: the heading,
  * sidebar, links and social card keep the bare name. The phrases are interface copy, translated in `i18n/<locale>.json`.
  */
-export const headTitlePhrases = { components: '{name} UI component', charts: '{name} component', blocks: '{name} UI block' }
+export const headTitlePhrases = { components: '{name} UI component', charts: '{name} component', blocks: '{name} UI block', pages: '{name} layout' }
 
 /** The phrase with the name in place; a name that already ends with the phrase's noun gives it up, so the noun appears once, where the phrase puts it. */
 export function headTitleOf(name, phrase) {
@@ -112,15 +123,46 @@ export function withHeadTitle(html, page, dictionary) {
   return html.slice(0, match.index) + `<title>${title} - Master UI</title>` + html.slice(match.index + match[0].length)
 }
 
-/** A name for a breadcrumb: an overview's document title without the site's name. */
-const crumbName = title => title?.replace(/\s*[-|｜·]\s*Master UI$/, '')
+/**
+ * What a search result says of each library article, by pathname, completed from its Markdown edition (`markdownOf`).
+ * A guide's description is written as a summary of the guide, so it is left as it is. So is one whose completed text
+ * another page of the language would share, such as two charts introduced by the same paragraph: a description that
+ * two pages share tells a reader nothing about either.
+ */
+export function descriptionsOf(pages, markdownOf) {
+  const descriptions = new Map(), uses = new Map()
+  for (const [pathname, page] of pages) {
+    const markdown = /^\/(?:components|charts|blocks|pages)\/[^/]+$/.test(page.identity) && markdownOf(pathname)
+    const text = markdown ? describe(page.description, markdown, page.locale) : page.description
+    descriptions.set(pathname, text)
+    const key = page.locale + ':' + text
+    uses.set(key, (uses.get(key) ?? 0) + 1)
+  }
+  for (const [pathname, page] of pages) if (uses.get(page.locale + ':' + descriptions.get(pathname)) > 1) descriptions.set(pathname, page.description)
+  return descriptions
+}
 
-/** Completes every built page's Open Graph tags, then writes `sitemap.xml` and the `robots.txt` that names it. */
+/** The page with a description of its own for search results, in `<meta name="description">` only: the social card keeps the line under the title. */
+export function withDescription(html, page, text) {
+  if (text === page.description) return html
+  const written = /<meta name="description" content="[^"]*"/.exec(html.slice(0, page.end))
+  if (!written) throw new Error('Cannot find the description of ' + page.url)
+  return html.slice(0, written.index) + `<meta name="description" content="${escape(text)}"` + html.slice(written.index + written[0].length)
+}
+
+/** Completes every built page's head: its Open Graph tags, titles, description and structured data; then writes `sitemap.xml` and the `robots.txt` that names it. */
 export async function writeSeoIn(directory, origin) {
   origin = new URL(origin).origin
   const dictionaries = Object.fromEntries(locales.filter(locale => locale !== 'en').map(locale => [
     locale, JSON.parse(readFileSync(new URL(`../i18n/${locale}.json`, import.meta.url), 'utf8'))
   ]))
+  /** A section's name in one language, as its overview's heading writes it. */
+  const sectionName = (section, locale) => {
+    const name = section[0].toUpperCase() + section.slice(1)
+    const localized = locale === 'en' ? name : dictionaries[locale][name]
+    if (!localized) throw new Error(`Missing ${locale} translation of "${name}"`)
+    return localized
+  }
   const sizes = new Map()
   /** The pixel size of a PNG this site serves, read from its header. */
   const sizeOf = url => {
@@ -131,6 +173,7 @@ export async function writeSeoIn(directory, origin) {
   }
   const groups = new Map()
   const pages = new Map()
+  const modified = new Map()
   const files = (await readdir(directory, { recursive: true })).filter(file => file.endsWith('.html')).sort()
   for (const file of files) {
     const html = await readFile(join(directory, file), 'utf8')
@@ -142,6 +185,10 @@ export async function writeSeoIn(directory, origin) {
     if (!groups.has(page.identity)) groups.set(page.identity, new Map())
     groups.get(page.identity).set(page.locale, page.url)
   }
+  const descriptions = descriptionsOf(pages, pathname => {
+    const file = join(directory, pathname + '.md')
+    return existsSync(file) ? readFileSync(file, 'utf8') : undefined
+  })
   for (const [pathname, page] of pages) {
     const path = join(directory, page.file)
     const html = await readFile(path, 'utf8')
@@ -152,33 +199,33 @@ export async function writeSeoIn(directory, origin) {
     if (existsSync(join(directory, pathname + '.md'))) {
       links.push(`<link rel="alternate" type="text/markdown" href="${escape(page.url + '.md')}">`)
     }
-    let schema
-    if (pathname === '/') {
-      schema = { '@type': 'WebSite', name: 'Master UI', url: page.url }
-    } else if (page.identity !== '/') {
+    const [, section, slug] = page.identity.split('/')
+    const home = origin + (prefix || '/')
+    let crumbs
+    if (section) {
+      crumbs = [{ name: 'Master UI', url: home }]
       // The guide has no overview page of its own: its introduction is a sibling article, not its parent.
-      const section = page.identity.split('/')[1]
-      const overview = section === 'guide' ? undefined : pages.get(prefix + '/' + section)
-      const crumbs = [{ name: 'Master UI', url: origin + (prefix || '/') }]
-      if (overview && overview.url !== page.url) crumbs.push({ name: crumbName(overview.title), url: overview.url })
-      crumbs.push({ name: page.title, url: page.url })
-      schema = { '@type': 'BreadcrumbList', itemListElement: crumbs.map(({ name, url }, index) => ({
-        '@type': 'ListItem', position: index + 1, name, item: url
-      })) }
+      const overview = pages.get(prefix + '/' + section)
+      if (overview) crumbs.push({ name: sectionName(section, page.locale), url: overview.url })
+      if (slug) crumbs.push({ name: page.title, url: page.url })
     }
-    if (schema) {
-      const json = JSON.stringify({ '@context': 'https://schema.org', ...schema }).replaceAll('<', '\\u003c')
-      links.push(`<script type="application/ld+json">${json}</script>`)
-    }
+    const dates = datesOf(page.identity, page.locale)
+    if (dates) modified.set(page.url, dates.modified)
+    const json = JSON.stringify(structuredData({
+      origin, kind: !section ? 'home' : slug ? 'article' : 'overview', url: page.url, title: page.title, description: page.description,
+      image: page.image && new URL(page.image, origin).href, locale: page.locale, dates, crumbs
+    })).replaceAll('<', '\\u003c')
+    links.push(`<script type="application/ld+json">${json}</script>`)
     const added = links.filter(tag => !html.slice(0, page.end).includes(tag)).join('')
-    const titled = withHeadTitle(html, page, dictionaries[page.locale])
-    // The head ends later or earlier once the title changes length.
+    const described = withDescription(html, page, descriptions.get(pathname))
+    const titled = withHeadTitle(described, { ...page, end: page.end + described.length - html.length }, dictionaries[page.locale])
+    // The head ends later or earlier once the title and the description change length.
     const head = { ...page, end: page.end + titled.length - html.length }
     const graph = completeGraph(titled, head, sizeOf)
     const completed = graph.slice(0, head.end) + added + graph.slice(head.end)
     if (html !== completed) await writeFile(path, completed)
   }
   if (!groups.size) throw new Error('No indexable page declares a canonical URL on ' + origin)
-  await writeFile(join(directory, 'sitemap.xml'), renderSitemap(groups))
+  await writeFile(join(directory, 'sitemap.xml'), renderSitemap(groups, modified))
   await writeFile(join(directory, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${new URL('/sitemap.xml', origin).href}\n`)
 }
