@@ -76,6 +76,16 @@
       transition-duration: var(--duration-quick);
       transition-timing-function: var(--easing-glide);
 
+      /*
+       * A <button> is as wide as its content even as a flex box, and a size container has no content to be as wide
+       * as: outside a grid the card fell to its padding, a letter a line. It takes the room it is given, as an <a> does.
+       */
+      &:is(:enabled, :disabled) {
+        width: -moz-available;
+        width: -webkit-fill-available;
+        width: stretch;
+      }
+
       /* The card that is open beside the others has nowhere further to go: it rests under the pointer. */
       @media (hover: hover) {
         &:hover:not(:disabled, [aria-disabled="true"], [aria-current="true"]) {
@@ -275,9 +285,18 @@
       outline-offset: -1px;
 
       /* The hairline is a shadow, which forced colors drop: the chosen and the current card take a firmer outline. */
-      &:is(.card-interactive[aria-pressed="true"], .card-interactive[aria-current="true"], :has(.card-link[aria-current="true"]):not(:has(.card .card-link[aria-current="true"])), :has(.card-select:checked):not(:has(.card .card-select:checked))) {
+      &:not(:focus-visible):is(.card-interactive[aria-pressed="true"], .card-interactive[aria-current="true"], :has(.card-link[aria-current="true"]):not(:has(.card .card-link[aria-current="true"])), :has(.card-select:checked):not(:has(.card .card-select:checked))) {
         outline: 2px solid Highlight;
         outline-offset: -2px;
+      }
+
+      /* The well is gone: the system's gray says a card cannot be followed, on a link as on a button. */
+      &.card-interactive:is(:disabled, [aria-disabled="true"]) {
+        color: GrayText;
+
+        &:not(:focus-visible) {
+          outline-color: GrayText;
+        }
       }
     }
   }
@@ -342,6 +361,8 @@
     --card-overlay-inset: .5rem;
     --control-under: var(--color-surface-chip);
     display: grid;
+    /* The frame's width, not the words of a picture that failed to load. */
+    grid-template-columns: minmax(0, 1fr);
     flex: none;
     width: calc(100% + (var(--card-padding) - var(--card-media-inset)) * 2);
     /*
@@ -483,6 +504,8 @@
    */
   .card-header {
     display: grid;
+    /* A header that grows, so the feet of cards in a row line up, keeps its title and its words together. */
+    align-content: start;
     grid-template-columns: [words-start] minmax(0, 1fr) auto [words-end];
     gap: .25rem 1rem;
     align-items: start;
@@ -604,11 +627,12 @@
   /*
    * All but a square button. A menu is looked for in the corner, as a close is, and a small tile in a grid of
    * files or pictures is narrower than 15rem on purpose: its square button, or the checkbox that selects it,
-   * keeps its place beside the title's first line at every width, and the words keep their column. As heavy as
-   * the rules it takes back.
+   * keeps its place beside the title's first line, and the words keep their column. Under 6rem, a tile of two on a
+   * phone with its text at 200%, that column would be nothing, and the button goes under the words after all. As
+   * heavy as the rules it takes back.
    */
   .card-header:has(.card-action.btn-square, .card-action .btn-square, .card-action.card-select, .card-action .card-select) {
-    @container card (inline-size < 15rem) {
+    @container card (6rem <= inline-size < 15rem) {
       .card-title {
         grid-column: 1;
       }

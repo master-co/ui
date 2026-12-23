@@ -145,6 +145,8 @@
       rotate: var(--table-chevron-turn);
       vertical-align: -.125em;
       visibility: visible;
+      /* The order is worth reading on paper, where a background is left out unless asked. */
+      print-color-adjust: exact;
 
       /* As heavy as the chevron's own rule, so the system color wins over the forced current color. */
       @media (forced-colors: active) {
@@ -313,6 +315,22 @@
     border-block-end-color: var(--color-line-hair);
   }
 
+  /*
+   * A filter may hide the rows after it: the last row drawn is the last. It is written apart from the rules it
+   * follows, so a browser that cannot count what is drawn keeps those.
+   */
+  .table .table-row:nth-last-child(1 of :not([hidden])) .table-cell {
+    border-block-end-color: transparent;
+  }
+
+  .table :not(:last-child) .table-row:nth-last-child(1 of :not([hidden])) .table-cell {
+    border-block-end-color: var(--color-line-hair);
+
+    @media (forced-colors: active) {
+      border-block-end-color: GrayText;
+    }
+  }
+
   .table-row {
     display: table-row;
     /* The last row ends the table; the surface around it draws the edge. */
@@ -430,8 +448,8 @@
       }
     }
 
-    /* Pressed: a step deeper than the pointer's tone. */
-    &:active:has(.table-cell, .table-grid-cell):not([aria-selected="true"]) {
+    /* Pressed: a step deeper than the pointer's tone. A press on a control the row holds is the control's, as in a list. */
+    &:active:has(.table-cell, .table-grid-cell):not([aria-selected="true"], :has(:is(.btn, .checkbox, .switch, .input, .select):active)) {
       --table-tone: var(--color-surface-inset-hover);
       background: var(--color-surface-inset-hover);
 
@@ -523,7 +541,8 @@
     }
   }
 
-  :is(.table-row, .table-grid-row):has(.table-link) :is(.table-select, .btn, .checkbox, .switch, .input, .select) {
+  /* A pinned column of checkboxes is placed already, and over the target: made relative, it would scroll away. */
+  :is(.table-row, .table-grid-row):has(.table-link) :is(.table-select:not(.table-pinned, .table-pinned-end), .btn, .checkbox, .switch, .input, .select) {
     position: relative;
     z-index: 1;
   }
@@ -610,6 +629,15 @@
     }
 
     & :where(:not(:last-child)) .table-row:where(:last-child)::after {
+      border-block-end-color: var(--color-line-hair);
+    }
+
+    /* The last row that is drawn, as its cells count it. */
+    & .table-row:where(:nth-last-child(1 of :not([hidden])))::after {
+      border-block-end-color: transparent;
+    }
+
+    & :where(:not(:last-child)) .table-row:where(:nth-last-child(1 of :not([hidden])))::after {
       border-block-end-color: var(--color-line-hair);
     }
 
@@ -853,6 +881,11 @@
       --table-rule: transparent;
     }
 
+    /* A filter may hide the rows after it: the last one drawn is the last, where the browser can count that. */
+    &:nth-last-child(1 of :not([hidden])) {
+      --table-rule: transparent;
+    }
+
     /* The headings draw their own firmer rule, as they do in a table. */
     &:has(.table-heading) {
       border-block-end-width: 0;
@@ -940,6 +973,14 @@
   }
 
   .table-grid :not(:last-child) .table-grid-row:last-child {
+    --table-rule: var(--color-line-hair);
+
+    @media (forced-colors: active) {
+      --table-rule: GrayText;
+    }
+  }
+
+  .table-grid :not(:last-child) .table-grid-row:nth-last-child(1 of :not([hidden])) {
     --table-rule: var(--color-line-hair);
 
     @media (forced-colors: active) {
@@ -1183,6 +1224,24 @@
 
       & .table-label {
         display: inline-block;
+      }
+    }
+  }
+
+  /*
+   * Under 16rem, a phone with its text at 200%, the column of labels would leave the values no room beside it, and
+   * they ran out of the table unseen: each label stands over its value instead, on the edge of the row's name.
+   */
+  @container table-grid (inline-size < 16rem) {
+    .table-grid.table-stack-sm, .table-grid.table-stack, .table-grid.table-stack-lg {
+      & .table-grid-cell:has(.table-label) {
+        padding-inline-start: var(--table-padding-x);
+      }
+
+      & .table-label {
+        display: block;
+        width: auto;
+        margin-inline: 0;
       }
     }
   }

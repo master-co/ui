@@ -44,6 +44,11 @@
     text-align: start;
     text-decoration: none;
     appearance: none;
+
+    /* A <button> is as wide as its words where nothing stretches it, in an <li>: it fills the list, as a link does. */
+    &:is(:enabled, :disabled) {
+      width: 100%;
+    }
   }
 
   /* What the row is recognized by: an avatar, an icon or a thumbnail. */
@@ -76,6 +81,7 @@
   /* The words. */
   .list-body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     flex: 1 1 0;
     gap: .0625rem;
     min-width: 0;
@@ -94,6 +100,8 @@
     inset-block-end: 0;
     height: var(--list-rule-width, 1px);
     background: var(--list-rule-color, var(--color-line-hair));
+    /* A printed page leaves backgrounds out unless asked, and its rows would run together. */
+    print-color-adjust: exact;
     pointer-events: none;
 
     /* Forced colors would turn the hairline's fill to the canvas: it keeps a system color, as a checklist's does. */
@@ -169,6 +177,26 @@
     font-size: var(--font-size-caption);
     font-variant-numeric: tabular-nums;
     font-family: var(--font-family-figures, inherit);
+  }
+
+  /*
+   * The words keep 4rem of the row, or two fifths of it where that is less. An end that would leave them less, a
+   * badge or a select beside a name on a phone with its text at 200%, moves to a line of its own under the words,
+   * still at the row's end. It is counted from what the row holds and not queried, so a list keeps the width of its
+   * content where it is asked for it. A row without a body keeps its one line: loose text in it wraps where it is.
+   */
+  .list-row:has(.list-body) {
+    flex-wrap: wrap;
+    row-gap: .25rem;
+
+    .list-body {
+      flex-basis: min(4rem, 40%);
+    }
+
+    .list-end {
+      max-width: 100%;
+      margin-inline-start: auto;
+    }
   }
 
   .list-row:has(.list-meta) {
@@ -426,8 +454,13 @@
           display: none;
         }
 
-        & :is(.list-title, .list-description, .list-end) {
+        & :is(.list-title, .list-description, .list-meta, .list-end) {
           color: inherit;
+        }
+
+        /* The focus of its main link is drawn on the highlight, which is the ring's own color: it takes the text's. */
+        & .list-link:focus-visible::after {
+          outline-color: HighlightText;
         }
       }
     }
@@ -486,6 +519,11 @@
     :is(.list-end.btn, .list-end .btn) {
       margin-block: calc((var(--list-title-size, var(--font-size-body)) * 1.45 - var(--btn-height)) / 2);
     }
+
+    /* On a line of its own the button would still reach above it, into the last line of the words: it has more room. */
+    .list-row:has(.list-end.btn, .list-end .btn):not(:has(.list-meta)) {
+      row-gap: .75rem;
+    }
   }
 
   /* A row that cannot be opened now steps back and stops answering the pointer. */
@@ -521,8 +559,13 @@
        * Opting out is inherited, so the words would keep their theme inks on the highlight: they take its text
        * color, and so does the focus outline drawn on it.
        */
-      & :is(.list-title, .list-description, .list-end) {
+      & :is(.list-title, .list-description, .list-meta, .list-end) {
         color: inherit;
+      }
+
+      /* The focus of its main link is drawn on the highlight, which is the ring's own color: it takes the text's. */
+      & .list-link:focus-visible::after {
+        outline-color: HighlightText;
       }
 
       &:focus-visible {
