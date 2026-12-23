@@ -52,6 +52,8 @@ export function vote(root) {
   root.addEventListener('keydown', (event) => {
     if (event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey) return
     const arrow = arrowOf(event.target)
+    // Held down, its repeats find the arrow cleared: left to the radio, they would give the vote back as Space comes up.
+    if (arrow && event.repeat) return event.preventDefault()
     if (!arrow?.checked || arrow.disabled) return
     event.preventDefault()
     clear(arrow)

@@ -353,3 +353,27 @@ test('emoji: Enter on a submit button sends its form, as a press on it does', ()
   assert.deepEqual(sent, ['🚀'], 'the form is sent with the button as its submitter')
   assert.equal(root.querySelector('[aria-selected="true"]').value, '🚀')
 })
+
+test('emoji: Enter held down chooses once', () => {
+  const { search, type, key, chosen } = setup()
+  type(search, 'rocket')
+  key(search, 'Enter')
+  assert.equal(key(search, 'Enter', { repeat: true }), true)
+  assert.equal(chosen.length, 1)
+})
+
+test('emoji: a reset of the form around it shows every emoji again', async () => {
+  const { root, search, type, all, document } = setup()
+  const form = document.createElement('form')
+  root.before(form)
+  form.append(root)
+  emoji(root)
+  const shown = () => all('.emoji-option').filter(option => !option.hidden).length
+  const every = shown()
+  type(search, 'rocket')
+  assert.ok(shown() < every)
+  form.reset()
+  await new Promise(resolve => setTimeout(resolve, 5))
+  assert.equal(search.value, '')
+  assert.equal(shown(), every)
+})

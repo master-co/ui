@@ -318,3 +318,54 @@ test('tags: Enter held down adds once, and its repeats in the emptied field do n
   field.dispatchEvent(new window.KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
   assert.equal(key(field, 'Enter'), false, 'a new Enter in the empty field is the form\'s again')
 })
+
+test('tags: in an email field, which does not say where its caret is, the keys reach the chips once it is empty', () => {
+  const { root, field, key, focused, removeOf } = setup()
+  field.type = 'email'
+  Object.defineProperty(field, 'selectionStart', { value: null })
+  Object.defineProperty(field, 'selectionEnd', { value: null })
+  tags(root)
+  field.value = 'a'
+  assert.equal(key(field, 'Backspace'), false)
+  field.value = ''
+  assert.equal(key(field, 'Backspace'), true)
+  assert.equal(focused(), removeOf('research'))
+})
+
+test('tags: pasted values that are refused stay in the field, and Enter tries each again', () => {
+  const { root, field, window, key, chips } = setup()
+  let strict = true
+  tags(root, { validate: value => !strict || value !== 'nope' })
+  const event = new window.Event('paste', { bubbles: true, cancelable: true }) as any
+  event.clipboardData = { getData: () => 'ops, nope, half' }
+  field.dispatchEvent(event)
+  assert.deepEqual(chips(), ['design', 'research', 'ops'])
+  assert.equal(field.value, 'nope, half')
+  assert.equal(field.getAttribute('aria-invalid'), 'true')
+  strict = false
+  key(field, 'Enter')
+  assert.deepEqual(chips(), ['design', 'research', 'ops', 'nope', 'half'])
+  assert.equal(field.value, '')
+})
+
+test('tags: a delimiter that arrives as text, as from a keyboard on the screen, adds the value', () => {
+  const { root, field, window, chips } = setup()
+  tags(root)
+  field.value = 'ops,'
+  field.dispatchEvent(new (window as any).InputEvent('input', { bubbles: true, inputType: 'insertText', data: ',' }))
+  assert.deepEqual(chips(), ['design', 'research', 'ops'])
+  assert.equal(field.value, '')
+})
+
+test('tags: Tab as a delimiter adds a value, splits no word, and leaves an empty field', () => {
+  const { root, field, window, type, key, chips } = setup()
+  tags(root, { delimiters: ['Tab'] })
+  assert.equal(key(field, 'Tab'), false, 'an empty field is no trap')
+  const event = new window.Event('paste', { bubbles: true, cancelable: true }) as any
+  event.clipboardData = { getData: () => 'Table' }
+  field.dispatchEvent(event)
+  assert.equal(event.defaultPrevented, false)
+  type(field, 'ops')
+  assert.equal(key(field, 'Tab'), true)
+  assert.deepEqual(chips(), ['design', 'research', 'ops'])
+})

@@ -13,13 +13,15 @@ export interface FieldProps extends Omit<ComponentProps<'div'>, 'children'> {
 /** A label, its control, a hint and an error, joined by their ids. */
 export function Field({ label, hint, error, className, children, ...root }: FieldProps) {
   const id = useId()
-  const described = [hint !== undefined && `${id}hint`, error !== undefined && `${id}error`].filter(Boolean).join(' ')
+  /** An error a page clears with null or false leaves no empty part behind, and none in the control's description. */
+  const given = (part: ReactNode) => part !== undefined && part !== null && part !== false
+  const described = [given(hint) && `${id}hint`, given(error) && `${id}error`].filter(Boolean).join(' ')
   return (
     <div className={className ? `field ${className}` : 'field'} {...root}>
       <label htmlFor={id}>{label}</label>
-      {children({ id, 'aria-describedby': described || undefined, 'aria-invalid': error !== undefined && error !== false && error !== null ? true : undefined })}
-      {hint !== undefined && <span className="field-hint" id={`${id}hint`}>{hint}</span>}
-      {error !== undefined && <span className="field-error" id={`${id}error`}>{error}</span>}
+      {children({ id, 'aria-describedby': described || undefined, 'aria-invalid': given(error) ? true : undefined })}
+      {given(hint) && <span className="field-hint" id={`${id}hint`}>{hint}</span>}
+      {given(error) && <span className="field-error" id={`${id}error`}>{error}</span>}
     </div>
   )
 }

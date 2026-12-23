@@ -28,7 +28,8 @@
  * The root dispatches `input` and `change` after each move. The function the behavior returns has a `value`: the
  * chosen options in their order, each one's `data-value` or its text. Set it to choose from outside; that
  * dispatches nothing. With a `name`, the one the hidden inputs in the root already carry or the option, the root
- * holds one hidden input for each chosen value, in order, so a form posts them.
+ * holds one hidden input for each chosen value, in order, so a form posts them. A form's reset puts back the values
+ * the transfer started with.
  *
  * Options may be written by something else, such as a framework that renders both lists from its own state.
  * Give `draw`, and the script moves no option and writes no input: it calls `draw` with the values to show as
@@ -39,7 +40,7 @@
  * found: a value no option stands for is kept. It stays in the value at its place, it counts toward `max`, a
  * move leaves it alone and an order moves the options around it. It is never dropped without the owner saying so.
  */
-import { activate, enabled, filter, label, options, pressed, valued, valueOf } from './internal.js'
+import { activate, afterReset, enabled, filter, label, options, pressed, treeOf, valued, valueOf } from './internal.js'
 import { listbox } from './listbox.js'
 
 /** @type {WeakMap<Element, AbortController>} */
@@ -97,7 +98,7 @@ export function transfer(root, { name, max = Infinity, messages = {}, draw } = {
   const ordering = () => buttons().some((button) => button.value === 'up' || button.value === 'down')
   /** What a list is called: its `aria-label`, or the words of what labels it. */
   const nameOf = (/** @type {Element} */ list) => list.getAttribute('aria-label')
-    ?? (list.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => document.getElementById(id)).map((named) => (named ? label(named) : '')).filter(Boolean).join(' ')
+    ?? (list.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => treeOf(root).getElementById(id)).map((named) => (named ? label(named) : '')).filter(Boolean).join(' ')
   const named = name ?? root.querySelector('input[type="hidden"][name]')?.getAttribute('name') ?? null
 
   for (const list of lists()) signal.addEventListener('abort', listbox(list))
@@ -398,6 +399,15 @@ export function transfer(root, { name, max = Infinity, messages = {}, draw } = {
     observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-checked', 'aria-selected', 'aria-disabled', 'hidden'] })
     signal.addEventListener('abort', () => observer.disconnect())
   }
+
+  // A reset empties the filters without an `input` and leaves the hidden inputs as they are.
+  const initial = values()
+  afterReset(root.closest('form'), signal, () => {
+    settle = null
+    show(initial)
+    sift()
+    sync()
+  })
 
   // A name given as an option writes the inputs of what is chosen as the page loads.
   if (!draw && named !== null) show(values())

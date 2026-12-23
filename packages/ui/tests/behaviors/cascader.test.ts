@@ -282,3 +282,27 @@ test('detach removes the listeners, the columns\' own too; attach() leaves the c
   assert.equal(page.one('#c-asia').hidden, false)
   detach()
 })
+
+const levels = `<form><div class="cascader"><button type="button" class="cascader-field" popovertarget="way"><span class="cascader-value"></span></button><input type="hidden" name="region" value="tpe">
+  <div class="cascader-panel" popover id="way"><div class="listbox cascader-column" role="listbox" tabindex="0"><div role="option" class="listbox-option" aria-controls="cities" data-value="asia">Asia</div></div>
+  <div class="listbox cascader-column" role="listbox" tabindex="0" id="cities" hidden><div role="option" class="listbox-option" data-value="tpe">Taipei</div><div role="option" class="listbox-option" data-value="hnd">Tokyo</div></div></div></div></form>`
+
+test('cascader: a form\'s reset puts back the value it started with', async () => {
+  const { one } = dom(levels)
+  const handle = cascader(one('.cascader'))
+  handle.value = 'hnd'
+  assert.equal(one<HTMLInputElement>('input').value, 'hnd')
+  one<HTMLFormElement>('form').reset()
+  await new Promise(resolve => setTimeout(resolve, 5))
+  assert.equal(handle.value, 'tpe')
+  assert.equal(one<HTMLInputElement>('input').value, 'tpe')
+  assert.match(one('.cascader-value').textContent!, /Taipei/)
+})
+
+test('cascader: Enter held down does not go on through the path', () => {
+  const { one, key, isOpen } = dom(levels)
+  cascader(one('.cascader'))
+  one<any>('#way').showPopover()
+  assert.equal(key(one('#cities'), 'Enter', { repeat: true }), true)
+  assert.equal(isOpen(one('#way')), true)
+})

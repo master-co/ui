@@ -30,7 +30,7 @@
  * A listbox that a text field controls, in a combobox or a command palette, is driven from that field by
  * the behavior of the same name; this one leaves it alone.
  */
-import { activate, enabled, isAction, options, step, typeahead, valued, valueOf } from './internal.js'
+import { activate, enabled, isAction, options, step, treeOf, typeahead, valued, valueOf } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -68,7 +68,7 @@ export function listbox(root) {
   )
 
   // A listbox that a field with role="combobox" controls belongs to that field's behavior.
-  const fields = root.id ? [...root.ownerDocument.querySelectorAll('[role="combobox"][aria-controls]')] : []
+  const fields = root.id ? [...treeOf(root).querySelectorAll('[role="combobox"][aria-controls]')] : []
   if (fields.some((field) => (field.getAttribute('aria-controls') ?? '').split(/\s+/).includes(root.id))) return detach
 
   const seek = typeahead()
@@ -92,7 +92,8 @@ export function listbox(root) {
       option.setAttribute('aria-checked', 'true')
       changed = true
     }
-    if (!anchor) anchor = to
+    // An anchor that has left the list, or that a filter hides, starts no run: the next one starts from here.
+    if (!anchor || !items.includes(/** @type {HTMLElement} */ (anchor))) anchor = to
     if (!changed) return
     root.dispatchEvent(new Event('input', { bubbles: true }))
     root.dispatchEvent(new Event('change', { bubbles: true }))
@@ -155,7 +156,7 @@ export function listbox(root) {
   // option, or with one that has left: it is given one again, once the list is busy no longer.
   if (typeof MutationObserver === 'function') {
     const observer = new MutationObserver(() => {
-      if (root.ownerDocument.activeElement === root && !pressed) start()
+      if (treeOf(root).activeElement === root && !pressed) start()
     })
     observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy', 'hidden', 'aria-disabled'] })
     signal.addEventListener('abort', () => observer.disconnect())
@@ -177,7 +178,7 @@ export function listbox(root) {
       if (to) {
         event.preventDefault()
         // A run that starts here starts from the option the keys were on.
-        if (!anchor && current) anchor = current
+        if (current && !(anchor && items.includes(/** @type {HTMLElement} */ (anchor)))) anchor = current
         activate(root, root, to)
         run(to)
         return

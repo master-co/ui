@@ -15,6 +15,8 @@
     --choice-radius: var(--radius-control-lg);
     position: relative;
     display: flex;
+    /* The parts stand in one row until the words would have no width left to read in; then they wrap. */
+    flex-wrap: wrap;
     align-items: flex-start;
     gap: .75rem;
     min-width: 0;
@@ -111,7 +113,7 @@
     display: grid;
     flex: 1 1 0;
     gap: .125rem;
-    min-width: 0;
+    min-width: min(100%, 4.5rem);
   }
 
   .choice-title {
@@ -162,6 +164,9 @@
 
   /* A price, a count or a limit under the words, at the foot of the option. */
   .choice-footer {
+    flex: 1 0 100%;
+    order: 1;
+    min-width: 0;
     margin: 0;
     color: var(--color-text-strong);
     font-variant-numeric: tabular-nums;
@@ -171,81 +176,84 @@
   /*
    * With something at its end or at its foot, the choice is a grid: the end takes its width from the title's line
    * only, and the description runs on under it, instead of a one-line price keeping a column the full height of the
-   * words.
+   * words. On a phone with large text those columns would leave the title a letter wide, so there it stays the
+   * wrapping row above.
    */
-  .choice:has(:is(.choice-end, .choice-footer):not([hidden])) {
-    display: grid;
-    grid-template-columns: [input] auto [words] minmax(0, 1fr) [end] auto;
-    align-items: start;
-    /* Stretched by a row of taller neighbors, the rows stay at the top, as the flex choice's words do. */
-    align-content: start;
-    gap: .125rem .75rem;
-
-    &:has(.choice-media:not([hidden])) {
-      grid-template-columns: [input] auto [media] auto [words] minmax(0, 1fr) [end] auto;
-    }
-
-    /* An input written after the words takes a column of its own at the very end, past what stands at the end. */
-    &:has(.choice-body ~ :is(.radio, .checkbox, .switch)) {
-      grid-template-columns: [words] minmax(0, 1fr) [end] auto [input] auto;
+  @media (width >= 15rem) {
+    .choice:has(:is(.choice-end, .choice-footer):not([hidden])) {
+      display: grid;
+      grid-template-columns: [input] auto [words] minmax(0, 1fr) [end] auto;
+      align-items: start;
+      /* Stretched by a row of taller neighbors, the rows stay at the top, as the flex choice's words do. */
+      align-content: start;
+      gap: .125rem .75rem;
 
       &:has(.choice-media:not([hidden])) {
-        grid-template-columns: [media] auto [words] minmax(0, 1fr) [end] auto [input] auto;
+        grid-template-columns: [input] auto [media] auto [words] minmax(0, 1fr) [end] auto;
       }
 
-      :is(.radio, .checkbox, .switch) {
+      /* An input written after the words takes a column of its own at the very end, past what stands at the end. */
+      &:has(.choice-body ~ :is(.radio, .checkbox, .switch)) {
+        grid-template-columns: [words] minmax(0, 1fr) [end] auto [input] auto;
+
+        &:has(.choice-media:not([hidden])) {
+          grid-template-columns: [media] auto [words] minmax(0, 1fr) [end] auto [input] auto;
+        }
+
+        :is(.radio, .checkbox, .switch) {
+          grid-row: 1;
+          grid-column: input;
+        }
+      }
+
+      .choice-body:not([hidden]) {
+        display: contents;
+      }
+
+      /* The picture spans both rows and centers on them, so it never pushes the description down. */
+      .choice-media {
+        grid-row: 1 / span 2;
+        grid-column: media;
+        align-self: center;
+      }
+
+      /*
+       * The title and the end share a baseline: a price set larger than the title sits on the title's line. The end
+       * gives back a line of its height above, so however large it is set, it never pushes the title and the input
+       * beside it down.
+       */
+      .choice-title {
         grid-row: 1;
-        grid-column: input;
+        grid-column: words;
+        align-self: baseline;
       }
-    }
 
-    .choice-body:not([hidden]) {
-      display: contents;
-    }
+      .choice-description {
+        grid-row: 2;
+        grid-column: words / -1;
+      }
 
-    /* The picture spans both rows and centers on them, so it never pushes the description down. */
-    .choice-media {
-      grid-row: 1 / span 2;
-      grid-column: media;
-      align-self: center;
-    }
+      .choice-end {
+        grid-row: 1;
+        grid-column: end;
+        align-self: baseline;
+        margin-block-start: -1lh;
+      }
 
-    /*
-     * The title and the end share a baseline: a price set larger than the title sits on the title's line. The end
-     * gives back a line of its height above, so however large it is set, it never pushes the title and the input
-     * beside it down.
-     */
-    .choice-title {
-      grid-row: 1;
-      grid-column: words;
-      align-self: baseline;
-    }
+      /*
+       * The footer takes the last row, which takes the height the option is given beyond its words: in a row of
+       * options stretched to one height, the footers line up along the bottom however many lines a description takes.
+       */
+      &:has(.choice-footer:not([hidden])) {
+        grid-template-rows: auto auto minmax(0, 1fr);
+      }
 
-    .choice-description {
-      grid-row: 2;
-      grid-column: words / -1;
-    }
-
-    .choice-end {
-      grid-row: 1;
-      grid-column: end;
-      align-self: baseline;
-      margin-block-start: -1lh;
-    }
-
-    /*
-     * The footer takes the last row, which takes the height the option is given beyond its words: in a row of
-     * options stretched to one height, the footers line up along the bottom however many lines a description takes.
-     */
-    &:has(.choice-footer:not([hidden])) {
-      grid-template-rows: auto auto minmax(0, 1fr);
-    }
-
-    .choice-footer {
-      grid-row: 3;
-      grid-column: words / -1;
-      align-self: end;
-      margin-block-start: .5rem;
+      .choice-footer {
+        grid-row: 3;
+        grid-column: words / -1;
+        align-self: end;
+        margin-block-start: .5rem;
+      }
     }
   }
 

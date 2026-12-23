@@ -93,7 +93,9 @@ export function otp(root, options = {}) {
    * @param {HTMLInputElement | undefined} slot
    */
   function focus(slot) {
-    if (!slot || !root.contains(root.ownerDocument.activeElement)) return
+    // Asked of the tree the code stands in: from inside a shadow root the document sees only its host.
+    const { activeElement } = /** @type {Document | ShadowRoot} */ (root.getRootNode())
+    if (!slot || !activeElement || !root.contains(activeElement)) return
     slot.focus()
     slot.select()
   }

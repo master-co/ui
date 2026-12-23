@@ -348,3 +348,15 @@ test('otp: a character typed reads no direction; only the arrows do', () => {
     ;(globalThis as any).getComputedStyle = original
   }
 })
+
+test('otp: in a shadow root a character moves focus on', () => {
+  const { document } = dom('<div id="host"></div>')
+  const tree = document.getElementById('host')!.attachShadow({ mode: 'open' })
+  tree.innerHTML = '<fieldset class="otp"><input class="otp-slot"><input class="otp-slot"></fieldset>'
+  const slots = [...tree.querySelectorAll('input')]
+  otp(tree.querySelector('fieldset') as never)
+  slots[0]!.focus()
+  slots[0]!.value = '1'
+  slots[0]!.dispatchEvent(new (document.defaultView as any).InputEvent('input', { bubbles: true, data: '1' }))
+  assert.equal(slots.indexOf(tree.activeElement as never), 1)
+})

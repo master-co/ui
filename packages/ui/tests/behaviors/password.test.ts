@@ -214,3 +214,13 @@ test('password: attaching twice is safe, detach removes the listeners, and attac
   assert.equal(field.type, 'password')
   assert.deepEqual(page.errors, [])
 })
+
+test('password: in a shadow root the button finds the field it names', () => {
+  const { document } = dom('<div id="host"></div>')
+  const tree = document.getElementById('host')!.attachShadow({ mode: 'open' })
+  tree.innerHTML = '<input id="secret" type="password"><button type="button" aria-controls="secret" aria-pressed="false"></button>'
+  const button = tree.querySelector('button')!
+  password(button as never)
+  button.click()
+  assert.equal(tree.querySelector('input')!.type, 'text')
+})

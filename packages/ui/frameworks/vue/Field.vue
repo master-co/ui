@@ -19,8 +19,8 @@ defineSlots<{
 const id = useId()
 const control = computed(() => ({
   'id': id,
-  'aria-describedby': [hint !== undefined && `${id}-hint`, error !== undefined && `${id}-error`].filter(Boolean).join(' ') || undefined,
-  'aria-invalid': error !== undefined && error !== null ? true as const : undefined,
+  'aria-describedby': [hint != null && `${id}-hint`, error != null && `${id}-error`].filter(Boolean).join(' ') || undefined,
+  'aria-invalid': error != null ? true as const : undefined,
 }))
 </script>
 
@@ -28,7 +28,7 @@ const control = computed(() => ({
   <div class="field" v-bind="$attrs">
     <label :for="id">{{ label }}</label>
     <slot v-bind="control" />
-    <span v-if="hint !== undefined" class="field-hint" :id="`${id}-hint`">{{ hint }}</span>
-    <span v-if="error !== undefined" class="field-error" :id="`${id}-error`">{{ error }}</span>
+    <span v-if="hint != null" class="field-hint" :id="`${id}-hint`">{{ hint }}</span>
+    <span v-if="error != null" class="field-error" :id="`${id}-error`">{{ error }}</span>
   </div>
 </template>

@@ -73,7 +73,13 @@
   const text = (several ? undefined : untrack(() => options.find(option => option.value === first)?.label)) ?? untrack(() => query)
   // With several values the behavior asks for the chips it wants; Svelte writes them from this list.
   let chips = $state(several ? firsts : [])
-  const labelOf = (each: string) => options.find(option => option.value === each)?.label ?? each
+  /** The names seen so far: a chip keeps its own while the options answer another query. */
+  const labels: Record<string, string> = Object.create(null)
+  const labelOf = (each: string) => {
+    const label = options.find(option => option.value === each)?.label
+    if (label !== undefined) labels[each] = label
+    return label ?? labels[each] ?? each
+  }
   const groups = $derived([...new Set(options.map(option => option.group))])
   let handle = $state.raw<ReturnType<typeof combobox> | null>(null)
   /** The last query the owner gave or was told. The first render drew the field, so the first query is known. */
@@ -123,7 +129,7 @@
     {#each chips as each (each)}
       <span class="chip" data-value={each}>
         {labelOf(each)}
-        {#if name}<input type="hidden" {name} value={each} />{/if}
+        {#if name}<input type="hidden" {name} form={field.form} value={each} />{/if}
         <button type="button" class="chip-remove" tabindex={-1} aria-label={removeLabel(labelOf(each))}><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12" /><path d="M4 12L12 4" /></svg></button>
       </span>
     {/each}

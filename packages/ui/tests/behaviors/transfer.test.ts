@@ -290,3 +290,15 @@ test('attach() finds a transfer and leaves its lists to it', () => {
   assert.equal(target.querySelectorAll('[role="option"]').length, 3)
   detach()
 })
+
+test('transfer: a form\'s reset puts back the values it started with and shows every option again', async () => {
+  const pane = (options: string) => `<div class="transfer-pane"><div class="input-group"><input class="input-group-field" type="search"></div><div class="listbox transfer-list" role="listbox" aria-multiselectable="true" tabindex="0">${options}</div></div>`
+  const { one, all } = dom(`<form><div class="transfer">${pane('<div role="option" class="listbox-option" aria-checked="false">Ada</div><div role="option" class="listbox-option" aria-checked="false">Bo</div>')}${pane('')}</div></form>`)
+  const handle = transfer(one('.transfer'), { name: 'people' })
+  handle.value = ['Ada']
+  assert.equal(all('input[name="people"]').length, 1)
+  one<HTMLFormElement>('form').reset()
+  await new Promise(resolve => setTimeout(resolve, 5))
+  assert.deepEqual(handle.value, [])
+  assert.equal(all('input[name="people"]').length, 0)
+})

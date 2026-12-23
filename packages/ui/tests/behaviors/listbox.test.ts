@@ -455,3 +455,15 @@ test('listbox: an action is clicked and never chosen', () => {
   handle.value = 'Suggest a framework'
   assert.equal(action.hasAttribute('aria-checked'), false, 'a value names no action')
 })
+
+test('listbox: a run starts from the option the keys are on when the one it started from has left the list', () => {
+  const { window, all, key } = dom(`<div class="listbox" role="listbox" aria-multiselectable="true" tabindex="0">${['a', 'b', 'c', 'd'].map(each => `<div role="option" class="listbox-option" id="${each}" aria-checked="false">${each}</div>`).join('')}</div>`)
+  const root = window.document.querySelector('.listbox') as unknown as HTMLElement
+  listbox(root)
+  key(root, 'ArrowDown')
+  key(root, ' ')
+  window.document.getElementById('a')!.remove()
+  key(root, 'ArrowDown')
+  key(root, 'ArrowDown', { shiftKey: true })
+  assert.deepEqual(all('[aria-checked="true"]').map(option => option.id), ['b', 'c'])
+})

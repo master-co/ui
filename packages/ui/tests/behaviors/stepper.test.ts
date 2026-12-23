@@ -499,3 +499,30 @@ test('stepper: a form\'s reset puts the buttons and the figure back with the fir
   assert.equal(more.disabled, true, 'the button at the limit is disabled again')
   assert.equal(field.getAttribute('aria-valuetext'), '5 seats')
 })
+
+const counting = (attributes = '') => dom(`<div${attributes}><div class="input-group stepper">
+  <button type="button" value="-1">-</button>
+  <span class="stepper-value"><input class="stepper-field" type="number" max="1234567" value="1234567"><span class="stepper-display"></span></span>
+  <button type="button" value="1">+</button>
+</div></div>`)
+
+test('stepper: the figure is written in the language the stepper stands in, and a tag no browser knows is no error', () => {
+  const german = counting(' lang="de"')
+  stepper(german.one('.stepper'))
+  assert.equal(german.one('.stepper-display').textContent, '1.234.567')
+  const own = counting(' lang="de"')
+  stepper(own.one('.stepper'), { locale: 'en' })
+  assert.equal(own.one('.stepper-display').textContent, '1,234,567', 'a locale given wins')
+  assert.doesNotThrow(() => stepper(counting(' lang="not a tag"').one('.stepper')))
+})
+
+test('stepper: the buttons follow a limit the page moves', async () => {
+  const { one } = counting()
+  const detach = stepper(one('.stepper'))
+  const more = one<HTMLButtonElement>('[value="1"]')
+  assert.equal(more.disabled, true)
+  one<HTMLInputElement>('input').max = '2000000'
+  await new Promise(resolve => setTimeout(resolve))
+  assert.equal(more.disabled, false)
+  detach()
+})

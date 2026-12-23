@@ -84,3 +84,11 @@ test('vote: a disabled arrow keeps its vote, and detaching leaves the radios as 
   assert.equal(up.checked, true)
   assert.equal(key(up, ' '), false)
 })
+
+test('vote: Space held down takes the vote back once; its repeats do not give it back', () => {
+  const { up, key } = setup()
+  assert.equal(key(up, ' '), true)
+  assert.equal(up.checked, false)
+  assert.equal(key(up, ' ', { repeat: true }), true, 'a repeat left to the radio would check it as Space comes up')
+  assert.equal(up.checked, false)
+})

@@ -78,7 +78,13 @@ const several = multiple
 const firstLabel = (several ? undefined : options.find(option => option.value === first)?.label) ?? query.value
 // With several values the behavior asks for the chips it wants; Vue writes them from this list.
 const chips = ref<string[]>(several ? firsts : [])
-const labelOf = (each: string) => options.find(option => option.value === each)?.label ?? each
+/** The names seen so far: a chip keeps its own while the options answer another query. */
+const labels = new Map<string, string>()
+const labelOf = (each: string) => {
+  const label = options.find(option => option.value === each)?.label
+  if (label !== undefined) labels.set(each, label)
+  return label ?? labels.get(each) ?? each
+}
 const checked = (option: ComboboxOption) => (several ? firsts.includes(option.value) : option.value === first)
 const root = useTemplateRef<HTMLDivElement>('root')
 /** The last query the owner gave or was told. */
@@ -120,7 +126,7 @@ Row.props = ['option']
     <div :class="several ? 'input-group input-group-wrap' : 'input-group'">
       <span v-for="each in chips" :key="each" class="chip" :data-value="each">
         {{ labelOf(each) }}
-        <input v-if="name" type="hidden" :name="name" :value="each">
+        <input v-if="name" type="hidden" :name="name" :form="$attrs.form as string | undefined" :value="each">
         <button type="button" class="chip-remove" tabindex="-1" :aria-label="removeLabel(labelOf(each))"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12" /><path d="M4 12L12 4" /></svg></button>
       </span>
       <input class="input-group-field" role="combobox" aria-expanded="false" :aria-controls="`${id}-list`" aria-autocomplete="list" autocomplete="off" :value.attr="firstLabel" v-bind="field()">

@@ -1775,3 +1775,23 @@ test('tree: in a sorted tree a branch allow refuses is passed over, and the page
   assert.equal(document.activeElement, row('notes'), 'the row has focus where the page put it')
   assert.equal(await said(), 'Moved Notes into Finance, 2 of 4.')
 })
+
+test('tree: a key held down acts once', () => {
+  const { all, one, key } = dom('<ul class="tree" role="tree" aria-multiselectable="true"><li role="none"><div class="tree-item" role="treeitem">a</div></li><li role="none"><div class="tree-item" role="treeitem">b</div></li></ul>')
+  tree(one('.tree'))
+  const row = one('.tree-item')
+  const selected = () => all('[aria-selected="true"]').length
+  key(row, 'a', { ctrlKey: true })
+  assert.equal(key(row, 'a', { ctrlKey: true, repeat: true }), true)
+  assert.equal(selected(), 2, 'Ctrl+A held keeps every row')
+  key(row, ' ')
+  const once = selected()
+  assert.equal(key(row, ' ', { repeat: true }), true)
+  assert.equal(selected(), once)
+})
+
+test('tree: a value set from outside selects one row, never a branch that only folds', () => {
+  const { all, one } = dom('<ul class="tree" role="tree"><li role="none"><div class="tree-item tree-toggle" role="treeitem" aria-expanded="true" data-value="src">src</div><ul class="tree-sub" role="group"><li role="none"><div class="tree-item" role="treeitem" data-value="src">index</div></li></ul></li></ul>')
+  tree(one('.tree')).value = 'src'
+  assert.deepEqual(all('[aria-selected="true"]').map(row => row.textContent), ['index'])
+})

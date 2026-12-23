@@ -29,7 +29,7 @@
  * told how many emoji a search left, or the words of the `emoji-empty`, after a pause. While an input method
  * composes, no key is taken.
  */
-import { activate, enabled, isOpen, label } from './internal.js'
+import { activate, afterReset, enabled, isOpen, label } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -343,8 +343,8 @@ export function emoji(root, { groups, announce = (count) => `${count} emoji` } =
       case 'Enter':
         if (!current || !enabled(current)) return
         event.preventDefault()
-        // A click, as a press is one: a submit button then sends its form too.
-        if (current instanceof HTMLElement) current.click()
+        // A click, as a press is one: a submit button then sends its form too. Held down, the key chooses once.
+        if (current instanceof HTMLElement && !event.repeat) current.click()
         break
     }
   }, { signal })
@@ -357,6 +357,12 @@ export function emoji(root, { groups, announce = (count) => `${count} emoji` } =
   }, { signal })
 
   root.addEventListener('change', (event) => { if (/** @type {Element} */ (event.target).closest('.emoji-tones')) prepare() }, { signal })
+
+  // A form's reset empties the search and puts the first tone back, and neither says so.
+  afterReset(search ? search.form : root.closest('form'), signal, () => {
+    prepare()
+    clear()
+  })
 
   // Closed, the popover is cleared, so it opens again as it first did.
   popover?.addEventListener('toggle', () => { if (!isOpen(popover)) clear() }, { signal })

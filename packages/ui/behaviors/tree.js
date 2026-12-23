@@ -411,8 +411,10 @@ export function tree(root, { rename = false, renameLabel = (label) => `Rename ${
         mark(new Set(all().filter((item) => selectable(item) && values.includes(valueOf(item)))))
         return
       }
+      // One row at most, and never a branch that only folds: `aria-selected` on it would say that it can be selected.
+      const chosen = values.length ? all().find((item) => valueOf(item) === values[0] && (!isBranch(item) || item.hasAttribute('aria-selected'))) : undefined
       for (const item of all()) {
-        if (values.length && valueOf(item) === values[0]) item.setAttribute('aria-selected', 'true')
+        if (item === chosen) item.setAttribute('aria-selected', 'true')
         else if (isSelected(item)) unselect(item)
       }
     }
@@ -1288,7 +1290,8 @@ export function tree(root, { rename = false, renameLabel = (label) => `Rename ${
     }
     if (multiple() && command && !event.shiftKey && event.key.toLowerCase() === 'a') {
       event.preventDefault()
-      every()
+      // Held down, it would select every row and none by turns.
+      if (!event.repeat) every()
       return
     }
     if (event.key === 'F2' && rename && !command && !event.shiftKey) {
@@ -1322,6 +1325,8 @@ export function tree(root, { rename = false, renameLabel = (label) => `Rename ${
       const level = parent(item)
       for (const row of rows) if (parent(row) === level && isBranch(row) && isClosed(row)) setOpen(row, true)
     } else if (letter) find(event.key, item, rows)
+    // A key held down acts once: its repeats would check and uncheck, select and unselect, open and close by turns.
+    else if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
     else if (event.key === ' ' && checkable() && item.hasAttribute('aria-checked')) {
       if (enabled(item)) check(item)
     } else if (event.key === ' ' && multiple() && selectable(item)) {
@@ -1413,7 +1418,7 @@ export function tree(root, { rename = false, renameLabel = (label) => `Rename ${
     // In another branch the row has arrived wherever the page's own order puts it; among its siblings, at the place.
     if (!row || (holder ? valueOf(holder) : null) !== branch || (among && childrenOf(holder).indexOf(row) !== index)) return
     awaiting = null
-    const active = page.activeElement
+    const active = /** @type {Document | ShadowRoot} */ (root.getRootNode()).activeElement
     landed(row, take && (!active || active === page.body || root.contains(active)), seen)
   }
   // Rows that arrive, and rows a filter hides or shows again: the tab stop stays on a row that can take focus.
@@ -1447,7 +1452,7 @@ export function tree(root, { rename = false, renameLabel = (label) => `Rename ${
   detach.move = (item, branch, index) => {
     if (rowOf(item) !== item || (branch && rowOf(branch) !== branch)) return false
     release()
-    return commit(item, { parent: branch, index }, root.contains(page.activeElement))
+    return commit(item, { parent: branch, index }, root.contains(/** @type {Document | ShadowRoot} */ (root.getRootNode()).activeElement ?? null))
   }
   return detach
 }

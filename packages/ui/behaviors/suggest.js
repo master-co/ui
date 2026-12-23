@@ -31,7 +31,7 @@
  * open list holds, or the words of its `listbox-empty`, after a pause, so each key of a reader still typing
  * says nothing. While an input method composes, nothing is read and no key is taken.
  */
-import { activate, enabled, filter, isOpen, label, options, step, valueOf } from './internal.js'
+import { activate, enabled, filter, isOpen, label, options, step, treeOf, valueOf } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -95,8 +95,7 @@ export function suggest(root, { filter: filtering = true, announce = (count) => 
 
   /** The lists the field names, each with the sign that opens it. They are asked for each time, so a renderer may replace them. */
   const lists = () => {
-    const tree = /** @type {Document | ShadowRoot} */ (field.getRootNode())
-    const scope = 'getElementById' in tree ? tree : document
+    const scope = treeOf(field)
     return /** @type {HTMLElement[]} */ ((field.getAttribute('aria-controls') ?? '').split(/\s+/).filter(Boolean)
       .map((id) => scope.getElementById(id)).filter((list) => list?.getAttribute('data-trigger')))
   }
@@ -246,7 +245,7 @@ export function suggest(root, { filter: filtering = true, announce = (count) => 
     if (token && ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(key)) update()
   }, { signal })
   field.addEventListener('click', () => { if (token) update() }, { signal })
-  document.addEventListener('selectionchange', () => { if (token && document.activeElement === field) update() }, { signal })
+  document.addEventListener('selectionchange', () => { if (token && treeOf(field).activeElement === field) update() }, { signal })
 
   // The keys are taken before a listener of the page's on the field hears them, so Enter means one thing:
   // a page that sends on Enter leaves a key whose default was prevented.
@@ -296,10 +295,12 @@ export function suggest(root, { filter: filtering = true, announce = (count) => 
   for (const type of ['submit', 'reset']) field.form?.addEventListener(type, () => setTimeout(() => { if (!signal.aborted) update() }), { signal })
 
   // The pointer works the list while the caret, and a phone's keyboard, stay with the field.
-  document.addEventListener('mousedown', (event) => { if (owner(event.target)) event.preventDefault() }, { signal })
+  // The document hears a press inside a shadow root as one on its host: the path says where it was.
+  const pressed = (/** @type {Event} */ event) => event.composedPath()[0] ?? event.target
+  document.addEventListener('mousedown', (event) => { if (owner(pressed(event))) event.preventDefault() }, { signal })
   document.addEventListener('click', (event) => {
-    const list = owner(event.target)
-    const option = list && /** @type {Element} */ (event.target).closest('[role="option"]')
+    const list = owner(pressed(event))
+    const option = list && /** @type {Element} */ (pressed(event)).closest('[role="option"]')
     if (option && enabled(option) && token?.list === list) accept(option)
   }, { signal })
 

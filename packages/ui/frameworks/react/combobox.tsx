@@ -113,7 +113,13 @@ export function Combobox(props: ComboboxProps) {
     handle.current.query = known.current = query
   }, [query])
   const chosen = (option: ComboboxOption) => (multiple ? [first ?? []].flat().includes(option.value) : option.value === first)
-  const labelOf = (each: string) => options.find(option => option.value === each)?.label ?? each
+  /** The names seen so far: a chip keeps its own while the options answer another query. */
+  const [labels] = useState(() => new Map<string, string>())
+  const labelOf = (each: string) => {
+    const label = options.find(option => option.value === each)?.label
+    if (label !== undefined) labels.set(each, label)
+    return label ?? labels.get(each) ?? each
+  }
   const groups = [...new Set(options.map(option => option.group))]
   return (
     <div className={className ? `combobox ${className}` : 'combobox'} ref={ref}>
@@ -121,7 +127,7 @@ export function Combobox(props: ComboboxProps) {
         {multiple && (value !== undefined ? value as string[] : chips).map(each => (
           <span className="chip" data-value={each} key={each}>
             {labelOf(each)}
-            {name && <input type="hidden" name={name} value={each} />}
+            {name && <input type="hidden" name={name} form={field.form} value={each} />}
             <button type="button" className="chip-remove" tabIndex={-1} aria-label={removeLabel(labelOf(each))}><svg className="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4L12 12" /><path d="M4 12L12 4" /></svg></button>
           </span>
         ))}

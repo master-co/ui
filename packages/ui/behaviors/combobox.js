@@ -46,8 +46,12 @@
  * tags field. Removing a chip unchecks its option. The `value` is then the list of chosen values, in the
  * order they were chosen. A chip this script writes carries a hidden input with the value when the chips
  * already carry one with a `name`, or when `name` is given; with `draw`, the page writes the chips itself.
+ * With `filter: false` the options are the answer to one query: a chosen value keeps its chip while its option
+ * is not among them, and an option that comes back for it is checked again.
+ *
+ * A form's reset puts back what was chosen when the behavior started.
  */
-import { activate, chipKeys, chipName, chipValue, chipsOf, enabled, filter, isAction, isOpen, label, options, step, valued, valueOf, write, writeChip } from './internal.js'
+import { activate, afterReset, chipKeys, chipName, chipValue, chipsOf, enabled, filter, isAction, isOpen, label, options, step, valued, valueOf, write, writeChip } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -103,7 +107,8 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
   let order = chipsOf(group).map(chipValue)
   const chosen = () => {
     const checked = all().filter((option) => option.getAttribute('aria-checked') === 'true').map(valueOf)
-    const known = order.filter((value) => checked.includes(value))
+    // Options the page writes itself are one query's matches: a value none of them stands for is still chosen.
+    const known = order.filter((value) => checked.includes(value) || (!filtering && !all().some((option) => valueOf(option) === value)))
     return [...known, ...checked.filter((value) => !known.includes(value))]
   }
 
@@ -121,7 +126,7 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
     let after = field
     for (const value of [...next].reverse()) {
       const option = all().find((each) => valueOf(each) === value)
-      const chip = kept.get(value) ?? writeChip(root.ownerDocument, { value, text: option ? text(option) : value, name: named, removeLabel })
+      const chip = kept.get(value) ?? writeChip(root.ownerDocument, { value, text: option ? text(option) : value, name: named, form: field.getAttribute('form'), removeLabel })
       if (chip.nextElementSibling !== after || !chip.isConnected) after.before(chip)
       after = chip
     }
@@ -139,7 +144,7 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
       if (multiple()) {
         const values = [next ?? []].flat().filter((value) => value !== null && value !== undefined).map(String)
         for (const option of all()) option.setAttribute('aria-checked', String(values.includes(valueOf(option))))
-        chips(values.filter((value) => all().some((option) => valueOf(option) === value)))
+        chips(filtering ? values.filter((value) => all().some((option) => valueOf(option) === value)) : [...new Set(values)])
         return
       }
       // A value is compared as text, so a number names the option whose data-value writes it.
@@ -283,7 +288,13 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
   // says the list is busy, what it shows is an older answer: the option typing made active is let go, and
   // the first of the new ones becomes it once the list is busy no longer.
   if (typeof MutationObserver === 'function') {
-    const observer = new MutationObserver(() => {
+    const observer = new MutationObserver((records) => {
+      if (!filtering && multiple()) {
+        for (const option of all()) {
+          const written = records.some((record) => [...record.addedNodes].some((node) => node.contains(option)))
+          if (written && order.includes(valueOf(option))) option.setAttribute('aria-checked', 'true')
+        }
+      }
       if (filtering && seeking) filter(list, field.value)
       const current = active()
       if (busy()) {
@@ -380,6 +391,14 @@ export function combobox(root, { filter: filtering = true, name, removeLabel = (
     else open()
     field.focus()
   }, { signal })
+
+  // The form has put the field's first text back without an `input`: the checks, the chips and the filter follow.
+  const initial = handle.value
+  afterReset(field.form, signal, () => {
+    if (multiple() || initial !== null) handle.value = initial
+    else for (const option of all()) option.setAttribute('aria-checked', 'false')
+    if (filtering) filter(list, field.value)
+  })
 
   sync()
   return handle

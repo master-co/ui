@@ -22,7 +22,7 @@
 <script lang="ts">
   let { label, hint, error, class: className, children, ...root }: FieldProps = $props()
   const id = $props.id()
-  const described = $derived([hint !== undefined && `${id}hint`, error !== undefined && `${id}error`].filter(Boolean).join(' '))
+  const described = $derived([hint != null && `${id}hint`, error != null && `${id}error`].filter(Boolean).join(' '))
 </script>
 
 <!--
@@ -31,7 +31,7 @@
 -->
 <div class={['field', className]} {...root}>
   <label for={id}>{label}</label>
-  {@render children({ id, 'aria-describedby': described || undefined, 'aria-invalid': error !== undefined && error !== null ? true : undefined })}
-  {#if hint !== undefined}<span class="field-hint" id="{id}hint">{hint}</span>{/if}
-  {#if error !== undefined}<span class="field-error" id="{id}error">{error}</span>{/if}
+  {@render children({ id, 'aria-describedby': described || undefined, 'aria-invalid': error != null ? true : undefined })}
+  {#if hint != null}<span class="field-hint" id="{id}hint">{hint}</span>{/if}
+  {#if error != null}<span class="field-error" id="{id}error">{error}</span>{/if}
 </div>

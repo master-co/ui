@@ -40,9 +40,22 @@ const SLOP = 3
  * @property {Intl.NumberFormatOptions | ((value: number) => string)} [format] How the figure is written while
  *   the field is not focused: options for `Intl.NumberFormat`, or a function of the number. A stepper with a
  *   `stepper-display` and no `format` groups the digits as the locale does.
- * @property {string | string[]} [locale] The locale `Intl.NumberFormat` writes in. The page's by default.
+ * @property {string | string[]} [locale] The locale `Intl.NumberFormat` writes in. The page's by default: the `lang`
+ *   the stepper stands in, and the browser's own where there is none.
  * @property {number} [pixels] How far a scrub moves for one step, in pixels. 4 by default.
  */
+
+/**
+ * The language a stepper stands in; undefined, which is the browser's own, where the page names none it knows.
+ * @param {Element} root
+ */
+function language(root) {
+  try {
+    return Intl.getCanonicalLocales(root.closest('[lang]')?.getAttribute('lang') || undefined)[0]
+  } catch {
+    return undefined
+  }
+}
 
 /**
  * @param {HTMLElement} root The element with the `stepper` class.
@@ -100,7 +113,7 @@ export function stepper(root, { format, locale, pixels = 4 } = {}) {
   const spoken = field.getAttribute('aria-valuetext')
   const formatter = typeof format === 'function'
     ? format
-    : format || display ? new Intl.NumberFormat(locale, format).format : null
+    : format || display ? new Intl.NumberFormat(locale ?? language(root), format).format : null
 
   /** Write the number as the reader reads it, in the display and in the field's aria-valuetext. */
   function figure() {
@@ -134,7 +147,7 @@ export function stepper(root, { format, locale, pixels = 4 } = {}) {
       // A button pressed with the keys up to its limit would take focus with it as it is disabled: the field,
       // the control it steps, has it instead.
       // Only then: a button tapped up to its limit would otherwise open the keyboard of a touch screen on the field.
-      if (next && root.ownerDocument.activeElement === button && keyed(button)) field.focus({ preventScroll: true })
+      if (next && /** @type {Document | ShadowRoot} */ (root.getRootNode()).activeElement === button && keyed(button)) field.focus({ preventScroll: true })
       button.disabled = next
     }
   }
@@ -185,6 +198,12 @@ export function stepper(root, { format, locale, pixels = 4 } = {}) {
   // Typing and the field's own arrow keys move the value too.
   field.addEventListener('input', sync, { signal })
   field.addEventListener('change', sync, { signal })
+  // The page may move a limit, as a stock that changes does, or give a disabled field back: the buttons follow.
+  if (typeof MutationObserver === 'function') {
+    const observer = new MutationObserver(sync)
+    observer.observe(field, { attributes: true, attributeFilter: ['min', 'max', 'disabled', 'readonly'] })
+    signal.addEventListener('abort', () => observer.disconnect())
+  }
   // A form's reset puts the first number back without an event: the buttons and the figure follow once it has.
   field.form?.addEventListener('reset', () => setTimeout(() => { if (!signal.aborted) sync() }), { signal })
 

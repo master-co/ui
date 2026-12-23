@@ -692,3 +692,45 @@ test('combobox: the status region still says nothing matches over an action', as
   await settled()
   assert.equal(one('.combobox-status').textContent, '', 'a match takes the words away')
 })
+
+test('combobox: a form\'s reset puts back what was chosen', async () => {
+  const { root, field, type, key, checked, document } = setup()
+  const form = document.createElement('form')
+  root.before(form)
+  form.append(root)
+  const handle = combobox(root)
+  type(field, 'frank')
+  key(field, 'Enter')
+  assert.equal(checked().length, 1)
+  form.reset()
+  await new Promise(resolve => setTimeout(resolve, 5))
+  assert.deepEqual(checked(), [], 'the field is empty again, and so is the value')
+  assert.equal(handle.value, null)
+})
+
+test('combobox: with several values and options from the page, a value keeps its chip while its option is away', async () => {
+  const { root, field, all, one, key, type, document } = setup(several)
+  field.setAttribute('form', 'elsewhere')
+  const handle = combobox(root, { filter: false, name: 'regions' })
+  const before = [...handle.value as string[]]
+  const list = one('[role="listbox"]')
+  const away = all('[role="option"]').find(option => option.getAttribute('aria-checked') === 'true')!
+  const parent = away.parentElement!
+  away.remove()
+  const added = document.createElement('div')
+  added.className = 'listbox-option'
+  added.setAttribute('role', 'option')
+  added.setAttribute('aria-checked', 'false')
+  added.setAttribute('data-value', 'new')
+  added.textContent = 'New'
+  list.prepend(added)
+  type(field, 'new')
+  key(field, 'Home')
+  key(field, 'Enter')
+  assert.deepEqual(handle.value, [...before, 'new'])
+  assert.equal(one('.chip[data-value="new"] input').getAttribute('form'), 'elsewhere', 'a new chip follows the field\'s form')
+  away.setAttribute('aria-checked', 'false')
+  parent.append(away)
+  await new Promise(resolve => setTimeout(resolve, 5))
+  assert.equal(away.getAttribute('aria-checked'), 'true', 'an option that comes back for a chosen value is checked')
+})

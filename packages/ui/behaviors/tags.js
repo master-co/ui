@@ -6,7 +6,8 @@
  * field holds into a value: a chip is written before the field and the field is emptied. Pasted text with
  * delimiters, line breaks or tabs in it becomes as many values, joined with the text at the caret. A value
  * that is empty, already there, past `max` or refused by `validate` is not added: the field keeps the text
- * and says `aria-invalid="true"` until it changes.
+ * and says `aria-invalid="true"` until it changes. A delimiter from a keyboard on the screen, which names no
+ * key, is heard as the text it writes.
  *
  * The field is the one tab stop. Backspace in an empty field, and the arrow key that points back, move focus
  * to the last chip's remove button; on a chip the arrows walk the chips, Backspace and Delete remove the
@@ -31,7 +32,7 @@ const attached = new WeakMap()
 /**
  * @typedef {object} TagsOptions
  * @property {string[]} [delimiters] Keys that add the value as Enter does. `[',']` by default; `[]` leaves
- *   only Enter. Pasted text is split by them, by line breaks and by tabs.
+ *   only Enter. Pasted text is split by those that are one character, by line breaks and by tabs.
  * @property {number} [max] How many values the field holds at most.
  * @property {(value: string) => boolean} [validate] Says whether a value may be added.
  * @property {string} [name] The name of the hidden input a new chip carries. The name the chips already
@@ -103,17 +104,18 @@ export function tags(root, { delimiters = [','], max = Infinity, validate, name,
   const refuse = () => field.setAttribute('aria-invalid', 'true')
 
   /**
-   * Add what was typed, split into values. Returns whether every one of them was added.
+   * Add what was typed, split into values. Returns the ones that were refused.
    * @param {string[]} entries
    */
   const add = (entries) => {
     const current = values()
     /** @type {string[]} */
     const added = []
-    let refused = false
+    /** @type {string[]} */
+    const refused = []
     for (const entry of entries.map((each) => each.trim()).filter(Boolean)) {
       if (current.includes(entry) || added.includes(entry) || current.length + added.length >= max || (validate && !validate(entry))) {
-        refused = true
+        refused.push(entry)
         continue
       }
       added.push(entry)
@@ -122,7 +124,23 @@ export function tags(root, { delimiters = [','], max = Infinity, validate, name,
       show([...current, ...added])
       announce()
     }
-    return !refused
+    return refused
+  }
+
+  /** The delimiters that are text. One that names a key, such as Tab, stands in no text that could be split by it. */
+  const written = delimiters.filter((each) => [...each].length === 1)
+  const splitter = new RegExp(`[\\n\\r\\t${written.map((each) => each.replace(/[\\\]^-]/g, '\\$&')).join('')}]`, 'u')
+  /** True while the field holds several values that were refused together: Enter then tries each of them again. */
+  let several = false
+  /** Turn a text with delimiters in it into values. What follows the last one is still being typed: it stays in the field. */
+  const split = (/** @type {string} */ text) => {
+    const parts = text.split(splitter)
+    const rest = (parts.pop() ?? '').trimStart()
+    const refused = add(parts)
+    // A refused value stays too, before the rest, so nothing that was pasted is lost.
+    write(field, [...refused, ...(rest ? [rest] : [])].join(`${written.find((each) => each.trim()) ?? '\t'} `))
+    several = refused.length > 0 && splitter.test(field.value)
+    if (refused.length) refuse()
   }
 
   /** Turn the field's text into values: emptied when all of it was taken, kept and invalid when not. */
@@ -131,8 +149,9 @@ export function tags(root, { delimiters = [','], max = Infinity, validate, name,
       write(field, '')
       return
     }
-    if (add([field.value])) write(field, '')
-    else refuse()
+    if (several && splitter.test(field.value)) return split(`${field.value}\n`)
+    if (add([field.value]).length) refuse()
+    else write(field, '')
   }
 
   /** @param {HTMLElement} chip */
@@ -148,11 +167,11 @@ export function tags(root, { delimiters = [','], max = Infinity, validate, name,
     // Safari sends the Enter that ends a composition after it has ended, with isComposing false and keyCode 229.
     const composing = event.isComposing || event.keyCode === 229
     if (event.target === field && !composing && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      if (event.key === 'Enter' || delimiters.includes(event.key)) {
+      if (event.key === 'Enter' || (delimiters.includes(event.key) && !(event.key === 'Tab' && event.shiftKey))) {
         // Enter held down adds once: its repeats find the field empty, and must not submit the form for it.
         if (event.key === 'Enter' && event.repeat && entered) return event.preventDefault()
-        // Enter in an empty field is left alone, so it still submits the form.
-        if (event.key === 'Enter' && !field.value.trim()) return
+        // Enter in an empty field is left alone, so it still submits the form; so is Tab, which leaves the field.
+        if ((event.key === 'Enter' || event.key === 'Tab') && !field.value.trim()) return
         event.preventDefault()
         if (!field.readOnly) commit()
         if (event.key === 'Enter') entered = true
@@ -163,24 +182,22 @@ export function tags(root, { delimiters = [','], max = Infinity, validate, name,
   }, { signal })
   field.addEventListener('keyup', (event) => { if (event.key === 'Enter') entered = false }, { signal })
 
-  field.addEventListener('input', () => field.removeAttribute('aria-invalid'), { signal })
+  field.addEventListener('input', (event) => {
+    field.removeAttribute('aria-invalid')
+    // A keyboard on a screen sends a keydown that names no key: its delimiter arrives as text.
+    const { data, inputType, isComposing } = /** @type {InputEvent} */ (event)
+    if (inputType === 'insertText' && !isComposing && data && written.includes(data) && !field.readOnly) split(field.value)
+  }, { signal })
 
   field.addEventListener('paste', (event) => {
     const text = event.clipboardData?.getData('text') ?? ''
-    const splitter = new RegExp(`[\\n\\r\\t${delimiters.map((each) => each.replace(/[\\\]^-]/g, '\\$&')).join('')}]`)
     if (!splitter.test(text) || field.readOnly) return
     event.preventDefault()
     // The paste lands at the caret, in place of what is selected, and joins the text on either side of it,
     // as it would in any field: "dev" and a pasted "ops, infra" are "devops" and "infra".
     const start = field.selectionStart ?? field.value.length
     const end = field.selectionEnd ?? start
-    const joined = field.value.slice(0, start) + text + field.value.slice(end)
-    const parts = joined.split(splitter)
-    // What follows the last delimiter is still being typed: it stays in the field.
-    const rest = /[\n\r\t]$/.test(joined) || delimiters.some((each) => joined.endsWith(each)) ? '' : (parts.pop() ?? '').trimStart()
-    const whole = add(parts.filter((each) => each.trim()))
-    write(field, rest)
-    if (!whole) refuse()
+    split(field.value.slice(0, start) + text + field.value.slice(end))
   }, { signal })
 
   root.addEventListener('click', (event) => {

@@ -39,8 +39,10 @@ const plain = /** @type {const} */ ([['spellcheck', 'false'], ['autocapitalize',
 function fieldOf(button) {
   const own = button.closest('.input-group')?.querySelector('input.input-group-field')
   if (own) return /** @type {HTMLInputElement} */ (own)
+  const tree = /** @type {Document | ShadowRoot} */ (button.getRootNode())
+  const scope = 'getElementById' in tree ? tree : button.ownerDocument
   const named = (button.getAttribute('aria-controls') ?? '').split(/\s+/).filter(Boolean)
-    .map((id) => button.ownerDocument.getElementById(id))
+    .map((id) => scope.getElementById(id))
     .find((element) => element?.matches('input'))
   return /** @type {HTMLInputElement | null} */ (named ?? null)
 }

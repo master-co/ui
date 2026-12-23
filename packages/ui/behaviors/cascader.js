@@ -20,8 +20,8 @@
  * The value is the `data-value` of the chosen option, or its text: one id, since the path is what the tree says
  * about it. It is written to the hidden input in the root, and the root dispatches `input` and `change`. A
  * panel closed without a choice goes back to the path of the value, and so opens there the next time. A
- * `cascader-clear` button empties the value. The function the behavior returns has a `value`, null for none;
- * setting it dispatches nothing.
+ * `cascader-clear` button empties the value, and a form's reset puts back the one the cascader started with. The
+ * function the behavior returns has a `value`, null for none; setting it dispatches nothing.
  *
  * Children may come later. Each time an option opens its column the root dispatches `expand`, a CustomEvent
  * whose `detail` holds the `option`, its `column` and the option's `value`. A column that opens with no option
@@ -35,7 +35,7 @@
  * Escape, and the back gesture or button of a phone, close the panel as they close any popover, from whatever
  * level: the script does not stand in the way of a popover's light dismiss.
  */
-import { activate, enabled, isOpen, label, options, pressed, valued, valueOf } from './internal.js'
+import { activate, afterReset, enabled, isOpen, label, options, pressed, treeOf, valued, valueOf } from './internal.js'
 import { listbox } from './listbox.js'
 
 /** @type {WeakMap<Element, AbortController>} */
@@ -73,7 +73,7 @@ export function cascader(root, { separator = ' / ' } = {}) {
   const parent = (/** @type {Element} */ option) => option.hasAttribute('aria-controls')
   /** The column an option opens. */
   const childOf = (/** @type {Element} */ option) => {
-    const column = document.getElementById(option.getAttribute('aria-controls') ?? '')
+    const column = treeOf(root).getElementById(option.getAttribute('aria-controls') ?? '')
     return column && panel.contains(column) ? column : null
   }
   /** The option that opens a column. */
@@ -307,7 +307,8 @@ export function cascader(root, { separator = ' / ' } = {}) {
     } else if ((event.key === 'Enter' || event.key === ' ') && active && enabled(active) && active.getAttribute('aria-checked') === 'true') {
       event.preventDefault()
       event.stopPropagation()
-      advance(column)
+      // Held down, the key that opened the panel or chose the level before would go on through the path and close it.
+      if (!event.repeat) advance(column)
     }
   }, { capture: true, signal })
 
@@ -331,7 +332,7 @@ export function cascader(root, { separator = ' / ' } = {}) {
         if (waiting && !all(column).length) continue
         // The options arrived, or the page said that none will: the column waits no more.
         settle(column)
-        if (waiting && document.activeElement === column) activate(column, column, chosen(column) ?? options(column)[0] ?? null)
+        if (waiting && treeOf(root).activeElement === column) activate(column, column, chosen(column) ?? options(column)[0] ?? null)
       }
       // The option of the value may be among them: the field takes its path, and a closed panel stands on it.
       const option = leafOf(value)
@@ -343,17 +344,19 @@ export function cascader(root, { separator = ' / ' } = {}) {
     signal.addEventListener('abort', () => observer.disconnect())
   }
 
-  const detach = valued(
-    () => controller.abort(),
-    () => value,
-    (next) => {
-      value = next === null || next === undefined || next === '' ? null : String(next)
-      if (input) input.value = value ?? ''
-      const option = leafOf(value)
-      if (option || value === null) write(option)
-      show(value)
-    }
-  )
+  /** Take a value from outside: it is shown, and nothing is said. */
+  const take = (/** @type {string | null | undefined} */ next) => {
+    value = next === null || next === undefined || next === '' ? null : String(next)
+    if (input) input.value = value ?? ''
+    const option = leafOf(value)
+    if (option || value === null) write(option)
+    show(value)
+  }
+  const detach = valued(() => controller.abort(), () => value, take)
+
+  // A reset leaves a hidden input as it is: the value the cascader started with is put back here, as a select's is.
+  const initial = value
+  afterReset(input ? input.form : root.closest('form'), signal, () => take(initial))
 
   // The page's markup may already say the path; with a value and its option here, the script writes it.
   const first = leafOf(value)
