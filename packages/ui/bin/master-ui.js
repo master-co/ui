@@ -390,7 +390,7 @@ const commands = {
     const results = checkProject(found.map(path => ({ path, content: read(resolve(cwd, path)) })), contracts(), { root: cwd, ...utilities, strict: flags.has('--strict'), partial: names.length > 0 })
     const reported = results.flatMap(result => result.diagnostics)
     // A check that left something out says so: "0 errors" would be read as all of it.
-    const skipped = utilities?.reason && `The project's stylesheets could not be compiled, so what they define is not known: classes that draw nothing and utilities that show what is hidden were not looked for. ${utilities.reason}`
+    const skipped = utilities?.reason && `The project's stylesheets could not be compiled, so what they define is not known: classes that draw nothing, and utilities that show what is hidden or undo what a component does, were not looked for. ${utilities.reason}`
     if (flags.has('--json')) console.log(JSON.stringify({ files: found.length, results, ...skipped && { skipped } }, null, 2))
     else {
       for (const { file, diagnostics } of results) console.log(format(diagnostics, file))

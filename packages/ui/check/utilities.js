@@ -27,7 +27,7 @@ const pseudos = new Set(`active active-view-transition active-view-transition-ty
 const states = { first: 'first-child', last: 'last-child', only: 'only-child', odd: 'nth-child(odd)', even: 'nth-child(even)' }
 
 /** What stands outside parentheses in a class: its utility, then its states and conditions. */
-function outside(/** @type {string} */ name) {
+export function outside(/** @type {string} */ name) {
   let depth = 0
   let text = ''
   for (const char of name) {

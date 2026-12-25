@@ -14,7 +14,7 @@ process.env.NODE_ENV ??= 'development'
 const page = dom('')
 ;(page.window.HTMLElement.prototype as any).scrollTo = function () {}
 // Svelte reaches for globals the behaviors do not.
-for (const name of ['Text', 'Comment', 'HTMLMediaElement'] as const) Object.defineProperty(globalThis, name, { value: page.window[name], configurable: true, writable: true })
+for (const name of ['Text', 'Comment', 'HTMLMediaElement', 'customElements'] as const) Object.defineProperty(globalThis, name, { value: page.window[name], configurable: true, writable: true })
 const { flushSync, mount, unmount } = await import('svelte')
 const compiled = await build('client')
 const { fixtures, toast } = await compiled.load('tests/frameworks/svelte/fixtures.ts')
@@ -50,7 +50,9 @@ async function watched(run: () => Promise<void>) {
 }
 
 test('svelte: the components compile without a warning', () => {
-  assert.deepEqual(compiled.warnings, [])
+  // The components ship as source. Declaration tags, which Svelte 5.63 prefers to `{@const}`, do not parse in the
+  // earlier versions of Svelte 5 a project may have.
+  assert.deepEqual(compiled.warnings.filter((warning: string) => !warning.includes(': const_tag_deprecated: ')), [])
 })
 
 for (const [name, scenario] of Object.entries(scenarios)) {

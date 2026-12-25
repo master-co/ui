@@ -75,7 +75,21 @@ assert.equal(worker.preview_urls, true, 'Every version is verified at its Versio
 assert.ok(!existsSync(new URL('../site/wrangler.jsonc', import.meta.url)), 'Keep one Wrangler configuration, at the repository root')
 for (const file of ['_worker.js', '_routes.json']) assert.ok(!existsSync(new URL(`../site/public/${file}`, import.meta.url)), `A Worker would serve site/public/${file} as an asset`)
 
-const validation = ciWorkflow.jobs.validate.steps.map(step => step.run ?? '').join('\n')
-for (const command of ['bun run check:release', 'bun run test:release']) assert.ok(validation.includes(command), `CI must run ${command}`)
+const validation = Object.values(ciWorkflow.jobs).flatMap(job => job.steps).map(step => step.run ?? '').join('\n') + '\n'
+for (const command of ['aronrepo check', 'bun run skills:check\n', 'bun run check:release', 'bun run test:release', 'bun run test\n', 'bun run type-check\n', 'bun run build\n',
+  'bun run test:site-hosting\n', 'node scripts/verify-package.mjs\n', 'bun run --cwd packages/ui test:browser\n', 'bun run test:site\n']) assert.ok(validation.includes(command), `CI must run ${command.trim()}`)
+
+// A delivery may take the output CI verified, never another commit's or version's: both jobs plan the version with the
+// same script, and the artifact's name carries it. Without that exact output the delivery builds its own.
+const built = ciWorkflow.jobs.site
+const planned = built.steps.findIndex(step => step.run === 'node scripts/site-release.mjs plan')
+assert.ok(planned >= 0 && planned < built.steps.findIndex(step => step.run === 'bun run build'), 'CI plans the documented version before it builds the site')
+assert.equal(built.steps[planned].env.RELEASED, undefined, 'CI runs before the release and cannot know its version')
+assert.equal(built.env.PUBLIC_URL, site.env.PUBLIC_URL, 'CI builds the site for the origin it is delivered to')
+assert.equal(built.steps.find(step => step.id === 'artifact')?.run, 'echo "name=site-${GITHUB_SHA}${PUBLIC_VERSION:+-v$PUBLIC_VERSION}" >> "$GITHUB_OUTPUT"')
+const reuse = site.steps.find(step => step.id === 'reuse')
+assert.equal(reuse?.with.name, 'site-${{ github.sha }}-v${{ env.PUBLIC_VERSION }}', 'Reuse only the output of this commit and version')
+assert.ok(reuse.if.includes(`env.SITE_DELIVERY == 'site'`), 'A release builds the site with its own version')
+assert.ok(site.steps.find(step => step.run?.includes('bun run build'))?.if.includes(`steps.reuse.outcome != 'success'`), 'Build the site when no verified output can be reused')
 
 process.stdout.write('Validated OIDC-only npm publication and gated, exact-output Worker delivery with a confined Cloudflare token.\n')

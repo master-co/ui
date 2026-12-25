@@ -1138,6 +1138,75 @@ export function leaving(stylesheets) {
   return [...found.values()]
 }
 
+/** What a reader or a script changes about an element, where a selector asks for it. What `:not()` holds is left out before. */
+const answered = /:(?:hover|active|focus(?:-visible|-within)?|checked|indeterminate|disabled|user-invalid|open|popover-open)(?![\w-])|\[\s*(?:aria-(?:busy|checked|current|disabled|expanded|invalid|pressed|selected)|open)\b[^\]]*\]/g
+
+/** A compound without what it asks not to be there: the text of each `:not()`, brackets inside it included. */
+function unnegated(/** @type {string} */ compound) {
+  let text = compound
+  for (let at = text.indexOf(':not('); at !== -1; at = text.indexOf(':not(')) text = text.slice(0, at) + text.slice(closed(text, at + 4) + 1)
+  return text
+}
+
+/**
+ * What the library's components change about themselves as they are used: each rule for a state of an element, with
+ * the states it asks for and the properties it sets there, those of its mixins included.
+ * @param {Styles[]} stylesheets The library's stylesheets, read by `styles()`.
+ * @param {Map<string, Declaration[]>} [mixins] The theme's mixins.
+ */
+export function answering(stylesheets, mixins = new Map()) {
+  /** @type {{ selector: string, names: string[], states: string[], properties: Set<string> }[]} */
+  const found = []
+  for (const { rules } of stylesheets) {
+    for (const rule of rules) {
+      // A system's own palette, a printed page and a page without scripts are none of a component's states.
+      if (rule.conditions.some(condition => /\bforced-colors\s*:\s*active\b|\bscripting\s*:\s*none\b|\bprint\b/.test(condition))) continue
+      const properties = new Set([...rule.declarations, ...rule.applies.flatMap(apply => mixins.get(apply.name) ?? [])].map(declaration => declaration.property))
+      if (!properties.size) continue
+      for (const selector of rule.selectors) {
+        const compound = subject(selector)
+        const names = compoundClasses(compound)
+        const states = [...new Set(unnegated(compound).match(answered) ?? [])]
+        if (names.length && states.length && !pseudoElement(compound)) found.push({ selector, names, states, properties })
+      }
+    }
+  }
+  return found
+}
+
+/**
+ * The classes whose corner other corners are measured from, each with the custom property its corner is made of: a
+ * part's (`card-media` is as round as the card less its inset), or its own, which a holder sets to nest it (`btn` in
+ * an `alert`). A corner nothing else goes by is left out.
+ * @param {Styles[]} stylesheets The library's stylesheets, read by `styles()`.
+ * @param {Contract[]} contracts The library's contracts: a property is named only where the component publishes it.
+ */
+export function nesting(stylesheets, contracts) {
+  const published = new Map(contracts.flatMap(contract => contract.classes.map(entry => [entry.name, new Set(/** @type {any[]} */ (contract.properties ?? []).map(property => property.name))])))
+  /** @type {Map<string, { property: string, alone: boolean }>} */
+  const made = new Map()
+  /** @type {{ names: string[], held: boolean, pseudo: boolean, reads: Set<string>, sets: Set<string> }[]} */
+  const uses = []
+  for (const { rules } of stylesheets) {
+    for (const rule of rules) {
+      const corner = rule.declarations.find(declaration => declaration.property === 'border-radius')
+      const property = /var\(\s*(--[\w-]*radius[\w-]*)/.exec(corner?.value ?? '')?.[1]
+      const reads = new Set(rule.declarations.flatMap(({ value }) => [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map(match => match[1])))
+      const sets = new Set(rule.declarations.map(declaration => declaration.property))
+      for (const selector of rule.selectors) {
+        const compound = subject(selector)
+        const names = compoundClasses(compound)
+        const pseudo = Boolean(pseudoElement(compound))
+        uses.push({ names, held: compound !== selector.trim(), pseudo, reads, sets })
+        if (!property || pseudo) continue
+        // A surface's corner is the theme's, which a tray adds its inset to.
+        for (const name of names) if (!made.has(name) && (property === '--radius-surface' || published.get(name)?.has(property))) made.set(name, { property, alone: /^(?:calc\(\s*)?var\(\s*--[\w-]+\s*\)(?:\s*\*\s*var\(\s*--corner-scale\s*\)\s*\))?$/.test(corner?.value ?? '') })
+      }
+    }
+  }
+  return new Map([...made].filter(([name, { property }]) => uses.some(use => (use.reads.has(property) && (use.pseudo || !use.names.includes(name))) || (use.sets.has(property) && use.held && use.names.includes(name)))))
+}
+
 /**
  * The classes whose stylesheet tunes the icon they hold: the ones that declare `--icon-size` or `--icon-color`.
  * @param {Map<string, Set<string>>} found What `declared()` read in the library's stylesheets.
