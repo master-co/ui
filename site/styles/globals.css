@@ -44,6 +44,68 @@
   }
 
   /*
+   * The first column of an article's table is what a reader looks a row up by, such as a code the checker prints.
+   * The shared table lets code break anywhere (@master/internal-site, styles/system/table-layout.css), so the
+   * browser counts such a column as one letter wide and gives its room to the prose beside it: unknown-class read
+   * unkn, own-, clas, s. Here the code breaks only where it has a break of its own, after a hyphen or at a space.
+   */
+  .ui-table td:first-child code {
+    overflow-wrap: break-word;
+  }
+
+  /*
+   * With room for it, a code alone in its cell stays whole in a table of up to three columns; with more columns a
+   * long token would take the others' room.
+   */
+  @media (width >= 48rem) {
+    .ui-table td:first-child:nth-last-child(-n + 3) > code[data-token]:only-child {
+      white-space: nowrap;
+    }
+  }
+
+  /*
+   * A phone has no room for a column of code and two of prose, so a table of three columns or more keeps a readable
+   * width and scrolls in its frame, as a contract's table does. The width follows the frame's, so that on phones of
+   * any size the frame's edge falls inside a column and not between two, where the next one would go unseen. Two
+   * columns fit, unless the code is as long as a path; then the prose keeps ten rem and the table scrolls too.
+   * Paper cannot scroll, so none of this is for print.
+   */
+  @media screen and (width < 48rem) {
+    .ui-table:has(td:first-child:nth-last-child(n + 3) code) > .table {
+      min-width: min(175%, 40rem);
+    }
+
+    .ui-table td:first-child:has(code) + td:last-child {
+      min-width: 10rem;
+    }
+
+    /*
+     * Where columns continue past the frame's end they fade, as in a scroll area (@master/ui, scroll-area.css).
+     * That one fades itself; here the frame is also the sheet, so the table fades inside it and the sheet keeps
+     * its edge. The mask is as wide as the frame at the start and wider than the table at the end, so the fade
+     * keeps to the frame's edge and is gone at the last column. A table that fits has no timeline and no mask.
+     */
+    @supports (animation-timeline: scroll()) {
+      .ui-table {
+        container-type: inline-size;
+        scroll-padding-inline-end: 3rem;
+      }
+
+      .ui-table > .table {
+        /* Longhands, as the scroll area writes them: folded into the shorthand, no browser reads the timeline. */
+        animation-name: table-continues;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: scroll(inline);
+
+        @media (forced-colors: active) {
+          animation-name: none;
+        }
+      }
+    }
+  }
+
+  /*
    * The pill of an idle preview (components/PreviewGuard.astro). Where a pointer hovers, a page of previews that
    * scroll read as a page of pills, all saying one thing: it shows only while the pointer is over its preview,
    * where the click it asks for is. A finger has no hover, so on touch every idle preview keeps its pill. It only
@@ -53,5 +115,15 @@
     [data-preview-guard="idle"] .preview-viewport:not(:hover)::after {
       opacity: 0;
     }
+  }
+}
+
+@keyframes table-continues {
+  from {
+    mask: linear-gradient(to right, black calc(100% - 3rem), transparent) 0 0 / 100cqi 100% no-repeat;
+  }
+
+  to {
+    mask: linear-gradient(to right, black calc(100% - 3rem), transparent) 0 0 / calc(100% + 3rem) 100% no-repeat;
   }
 }
