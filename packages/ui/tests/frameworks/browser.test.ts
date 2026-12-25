@@ -1665,6 +1665,104 @@ test('a toast keeps its dismiss button beside its action, and the last of them 8
   } finally { await page.close() }
 })
 
+/** A page of `height` pixels of words under a bar with its reading progress, with a way back to the top at its end. */
+const scrolledPage = async (page: Page, { direction, height, after }: { direction: string, height: number, after?: string }) => {
+  await page.setContent(`<!doctype html><html dir="${direction}"><head><style>${await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8')}</style></head><body style="margin: 0">
+    <header class="navbar"><a class="navbar-brand" href="#top">Atlas</a><div class="navbar-progress" role="presentation"></div></header>
+    <main id="top" tabindex="-1" style="padding: 24px 24px 72px"><div id="words" style="height: ${height}px">Words</div>
+      <a class="btn btn-square back-to-top" href="#top" aria-label="Back to top"${after ? ` style="--back-to-top-after: ${after}"` : ''}></a></main></body></html>`)
+  return {
+    supported: await page.evaluate(() => CSS.supports('animation-timeline: scroll()')),
+    scroll: (top: number) => page.evaluate(top => scrollTo(0, top), top),
+    resize: (height: number) => page.locator('#words').evaluate((words, height) => { words.style.height = `${height}px` }, height),
+    fits: () => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight),
+  }
+}
+
+const readers = (['ltr', 'rtl'] as const).flatMap(direction => (['no-preference', 'reduce'] as const).map(reducedMotion => ({ direction, reducedMotion })))
+
+test(`${engine}: a way back to the top shows only where the reader has scrolled, and leaves once what is left fits`, async (t) => {
+  // From the very top as well: there an ended animation keeps its last value in Chromium when nothing scrolls any more.
+  for (const { direction, reducedMotion } of readers) for (const after of [undefined, '0px']) {
+    const page = await browser.newPage({ viewport: { width: 800, height: 600 }, reducedMotion })
+    try {
+      const where = `${direction}, motion ${reducedMotion}, after ${after ?? 'a screen'}`
+      const { supported, scroll, resize, fits } = await scrolledPage(page, { direction, height: 100, after })
+      const link = page.locator('.back-to-top')
+      const shown = () => link.evaluate(element => getComputedStyle(element).visibility === 'visible' ? Number(getComputedStyle(element).opacity) : 0)
+      if (!supported) {
+        assert.equal(await shown(), 0, 'without a scroll timeline it is never shown')
+        t.skip('no scroll-driven animations')
+        return
+      }
+      assert.ok(await fits())
+      assert.equal(await shown(), 0, `${where}: nothing to go back over`)
+
+      await resize(3000)
+      await until(shown, value => value === 0, `${where}: at the top of a long page`)
+      if (!after) {
+        await scroll(590)
+        await until(shown, value => value === 0, `${where}: before a screen has gone by`)
+        await scroll(632)
+        await until(shown, value => Math.abs(value - .5) < .01, `${where}: halfway through its 4rem`)
+      }
+      await scroll(1e6)
+      await until(shown, value => value === 1, `${where}: at the end of a long page`)
+
+      await resize(100)
+      await until(fits, value => value, `${where}: the page fits`)
+      await until(shown, value => value === 0, `${where}: once what is left fits`)
+
+      // The keys hold it wherever the page is, and let it go.
+      await resize(3000)
+      await scroll(1e6)
+      await until(shown, value => value === 1, `${where}: back on a long page`)
+      await page.locator('.navbar-brand').evaluate((element: HTMLElement) => element.focus({ preventScroll: true }))
+      await page.keyboard.press('Tab')
+      await scroll(0)
+      await page.waitForTimeout(100)
+      assert.ok(await link.evaluate(element => element === document.activeElement), `${where}: the keys reach it`)
+      assert.equal(await shown(), 1, `${where}: held by the keys`)
+      await link.evaluate((element: HTMLElement) => element.blur())
+      await until(shown, value => value === 0, `${where}: let go at the top`)
+    } finally { await page.close() }
+  }
+})
+
+test(`${engine}: the reading progress is empty where nothing scrolls, before the page grows and after it shrinks`, async (t) => {
+  for (const { direction, reducedMotion } of readers) {
+    const page = await browser.newPage({ viewport: { width: 800, height: 600 }, reducedMotion })
+    try {
+      const where = `${direction}, motion ${reducedMotion}`
+      const { supported, scroll, resize, fits } = await scrolledPage(page, { direction, height: 100 })
+      if (!supported) {
+        assert.equal(await page.locator('.navbar-progress').isVisible(), false, 'without a scroll timeline it is not drawn')
+        t.skip('no scroll-driven animations')
+        return
+      }
+      const line = () => page.locator('.navbar-progress').evaluate((element) => {
+        const { left, right, width } = element.getBoundingClientRect()
+        return { width, start: getComputedStyle(element).direction === 'rtl' ? innerWidth - right : left }
+      })
+      assert.ok(await fits())
+      assert.equal((await line()).width, 0, `${where}: nothing to read on to`)
+
+      await resize(3000)
+      await until(line, ({ width }) => width === 0, `${where}: at the top of a long page`)
+      const room = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
+      await scroll(room / 2)
+      const half = await until(line, ({ width }) => Math.abs(width - 400) < 1, `${where}: half of the page`)
+      assert.ok(Math.abs(half.start) < .5, `${where}: it fills from the start edge, not ${half.start}px in`)
+      await scroll(room)
+      await until(line, ({ width }) => width === 800, `${where}: at the end of the page`)
+
+      await resize(100)
+      await until(fits, value => value, `${where}: the page fits`)
+      await until(line, ({ width }) => width === 0, `${where}: once what is left fits`)
+    } finally { await page.close() }
+  }
+})
+
 test('a scope works the theme\'s shadows out again from the tokens a region sets', async () => {
   const page = await browser.newPage()
   try {
