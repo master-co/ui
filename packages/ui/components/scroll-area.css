@@ -61,34 +61,40 @@
     }
 
     /*
-     * Two animations on the region's own scroll timeline. The first runs over the first stretch of scrolling
-     * and opens the fade at the start edge; the second runs over the last stretch and closes the fade at the
-     * end edge. While nothing overflows the timeline is inactive and both lengths stay 0.
+     * Two animations on the region's own scroll timeline. The first counts how far the region has scrolled, and the
+     * mask opens the fade at the start edge by that much, up to its length; the second runs over the last stretch
+     * and closes the fade at the end edge. While nothing overflows the timeline is inactive and both lengths are 0.
+     * The first counts further than any region scrolls, so it never comes to its end: one that has ended keeps its
+     * last value in Chromium when the content shrinks to fit, and the start edge stayed faded over content that all
+     * showed.
      */
     @supports (animation-timeline: scroll()) {
       /* The way the mask runs, from the start edge to the end edge of the scrolling axis. */
       --scroll-area-run: to bottom;
-      mask-image: linear-gradient(var(--scroll-area-run), transparent, black var(--scroll-area-start), black calc(100% - var(--scroll-area-end)), transparent);
+      mask-image: linear-gradient(var(--scroll-area-run), transparent, black min(var(--scroll-area-start), var(--scroll-area-fade)), black calc(100% - var(--scroll-area-end)), transparent);
       /* Longhands: tools that fold the timeline into the shorthand write a value no browser reads. */
       animation-name: scroll-area-start, scroll-area-end;
       animation-timing-function: linear;
       animation-fill-mode: both;
       animation-timeline: scroll(self block), scroll(self block);
-      animation-range: 0 var(--scroll-area-fade), calc(100% - var(--scroll-area-fade)) 100%;
+      animation-range: 0 100000px, calc(100% - var(--scroll-area-fade)) 100%;
       /*
        * What the keys or a link bring into view stops clear of the fade, so a focused control and its ring are
        * never dimmed at the edge it was scrolled to.
        */
       scroll-padding-block: var(--scroll-area-fade);
 
-      /* Right to left, the start edge is on the right, so the mask runs the other way. */
+      /*
+       * Right to left, the start edge is on the right, so the mask runs the other way. A block of code runs left to
+       * right on every page, whatever :dir() says of it, so its start edge stays on the left.
+       */
       &.scroll-area-inline {
         --scroll-area-run: to right;
         scroll-padding-block: 0;
         scroll-padding-inline: var(--scroll-area-fade);
         animation-timeline: scroll(self inline), scroll(self inline);
 
-        &:dir(rtl) {
+        &:dir(rtl):not(.code-block) {
           --scroll-area-run: to left;
         }
       }
@@ -163,7 +169,7 @@
   }
 
   to {
-    --scroll-area-start: var(--scroll-area-fade);
+    --scroll-area-start: 100000px;
   }
 }
 

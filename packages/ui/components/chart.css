@@ -57,8 +57,8 @@
  * room it needs before it, --chart-room, and is written past the line where the plot gives it less.
  * A label never stands on a mark or across its edge. Whether the plot has a clear place for it turns on the plot's
  * width, so a label carries the width it is clear from, --chart-need, and is shown from there; in a narrower plot
- * its key is, chart-note-key after a sample of the line, in the row over the plot. A label a line higher there
- * comes down once the plot is --chart-until wide.
+ * its key is, chart-note-key after a sample of the line, in the row over the plot. A label a line higher there, or
+ * two, comes down once the plot is --chart-until wide.
  */
 /*
  * Two lengths a strip plot's body counts in its own em and ch, for the readout to read: it is set in another size, and
@@ -236,6 +236,16 @@
     margin-left: calc(var(--chart-gutter, 0) * 1ch + min(var(--chart-gutter, 0), 1) * .625rem);
     margin-right: calc(var(--chart-tail, 0) * 1ch + min(var(--chart-tail, 0), 1) * .625rem);
 
+    /*
+     * The words beside the plot take what they need of the chart's width, and on a phone set to large text they took
+     * all of it: a slope had no plot left. There they are set smaller, by as much as leaves the plot 96px and never
+     * under 12px, so a reader's larger text is kept as far as there is something to read beside it. The width asked
+     * is that of the container the chart stands in, a card's or the page's, and at the usual size nothing changes.
+     */
+    @supports (width: 1cqi) {
+      font-size: clamp(min(12px, 1em), (100cqi - 1.25rem - 96px) / ((var(--chart-gutter, 0) + var(--chart-tail, 0) + .01) * .64), 1em);
+    }
+
     /* A pyramid takes the room its figures and its names need from the plot, which can ask how wide the chart is. */
     &:has(.chart-plot-pyramid) {
       margin-inline: 0;
@@ -268,6 +278,10 @@
       margin-top: 2rem;
     }
 
+    &:has(.chart-note-top) {
+      margin-top: 3rem;
+    }
+
     /*
      * A strip plot stood up writes each median after its rule from the width of plot, --chart-from, that has the room
      * of the longest of them between two groups, --chart-free of it. In a narrower chart none is written and the plot
@@ -288,6 +302,10 @@
 
       &:has(.chart-note-high) {
         margin-top: calc(2rem + var(--chart-dot) + 2px);
+      }
+
+      &:has(.chart-note-top) {
+        margin-top: calc(3rem + var(--chart-dot) + 2px);
       }
     }
 
@@ -408,12 +426,20 @@
       margin-top: 2rem;
     }
 
+    &:has(.chart-note-top) .chart-body {
+      margin-top: 3rem;
+    }
+
     &:has(.chart-stem):has(.chart-value:not(.chart-value-across)) .chart-body {
       margin-top: calc(1rem + var(--chart-dot) + 2px);
     }
 
     &:has(.chart-stem):has(.chart-value:not(.chart-value-across)):has(.chart-note-high) .chart-body {
       margin-top: calc(2rem + var(--chart-dot) + 2px);
+    }
+
+    &:has(.chart-stem):has(.chart-value:not(.chart-value-across)):has(.chart-note-top) .chart-body {
+      margin-top: calc(3rem + var(--chart-dot) + 2px);
     }
   }
 
@@ -1370,18 +1396,18 @@
 
   /* A reference's label a line higher clears the values over the dots, which stand higher. */
   .chart-body:has(.chart-stem):has(.chart-value):not(:has(.chart-value-across)) .chart-note-over.chart-note-high {
-    translate: 0 calc(-1rem - var(--chart-dot) - 2px);
+    translate: 0 calc(-1 * var(--chart-lines, 1rem) - var(--chart-dot) - 2px);
 
     @supports (width: 1cqi) {
-      translate: 0 calc(-1 * clamp(0px, (var(--chart-until, 9999) * 1em - 100cqi) * 999, 1rem + var(--chart-dot) + 2px));
+      translate: 0 calc(-1 * clamp(0px, (var(--chart-until, 9999) * 1em - 100cqi) * 999, var(--chart-lines, 1rem) + var(--chart-dot) + 2px));
     }
   }
 
   .chart-body:has(.chart-stem):has(.chart-value):not(:has(.chart-value-across)) :is(.chart-note-key.chart-note-high, .chart-plot:has(.chart-note-key.chart-note-high) .chart-rule-key) {
-    translate: 0 calc(-1rem - var(--chart-dot) - 2px);
+    translate: 0 calc(-1 * var(--chart-lines, 1rem) - var(--chart-dot) - 2px);
 
     @supports (width: 1cqi) {
-      translate: 0 calc(clamp(0px, (var(--chart-need, 0) * 1em - 100cqi) * 999, 1rem + var(--chart-dot) + 2px) - 1rem - var(--chart-dot) - 2px);
+      translate: 0 calc(clamp(0px, (var(--chart-need, 0) * 1em - 100cqi) * 999, var(--chart-lines, 1rem) + var(--chart-dot) + 2px) - var(--chart-lines, 1rem) - var(--chart-dot) - 2px);
     }
   }
 
@@ -1507,11 +1533,15 @@
 
   /* The samples go a line higher with their keys, from the width they carry too. */
   .chart-plot:has(.chart-note-key.chart-note-high) .chart-rule-key {
-    translate: 0 -1rem;
+    translate: 0 calc(-1 * var(--chart-lines, 1rem));
 
     @supports (width: 1cqi) {
-      translate: 0 calc(clamp(0px, (var(--chart-need, 0) * 1em - 100cqi) * 999, 1rem) - 1rem);
+      translate: 0 calc(clamp(0px, (var(--chart-need, 0) * 1em - 100cqi) * 999, var(--chart-lines, 1rem)) - var(--chart-lines, 1rem));
     }
+  }
+
+  .chart-plot:has(.chart-note-key.chart-note-top) .chart-rule-key {
+    --chart-lines: 2rem;
   }
 
   /* The plot's own box, around the parts of lines that are moved: nothing of them shows outside the plot. */
@@ -1581,11 +1611,16 @@
      * --chart-until wide and they are apart: from there it stands in the first line. With no width it stays.
      */
     &.chart-note-over.chart-note-high {
-      translate: 0 -1rem;
+      translate: 0 calc(-1 * var(--chart-lines, 1rem));
 
       @supports (width: 1cqi) {
-        translate: 0 calc(-1 * clamp(0px, (var(--chart-until, 9999) * 1em - 100cqi) * 999, 1rem));
+        translate: 0 calc(-1 * clamp(0px, (var(--chart-until, 9999) * 1em - 100cqi) * 999, var(--chart-lines, 1rem)));
       }
+    }
+
+    /* Two lines higher, where another label holds that line too. */
+    &.chart-note-top {
+      --chart-lines: 2rem;
     }
 
     /*
@@ -1618,10 +1653,10 @@
        * width, so one is a line higher at every width and never both.
        */
       &.chart-note-high {
-        translate: 0 -1rem;
+        translate: 0 calc(-1 * var(--chart-lines, 1rem));
 
         @supports (width: 1cqi) {
-          translate: 0 calc(clamp(0px, (var(--chart-need, 0) * 1em - 100cqi) * 999, 1rem) - 1rem);
+          translate: 0 calc(clamp(0px, (var(--chart-need, 0) * 1em - 100cqi) * 999, var(--chart-lines, 1rem)) - var(--chart-lines, 1rem));
         }
       }
     }

@@ -57,6 +57,31 @@ test('menu: when the menu opens, focus moves to its first item', () => {
   assert.equal(focused(), 'rename', 'closing moves no focus: returning it to the button is the browser\'s work')
 })
 
+test('menu: a menu that begins with radios opens on the one that is checked', () => {
+  const orders = (chosen: string, first = '') => `<button type="button" id="project" popovertarget="project-menu">Sort</button>
+<div id="project-menu" popover class="menu">
+  ${first}
+  <div class="menu-label">Sort by</div>
+  <label class="menu-item"><input type="radio" class="menu-input" name="sort" id="by-name" ${chosen === 'name' ? 'checked' : ''}>Name</label>
+  <label class="menu-item"><input type="radio" class="menu-input" name="sort" id="by-date" ${chosen === 'date' ? 'checked' : ''}>Date</label>
+  <label class="menu-item"><input type="radio" class="menu-input" name="sort" id="by-size" disabled ${chosen === 'size' ? 'checked' : ''}>Size</label>
+  <hr class="menu-separator">
+  <label class="menu-item"><input type="radio" class="menu-input" name="way" id="up" checked>Ascending</label>
+  <div id="recent-menu" popover class="menu menu-sub"></div>
+</div>`
+  const opened = (html: string) => {
+    const { root, one, focused } = setup(html)
+    menu(root)
+    one('#project').focus()
+    root.showPopover()
+    return focused()
+  }
+  assert.equal(opened(orders('date')), 'by-date')
+  assert.equal(opened(orders('')), 'by-name', 'with none checked, the first')
+  assert.equal(opened(orders('size')), 'by-name', 'one that is disabled takes no focus')
+  assert.equal(opened(orders('date', '<button type="button" class="menu-item" id="rename">Rename</button>')), 'rename', 'under an action the action comes first')
+})
+
 test('menu: the first item the keys may land on takes focus, be it the control of a label item', () => {
   const { root, one, focused } = setup()
   one('#rename').disabled = true

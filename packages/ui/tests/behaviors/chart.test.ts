@@ -635,9 +635,17 @@ test('chartLayout: a label of a line down the plot stands over it, and a bar\'s 
   // of plot that leaves more than a stray dash of it.
   const stepped = chartLayout({ type: 'bar', horizontal: true, values: true, labels: ['Design', 'Build'], series: [{ name: 'Spend', values: [4300, 5200] }], references: [{ value: 5000, label: 'Budget 5,000' }, { at: 'Design', label: 'Frozen' }] })
   assert.deepEqual(stepped.rules.find(rule => rule.frame), { classes: 'chart-rule chart-rule-after', x1: '71.667%', y1: '25%', x2: '100%', y2: '25%', room: 4.2, rule: 0.1167, need: 33.43, frame: true })
-  // Only a label too long for either side of its line is written beside it, within the plot.
+  // A label too long for either side of its line stands over the plot too, clear of what the plot holds: it begins at
+  // the line and carries how far the plot's end is, and the stylesheet moves it back to end there.
   const long = chartLayout({ type: 'line', labels: week, series: [regions[0]], references: [{ at: 'Thu', label: 'The release that changed how the queue drains' }] })
-  assert.ok(!long.values[0].classes.includes('chart-note-over'))
+  assert.deepEqual([long.values[0].classes, long.values[0].x, long.values[0].rule], ['chart-note chart-note-start chart-note-over', '50%', 0.5])
+  // The label of a line under the tallest bar's value is a line higher at every width, and so is a key while a value
+  // stands at the plot's end: the key goes two lines higher, over the label, and its sample with it.
+  const three = chartLayout({ type: 'bar', values: true, labels: week, series: [{ name: 'Deployments', values: [82, 21, 58, 48, 99, 79, 94] }], references: [{ at: 'Sun', label: 'Release' }, { value: 34, label: 'Average' }] })
+  assert.deepEqual(three.values.filter(value => value.classes.includes('chart-note-high')).map(value => [value.text, value.classes]), [['Release', 'chart-note chart-note-over chart-note-high'], ['Average', 'chart-note chart-note-key chart-note-high chart-note-top']])
+  // Of four lines side by side, two sides and two lines hold three labels: the fourth is two lines higher.
+  const beside = chartLayout({ type: 'bar', horizontal: true, labels: week, series: [{ name: 'Spend', values: [8, 76, 54, 100, 81, 43, 50] }], references: [{ value: 37, label: 'Last year' }, { value: 34, label: 'Plan' }, { value: 19, label: 'Limit 300 ms' }, { value: 31, label: 'Budget' }] })
+  assert.deepEqual(beside.values.map(value => value.classes.split(' ').filter(name => /high|top/.test(name)).length).sort(), [0, 0, 1, 2])
 })
 
 test('chartLayout: with nothing to draw a reference goes with the scale, and the markup writes it over the marks', () => {

@@ -27,7 +27,7 @@ The schema is `packages/ui/contract.schema.json`. `packages/ui/tests/contracts.t
 Each class has a `name`, a `kind` and a `description`.
 
 - `root` stands by itself: `btn`, `dialog`, `btn-group`. A stylesheet may have several.
-- `part` lives inside its root and names it in `of`: `dialog-header` of `dialog`. The checker reports a part outside its root. Add `"anywhere": true` for a part that may stand elsewhere.
+- `part` lives inside its root and names it in `of`: `dialog-header` of `dialog`. The checker reports a part outside its root. A part that is laid out only inside another part names that part instead: `checklist-end` of `checklist-label`. Add `"anywhere": true` for a part that may stand elsewhere.
 - `modifier` goes on the same element as its base and names it in `of`: `btn-primary` of `btn`, `dialog-drawer-start` of `dialog`. A modifier of a part names the part.
 
 Four optional keys turn a rule of the page into something the checker enforces. Add one only when the stylesheet or the platform really requires it: a wrong constraint is a false error in someone's project.
