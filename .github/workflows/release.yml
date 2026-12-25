@@ -120,11 +120,23 @@ jobs:
         if: ${{ steps.plan.outputs.deliver == 'true' }}
         run: node scripts/site-release.mjs preflight
       # The Worker serves these final, verified bytes.
-      - name: Build the exact site revision with its identity
-        if: ${{ steps.plan.outputs.deliver == 'true' }}
+      # CI already built a site-only delivery with this version; a release, or an output that is gone, is built here.
+      - name: Reuse the output CI built and verified for this commit and version
+        id: reuse
+        if: ${{ steps.plan.outputs.deliver == 'true' && env.SITE_DELIVERY == 'site' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: site-${{ github.sha }}-v${{ env.PUBLIC_VERSION }}
+          path: site/out/
+      - name: Build the exact site revision
+        if: ${{ steps.plan.outputs.deliver == 'true' && steps.reuse.outcome != 'success' }}
         run: |
+          rm -rf site/out
           bun run build
-          node scripts/site-release.mjs identity
+      - name: Write the public identity of the output
+        if: ${{ steps.plan.outputs.deliver == 'true' }}
+        run: node scripts/site-release.mjs identity
       - name: Install browser
         if: ${{ steps.plan.outputs.deliver == 'true' }}
         run: bun x playwright install --with-deps chromium
