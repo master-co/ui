@@ -13,7 +13,8 @@ import { join } from 'node:path'
  * blocks; the tokens, their colors, the hover class and the text are left as they are. A token left with nothing but
  * the color of the span around it, and only text inside, adds nothing that inheriting would not, so its text takes
  * its place: the hover rule sets every descendant to `inherit` until the pointer is over it, and over it the token
- * would paint the color it inherits.
+ * would paint the color it inherits. A token of spaces alone paints nothing, so its spaces take its place too: the
+ * highlighter writes one between most of a stylesheet's tokens, and they were a tenth of the chart's page.
  */
 
 const codeBlock = /(<pre class="shiki\b[^"]*"[^>]*>)([\s\S]*?)(<\/pre>)/g
@@ -21,6 +22,8 @@ const spanTag = /<span\b([^>]*)>/g
 /** Attributes nothing reads. Shiki and the transformer write values without quotes or `>` inside. */
 const unreadAttribute = /\s(?:data-semantic-token-type|data-semantic-token-modifiers|data-highlight-role|data-master-css-host-role)(?:="[^"]*")?(?=[\s>]|$)/g
 const classAttribute = /\sclass="([^"]*)"/
+/** A token that holds nothing but spaces. A line of spaces alone has other classes and stays a line. */
+const blankToken = /<span class="h[a-z]">([ \t]+)<\/span>/g
 /** The one Master CSS class the code panel styles. */
 const styledClass = 'mcss-host-active-on-hover'
 /**
@@ -43,7 +46,7 @@ function compactSpan(attributes) {
 /** Removes the unread highlight marks from every code block of a page. */
 export function compactCodeMarkup(html) {
   return html.replace(codeBlock, (block, open, body, close) => {
-    const compacted = body.replace(spanTag, (tag, attributes) => `<span${compactSpan(attributes)}>`)
+    const compacted = body.replace(spanTag, (tag, attributes) => `<span${compactSpan(attributes)}>`).replace(blankToken, '$1')
     const unwrapped = compacted.replace(coloredParent, (span, start, color, children, end) =>
       start + children.replace(coloredLeaf, (leaf, own, text) => own === color ? text : leaf) + end)
     return open + unwrapped + close

@@ -88,6 +88,8 @@ test('a code block keeps its tokens, colors, hover class and text, and loses the
         line('<span class="mcss-host-active-on-hover" style="color:var(--ui-code-string)"><span class="hs">sheet </span>overflow-hidden<span style="color:var(--ui-code-number)">2</span></span>'),
         line('<span style="color:var(--ui-code-string)">p-lg</span>')
     ].join('\n') + '</code></pre>')
+    const spaced = (gap, blank) => `<pre class="shiki"><code>${line(`${gap('  ')}<span class="hp">}</span>${gap(' ')}<span class="hn">2</span>`)}<span class="line code-line ui-code-line">${blank}</span></code></pre>`
+    assert.equal(compactCodeMarkup(spaced(gap => `<span class="ht">${gap}</span>`, '  ')), spaced(gap => gap, '  '), 'a token of spaces is its spaces, and a line of spaces is still a line')
     const nested = `<pre class="shiki"><code>${host(true)}${'x'.repeat(50_000)}<span class="hs"><span>deeper</span></span></span></code></pre>`
     const started = performance.now()
     assert.ok(!compactCodeMarkup(nested).includes('data-'))
