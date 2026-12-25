@@ -1747,8 +1747,8 @@ test('a well is a step below the tray or the well that holds it, and keeps the i
     <select class="select"><option>Week</option></select><div class="well">Notes</div><pre class="code-block"><code>bun add</code></pre>
     <progress class="progress" value="3" max="5"></progress><meter class="meter" value="0.7"></meter><span class="icon-frame"></span><div class="wheel"></div>
     <label class="dropzone">Drop files</label><button class="btn" disabled>Save</button><button class="btn btn-quiet" aria-current="page">2</button>
-    <input type="range" class="slider" aria-label="Volume"><label class="choice"><input type="radio" class="radio" name="plan"></label>`
-  const parts = '.segmented, .input, .input-group, .select, .well, .code-block, .progress, .meter, .icon-frame, .wheel, .dropzone, .btn, .slider, .radio'
+    <input type="range" class="slider" aria-label="Volume">`
+  const parts = '.segmented, .input, .input-group, .select, .well, .code-block, .progress, .meter, .icon-frame, .wheel, .dropzone, .btn, .slider'
   for (const sheet of ['standalone.css', 'themes/paper.css', 'themes/porcelain.css']) {
     const css = await readFile(new URL(`../../dist/${sheet}`, import.meta.url), 'utf8')
     for (const colorScheme of ['light', 'dark'] as const) {
@@ -1782,12 +1782,11 @@ test('a well is a step below the tray or the well that holds it, and keeps the i
             asked: getComputedStyle(document.querySelector('#probe')!).getPropertyValue('--asked') === '1',
             inset: color.of(document.querySelector('#inset')!),
             wells: [...document.querySelectorAll('section')].flatMap(section => [...section.querySelectorAll(parts)].map(well => ({
-              // A choice is a sheet, whatever it stands on, so its radio keeps the inset tone.
-              in: well.matches('.choice *') ? 'sheet' : section.id, well: well.className, fill: color.of(well), under: color.of(section),
+              in: section.id, well: well.className, fill: color.of(well), under: color.of(section),
             }))),
           }
         }, parts)
-        assert.equal(read.wells.length, 4 * 15)
+        assert.equal(read.wells.length, 4 * 14)
         for (const each of read.wells) {
           const where = `${sheet}, ${colorScheme}: ${JSON.stringify(each)}`
           if (!read.asked || each.in === 'page' || each.in === 'sheet') assert.deepEqual(each.fill, read.inset, where)
@@ -1798,6 +1797,69 @@ test('a well is a step below the tray or the well that holds it, and keeps the i
             // Porcelain's tray is plainly blue, where one step is not seen.
             if (each.in === 'tray' && colorScheme === 'light' && !sheet.includes('porcelain')) assert.equal(new Set(each.under.map((channel, index) => channel - each.fill[index]!)).size, 1, `the well keeps the tray's hue: ${where}`)
           }
+        }
+      } finally { await page.close() }
+    }
+  }
+})
+
+/**
+ * A check that is not checked and a switch that is off are found on whatever holds them. On moonstone, and in both
+ * schemes of Paper, they are wells as any other. On obsidian a well this small was lost on a sheet, so their face is
+ * lit: lighter than the page, a tray, a sheet and a well alike. A surface of ink is near white there, where a step of
+ * white is no face, so on ink they stay wells.
+ */
+test('an empty check and a switch that is off are wells on moonstone and lit on obsidian', async () => {
+  const controls = `<input type="checkbox" class="checkbox" aria-label="All"><input type="radio" class="radio" name="plan" aria-label="Pro">
+    <input type="checkbox" role="switch" class="switch" aria-label="Alerts"><ul class="tree" role="tree" aria-label="Files"><li class="tree-item" role="treeitem" aria-checked="false"><span class="tree-check" aria-hidden="true"></span><span class="tree-label">src</span></li></ul>`
+  for (const sheet of ['standalone.css', 'themes/paper.css', 'themes/porcelain.css']) {
+    const css = await readFile(new URL(`../../dist/${sheet}`, import.meta.url), 'utf8')
+    for (const colorScheme of ['light', 'dark'] as const) {
+      const page = await browser.newPage({ colorScheme })
+      try {
+        await page.setContent(`<html class="${colorScheme}"><head><style>${css}
+          *, ::before { transition: none !important }
+          @container style(--probe: 1) { #probe { --asked: 1 } }</style></head><body>
+          ${['base', 'tray', 'raised', 'inset'].map(tone => `<section id="${tone}" style="background: var(--color-surface-${tone}); --surface-color: var(--color-surface-${tone})">${controls}</section>`).join('')}
+          <section id="ink" class="sheet sheet-inverse">${controls}</section>
+          <div style="--probe: 1"><i id="probe"></i></div><i id="inset-tone" style="background-color: var(--color-surface-inset)"></i></body></html>`)
+        const read = () => page.evaluate(() => {
+          const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+          const color = {
+            // What is seen: a face that lets its surface through is laid over it.
+            of(...elements: Element[]) {
+              context.clearRect(0, 0, 1, 1)
+              for (const element of elements) {
+                context.fillStyle = getComputedStyle(element).backgroundColor
+                context.fillRect(0, 0, 1, 1)
+              }
+              return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3)
+            },
+          }
+          return {
+            asked: getComputedStyle(document.querySelector('#probe')!).getPropertyValue('--asked') === '1',
+            inset: color.of(document.querySelector('#inset-tone')!),
+            faces: [...document.querySelectorAll('section')].flatMap(section => [...section.querySelectorAll('.checkbox, .radio, .switch, .tree-check')].map(control => ({
+              in: section.id, control: control.className, face: color.of(section, control), under: color.of(section),
+            }))),
+          }
+        })
+        const { asked, inset, faces } = await read()
+        assert.equal(faces.length, 5 * 4)
+        for (const each of faces) {
+          const where = `${sheet}, ${colorScheme}: ${JSON.stringify(each)}`
+          const step = each.face[1]! - each.under[1]!
+          if (each.in === 'ink') assert.deepEqual(each.face, inset, where)
+          else if (colorScheme === 'dark' && !sheet.includes('paper')) assert.ok(step >= (each.control === 'switch' ? 40 : 18), where)
+          else if (asked && (each.in === 'tray' || each.in === 'inset')) assert.ok(step <= (colorScheme === 'light' ? -4 : -2), where)
+          else assert.deepEqual(each.face, inset, where)
+        }
+        // Under the pointer a well darkens a step and a lit face brightens one.
+        for (const control of ['.checkbox', '.radio', '.switch']) {
+          await page.locator(`#raised ${control}`).hover()
+          const at = (all: typeof faces) => all.find(each => each.in === 'raised' && control === `.${each.control}`)!.face[1]!
+          const moved = at((await read()).faces) - at(faces)
+          assert.ok(colorScheme === 'dark' && !sheet.includes('paper') ? moved > 0 : moved < 0, `${sheet}, ${colorScheme}, ${control} under the pointer moved by ${moved}`)
         }
       } finally { await page.close() }
     }

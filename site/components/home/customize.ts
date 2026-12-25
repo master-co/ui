@@ -101,6 +101,7 @@ export const styles: Style[] = [
                 tokens: [
                     ...flatLight,
                     ['--shadow-pressed', 'inset 0 0 0 1px var(--color-line-contour)'],
+                    ['--shadow-switch', 'var(--shadow-pressed)'],
                     ['--shadow-flat', '0 0 0 1px var(--color-line-contour)'],
                     ['--shadow-raised', '0 0 0 1px var(--color-line-strong)'],
                     ['--shadow-raised-hover', '0 0 0 1px var(--color-line-mark)'],
@@ -184,6 +185,7 @@ export const styles: Style[] = [
                 tokens: [
                     ...flatLight,
                     ['--shadow-pressed', 'inset 0 0 0 1px var(--color-line-contour)'],
+                    ['--shadow-switch', 'var(--shadow-pressed)'],
                     ['--shadow-flat', '0 0 0 1px var(--color-line-contour)'],
                     ['--shadow-raised', '0 0 0 1px var(--color-line-strong)'],
                     ['--shadow-raised-hover', '0 0 0 1px var(--color-line-mark)'],
@@ -347,6 +349,7 @@ export const styles: Style[] = [
                 tokens: [
                     ...flatLight,
                     ['--shadow-pressed', 'inset 0 0 0 2px var(--color-line-contour)'],
+                    ['--shadow-switch', 'var(--shadow-pressed)'],
                     ['--shadow-flat', '0 0 0 2px var(--color-line-contour)'],
                     ['--shadow-raised', '0 0 0 2px var(--color-line-contour), 3px 3px 0 2px var(--color-line-contour)'],
                     ['--shadow-raised-hover', '0 0 0 2px var(--color-line-contour), 5px 5px 0 2px var(--color-line-contour)'],
