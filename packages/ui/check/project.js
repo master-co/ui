@@ -20,8 +20,8 @@ import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { matcher } from './selector.js'
-import { beside, check, checkImports, checkMaterial, checkStyles, createIndex, declared, iconHolders, imports as importsOf, isLoose, leaving, parse, scopeMakes, scopeReads, styles as stylesOf } from './index.js'
-import { hasRealStates, suggest } from './utilities.js'
+import { answering, beside, check, checkImports, checkMaterial, checkStyles, createIndex, declared, iconHolders, imports as importsOf, isLoose, leaving, nesting, overlaps, parse, scopeMakes, scopeReads, styles as stylesOf } from './index.js'
+import { hasRealStates, outside, suggest } from './utilities.js'
 
 export { check } from './index.js'
 
@@ -95,7 +95,7 @@ export function readContracts(root) {
 
 /** What the library's own stylesheets draw and keep to themselves, read once a process. */
 const library = (() => {
-  /** @type {{ theme: import('./index.js').Styles, drawn: Map<string, Set<string>>, leaves: ReturnType<typeof leaving>, icons: Set<string>, tokens: Set<string>, used: Set<string> } | undefined} */
+  /** @type {{ theme: import('./index.js').Styles, drawn: Map<string, Set<string>>, leaves: ReturnType<typeof leaving>, answers: ReturnType<typeof answering>, corners: ReturnType<typeof nesting>, icons: Set<string>, tokens: Set<string>, used: Set<string> } | undefined} */
   let found
   return () => {
     if (found) return found
@@ -108,6 +108,8 @@ const library = (() => {
       theme,
       drawn,
       leaves: leaving(sheets),
+      answers: answering(sheets, theme.mixins),
+      corners: nesting(sheets, stylesheets.filter(file => file !== 'theme.css').map(file => JSON.parse(read(join(pkgRoot, file.replace(/\.css$/, '.json')))))),
       icons: iconHolders(drawn),
       tokens: new Set([...strip(themeSource).matchAll(/(--[a-z][\w-]*)\s*:/g)].map(match => match[1])),
       used: new Set(stylesheets.flatMap(file => [...strip(read(join(pkgRoot, file))).matchAll(/--[a-z][\w-]*/g)].map(match => match[0]))),
@@ -166,10 +168,11 @@ function resolveFrom(/** @type {NodeJS.Require} */ require, /** @type {string} *
 /**
  * What the project's Master CSS knows.
  * @param {string} root
- * @returns {Promise<{ knows?: (className: string) => boolean, complete: boolean, reason?: string } | undefined>} Nothing
+ * @returns {Promise<{ knows?: (className: string) => boolean, sets?: (className: string) => [string, string][], complete: boolean, reason?: string } | undefined>} Nothing
  *   when the project has no Master CSS. complete: the project's own stylesheets were compiled, so its tokens, utilities
  *   and native classes are all in it; without them only the preset's utilities are. reason: why they were not, in a
- *   project that uses Master CSS: it is installed beside this library in one that does not.
+ *   project that uses Master CSS: it is installed beside this library in one that does not. sets: the declarations a
+ *   utility writes, each a property and its value, and none for a class that is no utility.
  */
 export async function readUtilities(root) {
   const require = createRequire(join(root, 'package.json'))
@@ -189,13 +192,14 @@ export async function readUtilities(root) {
     // asked of several.
     let engine = createRenderSessionSync({ manifest })
     let asked = 0
-    const draws = (/** @type {string} */ name) => {
+    const rendered = (/** @type {string} */ name) => {
       if (++asked % 100 === 0) {
         engine.dispose?.()
         engine = createRenderSessionSync({ manifest })
       }
-      return !engine.ensureClassRules([name]).invalidClassNames.includes(name)
+      return engine.ensureClassRules([name])
     }
+    const draws = (/** @type {string} */ name) => !rendered(name).invalidClassNames.includes(name)
     const native = new Set(project?.nativeClassNames ?? [])
     /** @type {Map<string, boolean>} */
     const cache = new Map()
@@ -206,7 +210,17 @@ export async function readUtilities(root) {
       cache.set(name, known)
       return known
     }
-    return { knows, complete: Boolean(project), ...reason && { reason } }
+    /** @type {Map<string, [string, string][]>} */
+    const written = new Map()
+    const sets = (/** @type {string} */ name) => {
+      const found = written.get(name)
+      if (found) return found
+      const rules = knows(name) && !native.has(name) ? rendered(name).classRules?.[name] ?? [] : []
+      const declarations = rules.flatMap((/** @type {{ text: string }} */ { text }) => stylesOf(text, 'utility.css').rules.flatMap(rule => rule.declarations)).map((/** @type {import('./index.js').Declaration} */ { property, value }) => /** @type {[string, string]} */ ([property, value]))
+      written.set(name, declarations)
+      return declarations
+    }
+    return { knows, sets, complete: Boolean(project), ...reason && { reason } }
   } catch (error) { return { complete: false, reason: `Master CSS could not be read: ${told(error)}` } }
 }
 
@@ -305,8 +319,11 @@ function checkClasses(documents, index, { knows, defined, strict }) {
   })
 }
 
-/** Utilities that give an element a box, under no state and no condition: each wins over what would take it off the page. */
-const boxed = /^(?:(?:inline-)?(?:flex|grid|block)|inline|contents|flow-root|list-item|table(?:-[a-z]+)*)$/
+/**
+ * Utilities that give an element a box, under no state and no condition: each wins over what would take it off the
+ * page. A grid's columns and rows and a count of lines bring the display they need.
+ */
+const boxed = /^(?:(?:inline-)?(?:flex|grid|block)|inline|contents|flow-root|list-item|table(?:-[a-z]+)*|(?:grid-cols|grid-rows|clamp-lines)\([^()]*\))$/
 
 /** A class name as a stylesheet writes it: with escapes (`.w-1\\/2`), and with what a preprocessor fills in (`.col-#{$n}`). */
 const classSelector = /\.((?:[\w-]|[^\0-\x7f]|\\[\da-f]{1,6}\s?|\\.|[#@]\{[^{}]*\})+)/gi
@@ -382,6 +399,98 @@ function checkHiding(documents, index, { knows, leaves, forced }) {
   })
 }
 
+/** Elements a reader operates. A row, a region or a field's frame that answers the pointer is not one. */
+const operated = new Set(['a', 'button', 'input', 'label', 'select', 'summary', 'textarea'])
+/** What a control is drawn with: its ink, its face, its edge and its depth. */
+const face = /^(?:background(?:-color|-image)?|box-shadow)$/
+const ink = /^(?:color|border-color|background(?:-color|-image)?|box-shadow)$/
+/** States in the order a message names them. */
+const order = [':hover', ':active', '[aria-pressed', '[aria-current', '[aria-selected', ':checked', '[aria-checked', '[aria-expanded', ':focus', '[aria-invalid', ':user-invalid', '']
+/** The room between a tray and the sheet it holds, which its corner is measured by, in each way a utility writes it. */
+const trayInset = /^(?:4px|0?\.25rem|calc\(4 \* 1px\)|var\(--spacing-3xs\))$/
+/** Words as a sentence lists them. */
+const listed = (/** @type {string[]} */ words, joint = 'and') => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${joint} ${words.at(-1)}`
+
+/**
+ * Utilities that undo something a component does. A utility comes after every rule of the library, so it also wins
+ * where the component would change: only the cases that are wrong whatever the page is are reported, and only for a
+ * utility that is always there and names no state and no condition.
+ *
+ * - `lost-state`: a color, a face, an edge or a shadow on a control whose stylesheet changes the same one in a state
+ *   (hover, pressed, on, disabled). The utility holds through all of them. One that takes a face off (`none`,
+ *   `transparent`) is a choice, and so is one beside a utility that writes the state itself.
+ * - `lost-corner`: a whole `border-radius` on a component whose parts or holder measure their corners from a property.
+ * - `lost-inset`: padding on a tray that holds a sheet: the tray's corner is the sheet's plus its inset.
+ * @param {{ file: string, elements: import('./index.js').Element[] }[]} documents
+ * @param {ReturnType<typeof createIndex>} index
+ * @param {{ sets: (className: string) => [string, string][], knows: (className: string) => boolean, answers: ReturnType<typeof answering>, corners: ReturnType<typeof nesting>, drawn: Map<string, Set<string>>, own: Set<string> }} options
+ *   answers, corners, drawn: what the library's stylesheets say, as `answering()`, `nesting()` and `declared()` read them.
+ *   own: the contracts of the project itself, whose stylesheets are not the library's.
+ */
+function checkUndone(documents, index, { sets, knows, answers, corners, drawn, own }) {
+  const known = (/** @type {string} */ name) => {
+    const found = index.classes.get(name)
+    return found && !own.has(found.contract.name) ? found : undefined
+  }
+  return documents.map(({ file, elements }) => {
+    const matches = matcher(elements)
+    return { file, diagnostics: elements.flatMap(element => {
+      const theirs = element.fixed?.filter(name => known(name)) ?? []
+      if (!theirs.length) return []
+      const { line, column } = element
+      /** @type {Diagnostic[]} */
+      const diagnostics = []
+      const utilities = [...new Set(element.fixed)].filter(name => !index.classes.has(name))
+      const plain = utilities.filter(name => !/[:@]/.test(outside(name))).map(name => ({ name, declarations: sets(name) })).filter(({ declarations }) => declarations.length)
+      // One written with a state of its own says how the element answers: the author has taken the states over.
+      const handled = [...element.classes, ...element.others ?? []].filter(name => /:/.test(outside(name))).flatMap(name => sets(name).map(([property]) => property))
+      const { tag } = element
+      for (const { name, declarations } of plain) {
+        const inks = declarations.filter(([property, value]) => ink.test(property) && !/^(?:none|transparent|0|inherit|currentcolor)$/i.test(value) && !handled.some(other => overlaps(other, property))).map(([property]) => property)
+        const operable = operated.has(tag) || (/[A-Z.-]/.test(tag) && theirs.some(each => known(each)?.entry.elements?.every(allowed => operated.has(allowed))))
+        if (inks.length && operable) {
+          const rules = answers.filter(rule => rule.names.some(each => theirs.includes(each)) && matches(element, rule.selector))
+          const undone = rules.filter(rule => inks.some(property => [...rule.properties].some(other => overlaps(other, property))))
+          // A control whose states draw no face says them another way, as a link does with its line.
+          if (undone.length && rules.some(rule => [...rule.properties].some(property => face.test(property)))) {
+            const className = /** @type {string} */ (theirs.findLast(each => undone.some(rule => rule.names.includes(each))))
+            const { contract } = /** @type {NonNullable<ReturnType<typeof known>>} */ (known(className))
+            const instead = contract.classes.filter(entry => entry.kind === 'modifier' && !element.classes.includes(entry.name) && inks.some(property => [...drawn.get(entry.name) ?? []].some(other => overlaps(other, property))) && [entry.of ?? []].flat().some(base => theirs.includes(base))).map(entry => entry.name)
+            // A disabled control is written two ways and named once, after what a reader does with one that is not.
+            const states = [...new Set(undone.flatMap(rule => rule.states))].filter((state, _, all) => state !== '[aria-disabled="true"]' || !all.includes(':disabled')).sort((one, other) => order.findIndex(each => one.startsWith(each)) - order.findIndex(each => other.startsWith(each)))
+            diagnostics.push({
+              code: 'lost-state', severity: 'warning', className: name, contract: contract.name, line, column,
+              message: `"${name}" wins over the states of "${className}" too: its ${listed([...new Set(inks)])} no longer changes with ${listed(states.slice(0, 4), 'or')}. Leave it out, ${instead.length ? `write the modifier that has the look and its states (${instead.join(', ')}), ` : ''}or set the theme token it is drawn from on the element.`,
+            })
+          }
+        }
+        const radius = declarations.find(([property]) => property === 'border-radius')?.[1]
+        const rounded = radius === undefined ? undefined : theirs.find(each => corners.has(each))
+        if (radius !== undefined && rounded) {
+          const { property, alone } = /** @type {{ property: string, alone: boolean }} */ (corners.get(rounded))
+          const { contract } = /** @type {NonNullable<ReturnType<typeof known>>} */ (known(rounded))
+          const pill = /infinity/.test(radius) && contract.classes.find(entry => entry.name === `${rounded}-pill`)
+          const value = radius.replace(/^calc\((-?[\d.]+) \* 1px\)$/, '$1px').replace(/^calc\(infinity \* 1px\)$/, '999px')
+          const instead = `(${property}:${value.replace(/\s+/g, '_')})`
+          diagnostics.push({
+            code: 'lost-corner', severity: 'warning', className: name, contract: contract.name, line, column,
+            message: `"${name}" rounds "${rounded}" by itself. The corners around and inside it are measured from ${property}, so they no longer nest. ${pill ? `Write "${pill.name}".` : alone && knows(instead) ? `Write "${instead}".` : `Set ${property} on the element instead.`}`,
+          })
+        }
+        if (theirs.includes('tray') && declarations.some(([property, value]) => /^padding(?:-|$)/.test(property) && !trayInset.test(value))) {
+          const held = elements.find(each => each.parent === element && each.classes.some(other => other === 'sheet' || other === 'card'))
+          const sheet = held?.classes.find(other => other === 'sheet' || other === 'card')
+          if (sheet) diagnostics.push({
+            code: 'lost-inset', severity: 'warning', className: name, contract: known('tray')?.contract.name, line, column,
+            message: `"${name}" changes the inset between "tray" and the "${sheet}" it holds. The tray's corner is the ${sheet}'s plus its own 4px, so the gap no longer keeps one width around the bend. Put the room inside the ${sheet}, or on an element around the tray.`,
+          })
+        }
+      }
+      return diagnostics
+    }) }
+  })
+}
+
 /** A stylesheet the package builds (`standalone.css`, a theme), copied into the project under any name: its first line says so. */
 const isBuilt = (/** @type {string} */ content) => /^\s*(?:@charset[^;]*;\s*)?\/\*! @master\/ui\b/.test(content.slice(0, 200))
 
@@ -410,9 +519,11 @@ function checkLoaded(files, markup, index) {
  * @param {{ path: string, content: string }[]} files Their paths, relative to the project, and what they hold: markup,
  *   stylesheets and modules, as `patterns` finds them.
  * @param {ProjectContract[]} contracts The contracts that apply: the library's, as the project replaced them, and its own.
- * @param {{ root: string, knows?: (className: string) => boolean, complete?: boolean, strict?: boolean, partial?: boolean, sources?: Record<string, { kind: string, file?: string }> }} options
+ * @param {{ root: string, knows?: (className: string) => boolean, sets?: (className: string) => [string, string][], complete?: boolean, strict?: boolean, partial?: boolean, sources?: Record<string, { kind: string, file?: string }> }} options
  *   root: the project's directory, where master-ui.json is.
  *   knows: whether a class that is in no contract is something else the project defines, such as a utility.
+ *   sets: the declarations a utility writes, as `readUtilities()` gives them. Without it, utilities that undo what a
+ *   component does are not looked for.
  *   complete: `knows` answers for all the project defines, its own tokens and utilities among it, so a class it does
  *   not know draws nothing and is reported. It is taken to be, as `readUtilities()` says when it is not.
  *   strict: a class that only looks like one of the library's, a utility that is none and a redrawn component are errors.
@@ -422,10 +533,10 @@ function checkLoaded(files, markup, index) {
  * @returns {{ file: string, diagnostics: Diagnostic[] }[]} The files that have a finding.
  */
 export function checkProject(files, contracts, options) {
-  const { root, knows, complete = Boolean(knows), strict = false, partial = false, sources = {} } = options
+  const { root, knows, sets, complete = Boolean(knows), strict = false, partial = false, sources = {} } = options
   const settings = readSettings(root)
   const index = createIndex(contracts)
-  const { theme, drawn, leaves, icons } = library()
+  const { theme, drawn, leaves, answers, corners, icons } = library()
   /** @type {Map<string, Diagnostic[]>} */
   const byFile = new Map()
   const add = (/** @type {{ file: string, diagnostics: Diagnostic[] }[]} */ results) => {
@@ -449,7 +560,8 @@ export function checkProject(files, contracts, options) {
   // wrote beside its contract, is where that component is drawn, so it is not read, nor the bases kept to merge.
   const shipped = new Set(stylesheets.map(file => file.replace(/^.*\//, '').replace(/\.css$/, '')))
   const own = contracts.filter(contract => !shipped.has(contract.name)).map(contract => contract.name)
-  const ownFiles = contracts.flatMap(contract => sources[contract.name]?.file ?? (contract.source && !contract.source.startsWith('@master/ui/') ? contract.source : []))
+  const ownFile = (/** @type {ProjectContract} */ contract) => sources[contract.name]?.file ?? (contract.source && !contract.source.startsWith('@master/ui/') ? contract.source : undefined)
+  const ownFiles = contracts.flatMap(contract => ownFile(contract) ?? [])
   const ownSheets = new Set(ownFiles.map(file => file.replace(/\.json$/, '.css')))
   const documents = new Map(markup.map(({ path, content }) => [path, parse(content)]))
   const styled = files.filter(({ path, content }) => isStyled(path) && !isBuilt(content) && !ownSheets.has(path) && !path.startsWith(`${settings.directory}/.base/`))
@@ -472,6 +584,7 @@ export function checkProject(files, contracts, options) {
     }
     const forced = all.filter(({ path, content }) => isStyled(path) && content.includes('[hidden')).flatMap(({ path, content }) => stylesOf(content, path).rules).some(rule => rule.selectors.some(selector => /\[hidden\b/.test(selector)) && rule.declarations.some(({ property, value }) => property === 'display' && /^none\s*!important$/.test(value)))
     add(checkHiding([...documents].map(([file, elements]) => ({ file, elements })), index, { knows, leaves, forced }))
+    if (sets) add(checkUndone([...documents].map(([file, elements]) => ({ file, elements })), index, { sets, knows, answers, corners, drawn, own: new Set([...own, ...contracts.filter(ownFile).map(contract => contract.name)]) }))
     const undefinedClasses = checkClasses([...documents].map(([file, elements]) => ({ file, elements })), index, { knows, defined, strict })
     // What is no class at all is said once, with the way to write it, and not as a missing class of a component.
     for (const { file, diagnostics } of undefinedClasses) {

@@ -106,7 +106,7 @@ Read [charts](references/charts.md) before drawing numbers: which form does the 
 
 Read [customizing](references/customizing.md) before overriding anything. In short, take the lowest step that works:
 
-1. A utility on the one element.
+1. A utility on the one element, for where it stands and how much room it takes. A color on a control, a radius or a tray's padding [undoes what the component does](references/customizing.md#what-a-utility-may-change).
 2. A theme token, for everything that reads it.
 3. A public custom property of the component, set on the element that has the class.
 4. A theme file, for another material.
@@ -124,7 +124,7 @@ Use the `master-design` skill, when it is installed, for design judgment. [Maste
 
 ## Verify
 
-1. `npx master-ui check --strict` after each region, until it is clean. Fix every error and read each warning; each says what to write instead. What it finds: markup that breaks a contract, a class that nothing defines and so draws nothing (`undefined-class`), an element that should be hidden and never is (`never-hidden`), the library loaded twice or not at all, a project rule that redraws a component, and an attribute or a token that changes nothing where it stands.
+1. `npx master-ui check --strict` after each region, until it is clean. Fix every error and read each warning; each says what to write instead. What it finds: markup that breaks a contract, a class that nothing defines and so draws nothing (`undefined-class`), an element that should be hidden and never is (`never-hidden`), a utility that undoes a component's states, corner or inset (`lost-state`, `lost-corner`, `lost-inset`), the library loaded twice or not at all, a project rule that redraws a component, and an attribute or a token that changes nothing where it stands.
 2. The project's type check and build. Neither reads classes, so passing them says nothing about how the page looks.
 3. In a browser, when there is one: each state the change touches (rest, hover, focus-visible, pressed, disabled, invalid, open), in light and dark, at a phone's width, and with the keyboard alone for anything interactive. Look at the whole screen once for what no checker reads: a column that collapsed, a control stretched across its row, words that wrap one to a line.
 4. Report what was checked and what was not.

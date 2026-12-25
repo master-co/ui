@@ -1,6 +1,6 @@
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { globSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -51,6 +51,13 @@ test('what a rule asks of the element, around it and in it has to be there', () 
   ]) assert.deepEqual(said({ 'page.html': markup }).filter(each => each.startsWith('never-hidden')), ['never-hidden flex'], markup)
 })
 
+test('a utility that brings the display it needs shows what is hidden as well', () => {
+  for (const name of ['grid-cols(2)', 'grid-rows(2)', 'clamp-lines(2)']) {
+    assert.deepEqual(said({ 'a.html': `<div class="gap-md ${name}" hidden>a</div>` }), [`never-hidden ${name}`])
+    assert.deepEqual(said({ 'a.html': `<div class="${name} hidden" hidden>a</div><div class="${name}@md" hidden>a</div><div class="${name}:popover-open" popover>a</div>` }), [])
+  }
+})
+
 test('hidden beside a utility that shows wins over it, but over none of a table\'s', () => {
   assert.deepEqual(said({ 'a.html': '<div class="flex hidden" hidden>a</div>', 'b.jsx': '<div className={cn(\'grid\', !open && \'hidden\')} hidden={!open}>a</div>' }), [])
   assert.deepEqual(said({ 'a.html': '<div class="table-caption hidden" hidden>a</div>' }), ['never-hidden table-caption'])
@@ -86,6 +93,96 @@ test('a utility an expression gives at times is the way to write it, and one tha
     ['f.jsx', '<div className={[\'flex\', open && \'p-md\'].filter(Boolean).join(\' \')} hidden={!open}>a</div>'],
     ['g.jsx', '<div className={tw.merge(\'flex\', className)} hidden={!open}>a</div>'],
   ]) assert.deepEqual(said({ [path]: content }), ['never-hidden flex'], content)
+})
+
+test('a color that is always on a control wins over its states', () => {
+  for (const [markup, name] of [
+    ['<button type="button" class="btn btn-quiet fg-text-muted" aria-pressed="true">a</button>', 'fg-text-muted'],
+    ['<button type="button" class="btn bg-blue-60">a</button>', 'bg-blue-60'],
+    ['<a class="btn (box-shadow:0_1px_2px_black)" href="/">a</a>', '(box-shadow:0_1px_2px_black)'],
+    ['<input class="input bg-surface-base" aria-label="a">', 'bg-surface-base'],
+  ]) assert.deepEqual(said({ 'a.html': markup }), [`lost-state ${name}`], markup)
+  assert.deepEqual(said({ 'a.jsx': '<Link className="btn bg-blue-60" to="/">a</Link>', 'b.jsx': '<button type="button" className={cn(\'btn bg-blue-60\', open && \'p-md\')}>a</button>' }), ['lost-state bg-blue-60', 'lost-state bg-blue-60'])
+})
+
+test('a color is no mistake where no state changes it, or where the page says how the element answers', () => {
+  for (const markup of [
+    // A link says its states with its line, and a title, a cell or a sheet has none.
+    '<a class="link link-quiet fg-text-muted" href="/">a</a>', '<h2 class="heading fg-text-muted">a</h2>', '<div class="sheet bg-blue-60">a</div>',
+    '<table class="table"><tbody><tr class="table-row bg-blue-60"><td class="table-cell fg-text-muted">a</td></tr></tbody></table>',
+    // A face that is taken off, one for a state or a width, and one whose states are written beside it.
+    '<button type="button" class="btn (background:none)">a</button>', '<button type="button" class="btn bg-blue-60:hover bg-blue-60@md">a</button>',
+    '<button type="button" class="btn btn-quiet fg-text-muted fg-text-strong:hover">a</button>',
+    // Where it stands and how much room it takes are the page's.
+    '<button type="button" class="btn w-full mt-md px-xs justify-start self-end">a</button>',
+  ]) assert.deepEqual(said({ 'a.html': markup }), [], markup)
+  assert.deepEqual(said({ 'a.jsx': '<button type="button" className={cn(\'btn\', on && \'bg-blue-60\')}>a</button>', 'b.svelte': '<button type="button" class="btn" class:bg-blue-60={on}>a</button>' }), [])
+})
+
+/** What is said of one piece of markup, in words. */
+const told = (content: string) => checkProject([{ path: 'app.css', content: styles }, { path: 'a.html', content }], contracts, { root, ...utilities }).flatMap(({ diagnostics }) => diagnostics.map(({ message }) => message)).join('\n')
+
+test('a lost state names the states and what has the look with them', () => {
+  const quiet = told('<button type="button" class="btn btn-quiet fg-text-muted">a</button>')
+  assert.match(quiet, /its color no longer changes with :hover, :active, \[aria-pressed="true"\]/)
+  assert.match(quiet, /btn-primary, btn-brand, btn-danger/)
+  // A plain button changes its ink only when it is disabled: the hover of a quiet one is not said of it.
+  assert.match(told('<button type="button" class="btn fg-text-muted">a</button>'), /its color no longer changes with :disabled\./)
+})
+
+test('a corner that others are measured from is set by its property', () => {
+  for (const [markup, name, instead] of [
+    ['<article class="card r-sm">a</article>', 'r-sm', 'Write "(--card-radius:var(--radius-sm))".'],
+    ['<article class="card r(8)">a</article>', 'r(8)', 'Write "(--card-radius:8px)".'],
+    ['<div class="sheet r-lg">a</div>', 'r-lg', 'Write "(--radius-surface:var(--radius-lg))".'],
+    ['<div class="tray r-lg">a</div>', 'r-lg', 'Set --radius-surface on the element instead.'],
+    ['<button type="button" class="btn pill">a</button>', 'pill', 'Write "btn-pill".'],
+  ]) {
+    assert.deepEqual(said({ 'a.html': markup }), [`lost-corner ${name}`], markup)
+    assert.ok(told(markup).endsWith(instead), told(markup))
+  }
+  // One corner of it, a corner for a width, the property itself and a component nothing is measured from.
+  for (const markup of [
+    '<div class="sheet (border-end-end-radius:0)">a</div>', '<div class="sheet r-lg@md">a</div>', '<article class="card (--card-radius:8px)">a</article>', '<div class="r-lg">a</div>', '<kbd class="kbd r-lg">K</kbd>',
+  ]) assert.deepEqual(said({ 'a.html': markup }), [], markup)
+})
+
+test('the inset of a tray is the sheet\'s it holds', () => {
+  const tray = (name: string, inside = '<div class="sheet">a</div>') => said({ 'a.html': `<div class="tray ${name}">${inside}</div>` })
+  for (const name of ['p-lg', 'p(0)', 'px-md', 'pt(8)']) assert.deepEqual(tray(name), [`lost-inset ${name}`])
+  assert.deepEqual(tray('p-md', '<article class="card">a</article>'), ['lost-inset p-md'])
+  for (const name of ['p(4)', 'p-3xs', 'gap-md', 'p-lg@md']) assert.deepEqual(tray(name), [], name)
+  // A tray that holds no sheet, or holds it in an element of the page's own, has the room it needs.
+  for (const inside of ['<nav class="nav" aria-label="a"></nav>', '<div class="p-md"><div class="sheet">a</div></div>']) assert.deepEqual(tray('p(12)', inside), [])
+})
+
+test('a utility is held against the library\'s own stylesheet, and only where it is known what a utility writes', () => {
+  const markup = '<article class="card r-sm">a</article><button type="button" class="btn bg-blue-60">a</button><div class="tray p-lg"><div class="sheet">a</div></div>'
+  const files = [{ path: 'app.css', content: styles }, { path: 'a.html', content: markup }]
+  const codes = (contracts_: typeof contracts, options: object) => checkProject(files, contracts_, { root, ...utilities, ...options }).flatMap(({ diagnostics }) => diagnostics.map(({ code }) => code))
+  assert.deepEqual(codes(contracts, {}), ['lost-corner', 'lost-state', 'lost-inset'])
+  assert.deepEqual(codes(contracts, { sets: undefined }), [])
+  assert.deepEqual(codes(contracts, { complete: false }), [])
+  assert.deepEqual(codes(contracts.map(contract => contract.name === 'button' ? { ...contract, source: 'ui/button.json' } : contract), {}), ['lost-corner', 'lost-inset'])
+  // They say how something looks, so no build stops for them.
+  assert.ok(checkProject(files, contracts, { root, ...utilities, strict: true }).every(({ diagnostics }) => diagnostics.every(({ severity }) => severity === 'warning')))
+})
+
+/** Every preview of the site, every working example and the example of every contract: the markup people copy. */
+test('no preview and no example has a utility that undoes a component', () => {
+  const site = new URL('../../../site/', import.meta.url)
+  const files = [
+    ...globSync('content/**/content.mdx', { cwd: site }).flatMap(path => {
+      const source = readFileSync(new URL(path, site), 'utf8')
+      return [...source.matchAll(/(?:html=\{|export const \w+ = )`([\s\S]*?)`/g)].map(match => ({ path: `${path}:${source.slice(0, match.index).split('\n').length}.html`, content: match[1] }))
+    }),
+    ...globSync('examples/**/*.html', { cwd: site }).map(path => ({ path, content: readFileSync(new URL(path, site), 'utf8') })),
+    ...contracts.map(contract => ({ path: `${contract.name}.html`, content: String(contract.example ?? '') })),
+  ]
+  assert.ok(files.length > 1000)
+  const found = checkProject([{ path: 'app.css', content: styles }, ...files], contracts, { root, ...utilities })
+    .flatMap(({ file, diagnostics }) => diagnostics.filter(({ code }) => code === 'never-hidden' || code.startsWith('lost-')).map(({ line, message }) => `${file} ${line}: ${message}`))
+  assert.deepEqual(found, [])
 })
 
 test('an icon whose drawing an expression brings is drawn', () => {

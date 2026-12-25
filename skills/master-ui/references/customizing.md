@@ -12,6 +12,22 @@ A change belongs on the lowest step that can express it. Each step up costs more
 
 A property the contract gives a default is declared on the component's own class, so a value set on an ancestor does not reach it. Set it on the element itself, as in step 3.
 
+## What a utility may change
+
+A utility comes after every rule of the library, so it wins in every state of the component too. Use one for where the component stands and how much room it takes: width and its limits, margin, `self-end`, `grow(1)`, `grid-col-span(2)`, `hidden`. A color is safe on text or an icon that has no states (`heading`, `icon`, `table-cell`). What the component draws is worked out together, and a utility replaces one result of it:
+
+| Instead of | Write | Because |
+| --- | --- | --- |
+| A color, a background, a border color or a shadow on a control: `btn bg-blue-60`, `btn btn-quiet fg-text-muted` | The modifier for its role, with its states (`btn-primary`, `btn-danger`), or a token on the element. `btn-quiet` is muted already | It also wins on hover, pressed, on and disabled, so that part stops changing |
+| `r-lg` or `pill` on a component: `card r-lg`, `btn pill` | Its radius property, `(--card-radius:var(--radius-lg))`, or its modifier, `btn-pill` | Its parts and its holder measure their corners from the property |
+| Padding where the contract has a property for it: `card p-lg` | `(--card-padding:1.5rem)` | Parts such as `card-media` are placed by the property |
+| Padding on a `tray` that holds a `sheet` | Padding on the sheet, or on an element inside it | The tray's corner is the sheet's plus its 4px inset |
+| `flex`, `grid` or `grid-cols(2)` on something hidden at times | The utility on an element inside it, `grid:popover-open`, or `hidden[hidden]` beside it | A display utility wins over what hides the element |
+
+Padding on a component that only holds content does no harm (`list px-sm`). When no modifier, property or token says what is wanted, go up a step at the top of this page instead of adding a second utility to repair the first.
+
+`npx master-ui check` warns of the clear cases: `lost-state`, `lost-corner` and `lost-inset`; `never-hidden` is an error. It does not judge other padding, so read the contract's properties before writing it.
+
 ## A project's own material
 
 These are the needs a project with its own material (a paper, a brand's surfaces, its own type) meets most often, and the step for each. Read the installed contract for the exact properties: a version older than these hooks does not have them.
