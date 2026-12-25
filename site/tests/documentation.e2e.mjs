@@ -39,7 +39,7 @@ async function serve(directory) {
 before(async () => {
   await mkdir(evidence, { recursive: true })
   ;({ server, origin } = await serve(output))
-  browser = await { chromium, firefox, webkit }[engine].launch()
+  browser = await { chromium, firefox, webkit }[engine].launch({ channel: process.env.MASTER_UI_BROWSER_CHANNEL })
 })
 after(async () => {
   await browser?.close()

@@ -38,7 +38,7 @@ before(async () => {
   })
   await server.listen()
   origin = server.resolvedUrls!.local[0]
-  browser = await browsers[engine as keyof typeof browsers].launch()
+  browser = await browsers[engine as keyof typeof browsers].launch({ channel: process.env.MASTER_UI_BROWSER_CHANNEL })
 })
 
 after(async () => {
