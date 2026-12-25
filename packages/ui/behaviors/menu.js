@@ -3,7 +3,8 @@
  *
  * Without script a menu is a popover of buttons and links, and it is complete: the browser opens and closes
  * it, Tab moves through the items and Esc returns focus to the button. `menu(root)` adds the keys of a
- * menu. When the menu opens, focus moves to its first item; the arrow keys, Home, End and typed letters
+ * menu. When the menu opens, focus moves to its first item, or, where the menu begins with radios, to the one
+ * that is checked; the arrow keys, Home, End and typed letters
  * move focus through the items, skipping hidden and disabled ones; Tab closes the menu. An item with a
  * submenu opens it with the arrow that points into it, and the opposite arrow or Escape closes the submenu
  * and returns to that item. A submenu is a menu: attach the behavior to it too.
@@ -53,6 +54,23 @@ function openerOf(root) {
 }
 
 /**
+ * Where the keys start in a menu that opens: its first item. A menu that begins with a choice of one, a list of
+ * orders or of themes, starts on the item that is chosen, as a select does, so the keys leave from where the
+ * reader is. Radios further down, under actions, leave the first action where a reader expects it.
+ * @param {Element[]} items The items the keys may land on.
+ * @param {(item: Element) => HTMLElement} control What takes focus in an item.
+ */
+function startOf(items, control) {
+  const [first] = items
+  const radio = first && /** @type {HTMLInputElement} */ (control(first))
+  if (!radio?.matches('input[type="radio"]') || !radio.name) return first
+  return items.find((item) => {
+    const each = /** @type {HTMLInputElement} */ (control(item))
+    return each.matches('input[type="radio"]') && each.checked && each.name === radio.name && each.form === radio.form
+  }) ?? first
+}
+
+/**
  * @param {HTMLElement} root The element with the `menu` class and the popover attribute.
  * @returns {() => void} Removes everything the behavior added.
  */
@@ -79,6 +97,8 @@ export function menu(root) {
   const drawn = (/** @type {Element} */ item) => item.checkVisibility?.() ?? true
   /** The items of this menu the keys may land on. */
   const items = () => own().filter((item) => enabled(item) && enabled(control(item)) && drawn(item))
+  /** The item focus starts on as this menu opens. */
+  const start = () => startOf(items(), control)
   /**
    * The item the keys land on a step from another, wrapping at the ends. Counted from where that one stands
    * among all of them, so an item a press focused that the keys pass over, one with aria-disabled, goes to
@@ -116,7 +136,7 @@ export function menu(root) {
     const list = items()
     let to
     if (waiting !== undefined) {
-      if (active === waiting || lost) to = list[0]
+      if (active === waiting || lost) to = start()
     } else if (held && (lost || held.contains(active)) && !(root.contains(held) && enabled(control(held)) && !held.closest('[hidden]'))) {
       const at = before.indexOf(held)
       to = [...before.slice(at + 1), ...before.slice(0, Math.max(at, 0)).reverse()].find((item) => list.includes(item)) ?? list[0]
@@ -153,7 +173,7 @@ export function menu(root) {
       held = item?.closest('.menu') === root ? item : null
       return
     }
-    const first = items()[0]
+    const first = start()
     // Nothing to focus yet: what has it now keeps it until an item arrives.
     waiting = first ? undefined : active
     // Opened by a press, the first item takes focus for the keys that may follow without a ring: Safari would
@@ -232,7 +252,7 @@ export function menu(root) {
       // or a hover, opens no more: focus is moved into it here.
       if (!isOpen(sub)) /** @type {HTMLElement} */ (sub).showPopover({ source: control(current) })
       else {
-        const first = [...sub.querySelectorAll('.menu-item')].find((item) => item.closest('.menu') === sub && enabled(item) && enabled(control(item)) && drawn(item))
+        const first = startOf([...sub.querySelectorAll('.menu-item')].filter((item) => item.closest('.menu') === sub && enabled(item) && enabled(control(item)) && drawn(item)), control)
         if (first) control(first).focus()
       }
       return

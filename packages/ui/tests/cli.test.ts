@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -300,6 +300,31 @@ test('a contract of the project\'s that leaves fields out is found and read', ()
     write('master-ui.json', JSON.stringify({ contracts: [null, 'ui'], material: { stylesheets: [], samples: ['ui'] } }))
     assert.equal(run('check').status, 0)
   } finally { remove() }
+})
+
+test('a stylesheet whose contract is not written yet is named, and keeps no other from being read', () => {
+  const root = mkdtempSync(join(tmpdir(), 'master-ui-package-'))
+  const source = fileURLToPath(new URL('..', import.meta.url))
+  try {
+    // The package as it stands, but for its own code, which finds the package by where it is itself, and one contract.
+    for (const entry of readdirSync(source)) {
+      if (entry === 'bin' || entry === 'check') cpSync(join(source, entry), join(root, entry), { recursive: true })
+      else if (entry !== 'components') symlinkSync(join(source, entry), join(root, entry))
+    }
+    mkdirSync(join(root, 'components'))
+    for (const file of readdirSync(join(source, 'components'))) if (file !== 'kbd.json') symlinkSync(join(source, 'components', file), join(root, 'components', file))
+    const run = (...args: string[]) => {
+      const result = spawnSync(process.execPath, [join(root, 'bin/master-ui.js'), ...args], { cwd: root, encoding: 'utf8' })
+      return { status: result.status, out: result.stdout, err: result.stderr }
+    }
+    const read = run('read', 'badge', 'kbd')
+    assert.match(read.out, /^# badge: /)
+    assert.equal(read.err.trim(), '"kbd" has a stylesheet and no contract: components/kbd.json is not in the package.')
+    assert.equal(run('example', 'badge').status, 0)
+    assert.equal(run('list').status, 0)
+    assert.deepEqual(run('own', 'kbd'), { status: 1, out: '', err: '"kbd" has a stylesheet and no contract: components/kbd.json is not in the package.\n' })
+    assert.equal(existsSync(join(root, 'ui')), false, 'nothing is written')
+  } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
 test('read prints each part of one contract that is named', () => {

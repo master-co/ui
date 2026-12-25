@@ -50,7 +50,7 @@ for (const file of [...components, ...layouts]) {
       for (const base of owners(entry)) {
         const owner = own.get(base) ?? index.classes.get(base)?.entry
         assert.ok(owner, `${entry.name}: "${base}" is not a class of any contract`)
-        if (entry.kind === 'part') assert.equal(owner!.kind, 'root', `${entry.name}: a part belongs to a root`)
+        if (entry.kind === 'part') assert.notEqual(owner!.kind, 'modifier', `${entry.name}: a part belongs to a root, or to the part of one that lays it out`)
         if (entry.kind === 'modifier') assert.notEqual(owner!.kind, 'modifier', `${entry.name}: a modifier goes with a root or a part`)
       }
     }

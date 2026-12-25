@@ -14,6 +14,11 @@
     --navbar-height: 3.5rem;
     --navbar-padding-x: 1rem;
     --navbar-color: var(--color-surface-base);
+    /*
+     * The quiet words of the bar. Over the pane whatever passes under it shows through, a bright picture as much as
+     * the page, and the muted ink fell to 3:1 there: with the pane drawn they stand a step firmer.
+     */
+    --navbar-ink: var(--color-text-muted);
     position: sticky;
     /* The navbar behavior writes how far a phone's keyboard has panned the page, so the bar stays in sight. */
     top: var(--navbar-offset, 0px);
@@ -72,6 +77,8 @@
      * through a bar unseen.
      */
     @supports not (container-type: scroll-state) {
+      --navbar-ink: var(--color-text-body);
+
       @supports (animation-timeline: scroll()) {
         &:not(.navbar-floating, .navbar-pane)::before {
           /* Where nothing scrolls the timeline is inactive and the pane stays clear: nothing passes under the bar. */
@@ -92,8 +99,12 @@
      * container that scrolls; where the content scrolls in a region beside the bar or under it (a list beside a
      * detail panel, each with its own scrollbar), the bar never sticks, and the words would pass through it.
      */
-    &.navbar-pane::before {
-      opacity: 1;
+    &.navbar-pane {
+      --navbar-ink: var(--color-text-body);
+
+      &::before {
+        opacity: 1;
+      }
     }
 
     /* Floating: a bar that hovers over the page with a margin around it, always in its material. */
@@ -105,6 +116,7 @@
       --navbar-height: 3rem;
       --navbar-padding-x: .5rem;
       --navbar-color: var(--color-surface-floating);
+      --navbar-ink: var(--color-text-body);
       /* It hovers below the status bar, where its margin alone would leave it under it, and follows a phone's keyboard as every bar does. */
       top: calc(max(.75rem, env(safe-area-inset-top, 0px)) + var(--navbar-offset, 0px));
       min-height: var(--navbar-height);
@@ -247,7 +259,7 @@
     border-radius: calc(var(--radius-control-sm) * var(--corner-scale));
     corner-shape: var(--corner-shape);
     background: transparent;
-    color: var(--color-text-muted);
+    color: var(--navbar-ink, var(--color-text-muted));
     font: inherit;
     font-weight: var(--font-weight-control);
     white-space: nowrap;
@@ -260,6 +272,11 @@
     transition-property: color, background-color;
     transition-duration: var(--duration-quick);
     transition-timing-function: var(--easing-glide);
+
+    /* The bar is stuck and its pane drawn: a query is answered by the bar for what it holds, not for itself. */
+    @container navbar scroll-state(stuck: top) {
+      color: var(--color-text-body);
+    }
 
     @media (hover: hover) {
       &:hover:not(:disabled, [aria-disabled="true"]) {
@@ -331,6 +348,17 @@
     align-items: center;
     gap: .5rem;
     margin-inline-start: auto;
+  }
+
+  /* A quiet button at the end wears the links' ink over the pane. Off it, it keeps its own. */
+  .navbar:is(.navbar-floating, .navbar-pane) .navbar-end {
+    --btn-quiet-ink: var(--navbar-ink);
+  }
+
+  .navbar-end {
+    @container navbar scroll-state(stuck: top) {
+      --btn-quiet-ink: var(--color-text-body);
+    }
   }
 
   /*

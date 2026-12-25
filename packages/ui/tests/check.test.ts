@@ -17,6 +17,12 @@ test('a part belongs inside its root', () => {
   assert.deepEqual(codes('<dialog class="dialog" aria-label="Rename"><h2 class="dialog-title">Rename</h2></dialog>'), [])
 })
 
+test('a part laid out by another part belongs inside that part', () => {
+  const step = (inside: string, beside = '') => `<ul class="checklist"><li class="checklist-item"><label class="checklist-label"><input type="checkbox" class="checkbox"><span class="checklist-body"><span class="checklist-title">Add a domain</span></span>${inside}</label>${beside}</li></ul>`
+  assert.deepEqual(codes(step('<span class="checklist-end">3 min</span>')), [])
+  assert.deepEqual(codes(step('', '<span class="checklist-end">3 min</span>')), ['outside-root'], 'beside the label the end falls under the row')
+})
+
 test('a part whose root is not in the file is a fragment and is left alone', () => {
   assert.deepEqual(codes('<h2 class="dialog-title">Rename</h2>'), [])
 })

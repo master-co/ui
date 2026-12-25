@@ -1331,8 +1331,9 @@ export function chartLayout(config = {}) {
     keys.sort((a, b) => b.until - a.until)
     // What stands over the plot: a place across it, and its reach in em from there. Each is in the first line
     // from a plot `since` wide `until` one that wide, and a line higher from one `rise` wide, or any, until one
-    // `high` wide. What is `near` stands under the first line and not in it.
-    /** @type {{ x: number, from: number, to: number, since: number, until: number, rise?: number, high: number, near?: boolean }[]} */
+    // `high` wide; `top` is that width for what stands two lines higher. What is `near` stands under the first line
+    // and not in it.
+    /** @type {{ x: number, from: number, to: number, since: number, until: number, rise?: number, high: number, top?: number, near?: boolean }[]} */
     const row = []
     /** The width of plot, in em, from which two in one line there are apart: none where they never meet. */
     const apart = (/** @type {{ x: number, from: number, to: number }} */ a, /** @type {{ x: number, from: number, to: number }} */ b) => {
@@ -1350,11 +1351,12 @@ export function chartLayout(config = {}) {
       // It begins at the line, or ends at it where that side has room in the narrowest plot and the other has not.
       // A band's label begins at its near edge or ends at its far one.
       const long = span(each.reference.label) + 0.4
-      const sides = [{ x: each.place, from: 0, to: long, start: true, fits: long / Math.max(1 - each.place, 0.0001) }, { x: each.far, from: -long, to: 0, start: false, fits: (long - hang) / Math.max(each.far, 0.0001) }].filter((side) => side.fits <= plot || (side.start && raised.length))
-      if (!sides.length) return null
-      // Over a strip plot's first median the side after the line is open to a label of any length, since one written in
-      // the plot would stand on that median: where the label is too long for the side, the stylesheet, told how far the
-      // plot's end is, moves it back to end there.
+      const both = [{ x: each.place, from: 0, to: long, start: true, fits: long / Math.max(1 - each.place, 0.0001) }, { x: each.far, from: -long, to: 0, start: false, fits: (long - hang) / Math.max(each.far, 0.0001) }]
+      // The side after the line is open to a label of any length where neither side holds it, since one written in the
+      // plot would stand on its rows, and over a strip plot's first median: where the label is too long for the side,
+      // the stylesheet, told how far the plot's end is, moves it back to end there.
+      const held = both.some((side) => side.fits <= plot) && !raised.length
+      const sides = both.filter((side) => side.fits <= plot || (side.start && !held))
       const end = { x: 1, from: 0.4 - long, to: 0 }
       /** The width of plot from which a label on one side is clear of another, or of a figure under it. */
       const clears = (/** @type {typeof sides[number]} */ side, /** @type {typeof row[number]} */ other) => {
@@ -1366,20 +1368,24 @@ export function chartLayout(config = {}) {
       // Where a value, a key or another label stands in its way it is a line higher, until the plot is wide
       // enough for them to be apart, or the other has left the first line. A line higher it must be clear of the
       // labels that are a line higher too. It takes the side that holds it clear of those in the narrowest plot,
-      // and of two that do, the one it comes down first on.
-      const [side, until] = sides.map((side) => {
+      // and of two that do, the one it comes down first on. Where neither side is clear of them it stands two lines
+      // higher, on the side that is clear there.
+      const [side, until, meets] = sides.map((side) => {
         const until = Math.max(0, ...line.map((other) => (clears(side, other) > other.since ? Math.min(clears(side, other), other.until) : 0)))
         const meets = Math.max(0, ...line.map((other) => {
           const meets = Math.min(until, other.high, clears(side, other))
           return meets > (other.rise ?? 0) ? meets : 0
         }))
-        return /** @type {const} */ ([side, until, meets])
-      }).sort((a, b) => (raised.length ? Math.max(a[2], least) - Math.max(b[2], least) || Math.max(a[1], least) - Math.max(b[1], least) : 0) || Math.max(a[0].fits, a[2], least) - Math.max(b[0].fits, b[2], least) || Math.max(a[1], least) - Math.max(b[1], least))[0]
+        const tops = meets > least ? Math.max(0, ...line.map((other) => Math.min(until, other.top ?? 0, clears(side, other)))) : 0
+        return /** @type {const} */ ([side, until, meets, tops])
+      }).sort((a, b) => (raised.length ? Math.max(a[2], least) - Math.max(b[2], least) || Math.max(a[1], least) - Math.max(b[1], least) : 0) || (a[2] > least && b[2] > least ? Math.max(a[3], least) - Math.max(b[3], least) : 0) || Math.max(a[0].fits, a[2], least) - Math.max(b[0].fits, b[2], least) || Math.max(a[1], least) - Math.max(b[1], least))[0]
       const since = until > least ? until : 0
-      line.push({ x: side.x, from: side.from, to: side.to, since, until: Infinity, high: since })
-      if (side.fits <= plot) return { side, until }
-      line.push({ ...end, since, until: side.fits, high: Math.min(since, side.fits) })
-      return { side, until, rule: round(1 - side.x, 4) }
+      const top = meets > least
+      const higher = (/** @type {number} */ width) => (top ? { high: 0, top: width } : { high: width })
+      line.push({ x: side.x, from: side.from, to: side.to, since, until: Infinity, ...higher(since) })
+      if (side.fits <= plot) return { side, until, top }
+      line.push({ ...end, since, until: side.fits, ...higher(Math.min(since, side.fits)) })
+      return { side, until, top, rule: round(1 - side.x, 4) }
     }
     // The width at which each such label comes down to the first line, were no key over the plot.
     const alone = [...row]
@@ -1388,7 +1394,7 @@ export function chartLayout(config = {}) {
     for (const each of placed) {
       if (each.level) continue
       const at = over(each, alone)
-      if (at && each.kind !== 'band') down.set(each, at.until > least ? at.until : 0)
+      if (each.kind !== 'band') down.set(each, at.until > least ? at.until : 0)
     }
 
     // The keys stand side by side from the plot's end.
@@ -1406,20 +1412,27 @@ export function chartLayout(config = {}) {
     // which stays on its line. That is from the width at which the label comes down: in a narrower plot it is a
     // line higher anyway, over a value or another label, and two lines hold no other place, so the keys keep the
     // first line there. A key stands over a line from a plot `-to / (1 - x)` em wide until one `sample / (1 - x)`
-    // wide. A label too long for either side is written in the plot, and its line stops under a key as it stops
-    // under nothing.
+    // wide.
     const under = [...down].filter(([each, from]) => places.some((place) => -place.to / Math.max(1 - each.place, epsilon) < place.until && place.sample / Math.max(1 - each.place, epsilon) > Math.max(from, least)))
     // From what width of plot the keys stand a line higher: any, one, or none.
     const highest = Math.max(0, ...under.map(([, from]) => from))
     const rise = crowded || (under.length > 0 && highest <= least) ? 0 : under.length ? highest : Infinity
-    for (const { each, until, sample, label, to } of places) {
+    // What a key takes of the row over the plot: the first line until the keys rise, and a line higher from there, or
+    // two, for as long as it is written.
+    const keyed = (/** @type {boolean} */ top) => places.map(({ until, sample, to }) => {
+      const high = rise < until
+      return { x: 1, from: -sample, to, since: 0, until: high ? rise : until, rise: high ? rise : Infinity, high: high && !top ? until : 0, top: high && top ? until : 0 }
+    })
+    // They stand two lines higher where a label would have to, to clear them: over its bar's value it is a line higher
+    // itself, and stays the nearer of the two to its line.
+    const trial = [...row, ...keyed(false)]
+    const top = Number.isFinite(rise) && !alone.some((other) => other.top) && placed.filter((each) => !each.level).map((each) => over(each, trial).top).includes(true)
+    for (const { each, until, sample, label } of places) {
       const carried = { ...(Number.isFinite(until) ? { until } : null), ...(rise > 0 && Number.isFinite(rise) ? { need: up(rise) } : null) }
       drawn.get(each.reference)?.rules.push({ classes: `chart-rule chart-rule-key${each.kind === 'band' ? ' chart-rule-wash' : each.tone}`, x1: '0', y1: '0', x2: '1.25em', y2: '0', room: sample, ...carried })
-      drawn.get(each.reference)?.values.push({ text: each.reference.label, classes: `chart-note chart-note-key${Number.isFinite(rise) ? ' chart-note-high' : ''}`, x: '0', y: '0', room: label, ...carried })
-      // In the first line until the keys rise, and a line higher from there for as long as it is written.
-      const high = rise < until
-      row.push({ x: 1, from: -sample, to, since: 0, until: high ? rise : until, rise: high ? rise : Infinity, high: high ? until : 0 })
+      drawn.get(each.reference)?.values.push({ text: each.reference.label, classes: `chart-note chart-note-key${Number.isFinite(rise) ? ' chart-note-high' : ''}${top ? ' chart-note-top' : ''}`, x: '0', y: '0', room: label, ...carried })
     }
+    row.push(...keyed(top))
 
     // Then the lines themselves, and the labels of those that run down the plot.
     for (const each of placed) {
@@ -1465,10 +1478,7 @@ export function chartLayout(config = {}) {
       if (each.level) continue
       // A line down the plot crosses every row of it, so its label stands over the plot, at the line's top end.
       const at = over(each, row)
-      if (at) out.values.push({ text: reference.label, classes: `chart-note${at.side.start ? ' chart-note-start' : ''} chart-note-over${at.until > least ? ' chart-note-high' : ''}`, x: percent(at.side.x), y: '0%', ...(at.rule === undefined ? null : { rule: at.rule }), ...(at.until > least && Number.isFinite(at.until) ? { until: up(at.until) } : null) })
-      // A label too long for either side is written beside the line, within the plot, on the side with more room. Over
-      // the medians of a strip plot none is.
-      else out.values.push({ text: reference.label, classes: `chart-note${place < 0.5 ? ' chart-note-start' : ''} chart-note-under`, x: percent(place), y: '0%' })
+      out.values.push({ text: reference.label, classes: `chart-note${at.side.start ? ' chart-note-start' : ''} chart-note-over${at.until > least ? ' chart-note-high' : ''}${at.top ? ' chart-note-top' : ''}`, x: percent(at.side.x), y: '0%', ...(at.rule === undefined ? null : { rule: at.rule }), ...(at.until > least && Number.isFinite(at.until) ? { until: up(at.until) } : null) })
     }
     for (const each of placed) {
       const out = drawn.get(each.reference)

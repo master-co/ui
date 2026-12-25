@@ -97,7 +97,7 @@ A page has no real size, so its cover is the kind that may be a **plan**: the wh
 | `cover-check`, `cover-check-round`, `cover-check-on` | A checkbox, a radio, and the checked state. |
 | `cover-switch`, `cover-track` + `cover-knob`, `cover-ring` | A switch; a track filled to `--fill` with its thumb; the same amount as a ring. |
 | `cover-chip`, `cover-badge`, `cover-key`, `cover-tip` | A filter pill, a badge, a keycap and a tooltip. |
-| `cover-avatar`, `cover-avatar-photo`, `cover-avatars` | Initials, a photo's tone, and a stack. Set `--cover-surface` on the surface they stand on and `--d` for their size. |
+| `cover-avatar`, `cover-avatar-photo`, `cover-avatars` | Initials, a photo's tone, and a stack. A sheet and a float name their color in `--cover-surface`; on another surface set it, and `--d` for their size. |
 | `cover-dot`, `cover-star`, `cover-marker`, `cover-day`, `cover-spinner` | A marker dot, a rating star, a step's marker (`-current`, `-done`), a calendar day (`-today`) and a spinner at rest. |
 | `cover-swatch`, `cover-swatch-on` | A color disc in its `cover-hue-<n>` mark (or `--swatch`), and the chosen one in its ring. |
 | `cover-bubble`, `cover-bubble-sent` | A received message and a sent one, each tight at the corner toward its author. |

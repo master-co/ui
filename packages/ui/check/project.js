@@ -80,7 +80,10 @@ export function readContracts(root) {
   /** @type {Map<string, ProjectContract>} */
   const found = new Map()
   for (const file of stylesheets.filter(file => file !== 'theme.css')) {
-    const contract = JSON.parse(read(join(pkgRoot, file.replace(/\.css$/, '.json'))))
+    const beside = join(pkgRoot, file.replace(/\.css$/, '.json'))
+    // A stylesheet that is still being written has no contract yet: every other one is read all the same.
+    if (!existsSync(beside)) continue
+    const contract = JSON.parse(read(beside))
     found.set(contract.name, { ...contract, source: `@master/ui/${file.replace(/\.css$/, '.json')}` })
   }
   const settings = readSettings(root)

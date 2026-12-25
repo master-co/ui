@@ -39,7 +39,8 @@ const axes: { name: string, config: ChartConfig, kept: number, long?: boolean }[
  * Charts with a reference: a target over bars, a limit and a moment on a line, a budget where the bars run across.
  * Then the same with every bar's value written, where a line and a label have figures to keep clear of: values
  * just short of the budget, values just under the target with two bars marked, a row marked, and moments along a
- * year of names.
+ * year of names. Last, labels that two lines over the plot do not hold: a label and a key over the values of tall
+ * bars, one longer than either side of its line, and four lines side by side.
  */
 const references: ChartConfig[] = [
   { type: 'bar', label: 'Deployments', labels: week, series: [{ name: 'Deployments', values: [42, 58, 36, 71, 64, 22, 18] }], references: [{ value: 50, label: 'Target 50' }] },
@@ -52,6 +53,10 @@ const references: ChartConfig[] = [
   { type: 'bar', values: true, label: 'Deployments', labels: week, series: [{ name: 'Deployments', values: [42, 58, 36, 47, 52, 49, 78] }], references: [{ value: 50, label: 'Target 50' }, { at: 'Sat', label: 'Freeze' }] },
   { type: 'bar', mark: 'lollipop', values: true, label: 'Deployments', labels: week, series: [{ name: 'Deployments', values: [42, 58, 36, 47, 52, 49, 78] }], references: [{ value: 50, label: 'Target 50' }, { value: 30, label: 'Floor 30' }] },
   { type: 'pareto', label: 'Failures', labels: ['Tests', 'Build', 'Config', 'Timeout', 'Network', 'Disk'], series: [{ name: 'Failures', values: [148, 96, 41, 22, 14, 9] }], references: [{ value: 80, label: '80%' }] },
+  { type: 'bar', values: true, label: 'Deployments', labels: week, series: [{ name: 'Deployments', values: [82, 21, 58, 48, 99, 79, 94] }], references: [{ at: 'Sun', label: 'Release' }, { value: 34, label: 'Average' }] },
+  { type: 'bar', mark: 'lollipop', values: true, label: 'Deployments', labels: week, series: [{ name: 'Deployments', values: [82, 21, 58, 48, 99, 79, 94] }], references: [{ at: 'Sun', label: 'Release' }, { value: 34, label: 'Average' }] },
+  { type: 'bar', horizontal: true, values: true, label: 'Spend', labels: week, series: [{ name: 'Spend', values: [40, 34, 7, 80, 85, 26, 50] }], references: [{ from: 71, to: 86, label: 'Service level objective' }] },
+  { type: 'bar', horizontal: true, label: 'Spend', labels: week, series: [{ name: 'Spend', values: [8, 76, 54, 100, 81, 43, 50] }], references: [{ value: 37, label: 'Last year' }, { value: 34, label: 'Plan' }, { value: 19, label: 'Limit 300 ms' }, { value: 31, label: 'Budget' }] },
 ]
 /** Two groups back to back: many short names between them, a few long ones with every value written, and both at their longest. */
 const pyramids: ChartConfig[] = [

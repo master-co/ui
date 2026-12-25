@@ -100,6 +100,8 @@ function take(/** @type {string} */ directory, /** @type {string} */ shown, /** 
 }
 
 const stylesheetOf = (/** @type {string} */ name) => imports.find(file => file.endsWith(`/${name}.css`))
+/** What is said of a stylesheet whose contract is not beside it, as while a component is being written. */
+const noContract = (/** @type {string} */ name) => `"${name}" has a stylesheet and no contract: ${stylesheetOf(name)?.replace(/\.css$/, '.json')} is not in the package.`
 
 /**
  * The markup the documentation shows, built into the package.
@@ -139,7 +141,9 @@ function diff(/** @type {string} */ before, /** @type {string} */ after) {
 function upstream(/** @type {string} */ name) {
   const stylesheet = stylesheetOf(name)
   if (!stylesheet) fail(`"${name}" is not a Master UI stylesheet. Run "master-ui list".`)
-  const contract = JSON.parse(read(join(pkgRoot, /** @type {string} */ (stylesheet).replace(/\.css$/, '.json'))))
+  const beside = /** @type {string} */ (stylesheet).replace(/\.css$/, '.json')
+  if (!existsSync(join(pkgRoot, beside))) fail(noContract(name))
+  const contract = JSON.parse(read(join(pkgRoot, beside)))
   /** @type {Record<string, string>} */
   const files = { [`${name}.css`]: read(join(pkgRoot, /** @type {string} */ (stylesheet))), [`${name}.json`]: `${JSON.stringify({ ...contract, $schema: 'https://ui.master.co/contract.schema.json' }, null, 2)}\n` }
   if (contract.behavior) {
@@ -247,7 +251,8 @@ const commands = {
       if (!contract) {
         missing.push(page ? `"${name}" is a ${page.kind}: markup, with no contract of its own. Print it with "master-ui example ${name}".`
           : known.length ? `"${name}" may be ${known.map(item => item.name).join(', ')}: read the one that fits.`
-            : `No contract is named "${name}" and no contract has a class "${name}". Try "master-ui find <words>".`)
+            : stylesheetOf(name) ? noContract(name)
+              : `No contract is named "${name}" and no contract has a class "${name}". Try "master-ui find <words>".`)
         continue
       }
       if (known.length) console.error(`"${name}" is in ${contract.name}.`)

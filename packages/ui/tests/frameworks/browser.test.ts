@@ -6,6 +6,7 @@ import { chromium, firefox, webkit, type Browser, type Locator, type Page } from
 import { createServer, type ViteDevServer } from 'vite'
 import { verifyComponentGeometry } from '../components/geometry.ts'
 import { verifyChartGeometry } from '../components/chart-geometry.ts'
+import { chartMarkup, type ChartConfig } from '../../behaviors/chart.js'
 import { compile, contracts } from '../support.ts'
 import { demoDocument } from '@master/internal-site/demo/reference/document.ts'
 import { uiSource } from '../../../../site/utils/ui-source.ts'
@@ -81,6 +82,36 @@ test(`${engine}: a chart's names never meet or leave the plot, a chart on its wa
   await t.test('light', () => verifyChartGeometry(browser, css))
   await t.test('dark, from the right', () => verifyChartGeometry(browser, css, { scheme: 'dark', direction: 'rtl' }))
   await t.test('forced colors', () => verifyChartGeometry(browser, css, { forcedColors: true }))
+})
+
+test(`${engine}: on a phone set to large text a chart keeps a plot beside its words, and at the usual size its words are whole`, async () => {
+  const css = await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8')
+  const share = (value: number) => `${value}%`
+  const charts: ChartConfig[] = [
+    { type: 'bar', horizontal: true, values: true, labels: ['Installation', 'Default theme', 'Command'], series: [{ name: 'Visitors', values: [4820, 1360, 412] }] },
+    { type: 'funnel', labels: ['Visits', 'Sign-ups', 'Activated'], series: [{ name: 'People', values: [12480, 4210, 2380] }] },
+    { type: 'slope', change: true, format: share, labels: ['2024', '2025'], series: [{ name: 'Tokyo', values: [71, 84] }, { name: 'Frankfurt', values: [64, 79] }] },
+    { type: 'waterfall', horizontal: true, labels: ['Revenue', 'Cost of sales', 'Operating profit'], series: [{ name: 'Profit', values: [840, -310, 530] }] },
+  ]
+  const figures = charts.map(config => `<figure class="chart">${chartMarkup({ label: 'Chart', ...config })}</figure>`).join('')
+  for (const [text, least] of [[16, 96], [24, 60], [32, 16]] as const) {
+    const page = await browser.newPage({ viewport: { width: 342, height: 900 } })
+    try {
+      await page.setContent(`<!doctype html><html style="font-size: ${text}px"><head><style>${css}</style></head><body style="margin: 0">${figures}</body></html>`)
+      const read = await page.evaluate(() => [...document.querySelectorAll('.chart')].map(chart => ({
+        plot: chart.querySelector('.chart-plot')!.getBoundingClientRect().width,
+        words: parseFloat(getComputedStyle(chart.querySelector('.chart-body')!).fontSize),
+        chart: parseFloat(getComputedStyle(chart).fontSize),
+      })))
+      for (const [index, { plot, words, chart }] of read.entries()) {
+        const where = `${charts[index]!.type} at ${text}px text`
+        assert.ok(plot >= least, `${where}: the plot is ${plot}px wide`)
+        assert.ok(words >= 12 || words === chart, `${where}: the words are ${words}px`)
+        if (text === 16) assert.equal(words, chart, `${where}: the words keep their size`)
+      }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `nothing leaves the page at ${text}px text`)
+    } finally { await page.close() }
+  }
 })
 
 test(`${engine}: a linked card owns its hover and focus inside a linked card`, async () => {
@@ -1884,6 +1915,96 @@ test(`${engine}: more contrast firms the lines and the quiet inks, and a project
   }
 })
 
+test('an error that a press sets off waits for the release, so the button under it is still there', async () => {
+  const page = await browser.newPage({ viewport: { width: 600, height: 500 } })
+  try {
+    await page.setContent(`<style>${await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8')}</style><form class="p-lg flex flex-col gap-md">
+      <div class="field"><label for="mail">Email</label><input class="input" id="mail" type="email" required><p class="field-error">Write an address with an @ in it.</p></div>
+      <button type="button" class="btn">Continue</button></form>`)
+    await page.evaluate(() => document.querySelector('.btn')!.addEventListener('click', () => { document.title = 'clicked' }))
+    await page.locator('#mail').pressSequentially('nobody')
+    const before = await box(page.locator('.btn'))
+    await page.mouse.move(before.x + before.width / 2, before.y + before.height - 4)
+    await page.mouse.down()
+    await page.waitForTimeout(80)
+    assert.equal((await box(page.locator('.btn'))).height, before.height)
+    assert.ok(Math.abs((await box(page.locator('.btn'))).y - before.y) < 1, 'the button stays under the pointer while it is down')
+    await page.mouse.up()
+    assert.equal(await page.title(), 'clicked')
+    await until(() => page.locator('.field-error').evaluate(element => getComputedStyle(element).visibility + getComputedStyle(element).position), value => value === 'visiblestatic', 'the error shows after the release')
+    // One that shows already is not taken away by the next press.
+    await page.waitForTimeout(100)
+    await page.mouse.down()
+    await page.waitForTimeout(80)
+    assert.equal(await page.locator('.field-error').evaluate(element => getComputedStyle(element).visibility), 'visible')
+    await page.mouse.up()
+  } finally { await page.close() }
+})
+
+test('an edge that faded while something was past it is whole again once everything fits', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 700, height: 500 } })
+  try {
+    await page.setContent(`<style>${await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8')}</style>
+      <div class="scroll-area" id="area" tabindex="0" style="height:200px"><div id="long" style="height:900px">Rows</div></div>`)
+    if (!await page.evaluate(() => CSS.supports('animation-timeline: scroll()'))) return t.skip('no scroll-driven animations')
+    /* How far in the mask's start edge is whole: the second stop of its gradient, in px. */
+    const start = () => page.locator('#area').evaluate((element) => {
+      const probe = document.createElement('i')
+      const style = getComputedStyle(element)
+      probe.style.cssText = `position:absolute;width:min(${style.getPropertyValue('--scroll-area-start')}, ${style.getPropertyValue('--scroll-area-fade')})`
+      element.append(probe)
+      const width = probe.getBoundingClientRect().width
+      probe.remove()
+      return width
+    })
+    assert.equal(await start(), 0, 'nothing is past the start')
+    await page.locator('#area').evaluate(element => { element.scrollTop = 300 })
+    await until(start, value => value === 24, 'the start edge fades by its whole length once the region has scrolled past it')
+    await page.locator('#long').evaluate(element => { element.style.height = '100px' })
+    await until(start, value => value === 0, 'the start edge is whole when what is left fits')
+  } finally { await page.close() }
+})
+
+test('what stands at the end of a step leaves its title level with its box, and a long uptime fills its row', async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 500 } })
+  try {
+    const step = (end: string) => `<li class="checklist-item"><label class="checklist-label"><input type="checkbox" class="checkbox"><span class="checklist-body"><span class="checklist-title">Add a domain</span></span>${end}</label></li>`
+    const days = (count: number) => `<ul class="uptime" aria-label="${count} days">${Array.from({ length: count }, () => '<li class="uptime-day"></li>').join('')}</ul>`
+    await page.setContent(`<style>${await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8')}</style><div style="width:1200px"><ul class="checklist">${step('')}${step('<span class="checklist-end"><span class="avatar">YL</span></span>')}${step('<span class="checklist-end"><button type="button" class="btn btn-sm">Open</button></span>')}</ul>${days(90)}${days(7)}</div>`)
+    const { rows, ticks } = await page.evaluate(() => ({
+      rows: [...document.querySelectorAll('.checklist-item')].map((item) => {
+        const row = item.getBoundingClientRect()
+        const title = item.querySelector('.checklist-title')!.getBoundingClientRect()
+        const check = item.querySelector('.checkbox')!.getBoundingClientRect()
+        return { title: title.top - row.top, apart: (title.top + title.bottom) / 2 - (check.top + check.bottom) / 2, height: row.height }
+      }),
+      ticks: [...document.querySelectorAll('.uptime')].map((row) => {
+        const all = [...row.querySelectorAll('.uptime-day')]
+        return { reach: all.at(-1)!.getBoundingClientRect().right - row.getBoundingClientRect().left, width: all[0].getBoundingClientRect().width }
+      }),
+    }))
+    for (const row of rows.slice(1)) {
+      assert.ok(Math.abs(row.title - rows[0].title) < .6 && Math.abs(row.apart - rows[0].apart) < .6, `the end pushes the title: ${JSON.stringify(rows)}`)
+      assert.ok(Math.abs(row.height - rows[0].height) < .6, `the end makes the row taller: ${JSON.stringify(rows)}`)
+    }
+    assert.ok(Math.abs(ticks[0].reach - 1200) < 1, `ninety days stop at ${ticks[0].reach} of 1200px`)
+    assert.ok(ticks[1].width <= 8, `a week is a row of ${ticks[1].width}px blocks`)
+  } finally { await page.close() }
+})
+
+test('a toggle that is on is told from one that is off, whichever face its button wears', async () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    const page = await browser.newPage({ viewport: { width: 600, height: 300 }, colorScheme: scheme, reducedMotion: 'reduce' })
+    try {
+      const pair = (face: string) => `<button type="button" class="btn ${face}" aria-pressed="false">Bold</button><button type="button" class="btn ${face}" aria-pressed="true">Bold</button>`
+      const faces = ['', 'btn-quiet', 'btn-primary', 'btn-danger']
+      await page.setContent(`<style>${await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8')}</style><div class="p-lg flex gap-sm flex-wrap">${faces.map(pair).join('')}</div>`)
+      const drawn = await page.locator('.btn').evaluateAll(buttons => buttons.map(button => [getComputedStyle(button).boxShadow, getComputedStyle(button).backgroundImage, getComputedStyle(button).backgroundColor].join(' / ')))
+      for (const [index, face] of faces.entries()) assert.notEqual(drawn[index * 2], drawn[index * 2 + 1], `${face || 'btn'} in ${scheme}`)
+    } finally { await page.close() }
+  }
+})
+
 test('a row and a card say which one is open, and a row\'s main link leaves its controls their own', async () => {
   const page = await browser.newPage({ viewport: { width: 900, height: 700 } })
   try {
@@ -2039,7 +2160,12 @@ test('a plain list\'s main link answers on its hairlines, a row with no body kee
     assert.ok(bare > 300, String(bare))
 
     // Tabs longer than their room fade at the end where more wait, and not at the start until they have scrolled.
-    const fade = async () => page.locator('#tabs').evaluate(tabs => [getComputedStyle(tabs).getPropertyValue('--tabs-start'), getComputedStyle(tabs).getPropertyValue('--tabs-end')])
+    // The start counts how far the row has scrolled, and the mask takes the fade's width of it at most: the depths are
+    // read from the mask itself.
+    const fade = async () => page.locator('#tabs').evaluate((tabs) => {
+      const [, start, end] = getComputedStyle(tabs).maskImage.match(/rgb\(0, 0, 0\) ([\d.]+px), rgb\(0, 0, 0\) (?:calc\(100% - ([\d.]+px)\)|100%)/) ?? []
+      return [start, end ?? '0px']
+    })
     assert.deepEqual(await fade(), ['0px', '24px'])
     await page.locator('#tabs').evaluate(tabs => { tabs.scrollLeft = tabs.scrollWidth })
     await page.waitForTimeout(100)
