@@ -1,0 +1,49 @@
+---
+title: "受信トレイ"
+description: "フォルダー、会話の一覧、返信欄の付いた読んでいる会話を並べます。それぞれが独立してスクロールし、スマートフォンでは 1 つずつ表示します。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+受信トレイは、午前中ずっと誰かが人に返事をする場所です。一覧に目を通し、新着を開き、返信して、次に進みます。ペインは 3 つあります。フォルダー、1 つのフォルダー内の会話、そして下部に返信欄のある読んでいる会話です。外枠は[固定のアプリシェル](/pages/app-shell#fixed)なので、各ペインは独立してスクロールします。
+
+<PagePreview name="default" title="受信トレイ" example="inbox" caption="会話を開き、「Note」（内部メモ）を選ぶか、「Solve」（解決）を押してみてください。次の会話が開き、トーストから元に戻せます。フォルダーやトピックを選んで、検索してみてください。「タブレット」か「スマートフォン」を選ぶと、ペインは 1 つになり、会話の上のボタンで一覧に戻ります。" />
+
+届いたものをチームで分担する場合に使います。1 人が自分のメールを一覧からアーカイブやスヌーズする場合は、[メール一覧](/blocks/mail-list)ブロックを使います。既存のページに 1 件の案件を、上に基本情報を添えて載せる場合は、[サポートの会話](/blocks/support-conversation)ブロックを使います。レコードの一覧から参照や変更をする場合は、[マスター・詳細](/pages/master-detail)です。
+
+サンプルは 8 件の会話をページ内に保持しています。送信、担当者の割り当て、スヌーズ、解決は、画面の表示を変えるだけです。
+
+## 構成 \{#how-it-is-built\}
+
+- **フォルダーはシェルのサイドバーです。** 各行の末尾に件数を付けた[ナビゲーション](/components/nav)で、トピックは `nav-label` の下に並びます。
+- **ほかの 2 つのペインは 1 枚のシートを共有します。** `<main class="sheet container-inline flex overflow-hidden">` の中に、`w(336)@container(--3xl) shrink(0)` の一覧と、`grow(1) basis(0) min-w(0)` の閲覧ペインを置き、間を細い罫線で区切ります。
+- **3 つの領域がスクロールし、ページはスクロールしません。** サイドバーは `shell-sidebar` によってスクロールします。一覧とメッセージは、それぞれ `grow(1) min-h(0)` を指定した[スクロール領域](/components/scroll-area)で、続きがある側の端がフェードします。検索、ヘッダー、返信欄は動きません。
+- **行は、選ぶのに十分な情報を示します。** 件名、差出人と経路、最後に書かれた言葉を、それぞれ 1 行で示します。新着はタイトルを太くし、言葉入りの[バッジ](/components/badge)を付けます。
+- **会話は吹き出しではなく[スレッド](/components/thread)です。** サポートのメールは長く、メッセージの間に出来事や内部メモが入ります。
+- **返信と内部メモは 1 つの[メッセージ入力欄](/components/composer)です。** ツールバーで切り替えるとボタンも「Send」（送信）から「Add note」（メモを追加）に変わるので、内部向けの発言をうっかり送ることがありません。
+- **解決すると次の会話が開きます。** 解決した会話は一覧から消え、次の会話がその場所に表示されてタイトルにフォーカスが移り、[トースト](/components/toast)に「Undo」（元に戻す）が表示されます。トーストは `bottom(120)@xs` で入力欄の上に置くため、「Send」を覆いません。
+
+## タブレットとスマートフォン \{#responsive\}
+
+シートが 48rem 未満では、表示できるペインは 1 つです。「タブレット」ではフォルダーが横に残り、「スマートフォン」ではアカウントとともに[ドロワー](/components/dialog#drawer)に移ります。
+
+どのペインを表示するかは、1 つのクラスで決まります。一覧を表示している間は閲覧ペインに、会話を表示している間は一覧に `hidden@container(--max-3xl)` を付けます。戻り先のフォルダー名を持つボタンは会話の上にあり、この状態でだけ存在します（`hidden@container(--3xl)`）。<kbd>Esc</kbd> でも戻ることができ、フォーカスは開いていた行に戻ります。
+
+実際のアプリケーションでは、開いている会話を `/inbox/4863` のように URL に含め、ブラウザーの「戻る」でも同じように動くようにします。
+
+## アクセシビリティ \{#accessibility\}
+
+- ランドマークは、「Folders」（フォルダー）という名前のナビゲーションを持つ `<aside>` と `<main>` です。後者の中では、一覧が `<h1>`（開いているフォルダー名）を名前とするセクション、閲覧ペインが「Conversation」（会話）という名前のセクションです。各会話は `<h2>` を名前とする `<article>` です。
+- メッセージの領域にはコントロールがほとんどないため、`tabindex="0"` と名前を付けて、キーでスクロールできるようにします。
+- 開いている行には `aria-current="true"` を指定します。幅の広いシートでは、フォーカスは行に残り、`role="status"` が件名を伝えます。閲覧ペインが一覧に入れ替わる場合は、フォーカスは件名に移ります。
+- 検索、フィルター、フォルダーの選択で残った会話の件数や、誰を担当に割り当てたかも、同じステータスが伝えます。
+- <kbd>Ctrl</kbd> または <kbd>Command</kbd> を押しながら <kbd>Enter</kbd> を押すと送信します。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['nav', 'list', 'thread', 'composer', 'segmented', 'scroll-area', 'badge', 'avatar', 'select', 'menu', 'toast', 'empty', 'dialog', 'skip']} />
+
+<ComponentLinks kind="blocks" slugs={['mail-list', 'support-conversation', 'notification-inbox']} />
+
+<ComponentLinks kind="pages" slugs={['app-shell', 'master-detail', 'customer']} />

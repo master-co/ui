@@ -1,0 +1,159 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A funnel panel is looked at by the person who can change one step of it. So it does not stop at the shape: the title names the step that loses the most people, the [funnel](/charts/funnel) shows it among the others, and beside it stands why they left, as far as that is known.
+
+<PagePreview name="default" title="Conversion funnel" behaviors bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={496} tabletHeight={792} phoneHeight={864} html={`<section class="sheet container-inline p-lg max-w(960) mx-auto" aria-labelledby="funnel-title">
+  <div class="flex flex-col gap-lg">
+    <header class="flex flex-wrap items-start justify-between gap-md">
+      <div class="flex flex-col gap-3xs">
+        <h2 class="heading heading-sm" id="funnel-title">Most sign-ups stop at connecting a repository</h2>
+        <p class="m(0) fg-text-muted">25 November to 24 December</p>
+      </div>
+      <div class="segmented w-full w-auto@container(--md)" role="radiogroup" aria-label="How they signed up" id="funnel-source">
+        <label class="segmented-item"><input class="segmented-input" type="radio" name="funnel-source" value="all" checked>All</label>
+        <label class="segmented-item"><input class="segmented-input" type="radio" name="funnel-source" value="github">GitHub</label>
+        <label class="segmented-item"><input class="segmented-input" type="radio" name="funnel-source" value="email">Email</label>
+      </div>
+    </header>
+    <div class="grid gap-xl grid-cols(1) (grid-template-columns:minmax(0,3fr)_minmax(0,2fr))@container(--3xl)">
+      <figure class="chart" id="funnel-chart" style="--chart-height: 20rem; --chart-color: var(--color-text-muted)"></figure>
+      <div class="flex flex-col gap-md" aria-labelledby="funnel-loss" role="group">
+        <div class="stat">
+          <h3 class="stat-label font-regular" id="funnel-loss">Lost at connecting a repository</h3>
+          <p class="stat-value"><span id="funnel-lost">2,247</span> <span class="stat-unit" id="funnel-of">of 3,873 verified</span></p>
+          <p class="stat-description" id="funnel-rate">58% stopped here, 42% went on</p>
+        </div>
+        <ul class="breakdown breakdown-rows" id="funnel-reasons" aria-label="Why they stopped">
+          <li class="breakdown-item" style="--value: 1057"><span class="breakdown-label">Left at the permission page <span class="breakdown-value">1,057</span></span></li>
+          <li class="breakdown-item" style="--value: 799"><span class="breakdown-label">Had no repository yet <span class="breakdown-value">799</span></span></li>
+          <li class="breakdown-item" style="--value: 391"><span class="breakdown-label">Were refused access <span class="breakdown-value">391</span></span></li>
+        </ul>
+        <a class="btn btn-sm self-start" href="#sessions">See their sessions</a>
+      </div>
+    </div>
+  </div>
+  <p class="sr-only" role="status" id="funnel-status"></p>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  const stages = ['Signed up', 'Verified', 'Connected', 'Deployed', 'Invited']
+  const sources = {
+    all: { of: 'All sign-ups', title: 'Most sign-ups stop at connecting a repository', values: [4210, 3873, 1626, 1431, 744], lost: [1057, 799, 391] },
+    github: { of: 'Sign-ups with GitHub', title: 'With GitHub, one in three stops at connecting', values: [1980, 1960, 1284, 1148, 611], lost: [402, 188, 86] },
+    email: { of: 'Sign-ups by email', title: 'By email, eight in ten stop at connecting', values: [2230, 1913, 342, 283, 133], lost: [655, 611, 305] }
+  }
+  const number = function (value) { return value.toLocaleString('en-US') }
+  const byId = function (id) { return document.getElementById(id) }
+  let stop
+  const draw = function (source) {
+    if (stop) stop()
+    stop = MasterUI.chart(byId('funnel-chart'), {
+      type: 'funnel',
+      share: 'previous',
+      current: 2,
+      label: source.of + ' of the last 30 days: how many reached each step, and the share of the step before',
+      series: stages.map(function (name, index) { return { name: name, value: source.values[index] } })
+    })
+  }
+  draw(sources.all)
+  byId('funnel-source').addEventListener('change', function (event) {
+    const source = sources[event.target.value]
+    const before = source.values[1]
+    const lost = before - source.values[2]
+    const rate = Math.round(lost / before * 100)
+    draw(source)
+    byId('funnel-title').textContent = source.title
+    byId('funnel-lost').textContent = number(lost)
+    byId('funnel-of').textContent = 'of ' + number(before) + ' verified'
+    byId('funnel-rate').textContent = rate + '% stopped here, ' + (100 - rate) + '% went on'
+    for (const [index, item] of [...byId('funnel-reasons').children].entries()) {
+      item.style.setProperty('--value', source.lost[index])
+      item.querySelector('.breakdown-value').textContent = number(source.lost[index])
+    }
+    byId('funnel-status').textContent = source.title + '. ' + number(lost) + ' of ' + number(before) + ' stop there.'
+  })
+})
+</script>`} />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width: in a wide page, a sidebar's worth of room or a dialog.
+
+## What is in it \{#anatomy\}
+
+- **Each step says its own rate.** `share: 'previous'` writes the part of the step before that went on, so "Connected, 42%" can be compared with 92% and 88%. Against the first stage it would read 39%, and every later step would look worse than it is.
+- **The step that loses most is chosen by people, not by rate.** 2,247 stop at connecting a repository, 687 at inviting a teammate. The second has a poor rate too, and mending it would move fewer.
+- **The loss has a figure and its reasons.** A [breakdown](/components/breakdown) divides the 2,247 into three, largest first, and they add up to it. The button opens the sessions behind them.
+- **The full ink belongs to the loss.** `--chart-color` puts the funnel in the muted ink, so the figure and the largest reason are what stands out, and a reason is not taken for a stage of the same tone.
+- **The switch splits the flow, not the drawing.** Sign-ups with GitHub and by email go through the same five steps, and together they are all of them. Choose Email: eight in ten stop at the same step, where with GitHub it is one in three. So the page to mend first is the one people who signed up by email see.
+- **The title follows the choice**, along with the figures and the reasons.
+- **Stages have a word or two each**, "Signed up", "Connected", so they fit beside the shape on a phone.
+
+Where the sheet has less than 48rem inside its padding, the reasons go below the funnel.
+
+The chart needs its script; the title, the loss and the reasons beside it are in the markup and are read without one. While another choice loads, keep the last one on the page, and when it fails, say so in the chart's room, as the [chart card](/blocks/chart-card#states) does.
+
+## After a change \{#weeks\}
+
+Once something was done about a step, the question is whether it helped, and a funnel of 30 days hides that in its average. A [list](/components/list) of the steps with a [sparkline](/components/sparkline) of eight weeks shows it. Connecting turns up from the week the permission page changed, and inviting gives a little back, since more teams now get that far.
+
+<PagePreview name="weeks" title="After a change" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={432} tabletHeight={432} phoneHeight={432} html={`<section class="card max-w(480) mx-auto" aria-labelledby="weeks-title">
+  <header class="card-header">
+    <h2 class="card-title" id="weeks-title">Connecting is up 10 points in four weeks</h2>
+    <p class="card-description">New permission page since 30 November. Week of 14&nbsp;December, against four weeks before</p>
+  </header>
+  <ul class="list" aria-labelledby="weeks-title">
+    <li class="list-row">
+      <div class="list-body">
+        <h3 class="list-title">Verified</h3>
+        <p class="list-description">of sign-ups</p>
+      </div>
+      <span class="sparkline shrink(0)" aria-hidden="true" style="--sparkline-width: 6rem; --sparkline-height: 1.75rem"><svg class="sparkline-plot" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="sparkline-line" d="M0 57.14 L14.29 50 L28.57 50 L42.86 50 L57.14 50 L71.43 57.14 L85.71 42.86 L100 50" /></svg><span class="sparkline-dot" style="--x: 100; --y: 50"></span></span>
+      <span class="list-end pl-sm whitespace-nowrap flex-col items-end gap(0) w(72) (font-variant-numeric:tabular-nums)"><span class="fg-text-strong font-medium">92%</span><span class="text-xs">the same</span></span>
+    </li>
+    <li class="list-row">
+      <div class="list-body">
+        <h3 class="list-title">Connected</h3>
+        <p class="list-description">of verified</p>
+      </div>
+      <span class="sparkline shrink(0)" aria-hidden="true" style="--sparkline-width: 6rem; --sparkline-height: 1.75rem"><svg class="sparkline-plot" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="sparkline-line" d="M0 75 L14.29 89.29 L28.57 75 L42.86 82.14 L57.14 82.14 L71.43 53.57 L85.71 39.29 L100 10.71" /></svg><span class="sparkline-dot" style="--x: 100; --y: 10.71"></span></span>
+      <span class="list-end pl-sm whitespace-nowrap flex-col items-end gap(0) w(72) (font-variant-numeric:tabular-nums)"><span class="fg-text-strong font-medium">47%</span><span class="text-xs fg-success">up 10 pts</span></span>
+    </li>
+    <li class="list-row">
+      <div class="list-body">
+        <h3 class="list-title">Deployed</h3>
+        <p class="list-description">of connected</p>
+      </div>
+      <span class="sparkline shrink(0)" aria-hidden="true" style="--sparkline-width: 6rem; --sparkline-height: 1.75rem"><svg class="sparkline-plot" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="sparkline-line" d="M0 57.14 L14.29 50 L28.57 57.14 L42.86 57.14 L57.14 50 L71.43 57.14 L85.71 50 L100 42.86" /></svg><span class="sparkline-dot" style="--x: 100; --y: 42.86"></span></span>
+      <span class="list-end pl-sm whitespace-nowrap flex-col items-end gap(0) w(72) (font-variant-numeric:tabular-nums)"><span class="fg-text-strong font-medium">89%</span><span class="text-xs">up 2 pts</span></span>
+    </li>
+    <li class="list-row">
+      <div class="list-body">
+        <h3 class="list-title">Invited</h3>
+        <p class="list-description">of deployed</p>
+      </div>
+      <span class="sparkline shrink(0)" aria-hidden="true" style="--sparkline-width: 6rem; --sparkline-height: 1.75rem"><svg class="sparkline-plot" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="sparkline-line" d="M0 35.71 L14.29 42.86 L28.57 35.71 L42.86 35.71 L57.14 50 L71.43 57.14 L85.71 57.14 L100 64.29" /></svg><span class="sparkline-dot" style="--x: 100; --y: 64.29"></span></span>
+      <span class="list-end pl-sm whitespace-nowrap flex-col items-end gap(0) w(72) (font-variant-numeric:tabular-nums)"><span class="fg-text-strong font-medium">51%</span><span class="text-xs">down 4 pts</span></span>
+    </li>
+  </ul>
+</section>`} />
+
+A point is the same height in all four lines, so a step that moved is told from one that only wavers. The card names the change and its day, and the line turns there. Only the step the change was made for takes the success ink; the others moved with it, or by chance, and stay in the ink of the text.
+
+A flow that is new has too few people for a rate: under a hundred at a step, show the counts and leave the percentages out. With nobody yet, give the chart `series: []` and `empty: 'No sign-ups yet'`: it keeps its room and says so. Leave the loss and its reasons out, since a share of nobody is not a number.
+
+## Accessibility \{#accessibility\}
+
+- The funnel is a list of its stages, each a sentence with its count and its rate, and the arrow keys go through them. `current: 2` marks the one the panel is about, so it is said as well.
+- The switch is a radio group with a name. A `role="status"` says the new title and the loss, not every figure that changed.
+- The reasons are a list with their counts as text; the bar over them is drawn from the same list.
+- The sparklines are hidden from a screen reader, since the rate and its change stand beside them in words.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['chart', 'segmented', 'breakdown', 'stat', 'list', 'sparkline', 'surface', 'card', 'button']} />
+
+<ComponentLinks kind="charts" slugs={['funnel']} />
+
+<ComponentLinks kind="blocks" slugs={['retention', 'traffic-sources', 'chart-card']} />
+
+<ComponentLinks kind="pages" slugs={['dashboard']} />

@@ -1,0 +1,80 @@
+---
+title: "模型选择器"
+description: "在消息编辑器里为下一条消息挑选模型：各自擅长什么、要等多久、花费多少，以及某个模型为什么不能选。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+没有人是为了了解模型而打开模型列表的。他们面前有一条要发的消息和一个疑问：用这个行不行，还是值得多等一会儿换个更好的回答。所以列表要和这个问题一样小，紧挨着消息，用一句话和两个数字作答。如果两个名称就足以说明问题，在消息编辑器里放一个[下拉选择框](/components/select)即可，就像 [AI 对话](/blocks/ai-chat)中那样。不是对着某条消息做的决定，用[选择卡片](/blocks/choice-cards)。
+
+<PagePreview name="default" title="模型选择器" example="model-picker" caption="为了让你直接看到，这里的列表会自行打开。换一个模型再发送消息：每个模型的回答方式各不相同。页面背后没有模型，等待时间也比标注的短。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **按钮回答的是“我现在用的是哪个”。** 它位于[消息编辑器](/components/composer)起始端，上面是所选模型的名称，而不是“模型”二字。
+- **每一行说明模型擅长什么**，用读者工作中的语言：“Hard questions with many parts”（包含多个部分的难题）。带数字的名称或模型的规模，帮不了任何人做选择。
+- **时间和费用是两列数字**，一眼就能比较。它们是估计值，列表底部也这样注明：按你自己应用中一次普通回答的实际情况填写，有变化就更新。
+- **这个列表放四个模型足矣。** 如果更多，只保留常用的，其余放到末尾一行打开的页面里。
+- **不能选的模型仍留在列表中**，以柔和墨色显示，并注明包含它的套餐名称。底部一行用一句话说明同样的事，并链接到套餐对比。
+- **列表在消息编辑器上方打开，不遮住消息本身**，这样正在为之选模型的文字仍然可读。它用 `position-anchor` 相对消息编辑器定位。
+- **回答在 `message-meta` 中写明所用模型**，以及实际耗时和费用，下一次选择便不只靠估计。
+- **在手机上列表是底部面板**，使用 `popover-sheet-small`，各行与面板同宽，拇指容易点到。
+
+## 空间充裕时 \{#settings\}
+
+同样四个模型放在项目设置中，这里的选择管的是一个月而不是一条消息。做成[选项卡片](/components/choice)后有空间写下完整价格，底部一行给出当前模型产生的账单。第四个模型不能选的原因写在它的描述里，禁用选项的其余部分变淡时，这段描述依然清晰可读。
+
+<PagePreview name="settings" title="新对话默认使用的模型" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={384} tabletHeight={384} phoneHeight={632} html={`<section class="container-inline max-w(640) mx-auto" aria-labelledby="model-default-title">
+  <form class="flex flex-col gap-md" action="#model-default-title">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="model-default-title">Model for new chats</h2>
+      <p class="m(0) fg-text-muted" id="model-default-about">Every new chat in Atlas Docs starts with this one. Anyone can choose another for a message.</p>
+    </div>
+    <div class="grid grid-cols(2)@container(--lg) gap-sm" role="radiogroup" aria-labelledby="model-default-title" aria-describedby="model-default-about">
+      <label class="choice">
+        <span class="choice-body"><span class="choice-title">Atlas 2 Fast</span><span class="choice-description">Short answers and rewriting</span></span>
+        <span class="choice-footer">About 2 s and 1¢ an answer</span>
+        <input type="radio" class="radio" name="default-model" value="atlas-2-fast">
+      </label>
+      <label class="choice">
+        <span class="choice-body"><span class="choice-title">Atlas 2</span><span class="choice-description">Everyday work: text, code, tables</span></span>
+        <span class="choice-footer">About 5 s and 3¢ an answer</span>
+        <input type="radio" class="radio" name="default-model" value="atlas-2" checked>
+      </label>
+      <label class="choice">
+        <span class="choice-body"><span class="choice-title">Atlas 2 Deep</span><span class="choice-description">Hard questions with many parts</span></span>
+        <span class="choice-footer">About 40 s and 25¢ an answer</span>
+        <input type="radio" class="radio" name="default-model" value="atlas-2-deep">
+      </label>
+      <label class="choice">
+        <span class="choice-body"><span class="choice-title">Atlas 2 Long</span><span class="choice-description">1,500 pages at once, on Enterprise</span></span>
+        <span class="choice-footer">Not in your plan</span>
+        <input type="radio" class="radio" name="default-model" value="atlas-2-long" disabled>
+      </label>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-sm">
+      <p class="m(0) fg-text-muted">Last month: 1,240 answers, $37.20</p>
+      <button class="btn btn-primary">Save model</button>
+    </div>
+  </form>
+</section>`} />
+
+## 哪些操作需要脚本 \{#script\}
+
+列表的打开、关闭和移动由浏览器完成：一个 `popover` 加一组同名单选按钮。`main.js` 把所选名称写到按钮上，选定后关闭列表，并支持按 <kbd>Enter</kbd> 发送。单选按钮位于消息编辑器的表单内，因此模型会随消息一起提交。
+
+## 无障碍 \{#accessibility\}
+
+- 打开列表时焦点移到当前所选模型上。方向键选择，Enter 确认并回到消息输入处，Escape 关闭并回到按钮。触摸选择后焦点同样回到按钮，手机键盘不会不请自来。
+- 按方向键不会关闭列表，因为读者可能正要移到下一行。点按则会关闭。
+- 每一行以模型名称命名，并用完整的文字描述用途、时间和费用：“about 40 seconds, 25 cents”（约 40 秒，25 美分）。
+- 方向键会跳过 `disabled` 的模型。底部链接可用 <kbd>Tab</kbd> 到达，并以它前面那句话作为描述，因此在那里也能听到原因。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['popover', 'list', 'radio', 'choice', 'composer', 'sticky-foot', 'message', 'badge']} />
+
+<ComponentLinks kind="blocks" slugs={['ai-chat', 'choice-cards', 'prompt-library', 'usage-limits']} />

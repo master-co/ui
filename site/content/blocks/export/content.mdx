@@ -1,0 +1,115 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+An export takes data out of the product, so the dialog says exactly what leaves: which rows, which columns, in what form and how large. Then it gets out of the way. The file is prepared on the page behind it, where the work goes on, and a copy goes to the address of whoever asked.
+
+<PagePreview name="default" title="Export" example="export" caption="The count and the size follow each choice, and the file that comes out is a real one. Cancel or Esc leads to the page behind, where Export opens the dialog again." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width: in a wide page, a sidebar's worth of room or a dialog. The preview starts with the dialog held open over its page, faded and without a scrim, so that it can be read before a press; a product opens it with the button.
+
+## What is in it \{#anatomy\}
+
+- **The filter comes along.** The list shows customers on Pro, so "The 212 on Pro" is chosen and "All 1,268" is the other answer. Without a filter there is nothing to ask, and the question is left out.
+- **Columns are [chips](/components/chip)**, native checkboxes with the usual ones already on. With none left, the dialog says so in place of sending an empty file.
+- **Each format says what it is for**, "for a spreadsheet" and "for another program", because the reader knows the purpose and may not know the letters.
+- **The size and the count change with every choice.** The button carries the number of rows, so the difference between 212 and 1,268 is read before it is pressed.
+- **The file is a [file](/components/file) on the page**, over the list it came from. It says how many rows are written, can be cancelled, and turns into a Download button in the same place.
+- **One line says where it arrives**: here, and by email. Nobody has to keep the page open to find out.
+- **On a phone the dialog rises from the foot** as a sheet, with its actions in reach of a thumb.
+
+This is for taking a whole list away. The actions on a few rows picked by hand belong to the [table view](/blocks/table-view), over the table itself.
+
+If writing the file fails, keep its row, say why in the line under the name and put Try again where Download would be.
+
+## Earlier exports \{#earlier\}
+
+Large files take minutes and are fetched later, often by someone else. Keep them in a list with what each is and how long it stays. A file that has expired or failed keeps its row, and offers the way to have it again.
+
+<PagePreview name="earlier" title="Earlier exports" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={376} tabletHeight={376} phoneHeight={376} caption="Make the expired file again, or the large one by month. The downloads are links to files this preview does not have." html={`<section class="container-inline flex flex-col gap-md max-w(640) mx-auto" aria-labelledby="exports-title">
+  <header class="flex flex-col gap-3xs">
+    <h2 class="heading heading-sm" id="exports-title">Exports</h2>
+    <p class="m(0) fg-text-muted">Files are kept for 7 days.</p>
+  </header>
+  <ul class="flex flex-col gap-xs m(0) p(0)" aria-labelledby="exports-title">
+    <li class="file">
+      <span class="file-page" aria-hidden="true">csv</span>
+      <div class="file-body">
+        <p class="file-name">customers-2026-12-25.csv</p>
+        <p class="file-meta">14 KB, until 1 January</p>
+      </div>
+      <div class="file-end"><a class="btn btn-sm" href="#" aria-label="Download customers-2026-12-25.csv">Download</a></div>
+    </li>
+    <li class="file">
+      <span class="file-page" aria-hidden="true">zip</span>
+      <div class="file-body">
+        <p class="file-name">invoices-2026.zip</p>
+        <p class="file-meta">14.2 MB, until 30 December</p>
+      </div>
+      <div class="file-end"><a class="btn btn-sm" href="#" aria-label="Download invoices-2026.zip">Download</a></div>
+    </li>
+    <li class="file file-failed">
+      <span class="file-page" aria-hidden="true">json</span>
+      <div class="file-body">
+        <p class="file-name">deployments-2026.json</p>
+        <p class="file-meta">Too large for one file</p>
+      </div>
+      <div class="file-end"><button type="button" class="btn btn-sm" data-make="deployments-by-month.zip" data-size="38.6 MB" aria-label="By month, deployments-2026.json">By month</button></div>
+    </li>
+    <li class="file">
+      <span class="file-page" aria-hidden="true">csv</span>
+      <div class="file-body">
+        <p class="file-name fg-text-muted">members-2026-12-11.csv</p>
+        <p class="file-meta">Expired on 18 December</p>
+      </div>
+      <div class="file-end"><button type="button" class="btn btn-sm" data-make="members-2026-12-25.csv" data-size="1 KB" aria-label="Make again members-2026-12-11.csv">Make again</button></div>
+    </li>
+  </ul>
+  <p class="sr-only" role="status" id="exports-status"></p>
+</section>
+<script>
+document.querySelectorAll('[data-make]').forEach(function (button) {
+  button.addEventListener('click', function () {
+    if (button.getAttribute('aria-busy')) return
+    var row = button.closest('.file')
+    var meta = row.querySelector('.file-meta')
+    var name = row.querySelector('.file-name')
+    button.setAttribute('aria-busy', 'true')
+    button.textContent = 'Preparing'
+    button.setAttribute('aria-label', 'Preparing ' + button.dataset.make)
+    row.classList.remove('file-failed')
+    name.textContent = button.dataset.make
+    name.classList.remove('fg-text-muted')
+    row.querySelector('.file-page').textContent = button.dataset.make.split('.').pop()
+    meta.textContent = 'You can leave this page'
+    setTimeout(function () {
+      var link = document.createElement('a')
+      link.className = 'btn btn-sm'
+      link.href = '#'
+      link.textContent = 'Download'
+      link.setAttribute('aria-label', 'Download ' + button.dataset.make)
+      meta.textContent = button.dataset.size + ', until 1 January'
+      var focused = document.activeElement === button
+      button.replaceWith(link)
+      if (focused) link.focus()
+      document.getElementById('exports-status').textContent = button.dataset.make + ' is ready.'
+    }, 1500)
+  })
+})
+</script>`} />
+
+## What needs a script \{#script\}
+
+The dialog opens and closes with `commandfor` and `method="dialog"`, without one. The example writes the file in the page from `customers.js`, which is why its size is exact. The CSV begins with a byte order mark, so a spreadsheet reads the accents, and a value that begins with `=`, `+`, `-` or `@` gets an apostrophe in front, so nobody's name is run as a formula. The function `hold` is for this page only: leave it out. An application asks its server for the count and an estimate, starts a job, and reads its progress; the server also writes the formats a page cannot, such as Excel. Check on the server that the person may see every column that leaves, and record who exported what.
+
+## Accessibility \{#accessibility\}
+
+- The dialog is a native `<dialog>` named by its title. Each question is a `<fieldset>` with a legend.
+- The size is a `role="status"`, said again when a choice changes it.
+- After Export, focus returns to the button that opened the dialog. One status line says when the file is being prepared, ready or cancelled.
+- If focus is on Cancel when the file is ready, it moves to Download, which takes its place.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['dialog', 'file', 'chip', 'radio', 'progress', 'table', 'select', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['import-mapping', 'table-view', 'file-upload']} />

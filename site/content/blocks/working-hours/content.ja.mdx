@@ -1,0 +1,74 @@
+---
+title: "勤務時間"
+description: "ある人の予約を受け付ける 1 週間です。曜日のオン・オフ、1 日に 1 つ以上の時間帯を設定し、1 日分をほかの日にコピーできます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+勤務時間ブロックは、自分の時間をいつ使ってよいかを指定する場所です。どの曜日の、何時から何時までで、昼休みは除きます。たいていの週は同じ 1 日の繰り返しなので、このブロックは月曜日を一度書いてコピーすることを中心に作られています。
+
+<PagePreview name="default" title="勤務時間" example="working-hours" caption="曜日をオフにしてからオンに戻すか、金曜日に午前と重なる時間帯を追加するか、月曜日をほかの曜日にコピーしてみてください。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **1 日が 1 行で、7 日すべてを残します。** [スイッチ](/components/switch)はその日がオンかどうかを示し、オフの日は時間の位置に「Unavailable」（対応不可）と表示します。オンに戻すと、以前の時間帯が戻ります。
+- **時間はネイティブの時刻入力欄です。** ブラウザーは 14:00 や 02:00 PM のように利用者の形式で書き表し、4 桁の数字を入力すれば埋まります。ピッカーの時計アイコンは省きます。18 個も並ぶと時刻が目立たなくなり、スマートフォンではアイコンがなくても入力欄からピッカーが開くからです。
+- **午前と午後は揃います。** 1 日の時間帯はグリッドに載るので、同じ時間帯はどの行でも同じ位置にあり、短い金曜日は空きとして見えます。1 つ分の幅しかない場合は、曜日の下に縦に積みます。
+- **「Add」（追加）は、最後の時間帯の 1 時間後を開始にします。** 夜に余地がなければ最初の時間帯の前に追加し、どちらにも余地がなければ無効になります。その日の唯一の時間帯を削除すると、その日はオフになります。
+- **重なりは言葉で指摘して受け付けません。** 後のほうの時間帯の下に、「Overlaps 09:00 to 12:00. Start at 12:00 or later.」（09:00〜12:00 と重なっています。12:00 以降に開始してください）のように、入力欄と同じ時刻形式で示します。「Save hours」（勤務時間を保存）を押すとフォーカスがそこに移り、直すまで何も保存しません。
+- **「Copy」（コピー）は、** ほかの曜日を並べた[ポップオーバー](/components/popover)を開き、オンの曜日はチェック済みにします。コピーすると、元の内容は置き換わります。
+- **合計は下部に示します。** 「27 hours over 5 days」（5 日間で 27 時間）は保存前に確かめる数字で、変更のたびに追従します。
+
+## 相手からの見え方 \{#read\}
+
+同じ 1 週間を、その人に連絡を取りたい人が読みます。同じ内容の曜日は 1 行にまとめ、週の予定と異なる日付は理由を添えて挙げ、操作には相手が次にすることを置きます。
+
+<PagePreview name="read" title="相手からの見え方" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={400} tabletHeight={400} phoneHeight={496} html={`<section class="sheet container-inline flex flex-col gap-md p-lg max-w(400) mx-auto" aria-labelledby="hours-read-title">
+  <header class="flex items-center gap-sm">
+    <span class="avatar avatar-lg"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt="" width="256" height="256"></span>
+    <div class="flex flex-col min-w(0)">
+      <h2 class="heading heading-sm" id="hours-read-title">Po-han Chen’s hours</h2>
+      <p class="m(0) fg-text-muted">Taipei time (GMT+8)</p>
+    </div>
+  </header>
+  <dl class="data-list">
+    <div class="data-list-item">
+      <dt class="data-list-term">Mon to Thu</dt>
+      <dd class="data-list-value">09:00 to 12:00<br>14:00 to 17:00</dd>
+    </div>
+    <div class="data-list-item">
+      <dt class="data-list-term">Friday</dt>
+      <dd class="data-list-value">09:00 to 12:00</dd>
+    </div>
+    <div class="data-list-item">
+      <dt class="data-list-term">Weekend</dt>
+      <dd class="data-list-value"><span class="fg-text-muted">Unavailable</span></dd>
+    </div>
+    <div class="data-list-item">
+      <dt class="data-list-term"><time datetime="2027-01-01">1 January</time></dt>
+      <dd class="data-list-value"><span class="fg-text-muted">Unavailable, New Year’s Day</span></dd>
+    </div>
+  </dl>
+  <a class="btn" href="#">Book a time</a>
+</section>`} />
+
+## スクリプトが必要な処理 \{#script\}
+
+`main.js` は時間帯を追加・削除し、変更のたびに各曜日を検証し、時間を合計し、曜日をコピーします。時間は、`Asia/Taipei` のようなゾーン名と時刻の組で保存し、時差や特定の日時として保存しないでください。ゾーンの時計が切り替わっても、朝 9 時は朝 9 時のままです。深夜 0 時をまたぐ日は、それぞれの日に 1 つずつ、2 つの時間帯にします。
+
+## アクセシビリティ \{#accessibility\}
+
+- 1 週間はリストです。スイッチのラベルは曜日で、すべての入力欄、「Add」「Copy」「Remove」（削除）の名前にも曜日を含めます。「Tuesday, from」（火曜日の開始）、「Copy the hours of Tuesday」（火曜日の時間をコピー）のようになります。
+- 時間帯が受け付けられない理由は、その入力欄の説明として関連付け、直すべき欄には `aria-invalid` を指定します。
+- 「Add」の後、フォーカスは新しい時間帯に移ります。「Remove」の後は次の「Remove」に、何も残っていなければその日のスイッチに移ります。
+- 変わった行がフォーカスから遠いことがあるので、コピー、削除、保存の結果は、控えめ（polite）なステータス 1 つが伝えます。
+- ポップオーバーは名前を持つダイアログで、Escape で閉じるとコピーしません。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['switch', 'input', 'popover', 'checkbox', 'button', 'data-list', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['appointment', 'recurrence', 'schedule-view']} />

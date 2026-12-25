@@ -1,0 +1,86 @@
+---
+title: "图像生成"
+description: "用文字生成图片，每轮四张：生成一张就填入一格，可选一张继续细化，任意一张都能下载，之前的轮次也都保留。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+没有人第一次就能得到心目中的那张图。拿到的是四张接近的，挑最像的一张，再说还有哪里不对。所以这个区块是为第二轮、第三轮而设计的：每一轮从文字或一张图片出发，而且一轮也不会丢。同一地点或事物的成品图用[图片集](/blocks/gallery)展示，读者自带的图片则通过[文件上传](/blocks/file-upload)传入。
+
+这里没有任何内容是图像模型生成的。图片是图库照片和几张用代码绘制的背景，在做出本区块之前就已经在本站上了。细化轮展示的是起始图片的局部近景，新的一轮则总是同样的四张。
+
+<PagePreview name="default" title="图像生成" example="image-generation" caption="细化选中的瓶子图，中途停止，另选一张图，或者在这一轮生成时回看之前的轮次。页面背后没有模型：这些图片本来就在本站上。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **图片是最大的元素。** 四张同样大小，两两排列，便于比较。生成它们所用的文字作为标题放在上方，对照什么来比较一目了然。
+- **点一下图片就选中。** 图片角上的单选按钮是[卡片](/components/card)的一个部件 `card-select`，表明四张中可以选一张。
+- **[消息编辑器](/components/composer)随选择而变。** 一个[胶囊标签](/components/chip)显示下一轮以哪张图为起点，输入框问“What should change?”（想改哪里？），按钮上写明所选图片。移除胶囊标签，就回到从头生成。
+- **四个格子从一开始就在**，是与图片同样大小的[骨架屏](/components/skeleton)，并写着“On its way”（生成中），免得灰色色块被当成加载失败的图片。哪张图生成好了就立即填入，其他几张还在路上时，它已经可以选中或下载。
+- **生成期间按钮变为停止按钮。** 已经生成的图片会保留。如果一张都还没有，文字会退回到输入框中。回看之前的轮次并不会停止生成。
+- **每张图片上各有下载按钮**，不藏在选中操作之后，因为成品可能是其中任意一张。
+- **历次轮次是一个带选中图片缩略图的列表**，因为人们记图片比记自己写过的话更牢。在手机上这个列表排在最后。
+
+## 生成过程中 \{#arriving\}
+
+这是所有人最常看到的状态，其中还有一格生成失败。其余三张不会等它，它的格子保持原有大小，并说明两件要紧的事：没有扣费，并且无需开新一轮就能重试。按下重试后，它就像第三格一样变为等待状态。空间足够时，四格排成一行。
+
+<PagePreview name="arriving" title="两张已生成，一张生成中，一张失败" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={312} tabletHeight={264} phoneHeight={440} html={`<section class="container-inline max-w(1040) mx-auto" aria-labelledby="image-arriving-title">
+  <div class="flex flex-col gap-3xs">
+    <h2 class="heading heading-lg" id="image-arriving-title">A calm room with light from a window</h2>
+    <p class="m(0) fg-text-muted (outline:none)" role="status" tabindex="-1" id="image-arriving-status">2 of 4 pictures. One is on its way, and one could not be drawn.</p>
+  </div>
+  <ol class="m(0) mt-md p(0) (list-style:none) grid grid-cols(2) grid-cols(4)@container(--2xl) gap-sm">
+    <li class="card card-bare" style="--card-media-ratio: 4 / 3">
+        <div class="card-media">
+          <img class="card-image" src="/demo/scenes/interior-sunlit-wall-4x3.webp" width="2000" height="1500" alt="Light from a window across a pale plaster wall">
+          <a class="btn btn-square btn-sm card-overlay card-overlay-end" href="/demo/scenes/interior-sunlit-wall-4x3.webp" download="interior-sunlit-wall.webp" aria-label="Download picture 1"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 9L8.4994 1.9755A0.5 0.5 0 0 0 7.5054 1.9266L7.5 2L7.5014 9.0379A0.5007 0.5007 0 0 0 7.5892 9.285A0.7044 0.7044 0 0 0 8.4108 9.285A0.4996 0.4996 0 0 0 8.5 9Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 6L7.8586 8.8586A0.2 0.2 0 0 0 8.1414 8.8586L11 6"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg></a>
+        </div>
+      </li>
+    <li class="card card-bare" style="--card-media-ratio: 4 / 3">
+        <div class="card-media">
+          <img class="card-image" src="/demo/scenes/interior-desk-window-4x3.webp" width="2000" height="1500" alt="A wooden desk with a pleated lamp and a screen, the light of a window on the wall behind it">
+          <a class="btn btn-square btn-sm card-overlay card-overlay-end" href="/demo/scenes/interior-desk-window-4x3.webp" download="interior-desk-window.webp" aria-label="Download picture 2"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 9L8.4994 1.9755A0.5 0.5 0 0 0 7.5054 1.9266L7.5 2L7.5014 9.0379A0.5007 0.5007 0 0 0 7.5892 9.285A0.7044 0.7044 0 0 0 8.4108 9.285A0.4996 0.4996 0 0 0 8.5 9Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M5 6L7.8586 8.8586A0.2 0.2 0 0 0 8.1414 8.8586L11 6"/><path d="M2.5 10.5L2.5 12.5A1 1 0 0 0 3.5 13.5L12.5 13.5A1 1 0 0 0 13.5 12.5L13.5 10.5"/></svg></a>
+        </div>
+      </li>
+    <li class="grid (aspect-ratio:4/3)">
+      <span class="skeleton (grid-area:1/1)" style="--skeleton-radius: var(--radius-surface)" aria-hidden="true"></span>
+      <span class="(grid-area:1/1) (place-self:center) fg-text-muted"><span class="sr-only">Picture 3: </span>On its way</span>
+    </li>
+    <li class="well (aspect-ratio:4/3) flex flex-col items-center justify-center gap-xs text-center" style="--well-radius: var(--radius-surface)" id="image-arriving-failed">
+      <p class="m(0) fg-text-strong"><span class="sr-only">Picture 4: </span>Not drawn<span class="block fg-text-muted">Not charged</span></p>
+      <button type="button" class="btn btn-sm" id="image-arriving-again" aria-label="Try picture 4 again">Try again</button>
+    </li>
+  </ol>
+</section>
+<script>
+document.getElementById('image-arriving-again').addEventListener('click', function () {
+  var failed = document.getElementById('image-arriving-failed')
+  var waiting = failed.previousElementSibling.cloneNode(true)
+  waiting.querySelector('.sr-only').textContent = 'Picture 4: '
+  failed.replaceWith(waiting)
+  document.getElementById('image-arriving-status').textContent = '2 of 4 pictures. Two are on their way.'
+  document.getElementById('image-arriving-status').focus()
+})
+</script>`} />
+
+## 哪些操作需要脚本 \{#script\}
+
+`main.js` 保存各轮次、填充格子，并把选中的图片放进消息编辑器。把其中的 `draw` 换成对你的模型的请求，每收到一张图就调用同样的那几行代码。选择本身是一组原生单选按钮，另有一个隐藏的单选按钮代表不选任何图片；下载则是一个带 `download` 的链接。
+
+## 无障碍 \{#accessibility\}
+
+- 图片是一个有序列表。每张图的 `alt` 描述画面内容，而不是生成它所用的文字；单选按钮和链接带有图片编号，如“Choose picture 3”（选择第 3 张图片），并以该 `alt` 作为描述。
+- 这组单选按钮是一个名为“Picture to go on from”（用作起点的图片）的 `radiogroup`。代表不选任何图片的那一项设为 `hidden`，既看不见也不会被读出。
+- 方向键在四张图片间移动选择。
+- 一个 `role="status"` 随图片到达进行计数，并在最后说明可以做什么。焦点停留在按钮上，按钮文字在生成和停止之间切换。
+- 从消息编辑器中移除图片后，焦点移入输入框。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['composer', 'card', 'chip', 'skeleton', 'radio', 'list', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['ai-chat', 'prompt-library', 'gallery', 'file-upload']} />

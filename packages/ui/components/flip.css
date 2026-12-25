@@ -1,0 +1,117 @@
+/*
+ * Flip: a sheet with two sides that turns over.
+ * A question and its answer, a picture and what is known about it, the face of a card and its back. It draws no
+ * face: each side is a surface of its own (a card, a sheet), and the flip knows which one is up. Both lie in
+ * one grid cell, so each is as large as the larger of the two and nothing around them moves as they turn.
+ *
+ * flip-input is a native checkbox and the only control: checked is the back. It is drawn as nothing and covers
+ * the nearest positioned box around it. Straight in the flip that is the whole sheet, so a press anywhere turns it;
+ * inside a button's label it is that button, and what stands on the two sides can be pressed for itself. It
+ * draws its own focus ring, on the corner of the box it covers.
+ *
+ * The side away is out of reach: once the turn has ended it has visibility: hidden, so no key, pointer, find in page
+ * or screen reader comes to what cannot be seen. The sheet turns about its upright axis towards the start edge, as a
+ * page does, in twice the base duration.
+ *
+ * Reduced motion: nothing turns. The back fades in over the front and out again.
+ */
+@layer components.ui {
+  .flip {
+    --flip-turn: -180deg;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    margin: 0;
+    /* A surface's corner, for the ring of a control that covers the whole sheet. */
+    border-radius: calc(var(--radius-surface) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+
+    /* The mirror image of a turn: towards the start edge in either direction. */
+    &:dir(rtl) {
+      --flip-turn: 180deg;
+    }
+  }
+
+  .flip-front,
+  .flip-back {
+    grid-area: 1 / 1;
+    min-width: 0;
+    backface-visibility: hidden;
+    transition-property: transform, visibility;
+    transition-duration: calc(var(--duration-base) * 2);
+    transition-timing-function: var(--easing-glide);
+  }
+
+  .flip-back {
+    transform: perspective(60rem) rotateY(calc(-1 * var(--flip-turn)));
+    visibility: hidden;
+  }
+
+  .flip:has(.flip-input:checked) {
+    .flip-front {
+      transform: perspective(60rem) rotateY(var(--flip-turn));
+      visibility: hidden;
+    }
+
+    .flip-back {
+      transform: none;
+      visibility: visible;
+    }
+  }
+
+  /* The checkbox: not drawn, over the box that holds it, with that box's corner for its ring. */
+  .flip-input {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    corner-shape: inherit;
+    background: none;
+    appearance: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+
+    &:focus-visible {
+      @apply --focus-ring;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+    }
+  }
+
+  /* As heavy as the turn it takes back. The back lies over the front, so it is the only one that has to fade. */
+  @media (prefers-reduced-motion: reduce) {
+    .flip-front,
+    .flip-back {
+      transition-property: opacity, visibility;
+      transition-duration: var(--duration-base);
+    }
+
+    .flip-back {
+      transform: none;
+      opacity: 0;
+    }
+
+    .flip:has(.flip-input:checked) {
+      .flip-front {
+        transform: none;
+      }
+
+      .flip-back {
+        opacity: 1;
+      }
+    }
+  }
+
+  :is(.flip, .flip-front, .flip-back)[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+}

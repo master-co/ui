@@ -1,0 +1,77 @@
+---
+title: "日誌檢視器"
+description: "一次失敗建置的日誌，開啟時停在第一個錯誤，附等級篩選、搜尋、在錯誤之間跳轉的方式，以及可複製的單行。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+建置失敗、需要知道原因時，使用者會來看日誌檢視器。它用一句話說明建置結果，開啟時停在第一個錯誤，並讓讀者能跳到下一個錯誤、找到要找的字詞，以及取得可貼進訊息的一行。日誌內容是一個[程式碼](/components/code)區塊，以[捲動區域](/components/scroll-area)的方式捲動。
+
+<PagePreview name="default" title="日誌檢視器" example="log-viewer" caption="逐一查看錯誤、搜尋「prices」，或按某一行、用方向鍵移到別行並複製。「Build again」（重新建置）會播放第二次建置，日誌會一直跟著，直到你往上捲。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **答案放在日誌之前。** [徽章](/components/badge)寫著「Failed」（失敗），標題下方那行說明跑了多久、因為什麼原因。很多讀者看到這裡就夠了。
+- **開啟時停在第一個錯誤。** 那一行是目前行：`code-line-highlight` 為它加上底色和行首直線，日誌捲到能在上方看到導致錯誤的那幾行。開在最頂端或最末端的日誌，會讓每個人都得去找同一行。
+- **只有出問題的行帶文字標示。** 警告和錯誤各有對應色調的小徽章。一般行什麼都沒有，因此三十行中的三個錯誤一眼就看得到。
+- **搜尋和跳轉放在一起。** 兩顆按鈕用來在錯誤之間跳轉；只顯示警告時在警告之間跳轉；搜尋欄有輸入內容時則在符合項目之間跳轉。旁邊的文字說明目前是哪一種：「Error 1 of 3」（第 1 個錯誤，共 3 個）、「Match 2 of 6」（第 2 個符合項目，共 6 個）。在搜尋欄按 <kbd class="kbd">Enter</kbd> 往下一個，按 <kbd class="kbd">Shift</kbd> <kbd class="kbd">Enter</kbd> 往上一個。
+- **篩選絕不重新編號。** [分段控制項](/components/segmented)可顯示所有行、只顯示警告或只顯示錯誤，並附各自的數量。每一行保有自己的行號和時間，下一個閱讀的人說的「第 23 行」是同一行。
+- **底部說的是某一行。** 它寫出目前行及其時間，並可連同兩者一起[複製](/components/copy)。沒有選取任何行，或選取的行被篩選隱藏時，底部顯示目前列出幾行，同一顆按鈕複製這些行。
+- **長行自動換行，也可以關掉。** 換行的文字比較好讀；堆疊追蹤或表格不換行比較好掃視。「Wrap」（自動換行）是一個[開關](/components/switch)，因為按下的按鈕和沒按下的看起來很像；不換行時，日誌在自己的區域內橫向捲動。
+
+## 建置進行中 \{#follow\}
+
+「Build again」會啟動另一次建置，日誌隨著進行逐漸填入。[follow](/components/scroll-area#follow) 行為讓畫面跟著最新的內容，讀者一往上捲查看某處就立刻放手：底部的「Follow」（跟隨）開關自動關閉，重新打開即回到末端。只要還有可停止的建置，啟動建置的按鈕就變成「Stop build」（停止建置）；徽章、句子和各項數量則在建置結束時寫上。
+
+搜尋或等級篩選沒有任何結果時，在原本放日誌行的位置說明，並提供重新顯示全部的方式。
+
+## 只看錯誤 \{#excerpt\}
+
+在部署頁面上，或在談到它的訊息裡，沒有人會讀三十行。需要的是錯誤本身加上指出檔案的那幾行、有沒有任何東西上線，以及一個連到完整日誌中該行的連結。
+
+<PagePreview name="excerpt" title="只看錯誤" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={304} tabletHeight={304} phoneHeight={368} html={`<section class="card container-inline max-w(640) mx-auto" aria-labelledby="log-excerpt-title">
+  <header class="card-header">
+    <h2 class="card-title" id="log-excerpt-title">Marketing site was not deployed</h2>
+    <span class="card-action"><span class="badge badge-dot badge-danger">Failed</span></span>
+    <p class="card-description">Commit b71e04d by Kenta Nakamura, <time datetime="2026-12-25T14:02">today at 14:02</time>. atlas.dev still serves 4f021c8.</p>
+  </header>
+  <div class="card-body">
+    <pre class="code-block whitespace-pre-wrap wrap-anywhere" role="group" aria-label="Lines 24 to 26 of the log"><span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))">/pricing was not prerendered: loadPrices() has no prices to show</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  at loadPrices (src/lib/prices.ts:18:27)</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  at src/pages/pricing.astro:6:16</span></pre>
+  </div>
+  <footer class="card-footer">
+    <a class="btn" href="#">Open the log at line 24</a>
+    <button type="button" class="btn btn-primary">Build again</button>
+  </footer>
+</section>`} />
+
+## 空間窄時 \{#phone\}
+
+行號留在每行開頭，因為底部會提到它，也靠它分辨新的一行和換行延續的內容。警告和錯誤把文字標示和時間獨立成一行，放在事件內容上方，讓內容用滿整個寬度。一般行的時間省略，選取該行時由底部顯示。
+
+網址是一個很長的詞，不處理的話會整個掉到下一行，讓「GET」獨自留在上面。可以在斜線後放一個 `<wbr>`，讓它在那裡斷行。有縮排的行，換行後沿用自己的縮排。
+
+## 哪些功能需要腳本 \{#script\}
+
+日誌行是伺服器寫出的標記，沒有腳本也能完整閱讀。`main.js` 負責跳轉、搜尋、篩選和複製；`run.js` 代替第二次建置的串流。不符合搜尋的行會從文件中移除而不是隱藏，回來時原封不動。
+
+所有行都在頁面中，適用於幾千行的日誌。更長的日誌請由伺服器搜尋，再傳回找到那一行前後的部分。
+
+## 無障礙 \{#accessibility\}
+
+- 日誌是帶名稱和 `tabindex="0"` 的 `role="log"`，因此能接收按鍵。選取某行後，<kbd class="kbd">↑</kbd> 和 <kbd class="kbd">↓</kbd> 可移到其他任何行，不用指標就能複製。<kbd class="kbd">Esc</kbd> 取消選取，方向鍵恢復捲動。它設有 `aria-live="off"`：一次建置會寫出數百行，逐行讀出只是噪音。
+- 跳轉找到的結果由 `role="status"` 播報一次：位置、行號和內容。符合項目的數量（在停止輸入後）以及建置的開始和結束也一樣。
+- 等級是行中的文字，色調只是重複強調。目前行帶 `aria-current="true"`。
+- 兩顆按鈕依當下的作用命名：「Next error」（下一個錯誤）或「Next match」（下一個符合項目），沒有可跳轉時停用。
+
+## 相關內容 \{#related\}
+
+幾行固定不變的內容用[程式碼](/components/code)區塊。建置由哪些工作組成、各花多久，是[工作執行](/blocks/job-run)；助理逐步做了什麼，是[代理執行過程](/blocks/agent-run)。
+
+<ComponentLinks slugs={['code', 'scroll-area', 'segmented', 'input', 'mark', 'copy', 'switch', 'badge', 'empty', 'card']} />
+
+<ComponentLinks kind="blocks" slugs={['job-run', 'agent-run', 'audit-log', 'activity-feed']} />

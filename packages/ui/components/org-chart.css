@@ -1,0 +1,505 @@
+/*
+ * Org chart: who reports to whom, as nested lists whose lines are drawn by the browser's own layout.
+ * An item is a person (org-chart-node) and, under a person others report to, a <details> whose summary is a small
+ * count on the line that leaves them. The person stays free to be a link of its own, and the count folds the branch.
+ *
+ * The base drawing is an indented outline: each person a quiet row, their reports set in under the middle of their
+ * picture, on a line that turns into every row. A row keeps the width its words need, so an outline many levels deep
+ * runs past its end instead of setting names letter by letter. Under 16rem of its own room, a phone with its text
+ * enlarged, everything around the words is smaller and the count stands under them.
+ *
+ * From 37.5rem, three faces, the chart stands up. People others report to become faces side by side, each centred
+ * over the reports under it, and a rail joins them: an item draws the half of the rail that is its own, from its
+ * middle to the side its neighbor stands on, so the rail ends over the first and the last person however wide their
+ * branches grow. A last level, reports with no reports of their own, stays an outline under its face, so a team adds
+ * height and not width. The people right under the top are faces in any case.
+ * A chart wider than its room runs past its end, for a scroll-area around it to scroll, which opens on the person at
+ * the top; folding a branch narrows it.
+ */
+@layer components.ui {
+  .org-chart {
+    --org-chart-node-width: 11.5rem;
+    /* The line between two people is what the chart says: the tone a flow and a bracket draw theirs in, 3:1 on a page. */
+    --org-chart-line: color-mix(in oklab, var(--color-text-muted) 68%, var(--surface-color, var(--color-surface-base)));
+    /*
+     * A row and the middle of its picture, from its top and from its start edge; the way from the line into a row, and
+     * how far over the first row the line starts.
+     */
+    --org-chart-row: 3rem;
+    --org-chart-middle: 1.5rem;
+    --org-chart-axis: 1.5rem;
+    --org-chart-turn: 1rem;
+    --org-chart-lead: 0px;
+    container: org-chart / inline-size;
+    display: flex;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    color: var(--color-text-body);
+    font: 400 var(--font-size-secondary)/1.35 var(--font-family-sans);
+    font-feature-settings: inherit;
+    list-style: none;
+
+    @media (forced-colors: active) {
+      --org-chart-line: CanvasText;
+    }
+  }
+
+  .org-chart-item {
+    position: relative;
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-width: min-content;
+  }
+
+  /* A person: a picture and words, a row in the outline. It may be a link or a button. */
+  .org-chart-node {
+    /* The count stands at the end of the row, so the words keep clear of it. */
+    --org-chart-count: 0rem;
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: calc(9.5rem + var(--org-chart-count));
+    min-height: var(--org-chart-row);
+    margin: 0;
+    padding: .5rem;
+    padding-inline-end: calc(.5rem + var(--org-chart-count));
+    border: 0;
+    border-radius: calc(var(--radius-control) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    background: transparent;
+    color: var(--color-text-strong);
+    font: inherit;
+    text-align: start;
+    text-decoration: none;
+    overflow-wrap: break-word;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+
+    &:has(+ .org-chart-branch:not([hidden])) {
+      --org-chart-count: 3.25rem;
+    }
+
+    &:is(:any-link, :enabled) {
+      cursor: pointer;
+      touch-action: manipulation;
+
+      @media (hover: hover) {
+        &:hover:not([aria-current="true"]) {
+          background: var(--color-surface-chip);
+        }
+      }
+
+      &:active:not([aria-current="true"]) {
+        @apply --well-face-hover;
+      }
+    }
+
+    &:focus-visible {
+      @apply --focus-ring;
+      outline-offset: -2px;
+    }
+
+    /* The reader, or the person whose page this is. */
+    &[aria-current="true"] {
+      @apply --control-face;
+      box-shadow: 0 0 0 var(--contour-width) var(--color-text-strong), 0 0 0 calc(var(--contour-width) * 2) color-mix(in oklab, var(--color-text-strong) 22%, transparent), 0 1px 2px -1px var(--color-shade-1), 0 2px 4px -2px var(--color-shade-2);
+
+      @media (forced-colors: active) {
+        &:not(:focus-visible) {
+          outline: 2px solid Highlight;
+          outline-offset: -2px;
+        }
+      }
+    }
+  }
+
+  /* The picture stands on the first two lines, where the line of its branch arrives, however many the words take. */
+  .org-chart-node .avatar {
+    align-self: flex-start;
+  }
+
+  /* The count of a branch, and what folds it. */
+  .org-chart-toggle {
+    --icon-size: .75rem;
+    --icon-color: var(--color-text-muted);
+    position: absolute;
+    inset-block-start: calc((var(--org-chart-row) - 1.5rem) / 2);
+    inset-inline-end: .5rem;
+    display: flex;
+    align-items: center;
+    gap: .125rem;
+    box-sizing: border-box;
+    height: 1.5rem;
+    padding-inline: .4375rem .25rem;
+    border-radius: 999px;
+    corner-shape: round;
+    @apply --control-face;
+    color: var(--color-text-body);
+    box-shadow: var(--shadow-raised);
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-control);
+    font-variant-numeric: tabular-nums;
+    font-family: var(--font-family-figures, inherit);
+    line-height: 1;
+    list-style: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+    touch-action: manipulation;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    .icon {
+      transition: rotate var(--duration-quick) var(--easing-glide);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--color-text-strong);
+        box-shadow: var(--shadow-raised-hover);
+      }
+    }
+
+    &:active {
+      box-shadow: var(--shadow-pressed);
+    }
+
+    &:focus-visible {
+      @apply --focus-ring;
+    }
+
+    @media (pointer: coarse) {
+      &::before {
+        @apply --touch-target;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .icon {
+        transition: none;
+      }
+    }
+
+    @media (forced-colors: active) {
+      &:not(:focus-visible) {
+        outline: 1px solid ButtonText;
+        outline-offset: -1px;
+      }
+    }
+  }
+
+  /* The chevron points up while the branch is open: pressing it takes the reports back. */
+  .org-chart-branch[open] .org-chart-toggle .icon {
+    rotate: 180deg;
+  }
+
+  .org-chart-branch[open] .org-chart-branch:not([open]) .org-chart-toggle .icon {
+    rotate: none;
+  }
+
+  .org-chart-branch {
+    &::details-content {
+      opacity: 0;
+      transition-property: opacity, content-visibility;
+      transition-duration: var(--duration-quick);
+      transition-timing-function: var(--easing-glide);
+      transition-behavior: allow-discrete;
+    }
+
+    &[open]::details-content {
+      opacity: 1;
+    }
+  }
+
+  /* The outline: the reports hang from the middle of the picture over them. */
+  .org-chart-reports {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    margin-inline-start: calc(var(--org-chart-axis) - .5px);
+    padding: 0;
+    list-style: none;
+
+    .org-chart-item {
+      flex: none;
+      padding-inline-start: var(--org-chart-turn);
+
+      /* The line down to the last row, which turns into it. */
+      &::before {
+        content: '';
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-start: 0;
+        box-sizing: border-box;
+        width: var(--org-chart-turn);
+        height: calc(var(--org-chart-middle) + .5px);
+        border: 0 solid var(--org-chart-line);
+        border-block-end-width: 1px;
+        border-inline-start-width: 1px;
+        border-end-start-radius: var(--radius-chip);
+      }
+
+      /* A row before it is a branch off the line, which runs on. */
+      &:not(:nth-last-child(1 of :where(:not([hidden])))) {
+        &::before {
+          border-inline-start-width: 0;
+          border-radius: 0;
+        }
+
+        &::after {
+          content: '';
+          position: absolute;
+          inset-block: 0;
+          inset-inline-start: 0;
+          border-inline-start: 1px solid var(--org-chart-line);
+        }
+      }
+
+      /* Where something stands between a face and its list, the line starts over the first row, at the face. */
+      &:nth-child(1 of :where(:not([hidden]))) {
+        &::before {
+          inset-block-start: calc(-1 * var(--org-chart-lead));
+          height: calc(var(--org-chart-lead) + var(--org-chart-middle) + .5px);
+        }
+
+        &::after {
+          inset-block-start: calc(-1 * var(--org-chart-lead));
+        }
+      }
+    }
+  }
+
+  /*
+   * Little room, or text much enlarged: a smaller picture and a shorter way in, so the room goes to the names, and
+   * the count on a line of its own under them, beside the line it stands for.
+   */
+  @container org-chart (inline-size < 16rem) {
+    .org-chart-item {
+      --org-chart-row: 2rem;
+      --org-chart-middle: 1rem;
+      --org-chart-axis: .875rem;
+      --org-chart-turn: .5rem;
+      --org-chart-lead: 1.75rem;
+    }
+
+    .org-chart-node {
+      gap: .375rem;
+      min-width: 0;
+      padding: .375rem .25rem;
+
+      .avatar {
+        --avatar-size: 1.25rem;
+      }
+    }
+
+    .org-chart-toggle {
+      position: relative;
+      inset: auto;
+      width: max-content;
+      margin: 0 0 .25rem;
+      margin-inline-start: 1.875rem;
+    }
+  }
+
+  /*
+   * The chart. A last level is a list under another list that holds no list itself; its people are left as the outline
+   * draws them, and everyone else is a face.
+   */
+  @container org-chart (inline-size >= 37.5rem) {
+    /* A face has a width of its own here, so a word longer than it breaks and stays off the next person. */
+    .org-chart-node {
+      overflow-wrap: anywhere;
+    }
+
+    /* Each item is as wide as its branch needs, and the top one stands in the middle where there is room to spare. */
+    .org-chart-item:not([hidden], .org-chart-reports .org-chart-reports:not(:has(.org-chart-reports)) .org-chart-item) {
+      display: flex;
+      flex: none;
+      flex-direction: column;
+      align-items: center;
+      width: max-content;
+      margin-inline: auto;
+    }
+
+    .org-chart-node:not(.org-chart-reports .org-chart-reports:not(:has(.org-chart-reports)) .org-chart-node) {
+      width: var(--org-chart-node-width);
+      min-width: 0;
+      /* The same for a face without a count on its edge, so the names of a row are level. */
+      padding: .75rem .75rem 1rem;
+
+      .avatar {
+        align-self: center;
+      }
+
+      &:not([aria-current="true"]) {
+        @apply --surface-sheet;
+        box-shadow: var(--shadow-raised);
+      }
+
+      @media (hover: hover) {
+        &:is(:any-link, :enabled):hover:not([aria-current="true"]) {
+          @apply --surface-sheet;
+          box-shadow: var(--shadow-raised-hover);
+        }
+      }
+
+      &:is(:any-link, :enabled):active:not([aria-current="true"]) {
+        @apply --well-face-hover;
+        box-shadow: var(--shadow-pressed);
+      }
+
+      @media (forced-colors: active) {
+        &:not(:focus-visible, [aria-current="true"]) {
+          outline: 1px solid CanvasText;
+          outline-offset: -1px;
+        }
+      }
+    }
+
+    /* A scroll area opens on the person at the top, who stands in the middle, and not on the first team. */
+    .scroll-area-inline .org-chart-node:not(.org-chart-reports .org-chart-node) {
+      scroll-initial-target: nearest;
+      scroll-snap-align: center;
+    }
+
+    /* The count stands on the lower edge of its face, where the line leaves it. */
+    .org-chart-toggle {
+      position: relative;
+      inset: auto;
+      z-index: 1;
+      width: max-content;
+      margin: -.75rem auto 0;
+    }
+
+    .org-chart-branch {
+      min-width: var(--org-chart-node-width);
+    }
+
+    /* A last level hangs from the middle of the picture, so its count stands there too, open or folded. */
+    .org-chart-reports .org-chart-branch:not(:has(.org-chart-reports .org-chart-reports)) .org-chart-toggle {
+      margin-inline: 1.75rem 0;
+      translate: -50%;
+
+      &:dir(rtl) {
+        translate: 50%;
+      }
+    }
+
+    /*
+     * A last level: rows closer than the outline's, from the middle of the picture on the face over it to the end of
+     * that face, so what is painted on a row, a frame or a tint, ends where the face does. An item here is its row and
+     * nothing more, so the picture stands in the middle of it and the line arrives there, one line of words or three.
+     * The line starts at the face itself: up past the list's room and the lower half of the count.
+     */
+    .org-chart-reports {
+      --org-chart-row: 2.25rem;
+      --org-chart-middle: 50%;
+      --org-chart-axis: 1.75rem;
+      --org-chart-turn: .75rem;
+      --org-chart-lead: 1.375rem;
+      width: calc(var(--org-chart-node-width) - var(--org-chart-axis) + .5px);
+      padding-block-start: .625rem;
+    }
+
+    .org-chart-reports .org-chart-reports:not(:has(.org-chart-reports)) .org-chart-node {
+      gap: .375rem;
+      min-width: 0;
+      padding-block: .375rem;
+      padding-inline: .375rem .125rem;
+
+      .avatar {
+        --avatar-size: 1.5rem;
+        align-self: center;
+      }
+    }
+
+    /* Side by side: a level with a level under it, and the first one always. */
+    .org-chart-reports:is(:has(.org-chart-reports), :not(.org-chart-reports .org-chart-reports)) {
+      position: relative;
+      flex-direction: row;
+      justify-content: center;
+      width: max-content;
+      min-width: 100%;
+      margin: 0;
+      padding-block-start: .875rem;
+
+      /* The line that leaves the count, down to the rail. */
+      &::before {
+        content: '';
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-start: calc(50% - .5px);
+        height: .875rem;
+        border-inline-start: 1px solid var(--org-chart-line);
+      }
+    }
+
+    /*
+     * The rail, in halves: an item draws it from its start edge to its middle before itself and from its middle to its
+     * end edge after, with the line down to its own face. The first and the last turn the corner; a person alone under
+     * another has no rail, only the line.
+     */
+    .org-chart-reports .org-chart-item:not(.org-chart-reports .org-chart-reports:not(:has(.org-chart-reports)) .org-chart-item) {
+      margin-inline: 0;
+      padding: .875rem .5rem 0;
+
+      &::before, &::after {
+        content: '';
+        position: absolute;
+        inset-block: 0 auto;
+        box-sizing: border-box;
+        width: auto;
+        height: .875rem;
+        border: 0 solid var(--org-chart-line);
+        border-block-start-width: 1px;
+        border-radius: 0;
+      }
+
+      /* The two lap by the line's own width, so no width rounds them apart. */
+      &::before {
+        inset-inline: 0 calc(50% - .5px);
+      }
+
+      &::after {
+        inset-inline: calc(50% - .5px) 0;
+        border-inline-start-width: 1px;
+      }
+
+      &:nth-child(1 of :where(:not([hidden]))) {
+        &::before {
+          content: none;
+        }
+
+        &::after {
+          border-start-start-radius: var(--radius-chip);
+        }
+      }
+
+      &:nth-last-child(1 of :where(:not([hidden]))) {
+        &::before {
+          border-inline-end-width: 1px;
+          border-start-end-radius: var(--radius-chip);
+        }
+
+        &:not(:nth-child(1 of :where(:not([hidden]))))::after {
+          content: none;
+        }
+
+        &:nth-child(1 of :where(:not([hidden])))::after {
+          border-block-start-width: 0;
+          border-start-start-radius: 0;
+        }
+      }
+    }
+  }
+
+  :is(.org-chart, .org-chart-item, .org-chart-node, .org-chart-branch, .org-chart-toggle, .org-chart-reports)[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+}

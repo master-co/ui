@@ -407,8 +407,8 @@ test(`${engine}: hidden parts leave the layout and focus order`, async () => {
         if (!(part instanceof HTMLElement) || part.hasAttribute('hidden') || !part.getClientRects().length) continue
         part.hidden = true
         const style = getComputedStyle(part)
-        // The editable preview keeps the size of the text while its field is showing.
-        if (part.classList.contains('editable-preview') ? style.visibility !== 'hidden' : style.display !== 'none') {
+        // The editable preview keeps the size of the text while its field is showing, and a hold button the room of the label it does not say.
+        if (part.matches('.editable-preview, .hold-label') ? style.visibility !== 'hidden' : style.display !== 'none') {
           failures.add(part.className)
         }
         if (part.matches('button, input, select, textarea, summary, a[href], [tabindex]')) {

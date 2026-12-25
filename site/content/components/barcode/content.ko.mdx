@@ -1,0 +1,117 @@
+---
+title: "바코드"
+description: "스캐너가 읽는 값입니다. 두 테마 모두에서 밝은 판 위에 어두운 막대로 그리고, 그 아래에 문자를 적습니다."
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
+
+바코드는 스캐너가 읽는 짧은 값입니다. 택배의 운송장 번호, 회원 카드, 자산 태그 같은 것입니다. 스캐너는 밝은 바탕의 어두운 무늬를 찾으므로, 두 테마 모두에서 밝은 판 위에 어두운 막대를 둔 Code 128로 그립니다. 막대 아래의 문자는 스캐너가 읽지 못할 때 직접 입력해야 하는 사람을 위한 것입니다.
+
+<ComponentPreview name="default" height={208} title="바코드" background="plain" bodyClass="flex items-center justify-center p-lg" behaviors html={`<div class="barcode" data-value="ATL20487719">
+  <svg class="barcode-code" role="img" aria-label="Barcode of parcel ATL20487719"></svg>
+  <span>ATL20487719</span>
+</div>`} />
+
+## 코드 그리기 \{#drawing\}
+
+값을 `data-value`에 적고 동작을 연결하세요. 동작이 값을 인코딩해 그림 안에 경로 하나를 씁니다. 속성을 바꾸면 코드를 다시 그립니다.
+
+<ComponentPreview name="value" height={312} title="다른 값" background="plain" bodyClass="flex flex-col items-center justify-center gap-lg p-lg" behaviors html={`<div class="barcode" id="tag" data-value="DESK-07">
+  <svg class="barcode-code" role="img" aria-label="Barcode of the tag"></svg>
+  <span id="tag-text">DESK-07</span>
+</div>
+<div class="field w-full max-w(264)">
+  <label for="tag-value">Tag</label>
+  <input class="input" id="tag-value" value="DESK-07" maxlength="16" pattern="[ -~]+" required autocomplete="off" spellcheck="false" aria-describedby="tag-error">
+  <p class="field-error" id="tag-error">Enter letters, figures or signs without accents.</p>
+</div>
+<script>
+  document.getElementById('tag-value').addEventListener('input', function (event) {
+    if (!event.target.validity.valid) return
+    document.getElementById('tag').dataset.value = event.target.value
+    document.getElementById('tag-text').textContent = event.target.value
+  })
+</script>`} />
+
+`barcodeLayout()`을 사용하면 서버나 빌드에서 대신 그릴 수도 있습니다. 이 함수는 요소를 읽지 않고 `viewBox`와 경로를 데이터로 반환하므로, 페이지에는 스크립트가 필요 없습니다.
+
+```js
+import { barcodeLayout } from '@master/ui/behaviors/barcode.js'
+
+const { viewBox, d } = barcodeLayout('ATL20487719')
+const drawing = `<svg class="barcode-code" viewBox="${viewBox}" preserveAspectRatio="none"
+  role="img" aria-label="Barcode of parcel ATL20487719"><path d="${d}"/></svg>`
+```
+
+Code 128은 ASCII의 영문자, 숫자, 기호를 담습니다. 그 밖의 문자는 쓸 수 없습니다. `barcodeLayout()`은 해당 문자를 알려 주는 `RangeError`를 던지고, 동작은 오류를 보고한 뒤 그림을 그대로 둡니다. 일반 값만 지원합니다. GS1-128 라벨의 맨 앞에 오는 FNC1 표시는 코드에 담지 않습니다.
+
+## 너비 \{#width\}
+
+값이 길수록 코드가 넓어집니다. `--barcode-module`은 가장 좁은 막대의 너비로 2px이며, 그림의 높이는 그 40배입니다. 나란한 숫자 두 개는 기호 하나를 함께 쓰므로, 숫자 열두 자리가 일곱 글자인 `DESK-07`보다 좁고, 마지막 값에 있는 하이픈 두 개는 88px을 더 차지합니다.
+
+| 값 | 문자 수 | 2px일 때 | 최소 |
+| --- | --- | --- | --- |
+| `204877` | 숫자 6자리 | 176px | 110px |
+| `204877190042` | 숫자 12자리 | 242px | 152px |
+| `DESK-07` | 7 | 264px | 165px |
+| `ATL20487719` | 11 | 286px | 179px |
+| `ATL-2048-7719` | 13 | 374px | 234px |
+
+어떤 화면에서든 모든 막대가 제 너비를 갖도록 모듈은 정수 픽셀로 유지하세요. 값을 담기에 좁은 공간에서는 막대가 함께 좁아지고 높이는 그대로입니다. “최소”는 값에 필요한 공간으로, 모듈당 1.25px입니다. 이보다 좁으면 CSS 픽셀 하나가 화면 픽셀 하나인 화면에서는 막대가 더 이상 구분되게 그려지지 않습니다. 그럴 때는 문자를 줄이거나 [QR 코드](/components/qr)를 사용하세요.
+
+양쪽 끝의 밝은 여백은 코드의 일부입니다. 그림 안에 들어 있으므로, 판 옆에 무엇을 놓아도 이 여백을 침범할 수 없습니다.
+
+레이저 스캐너는 인쇄된 코드는 읽지만 화면의 코드는 거의 읽지 못합니다. 휴대폰에 띄우는 카드라면 접수대에 카메라가 달린 스캐너가 있어야 합니다.
+
+## 티켓에 넣기 \{#ticket\}
+
+[티켓](/components/ticket)의 반권은 입구에서 스캔하는 부분입니다. 어두운 티켓에서도 판은 밝게 유지되며, 판의 번호는 직원이 직접 입력하는 값입니다.
+
+<ComponentPreview name="ticket" height={424} mediumHeight={424} narrowHeight={464} title="티켓에 넣은 모습" behaviors bodyClass="flex items-center justify-center p-lg" html={`<article class="ticket w-full max-w(360)">
+  <div class="ticket-body">
+    <p class="eyebrow">Parcel for Atlas Labs</p>
+    <p class="heading heading-lg mt-2xs">Locker 12, door C</p>
+    <dl class="data-list mt-md">
+      <div class="data-list-item"><dt class="data-list-term">Arrived</dt><dd class="data-list-value">Fri 25 Dec, 09:40</dd></div>
+      <div class="data-list-item"><dt class="data-list-term">Held until</dt><dd class="data-list-value">Mon 4 Jan</dd></div>
+    </dl>
+  </div>
+  <div class="ticket-stub flex justify-center">
+    <div class="barcode" data-value="204877190042">
+      <svg class="barcode-code" role="img" aria-label="Barcode that opens the locker"></svg>
+      <span>2048 7719 0042</span>
+    </div>
+  </div>
+</article>`} />
+
+## 접근성 \{#accessibility\}
+
+- 그림은 이미지입니다. `role="img"`에 용도를 알려 주는 `aria-label`을 둡니다. 예를 들면 “Barcode that opens the locker”(사물함을 여는 바코드)입니다.
+- 문자는 막대 아래의 텍스트이므로 소리 내어 읽고, 선택하고, 입력할 수 있습니다. 절대 빼지 마세요. 사람이 글자를 못 읽는 일보다 스캐너가 코드를 못 읽는 일이 더 잦습니다.
+- 시스템 색상으로 그린 코드는 스캔되지 않을 수 있으므로, 강제 색상이 켜져 있어도 판과 막대는 원래 색을 유지합니다. 그때 판에는 외곽선이 생깁니다.
+
+## React, Svelte 및 Vue \{#frameworks\}
+
+`barcode` 컴포넌트는 렌더링할 때 `barcodeLayout()`으로 판과 그림을 작성하므로, 서버가 첫 HTML에 코드를 담아 보내며 동작은 연결하지 않습니다. `value`는 코드에 담는 값이고 `label`은 이미지의 이름입니다. 막대 아래의 문자는 값이며, 끊어 읽는 편이 나은 번호라면 자식 콘텐츠가 그 자리를 대신합니다. `npx master-ui add barcode`로 프로젝트에 복사하세요. 컴포넌트를 만들고 사용하는 방법은 [React, Svelte 및 Vue](/guide/frameworks)에서 설명합니다.
+
+<FrameworkSource name="barcode" />
+
+## 클래스 \{#classes\}
+
+<ContractTable name="barcode" />
+
+## 사용자 지정 속성 \{#custom-properties\}
+
+<ContractTable name="barcode" show="properties" />
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['qr', 'ticket', 'copy', 'flip']} />
+
+## 소스 \{#source\}
+
+<ComponentSource name="barcode" />

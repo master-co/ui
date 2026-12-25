@@ -1,0 +1,136 @@
+---
+title: "長押しボタン"
+description: "取り消せない操作に使う、押し続けると実行されるボタンです。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
+
+長押しボタンは、少しの間押し続けて初めて実行されるため、うっかりクリックしても何も失われません。押している間はボタンに色が満ちていき、満ちる前に離せば何も起こりません。取り消せない 1 つの操作を、ダイアログを出すほどではない場面で実行するためのものです。
+
+<ComponentPreview name="default" height={208} title="長押しボタン" bodyClass="flex items-center justify-center p-lg" behaviors html={`<section class="card w-full max-w(360)" aria-labelledby="hold-title">
+  <header class="card-header">
+    <h3 class="card-title" id="hold-title">Delete press-kit</h3>
+    <p class="card-description" id="hold-lost">Its 3 deployments and their logs go with it. There is no copy to bring back.</p>
+  </header>
+  <footer class="card-footer">
+    <button type="button" class="btn btn-danger hold" id="hold-delete" aria-describedby="hold-lost">
+      <span class="hold-label">Hold to delete</span>
+      <span class="hold-label" hidden>Press again to delete</span>
+    </button>
+    <output class="hold-status"></output>
+    <button type="button" class="btn" id="hold-again" hidden>Start over</button>
+  </footer>
+</section>
+<p class="sr-only" id="hold-said" role="status"></p>
+<script>
+  var button = document.getElementById('hold-delete')
+  var again = document.getElementById('hold-again')
+  var title = document.getElementById('hold-title')
+  var lost = document.getElementById('hold-lost')
+  var before = lost.textContent
+  button.addEventListener('hold', function () {
+    title.textContent = 'press-kit is deleted'
+    lost.textContent = 'Its 3 deployments and their logs went with it. The other 11 projects are as they were.'
+    document.getElementById('hold-said').textContent = 'press-kit is deleted.'
+    again.hidden = false
+    again.focus()
+    button.hidden = true
+  })
+  again.addEventListener('click', function () {
+    title.textContent = 'Delete press-kit'
+    lost.textContent = before
+    document.getElementById('hold-said').textContent = ''
+    button.hidden = false
+    button.focus()
+    again.hidden = true
+  })
+</script>`} caption="色が満ちるまでボタンを押し続けます。または、1 回押してから、もう 1 回押します。" />
+
+## 仕組み \{#how-it-works\}
+
+`hold` は、ボタンに `btn` と一緒に指定します。見た目、サイズ、フォーカスリング、無効状態は引き続きボタンのクラスが担い、`hold` は押したときの動作を担います。中には `hold-label` 要素を 2 つ置きます。通常の文言と、もう 1 回押すよう求めるときの文言で、後者は最初は `hidden` にします。ボタンの後には、空の `hold-status` を置きます。
+
+`hold` [ビヘイビア](/guide/behaviors)は押している時間を計り、色が満ちた時点で、バブリングする `hold` イベントを 1 回だけ発行します。`click` ではなく、必ずこのイベントを監視してください。
+
+```js name=app.js
+document.querySelector('#delete-project').addEventListener('hold', () => deleteProject())
+```
+
+ただのクリックでは何も起こらないため、スクリプトがまだ届いていない、または読み込みに失敗したページでも、何も削除されません。早く離す、ポインターをボタンの外へ動かす、ボタンに触れた指でスクロールする、別のウィンドウに切り替えると、いずれも長押しは中断されます。
+
+操作は、指やキーを押したままの状態で実行されます。ビヘイビアはその押下を離されるまで追跡するため、ページがボタンをすぐに取り除いたり、別のボタンに置き換えたりしても、そのボタンまで押されたことにはなりません。
+
+## 2 通りの確定方法 \{#two-ways\}
+
+ボタンを押し続けられる人ばかりではありません。手の震えがある場合や、スイッチ操作、音声コマンド、大半のスクリーンリーダーでは、短い押下しか送れません。そのため、短く押しても失敗にはなりません。ラベルが 2 つ目の文言に変わって読み上げられ、次に押すと実行されます。ダブルクリックは 1 回の押下として扱い、答えるまでの時間に制限はありません。
+
+<kbd class="kbd">Esc</kbd> キーを押す、別の場所を押す、フォーカスを移すと、確認は取り下げられます。2 つのラベルは同じ場所を共有するので、ボタンは最初から長いほうに合わせた幅になり、横にある要素は動きません。
+
+## 見た目 \{#faces\}
+
+満ちていく色はラベル自体のインク色から作るので、どのボタンに付けても調和します。危険色のボタンでは危険色の淡い色に、標準のボタンではインク色の淡い色になります。面に色の付いたボタンでは、逆にラベルのインク色から離れる方向に色が変わり、色が下を通るにつれて文字のコントラストが上がります。アイコンは、ラベル内の文言の前に置きます。
+
+<ComponentPreview name="faces" height={96} narrowHeight={208} title="見た目" behaviors html={`<button type="button" class="btn btn-sm hold">
+  <span class="hold-label">Hold to stop</span>
+  <span class="hold-label" hidden>Press again to stop</span>
+</button>
+<output class="hold-status"></output>
+<button type="button" class="btn btn-danger hold">
+  <span class="hold-label"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5L13.5 4.5"/><path d="M4 4.5L4.4501 13.0526A1 1 0 0 0 5.4488 14L10.5512 14A1 1 0 0 0 11.5499 13.0526L12 4.5"/><path d="M6 4.5L6 3A1 1 0 0 1 7 2L9 2A1 1 0 0 1 10 3L10 4.5"/><path d="M8 7.5L8 11"/></svg>Hold to delete</span>
+  <span class="hold-label" hidden>Press again to delete</span>
+</button>
+<output class="hold-status"></output>
+<button type="button" class="btn btn-primary btn-danger hold">
+  <span class="hold-label">Hold to erase</span>
+  <span class="hold-label" hidden>Press again to erase</span>
+</button>
+<output class="hold-status"></output>`} caption="それぞれを長押ししてください。満ちていく色には、ラベルのインク色が使われます。" />
+
+押し続ける時間は、ボタンに `--hold-duration` を設定して変更します。塗りの動きとビヘイビアの両方がこの値を読み取ります。既定値は 1.2 秒です。1 秒未満では意図せず実行され、2 秒を超えると待たされる感覚になります。
+
+## ほかの方法を使う場合 \{#when\}
+
+- 実行した内容を元に戻せるなら、すぐに実行して、[トースト](/components/toast)に「Undo」（元に戻す）を用意します。
+- 失われるものを先に読んでもらう必要がある場合や、選択肢が複数ある場合は、[ダイアログ](/components/dialog)で確認します。
+- 短い問いかけ 1 つで足りる場合は、ボタンの横の[ポップオーバー](/components/popover)に実行ボタンを置きます。これでも 2 回押すことになり、スクリプトは必要ありません。
+- 1 日に何度も行う操作には向きません。1 時間に 10 回も長押しさせられると、利用者はうんざりします。代わりに、操作を元に戻せるようにします。
+
+退会、解約、拒否を遅らせるためには使わないでください。この待ち時間は、利用者自身が作ったものを守るためのものです。
+
+## React、Svelte、Vue \{#frameworks\}
+
+`hold` コンポーネントは、ボタン、2 つのラベル、後に続くステータスを書き出し、ボタンがページにある間ビヘイビアを適用します。中身が 1 つ目のラベル、`again` が 2 つ目のラベルになり、`onHold`（Vue では `@hold`）は 1 回呼び出されます。`npx master-ui add hold` でプロジェクトにコピーできます。
+
+<FrameworkSource name="hold" />
+
+## アクセシビリティ \{#accessibility\}
+
+- 2 つのラベルには、ボタンが何をするか、どう操作するかを両方とも書きます。「Hold to delete」（長押しで削除）、「Press again to delete」（もう一度押して削除）のようにします。音声で操作する人は、目に見えている言葉を読み上げます。
+- 何が失われるかはボタンの横に文章で示し、`aria-describedby` で参照します。
+- 操作の後は、残っている要素にフォーカスを移し、ページ側で用意したステータスで結果を伝えます。`hold-status` は確認を問いかけるだけです。
+- 動きを抑える設定では、色がボタンを横切る動きはありません。同じ時間をかけて、面全体が少しずつ濃くなります。
+- 強制カラーモードでは、塗りはボタンの下端に沿う線になり、文字と同じ色で描かれます。
+
+## キーボード操作 \{#keyboard\}
+
+<ContractTable name="hold" show="keyboard" />
+
+## クラス \{#classes\}
+
+<ContractTable name="hold" />
+
+## カスタムプロパティ \{#custom-properties\}
+
+<ContractTable name="hold" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['button', 'dialog', 'popover', 'toast', 'swipe']} />
+
+## ソース \{#source\}
+
+<ComponentSource name="hold" />

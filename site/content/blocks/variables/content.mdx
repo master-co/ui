@@ -1,0 +1,64 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+Environment variables are read by someone who wants to know why staging behaves unlike production, or who has a <code class="code">.env</code> on their machine and needs it on the server. The page shows what one environment really reads: its own values, the shared ones it falls back to, and the gap where it has neither. The rows are a [table](/components/table), and every value in it is hidden until it is asked for. A key that Atlas gives out, for a script to act for the workspace, is an [API key](/blocks/api-keys); this page holds what the project itself reads.
+
+<PagePreview name="default" title="Environment variables" example="variables" caption="Show a value, then another: the first is hidden again, and the second after half a minute. Open Staging to find what is missing there, or press Add variables and paste a .env to read what it would change before you save it." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width: in a wide page, a sidebar's worth of room or a dialog.
+
+## What is in it \{#anatomy\}
+
+- **One environment at a time**, chosen with a [segmented control](/components/segmented). Three columns of hidden values would be three columns of dots. The name and the value it has here are what a reader needs.
+- **What is missing is said beside the switch, for every environment.** Someone looking at production learns that staging has no <code class="code">WEBHOOK_SECRET</code> without opening it. In staging, its row says “Missing” in the warning hue, who has one, and offers to add it.
+- **Each name says where its value comes from.** “Shared”, “Only in production” and “Overrides the shared value” are the three answers, and the last is in a firmer ink, because it is the one that explains a difference.
+- **One value is in the open at a time, for half a minute.** Showing another hides the first, and so does changing the environment. The dots are always twelve, so they do not give the length away. A value can be copied or replaced without being shown: the field that replaces it starts empty.
+- **A public variable is written out.** Its name begins with <code class="code">PUBLIC_</code> and it is built into the pages, so hiding it would only pretend.
+- **A pasted <code class="code">.env</code> is read while it is pasted**, with its comments, its quotes and a private key of many lines. The [dialog](/components/dialog) counts what is new, what changes and what is already there, says which name is written twice, and points at the line it cannot read. Its button counts what it saves.
+- **Every change leaves a line with Undo**, which also says when it takes effect: not now, but with the next deployment.
+
+## Stopped before a deployment \{#gate\}
+
+The same gap found a minute later costs a failed build. Where a deployment is about to start, ask for the missing values there and go on, instead of sending the reader to this page and back.
+
+<PagePreview name="gate" title="Stopped before a deployment" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={400} tabletHeight={400} phoneHeight={424} html={`<form class="card container-inline max-w(480) mx-auto" aria-labelledby="gate-title">
+  <header class="card-header">
+    <h2 class="card-title" id="gate-title">Staging needs two more values</h2>
+    <p class="card-description">Commit 8d27c14 reads them, and staging has neither.</p>
+  </header>
+  <div class="card-body flex flex-col gap-md">
+    <div class="field">
+      <label class="font-mono text-xs" for="gate-secret">WEBHOOK_SECRET</label>
+      <input class="input font-mono" id="gate-secret" name="WEBHOOK_SECRET" required autocomplete="off" spellcheck="false" aria-describedby="gate-secret-hint">
+      <p class="field-hint" id="gate-secret-hint">Production has one. Staging needs its own.</p>
+    </div>
+    <div class="field">
+      <label class="font-mono text-xs" for="gate-search">SEARCH_KEY</label>
+      <input class="input font-mono" id="gate-search" name="SEARCH_KEY" required autocomplete="off" spellcheck="false" aria-describedby="gate-search-hint">
+      <p class="field-hint" id="gate-search-hint">New in this commit. No environment has it yet.</p>
+    </div>
+  </div>
+  <footer class="card-footer">
+    <button type="button" class="btn">Not now</button>
+    <button type="submit" class="btn btn-primary">Save and deploy</button>
+  </footer>
+</form>`} />
+
+The line under each field says where to look for the value. It does not offer to copy the one production has: with one secret for both, a mistake in staging can use up the quota that production needs.
+
+## What needs a script \{#script\}
+
+`main.js` draws the rows of the chosen environment, shows and hides, reads the pasted lines and keeps the step before for Undo. The values are in the example's own module because it has no server. In an application the page holds only names: a value is not in the markup, not on its copy button and not in the field that replaces it, and the server sends one when someone asks to see or to copy it, and writes that down in the [audit log](/blocks/audit-log).
+
+## Accessibility \{#accessibility\}
+
+- The dots are hidden from a screen reader, which hears “Hidden”. The button that shows a value is a toggle with `aria-pressed`, named for its variable, and keeps the focus. A `role="status"` says when the value is hidden again.
+- <kbd class="kbd">Enter</kbd> saves the value and <kbd class="kbd">Shift</kbd> with it begins a new line. After a value is saved the focus is on the pencil of its row; after its variable is gone, on Undo.
+- A line that cannot be read marks the field `aria-invalid`, and the message under it gives the line's number and what is wrong with it.
+- Opening another environment says how many variables it has and how many are missing, in the same status.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['table', 'segmented', 'dialog', 'input', 'select', 'copy', 'alert', 'badge']} />
+
+<ComponentLinks kind="blocks" slugs={['api-keys', 'feature-flags', 'audit-log']} />

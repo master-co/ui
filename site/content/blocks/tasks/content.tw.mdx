@@ -1,0 +1,71 @@
+---
+title: "工作項目"
+description: "一個人的工作依到期時間排列：打勾完成並可反悔、在所屬的位置新增，一分鐘讀完。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+工作清單每天早上回答一個問題：哪些是我的、先做哪個。這份清單屬於一個人，依到期時間分組，因為工作就是照這個順序做的。朝單一目標推進的步驟用[檢查清單](/components/checklist)，團隊共享的工作用[看板頁面](/pages/board)，一天中的時段安排則是[今日行程](/blocks/agenda)。
+
+<PagePreview name="default" title="工作項目" example="tasks" caption="勾選一項工作，再從通知中復原。在「Today」（今天）新增一項，或打開「Done today」（今天完成）把某項移回去。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **標題下方一句話。**「1 overdue, 3 for today, 9 in all」（1 項逾期、今天 3 項、共 9 項）用一行概括整份清單，每次勾選後重新計算。
+- **依日期分組，放在[折疊面板](/components/accordion)中。**「Overdue」（逾期）、「Today」和「Next week」（下週）展開；「Later」（之後）和「Done today」收合，但仍顯示數量。只有確實有逾期項目時才出現「Overdue」。
+- **[清單](/components/list)中的每一列順著一個方向讀**：核取方塊、標題，接著是優先順序、專案和日期。末端各欄寬度固定，日期因此在各組之間對齊。
+- **只寫出有差別的地方。** 高優先順序有旗幟和文字；一般工作什麼都沒有。逾期日期是唯一的顏色，而所在分組的名稱已經說明了這點。這些工作屬於誰寫在標題，因此列上不放頭像。
+- **勾選後的工作停留半秒**，加上刪除線，然後移到「Done today」。誤按的方塊可以在原處取消勾選。之後，[浮動通知](/components/toast)提供「Undo」（復原），「Done today」中也一直保留移回的方法。
+- **每組底部有「Add a task」（新增工作）**，在那裡輸入的內容歸入該組。按 Enter 後欄位保持開啟，因為工作常是一次寫好幾項。Esc 關閉欄位。
+- **手機上，各欄併成標題下方的一行**，標題換行而不截斷。
+
+空的分組保留標題並寫「Nothing」（沒有項目），下方是「Add a task」。完全沒有任何工作的人，應以[空狀態](/components/empty)取代各分組。
+
+## 在儀表板上 \{#card\}
+
+和頁面上其他內容並列時，只顯示今天的工作，其餘的放一個連結。列中省略專案、保留時間。核取方塊是原生的，因此不需要腳本，勾選就會加上刪除線。
+
+<PagePreview name="card" title="在儀表板上" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={264} tabletHeight={264} phoneHeight={312} html={`<section class="card container-inline max-w(440) mx-auto" aria-labelledby="tasks-today-title">
+  <header class="card-header">
+    <h2 class="card-title" id="tasks-today-title">Due today</h2>
+    <a class="card-action link" href="/blocks/tasks">All 9 tasks</a>
+  </header>
+  <div class="card-body">
+    <ul class="list list-wrap" aria-labelledby="tasks-today-title">
+      <li class="list-row">
+        <input type="checkbox" class="checkbox list-media" aria-label="Mark “Answer Northwind about their invoice” as done">
+        <div class="list-body"><p class="list-title line-through:is(li:has(:checked)_*) fg-text-muted:is(li:has(:checked)_*)">Answer Northwind about their invoice</p></div>
+        <time class="list-end" datetime="2026-12-25T15:00+08:00">15:00</time>
+      </li>
+      <li class="list-row">
+        <input type="checkbox" class="checkbox list-media" aria-label="Mark “Review the region picker” as done">
+        <div class="list-body"><p class="list-title line-through:is(li:has(:checked)_*) fg-text-muted:is(li:has(:checked)_*)">Review the region picker</p></div>
+        <time class="list-end" datetime="2026-12-25T17:00+08:00">17:00</time>
+      </li>
+      <li class="list-row">
+        <input type="checkbox" class="checkbox list-media" aria-label="Mark “Choose the photographs for the careers page” as done">
+        <div class="list-body"><p class="list-title line-through:is(li:has(:checked)_*) fg-text-muted:is(li:has(:checked)_*)">Choose the photographs for the careers page</p></div>
+      </li>
+    </ul>
+  </div>
+</section>`} />
+
+## 哪些功能需要腳本 \{#script\}
+
+範例把工作當成資料放在 `tasks.js` 中，分組、數量和那句話都由它繪製，因此彼此不會矛盾。勾選時就把變更送到伺服器，不要等通知消失，復原則另送一次。如果變更遭拒，把工作放回去，並在通知中說明原因。
+
+## 無障礙 \{#accessibility\}
+
+- 每個核取方塊以它的作用命名：「Mark “Review the region picker” as done」（將「Review the region picker」標為完成）。旁邊的標題是前往該工作的連結，兩者有各自的名稱和點擊目標。
+- 勾選的工作移走時，焦點移到接替其位置的工作；如果它是最後一項，則移到該組標題。復原後焦點回到該工作。
+- 勾選、移回和新增，各由同一個 `role="status"` 播報。
+- 優先順序和逾期用文字表示，絕不只靠顏色。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['accordion', 'list', 'checkbox', 'checklist', 'toast', 'input', 'empty', 'card']} />
+
+<ComponentLinks kind="blocks" slugs={['issue-detail', 'agenda', 'recurrence']} />

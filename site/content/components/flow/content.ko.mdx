@@ -1,0 +1,136 @@
+---
+title: "흐름도"
+description: "위에서 아래로 읽는 단계가 여러 갈래로 나뉘었다가 다시 합쳐집니다."
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+흐름도는 갈림길이 있는 절차를 보여 줍니다. 단계는 위에서 아래로 읽고, 각 단계에서 다음 단계로 화살표가 이어집니다. 분기에서는 여러 갈래로 나뉘고, 갈래는 다시 합쳐집니다. 구조는 목록을 품은 순서 있는 목록이며, 선은 CSS가 그립니다. 위치를 계산하지 않으므로 단계에 단어 하나를 담든 두 줄을 담든 모든 것이 그대로 맞물립니다. 갈래를 나란히 둘 공간이 없으면 그 옆을 지나가는 선을 따라 위아래로 놓입니다.
+
+<ComponentPreview name="default" height={360} mediumHeight={408} narrowHeight={408} title="흐름도" background="plain" bodyClass="p-lg" html={`<ol class="flow">
+  <li class="flow-step">An expense is filed</li>
+  <li class="flow-split">
+    <div class="flow-branch">
+      <p class="flow-label">Up to $500</p>
+      <ol class="flow">
+        <li class="flow-step">Approved by the policy</li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <p class="flow-label">Over $500</p>
+      <ol class="flow">
+        <li class="flow-step">The team lead reviews it</li>
+        <li class="flow-step">Finance checks the budget</li>
+      </ol>
+    </div>
+  </li>
+  <li class="flow-step">Paid with the next salary</li>
+</ol>`} />
+
+## 갈래 \{#branches\}
+
+`flow-split`은 목록에서 단계가 올 자리에 놓습니다. 여기에는 `flow-branch` 요소가 두세 개 들어가며, 각각 자체 `flow`를 가집니다. `flow-label`은 그 갈래로 가는 조건을 알려 줍니다. 정확히 하나만 참이 되도록 레이블을 작성하세요. 분기 뒤에 단계가 있으면 갈래는 그 앞에서 합쳐집니다. 뒤에 단계가 없으면 각 갈래는 끝나는 자리에서 그대로 끝납니다. 단계가 없는 갈래는 아무 일도 할 필요가 없는 경우를 위한 것으로, 곧바로 다음으로 이어집니다.
+
+갈래가 두세 개이면 흐름도의 너비가 34rem(약 540픽셀) 이상일 때 나란히 놓이고, 분기 안에 분기가 하나 더 있으면 48rem 이상일 때 나란히 놓입니다. 네 개 이상이면 어떤 너비에서든 좁은 배치를 유지해 위아래로 놓입니다. 읽을 만한 중첩은 분기 안의 분기 하나까지입니다. 반복이 있거나 화살표가 교차하는 절차에는 제대로 된 다이어그램이 필요합니다. 노드 그래프 라이브러리로 그리고, 옆에 텍스트 버전을 함께 제공하세요.
+
+## 진행 상태 \{#states\}
+
+상태가 없는 흐름도는 절차를 설명합니다. 특정 실행 한 건을 보여 주려면 단계에 표시를 하세요. 끝난 단계에는 빠짐없이 `flow-step-complete`를, 진행 중인 단계에는 `aria-current="step"`을 지정합니다. 현재 단계라고 해서 그 앞의 단계가 완료된 것으로 치지는 않으므로, 건너뛴 단계는 건너뛴 그대로 드러납니다. 그 뒤의 것은 모두 평평합니다. 선은 실행이 진행된 곳까지 잉크색으로 바뀝니다. 레이블이 있는 갈래 하나로 들어서면, 다른 갈래의 단계는 실행되지 않으므로 파선으로 표시됩니다. 흐름도는 이 모두를 단계에서 읽어 냅니다. 그러므로 실행을 보여 줄 때는 “No review needed”(검토 불필요) 한 줄뿐이더라도 모든 갈래에 단계가 있어야 합니다.
+
+<ComponentPreview name="run" height={432} mediumHeight={464} narrowHeight={464} title="진행 중인 실행" background="plain" bodyClass="p-lg" caption="릴리스 과정입니다. 테스트는 끝났고 이미지를 빌드하고 있습니다." html={`<ol class="flow">
+  <li class="flow-step flow-step-complete">
+    <span><span class="sr-only">Done: </span>Pull request merged</span>
+    <span class="flow-description">Po-han Chen, 14:02</span>
+  </li>
+  <li class="flow-split">
+    <div class="flow-branch">
+      <p class="flow-label"><span class="sr-only">Not taken: </span>Only the docs changed</p>
+      <ol class="flow">
+        <li class="flow-step">Publish the pages</li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <p class="flow-label">Code changed</p>
+      <ol class="flow">
+        <li class="flow-step flow-step-complete">
+          <span><span class="sr-only">Done: </span>Run the tests</span>
+          <span class="flow-description">412 passed in 48 seconds</span>
+        </li>
+        <li class="flow-step" aria-current="step">
+          <span>Build the image</span>
+          <span class="flow-description">2 minutes so far</span>
+        </li>
+      </ol>
+    </div>
+  </li>
+  <li class="flow-step">Deploy to production</li>
+</ol>`} />
+
+## 병렬 실행 \{#parallel\}
+
+레이블을 빼면 모든 갈래가 실행됩니다. 검토 세 건이 동시에 진행되고, 다음 단계는 마지막 검토가 끝날 때까지 기다립니다. 여러 단계가 동시에 현재 단계일 수 있습니다. `flow-step-failed`는 잘못된 단계를 표시합니다. 그 단계의 `flow-description`은 무슨 일이 있었는지 알려 주며, 바로잡을 방법은 흐름도 가까이에 두세요.
+
+<ComponentPreview name="parallel" height={320} mediumHeight={416} narrowHeight={416} title="동시에 진행되는 검토 세 건" background="plain" bodyClass="p-lg" html={`<ol class="flow">
+  <li class="flow-step flow-step-complete">
+    <span><span class="sr-only">Done: </span>Contract sent</span>
+    <span class="flow-description">Tue 22 Dec</span>
+  </li>
+  <li class="flow-split">
+    <p class="sr-only">At the same time:</p>
+    <div class="flow-branch">
+      <ol class="flow">
+        <li class="flow-step flow-step-complete">
+          <span><span class="sr-only">Done: </span>Legal review</span>
+          <span class="flow-description">Cleared on Wed 23 Dec</span>
+        </li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <ol class="flow">
+        <li class="flow-step flow-step-failed">
+          <span><span class="sr-only">Failed: </span>Security review</span>
+          <span class="flow-description">Two answers are missing</span>
+        </li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <ol class="flow">
+        <li class="flow-step" aria-current="step">
+          <span>Budget</span>
+          <span class="flow-description">Waiting for finance</span>
+        </li>
+      </ol>
+    </div>
+  </li>
+  <li class="flow-step">Sign with Borealis</li>
+</ol>`} />
+
+## 단계 목록 고르기 \{#which\}
+
+- 결제처럼 갈림길이 없는 순서에는 [단계](/components/steps)를 사용합니다.
+- 무슨 일이 언제 일어났는지에는 [타임라인](/components/timeline)을 사용합니다.
+- 단계를 열어 무엇을 했는지 보여 주는 작업에는 [트레이스](/components/trace)를 사용합니다.
+- 흐름도는 경로가 갈라질 때만 사용합니다. 분기가 없는 흐름도는 화살표만 지나치게 많은 목록입니다.
+
+## 접근성 \{#accessibility\}
+
+스크린 리더는 순서 있는 목록으로 읽으며, 분기에서는 각 조건과 그 아래의 단계 목록을 읽습니다. 표시와 선은 알려 주지 않으므로, 미리보기는 그것이 보여 주는 내용을 `sr-only`로 숨긴 말로 전합니다. 단계 앞의 “Done”(완료)이나 “Failed”(실패), 지나친 갈래의 조건 앞에 오는 “Not taken”(선택되지 않음), 모두 실행되는 갈래 앞의 “At the same time”(동시에)이 그것입니다. 현재 단계는 `aria-current="step"`이 알려 줍니다. 상태를 색만으로 전하는 일은 없습니다. 체크 표시, 점, 느낌표는 모양이 서로 다릅니다.
+
+## 클래스 \{#classes\}
+
+<ContractTable name="flow" />
+
+## 사용자 지정 속성 \{#custom-properties\}
+
+<ContractTable name="flow" show="properties" />
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['steps', 'timeline', 'trace', 'org-chart', 'bracket']} />
+
+## 소스 \{#source\}
+
+<ComponentSource name="flow" />

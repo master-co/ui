@@ -1,0 +1,85 @@
+---
+title: "库存水平"
+description: "最先断货的排在前面：按当前速度还能撑几天、有多少在途，以及给出建议数量的补货操作。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+库存区块是给负责订货的人看的待办清单。九只水瓶可能很多，也可能是危机，这取决于卖得多快、到货要多久。所以各行不是按剩余数量排序，而是按何时卖完排序，每行说明该做什么：最晚哪天下单还来得及，或者什么已经在路上。
+
+<PagePreview name="default" title="库存水平" example="stock-levels" caption="点“Reorder”（补货）：对话框给出建议数量，该行写明何时到货。任何内容都不会发送到任何地方。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **标题统计今天必须处理的事。** 有一件商品会在新订单到货前卖完，而且没有在途库存。为它下单后，标题会说没有商品需要处理。
+- **先说天数，再说日期。** “Lasts 3 days, until 28 Dec”（还能撑 3 天，到 12 月 28 日）是现有库存除以过去四周的日均销量。得出它的两个数字写在名称下面。
+- **建议里已经扣除了到货周期。** 订货到货需 12 天，因此能撑到 1 月 8 日的碗，必须在 12 月 27 日前下单。“Order today”（今天下单）意味着这个日子已经过了：水瓶到 12 月 28 日就卖完，现在下单下一批 1 月 6 日才到。对话框会说明中间这 9 天没有货，只有这一条建议使用危险墨色。
+- **在途数量占据按钮的位置。** 灯已售罄，但没什么可做的：24 件 1 月 4 日到。
+- **只有一个主按钮。** 每一行都能订货，但只有今天必须下单的那行使用墨色按钮。
+- **[对话框](/components/dialog)已经把账算好。** 它建议能从到货日起卖三十天的整箱数量，说明其他任何数量能撑多久，并把数量写在按钮上。到货那天货架上还剩的也计算在内：餐巾环届时还剩 48 个，因此再订 72 个就够了。[数字步进器](/components/stepper)按整箱增减。
+
+在手机上，一行保留图片、名称、库存能撑多久、建议和按钮。
+
+### 脚本读取什么 \{#script\}
+
+服务器写出各行、日期和标题。`main.js` 打开对话框，根据行上的四个属性计算订单：`data-left` 是现有库存；`data-rate` 是日销量；`data-carton` 是每箱件数；`data-cost` 是单件价格。修改脚本顶部的三个常量：`LEAD` 是下单到到货的天数，`COVER` 是一批订货应能维持的天数，`TODAY` 必须是清点库存的服务器所在的日期。预览中显示“Ordered”（已下单）的地方，应先发送订单，订单被接受后再改该行。
+
+每一行把文字写两份，宽行一份、窄行一份，只绘制其中一份。两份中的建议都带 `data-stock-next`，因此下单会同时更新两份。
+
+## 在途到货 \{#coming\}
+
+拆箱收货的人问的是另一个问题：什么货、什么时候到。已经到了的排在最前并带按钮。延期要提示两次：新日期和一个[徽标](/components/badge)，因为可能有人已经把旧日期承诺给了客户。
+
+<PagePreview name="coming" title="在途到货" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={344} tabletHeight={344} phoneHeight={344} html={`<section class="card max-w(560) mx-auto" aria-labelledby="coming-title">
+  <header class="card-header">
+    <h2 class="card-title" id="coming-title">On the way</h2>
+    <p class="card-description">1 delivery is here, 2 are coming</p>
+  </header>
+  <ul class="list list-wrap" aria-labelledby="coming-title">
+    <li class="list-row">
+      <img class="list-media list-thumbnail" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt="" width="40" height="40">
+      <div class="list-body">
+        <h3 class="list-title">8 × Bentwood armchair</h3>
+        <p class="list-description">Arrived today at 9:20</p>
+      </div>
+      <span class="list-end self-center"><a class="btn btn-sm" href="#count">Count in</a></span>
+    </li>
+    <li class="list-row">
+      <img class="list-media list-thumbnail" src="/demo/scenes/wallpaper-dawn-silk-4x3.webp" alt="" width="40" height="40">
+      <div class="list-body">
+        <h3 class="list-title">60 × Washed linen throw</h3>
+        <p class="list-description">Tuesday 29 December</p>
+      </div>
+      <span class="list-end">In 4 days</span>
+    </li>
+    <li class="list-row">
+      <img class="list-media list-thumbnail" src="/demo/scenes/interior-desk-window-4x3.webp" alt="" width="40" height="40">
+      <div class="list-body">
+        <h3 class="list-title">24 × Pleated table lamp</h3>
+        <p class="list-description">Now 4 January, 5 days late</p>
+      </div>
+      <span class="list-end"><span class="badge badge-warning badge-dot">Late</span></span>
+    </li>
+  </ul>
+</section>`} />
+
+按季节销售的商品，或上周参加过促销的商品，其销售速度会误导人。让读者在商品自己的页面上修改日销量，手动设置过的行加以标记。没有库存告急时，保留列表，让标题说明：“Nothing to order before 6 January”（1 月 6 日前无需订货）。
+
+## 无障碍 \{#accessibility\}
+
+- 各行是一个列表，每个名称是带链接的 `<h3>`。每个按钮说明订哪件商品：“Reorder Oak serving bowl”（为 Oak serving bowl 补货）。
+- 对话框打开时焦点在数量上，按 Escape 关闭，焦点回到按钮。下单后该按钮消失，因此焦点移到商品名称。
+- 一个 `role="status"` 说明订了多少、何时到货，对话框内另有一个说明订单为何被拒，因为打开的对话框背后的页面不会被朗读。
+- 无法订购的数量在字段处即被拒绝，并用合适的话说明：“Whole cartons of 6 only”（只能按每箱 6 件整箱订）、“960 at most in one order”（单次最多 960 件）或“Order at least 6”（至少订 6 件）。改对之前，总额和按钮里的数字不显示。
+- 图片的 `alt` 为空：旁边的名称说的是同样内容。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['dialog', 'stepper', 'button', 'list', 'badge', 'surface', 'input']} />
+
+<ComponentLinks kind="blocks" slugs={['product-list', 'table-view', 'needs-attention']} />
+
+<ComponentLinks kind="pages" slugs={['dashboard']} />

@@ -1,0 +1,131 @@
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+A flow is a process with a fork in it. The steps read from the top down, each with an arrow to the next; at a split they divide into branches, and the branches join again. It is an ordered list with lists inside it, and CSS draws the lines. No position is computed, so a step may hold one word or two lines and everything still meets. Where there is no room for branches side by side, they stand under one another along the line that leads past them.
+
+<ComponentPreview name="default" height={360} mediumHeight={408} narrowHeight={408} title="Flow" background="plain" bodyClass="p-lg" html={`<ol class="flow">
+  <li class="flow-step">An expense is filed</li>
+  <li class="flow-split">
+    <div class="flow-branch">
+      <p class="flow-label">Up to $500</p>
+      <ol class="flow">
+        <li class="flow-step">Approved by the policy</li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <p class="flow-label">Over $500</p>
+      <ol class="flow">
+        <li class="flow-step">The team lead reviews it</li>
+        <li class="flow-step">Finance checks the budget</li>
+      </ol>
+    </div>
+  </li>
+  <li class="flow-step">Paid with the next salary</li>
+</ol>`} />
+
+## Branches \{#branches\}
+
+A `flow-split` stands in the list where a step would. It holds two or three `flow-branch` elements, and each has a `flow` of its own. A `flow-label` says when the branch is taken; write the labels so that exactly one is true. If a step follows the split, the branches join before it. If none does, each ends where it ends. A branch without steps leads straight on, for a case in which nothing has to be done.
+
+Two or three branches stand side by side where the flow has 34rem, about 540 pixels, and with one split inside another where it has 48rem. Four or more keep the narrow layout at every width, one under another. One split inside another is the deepest that still reads. A process with loops, or with arrows that cross, needs a real diagram: draw it with a graph library and give it a text version beside it.
+
+## How far it has come \{#states\}
+
+Without states a flow describes a process. To show one run of it, mark the steps: `flow-step-complete` for each step that is over, `aria-current="step"` for the one under way. The current step does not complete the ones before it, so a step that was skipped can say so. Everything after lies flat. The lines turn to ink as far as the run has come, and once a labelled branch is taken, the steps of the other one stand in a broken line, since they will not run. The flow reads all this from the steps, so in a run every branch needs one, even if it says only "No review needed".
+
+<ComponentPreview name="run" height={432} mediumHeight={464} narrowHeight={464} title="A run under way" background="plain" bodyClass="p-lg" caption="A release: the tests are done and the image is being built." html={`<ol class="flow">
+  <li class="flow-step flow-step-complete">
+    <span><span class="sr-only">Done: </span>Pull request merged</span>
+    <span class="flow-description">Po-han Chen, 14:02</span>
+  </li>
+  <li class="flow-split">
+    <div class="flow-branch">
+      <p class="flow-label"><span class="sr-only">Not taken: </span>Only the docs changed</p>
+      <ol class="flow">
+        <li class="flow-step">Publish the pages</li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <p class="flow-label">Code changed</p>
+      <ol class="flow">
+        <li class="flow-step flow-step-complete">
+          <span><span class="sr-only">Done: </span>Run the tests</span>
+          <span class="flow-description">412 passed in 48 seconds</span>
+        </li>
+        <li class="flow-step" aria-current="step">
+          <span>Build the image</span>
+          <span class="flow-description">2 minutes so far</span>
+        </li>
+      </ol>
+    </div>
+  </li>
+  <li class="flow-step">Deploy to production</li>
+</ol>`} />
+
+## In parallel \{#parallel\}
+
+Leave the labels out and all branches run: three reviews at once, and the next step waits for the last of them. Several steps may be current at the same time. `flow-step-failed` marks the step that went wrong; its `flow-description` says what happened, and the way to fix it belongs near the flow.
+
+<ComponentPreview name="parallel" height={320} mediumHeight={416} narrowHeight={416} title="Three reviews at once" background="plain" bodyClass="p-lg" html={`<ol class="flow">
+  <li class="flow-step flow-step-complete">
+    <span><span class="sr-only">Done: </span>Contract sent</span>
+    <span class="flow-description">Tue 22 Dec</span>
+  </li>
+  <li class="flow-split">
+    <p class="sr-only">At the same time:</p>
+    <div class="flow-branch">
+      <ol class="flow">
+        <li class="flow-step flow-step-complete">
+          <span><span class="sr-only">Done: </span>Legal review</span>
+          <span class="flow-description">Cleared on Wed 23 Dec</span>
+        </li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <ol class="flow">
+        <li class="flow-step flow-step-failed">
+          <span><span class="sr-only">Failed: </span>Security review</span>
+          <span class="flow-description">Two answers are missing</span>
+        </li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <ol class="flow">
+        <li class="flow-step" aria-current="step">
+          <span>Budget</span>
+          <span class="flow-description">Waiting for finance</span>
+        </li>
+      </ol>
+    </div>
+  </li>
+  <li class="flow-step">Sign with Borealis</li>
+</ol>`} />
+
+## Which list of steps \{#which\}
+
+- [Steps](/components/steps) for a sequence without a fork, such as a checkout.
+- [Timeline](/components/timeline) for what happened and when.
+- [Trace](/components/trace) for work whose steps open to show what they did.
+- Flow only when the path splits. A flow with no split is a list with too many arrows.
+
+## Accessibility \{#accessibility\}
+
+A screen reader hears an ordered list; at a split it hears each condition and the list of steps under it. The marks and the lines are not announced, so the previews say what they show in words hidden with `sr-only`: "Done" or "Failed" before a step, "Not taken" before the condition of a branch passed over, and "At the same time" before branches that all run. `aria-current="step"` announces a current step. A state is never told by color alone: a check, a dot and an exclamation mark differ in shape.
+
+## Classes \{#classes\}
+
+<ContractTable name="flow" />
+
+## Custom properties \{#custom-properties\}
+
+<ContractTable name="flow" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['steps', 'timeline', 'trace', 'org-chart', 'bracket']} />
+
+## Source \{#source\}
+
+<ComponentSource name="flow" />

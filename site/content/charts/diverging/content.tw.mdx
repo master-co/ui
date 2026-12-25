@@ -1,0 +1,148 @@
+---
+title: "分歧長條圖"
+description: "從一端排到另一端的答案，以中點為準擺放，讓每一列朝作答的傾向偏移。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+分歧長條圖用來呈現從一端排到另一端的答案，例如從非常不同意到非常同意、從從不到總是。每道題目是一根由各答案占比組成的長條，擺放時讓答案的中點對齊零。偏向同意的列往右伸，偏向不同意的列往左伸，整頁題目一眼就能看完。平均值看不出這一點：一半非常同意、一半非常不同意，平均下來和滿屋子的中立意見一樣。
+
+<ComponentPreview name="diverging" height={488} narrowHeight={512} title="分歧長條圖" bodyClass="p-lg" behaviors html={`<div class="card max-w(600) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">How work feels</h3>
+    <p class="card-description">212 people answered the autumn survey</p>
+  </div>
+  <figure class="chart" id="feels" style="--chart-height: 17rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('feels'), {
+    type: 'diverging',
+    label: 'Answers to five statements about work, from strongly disagree to strongly agree',
+    labels: [
+      'I know what is expected of me at work',
+      'I can take time off when I need it',
+      'I would recommend working here to a friend',
+      'My manager gives me feedback I can use',
+      'Meetings are a good use of my time'
+    ],
+    values: true,
+    series: [
+      { name: 'Strongly disagree', values: [2, 3, 4, 5, 18] },
+      { name: 'Disagree', values: [5, 8, 7, 11, 29] },
+      { name: 'Neutral', values: [9, 12, 15, 17, 24] },
+      { name: 'Agree', values: [46, 39, 40, 41, 22] },
+      { name: 'Strongly agree', values: [38, 38, 34, 26, 7] }
+    ]
+  })
+})
+</script>`} />
+
+五個敘述中有四個偏向同一邊，最後一個偏向另一邊。各列依同意的人數排序，圖表不會代勞，要由頁面處理：除非題目本身有順序，否則請照這樣排。
+
+`values: true` 會在繪圖區夠寬時，把各占比寫在對應的區段上，數值提示則全部都列得出來。超過十二個字母的名稱無法放在列的旁邊，這時所有名稱會改放在各列上方：繪圖區放得下就完整顯示，放不下就在單字之後截斷。這種圖表請讓每一列分到約 3.25rem 的 `--chart-height`。
+
+## 有順序的答案 \{#order\}
+
+`series` 依序放從一端到另一端的答案，`labels` 放題目。這個順序就是尺度：前一半資料序列畫在零的左側，後一半畫在右側。個數是奇數時，正中間的那個是中立答案。個數是偶數時則沒有中立答案，零落在中間兩個答案的交界。
+
+<ComponentPreview name="even" height={408} narrowHeight={424} title="四個答案" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Do you know what to work on next?</h3>
+    <p class="card-description">Answers of 148 people by team, in percent</p>
+  </div>
+  <figure class="chart" id="next" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('next'), {
+    type: 'diverging',
+    label: 'Whether people know what to work on next, by team, in percent',
+    labels: ['Design', 'Platform', 'Support', 'Sales'],
+    values: true,
+    series: [
+      { name: 'Never', category: 'violet', values: [4, 6, 9, 14] },
+      { name: 'Rarely', values: [14, 21, 27, 36] },
+      { name: 'Often', values: [47, 45, 41, 34] },
+      { name: 'Always', category: 'teal', values: [35, 28, 23, 16] }
+    ]
+  })
+})
+</script>`} />
+
+兩側各用一種顏色，答案離中間越遠，顏色越濃，不看圖例也讀得出順序。這裡用的是紫色和藍綠色，由第一個和最後一個資料序列的 `category` 指定，中間的答案則取所在那一側顏色的深淺變化。未指定分類時，前段答案是橘色、後段是藍色，常見的色覺辨識障礙類型也分得出這兩色。紅配綠則要避免：這是最常被混淆的兩種顏色，而且會替答案下評斷，但圖表只該呈現答案。
+
+## 中立答案 \{#neutral\}
+
+預設情況下，中立的區段以零為中心平分到兩側，讓一列維持是一根長條，長度永遠代表整體。但中立區段很大時，兩側就會被往外推。`neutral: 'apart'` 讓它在其他答案之後獨立成一欄，欄上標有名稱，在圖例和數值提示中也排在最後：兩側都從零起算，比較的只有表態的人。當中間的答案並不是介於兩端之間的立場時，就該這樣做，例如「No opinion」（沒有意見）或「Not applicable」（不適用）。
+
+<ComponentPreview name="apart" height={424} title="中立答案獨立呈現" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Satisfaction by area</h3>
+    <p class="card-description">1,042 answers this quarter</p>
+  </div>
+  <figure class="chart" id="areas" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('areas'), {
+    type: 'diverging',
+    neutral: 'apart',
+    values: true,
+    ticks: 4,
+    label: 'Satisfaction by area of the product this quarter, with those of no opinion apart',
+    labels: ['Search', 'Billing', 'Exports', 'Mobile app'],
+    series: [
+      { name: 'Unhappy', values: [46, 24, 58, 51] },
+      { name: 'No opinion', values: [34, 85, 64, 45] },
+      { name: 'Happy', values: [232, 171, 118, 114] }
+    ]
+  })
+})
+</script>`} />
+
+Billing（帳務）的不滿意回答比 Search（搜尋）少，滿意的回答也比較少：有 30% 對它沒有意見，該列旁邊的欄位就顯示了這一點。
+
+## 人數與百分比 \{#shares\}
+
+兩種都可以提供，但每一列要用同一種。數值會換算成在該列中的占比，因此不論多少人作答，每一列都一樣長，數值提示則兩者並列：「Happy 232 (74.4%)」。如果每一列的加總都是 100，或只因各答案四捨五入而差一點點，圖表就視為百分比，不再另外列出人數。三列的加總分別是 312、101 和 100 時，三列都算人數。長條看不出有多少人作答，所以請把人數寫在標題旁，並略去只有少數人作答的列。
+
+占比是以全部答案計算，包含從圖例隱藏的答案。隱藏某個答案只會拿掉它的區段，其他區段不變。沒有人作答的題目仍保有自己那一列，只是沒有長條。
+
+## 何時改用其他圖表 \{#choose\}
+
+- [堆疊到 100% 的長條](/charts/bar#percent)適合比較整體中的第一個和最後一個部分，因為這兩者貼著邊緣。用於沒有中點的組成，例如方案或瀏覽器。
+- 本身就高於或低於零的數值，例如淨增減或餘額，請用[向零值兩側延伸的長條](/charts/bar#diverging)。
+- 只有一道題目、答案又不多時，不需要分列的圖表：[占比分布](/components/breakdown)用一根長條就能呈現。
+
+## 無障礙 \{#accessibility\}
+
+- 每一列是一個清單項目，完整說出題目，再依序說出每個答案，例如「Meetings are a good use of my time: Strongly disagree 18%, Disagree 29%, Neutral 24%, Agree 22%, Strongly agree 7%」。
+- 方向鍵可逐列移動，數值提示會列出每個答案，區段太短、寫不下文字的也包含在內。
+- 沒有任何答案只靠色彩分辨：各區段維持圖例的順序，相鄰區段之間有間隙，區段在哪一側則表示傾向哪一邊。在由右至左閱讀的頁面中，長條和圖例仍然從左排起，第一個答案在最前面。
+
+[使用圖表](/guide/charts#accessibility)說明所有圖表形式共通的事項。
+
+## 選項 \{#options\}
+
+| 選項 | 預設 | 作用 |
+| --- | --- | --- |
+| `label` | 無 | 說明圖表呈現的內容與單位，作為繪圖區的無障礙名稱 |
+| `labels` | `[]` | 題目，從最上面一列往下排 |
+| `series` | `[]` | 從一端到另一端的答案：各有 `name`，以及每個標籤一個值的 `values`；第一個和最後一個還可指定所在那一側的 `category` |
+| `neutral` | `'split'` | 答案個數為奇數時，中間那個放在哪裡：`'split'` 以零為中心平分到兩側；`'apart'` 獨立成一欄，在圖例中排最後 |
+| `values` | `false` | 在放得下時，把各占比寫在對應的區段上；獨立呈現的中立區段則寫在旁邊 |
+| `min`, `max`, `ticks` | 依資料調整、`6` | 以百分比表示的刻度兩端（`min` 小於零），以及大致的刻度數量 |
+| `axis` | `true` | 是否顯示刻度數字 |
+| `format`, `tickFormat` | 依語系 | 人數與刻度標籤的顯示格式；`tickFormat` 收到的是以百分比表示、與零的距離，兩側相同 |
+| `current` | 無 | 標有 `aria-current` 的列索引 |
+| `legend`, `toggle` | `true` | 是否顯示圖例，以及圖例項目是否為核取方塊 |
+
+所有圖表形式共用數值顯示、鍵盤操作、圖例、配色與刻度設定。完整的選項、CSS 類別和自訂屬性請參閱 [圖表](/components/chart)。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['bar', 'pyramid', 'marimekko', 'heatmap']} />
+
+<ComponentLinks slugs={['breakdown', 'table']} />

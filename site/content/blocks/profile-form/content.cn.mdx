@@ -1,0 +1,62 @@
+---
+title: "个人资料"
+description: "头像、姓名、用户名和几句简介，旁边同步画出别人看到的样子。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+个人资料区块让人决定自己在周围人眼中的样子：一张照片、一个姓名、一个用户名和几句简介。[表单](/components/form)直接放在页面上，旁边把同样的四项画成别人遇见它们时的样子：一张名片和对话中的一行。项目的设置请从[设置页](/pages/settings)入手。
+
+<PagePreview name="default" title="个人资料" example="profile-form" caption="在任意输入框中打字，观察名片。试试已被占用的用户名“pohan”。“Change photo”（更换照片）会在圆形取景框中打开你自己的图片。任何内容都不会离开本预览。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **名片回答的是“别人会看到什么”。** 它放在带点状[纹理](/components/texture)的[托盘](/components/surface#tray)上，看起来是一幅示意图，而不是第二个表单。头像以 80px 和 24px 两种尺寸呈现：在一个尺寸下认得出的脸，在另一个尺寸下未必认得出。
+- **在手机上，名片位于字段和按钮之间**：填写、检查、保存。宽度从 42rem 起，它单独成列并始终可见。
+- **照片先选、再裁、后用。** “Change photo”打开设备自带的文件选择器。图片进入带圆形[图片裁剪](/components/cropper#avatar)框的[对话框](/components/dialog)，按“Use photo”（使用照片）后，裁好的图同时更新到各处。类型不对或超过 5 MB 的文件会被拒绝，按钮下方以红色写出文件名。其他类型的文件交给[文件上传](/blocks/file-upload)。
+- **“Remove”（移除）之后显示姓名首字母，而不是灰色剪影。** 按钮变为“Add a photo”（添加照片），在表单保存之前按“Discard”（放弃）可以找回图片。
+- **用户名带着它的网址。** `atlas.dev/@` 是[输入框组](/components/input#input-group)的附加部分，输入的内容读起来就是链接的末尾。可用的用户名会说明旧链接还能用多久。
+- **底部说明当前状态。** “Everything is saved”（所有内容已保存）同时解释了旁边两个按钮为何禁用；第一处改动会启用它们，并开始计数。
+
+## 用户名已被占用 \{#taken\}
+
+两个人不能用同一个用户名，因此这是最常出错的字段。最后一次按键半秒后开始检查，等待期间输入框中显示[加载指示器](/components/spinner)。结果说明该用户名归谁所有，并给出两个可用的备选：按一下即可采用。名片则退回到已保存的用户名。
+
+<PagePreview name="taken" title="用户名已被占用" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={176} html={`<form class="form max-w(480) mx-auto">
+  <div class="field">
+    <label for="profile-taken-handle">Handle</label>
+    <div class="input-group gap(1)" dir="ltr">
+      <span class="input-group-addon">atlas.dev/@</span>
+      <input class="input-group-field" id="profile-taken-handle" name="handle" value="pohan" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" required aria-invalid="true" aria-describedby="profile-taken-error">
+    </div>
+    <p class="field-error" id="profile-taken-error">@pohan belongs to Po-han Chen.</p>
+    <p class="flex flex-wrap items-center gap-2xs m(0) font-regular"><span class="fg-text-muted text-xs">Free now</span><button type="button" class="btn btn-xs">yiching-lin</button><button type="button" class="btn btn-xs">lin-yiching</button></p>
+  </div>
+</form>
+<script>
+for (const button of document.querySelectorAll('.field .btn')) button.addEventListener('click', () => {
+  const field = document.getElementById('profile-taken-handle')
+  field.value = button.textContent
+  field.removeAttribute('aria-invalid')
+  field.focus()
+})
+</script>`} />
+
+在检查结果返回前就点保存的，会先等结果：被占用的用户名绝不会保存。焦点移到该字段，其他改动保持所填内容。如果保存本身失败，底部会说明，已输入的内容不会丢失。
+
+## 无障碍 \{#accessibility\}
+
+- 区块是一个以其 `<h2>` 命名的 `<section>`，“How others see you”（别人看到的你）是一个带 `<h3>` 的 `<aside>`。那里的头像设置 `aria-hidden`，因为每个头像旁都有姓名。
+- 底部那一行是一个 `role="status"`。它在数量变化时播报，而不是每次按键都播报；保存后读出“Saved. Others see it now.”（已保存，别人现在可以看到了。）
+- 用户名检查结果和文件被拒的消息，各自由所在位置的 `role="status"` 读出。
+- 裁剪照顾到各种操作方式：拖动、双指缩放、方向键、<kbd class="kbd">+</kbd> 和 <kbd class="kbd">-</kbd>，以及名为“Zoom”（缩放）的[滑块](/components/slider)。
+- 对话框关闭后焦点回到“Change photo”，保存或放弃后回到第一个输入框。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['form', 'input', 'avatar', 'cropper', 'dialog', 'slider', 'surface', 'texture', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['members', 'account-menu', 'save-bar', 'file-upload']} />

@@ -1,0 +1,148 @@
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+A clock shows what time it is somewhere, for a reader who looks at several places at once and asks where it is still day. The hands tell the hour. The face tells day from night: it is pearl from 6 to 18 and dark for the rest, in a light page and in a dark one. The time in figures, the place and the day stand beside it as ordinary text.
+
+<ComponentPreview name="default" height={200} mediumHeight={200} narrowHeight={360} title="Clock" background="plain" bodyClass="flex items-center justify-center p-lg" caption="The clocks keep time: a short script moves them once a minute. The day is named where it is not the reader's." html={`<ul class="(list-style:none) m(0) p(0) flex flex-wrap justify-center gap(40) text-sm fg-text-body">
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="America/New_York">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 9; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">New York</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-25T09:17">09:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day></span>
+    </div>
+  </li>
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="Europe/London">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 14; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">London</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-25T14:17">14:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day></span>
+    </div>
+  </li>
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="Asia/Taipei">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 22; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">Taipei</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-25T22:17">22:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day></span>
+    </div>
+  </li>
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="Australia/Sydney">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 1; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">Sydney</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-26T01:17">01:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day>Tomorrow</span>
+    </div>
+  </li>
+</ul>
+<script>
+  var places = document.querySelectorAll('[data-zone]')
+  function read(now, zone) {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'short' }).format(now).split(' ')
+  }
+  function tick() {
+    var now = new Date()
+    var here = read(now)[0]
+    places.forEach(function (place) {
+      var there = read(now, place.dataset.zone)
+      var clock = place.querySelector('.clock')
+      var time = place.querySelector('time')
+      clock.style.setProperty('--clock-hour', Number(there[1].slice(0, 2)))
+      clock.style.setProperty('--clock-minute', Number(there[1].slice(3)))
+      time.dateTime = there.join('T')
+      time.textContent = there[1]
+      place.querySelector('[data-day]').textContent = there[0] > here ? 'Tomorrow' : there[0] < here ? 'Yesterday' : ''
+    })
+    setTimeout(tick, 60000 - Date.now() % 60000)
+  }
+  tick()
+</script>`} />
+
+## Setting the time \{#time\}
+
+The face takes two numbers, `--clock-hour` from 0 to 23 and `--clock-minute` from 0 to 59, and works out the rest: both hands, the hour hand between its hours, and the color of the face. Day and night come from the same hour as the hands, so the two cannot contradict each other.
+
+Write the numbers on the server and the page is right without a script, for the moment it was made. To keep time, a script asks `Intl.DateTimeFormat` for the hour and the minute in each time zone and writes them again on the minute, as the one above does. It uses names such as `Europe/London` and not a number of hours, so summer time is taken care of. Nothing is animated: once a minute the minute hand moves six degrees.
+
+## The day \{#day\}
+
+Where a place has another date than the reader, say so in words, and leave the day out where it is the same: "Tomorrow" beside 01:17 saves a call at the wrong end of the night. The face cannot say it.
+
+## Beside a name \{#small\}
+
+`--clock-size` sets the diameter, and the hands and the ticks follow. Up to 2.5rem only 12, 3, 6 and 9 have a tick, since twelve would run together. At 1.75rem the clock is a mark at the end of a row that tells day from night at a glance; the time beside it says whether to call. Below 1.5rem the hands are too short to read; write the time alone.
+
+<ComponentPreview name="small" height={272} title="Beside a name" background="plain" bodyClass="flex justify-center p-lg" html={`<ul class="(list-style:none) m(0) p(0) w-full max-w(360) text-sm fg-text-body">
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="Asia/Taipei">
+    <img class="avatar" src="/demo/people/pohan-chen.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Po-han Chen</span><span class="text-xs fg-text-muted">Taipei<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T22:17">22:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 22; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="Asia/Seoul">
+    <img class="avatar" src="/demo/people/seoyeon-kim.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Seo-yeon Kim</span><span class="text-xs fg-text-muted">Seoul<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T23:17">23:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 23; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="Europe/London">
+    <img class="avatar" src="/demo/people/misaki-sato.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Misaki Sato</span><span class="text-xs fg-text-muted">London<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T14:17">14:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 14; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="America/New_York">
+    <img class="avatar" src="/demo/people/kenta-nakamura.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Kenta Nakamura</span><span class="text-xs fg-text-muted">New York<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T09:17">09:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 9; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+</ul>
+<script>
+  var places = document.querySelectorAll('[data-zone]')
+  function read(now, zone) {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'short' }).format(now).split(' ')
+  }
+  function tick() {
+    var now = new Date()
+    var here = read(now)[0]
+    places.forEach(function (place) {
+      var there = read(now, place.dataset.zone)
+      var clock = place.querySelector('.clock')
+      var time = place.querySelector('time')
+      clock.style.setProperty('--clock-hour', Number(there[1].slice(0, 2)))
+      clock.style.setProperty('--clock-minute', Number(there[1].slice(3)))
+      time.dateTime = there.join('T')
+      time.textContent = there[1]
+      place.querySelector('[data-day]').textContent = there[0] > here ? ', tomorrow' : there[0] < here ? ', yesterday' : ''
+    })
+    setTimeout(tick, 60000 - Date.now() % 60000)
+  }
+  tick()
+</script>`} />
+
+A single time needs no clock. "Call at 14:00" is read faster than any dial, and a clock next to it is decoration.
+
+## Accessibility \{#accessibility\}
+
+The face has `aria-hidden="true"`: it repeats the time that stands beside it in a `<time>`. A screen reader hears the place, the time and the day. Do not make the list a live region, or it speaks every minute. In forced colors the face keeps its light and its dark, since the two are what it says, and takes a contour in the color of the text.
+
+## Classes \{#classes\}
+
+<ContractTable name="clock" />
+
+## Custom properties \{#custom-properties\}
+
+<ContractTable name="clock" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['countdown', 'gauge', 'stat', 'calendar']} />
+
+## Source \{#source\}
+
+<ComponentSource name="clock" />

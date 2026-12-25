@@ -1,0 +1,86 @@
+---
+title: "组合商品"
+description: "一起购买的几样东西：勾选要保留的，看总价和优惠随之变化，再用一个写明件数的按钮加入购物车。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+组合商品是几样搭配在一起的东西，一起带走时卖得便宜一点。它放在商品页面上，位于购物者本来要找的那件东西下面。他们会问：里面有什么、能不能去掉某一样、到底省多少。只是搭配合适、没有任何优惠的东西，属于[推荐商品](/blocks/recommendations)。
+
+<PagePreview name="default" title="组合商品" example="bundle" caption="取消勾选某一项：它的图片变淡，价格、优惠金额和按钮随之更新。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+## 区块组成 \{#anatomy\}
+
+- **规则只说一次，放在价格之前**：“Two of these together take 5% off, all three take 10%.”（任选两件减 5%，三件全买减 10%。）想核对的人，可以据此验算下面的数字。
+- **图片排成一道算式**，用加号连接。被去掉的那件淡成一个影子并保留位置，这样什么都不会移动，也看得清放回来的会是什么。
+- **每样东西是一个标签**：图片、复选框、名称、规格和单价。点按它的任意位置都会勾选复选框。单价就是店里的价格，优惠只从总价中扣除。
+- **总价和原价放在一起**，使用[价格](/components/price)的各个部分，下面一行先用金额、再用百分比说明省了多少。
+- **勾选两件时，那一行会说明加上第三件会怎样。** 只勾选一件时什么也省不了，划掉的价格消失，这一行改为说明怎样才能优惠。
+- **按钮带件数**：“Add 3 to cart”（将 3 件加入购物车）。一件都没勾选时按钮禁用，上方一行提示先勾选一样。
+- **区块宽度达到 42rem 时排三列，以下排三行。** 在手机上，图片缩成文字旁的缩略图，加号隐去，整套组合、总价和按钮能放进一屏。
+
+## 哪些操作需要脚本 \{#script\}
+
+`main.js` 根据每个复选框上的 `data-price` 算出金额。没有它，这段标记就是一个提交所勾选内容的表单，由商店返回价格。折扣率写在模块里，请换成你自己的，并让服务器重新计算价格：来自页面的数字只用于显示。
+
+## 同一样东西多买几件 \{#quantity\}
+
+当优惠取决于数量而不是搭配时，要用购物者答得上来的话问他需要多少。很少有人知道一个房间要用几罐漆，但人人都知道要刷的是哪个房间。
+
+<PagePreview name="quantity" title="同一样东西多买几件" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={424} tabletHeight={424} phoneHeight={656} caption="石灰涂料，2.5 升装，每罐 $38.00。" html={`<form class="container-inline" action="#" aria-labelledby="bundle-paint-title">
+  <div class="grid gap-lg gap-2xl@container(--2xl) grid-cols(1) grid-cols(3)@container(--2xl) items-center max-w(800) mx-auto">
+    <div class="figure (--figure-ratio:16/9) (--figure-ratio:3/4)@container(--2xl)"><img class="figure-media" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt="A chalk wall in the evening sun" width="2000" height="1500" decoding="async"></div>
+    <div class="flex flex-col gap-lg grid-col-span(2)@container(--2xl)">
+      <header class="flex flex-col gap-2xs">
+        <h2 class="heading" id="bundle-paint-title">What are you painting?</h2>
+        <p class="m(0) fg-text-muted">Limewash paint in Chalk. <span class="whitespace-nowrap">A tin covers 20 m² in two coats.</span></p>
+      </header>
+      <div class="flex flex-col gap-xs" role="radiogroup" aria-labelledby="bundle-paint-title">
+        <label class="choice">
+          <input type="radio" class="radio" name="tins" value="1">
+          <span class="choice-body">
+            <span class="choice-title">One wall</span>
+            <span class="choice-description">1 tin</span>
+          </span>
+          <data class="choice-end" value="38.00">$38.00</data>
+        </label>
+        <label class="choice">
+          <input type="radio" class="radio" name="tins" value="2" checked>
+          <span class="choice-body">
+            <span class="choice-title">A bedroom</span>
+            <span class="choice-description">2 tins, 5% off</span>
+          </span>
+          <data class="choice-end" value="72.20">$72.20</data>
+        </label>
+        <label class="choice">
+          <input type="radio" class="radio" name="tins" value="3">
+          <span class="choice-body">
+            <span class="choice-title">A living room</span>
+            <span class="choice-description">3 tins, 10% off</span>
+          </span>
+          <data class="choice-end" value="102.60">$102.60</data>
+        </label>
+      </div>
+      <button class="btn btn-primary btn-lg w-full">Add to cart</button>
+    </div>
+  </div>
+</form>`} />
+
+这个例子不需要脚本：答案是一组原生单选按钮，每个选项的价格在选之前就标在旁边。按钮写“Add to cart”（加入购物车），不带数字，因为没有脚本就无法保证数字一直正确。
+
+## 无障碍 \{#accessibility\}
+
+- 构成一样东西的内容都在它的 `<label>` 里，因此复选框朗读时会带上图片、名称、规格和价格。
+- <kbd>Tab</kbd> 在复选框之间移动，然后到按钮；<kbd>Space</kbd> 勾选。
+- 划掉的价格前面有供屏幕阅读器读的“Was”（原价）一词，否则它会连着读出两个价格。
+- 按下按钮的结果由它下方的一行 `role="status"` 说明。上面的金额是普通文本，在移向按钮的途中就会读到。
+- 某样东西被去掉，由空着的复选框表达。图片变淡只是与之呼应。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['checkbox', 'price', 'figure', 'choice', 'radio', 'heading', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['cart', 'recommendations', 'offers', 'product-list']} />

@@ -1,0 +1,244 @@
+/*
+ * Bracket: a knockout, round after round, each match standing between the two it came from.
+ * Every round is a column as tall as the first one, cut into equal slots, one to a match, and a match stands in the
+ * middle of its slot. A slot of one round is as tall as two of the round before, so its middle is where those two
+ * meet: the place of every match follows from the count, however many rounds there are, and nothing is measured.
+ * The lines are borders of the slots. A slot draws its match's whole way out: the elbow, down to its own foot when it
+ * is the first of a pair and up to its own head when it is the second, and from there the short line into the next
+ * match. Foot and head are one edge, the middle of the slot after them, so the two of a pair always meet, and lie on
+ * one another in the line they share.
+ * State is depth and ink. A match with a winner is a raised face, the winner in strong ink and the other quiet; one
+ * still to be played lies flat on its contour. The winner of the last round has won it all and is set firmer. The
+ * reader's own side is marked once in each match it plays, and its path through the lines turns to ink by itself, as
+ * far as it has won.
+ * A slot without a match is a place nobody plays for, a bye: it keeps its room and draws nothing.
+ * The rounds share the room there is. Where that is less than --bracket-round-width to a round they run past the end, and
+ * on an element that is a scroll-area too each round snaps to the start.
+ */
+@layer components.ui {
+  .bracket {
+    --bracket-round-width: 11rem;
+    --bracket-gap: 2.25rem;
+    /*
+     * The tone a flow and an org chart draw their lines in, 3:1 on a page: which two feed the next is what the drawing
+     * says. Mixed with the surface under it, not with nothing, so the line a pair shares is no darker than the rest.
+     */
+    --bracket-line: color-mix(in oklab, var(--color-text-muted) 68%, var(--surface-color, var(--color-surface-base)));
+    display: grid;
+    /* The names of the rounds share the first row, so the slots under them start level whatever a name takes. */
+    grid-template-rows: auto 1fr;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(var(--bracket-round-width), 1fr);
+    gap: .375rem var(--bracket-gap);
+    min-width: 0;
+    margin: 0;
+    /* The room of a contour and of a raised face's shade, which an element that scrolls would cut at its edge. */
+    padding: 1px 1px .25rem;
+    color: var(--color-text-body);
+    font: 400 var(--font-size-secondary)/1.25rem var(--font-family-sans);
+    font-feature-settings: inherit;
+    list-style: none;
+    scroll-snap-type: inline mandatory;
+
+    @media (forced-colors: active) {
+      --bracket-line: CanvasText;
+    }
+  }
+
+  .bracket-round {
+    display: grid;
+    grid-row: 1 / -1;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+
+  /* The matches of a round: equal slots, as tall as the tallest needs, in the row under the round's name. */
+  .bracket-matches {
+    display: grid;
+    grid-row: 2;
+    grid-auto-rows: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .bracket-slot {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    min-width: 0;
+    padding-block: .375rem;
+
+    /* The line that leaves, down to the foot of the slot from the first of a pair. */
+    &::before {
+      content: '';
+      position: absolute;
+      inset-block: calc(50% - .5px) -.5px;
+      inset-inline-start: 100%;
+      box-sizing: border-box;
+      width: calc(var(--bracket-gap) / 2 + .5px);
+      border: 0 solid var(--bracket-line);
+      border-block-start-width: 1px;
+      border-inline-end-width: 1px;
+      border-start-end-radius: var(--radius-chip);
+    }
+
+    /* On from there, to the middle of the next match. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset-block-end: -.5px;
+      inset-inline-start: calc(100% + var(--bracket-gap) / 2 - .5px);
+      width: calc(var(--bracket-gap) / 2 + .5px);
+      border-block-end: 1px solid var(--bracket-line);
+    }
+
+    /* The second of a pair: up to its head, and on from the same place. */
+    &:nth-child(even of :where(:not([hidden]))) {
+      &::before {
+        inset-block: -.5px calc(50% - .5px);
+        border-block-width: 0 1px;
+        border-start-end-radius: 0;
+        border-end-end-radius: var(--radius-chip);
+      }
+
+      &::after {
+        inset-block: -.5px auto;
+      }
+    }
+
+    /* The way of the reader's own side: out of every match it has won, and into the next, over its neighbor's. */
+    &:has(.bracket-side-self.bracket-side-winner) {
+      --bracket-line: var(--color-text-strong);
+
+      &::before, &::after {
+        z-index: 1;
+      }
+
+      @media (forced-colors: active) {
+        --bracket-line: Highlight;
+      }
+    }
+  }
+
+  /* A bye leads nowhere, whatever words it holds for a screen reader, and nothing comes after the last round. */
+  .bracket-slot:not(:has(.bracket-match)), .bracket-round:nth-last-child(1 of :where(:not([hidden]))) .bracket-slot {
+    &::before, &::after {
+      content: none;
+    }
+  }
+
+  /* A match: two sides on one face. Flat until it has a winner. It may be a link to the match itself. */
+  .bracket-match {
+    display: block;
+    min-width: 0;
+    overflow: clip;
+    border-radius: calc(var(--radius-control) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    color: inherit;
+    text-decoration: none;
+    box-shadow: var(--shadow-flat);
+    -webkit-tap-highlight-color: transparent;
+    transition-property: box-shadow, translate;
+    transition-duration: var(--duration-quick);
+    transition-timing-function: var(--easing-glide);
+
+    &:has(.bracket-side-winner) {
+      --surface-color: var(--color-surface-raised);
+      @apply --surface-sheet;
+      box-shadow: var(--shadow-raised);
+    }
+
+    @media (hover: hover) {
+      &:any-link:hover {
+        box-shadow: var(--shadow-raised-hover);
+        translate: 0 calc(-1 * var(--lift));
+      }
+    }
+
+    &:any-link:active {
+      box-shadow: var(--shadow-pressed);
+      translate: 0 0;
+      transition-duration: var(--duration-press);
+    }
+
+    &:focus-visible {
+      @apply --focus-ring;
+      /* Inside, since the element that scrolls would cut a ring at its edge. */
+      outline-offset: -2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      &:any-link:hover {
+        translate: none;
+      }
+    }
+
+    @media (forced-colors: active) {
+      &:not(:focus-visible) {
+        outline: 1px solid CanvasText;
+        outline-offset: -1px;
+      }
+    }
+  }
+
+  /* One side: who plays and what they scored, a 32px row, the second under a hairline. */
+  .bracket-side {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+    margin: 0;
+    padding: .375rem .75rem;
+    overflow-wrap: anywhere;
+
+    & + .bracket-side {
+      border-block-start: 1px solid var(--color-line-hair);
+    }
+
+    &:is(.bracket-side-winner, .bracket-side-self) {
+      color: var(--color-text-strong);
+    }
+
+    /* The reader's own: the row takes a tint, so it is found again in every round. */
+    &.bracket-side-self {
+      background: var(--color-surface-chip);
+
+      @media (forced-colors: active) {
+        outline: 2px solid Highlight;
+        outline-offset: -3px;
+      }
+    }
+  }
+
+  /* Out: the side of a match that has a winner, and is not it. */
+  .bracket-match:has(.bracket-side-winner) .bracket-side:not(.bracket-side-winner) {
+    color: var(--color-text-muted);
+
+    @media (forced-colors: active) {
+      color: GrayText;
+    }
+  }
+
+  /* The winner of the last round, the one the whole drawing leads to. */
+  .bracket-round:nth-last-child(1 of :where(:not([hidden]))) .bracket-side-winner {
+    font-weight: var(--font-weight-control);
+  }
+
+  /* The score, at the end of its row. */
+  .bracket-score {
+    flex: none;
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-control);
+    font-family: var(--font-family-figures, inherit);
+  }
+
+  :is(.bracket, .bracket-round, .bracket-matches, .bracket-slot, .bracket-match, .bracket-side)[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+}

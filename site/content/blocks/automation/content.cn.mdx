@@ -1,0 +1,79 @@
+---
+title: "自动化规则"
+description: "一条用一句话写成的规则：当发生某事，如果满足条件，就执行某个动作；直接在句子里逐词修改，保存前先拿最近的事件试一遍。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+自动化规则被读的次数远远多于被写的次数，读它的多半是在追问某条消息为什么会发出来。因此它就是一句话：当发生某事，如果满足条件，就执行某个动作；句子里每个可以换的部分是一个小型[下拉选择框](/components/select)。背后没有另一套表单：能读懂规则的人就能改它。只用来缩小列表范围的条件属于[筛选栏](/blocks/filter-bar)，规则则会执行动作。
+
+<PagePreview name="default" title="自动化规则" example="automation" caption="改任意一个词，下面的列表就会说明这条规则会对最近哪些事件采取动作，其余事件又是被什么挡住的。在此期间，已保存的规则照常运行。添加一个条件或动作，然后保存或放弃。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **“当”“如果”“就”排在一列窄栏里**，用弱化墨色，视线先找到这三部分，再横向读下去。第二个条件或动作以“and”（并且）开头：所有条件都必须成立，所有动作都会执行。
+- **能改的词是凹槽，宽度随内容而定。** 它们周围的文字就是句子本身。第一个词的选择决定最后一个词有哪些选项，因此写不出“分支是生产环境”这种话。
+- **添加按钮放在所属部分的末尾**，是一个低调的按钮，只提供还没用过的项。每一行末尾的叉号用来删掉该行。规则可以没有条件，那样就总是执行；最后一个动作没有叉号，因为去掉它就不成其为规则了。
+- **用最近的事件来检验规则。** 每个事件都要回答“会触发吗？”：“Yes”（会），或“No”（不会）并给出第一个拦住它的原因，例如“No, the environment was staging”（不会，环境是预发布环境）。列表上方一行给出计数。每改一次都重新计算，因此范围过宽的规则在吵醒任何人之前就能被发现。
+- **屏幕上的内容在保存前只是草稿。** 一有改动，“Saved”（已保存）就换成“Not live yet”（尚未生效），旁边出现“Discard”（放弃）和“Save rule”（保存规则）。正在使用的规则绝不能改一个下拉框就生效一次：在从“production”（生产环境）改成“not production”（非生产环境）的中途，它会把所有人都吵醒。草稿保存之前，服务器运行的仍是原来的规则。
+- **测试消息发给点按钮的人**，按钮随后会说明这一点。它绝不会发到规则所针对的频道。
+- **开关无需等保存。** 规则出了毛病时，人们要做的就是把它关掉。
+
+## 全部规则 \{#rules\}
+
+规则列表回答的是更靠前的问题：到底是哪一条？同样的句子上下排列，去掉凹槽，附上每条最近一次触发的时间。
+
+<PagePreview name="rules" title="全部规则" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={328} tabletHeight={328} phoneHeight={424} html={`<section class="card container-inline max-w(720) mx-auto" aria-labelledby="rules-title">
+  <header class="card-header">
+    <h2 class="card-title" id="rules-title">Automation</h2>
+    <span class="card-action"><a class="btn btn-sm" href="#new-rule">New rule</a></span>
+  </header>
+  <div class="card-body">
+    <ul class="list list-wrap">
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#rule-1">When a deployment fails in production, post in #releases and open an incident</a></p>
+          <p class="list-description text-xs">Last today at 15:08, 9 times in December</p>
+        </div>
+        <span class="list-end"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Post and open an incident when production breaks" checked></span>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#rule-2">When a deployment of Public API goes live, write to the owners</a></p>
+          <p class="list-description text-xs">Last on 23 Dec 2026, 4 times in December</p>
+        </div>
+        <span class="list-end"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Write to the owners when Public API goes live" checked></span>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#rule-3">When a deployment fails in the evening, pause deployments until the morning</a></p>
+          <p class="list-description text-xs">Turned off by Po-han Chen on 2 Dec 2026</p>
+        </div>
+        <span class="list-end"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Pause deployments until the morning after an evening failure"></span>
+      </li>
+    </ul>
+  </div>
+</section>`} />
+
+已关闭的规则会写明是谁关的。“为什么什么都没发生”，答案通常就在这里。
+
+## 哪些操作需要脚本 \{#script\}
+
+`main.js` 负责增删行、根据前一个下拉框更新后一个的选项，并用规则逐一判断页面中已有的事件。措辞、规则和判断逻辑单独放在一个模块 `rule.js` 中，服务器可以用它按试验时的同一套规则执行动作。
+
+## 无障碍 \{#accessibility\}
+
+- 表单用整条规则组成的一句话作为描述，每次改动后重新生成，因此会先完整读出整句，再读各个部分。
+- “When”（当）、“If”（如果）和“Then”（就）是有名称的分组；周围的文字并不是下拉框的标签，所以每个下拉框都有自己的名称，例如“What to do”（做什么）和随后的“Which channel”（哪个频道）。叉号以它要删掉的内容命名。
+- 新增一行时，焦点落在它的第一个下拉框上。删掉一行后，焦点移到下一个叉号，或移到添加按钮上。
+- 改动之后，由一个 `role="status"` 说明这条规则会对最近多少个事件采取动作。列表本身可以直接阅读。
+- 规则是否会触发，在每个事件下面用文字说明，而不只靠记号。开关以所属规则命名；旁边的“On”（开启）是给眼睛看的。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['select', 'switch', 'list', 'button', 'card', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['webhooks', 'recurrence', 'filter-bar']} />

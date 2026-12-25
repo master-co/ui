@@ -1,0 +1,56 @@
+---
+title: "商品页面"
+description: "一件在售商品：图片、始终可见的购买框、详细信息、配送与退货，以及买家评价。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+读商品页面的购物者心里只惦记着一件东西，想确认就是它：长什么样、多少钱、还有没有货、什么时候送到、别人怎么说。图片回答第一个问题。回答接下来三个问题的购买框，在读者查看其余内容时始终可见。页面使用[页面框架](/pages/page)，属于[商品列表](/blocks/product-list)所在的那家商店。
+
+<PagePreview name="default" title="商品页面" example="product" caption="选择已售罄的“Six cups”（6 只杯子），再切回“Two”（2 只）并把五件全部加入购物车。放大打开一张图片，用方向键翻看。切换到手机视图并滚动：按钮滚出屏幕后，一条带价格的底栏会跟随详细信息。" />
+
+## 实现方式 \{#how-it-is-built\}
+
+- **两栏三区。** 源码顺序是图片、购买框、详细信息。从 42rem 起网格为 `minmax(0,1fr)_19rem`，行为 `auto_1fr`：图片和详细信息占第一栏，购买框跨第二栏的两行。从 56rem 起购买框宽 23rem。平板的宽度足够分两栏，若用单栏，图片会把价格挤出首屏。
+- **购买框停住不动**：在窗口高度至少 44rem 时，以 `sticky top(80)` 固定到详细信息结束为止。更矮的窗口（如横放的手机）中，固定住会让按钮够不着，所以此时它随页面滚动。它没有表面：靠位置和周围留白就足够，按钮是图片旁唯一的深色元素。
+- **图片是一个[轮播](/components/carousel)**，缩略图是指向各张幻灯片的链接，同一组图片也放在[灯箱](/components/lightbox)中。两者打开时都定位到对方当前的那张。
+- **选项决定其余一切。** 2、4、6 只装决定价格、库存和最大购买数量。库存以数字写在数量下方，也就是购物者做决定的位置，而不是作为警告。已加入购物车的数量从中扣除，显示为“3 more in stock”（还剩 3 件），全部加入后按钮禁用，同一行说明原因。
+- **详细信息直接阅读，无需展开。** 产地、尺寸和保养、配送与退货都在页面上。折叠面板会藏起那一行“Not for the dishwasher”（不可放入洗碗机），而正是漏看它会让玻璃壶被退回来。
+- **评价以一句话开头**，即“4.3 out of 5, from seven people”（7 人评价，平均 4.3 分，满分 5 分），下面是[占比分布](/components/breakdown)。展示三条评价，其中一条是最差评，附商家回复。只展示五星好评的页面没人相信。
+- **末尾的推荐货架**是[自动网格](/components/auto-grid)中的四张 `card card-bare`：图片、名称和价格。
+
+## 售罄 \{#sold-out\}
+
+六只装套装已售罄。该选项仍留在选项行中，价格保留，数量和按钮换成一个字段：到货时通知的邮箱地址。它是一个独立的表单，因此“Add to cart”（加入购物车）绝不会校验邮箱，按 Enter 提交的也是正确的那个表单。如果某件商品全部售罄，就以这个表单作为默认状态，并保留页面。
+
+## 在手机上 \{#phone\}
+
+三个区域按源码顺序堆叠，价格和按钮紧跟在图片之后。购买框不再固定：单栏中它会盖住本属于它的详细信息。改用[粘性底栏](/components/sticky-foot)收住详细信息，其中有选项、价格，以及同一表单的第二个按钮（`form="product-buy"`）。在购买框离开屏幕之前，底栏处于 `inert` 状态且不可见，因此两个深色按钮绝不会同时出现。按下后它说明购物车中有多少件；对已售罄的套装，它的按钮是指向邮箱字段的链接。底栏最终停在评价区的分隔线处，之后整屏都留给评价。
+
+## 对区块做了哪些修改 \{#changes\}
+
+- 商品列表区块的 **[单件商品](/blocks/product-list#product)** 版本提供图片和购买框。这里的购买框多了第三个选项、售罄套装的第二个表单、扣除购物车数量的库存、固定停靠的位置和手机上的底栏。
+- **[商品列表](/blocks/product-list)** 区块提供商店、商品及其价格，[推荐商品](/blocks/recommendations)区块提供底部货架。卡片去掉了面板和按钮：它们只链接到其他页面，不在这里售卖。
+- **[商品评价](/blocks/reviews)** 区块保留其中的数字。排序、筛选和撰写评价放在“Read all 7 reviews”（查看全部 7 条评价）打开的页面上。
+
+## 哪些操作需要脚本 \{#script\}
+
+没有脚本时，图片可以滚动浏览，所有链接都可用。模块挂载轮播和[数字步进器](/components/stepper)的行为脚本，计算价格，在两个表单间切换，统计加购数量，并在购买框离开屏幕后显示底栏。在实际商店中，按钮向购物车提交请求，页眉中的数量由购物车返回。等待期间给按钮设 `aria-busy="true"`。如果最后一件在此期间已被买走，在按钮下方说明并显示最新库存。
+
+## 无障碍 \{#accessibility\}
+
+- 地标包括页眉、含各区段的 `<main>`（每个区段都有名称）和页脚。导航分别名为 Main、Breadcrumb、Choose a picture 和 Help。商品名称是 `<h1>`。
+- 原价读作“Was $85, now $68”（原价 $85，现价 $68），每个评分作为一张图像读出：“Rated 4.3 out of 5”（评分 4.3，满分 5）。
+- 一个 `role="status"` 说出购物者无法从别处听到的信息：刚选中选项的价格和库存、该选项已售罄、按下按钮后的套数和总额，以及将要发送通知的邮箱地址。后两项同时显示在按钮下方。手机底栏按钮的反馈也在同一处给出。
+- 数量为空或邮箱地址错误时，在对应字段下方提示，该字段获得焦点。错误显示期间，它在 `aria-describedby` 中取代提示。
+- 全部加入购物车后，按钮用 `aria-disabled="true"` 而不是 `disabled`，因此保留按下时获得的焦点，原因也能被读到。
+- 灯箱是原生对话框：按 Escape 关闭，焦点回到打开它的按钮。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['carousel', 'lightbox', 'price', 'rating', 'segmented', 'stepper', 'sticky-foot', 'data-list', 'breakdown', 'card', 'auto-grid']} />
+
+<ComponentLinks kind="blocks" slugs={['product-list', 'reviews', 'recommendations', 'order-confirmation']} />
+
+<ComponentLinks kind="pages" slugs={['checkout', 'results', 'landing']} />

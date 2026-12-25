@@ -1,0 +1,41 @@
+{
+  "$schema": "../contract.schema.json",
+  "name": "hold",
+  "title": "Hold button",
+  "tier": "component",
+  "category": "Actions",
+  "description": "A button that acts once it has been held down, for what cannot be undone.",
+  "keywords": ["press and hold", "long press", "hold to confirm", "hold to delete", "destructive"],
+  "use": "One act that cannot be undone, in a place where a dialog would be too much: deleting an item that stands in front of the reader, ending a call for everyone, stopping a deployment. It goes on a button beside btn. Its first hold-label says to hold; a press that is let go early turns it to the second, which asks for one more press, so a reader who cannot hold a button down has an equal way. The page listens for the hold event and never for click.",
+  "instead": [
+    { "when": "The act can be undone: do it at once and offer Undo in a toast", "use": "toast" },
+    { "when": "What is lost has to be read first, or a name typed to confirm it", "use": "dialog" },
+    { "when": "One short question beside the button is enough: the act is a button inside, and no script is needed", "use": "popover" },
+    { "when": "It is any other action", "use": "button" },
+    { "when": "It stays on or off after the press", "use": "switch" }
+  ],
+  "composes": ["button", "icon"],
+  "script": "required",
+  "behavior": "hold",
+  "keyboard": [
+    { "keys": "Enter, Space, held", "action": "Fills the button, and acts when the fill comes round" },
+    { "keys": "Enter, Space", "action": "Let go early: asks for one more press. The next press acts" },
+    { "keys": "Escape", "action": "Ends a hold, or takes the question back" }
+  ],
+  "platform": [
+    { "feature": "@media (scripting: none)", "fallback": "The button is drawn even when scripting is off, and does nothing" }
+  ],
+  "classes": [
+    { "name": "hold", "kind": "root", "elements": ["button"], "attributes": {"type": "button"}, "description": "On a button, with btn: acts once it has been held for --hold-duration, and dispatches hold. Without scripting it is not drawn" },
+    { "name": "hold-label", "kind": "part", "of": "hold", "description": "What the button says. Write two: the first says to hold, \"Hold to delete\"; the second, with hidden, asks for one more press, \"Press again to delete\". An icon goes inside, before the words. The two share one cell, so the button is as wide as the longer one" },
+    { "name": "hold-status", "kind": "part", "of": "hold", "anywhere": true, "elements": ["output"], "description": "An empty <output> right after the button, not seen, which announces the second label when the button turns to it" }
+  ],
+  "states": [
+    { "on": "hold-label", "name": "asked again", "mark": "hidden", "description": "The behavior moves hidden from the second label to the first after a press that was let go early, and back on Escape, on a press elsewhere, when the focus leaves and once the button has acted" }
+  ],
+  "properties": [
+    { "name": "--hold-duration", "default": "1.2s", "description": "How long the button is held before it acts; the fill and the behavior both read it. Under a second it is reached by accident, over two it is a wait" },
+    { "name": "--hold-progress", "default": "0", "description": "Set to 1 by the behavior while the button is held: the fill runs to it" }
+  ],
+  "example": "<button type=\"button\" class=\"btn btn-danger hold\">\n  <span class=\"hold-label\">Hold to delete</span>\n  <span class=\"hold-label\" hidden>Press again to delete</span>\n</button>\n<output class=\"hold-status\"></output>"
+}

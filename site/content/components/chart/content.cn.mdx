@@ -71,7 +71,7 @@ const html = `<figure class="chart">${chartMarkup({ type: 'bar', label, labels, 
 
 ### 只加载页面用到的图表形式 \{#forms-only\}
 
-`chart.js` 包含所有图表形式，压缩并经 gzip 打包后约为 16 kB。如果页面只绘制一两种图表，可以只加载所需形式。`chart-core.js` 是不含任何图表形式的核心模块，约为 6 kB。每种图表形式都是可传给 `chartForms()` 的模块。折线图、面积图和柱状图共用标尺，合计增加约 2 kB，其余图表形式各不到 1 kB。
+`chart.js` 包含所有图表形式，压缩并经 gzip 打包后约为 36 kB。如果页面只绘制一两种图表，可以只加载所需形式。`chart-core.js` 是不含任何图表形式的核心模块，约为 16 kB。每种图表形式都是可传给 `chartForms()` 的模块。折线图、面积图和柱状图共用标尺，合计增加约 3 kB，其余图表形式各不到 2 kB。
 
 ```js name=app.js
 import { chartCore, chartForms } from '@master/ui/behaviors/chart-core.js'
@@ -89,9 +89,10 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | `chart-rings.js`, `chart-radar.js`, `chart-sunburst.js` | `rings`, `radar`, `sunburst` |
 | `chart-waterfall.js`, `chart-range.js` | `waterfall`; `range`, `dumbbell` |
 | `chart-bullet.js`, `chart-pareto.js` | `bullet`, `pareto` |
+| `chart-pyramid.js`, `chart-diverging.js` | `pyramid`, `diverging` |
 | `chart-slope.js`, `chart-bump.js` | `slope`, `bump` |
 | `chart-marimekko.js`, `chart-funnel.js`, `chart-waffle.js`, `chart-treemap.js` | `marimekko`, `funnel`, `waffle`, `treemap` |
-| `chart-histogram.js`, `chart-box.js`, `chart-heatmap.js` | `histogram`, `box`, `heatmap` |
+| `chart-histogram.js`, `chart-box.js`, `chart-strip.js`, `chart-heatmap.js` | `histogram`, `box`, `strip`, `heatmap` |
 
 如果指定的类型没有对应的绘制模块，错误信息会指出需要导入哪个模块，便于立即发现缺失项。
 
@@ -112,6 +113,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | [哑铃图](/charts/dumbbell) | `dumbbell` | 用一条线连接每个对象的两个数值，突出两者的差距。 |
 | [子弹图](/charts/bullet) | `bullet` | 将每项指标与各自的目标对照，底下衬着表示好坏程度的各个区间。 |
 | [帕累托图](/charts/pareto) | `pareto` | 把构成同一项计数的各个原因从大到小排列，并画出它们的累计占比。 |
+| [人口金字塔](/charts/pyramid) | `pyramid` | 两组数据按相同的分档背靠背排列，名称居中。 |
 | [饼图](/charts/pie) | `pie` | 用圆形中的各个扇区展示整体的构成。 |
 | [环形图](/charts/donut) | `donut` | 围绕中心的一个数值展示整体的各个组成部分。 |
 | [多环进度图](/charts/rings) | `rings` | 用独立的圆环展示每项读数占其总量的比例。 |
@@ -120,8 +122,10 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | [华夫格图](/charts/waffle) | `waffle` | 用 100 个方格展示整体，每格代表 1%，也可以让每格代表若干个计数对象。 |
 | [矩形树图](/charts/treemap) | `treemap` | 用多个矩形展示整体的各个部分，每个矩形的面积与其占比成正比。 |
 | [旭日图](/charts/sunburst) | `sunburst` | 用两层圆环展示整体、各组成部分及其下一级构成。 |
+| [发散条形图](/charts/diverging) | `diverging` | 把从一端到另一端的各档回答对齐到中间点，每一行往哪边偏，就说明回答偏向哪边。 |
 | [直方图](/charts/histogram) | `histogram` | 按易读的整值划分区间，用柱高表示每个区间内的观测数量，展示数据分布。 |
 | [箱线图](/charts/box) | `box` | 每组用五个统计量概括分布，通过箱体、中位线和须呈现。 |
+| [条带散点图](/charts/strip) | `strip` | 几组数据的每个观测值都在同一刻度上画成一条短线，并标出中位数。 |
 | [热力图](/charts/heatmap) | `heatmap` | 展示两个维度上的数据规律，用单元格颜色深浅表示数值大小。 |
 | [散点图](/charts/scatter) | `scatter` | 用两个指标分别确定点的位置，每个点代表一个对象。 |
 
@@ -178,11 +182,11 @@ addEventListener('DOMContentLoaded', function () {
 
 | `detail` | 作用 |
 | --- | --- |
-| `index` | 数据点的位置，计数方式与 `current` 相同：标签沿标尺的位置，扇区或圆环在所给数据系列中的位置，圆点或单元格在数据中的位置。在图例中隐藏某个数据系列不会改变它 |
+| `index` | 数据点的位置，计数方式与 `current` 相同：标签沿标尺的位置，扇区或圆环在所给数据系列中的位置，圆点或单元格在数据中的位置，条带散点图中跨所有数据系列连续计数的观测值序号。在图例中隐藏某个数据系列不会改变它 |
 | `label` | 数值提示的标题：刻度位置的标签，或箱体、斜率图连线所属的数据系列。数值提示没有标题时为空，例如扇区、圆环、漏斗阶段、矩形块或没有标签的圆点 |
 | `name` | 数据点的名称，无论哪种图表形式：它的标签，或它本身所代表的数据系列或组成部分的名称 |
 | `series` | 数据点所属的那个数据系列在所给 `series` 中的索引；刻度位置包含每个数据系列的数值，因此为 `null` |
-| `child` | 在旭日图中，扇区在其所属组成部分的 `children` 中的索引；其他数据点为 `null` |
+| `child` | 在旭日图中，扇区在其所属组成部分的 `children` 中的索引；在条带散点图中，观测值在其所属数据系列的观测值中的索引；其他数据点为 `null` |
 | `values` | 数值提示的内容：每行一个 `name` 和一个 `value`，数值按显示时的写法给出 |
 
 取消选中后，`values` 为空，其余字段均为 `null`。`values` 保存的是文本：请按 `index` 或 `series` 从你自己的数据中读取数字。
@@ -271,18 +275,19 @@ revenue.selected = 5
 | `times`, `timeZone` | 无，读者的时区 | [每个数据点的时刻](#time)，用来代替 `labels`：每个数据点对应一个 `Date`、时间戳或日期字符串，使数据点位于各自时刻所在的位置；以及图表用来表示这些时刻的 IANA 时区，它决定一天从何时开始，以及每个时刻显示为什么时间 |
 | `series` | `[]` | 每个系列包含 `name` 和该图表形式所需的 `values`、`value`、`points`、`ranges` 或 `children`，还可设置 `category`、`type`、`low`、`high`、圆环的 `max`、子弹图的 `target` 和 `bands`、用于[作为参照的数据系列](#quiet)的 `quiet`，以及该系列自己的 `partial` 和 `format` |
 | `stacked` | `false` | 堆叠柱子或面积。`'percent'` 将每组堆叠归一化为一个整体，`'stream'` 让堆叠面积围绕中线分布 |
-| `horizontal` | `false` | 将柱子、区间、哑铃、箱体和瀑布图的各步横向绘制；子弹图默认横向绘制，设为 `false` 时除外 |
+| `horizontal` | `false` | 将柱子、区间、哑铃、箱体和瀑布图的各步横向绘制；子弹图和条带散点图默认横向绘制，设为 `false` 时除外；人口金字塔和发散条形图始终横向绘制 |
 | `mark` | `'bar'` | `'lollipop'` 将柱子绘制成末端带圆点的细线 |
 | `curve` | `'smooth'` | `smooth`、`linear` 或 `step` |
 | `min`, `max`, `ticks` | 自动适配，`4` | 标尺的两端及大致间隔数，散点图的横轴使用 `xMin`、`xMax` 和 `xTicks` |
 | `scale` | `'linear'` | `'log'` 按 [10 的幂](#log)标记刻度；散点图的横轴使用 `xScale`，它还接受 `'time'` |
-| `axis` | `true` | 是否显示刻度数字。设为 `false` 时只保留细线，适合卡片中的小图表 |
-| `format`, `tickFormat` | 由语言区域设置决定 | 数据值和刻度数字的显示格式，散点图的横轴使用 `xFormat` |
-| `dots`, `values` | `false` | 分别用于标出折线上的每个点，以及显示每根柱子或每个[热力图单元格](/charts/heatmap#values)的数值 |
+| `axis` | `true` | 是否显示刻度数字。设为 `false` 时只保留细线，适合卡片中的小图表；在启用了 `values` 的人口金字塔中，两者都会去掉 |
+| `format`, `tickFormat` | 由语言区域设置决定 | 数据值和刻度数字的显示格式，散点图的横轴使用 `xFormat`。发散条形图传给 `tickFormat` 的是距零点的百分比 |
+| `dots`, `values` | `false` | 分别用于标出折线上的每个点，以及显示每根柱子的数值、每个[热力图单元格](/charts/heatmap#values)的数值、发散条形图中放得下的各项占比，或条带散点图的中位数 |
 | `current` | 无 | 标记为 `aria-current` 的数据点索引 |
 | `highlight` | 无 | 一个数据系列的名称或名称列表，用于[突出显示](#highlight)这些系列：其余系列淡化，但保留各自的颜色和位置 |
 | `partial` | 无 | 折线图、面积图或柱状图中尚未结束的时段的索引：该时段的柱子以斜线填充，通往它的线段为虚线，其名称也会注明。数据系列自己的 `partial` 只对该系列生效，在数据系列上设置 `partial: false` 则让它保持完整 |
 | `midpoint` | 无 | 热力图中既不算高也不算低的数值：高于它的单元格使用一种颜色，低于它的使用另一种颜色，[离它越远颜色越深](/charts/heatmap#midpoint) |
+| `neutral` | `'split'` | 发散条形图的中间回答项放在哪里：以零点为中心对半分到两侧，或设为 `'apart'`，让它[单独成列](/charts/diverging#neutral) |
 | `select`, `selected` | `false`，无 | [是否可以通过点按、Enter 或 Space 选中数据点](#select)，以及初始选中的数据点索引 |
 | `legend`, `toggle` | 至少两个数据系列时显示，`true` | 是否显示图例，以及图例项是否使用复选框；热力图的图例是[它的色调刻度](#scale-legend) |
 | `legendLabel` | `'Series'` | 图例的无障碍名称；热力图的图例为 `'Scale'` |
@@ -291,12 +296,12 @@ revenue.selected = 5
 | `hole`, `center` | `.7`，无 | 环形图的内孔大小，以及环形图、多环进度图或旭日图中心显示的内容：一个 `value` 和一个 `label`。`value` 为函数时，会接收当前显示数值的总和并返回要显示的数字，因此总数会随图例变化 |
 | `total`, `subtotals`, `good` | 无，无，`'up'` | 瀑布图末尾汇总柱的名称；[作为小计的标签](/charts/waterfall#subtotals)的索引；以及在上升意味着变差时设为 `'down'` |
 | `share` | `'first'` | 漏斗图各阶段在数值后显示的内容：占第一阶段的比例，`'previous'` 表示占上一阶段的比例，`false` 表示不显示 |
-| `change` | `false` | 哑铃图和斜率图为每行或每条连线写出从第一个值到最后一个值的变化：设为 `true`，或传入书写变化的函数 |
+| `change` | `false` | 哑铃图和斜率图为每行或每条连线写出从第一个值到最后一个值的变化，人口金字塔则说明一行中较大的一侧多出多少：设为 `true`，或传入书写变化的函数 |
 | `grades` | 无 | 子弹图从第一个区间起各区间的名称：每个数值所在的[等级](/charts/bullet#bands) |
 | `unit` | 无 | 华夫格图的每个方格代表若干个计数对象，而不是 1% |
 | `bins` | 根据数据数量确定 | 直方图用来划分观测值的大致区间数 |
 | `ascending` | `false` | 在排名变化图中让最低值排第一 |
-| `words` | 英语 | 图表输出的文字：箱线图五个统计量的名称 `min`、`q1`、`median`、`q3` 和 `max`；`partial`，即尚未结束的时段名称后附加的文字，如 `Dec (so far)`，其中包含 `{label}` 时，则是完整的名称：`'{label}（至今）'`；`above`、`below` 和 `within`，即数值相对于[参考线](#references)的位置；`missing`，即热力图中没有读数的单元格显示的文字 `No data`；`value`、`target`、`grade`、`change`、`cumulative` 和 `conversion`，即数值提示和表格为子弹图、哑铃图、斜率图、帕累托图和漏斗图各行所起的名称；以及[表格](#table)的列标题 |
+| `words` | 英语 | 图表输出的文字：箱线图五个统计量的名称 `min`、`q1`、`median`、`q3` 和 `max`；`partial`，即尚未结束的时段名称后附加的文字，如 `Dec (so far)`，其中包含 `{label}` 时，则是完整的名称：`'{label}（至今）'`；`above`、`below` 和 `within`，即数值相对于[参考线](#references)的位置；`missing`，即热力图中没有读数的单元格和条带散点图中没有读数的数据系列显示的文字 `No data`；`value`、`target`、`grade`、`change`、`cumulative` 和 `conversion`，即数值提示和表格为子弹图、哑铃图、斜率图、人口金字塔、帕累托图和漏斗图各行所起的名称；`reading` 和 `count`，即条带散点图的数值提示对无名观测值的称呼，以及对取相同数值的观测值个数的称呼；以及[表格](#table)的列标题 |
 | `hidden` | `[]` | 隐藏的数据系列名称 |
 | `locale` | `'en-US'` | 用于数字格式化的 BCP 47 语言标签 |
 | `draw` | 无 | 由渲染器接管图表生成时使用的回调，调用时传入隐藏的数据系列名称 |
@@ -436,12 +441,12 @@ addEventListener('DOMContentLoaded', function () {
 
 ## 参考线 \{#references\}
 
-数值总是要与另一个数值对照着读：目标、上限、预算，或事故开始的那一天。`references` 在折线图、面积图、柱状图、直方图和散点图的绘图区上绘制这些内容。每项包含一个 `label` 和绘图区上的一个位置。
+数值总是要与另一个数值对照着读：目标、上限、预算，或事故开始的那一天。`references` 在折线图、面积图、柱状图、直方图、条带散点图和散点图的绘图区上绘制这些内容。每项包含一个 `label` 和绘图区上的一个位置。
 
 | 字段 | 作用 |
 | --- | --- |
 | `label` | 它是什么，写在它旁边：“Target 50”。必填：没有名称的线不会绘制 |
-| `value` | 在标尺的这个值处横穿绘图区的线；柱子横向绘制时则是纵贯绘图区的线 |
+| `value` | 在标尺的这个值处横穿绘图区的线；柱子或条带散点图的行横向绘制时，则是纵贯绘图区的线 |
 | `from`, `to` | 标尺上两个值之间的参考区间：例如正常范围 |
 | `at` | 在某个标签处纵贯绘图区的线，用标签名称或索引指定：例如某次发布的时间。在直方图和散点图中，则是横轴上的一个值：例如中位数 |
 | `tone` | `success`、`warning` 或 `danger` 为线条着色，前提是标签文字说明了该状态 |
@@ -515,7 +520,7 @@ addEventListener('DOMContentLoaded', function () {
 })
 </script>`} caption="从 150 到 250 的参考区间、使用危险色的上限，以及发布当天。" />
 
-标尺会像容纳数值一样扩展以容纳参考线，因此高于所有柱子的目标仍在绘图区内。绘图区的无障碍名称以各个标签结尾，例如“Deployments per day this week; Target 50”。只绘制一个数据系列时，每个数据点都会说明自己的位置，例如“above Target 50”“within Normal range”；位于标出的标签处的数据点会连同其名称说明，例如“Wed (Release)”。有多个数据系列时，数据点只说出各自的数值；数值提示则始终只写数值，旁边就是用来对照的那条线。`words.above`、`words.below` 和 `words.within` 用于将这些文字换成其他语言，在其中写入 `{label}` 可以把标签放在合适的位置：`'高於{label}'`。
+标尺会像容纳数值一样扩展以容纳参考线，因此高于所有柱子的目标仍在绘图区内。绘图区的无障碍名称以各个标签结尾，例如“Deployments per day this week; Target 50”。只绘制一个数据系列时，每个数据点都会说明自己的位置，例如“above Target 50”“within Normal range”；位于标出的标签处的数据点会连同其名称说明，例如“Wed (Release)”。有多个数据系列时，数据点只说出各自的数值；数值提示则始终只写数值，旁边就是用来对照的那条线。`words.above`、`words.below` 和 `words.within` 用于将这些文字换成其他语言，在其中写入 `{label}` 可以把标签放在合适的位置：`'高于{label}'`。
 
 参考线请控制在一两条。每多一条线，读者在看数据之前就要多读一样东西；[没有可绘制内容](#nothing)的图表会连同标尺一起省略参考线。
 
@@ -787,7 +792,7 @@ addEventListener('DOMContentLoaded', function () {
 
 | 图表形式 | 每一行是 | 各列 |
 | --- | --- | --- |
-| 折线图、面积图、柱状图、雷达图、斜率图、排名变化图、马赛克图、哑铃图 | 一个标签，或使用 `times` 时的一个时刻 | 每个数据系列一列；带有区间带的数据系列旁还有它的 `low` 和 `high` |
+| 折线图、面积图、柱状图、雷达图、斜率图、排名变化图、马赛克图、哑铃图、人口金字塔、发散条形图 | 一个标签，或使用 `times` 时的一个时刻 | 每个数据系列一列；带有区间带的数据系列旁还有它的 `low` 和 `high` |
 | 饼图、环形图、华夫格图、矩形树图 | 一个组成部分 | 它的数值及其占整体的比例 |
 | 漏斗图 | 一个阶段 | 它的数值及其占第一阶段的比例；设置 `share: 'previous'` 时为占上一阶段的比例 |
 | 多环进度图 | 一个圆环 | 它的数值及其 `max` |
@@ -796,9 +801,11 @@ addEventListener('DOMContentLoaded', function () {
 | 散点图 | 一个圆点 | 所属数据系列；有任一圆点带名称时为它的名称；x、y；有任一圆点带大小时为它的大小 |
 | 直方图 | 一个区间 | 起点、终点及其计数 |
 | 箱线图 | 一个数据系列 | 箱体的五个统计量，以及须以外的读数个数 |
+| 条带散点图 | 一个观测值 | 所属数据系列、名称（只要有观测值带名称）和数值 |
 | 瀑布图 | 一步 | 它的变化量及之后的累计值；小计和末尾汇总柱只有总计 |
 | 区间图 | 一个标签 | 每个数据系列跨度的起点和终点 |
 | 带 `change` 的哑铃图 | 一个标签 | 每个数据系列一列，以及从第一个到最后一个的变化 |
+| 启用 `change` 的人口金字塔 | 一个标签 | 两侧各一列，以及两者的差值 |
 | 子弹图 | 一项指标 | 它的数值、目标，设置 `grades` 时还有它的等级 |
 | 帕累托图 | 一个原因，从最大的开始 | 它的计数、占比和累计占比；没有计数的原因排在后面 |
 
@@ -819,7 +826,7 @@ Excel 会按系统自身的编码读取没有字节顺序标记的文件：如�
 
 ### 无数据 \{#nothing\}
 
-没有数据系列，或者所有数据系列中都没有数值时，图表不绘制标尺：在空无一物的区域上画出从 0 到 1 的标尺，会被误读为数据。图表会保留它所依托的那条线，即基线或饼图的边缘，有名称时也保留沿线的名称，因为时段是已知的，只是没有数值。图表中间会用文字说明：`empty`，默认为 `No data`。请像[空状态](/components/empty)一样说明缺少什么：“No requests in this period”。
+没有数据系列，或者所有数据系列中都没有数值时，图表不绘制标尺：在空无一物的区域上画出从 0 到 1 的标尺，会被误读为数据。图表会保留它所依托的那条线，即基线或饼图的边缘，有名称时也保留沿线的名称，因为时段是已知的，只是没有数值。直接位于绘图区内的名称，即人口金字塔各分档的名称和发散条形图的各条陈述，则会让位给这段说明文字。图表中间会用文字说明：`empty`，默认为 `No data`。请像[空状态](/components/empty)一样说明缺少什么：“No requests in this period”（此时段内没有请求）。
 
 <ComponentPreview name="empty" height={332} narrowHeight={609} title="无数据" bodyClass="p-lg" behaviors html={`<div class="auto-grid auto-grid-fit max-w(640) mx-auto" style="--auto-grid-min: 12.5rem">
   <div class="card">

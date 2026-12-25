@@ -1,0 +1,561 @@
+/*
+ * Flow: a process read down, step after step, that may split into branches and join again.
+ * It is lists and nothing else: a flow is an ordered list of steps, and a step may be a split instead, which holds
+ * the branches, each with its condition and a flow of its own. No position is computed. Every step draws the arrow
+ * that leads to it, and every branch draws its own piece of the rail over it and of the rail under it, from its
+ * middle to the middle of the split, so the pieces meet whatever the branches hold.
+ * A branch with a label is taken on a condition; branches without one all run.
+ *
+ * In a narrow room the flow is one column on a line near its start edge: the line runs on past a split, and each
+ * branch is set in from it, its label first. From 34rem of its own width two or three branches stand side by side;
+ * with a split inside a split that waits for 48rem, and a split of four or more keeps the column at every width.
+ * Without style queries for a custom property every flow waits for 48rem.
+ *
+ * State is depth and ink. A flow that describes a process has none and every step is a raised face. In one that has
+ * begun, the steps done keep their face and take a check, the current one an ink contour, a failed one the danger
+ * tone, and the steps still to come lie flat; the lines turn to ink as far as the process has gone, and the steps of a
+ * branch passed over for its neighbor lose their face. All of it is read from the marks on the steps. What a split
+ * tells its branches it tells with custom properties, which a split inside one of them sets anew for its own.
+ */
+
+/* The height of a step's first line, measured on the step: its mark is set in a smaller type of its own. */
+@property --flow-first-line {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@layer components.ui {
+  .flow {
+    --flow-step-width: 15rem;
+    --flow-gap: 1.75rem;
+    --flow-deep: 0;
+    /*
+     * The lines are what a flow says, so they are found at a glance: 3:1 on a page, under the words and over a contour.
+     * Mixed with the surface under it, not with nothing: the pieces lap over one another, and a lap is not darker.
+     */
+    --flow-quiet: color-mix(in oklab, var(--color-text-muted) 68%, var(--surface-color, var(--color-surface-base)));
+    --flow-ink: var(--color-text-strong);
+    container: flow / inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: var(--flow-gap);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    color: var(--color-text-strong);
+    font: 400 var(--font-size-secondary)/1.4 var(--font-family-sans);
+    font-feature-settings: inherit;
+    list-style: none;
+
+    &:has(.flow-split .flow-split) {
+      --flow-deep: 1;
+    }
+
+    /* Four ways or more are read one under another: the flow stays as narrow as its column layout. */
+    &:has(.flow-branch:nth-child(4 of :where(.flow-branch:not([hidden])))) {
+      max-width: calc(34rem - 1px);
+    }
+
+    /* The flow of a branch answers to the room of the whole, not to its own, and to what the whole was given. */
+    .flow {
+      --flow-step-width: inherit;
+      container-type: normal;
+    }
+
+    @media (forced-colors: active) {
+      --flow-quiet: CanvasText;
+      --flow-ink: Highlight;
+    }
+  }
+
+  /* The lines: quiet, and in ink where the process has been. Each part draws its own, so each names its color anew. */
+  .flow-step, .flow-split, .flow-branch {
+    /* Where the line runs, from the start edge. */
+    --flow-at: 1.25rem;
+    --flow-line: var(--flow-quiet);
+    position: relative;
+    box-sizing: border-box;
+    min-width: 0;
+  }
+
+  /* A step: a small face with a line of words, and a description under it where it needs one. */
+  .flow-step {
+    --surface-color: var(--color-surface-raised);
+    --flow-lead: var(--flow-gap);
+    --flow-first-line: 1lh;
+    --flow-mark-room: 0px;
+    display: grid;
+    gap: .125rem;
+    margin: 0;
+    padding-block: .6875rem;
+    padding-inline: .875rem calc(.875rem + var(--flow-mark-room));
+    border-radius: calc(var(--radius-control) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    @apply --surface-sheet;
+    box-shadow: var(--shadow-raised);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+
+    /*
+     * The arrow that leads to it, from what stands before it to a hair short of its face: one shape, a line with an
+     * open head, cut from a face of the line's color, so the two never part and never double.
+     */
+    &::before {
+      content: '';
+      position: absolute;
+      inset-block-end: calc(100% + 2px);
+      inset-inline-start: calc(var(--flow-at) - 4.5px);
+      width: 9px;
+      height: calc(var(--flow-lead) - 2px);
+      background: var(--flow-line);
+      mask:
+        linear-gradient(black, black) center top / 1px calc(100% - 1px) no-repeat,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 6'%3E%3Cpath d='m1 1 3.5 4L8 1' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center bottom / 9px 6px no-repeat;
+      print-color-adjust: exact;
+    }
+
+    &:nth-child(1 of :where(:not([hidden])))::before {
+      content: none;
+    }
+
+    /*
+     * In a flow that has begun every step keeps the room of a mark at the end of its first line, so none moves its
+     * words when it gets one. Steps still to come lie flat, in the quiet ink. Asked without weight, so the ink of the
+     * step under way and of a failed one, both below, wins.
+     */
+    :where(.flow:has(.flow-step-complete, .flow-step-failed, .flow-step[aria-current="step"])) & {
+      --flow-mark-room: 1.375rem;
+      color: var(--color-text-body);
+
+      &:not(.flow-step-complete, .flow-step-failed, [aria-current="step"]) {
+        background: none;
+        color: var(--color-text-muted);
+        box-shadow: var(--shadow-flat);
+      }
+    }
+
+    &:is(.flow-step-complete, .flow-step-failed, [aria-current="step"]) {
+      --flow-line: var(--flow-ink);
+
+      &::after {
+        position: absolute;
+        inset-block-start: calc(.6875rem + (var(--flow-first-line) - 1rem) / 2);
+        inset-inline-end: .75rem;
+        box-sizing: border-box;
+        width: 1rem;
+        height: 1rem;
+        print-color-adjust: exact;
+      }
+    }
+
+    &.flow-step-complete::after {
+      content: '';
+      background: var(--color-text-strong);
+      @apply --check-mark;
+      mask-size: .875rem;
+    }
+
+    /* Under way: an ink contour, and a dot in a halo, as the current event of a timeline has. */
+    &[aria-current="step"] {
+      color: var(--color-text-strong);
+      box-shadow: 0 0 0 var(--contour-width) var(--color-text-strong), 0 0 0 calc(var(--contour-width) * 2) color-mix(in oklab, var(--color-text-strong) 22%, transparent), 0 1px 2px -1px var(--color-shade-1), 0 2px 4px -2px var(--color-shade-2);
+
+      &::after {
+        content: '';
+        width: .4375rem;
+        height: .4375rem;
+        margin: .28125rem;
+        border-radius: 999px;
+        background: var(--color-text-strong);
+        box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-text-strong) 12%, transparent);
+      }
+    }
+
+    /* It went wrong here: the danger tone, and an exclamation mark, which no other state has. */
+    &.flow-step-failed {
+      color: var(--color-text-strong);
+      background: color-mix(in oklab, var(--color-danger) 5%, var(--color-surface-raised));
+      box-shadow: 0 0 0 var(--contour-width) var(--color-danger), 0 0 0 calc(var(--contour-width) * 2) color-mix(in oklab, var(--color-danger) 22%, transparent), 0 1px 2px -1px var(--color-shade-1), 0 2px 4px -2px var(--color-shade-2);
+
+      &::after {
+        content: '!';
+        content: '!' / '';
+        display: grid;
+        place-items: center;
+        width: 1rem;
+        height: 1rem;
+        margin: 0;
+        border-radius: 999px;
+        background: var(--color-danger);
+        color: var(--color-surface-raised);
+        box-shadow: none;
+        font: 600 var(--font-size-micro)/1 var(--font-family-sans);
+      }
+    }
+
+    @media (forced-colors: active) {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+
+      &[aria-current="step"] {
+        outline: 2px solid Highlight;
+      }
+
+      &[aria-current="step"]::after {
+        background: Highlight;
+      }
+
+      &.flow-step-complete::after {
+        background: CanvasText;
+      }
+
+      &.flow-step-failed {
+        outline-width: 2px;
+      }
+
+      &.flow-step-failed::after {
+        forced-color-adjust: none;
+        background: CanvasText;
+        color: Canvas;
+      }
+    }
+  }
+
+  /* A quieter line under the words: a time, a person, a reason. It runs on under the mark, to the end of the face. */
+  .flow-description {
+    margin: 0;
+    margin-inline-end: calc(-1 * var(--flow-mark-room));
+    color: var(--color-text-muted);
+    font-size: var(--font-size-caption);
+
+    .flow-step-failed & {
+      color: var(--color-danger);
+    }
+  }
+
+  /*
+   * A split, in the place of a step. In the column its branches stand one under another, set in from the line that
+   * runs past them to the next step; where no step follows, the line ends by turning into the last of them.
+   */
+  .flow-split {
+    --flow-between: 1rem;
+    /* How far over the first branch the line starts, and whether it starts here, with nothing before it. */
+    --flow-enter: var(--flow-gap);
+    --flow-starts: 0;
+    /* The line past the branches: ink once something after the split was reached, and gone where nothing follows. */
+    --flow-line-on: var(--flow-quiet);
+    --flow-tail: '';
+    --flow-ends: 0;
+    /* Side by side: the rail over the branches, and the room under it. */
+    --flow-rail: '';
+    --flow-entry: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--flow-between);
+    margin: 0;
+
+    &:nth-child(1 of :where(:not([hidden]))) {
+      --flow-enter: 0px;
+
+      /* The process begins with the split: nothing leads to it. */
+      &:not(.flow-branch .flow-split) {
+        --flow-starts: 1;
+        --flow-rail: none;
+        --flow-entry: 0px;
+      }
+    }
+
+    /* The rail under the branches is drawn where something follows, after this split or after one around it. */
+    &:nth-last-child(1 of :where(:not([hidden]))) {
+      --flow-tail: none;
+      --flow-ends: 1;
+    }
+
+    &:not(:nth-last-child(1 of :where(:not([hidden])))) {
+      --flow-joins: '';
+      --flow-line-joined: var(--flow-line-on);
+    }
+
+    /* Entered: some step of it was reached. */
+    &:has(.flow-step-complete, .flow-step-failed, .flow-step[aria-current="step"]) {
+      --flow-line: var(--flow-ink);
+    }
+
+    /* Behind: a step after it was reached. */
+    &:has(~ :is(.flow-step-complete, .flow-step-failed, .flow-step[aria-current="step"]), ~ .flow-split :is(.flow-step-complete, .flow-step-failed, .flow-step[aria-current="step"])) {
+      --flow-line: var(--flow-ink);
+      --flow-line-on: var(--flow-ink);
+    }
+  }
+
+  .flow-branch {
+    /* How far over the branch its line starts, and how far down it the line turns in. */
+    --flow-lead: var(--flow-between);
+    --flow-turn: 1.25rem;
+    /* The line down to the turn, on from there, and from the foot of the branch to where the branches join. */
+    --flow-line-past: var(--flow-line-on);
+    --flow-line-out: var(--flow-line-on);
+    --flow-line-join: var(--flow-quiet);
+    display: flex;
+    flex-direction: column;
+    padding-inline-start: calc(var(--flow-at) + 1.25rem);
+
+    &:nth-child(1 of :where(.flow-branch:not([hidden]))) {
+      --flow-lead: calc(var(--flow-enter) - var(--flow-turn) * var(--flow-starts));
+    }
+
+    /* A label of its own turns the line in at the label. One of a split inside the branch does not count. */
+    &:is(:has(.flow-label:not(.flow .flow .flow-label)), .flow .flow .flow-branch:has(.flow-label:not(.flow .flow .flow .flow-label)), .flow .flow .flow .flow-branch:has(.flow-label)) {
+      --flow-turn: .625rem;
+    }
+
+    /* Reached: ink into the branch, down to it, and on to the join once the process has left it. */
+    &:has(.flow-step-complete, .flow-step-failed, .flow-step[aria-current="step"]) {
+      --flow-line: var(--flow-ink);
+      --flow-line-past: var(--flow-ink);
+      --flow-line-join: var(--flow-line-joined, var(--flow-quiet));
+    }
+
+    /* A branch after it was reached: ink all the way past it. */
+    &:has(~ .flow-branch :is(.flow-step-complete, .flow-step-failed, .flow-step[aria-current="step"])) {
+      --flow-line-past: var(--flow-ink);
+      --flow-line-out: var(--flow-ink);
+    }
+
+    /* The line down to the branch, and its turn in. Borders, which forced colors and paper both keep. */
+    &::before {
+      content: '';
+      position: absolute;
+      inset-block-start: calc(-1 * var(--flow-lead));
+      inset-inline-start: calc(var(--flow-at) - .5px);
+      box-sizing: border-box;
+      width: .9375rem;
+      height: calc(var(--flow-lead) + var(--flow-turn) + .5px);
+      border: 0 solid var(--flow-line);
+      border-block-end-width: 1px;
+      border-inline-start: 1px solid var(--flow-line-past);
+    }
+
+    /* The line from there on, past the branch. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset-block: calc(var(--flow-turn) + .5px) 0;
+      inset-inline-start: calc(var(--flow-at) - .5px);
+      border: 0 solid var(--flow-line-out);
+      border-inline-start-width: 1px;
+    }
+
+    &:nth-last-child(1 of :where(.flow-branch:not([hidden]))) {
+      &::before {
+        border-end-start-radius: calc(var(--radius-chip) * var(--flow-ends));
+      }
+
+      &::after {
+        content: var(--flow-tail);
+      }
+    }
+  }
+
+  /* The condition a branch is taken on. */
+  .flow-label {
+    margin: 0;
+    padding-block-end: .375rem;
+    color: var(--color-text-body);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-control);
+    line-height: 1.25rem;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  /*
+   * Passed over: a branch on a condition of its own whose neighbor was taken instead. Its steps will not run: a broken
+   * edge. A branch without a label runs beside its neighbors, so it is never passed over, whatever a split in it says.
+   */
+  .flow-branch:is(:has(.flow-label:not(.flow .flow .flow-label)), .flow .flow .flow-branch:has(.flow-label:not(.flow .flow .flow .flow-label)), .flow .flow .flow .flow-branch:has(.flow-label)):not(:has(.flow-step-complete, .flow-step-failed, .flow-step[aria-current="step"])):is(:has(~ .flow-branch :is(.flow-step-complete, .flow-step-failed, .flow-step[aria-current="step"])), .flow-branch:has(.flow-step-complete, .flow-step-failed, .flow-step[aria-current="step"]) ~ .flow-branch) {
+    .flow-label {
+      color: var(--color-text-muted);
+    }
+
+    .flow-step {
+      box-shadow: none;
+      outline: 1px dashed var(--flow-quiet);
+      outline-offset: -1px;
+    }
+  }
+
+  /*
+   * Side by side. A step keeps to a width that reads well and stands in the middle; the branches share the row in
+   * equal parts, so the middle of each is known and a rail over them can be drawn in pieces: the first branch and the
+   * last draw it from their own middle to the middle of the split, and one between them only the line down. The two lap
+   * there by half a pixel, or a third of an odd width would round them apart, and the line from the step before comes
+   * down over the lap. The rail under them is the same, with the arrow of the next step in its middle, and is drawn
+   * when something follows.
+   */
+  @container flow (inline-size >= 48rem) or ((inline-size >= 34rem) and style(--flow-deep: 0)) {
+    .flow-step {
+      --flow-at: 50%;
+      width: min(100% - 1rem, var(--flow-step-width));
+      margin-inline: auto;
+    }
+
+    /* From the rail over it. */
+    .flow-split + .flow-step {
+      --flow-lead: calc(var(--flow-gap) + 1px);
+    }
+
+    .flow-split {
+      --flow-stem: calc(var(--flow-gap) / 2 + 1px);
+      flex-direction: row;
+      gap: 0;
+
+      /* The line from the step before, down through the rail and over its lap. */
+      &::after {
+        content: var(--flow-rail);
+        position: absolute;
+        inset-block-end: calc(100% + var(--flow-gap) / 2 - 1px);
+        inset-inline-start: calc(50% - .5px);
+        height: var(--flow-stem);
+        border-inline-start: 1px solid var(--flow-line);
+      }
+
+      /* From the condition over it. */
+      &:nth-child(1 of :where(:not([hidden]))) {
+        --flow-stem: calc(1.25rem - var(--flow-gap) / 2 + 1px);
+      }
+    }
+
+    /* From the rail of the split before it. */
+    .flow-split + .flow-split {
+      --flow-stem: calc(var(--flow-gap) / 2 + 2px);
+    }
+
+    .flow-branch {
+      flex: 1 1 0;
+      padding: 0;
+
+      /* The rail over the branch and its turn down into it. A branch alone, or between two, has the way down only. */
+      &::before {
+        content: var(--flow-rail);
+        inset-block: auto 100%;
+        inset-inline-start: calc(50% - .5px);
+        width: 0;
+        height: calc(var(--flow-gap) / 2 - 1px);
+        border: 0 solid var(--flow-line);
+        border-inline-start-width: 1px;
+        border-radius: 0;
+      }
+
+      /* What is left under the last step of a shorter branch, down to the rail that joins them. */
+      &::after {
+        content: var(--flow-joins, none);
+        position: relative;
+        inset: auto;
+        inset-inline-start: calc(50% - .5px);
+        box-sizing: border-box;
+        flex: 1 0 calc(var(--flow-gap) / 2 - 1px);
+        align-self: flex-start;
+        width: 0;
+        margin-block-end: 1px;
+        border-color: var(--flow-line-join);
+      }
+
+      /*
+       * Of three, the outer two are a third each and the middle one is what is left between them: equal thirds round
+       * its middle away from the middle of the flow, and its line would jog by a pixel at the rails.
+       */
+      &:is(:nth-last-child(3 of :where(.flow-branch:not([hidden]))), :nth-child(3 of :where(.flow-branch:not([hidden])))) {
+        flex: 0 0 calc(100% / 3);
+      }
+
+      /* The first and the last turn the corner, and reach the middle of the split: half a branch on, or a whole one. */
+      &:nth-child(1 of :where(.flow-branch:not([hidden]))):not(:nth-last-child(1 of :where(.flow-branch:not([hidden])))) {
+        &::before, &::after {
+          width: calc(50% + 1px);
+        }
+
+        &::before {
+          height: calc(var(--flow-gap) / 2);
+          border-block-start-width: 1px;
+          border-start-start-radius: var(--radius-chip);
+        }
+
+        &::after {
+          margin-block-end: 0;
+          border-block-end-width: 1px;
+          border-end-start-radius: var(--radius-chip);
+        }
+
+        &:nth-last-child(3 of :where(.flow-branch:not([hidden]))) {
+          &::before, &::after {
+            width: calc(100% + 1px);
+          }
+        }
+      }
+
+      &:nth-last-child(1 of :where(.flow-branch:not([hidden]))):not(:nth-child(1 of :where(.flow-branch:not([hidden])))) {
+        &::before, &::after {
+          width: calc(50% + .5px);
+          border-inline-width: 0 1px;
+        }
+
+        &::before {
+          inset-inline: auto calc(50% - .5px);
+          height: calc(var(--flow-gap) / 2);
+          border-block-start-width: 1px;
+          border-start-end-radius: var(--radius-chip);
+        }
+
+        &::after {
+          content: var(--flow-joins, none);
+          inset-inline-start: 0;
+          margin-block-end: 0;
+          border-block-end-width: 1px;
+          border-end-end-radius: var(--radius-chip);
+        }
+
+        &:nth-child(3 of :where(.flow-branch:not([hidden]))) {
+          &::before, &::after {
+            width: calc(100% + .5px);
+          }
+
+          &::after {
+            inset-inline-start: -50%;
+          }
+        }
+      }
+    }
+
+    .flow-label {
+      padding: .25rem .5rem 0;
+      text-align: center;
+    }
+
+    /* In a branch the first step has its arrow too, from the rail or from the condition. */
+    .flow-branch .flow {
+      padding-block-start: var(--flow-entry);
+    }
+
+    .flow-branch .flow-step:nth-child(1 of :where(:not([hidden]))) {
+      --flow-lead: 1.25rem;
+
+      &::before {
+        content: var(--flow-rail);
+      }
+    }
+
+    .flow-label + .flow {
+      padding-block-start: 1.25rem;
+
+      .flow-step:nth-child(1 of :where(:not([hidden])))::before {
+        content: '';
+      }
+    }
+  }
+
+  :is(.flow, .flow-step, .flow-description, .flow-split, .flow-branch, .flow-label)[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+}

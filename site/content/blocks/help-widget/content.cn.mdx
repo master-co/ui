@@ -1,0 +1,70 @@
+---
+title: "帮助小窗"
+description: "角落里帮助按钮背后的面板：搜索文档、当前页面的相关文章、谁在线，以及提问入口。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+帮助小窗为做事做到一半卡住的人解围。它在当前页面的一角打开，优先给出与这个页面有关的文章，并在请人留言之前先说明有没有人在。面板是一个[弹出层](/components/popover)，在使用背后的页面时保持打开。
+
+这个面板是面向客户的一侧。团队阅读和回复来信的地方是[客服会话](/blocks/support-conversation)，独占整个页面的聊天则是[消息对话](/blocks/messaging)。
+
+<PagePreview name="default" title="帮助小窗" example="help-widget" caption="打开一篇文章，搜索“build”，再搜一个没有任何文章提到的内容。从任一处发起对话。只有在本示例中面板才会自行打开。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **它知道读者在哪个页面。** 还没输入一个字，列表里已经是关于 Domains 的三篇文章。大多数人就是为其中一篇来的。
+- **文章在面板内打开**，而不是新标签页，因此可以对着相关页面阅读步骤。返回时回到打开它的那一行。
+- **点击页面时面板不会关闭。** 它是 `popover="manual"`：一边读第三步一边操作第二步，正是它存在的意义。关闭按钮、帮助按钮和 <kbd>Esc</kbd> 是退出的方式。
+- **具体到人。** 两个[头像](/components/avatar)、“Misaki and Po-han are here”（Misaki 和 Po-han 在线），以及通常多久能得到回复。一个绿点传达的信息要少得多。
+- **只有一个主要操作**，位于每个视图底部：“Start a conversation”（发起对话）。一旦有了对话，同一个按钮就用来回到对话。
+- **搜不到结果不是死胡同。** 它如实告知，已经输入的内容则成为向团队提问的开头。
+- **发送之后说明接下来会怎样**：回复会出现在这里，同时发到邮箱，所以谁也不用干等着。
+- **面板高度固定**，列表切换成文章时，底部按钮仍在原位。高度足以容下这里的每一篇文章，更长的文章则滚动查看。
+- **在手机上它是底部面板**，与屏幕同宽，使用 `popover-sheet-small`。
+
+## 无人在线时 \{#away\}
+
+在团队工作时间之外，一个无人应答的对话比没有对话功能更糟。这时由这个视图取代面板中的对话界面：说明何时有人回来，具体到日期和时刻，并接收留言。邮箱地址已预先填好，可以修改。
+
+<PagePreview name="away" title="无人在线时" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={472} tabletHeight={472} phoneHeight={472} html={`<section class="sheet container-inline max-w(384) mx-auto" aria-labelledby="help-widget-away-title">
+  <div class="flex flex-col gap-md p-md">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="help-widget-away-title">Leave a message</h2>
+      <p class="m(0)">Nobody is here right now. The team is back on <time datetime="2026-12-28T09:00" class="fg-text-strong">Monday, 28 December at 09:00</time>.</p>
+    </div>
+    <form class="flex flex-col gap-md" action="#help-widget-away-title">
+      <label class="field">
+        What are you trying to do?
+        <textarea class="input input-auto" name="message" rows="4" style="--input-rows: 4" required></textarea>
+      </label>
+      <label class="field">
+        Email for the answer
+        <input class="input" type="email" name="email" value="yiching@atlaslabs.dev" autocomplete="email" required>
+      </label>
+      <button class="btn btn-primary">Send message</button>
+    </form>
+    <p class="m(0) text-xs fg-text-muted">Is a project down? <a class="link" href="#help-widget-away-title">Report an outage</a>, at any hour.</p>
+  </div>
+</section>`} />
+
+## 哪些操作需要脚本 \{#script\}
+
+按钮通过 `popovertarget` 打开和关闭面板，无需脚本。`main.js` 搜索 `articles.js` 中的文章、切换视图并移动焦点。它最后调用的 `panel.showPopover()` 只是为了让示例在这里能被看到：实际使用时请去掉，自行弹出的面板会挡住读者要看的内容。把搜索接到你的文档上，让文章列表对应读者所在的页面，并把留言接到你的客服工具。
+
+## 无障碍 \{#accessibility\}
+
+- 面板是一个 `role="dialog"`，以标题命名，标题随视图变化。它不是模态的：页面依然可以操作。
+- 通过按钮打开时，焦点进入搜索框，触摸屏除外，否则会弹出键盘。在面板内或在按钮上按 <kbd>Esc</kbd> 都能关闭面板；如果焦点在有文字的搜索框里，第一次按下只清空搜索，再按一次才关闭面板。关闭后焦点回到按钮。
+- 打开文章时焦点移到文章标题。返回时焦点回到来时的那一行。
+- 搜索结果情况由一个 `role="status"` 读出，对话区是一个 `role="log"`：新回复会被朗读。
+- <kbd>Enter</kbd> 发送，<kbd>Shift</kbd> <kbd>Enter</kbd> 换行，但输入法正在组字时除外。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['popover', 'list', 'input', 'avatar', 'message', 'composer', 'bullets']} />
+
+<ComponentLinks kind="blocks" slugs={['support-conversation', 'ai-chat', 'messaging', 'question-answers']} />

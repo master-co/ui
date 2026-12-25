@@ -1,0 +1,160 @@
+---
+title: "カート"
+description: "これから支払う内容を示します。数量を変えると金額が変わる明細行、元に戻せる削除、プロモーションコードに加え、ドロワー内のカートと空のカートも扱います。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+カートは、まだ自由に考え直せるうちに、買い物客がこれから支払う内容を確かめる場所です。まだ変更できるものを扱います。支払いを終えた注文は[注文完了](/blocks/order-confirmation)で扱い、プランを 1 つ購入するだけなら、そのまま[チェックアウト](/pages/checkout)に進みます。
+
+<PagePreview name="default" title="カート" example="cart" caption="数量を変えたり、行を削除して元に戻したりしてから、コード AUTUMN10 を試してください。合計が注文完了の画面と同じ金額になります。このページから何かが送信されることはありません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **明細は[リスト](/components/list)の行です。** 画像、名前とオプション、その下の `list-meta` に数量、末尾に金額を置きます。
+- **オプションの行に単価を添えます。** 「Large · $46.00 each」（L サイズ・単価 $46.00）があれば、行末の $92.00 の内訳がわかります。
+- **数量は上限と下限のあるステッパーです。** `min` は 1 なので、減らし続けても行が空になることはありません。`max` は在庫数で、上限に達した行は「the last 12」（残り 12 点）と伝えます。
+- **削除は取り消せます。** 次の行が削除されるまで、元の行があった場所に「Undo」（元に戻す）を備えた行を置きます。
+- **金額の内訳は注文完了と同じです。** 送料と税はここですでに示すため、次のページで合計が増えることはありません。
+- **プロモーションコードは専用の行の奥に置きます。** 空の入力欄は、コードを持たないすべての人に、ほかの人は安く買っていると知らせてしまうからです。適用したコードは、外せる[チップ](/components/chip)になります。
+- **ブロックの幅が 56rem 以上では 2 列になり、** 長いカートをスクロールしても金額の内訳が見えたままになります。それより狭い場合は、明細の下に続きます。
+
+品が売り切れた場合は、その行を残し、オプションの代わりに売り切れであることを示して合計から除き、操作は「Remove」（削除）だけにします。
+
+## スクリプトが必要な処理 \{#script\}
+
+`main.js` は[ステッパー](/components/stepper)のビヘイビアを組み込み、各行の `data-price` から金額を計算します。割引は商品代金から差し引き、税は差し引いた後の額にかけます。在庫を超える数量を入力した場合は、フィールドを離れたときに在庫数に戻します。スクリプトを使わない場合は、明細行を「Update the cart」（カートを更新）ボタンのあるフォームで囲んでください。各フィールドにはすでに `name` があります。
+
+## ドロワーで表示する \{#drawer\}
+
+「Add to cart」（カートに追加）を押した買い物客は、追加できたことを確かめて、そのまま買い物を続けたいと考えます。[ドロワー](/components/dialog#drawer)は、見ていたページの上に明細と小計を表示します。確認するための場所であり、変更は「View cart」（カートを見る）の先で行います。
+
+<PagePreview name="drawer" title="ドロワーで表示" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={608} tabletHeight={560} phoneHeight={560} caption="ドロワーを閉じてから、ヘッダーのバッグを押すと、ページの上にドロワーが開きます。" html={`<div class="container-inline">
+  <header class="navbar" style="--navbar-padding-x: max(1.5rem, calc(50% - 32.5rem))">
+    <a class="navbar-brand" href="#">Cairn</a>
+    <nav class="navbar-nav" aria-label="Main">
+      <a class="navbar-link" href="#" aria-current="page">Table</a>
+      <a class="navbar-link" href="#">Living</a>
+      <a class="navbar-link" href="#">Walls</a>
+    </nav>
+    <div class="navbar-end">
+      <button type="button" class="btn btn-quiet btn-sm" commandfor="cart-drawer" command="show-modal" aria-label="Open the cart, 4 items"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.0799 5.3333L11.9201 5.3333A1 1 0 0 1 12.9172 6.41L12.4043 13.0767A1 1 0 0 1 11.4073 14L4.5927 14A1 1 0 0 1 3.5957 13.0767L3.0828 6.41A1 1 0 0 1 4.0799 5.3333Z"/><path d="M5.6667 6.6667V4.3333A2.3333 2.3333 0 0 1 10.3333 4.3333V6.6667"/></svg><span class="badge badge-ink badge-pill" aria-hidden="true">4</span></button>
+    </div>
+  </header>
+  <section class="flex flex-col gap-lg px-lg py-xl max-w(1088) mx-auto" aria-labelledby="cart-shelf-title">
+    <h2 class="heading heading-2xl" id="cart-shelf-title">For the table</h2>
+    <figure class="figure"><img class="figure-media" style="--figure-ratio: 5 / 2" src="/demo/scenes/kitchen-oak-table-16x9.webp" alt="A round oak table set for one in a kitchen" width="2000" height="1125"></figure>
+  </section>
+  <dialog class="dialog dialog-drawer (top:0) (z-index:20)" id="cart-drawer" open aria-labelledby="cart-drawer-title" closedby="any">
+    <header class="dialog-header">
+      <h2 class="dialog-title" id="cart-drawer-title">Your cart</h2>
+      <p class="dialog-description">4 items</p>
+    </header>
+    <div class="dialog-body">
+      <ul class="list" style="--list-thumbnail-size: 4rem; --list-rule-width: 0px" aria-label="Items in your cart">
+        <li class="list-row">
+          <img class="list-media list-thumbnail" src="/demo/scenes/still-stoneware-bottle-4x3.webp" alt="" width="2000" height="1500" decoding="async">
+          <div class="list-body">
+            <p class="list-title">Stoneware carafe set</p>
+            <p class="list-description">Speckled white, two cups</p>
+          </div>
+          <data class="list-end fg-text-strong" value="68.00">$68.00</data>
+        </li>
+        <li class="list-row">
+          <img class="list-media list-thumbnail" src="/demo/scenes/dining-bowls-oak-4x3.webp" alt="" width="2000" height="1500" decoding="async">
+          <div class="list-body">
+            <p class="list-title">Oak serving bowl</p>
+            <p class="list-description">Large · 2 at $46.00</p>
+          </div>
+          <data class="list-end fg-text-strong" value="92.00">$92.00</data>
+        </li>
+        <li class="list-row">
+          <img class="list-media list-thumbnail" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt="" width="2000" height="1500" decoding="async">
+          <div class="list-body">
+            <p class="list-title">Ceramic napkin rings</p>
+            <p class="list-description">Sand · Set of four</p>
+          </div>
+          <data class="list-end fg-text-strong" value="24.00">$24.00</data>
+        </li>
+      </ul>
+    </div>
+    <div class="flex flex-col gap-2xs px-lg pt-md bt(1) bt-solid b-line-hair">
+      <p class="flex items-baseline justify-between gap-md m(0) fg-text-strong"><span class="font-medium">Subtotal</span><data class="text-lg (font-variant-numeric:tabular-nums)" value="184.00">$184.00</data></p>
+      <p class="m(0) text-xs fg-text-muted">Shipping and tax are worked out in the cart.</p>
+    </div>
+    <footer class="dialog-footer">
+      <a class="btn grow(1)" href="#">View cart</a>
+      <a class="btn btn-primary grow(1)" href="#">Go to checkout</a>
+    </footer>
+    <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="cart-drawer" command="close" aria-label="Close the cart"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+  </dialog>
+</div>`} />
+
+`open`、`(top:0)`、`(z-index:20)` はプレビュー用です。ボタンを押さなくても、背景の覆いなしでドロワーを表示するためのものです。実際のページではこれらを外してください。ページでは、バッグが `show-modal` でドロワーを開き、「Add to cart」（カートに追加）の後はスクリプトが開きます。
+
+## 空のカート \{#empty\}
+
+カートが空であることは 1 行で伝わります。役立つのはその下にある、買い物客が見ていた品です。
+
+<PagePreview name="empty" title="空のカート" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={560} tabletHeight={480} phoneHeight={736} html={`<section class="container-inline flex flex-col gap-2xl max-w(1040) mx-auto" aria-labelledby="cart-empty-title">
+  <header class="flex flex-col items-start gap-md">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-lg" id="cart-empty-title">Your cart is empty</h2>
+      <p class="m(0) fg-text-muted">A cart is kept for 30 days, on every device you are signed in to.</p>
+    </div>
+    <a class="btn btn-primary" href="#">See what is new</a>
+  </header>
+  <section class="flex flex-col gap-md" aria-labelledby="cart-seen-title">
+    <h3 class="heading heading-sm" id="cart-seen-title">You were looking at</h3>
+    <ul class="auto-grid" style="--auto-grid-min: max(8.75rem, 22%)" aria-labelledby="cart-seen-title">
+      <li class="card card-bare" style="--card-media-ratio: 1">
+        <img class="card-media" src="/demo/scenes/wallpaper-dawn-silk-4x3.webp" alt="Folds of ivory linen" width="2000" height="1500" decoding="async">
+        <header class="card-header">
+          <h4 class="card-title"><a class="card-link" href="#">Washed linen throw</a></h4>
+          <p class="card-description">$54, was $72</p>
+        </header>
+      </li>
+      <li class="card card-bare" style="--card-media-ratio: 1">
+        <img class="card-media" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt="A wooden armchair with a printed cushion by a window" width="2000" height="1500" decoding="async">
+        <header class="card-header">
+          <h4 class="card-title"><a class="card-link" href="#">Bentwood armchair</a></h4>
+          <p class="card-description">$390, 2 left</p>
+        </header>
+      </li>
+      <li class="card card-bare" style="--card-media-ratio: 1">
+        <img class="card-media" src="/demo/scenes/kitchen-oak-table-4x3.webp" alt="A round oak table set for one in a kitchen" width="2000" height="1500" decoding="async">
+        <header class="card-header">
+          <h4 class="card-title"><a class="card-link" href="#">Round oak dining table</a></h4>
+          <p class="card-description">$1,240</p>
+        </header>
+      </li>
+      <li class="card card-bare" style="--card-media-ratio: 1">
+        <img class="card-media" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt="A painted wall in sunlight" width="2000" height="1500" decoding="async">
+        <header class="card-header">
+          <h4 class="card-title"><a class="card-link" href="#">Limewash paint, 2.5 L</a></h4>
+          <p class="card-description">$38, chalk</p>
+        </header>
+      </li>
+    </ul>
+  </section>
+</section>`} />
+
+## アクセシビリティ \{#accessibility\}
+
+- 明細行は「Items in your cart」（カート内の商品）という名前のリストで、各商品名は見出しなので、スクリーンリーダーで行から行へ移動できます。
+- すべてのコントロールは対象の商品名を含みます。「Quantity of Oak serving bowl」（Oak serving bowl の数量）、「Remove Oak serving bowl」（Oak serving bowl を削除）のようになります。バッグは「Open the cart, 4 items」（カートを開く、4 点）と読み上げられます。バッジだけでは、何の数かわからない数字になるからです。
+- 変更は、内容が確定してから一度だけ伝えます。「Oak serving bowl, $138.00. Total $253.50.」（Oak serving bowl、$138.00。合計 $253.50。）
+- 削除するとフォーカスは「Undo」（元に戻す）に移り、元に戻すとその行に戻ります。
+- 受け付けられないコードは、そのフィールドのエラーとして `aria-describedby` で関連付け、フォーカスはフィールドに残します。
+- バッグから開いたドロワーはモーダルの `<dialog>` です。Escape キー、外側のクリックやタップ、閉じるボタンのいずれでも閉じ、フォーカスはバッグに戻ります。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['list', 'stepper', 'surface', 'accordion', 'chip', 'dialog', 'navbar', 'badge', 'card', 'auto-grid', 'empty', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['delivery-options', 'offers', 'bundle', 'order-confirmation', 'product-list']} />
+
+<ComponentLinks kind="pages" slugs={['checkout']} />

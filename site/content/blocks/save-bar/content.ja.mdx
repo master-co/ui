@@ -1,0 +1,94 @@
+---
+title: "保存バー"
+description: "長いフォームの下部に、未保存の変更を示します。何が変わったか、破棄する手段、そして保存がどうなったかを伝えます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+長いフォームでは、保存ボタンは必要なときにたいてい画面の外にあります。保存バーは、ボタンを利用者のところに持ってきます。最初の変更で現れ、まだ保存していない項目を挙げ、すべて保存されると消えます。フォーム自体にボタンは要らず、読んだだけのページは何も求めません。
+
+<PagePreview name="default" title="保存バー" example="save-bar" caption="フォームをスクロールし、項目を変更してから元に戻してみてください。保存するか、破棄してから取り消してみてください。「borealis」という名前は拒否されます。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **バーはフォームの最後の要素で、[スティッキーフッター](/components/sticky-foot)に載せます。** 入力欄が下を流れる間は画面の下端にとどまり、利用者がフォームの終わりまで来ると、そこに収まります。非表示の間もその場所を確保するので、現れたときに表示がずれません。入力欄の `scroll-mb(96)_*` は、フォーカスのある欄がバーに隠れないようにします。
+- **変更した項目の名前を挙げます。** 「Build command and Default region」（ビルドコマンドと既定のリージョン）のようにします。これほど長いフォームでは、件数だけだと利用者はどの項目なのか探し回ることになります。
+- **変更とは、保存済みの値との違いです。** 元の値を入力し直すと一覧から外れ、最後の 1 つがなくなるとバーは消えます。
+- **破棄は 1 回押すだけで、同じ位置に「Undo」（元に戻す）が現れます。** 確認を求めるより速く、間違えても取り返しがつきます。
+- **保存中もバーは動きません。** ボタンは[スピナー](/components/spinner)とともに「Saving」（保存中）を示し、入力欄は編集できるままです。その間に入力した内容は、新しい変更として数えます。
+- **拒否は該当の欄に伝えます。** バーは何も保存されていないことを伝え、欄は理由を示し、フォーカスはそこに移ります。ただし、利用者がすでに別の欄に移っていれば、そのままにします。
+- **「保存しました」と伝えてから、バーは消えます。** 4 秒後です。
+- **スマートフォンでは、項目名は件数の下に** 1 行で示し、はみ出す分は末尾で切るので、2 つのボタンの大きさは変わりません。
+
+保存バーは、まとめて 1 回で保存する設定や長いレコードに使います。グループごとに保存するページは[設定ページ](/pages/settings)、短い[フォーム](/components/form)はボタンを末尾に置いたままにします。自動で保存する文書にボタンは不要で、最後に保存した時刻を示します。選んだ行に対する操作なら、代わりにスティッキーフッター上に[ツールバー](/components/toolbar#floating)を浮かせます。
+
+## 保存に失敗した場合 \{#failed\}
+
+接続が切れたのは利用者の誤りではないので、フォームには何も印を付けません。バーは何が起きたかと、変更が保持されていることを伝え（誰もがまず知りたいことです）、「Save」（保存）は「Try again」（再試行）になります。
+
+<PagePreview name="failed" title="保存に失敗した場合" bodyClass="px-lg pt-lg bg-surface-base fg-text-body text-sm" height={224} tabletHeight={224} phoneHeight={288} html={`<section class="container-inline max-w(760) mx-auto" aria-labelledby="failed-title">
+  <form id="failed-form">
+    <div class="form">
+      <section class="form-section" aria-labelledby="failed-title">
+        <header class="form-heading">
+          <h2 class="form-title" id="failed-title">Regions</h2>
+          <p class="form-description">Where a new deployment starts.</p>
+        </header>
+        <div class="form-fields">
+          <label class="field">Default region
+            <select class="select" name="region">
+              <option class="select-option">Taipei</option>
+              <option class="select-option" selected>Tokyo</option>
+              <option class="select-option">Seoul</option>
+              <option class="select-option">Frankfurt</option>
+            </select>
+          </label>
+        </div>
+      </section>
+    </div>
+    <div class="sticky-foot mt-xl mx(-8) px(8) bg-surface-base">
+      <div class="flex items-center justify-between gap-md py-sm min-h(63) bt(1) bt-solid b-line-hair">
+        <div class="flex flex-col flex-row@container(--xl) (gap:0_.5rem) min-w(0)" role="status">
+          <p class="flex items-center gap-2xs m(0) font-medium fg-text-strong" id="failed-words"><svg class="icon fg-danger" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6" transform="rotate(180 8 8)"/><circle cx="8" cy="5" r="0.5" fill="currentColor" stroke="none" transform="rotate(180 8 8)"/><path d="M8 8L8 11" transform="rotate(180 8 8)"/></svg>Not saved</p>
+          <p class="m(0) fg-text-muted" id="failed-which">No connection. Your change is kept.</p>
+        </div>
+        <button type="submit" class="btn btn-primary shrink(0)" id="failed-again">Try again</button>
+      </div>
+    </div>
+  </form>
+</section>
+<script>
+document.getElementById('failed-form').addEventListener('submit', function (event) {
+  event.preventDefault()
+  var again = document.getElementById('failed-again')
+  if (again.getAttribute('aria-busy')) return
+  again.setAttribute('aria-busy', 'true')
+  again.textContent = 'Saving'
+  setTimeout(function () {
+    document.getElementById('failed-words').textContent = 'Everything is saved'
+    document.getElementById('failed-which').textContent = ''
+    again.remove()
+    event.target.elements.region.focus()
+  }, 1000)
+})
+</script>`} />
+
+## スクリプトが必要な処理 \{#script\}
+
+このモジュールは保存済みの値を保持し、各入力欄を対応する値と比較します。`data-label` には、バーで使う名前を指定します。同じ設定を編集する 2 人が互いの変更を打ち消さないように、変更した項目だけを送ってください。未保存の変更がある間は `beforeunload` リスナーを追加して、ページを離れる前にブラウザーに確認させ、すべて保存したら外します。ルーターが自分でページを切り替える場合、このイベントは発生しないので、そこでも確認してください。このサンプルはどちらも行いません。このページから離れられなくなるからです。
+
+## アクセシビリティ \{#accessibility\}
+
+- 文言は `role="status"` なので、最初の変更、拒否、「Everything is saved」（すべて保存されました）は、フォーカスを移さずに読み上げられます。文言は変わるときだけ書き換えるので、すでに名前が挙がっている欄で入力を続けても、何も読み上げられません。
+- 入力欄で Enter を押すと、ほかのフォームと同じく保存します。バーはタブ順の最後で、フォームの末尾として期待される位置です。
+- キーボードで保存すると、ボタンが消えるので、フォーカスは最後に変更した欄に戻ります。キーボードのフォーカスが「Undo」にある間、バーは残ります。
+- 非表示の間は、タブ順にもアクセシビリティツリーにも含まれません。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['sticky-foot', 'form', 'input', 'select', 'checkbox', 'spinner', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['profile-form', 'delete-confirm', 'working-hours']} />

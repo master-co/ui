@@ -1,0 +1,73 @@
+---
+title: "機能フラグ"
+description: "プロジェクトの機能フラグを環境ごとに並べます。どこでオンか、訪問者の何割に届いているか、最後に変えたのは誰かを示し、公開の前には確認します。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+機能フラグは、デプロイしたものと訪問者に見えるものを切り分けます。このページに来る目的は、テストする人向けにフラグをオンにする、実績ができたので対象を広げる、あるいは悪い日には急いでオフにする、のいずれかです。環境ごとに[スイッチ](/components/switch)がある[テーブル](/components/table)で、訪問者に届く列だけは、ほかの列と違う動きをします。同僚に何ができるかは[権限](/blocks/permissions)、利用者が自分で選ぶものは[通知の設定](/blocks/notification-settings)のような設定であり、どちらもフラグではありません。
+
+<PagePreview name="default" title="機能フラグ" example="feature-flags" caption="プレビュー環境とステージング環境は、すぐに切り替わります。本番で prices-fallback をオンにすると、何割の訪問者から始めるかを尋ねられます。割合を押すと対象を広げられます。オフにするときは何も尋ねられません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **名前はコード内のもの** を等幅フォントで示します。利用者はこの名前で探すからです。下の行は、コードを読まない人のために、訪問者が何に気づくかを述べます。
+- **環境ごとにスイッチを 1 つ、変更が進む順に並べます。** 行を横に読むと、フラグがどこまで進んだかがわかります。プレビューでオン、ステージングでオン、本番はまだ、という具合です。
+- **確認するのは本番だけで、オンにするときだけです。** 確認の文は誰の目に触れることになるかを述べ、最小の割合を初期値にし、ボタンには「Turn on for 5%」（5% に対してオン）のように何をするかを示します。答えるまで、スイッチはオフのままです。ステージングでオフなら、確認の文はそれも伝えます。一度オフにしたフラグをオンにし直すと、最小の割合からやり直します。
+- **オフにするときは尋ねません。** リリースに問題が出たときに手を伸ばすスイッチであり、そこでダイアログを挟むと、肝心な 1 分を失います。
+- **割合はスイッチの横にボタンとして置きます。** 押すと[ポップオーバー](/components/popover)が開き、スライダーが割合をパーセントと人数の両方で示します。ボタンを押すまで何も変わりません。フラグがオフの間は、その位置に「Off」（オフ）と表示するので、本番のオン・オフをつまみの位置で見分ける必要はありません。
+- **行の末尾は、最後に変えた人です。** 尋ねる相手がわかります。自分が何かを変えると、すぐに自分になります。
+- **狭い場所では、環境を 1 つずつ表示します。** スマートフォンでスイッチが横に 3 つ並ぶと、押し間違える機会が 3 倍になります。一覧の上のセグメントコントロールで環境を選び、最初は本番を表示します。
+
+フラグがないプロジェクトでは、テーブルの位置で、フラグの追加方法を伝えます。何か月も全員に対してオンのままのフラグは、テーブルの下に名前を挙げます。そのコードは削除できます。
+
+## 対象を広げても安全か \{#rollout\}
+
+割合を指定できても、その影響を確かめなければ意味がありません。フラグのページの横や、オンにした人へのメッセージで問うことは 1 つだけです。対象になった人に悪影響はあるか。
+
+<PagePreview name="rollout" title="対象を広げても安全か" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={352} tabletHeight={352} phoneHeight={392} html={`<section class="card container-inline max-w(560) mx-auto" aria-labelledby="rollout-title">
+  <header class="card-header">
+    <h2 class="card-title" id="rollout-title">passkey-signup shows no harm so far</h2>
+    <span class="card-action"><span class="badge">On for 5%</span></span>
+    <p class="card-description">Seven days, 8,680 visits with it and 164,920 without.</p>
+  </header>
+  <div class="card-body">
+    <table class="table table-compact" aria-labelledby="rollout-title" style="--table-padding-x: 0px">
+      <thead>
+        <tr class="table-row"><th class="table-heading" scope="col">Of all visits</th><th class="table-heading table-numeric" scope="col">With it</th><th class="table-heading table-numeric" scope="col">Without</th></tr>
+      </thead>
+      <tbody>
+        <tr class="table-row"><th class="table-cell" scope="row">Saw an error</th><td class="table-cell table-numeric fg-text-strong">0.12%</td><td class="table-cell table-numeric">0.12%</td></tr>
+        <tr class="table-row"><th class="table-cell" scope="row">Began to sign up</th><td class="table-cell table-numeric fg-text-strong">4.2%</td><td class="table-cell table-numeric">4.1%</td></tr>
+        <tr class="table-row"><th class="table-cell" scope="row">Finished signing up</th><td class="table-cell table-numeric fg-text-strong">3.3%</td><td class="table-cell table-numeric">2.9%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <footer class="card-footer">
+    <button type="button" class="btn">Turn off</button>
+    <button type="button" class="btn btn-primary">Widen to 25%</button>
+  </footer>
+</section>`} />
+
+2 つのグループを並べて示し、タイトルはそのデータから言える以上のことを主張しません。8,680 回の訪問でエラー 10 件なら、言えるのは害を示すものはないということで、何かが良くなったということではありません。フラグが有効な側でエラーに遭った人のほうが多ければ、タイトルはそう述べ、「Turn off」（オフにする）を主要なボタンにします。
+
+## スクリプトが必要な処理 \{#script\}
+
+`main.js` は、本番のフラグのスイッチを確認に答えるまで切り替えないようにし、スライダー下の数値を実際と一致させ、狭い場所では環境を 1 つだけ表示します。ダイアログ、ポップオーバー、スイッチ、スライダーは、ブラウザー標準のものです。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各スイッチの名前は「region-pricing in production」（本番の region-pricing）のようにフラグと環境を含むので、行から切り離しても意味が通じます。
+- ポップオーバーは、「Share of visitors with region-pricing」（region-pricing の対象となる訪問者の割合）のようにフラグ名を含む名前の `dialog` です。
+- 確認は `alertdialog` です。開くと「Keep it off」（オフのままにする）にフォーカスがあり、<kbd class="kbd">Esc</kbd> も同じ働きをして、フォーカスはスイッチに戻ります。
+- 割合はネイティブの range です。矢印キーで 5 ずつ動かし、<kbd class="kbd">Enter</kbd> で保存します。スクリーンリーダーはパーセントを読み上げます。
+- 変更のたびに、フラグ、環境、割合を `role="status"` が 1 回伝えます。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['table', 'switch', 'dialog', 'popover', 'slider', 'choice', 'segmented', 'avatar']} />
+
+<ComponentLinks kind="blocks" slugs={['variables', 'audit-log', 'permissions']} />

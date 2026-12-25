@@ -1,0 +1,74 @@
+---
+title: "工作時段"
+description: "一週中某人可被預約的時間：哪幾天開放、每天一段或多段，並可把某一天複製到其他天。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+工作時段區塊讓使用者說明別人何時可以占用自己的時間：哪幾天、幾點到幾點，午休除外。大部分的一週，其實就是同一天重複好幾次，因此區塊的設計重點是星期一填一次，然後複製。
+
+<PagePreview name="default" title="工作時段" example="working-hours" caption="把某天關掉再打開、在星期五新增一段和上午重疊的時間，或把星期一複製到其他天。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **一天一列，七天都在。** [開關](/components/switch)表示該天是否開放，關閉的日子在時段位置寫「Unavailable」（不開放）。重新打開會找回原本的時段。
+- **時間用原生時間欄位。** 瀏覽器依讀者習慣的格式顯示，14:00 或 02:00 PM，輸入四個數字就填好一格。選擇器的時鐘圖示拿掉了：十八個圖示會蓋住時間，而手機上不靠它也能打開選擇器。
+- **上午和下午對齊。** 一天的各時段排在格線上，同一順位的時段在每一列位置相同，比較短的星期五看起來就是一個缺口。空間只夠放一段時，它們在日期下方堆疊。
+- **「Add」（新增）從最後一段結束後一小時開始**；如果晚上已排滿，就排在第一段之前；兩邊都沒有空間時停用。移除某天唯一的時段，等於關閉那一天。
+- **時段重疊會被拒絕，並用文字說明**，寫在排在後面的那一段下方：「Overlaps 09:00 to 12:00. Start at 12:00 or later.」（與 09:00 至 12:00 重疊，請從 12:00 或之後開始。）時間格式和欄位相同。按「Save hours」（儲存時段）時焦點移到那裡，修正前不儲存任何內容。
+- **「Copy」（複製）開啟一個[彈出面板](/components/popover)**，列出其他日子，已開放的預先勾選。複製會取代那些天原有的時段。
+- **總計放在底部。**「27 hours over 5 days」（5 天共 27 小時）是儲存前的核對依據，每次修改都會更新。
+
+## 別人看到的樣子 \{#read\}
+
+同樣的一週，由想聯絡此人的人來看。時段相同的日子併成一行，和平常不同的日期指明並附原因，操作按鈕則是對方接下來要做的事。
+
+<PagePreview name="read" title="別人看到的樣子" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={400} tabletHeight={400} phoneHeight={496} html={`<section class="sheet container-inline flex flex-col gap-md p-lg max-w(400) mx-auto" aria-labelledby="hours-read-title">
+  <header class="flex items-center gap-sm">
+    <span class="avatar avatar-lg"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt="" width="256" height="256"></span>
+    <div class="flex flex-col min-w(0)">
+      <h2 class="heading heading-sm" id="hours-read-title">Po-han Chen’s hours</h2>
+      <p class="m(0) fg-text-muted">Taipei time (GMT+8)</p>
+    </div>
+  </header>
+  <dl class="data-list">
+    <div class="data-list-item">
+      <dt class="data-list-term">Mon to Thu</dt>
+      <dd class="data-list-value">09:00 to 12:00<br>14:00 to 17:00</dd>
+    </div>
+    <div class="data-list-item">
+      <dt class="data-list-term">Friday</dt>
+      <dd class="data-list-value">09:00 to 12:00</dd>
+    </div>
+    <div class="data-list-item">
+      <dt class="data-list-term">Weekend</dt>
+      <dd class="data-list-value"><span class="fg-text-muted">Unavailable</span></dd>
+    </div>
+    <div class="data-list-item">
+      <dt class="data-list-term"><time datetime="2027-01-01">1 January</time></dt>
+      <dd class="data-list-value"><span class="fg-text-muted">Unavailable, New Year’s Day</span></dd>
+    </div>
+  </dl>
+  <a class="btn" href="#">Book a time</a>
+</section>`} />
+
+## 哪些功能需要腳本 \{#script\}
+
+`main.js` 新增和移除時段、每次修改後檢查各天、加總時數並複製某天。時段要以時鐘時間加時區名稱（`Asia/Taipei`）儲存，絕不要存成時差或時間點：時區調整時鐘時，早上九點仍然是早上九點。跨過午夜的時段分成兩段，兩天各一段。
+
+## 無障礙 \{#accessibility\}
+
+- 一週是一個清單。開關以所屬日期作為標籤，每個欄位、「Add」、「Copy」和「Remove」（移除）的名稱都帶上它：「Tuesday, from」（星期二，開始時間）、「Copy the hours of Tuesday」（複製星期二的時段）。
+- 時段遭拒的原因作為其欄位的描述，需要修正的欄位帶 `aria-invalid`。
+- 按「Add」後焦點在新時段上。按「Remove」後焦點在下一個「Remove」上；沒有任何時段時，焦點在該天的開關上。
+- 一個 polite 的狀態訊息說明複製、移除和儲存做了什麼，因為變動的列可能離焦點很遠。
+- 彈出面板是有名稱的 dialog，按 Escape 關閉且不複製。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['switch', 'input', 'popover', 'checkbox', 'button', 'data-list', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['appointment', 'recurrence', 'schedule-view']} />

@@ -1,0 +1,160 @@
+---
+title: "장바구니"
+description: "고객이 곧 결제할 내용을 보여 줍니다. 수량을 바꾸면 금액이 달라지는 항목, 되돌리기가 있는 삭제, 할인 코드, 드로어에 담은 장바구니와 빈 장바구니가 있습니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+장바구니는 아직 마음을 바꿔도 비용이 들지 않을 때 고객이 곧 결제할 내용을 확인하는 곳입니다. 아직 바뀔 수 있는 것을 위한 화면입니다. 결제를 마친 주문은 [주문 완료](/blocks/order-confirmation)이며, 요금제 하나를 살 때는 바로 [결제](/pages/checkout)로 갑니다.
+
+<PagePreview name="default" title="장바구니" example="cart" caption="수량을 바꾸고, 항목 하나를 삭제했다가 되돌린 다음, AUTUMN10 코드를 입력해 보세요. 합계가 주문 완료의 금액과 같아집니다. 이 페이지 밖으로 전송되는 것은 없습니다." />
+
+블록은 복사해 사용하는 마크업입니다. 페이지의 텍스트 색상과 크기를 따르며, 미리보기에서는 body에 `fg-text-body text-sm` 클래스를 설정합니다. 각 블록은 크기 컨테이너이므로 자체 너비에 맞춰 배치가 바뀝니다.
+
+## 구성 요소 \{#anatomy\}
+
+- **항목 하나가 [목록](/components/list)의 한 행입니다.** 사진, 이름과 옵션, 그 아래 `list-meta`로 둔 수량, 끝의 금액으로 이루어집니다.
+- **옵션 줄에 개당 가격을 적습니다.** “Large · $46.00 each”(라지 · 개당 $46.00)가 행 끝의 $92.00를 설명합니다.
+- **수량은 한도가 있는 스테퍼입니다.** `min`이 1이므로 수량을 줄여도 항목이 비지 않습니다. `max`는 재고 수량이며, 여기에 도달한 항목은 “the last 12”(마지막 12개)처럼 알려 줍니다.
+- **삭제는 되돌릴 수 있습니다.** 다음 항목을 삭제하기 전까지, 항목이 있던 자리에 Undo(실행 취소)를 담은 행이 놓입니다.
+- **금액 계산은 주문 완료와 같습니다.** 배송비와 세금이 이미 포함되어 있으므로 다음 페이지에서 합계가 늘지 않습니다.
+- **할인 코드 입력란은 별도의 행 뒤에 둡니다.** 빈 입력란은 코드가 없는 모든 사람에게 다른 사람은 더 싸게 산다고 말하는 셈입니다. 적용한 코드는 제거할 수 있는 [칩](/components/chip)이 됩니다.
+- **블록이 56rem 이상이면 두 열입니다.** 긴 장바구니를 스크롤하는 동안에도 금액이 계속 보입니다. 그보다 좁으면 금액이 항목 뒤에 이어집니다.
+
+상품이 품절되면 그 항목을 남겨 두고, 옵션 자리에 품절을 알리고, 금액 계산에서 빼고, 컨트롤은 삭제 하나만 두세요.
+
+## 스크립트가 필요한 동작 \{#script\}
+
+`main.js`는 [스테퍼](/components/stepper) 동작을 연결하고 각 항목의 `data-price`로 금액을 계산합니다. 할인은 상품 금액에서 빼고, 세금은 남은 금액에 부과합니다. 재고를 넘는 수량을 직접 입력하면 입력란을 벗어날 때 재고 수량으로 되돌립니다. 스크립트가 없다면 항목들을 “Update the cart”(장바구니 업데이트) 버튼이 있는 폼으로 감싸세요. 모든 입력란에는 이미 `name`이 있습니다.
+
+## 드로어에 담기 \{#drawer\}
+
+“Add to cart”(장바구니에 담기)를 누른 고객은 제대로 담겼는지 확인하고 하던 일을 계속하고 싶어 합니다. [드로어](/components/dialog#drawer)는 보고 있던 페이지 위에 항목과 소계를 보여 줍니다. 읽기 위한 화면이며, “View cart”(장바구니 보기)가 내용을 바꾸는 곳으로 안내합니다.
+
+<PagePreview name="drawer" title="드로어에 담기" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={608} tabletHeight={560} phoneHeight={560} caption="드로어를 닫은 뒤 헤더의 가방 아이콘을 눌러 페이지 위에 열어 보세요." html={`<div class="container-inline">
+  <header class="navbar" style="--navbar-padding-x: max(1.5rem, calc(50% - 32.5rem))">
+    <a class="navbar-brand" href="#">Cairn</a>
+    <nav class="navbar-nav" aria-label="Main">
+      <a class="navbar-link" href="#" aria-current="page">Table</a>
+      <a class="navbar-link" href="#">Living</a>
+      <a class="navbar-link" href="#">Walls</a>
+    </nav>
+    <div class="navbar-end">
+      <button type="button" class="btn btn-quiet btn-sm" commandfor="cart-drawer" command="show-modal" aria-label="Open the cart, 4 items"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.0799 5.3333L11.9201 5.3333A1 1 0 0 1 12.9172 6.41L12.4043 13.0767A1 1 0 0 1 11.4073 14L4.5927 14A1 1 0 0 1 3.5957 13.0767L3.0828 6.41A1 1 0 0 1 4.0799 5.3333Z"/><path d="M5.6667 6.6667V4.3333A2.3333 2.3333 0 0 1 10.3333 4.3333V6.6667"/></svg><span class="badge badge-ink badge-pill" aria-hidden="true">4</span></button>
+    </div>
+  </header>
+  <section class="flex flex-col gap-lg px-lg py-xl max-w(1088) mx-auto" aria-labelledby="cart-shelf-title">
+    <h2 class="heading heading-2xl" id="cart-shelf-title">For the table</h2>
+    <figure class="figure"><img class="figure-media" style="--figure-ratio: 5 / 2" src="/demo/scenes/kitchen-oak-table-16x9.webp" alt="A round oak table set for one in a kitchen" width="2000" height="1125"></figure>
+  </section>
+  <dialog class="dialog dialog-drawer (top:0) (z-index:20)" id="cart-drawer" open aria-labelledby="cart-drawer-title" closedby="any">
+    <header class="dialog-header">
+      <h2 class="dialog-title" id="cart-drawer-title">Your cart</h2>
+      <p class="dialog-description">4 items</p>
+    </header>
+    <div class="dialog-body">
+      <ul class="list" style="--list-thumbnail-size: 4rem; --list-rule-width: 0px" aria-label="Items in your cart">
+        <li class="list-row">
+          <img class="list-media list-thumbnail" src="/demo/scenes/still-stoneware-bottle-4x3.webp" alt="" width="2000" height="1500" decoding="async">
+          <div class="list-body">
+            <p class="list-title">Stoneware carafe set</p>
+            <p class="list-description">Speckled white, two cups</p>
+          </div>
+          <data class="list-end fg-text-strong" value="68.00">$68.00</data>
+        </li>
+        <li class="list-row">
+          <img class="list-media list-thumbnail" src="/demo/scenes/dining-bowls-oak-4x3.webp" alt="" width="2000" height="1500" decoding="async">
+          <div class="list-body">
+            <p class="list-title">Oak serving bowl</p>
+            <p class="list-description">Large · 2 at $46.00</p>
+          </div>
+          <data class="list-end fg-text-strong" value="92.00">$92.00</data>
+        </li>
+        <li class="list-row">
+          <img class="list-media list-thumbnail" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt="" width="2000" height="1500" decoding="async">
+          <div class="list-body">
+            <p class="list-title">Ceramic napkin rings</p>
+            <p class="list-description">Sand · Set of four</p>
+          </div>
+          <data class="list-end fg-text-strong" value="24.00">$24.00</data>
+        </li>
+      </ul>
+    </div>
+    <div class="flex flex-col gap-2xs px-lg pt-md bt(1) bt-solid b-line-hair">
+      <p class="flex items-baseline justify-between gap-md m(0) fg-text-strong"><span class="font-medium">Subtotal</span><data class="text-lg (font-variant-numeric:tabular-nums)" value="184.00">$184.00</data></p>
+      <p class="m(0) text-xs fg-text-muted">Shipping and tax are worked out in the cart.</p>
+    </div>
+    <footer class="dialog-footer">
+      <a class="btn grow(1)" href="#">View cart</a>
+      <a class="btn btn-primary grow(1)" href="#">Go to checkout</a>
+    </footer>
+    <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="cart-drawer" command="close" aria-label="Close the cart"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+  </dialog>
+</div>`} />
+
+`open`, `(top:0)`, `(z-index:20)`는 미리보기용입니다. 누르지 않아도, 스크림 없이도 드로어를 보여 주기 위한 것입니다. 실제 페이지에서는 빼세요. 그곳에서는 가방 아이콘이 `show-modal`로 드로어를 열고, “Add to cart” 뒤에는 스크립트가 엽니다.
+
+## 빈 장바구니 \{#empty\}
+
+장바구니가 비었다는 말은 한 줄이면 됩니다. 도움이 되는 것은 그 아래, 고객이 보고 있던 상품입니다.
+
+<PagePreview name="empty" title="빈 장바구니" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={560} tabletHeight={480} phoneHeight={736} html={`<section class="container-inline flex flex-col gap-2xl max-w(1040) mx-auto" aria-labelledby="cart-empty-title">
+  <header class="flex flex-col items-start gap-md">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-lg" id="cart-empty-title">Your cart is empty</h2>
+      <p class="m(0) fg-text-muted">A cart is kept for 30 days, on every device you are signed in to.</p>
+    </div>
+    <a class="btn btn-primary" href="#">See what is new</a>
+  </header>
+  <section class="flex flex-col gap-md" aria-labelledby="cart-seen-title">
+    <h3 class="heading heading-sm" id="cart-seen-title">You were looking at</h3>
+    <ul class="auto-grid" style="--auto-grid-min: max(8.75rem, 22%)" aria-labelledby="cart-seen-title">
+      <li class="card card-bare" style="--card-media-ratio: 1">
+        <img class="card-media" src="/demo/scenes/wallpaper-dawn-silk-4x3.webp" alt="Folds of ivory linen" width="2000" height="1500" decoding="async">
+        <header class="card-header">
+          <h4 class="card-title"><a class="card-link" href="#">Washed linen throw</a></h4>
+          <p class="card-description">$54, was $72</p>
+        </header>
+      </li>
+      <li class="card card-bare" style="--card-media-ratio: 1">
+        <img class="card-media" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt="A wooden armchair with a printed cushion by a window" width="2000" height="1500" decoding="async">
+        <header class="card-header">
+          <h4 class="card-title"><a class="card-link" href="#">Bentwood armchair</a></h4>
+          <p class="card-description">$390, 2 left</p>
+        </header>
+      </li>
+      <li class="card card-bare" style="--card-media-ratio: 1">
+        <img class="card-media" src="/demo/scenes/kitchen-oak-table-4x3.webp" alt="A round oak table set for one in a kitchen" width="2000" height="1500" decoding="async">
+        <header class="card-header">
+          <h4 class="card-title"><a class="card-link" href="#">Round oak dining table</a></h4>
+          <p class="card-description">$1,240</p>
+        </header>
+      </li>
+      <li class="card card-bare" style="--card-media-ratio: 1">
+        <img class="card-media" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt="A painted wall in sunlight" width="2000" height="1500" decoding="async">
+        <header class="card-header">
+          <h4 class="card-title"><a class="card-link" href="#">Limewash paint, 2.5 L</a></h4>
+          <p class="card-description">$38, chalk</p>
+        </header>
+      </li>
+    </ul>
+  </section>
+</section>`} />
+
+## 접근성 \{#accessibility\}
+
+- 항목은 “Items in your cart”(장바구니에 담긴 상품)라는 이름의 목록이며 각 이름이 제목이므로, 스크린 리더는 항목에서 항목으로 이동할 수 있습니다.
+- 모든 컨트롤이 상품 이름을 밝힙니다. “Quantity of Oak serving bowl”(Oak serving bowl의 수량), “Remove Oak serving bowl”(Oak serving bowl 삭제)처럼 씁니다. 가방 버튼은 “Open the cart, 4 items”(장바구니 열기, 상품 4개)라고 합니다. 배지만으로는 무엇을 센 것인지 모르는 숫자가 되기 때문입니다.
+- 변경 사항은 값이 확정되었을 때 한 번만 알립니다. “Oak serving bowl, $138.00. Total $253.50.”(Oak serving bowl, $138.00. 합계 $253.50)처럼 말합니다.
+- 삭제하면 포커스가 Undo로 옮겨 가고, 되돌리면 그 항목으로 돌아옵니다.
+- 거절된 코드는 입력란의 오류이며 `aria-describedby`로 연결하고, 포커스는 입력란에 남습니다.
+- 가방 아이콘으로 연 드로어는 모달 `<dialog>`입니다. Escape 키, 바깥을 누르는 동작, 닫기 버튼으로 닫히며 포커스는 가방 아이콘으로 돌아갑니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['list', 'stepper', 'surface', 'accordion', 'chip', 'dialog', 'navbar', 'badge', 'card', 'auto-grid', 'empty', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['delivery-options', 'offers', 'bundle', 'order-confirmation', 'product-list']} />
+
+<ComponentLinks kind="pages" slugs={['checkout']} />

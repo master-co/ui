@@ -1,0 +1,94 @@
+---
+title: "保存栏"
+description: "长表单底部的未保存更改：改了哪些、如何放弃，以及保存结果如何。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+在长表单里，需要保存按钮时它往往不在视野内。保存栏把它送到读者面前：第一处改动时出现，列出尚未保存的内容，全部保存后消失。表单本身不需要按钮，只是读一读的页面也不会要求任何操作。
+
+<PagePreview name="default" title="保存栏" example="save-bar" caption="滚动表单，改一个字段再改回去。保存，或者放弃后再撤销。名称“borealis”会被拒绝。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **保存栏是表单的最后一个元素，放在[粘性底栏](/components/sticky-foot)上。** 字段从它下方滚过时，它贴在屏幕底部；读者到达表单末尾时，它停在末尾。隐藏时它仍占着位置，出现时页面不会跳动。字段上的 `scroll-mb(96)_*` 让获得焦点的字段不被它遮住。
+- **它列出改了哪些项**，“Build command and Default region”（构建命令和默认区域）。在这么长的表单里，只给一个数字会让人到处去找。
+- **改动指的是与已保存内容的差异。** 把旧值重新输回去，该项就从列表中去掉；最后一项去掉后，保存栏随之消失。
+- **“Discard”（放弃）一按即生效，原位提供“Undo”（撤销）。** 这比先问一句更快，也更能容错。
+- **保存过程中保存栏不动。** 按钮显示“Saving”（保存中）和一个[加载指示器](/components/spinner)，字段仍可编辑：期间输入的内容算作新的改动。
+- **保存被拒时，定位到对应字段。** 保存栏说明什么都没有保存，字段说明原因，焦点移过去，除非读者这时已经转到别的字段。
+- **先提示“已保存”，四秒后保存栏消失。**
+- **在手机上，项目名称移到数量下面**，排成一行，超出部分截断，让两个按钮保持原尺寸。
+
+它适用于设置项和整体保存的长记录。各分组分别保存的页面是[设置页](/pages/settings)；短[表单](/components/form)把按钮留在末尾即可；自动保存的文档什么按钮都不需要，只说明上次保存时间。对选中行的操作，则在粘性底栏上放一个悬浮的[工具栏](/components/toolbar#floating)。
+
+## 保存失败时 \{#failed\}
+
+网络断开不是读者的错，因此表单里不做任何标记。保存栏说明发生了什么、改动仍然保留（这是任何人最先想知道的），“Save”（保存）变成“Try again”（重试）。
+
+<PagePreview name="failed" title="保存失败时" bodyClass="px-lg pt-lg bg-surface-base fg-text-body text-sm" height={224} tabletHeight={224} phoneHeight={288} html={`<section class="container-inline max-w(760) mx-auto" aria-labelledby="failed-title">
+  <form id="failed-form">
+    <div class="form">
+      <section class="form-section" aria-labelledby="failed-title">
+        <header class="form-heading">
+          <h2 class="form-title" id="failed-title">Regions</h2>
+          <p class="form-description">Where a new deployment starts.</p>
+        </header>
+        <div class="form-fields">
+          <label class="field">Default region
+            <select class="select" name="region">
+              <option class="select-option">Taipei</option>
+              <option class="select-option" selected>Tokyo</option>
+              <option class="select-option">Seoul</option>
+              <option class="select-option">Frankfurt</option>
+            </select>
+          </label>
+        </div>
+      </section>
+    </div>
+    <div class="sticky-foot mt-xl mx(-8) px(8) bg-surface-base">
+      <div class="flex items-center justify-between gap-md py-sm min-h(63) bt(1) bt-solid b-line-hair">
+        <div class="flex flex-col flex-row@container(--xl) (gap:0_.5rem) min-w(0)" role="status">
+          <p class="flex items-center gap-2xs m(0) font-medium fg-text-strong" id="failed-words"><svg class="icon fg-danger" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6" transform="rotate(180 8 8)"/><circle cx="8" cy="5" r="0.5" fill="currentColor" stroke="none" transform="rotate(180 8 8)"/><path d="M8 8L8 11" transform="rotate(180 8 8)"/></svg>Not saved</p>
+          <p class="m(0) fg-text-muted" id="failed-which">No connection. Your change is kept.</p>
+        </div>
+        <button type="submit" class="btn btn-primary shrink(0)" id="failed-again">Try again</button>
+      </div>
+    </div>
+  </form>
+</section>
+<script>
+document.getElementById('failed-form').addEventListener('submit', function (event) {
+  event.preventDefault()
+  var again = document.getElementById('failed-again')
+  if (again.getAttribute('aria-busy')) return
+  again.setAttribute('aria-busy', 'true')
+  again.textContent = 'Saving'
+  setTimeout(function () {
+    document.getElementById('failed-words').textContent = 'Everything is saved'
+    document.getElementById('failed-which').textContent = ''
+    again.remove()
+    event.target.elements.region.focus()
+  }, 1000)
+})
+</script>`} />
+
+## 哪些操作需要脚本 \{#script\}
+
+该模块保留已保存的值，逐个字段比对；`data-label` 存放保存栏使用的名称。只发送改过的字段，这样两个人同时改设置时不会互相覆盖。存在未保存内容时添加 `beforeunload` 监听器，让浏览器在离开页面前询问，全部保存后移除。自行切换页面的路由不会触发该事件，因此路由里也要询问。示例两者都没做，因为那会把你困在本页。
+
+## 无障碍 \{#accessibility\}
+
+- 保存栏的文字设置了 `role="status"`，因此首次改动、被拒绝和“Everything is saved”（已全部保存）都会在不移动焦点的情况下读出。文字只在内容变化时写入，所以继续在已列出的字段里输入不会有任何播报。
+- 在字段中按 Enter 即保存，和所有表单一样。保存栏排在 Tab 顺序的最后，正是表单结尾应在的位置。
+- 用键盘保存后按钮会消失，因此焦点回到最后改动的字段。键盘焦点停在“Undo”上时，保存栏保持显示。
+- 隐藏时，它既不在 Tab 顺序中，也不在无障碍树中。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['sticky-foot', 'form', 'input', 'select', 'checkbox', 'spinner', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['profile-form', 'delete-confirm', 'working-hours']} />

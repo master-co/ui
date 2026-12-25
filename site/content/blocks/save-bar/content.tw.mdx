@@ -1,0 +1,94 @@
+---
+title: "儲存列"
+description: "長表單底部的未儲存變更：改了哪些、如何捨棄，以及儲存的結果如何。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+在長表單中，需要「Save」（儲存）按鈕時，它往往不在畫面上。儲存列把它帶到讀者面前：第一次修改時出現，列出尚未儲存的項目，全部儲存後離開。表單本身不需要按鈕，只看不改的頁面則不會要求任何事。
+
+<PagePreview name="default" title="儲存列" example="save-bar" caption="捲動表單，改一個欄位再改回去。儲存，或捨棄後復原。名稱「borealis」會被拒絕。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **儲存列是表單的最後一個元素，使用[黏附底欄](/components/sticky-foot)。** 欄位從它下方捲過時，它固定在畫面底部；讀者捲到表單末端時，它停在那裡。隱藏時仍保留位置，出現時不會造成版面跳動。欄位上的 `scroll-mb(96)_*` 讓取得焦點的欄位不被它遮住。
+- **它列出改了什麼**：「Build command and Default region」（建置指令和預設區域）。這麼長的表單，只給數量會讓人到處找。
+- **變更指的是和已儲存值的差異。** 把舊值打回去，該項就從清單移除；最後一項移除時，儲存列也離開。
+- **「Discard」（捨棄）按一下就生效，同一位置提供「Undo」（復原）。** 這比先詢問更快，也更能容錯。
+- **儲存時儲存列不動。** 按鈕顯示「Saving」（儲存中）和[旋轉指示器](/components/spinner)，欄位保持可編輯：這期間輸入的內容算作新的變更。
+- **被拒絕時指向出問題的欄位。** 儲存列說明什麼都沒有儲存，欄位說明原因，焦點移過去，除非讀者這時已經移到別的欄位。
+- **先說已儲存，儲存列才離開**，也就是四秒之後。
+- **手機上，項目名稱排在數量下方**，只占一行，超出部分截斷，兩顆按鈕的大小因此不變。
+
+用於整批一起儲存的設定和長篇資料。各組分別儲存的頁面，是[設定](/pages/settings)頁面，簡短的[表單](/components/form)把按鈕放在底部即可；會自動儲存的文件不需要按鈕，它只需說明上次儲存的時間。針對所選資料列的操作，則改在黏附底欄上浮出一個[工具列](/components/toolbar#floating)。
+
+## 儲存失敗時 \{#failed\}
+
+連線中斷不是讀者的錯，因此表單上不標記任何東西。儲存列說明發生了什麼、變更仍然保留（這是大家最先想知道的事），「Save」則變成「Try again」（再試一次）。
+
+<PagePreview name="failed" title="儲存失敗時" bodyClass="px-lg pt-lg bg-surface-base fg-text-body text-sm" height={224} tabletHeight={224} phoneHeight={288} html={`<section class="container-inline max-w(760) mx-auto" aria-labelledby="failed-title">
+  <form id="failed-form">
+    <div class="form">
+      <section class="form-section" aria-labelledby="failed-title">
+        <header class="form-heading">
+          <h2 class="form-title" id="failed-title">Regions</h2>
+          <p class="form-description">Where a new deployment starts.</p>
+        </header>
+        <div class="form-fields">
+          <label class="field">Default region
+            <select class="select" name="region">
+              <option class="select-option">Taipei</option>
+              <option class="select-option" selected>Tokyo</option>
+              <option class="select-option">Seoul</option>
+              <option class="select-option">Frankfurt</option>
+            </select>
+          </label>
+        </div>
+      </section>
+    </div>
+    <div class="sticky-foot mt-xl mx(-8) px(8) bg-surface-base">
+      <div class="flex items-center justify-between gap-md py-sm min-h(63) bt(1) bt-solid b-line-hair">
+        <div class="flex flex-col flex-row@container(--xl) (gap:0_.5rem) min-w(0)" role="status">
+          <p class="flex items-center gap-2xs m(0) font-medium fg-text-strong" id="failed-words"><svg class="icon fg-danger" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6" transform="rotate(180 8 8)"/><circle cx="8" cy="5" r="0.5" fill="currentColor" stroke="none" transform="rotate(180 8 8)"/><path d="M8 8L8 11" transform="rotate(180 8 8)"/></svg>Not saved</p>
+          <p class="m(0) fg-text-muted" id="failed-which">No connection. Your change is kept.</p>
+        </div>
+        <button type="submit" class="btn btn-primary shrink(0)" id="failed-again">Try again</button>
+      </div>
+    </div>
+  </form>
+</section>
+<script>
+document.getElementById('failed-form').addEventListener('submit', function (event) {
+  event.preventDefault()
+  var again = document.getElementById('failed-again')
+  if (again.getAttribute('aria-busy')) return
+  again.setAttribute('aria-busy', 'true')
+  again.textContent = 'Saving'
+  setTimeout(function () {
+    document.getElementById('failed-words').textContent = 'Everything is saved'
+    document.getElementById('failed-which').textContent = ''
+    again.remove()
+    event.target.elements.region.focus()
+  }, 1000)
+})
+</script>`} />
+
+## 哪些功能需要腳本 \{#script\}
+
+模組保留已儲存的值，逐欄和目前值比較；`data-label` 存放儲存列使用的名稱。只傳送有變更的欄位，兩個人同時編輯同一份設定才不會互相覆蓋。有未儲存內容時，加上 `beforeunload` 監聽器，讓瀏覽器在離開頁面前詢問；全部儲存後移除。自行換頁的路由器不會觸發該事件，因此那裡也要詢問。範例兩者都沒做，否則會把你留在這一頁。
+
+## 無障礙 \{#accessibility\}
+
+- 文字部分是 `role="status"`，因此第一次修改、遭到拒絕和「Everything is saved」（全部已儲存）都會讀出，且不移動焦點。只有內容改變時才寫入，所以在已經列出的欄位中繼續打字不會播報。
+- 在欄位中按 Enter 會儲存，和任何表單一樣。儲存列在 Tab 順序的最後，符合一般對表單結尾的預期。
+- 用鍵盤儲存後，由於按鈕消失，焦點回到最後修改的欄位。鍵盤焦點停在「Undo」上時，儲存列不會離開。
+- 隱藏時，它不在 Tab 順序中，也不在無障礙樹中。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['sticky-foot', 'form', 'input', 'select', 'checkbox', 'spinner', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['profile-form', 'delete-confirm', 'working-hours']} />

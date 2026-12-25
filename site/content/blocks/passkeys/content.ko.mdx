@@ -1,0 +1,66 @@
+---
+title: "패스키"
+description: "계정의 패스키 목록입니다. 각 패스키가 어디에 있고 언제 마지막으로 사용했는지 보여 주며, 추가, 이름 변경, 삭제를 할 수 있습니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+패스키 블록은 비밀번호가 아닌 계정 접속 수단을 나열합니다. 패스키의 어려운 점은 눈에 보이지 않는다는 것입니다. 사람들은 어느 기기에 무엇이 있는지 잊고 엉뚱한 것을 삭제합니다. 그래서 각 행은 패스키가 어디에 있는지, 언제 마지막으로 사용했는지 알려 주고, 소유자가 고른 이름을 담습니다.
+
+<PagePreview name="default" title="패스키" example="passkeys" caption="스크립트가 기기 역할을 대신하므로 실제 기기에는 요청하지 않습니다. 처음 추가하는 패스키는 잠시 뒤 확인되고, 두 번째는 누군가 취소한 것처럼 거부됩니다. 이름을 눌러 바꿔 보세요. 전부 삭제해 마지막 패스키에서 무엇을 알리는지 보세요." />
+
+블록은 복사해 사용하는 마크업입니다. 페이지의 텍스트 색상과 크기를 따르며, 미리보기에서는 body에 `fg-text-body text-sm` 클래스를 설정합니다. 각 블록은 크기 컨테이너이므로 넓은 페이지, 사이드바 너비의 공간, 대화 상자 어디서든 자체 너비에 맞춰 배치가 바뀝니다.
+
+## 구성 요소 \{#anatomy\}
+
+- **첫 줄은 패스키가 사용자에게 무엇을 해 주는지 말합니다.** 얼굴, 지문 또는 PIN입니다. 암호학은 말하지 않습니다.
+- **행마다 세 줄이며 순서는 항상 같습니다.** 이름, 보관하는 곳, 추가한 날과 마지막 사용일입니다. “On your Apple devices”(Apple 기기에)와 “on that computer only”(그 컴퓨터에만)의 차이가 노트북을 잃어버렸을 때의 의미를 좌우합니다.
+- **이름은 읽는 자리에서 바꿉니다.** [인라인 편집](/components/editable) 방식의 이름에는 대화 상자가 필요 없습니다. 새 패스키는 입력란이 열리고 글자가 선택된 상태로 나타납니다. 나중에 이름을 붙이러 돌아오는 사람은 없기 때문입니다.
+- **하나뿐인 주요 버튼은 기기를 기다립니다.** 시스템의 창이 열려 있는 동안 버튼은 [스피너](/components/spinner)를 보여 주고, 목록 위의 줄이 어디를 봐야 하는지 알려 줍니다. 사용자가 취소하면 오류 색 없이 아무것도 추가되지 않았다고 알립니다.
+- **여기서 삭제해도 기기에서 지워지지 않습니다.** Atlas는 더 이상 받지 않지만 키체인은 계속 내놓으므로, [대화 상자](/components/dialog)가 어디서 지워야 하는지 알려 줍니다.
+- **마지막 패스키에는 문장 하나가 더 있습니다.** 비밀번호가 여전히 작동하므로 삭제를 허용하며, 대화 상자가 그렇게 말합니다. 비밀번호가 없는 계정에서는 마지막 패스키가 사라지면 안 됩니다. 삭제 버튼을 빼고, 먼저 무엇을 설정해야 하는지 행에 적으세요.
+
+## 첫 패스키를 추가하기 전 \{#empty\}
+
+[빈 상태](/components/empty)에는 이유를 말할 공간이 있으므로, 패스키를 권하는 유일한 화면입니다.
+
+<PagePreview name="empty" title="첫 패스키를 추가하기 전" height={328} phoneHeight={352} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="sheet container-inline max-w(720) mx-auto" aria-labelledby="passkeys-none">
+  <div class="empty">
+    <span class="icon-frame empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.9167 11.6667V9.1667A7.0833 7.0833 0 0 1 17.0833 9.1667V10.8333"/><path d="M5.8333 15.8333C5.4167 14.1667 5.4167 11.6667 5.4167 9.1667A4.5833 4.5833 0 0 1 14.5833 9.1667C14.5833 12.0833 15 14.1667 16.6667 15.8333"/><path d="M8.75 17.5C7.9167 15 7.9167 11.6667 7.9167 9.1667A2.0833 2.0833 0 0 1 12.0833 9.1667C12.0833 12.5 12.0833 15 13.75 17.5"/></svg></span>
+    <h2 class="empty-title" id="passkeys-none">Sign in without a password</h2>
+    <p class="empty-description">A passkey opens with your face, your finger or the PIN of your device, and a false sign-in page cannot take it.</p>
+    <div class="empty-actions"><a class="btn btn-primary" href="#passkeys-none">Add a passkey</a></div>
+  </div>
+</section>`} />
+
+## 실제 기기에 요청하기 \{#webauthn\}
+
+스크립트의 `create`를, 서버에서 옵션을 받아 기기에 패스키를 요청하고 서버에 저장을 맡기는 코드로 바꾸세요. `post`는 JSON으로 응답하는 여러분의 요청 함수입니다.
+
+```js name=passkeys.js
+mount(root, {
+  async create() {
+    const options = PublicKeyCredential.parseCreationOptionsFromJSON(await post('/passkeys/options'))
+    const credential = await navigator.credentials.create({ publicKey: options })
+    return post('/passkeys', credential.toJSON()) // { id, name, where, home }
+  }
+})
+```
+
+- **패스키가 어디에 있는지는 서버가 알려 줍니다.** 패스키를 만든 키체인의 id인 AAGUID로 판단합니다. 이 id는 없거나 거짓일 수 있으므로 이 표시 문구에만 사용하세요.
+- **삭제한 뒤에는 키체인에 알리세요.** `PublicKeyCredential.signalAllAcceptedCredentials()`를 호출하면 키체인이 더 이상 받지 않는 것을 버릴 수 있습니다. 모든 브라우저가 지원하는 것은 아니고 모든 키체인이 따르는 것도 아니므로, 대화 상자의 문장은 그대로 두세요.
+
+## 접근성 \{#accessibility\}
+
+- 블록은 `<h2>`로 이름을 지정한 `<section>`이며, 패스키는 목록이므로 개수가 먼저 읽힙니다.
+- 이름은 “Office PC, rename”(Office PC, 이름 변경)이라는 버튼입니다. Enter는 새 이름을 저장하고 Escape는 이전 이름을 되돌리며, 포커스는 그 버튼으로 돌아옵니다.
+- 모든 “Remove”(삭제)는 스크린 리더에서 해당 패스키 이름으로 끝납니다.
+- 일어난 일은 목록 위에 있는, 모두에게 보이는 `role="status"` 한 줄로 알립니다.
+- 삭제한 뒤 포커스는 다음 행의 버튼으로, 마지막 행이었다면 “Add a passkey”(패스키 추가)로 옮겨 갑니다. 대화 상자는 “Keep it”(유지)에 포커스를 두고 열립니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['list', 'editable', 'surface', 'icon-frame', 'button', 'spinner', 'dialog', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['two-factor', 'sessions', 'sign-in', 'api-keys']} />

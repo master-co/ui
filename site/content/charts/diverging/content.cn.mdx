@@ -1,0 +1,148 @@
+---
+title: "发散条形图"
+description: "把从一端到另一端的各档回答对齐到中间点，每一行往哪边偏，就说明回答偏向哪边。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+发散条形图用来展示从一端排到另一端的回答，例如从“非常不同意”到“非常同意”，或从“从不”到“总是”。每个问题是一根由各项占比组成的条形，摆放时让回答的中间位置正好落在零点上。偏向同意的行向右伸，偏向不同意的行向左伸，一整页问题扫一眼就能看清。平均值会掩盖这一点：一半人非常同意、一半人非常不同意，算出来的均值和所有人都选中立完全一样。
+
+<ComponentPreview name="diverging" height={488} narrowHeight={512} title="发散条形图" bodyClass="p-lg" behaviors html={`<div class="card max-w(600) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">How work feels</h3>
+    <p class="card-description">212 people answered the autumn survey</p>
+  </div>
+  <figure class="chart" id="feels" style="--chart-height: 17rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('feels'), {
+    type: 'diverging',
+    label: 'Answers to five statements about work, from strongly disagree to strongly agree',
+    labels: [
+      'I know what is expected of me at work',
+      'I can take time off when I need it',
+      'I would recommend working here to a friend',
+      'My manager gives me feedback I can use',
+      'Meetings are a good use of my time'
+    ],
+    values: true,
+    series: [
+      { name: 'Strongly disagree', values: [2, 3, 4, 5, 18] },
+      { name: 'Disagree', values: [5, 8, 7, 11, 29] },
+      { name: 'Neutral', values: [9, 12, 15, 17, 24] },
+      { name: 'Agree', values: [46, 39, 40, 41, 22] },
+      { name: 'Strongly agree', values: [38, 38, 34, 26, 7] }
+    ]
+  })
+})
+</script>`} />
+
+五条陈述中有四条偏向同一边，最后一条偏向另一边。各行按同意的人数排序，图表本身不做排序，需要由页面完成：除非问题有固定的先后顺序，否则建议这样排。
+
+绘图区足够宽时，`values: true` 会把各项占比写在对应的分段上，全部占比也都能在数值提示中看到。超过 12 个字母左右的名称无法放在行的旁边，这时所有名称都会移到各自行的上方，绘图区放得下就完整显示，放不下就在某个单词之后截断。这样的图表，每行请按约 3.25rem 来设置 `--chart-height`。
+
+## 按顺序排列的回答 \{#order\}
+
+`series` 是从一端到另一端的各档回答，`labels` 是各个问题。排列顺序本身就是量表：前一半数据系列排在零点左侧，后一半排在右侧。数量为奇数时，正中间的一档是中立项；数量为偶数时没有中立项，零点位于中间两档回答之间。
+
+<ComponentPreview name="even" height={408} narrowHeight={424} title="四档回答" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Do you know what to work on next?</h3>
+    <p class="card-description">Answers of 148 people by team, in percent</p>
+  </div>
+  <figure class="chart" id="next" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('next'), {
+    type: 'diverging',
+    label: 'Whether people know what to work on next, by team, in percent',
+    labels: ['Design', 'Platform', 'Support', 'Sales'],
+    values: true,
+    series: [
+      { name: 'Never', category: 'violet', values: [4, 6, 9, 14] },
+      { name: 'Rarely', values: [14, 21, 27, 36] },
+      { name: 'Often', values: [47, 45, 41, 34] },
+      { name: 'Always', category: 'teal', values: [35, 28, 23, 16] }
+    ]
+  })
+})
+</script>`} />
+
+两种颜色代表两边，离中间越远的回答颜色越强，因此不看图例也能读出顺序。本例用的是紫色和蓝绿色，分别由第一个和最后一个数据系列的 `category` 指定，中间的各档回答取所在一侧颜色的某一级深浅。不指定类别时，靠前的回答用橙色，靠后的用蓝色，常见类型的色觉缺陷者也能分清这两种颜色。应避免红配绿：这两种颜色最容易混淆，而且带有评判意味，图表本该只做呈现。
+
+## 中立回答 \{#neutral\}
+
+默认情况下，中立部分以零点为中心对半分到两侧，每一行仍是一根完整的条形，长度始终代表整体。但中立部分较大时，会把两侧都往外推。`neutral: 'apart'` 把它单独放到其他回答之后的一列，列上方标出它的名称，在图例和数值提示中也排在最后：这样两侧都从零点开始，比较的只是表了态的人。当中间项并不是介于两端之间的一种态度时，就用这种方式，例如“No opinion”（没有意见）或“Not applicable”（不适用）。
+
+<ComponentPreview name="apart" height={424} title="中立回答单独成列" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Satisfaction by area</h3>
+    <p class="card-description">1,042 answers this quarter</p>
+  </div>
+  <figure class="chart" id="areas" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('areas'), {
+    type: 'diverging',
+    neutral: 'apart',
+    values: true,
+    ticks: 4,
+    label: 'Satisfaction by area of the product this quarter, with those of no opinion apart',
+    labels: ['Search', 'Billing', 'Exports', 'Mobile app'],
+    series: [
+      { name: 'Unhappy', values: [46, 24, 58, 51] },
+      { name: 'No opinion', values: [34, 85, 64, 45] },
+      { name: 'Happy', values: [232, 171, 118, 114] }
+    ]
+  })
+})
+</script>`} />
+
+Billing（账单）的不满意回答比 Search（搜索）少，满意回答也更少：有 30% 的人对它没有意见，行旁边的那一列交代了这一点。
+
+## 计数与百分比 \{#shares\}
+
+计数和百分比都可以传，但各行要用同一种。数值一律按其在本行中的占比处理，因此无论回答人数多少，每一行都一样长，数值提示会同时给出两者：“Happy 232 (74.4%)”（满意 232，占 74.4%）。如果每一行的合计都是 100，或者只差各项四舍五入造成的那一点，图表就把它们当作百分比，不再附带计数。合计分别为 312、101 和 100 的三行则都按计数处理。条形本身看不出有多少人回答，请把人数写在标题旁边；回答人数太少的行，应该直接去掉。
+
+占比是相对于全部回答计算的，在图例中隐藏的回答也计算在内。隐藏某一项只会去掉它对应的分段，其他分段保持不变。无人回答的问题仍保留一行，只是没有条形。
+
+## 何时改用其他形式 \{#choose\}
+
+- [按占比堆叠的柱状图](/charts/bar#percent)适合比较整体中排在首尾的两个部分，因为它们各贴着一条边。套餐、浏览器这类没有中间项的构成，就用这种图。
+- 本身就有正负之分的数值，例如净变化或结余，应该用[向零值两侧延伸的柱状图](/charts/bar#diverging)。
+- 只有一个问题、几个选项时，用不着分行的图表：[占比分布](/components/breakdown)用一根条就能展示。
+
+## 无障碍 \{#accessibility\}
+
+- 每一行是一个列表项，读出完整的问题和按顺序排列的每一项回答：“Meetings are a good use of my time: Strongly disagree 18%, Disagree 29%, Neutral 24%, Agree 22%, Strongly agree 7%”（开会是对我时间的有效利用：非常不同意 18%，不同意 29%，中立 24%，同意 22%，非常同意 7%）。
+- 方向键在行之间移动，数值提示会列出每一项回答，包括分段太短、写不下数值的那些。
+- 回答从不只靠颜色区分：各分段的顺序与图例一致，相邻分段之间留有间隙，分段位于哪一侧也说明了它偏向哪边。在从右向左阅读的页面中，条形和图例仍从左向右排列，第一项回答在最前。
+
+[使用图表](/guide/charts#accessibility)介绍了所有图表形式共有的无障碍要点。
+
+## 选项 \{#options\}
+
+| 选项 | 默认值 | 作用 |
+| --- | --- | --- |
+| `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
+| `labels` | `[]` | 各个问题，从最上面一行往下排列 |
+| `series` | `[]` | 从一端到另一端的各项回答：每一项包含 `name` 和 `values`（每个标签对应一个值），第一项和最后一项还可指定所在一侧的 `category` |
+| `neutral` | `'split'` | 回答项数为奇数时，中间一项放在哪里：`'split'` 表示以零点为中心对半分到两侧，`'apart'` 表示单独成列，并排在图例末尾 |
+| `values` | `false` | 在分段放得下时写出各项占比；单独成列的中立项，占比写在它旁边 |
+| `min`, `max`, `ticks` | 自动适配，`6` | 刻度两端的百分比（`min` 小于零），以及大致的刻度数 |
+| `axis` | `true` | 是否显示刻度数值 |
+| `format`, `tickFormat` | 由区域设置决定 | 计数和刻度的显示格式；传给 `tickFormat` 的是距零点的百分比，两侧相同 |
+| `current` | 无 | 标记为 `aria-current` 的行的索引 |
+| `legend`, `toggle` | `true` | 是否显示图例，以及图例项是否为复选框 |
+
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['bar', 'pyramid', 'marimekko', 'heatmap']} />
+
+<ComponentLinks slugs={['breakdown', 'table']} />

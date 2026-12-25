@@ -1,0 +1,103 @@
+---
+title: "Webhook"
+description: "何かが起きたときにワークスペースが呼び出すアドレスです。どれが応答しているか、直近の配信の状態と時刻、送った内容と返ってきた内容を示し、再送できます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+Webhook が意識されるのは、動かなくなったときです。受け取る側の誰かが「3 時から何も届いていない」と言い、このページを開いた人は、Atlas が送ったのか、何が返ってきたのか、どうすればもう一度送れるのかを調べなければなりません。エンドポイントは状態を添えて[リスト](/components/list)に並び、開いたものには直近の配信を、その場で開ける行として示します。
+
+<PagePreview name="default" title="Webhook" example="webhooks" caption="配信を開いて、送った内容と返ってきた内容を確かめてください。1 件、または失敗した 2 件の両方を再送すると、行、ストリップ、エンドポイントの状態が追従します。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **エンドポイントは、アドレスと用途で見分けます。** 設定した本人でなければ、アドレスだけではほとんど何もわかりません。「Tells Northwind what is live」（公開中の内容を Northwind に通知）とあれば、誰に連絡すべきかがわかります。
+- **[バッジ](/components/badge)を付けるのは、失敗しているエンドポイントだけです。** ほかは控えめな文字で「Healthy」（正常）とするので、赤いものは何も読まないうちに見つかります。
+- **ストリップは失敗の形を示します。** [稼働状況](/components/uptime)の部品で、直近 30 件の配信を 1 件 1 目盛りで描きます。末尾の赤い目盛り 2 つは止まったばかりであること、中ほどの 1 つは一度だけ調子が悪かったことを意味します。横の文も「The last 2 failed, the 28 before arrived」（直近の 2 件が失敗、その前の 28 件は到達）と同じことを述べるので、形を色だけで伝えることにはなりません。
+- **配信は応答から始めます。** 先頭に状態、続いてイベントと時刻です。応答がまったくない場合は、サーバーが送ってもいない数値ではなく、「Timeout」（タイムアウト）と書きます。
+- **送った内容と返ってきた内容は横に並べます。** 問いは常に、どちらが間違っているかだからです。狭い場所では縦に続けます。上の行は、Atlas が何回試したか、次にいつ試すかを伝えます。リクエストは 1 文字も省かず、開発者が検証に使うヘッダーも含めて示します。
+- **再送は行の中で行います。** ボタンが処理中になり、続いて行がイベントの到達時刻を示します。表示はずれず、同じ行をもう一度送ることもできます。
+- **失敗した分をまとめて送るボタンは、** 失敗が 2 件になると現れます。ここでは主要な操作です。相手側を直した後、誰もがこのために来るからです。
+
+## 新しいエンドポイント \{#new\}
+
+アドレスの追加は独立した作業で、どこに、何のために、どのイベントを、という 3 つに答えます。配信の一覧とは分け、専用のページかダイアログで行います。
+
+<PagePreview name="new" title="新しいエンドポイント" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={512} tabletHeight={512} phoneHeight={552} html={`<form class="card container-inline max-w(480) mx-auto" aria-labelledby="new-hook-title">
+  <header class="card-header">
+    <h2 class="card-title" id="new-hook-title">Add an endpoint</h2>
+    <p class="card-description">Atlas sends it a test event first and turns it on once that arrives.</p>
+  </header>
+  <div class="card-body flex flex-col gap-md">
+    <div class="field">
+      <label for="new-hook-address">Address</label>
+      <input class="input" type="url" id="new-hook-address" name="address" placeholder="https://" required autocomplete="off" spellcheck="false" pattern="https://.+" title="An address that begins with https://">
+    </div>
+    <div class="field">
+      <label for="new-hook-about">What it is for</label>
+      <input class="input" id="new-hook-about" name="about" autocomplete="off" maxlength="60" aria-describedby="new-hook-about-hint">
+      <p class="field-hint" id="new-hook-about-hint">Such as “Opens an incident”, for whoever finds it failing.</p>
+    </div>
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">Send it</legend>
+      <label class="check"><input type="checkbox" class="checkbox" name="event" value="deployment.succeeded" checked>A deployment goes live</label>
+      <label class="check"><input type="checkbox" class="checkbox" name="event" value="deployment.failed" checked>A deployment fails</label>
+      <label class="check"><input type="checkbox" class="checkbox" name="event" value="domain.expiring">A domain expires within 30 days</label>
+    </fieldset>
+  </div>
+  <footer class="card-footer">
+    <button type="button" class="btn">Cancel</button>
+    <button type="submit" class="btn btn-primary">Send a test</button>
+  </footer>
+</form>`} />
+
+イベントは、ここでは言葉で、配信の一覧ではイベント名で示します。ここを読む利用者はイベントを選ぶ人で、配信の一覧を読む利用者はプログラム内でその名前を検索する人だからです。テストが届いたら、新しい [API キー](/blocks/api-keys)の表示と同じように、エンドポイントの署名鍵を一度だけ表示します。
+
+## 受信側が確認すること \{#receive\}
+
+アドレスさえ見つければ誰でもそこに送信できるので、配信は自らの送信元を証明します。3 つのヘッダーは [Standard Webhooks](https://www.standardwebhooks.com) のもので、ID、送信した時刻（秒）、そしてこの 2 つと本文に対して、エンドポイントの鍵で作った HMAC-SHA256 です。受信側は同じものを作って比較します。
+
+```js name=verify.js
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+/**
+ * `body` is the text as it arrived: parsed and written again, it is no longer what was signed.
+ * `key` is bytes: what follows `whsec_` in the key the page showed, read as base64.
+ */
+export function verify(headers, body, key) {
+  const { 'webhook-id': id, 'webhook-timestamp': sent, 'webhook-signature': signatures = '' } = headers
+  if (!(Math.abs(Date.now() / 1000 - sent) <= 300)) return false
+  const expected = createHmac('sha256', key).update(`${id}.${sent}.${body}`).digest()
+  // More than one stands there while a key is being changed.
+  return signatures.split(' ').some((each) => {
+    const given = Buffer.from(each.replace('v1,', ''), 'base64')
+    return given.length === expected.length && timingSafeEqual(given, expected)
+  })
+}
+```
+
+- **古いものは拒否します。** 5 分あれば 2 つの時計のずれを吸収でき、リクエストを記録した人が翌週に送ることは防げます。
+- **同じ配信が 2 回届くことがあります。** 応答が途中で失われた場合や、誰かが「Send again」（再送）を押した場合です。`webhook-id` は変わらないので、受信側は処理済みの ID を保持し、既知のものには作業を繰り返さず 200 を返します。そのため、このページのボタンは安心して押せます。
+- **先に応答し、作業は後にします。** Atlas が待つのは 10 秒です。レポートを作ってから応答する受信側は、イベントを受け取っていたのに、ここでは「Timeout」と表示されます。
+
+## スクリプトが必要な処理 \{#script\}
+
+行の開閉はスクリプトなしで行われます。`main.js` は、選んだエンドポイントの内容を表示し、送った内容をコピーし、再送します。ここでは、2 回目の試行は少し待つと必ず成功します。アプリケーションでは、返ってきた結果をそのまま表示してください。再び失敗することもあります。署名は配信データとともにサーバーから受け取り、鍵はサーバーに置いたままにします。
+
+## アクセシビリティ \{#accessibility\}
+
+- 開いているエンドポイントには `aria-current` を指定し、その行は表示先の領域を `aria-controls` で指定します。
+- ストリップはリストで、各項目は「arrived」（到達）か「failed」（失敗）と読み上げられ、横の文が全体を要約します。
+- 各配信はネイティブの `details` です。<kbd class="kbd">Enter</kbd> と <kbd class="kbd">Space</kbd> で開き、1 つを開くと直前のものが閉じます。
+- 送信中のボタンは `aria-busy` を持ち、フォーカスを保ち、もう一度押しても何も起きません。まとめて送るボタンは、失敗がなくなると消え、フォーカスは最初の配信に移ります。何が届いたかは `role="status"` が伝えます。
+
+## 関連項目 \{#related\}
+
+逆方向、つまりプログラムが Atlas を呼び出すときに使うのは [API キー](/blocks/api-keys)です。イベントが起きたときに Atlas の中で何かを実行するルールは、[自動化ルール](/blocks/automation)です。
+
+<ComponentLinks slugs={['list', 'uptime', 'accordion', 'badge', 'code', 'copy', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['automation', 'api-keys', 'job-run', 'log-viewer']} />

@@ -1,0 +1,135 @@
+---
+title: "圖表卡片"
+description: "以面板呈現的一張圖表：直接寫出發現的標題、數字、期間切換、圖例，以及可下載資料或改以表格顯示的選單。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+圖表卡片是儀表板上以面板呈現的一張圖表，給先要答案、再看圖的讀者。標題說出圖上正在發生的事，例如「Frankfurt passed Tokyo on Tuesday」（Frankfurt 週二超越 Tokyo），主題和日期放在下方。再往下是數字、切換期間的控制項和[圖表](/components/chart)，這裡是每個區域一條的[折線圖](/charts/line)。
+
+<PagePreview name="default" title="圖表卡片" example="chart-card" caption="選一個期間、從圖例隱藏某個區域，或打開選單查看表格、儲存資料。數字是虛構的。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。[卡片](/components/card)是尺寸容器，因此面板依自身寬度調整：儀表板的三分之一、一半，或一支手機。
+
+它需要腳本：`main.js` 繪製圖表、加總數字、讓標題與顯示內容保持一致，並填入表格和檔案。`data.js` 存放伺服器針對每個期間會送來的內容，包含標題以及標題提到的區域。
+
+## 組成 \{#anatomy\}
+
+- **標題就是發現。** 它隨期間改變，因為週、月、年各有不同的事可說。沒有什麼突出之處時，就用主題當標題。當讀者隱藏了標題提到的區域，卡片會自動這樣做：繪圖區裡沒有 Frankfurt，卻寫著「Frankfurt passed Tokyo」，是沒人能查證的說法。
+- **發現標在繪圖區上。** `references` 的一筆項目在標題所指的時刻畫一條虛線，例如 Frankfurt 領先的那天或它擴充的那個月，並用幾個字說明發生了什麼。
+- **數字是各條線的總和。** 它是一個[統計數值](/components/stat)，附上變化量和比較基準。標籤說明加總的是誰：14 個區域中最忙的三個。從圖例隱藏其中一個，數字、標籤和變化量也會一併扣除，因此圖表上方的數字永遠等於圖中的數字。全部隱藏時沒有數字，卡片會說明在哪裡選取。
+- **期間是一組單選的[分段控制項](/components/segmented)**，同時改變標題、日期、數字和圖形。已隱藏的區域保持隱藏。
+- **每個區域在整個產品中維持同一顏色**：資料序列指定一個[分類色](/components/category)。
+- **資料收在選單裡。**「Show as a table」（以表格顯示）把[表格](/components/table)覆蓋在圖表上，圖表保留原本的位置和高度，版面不移動。「Download CSV」（下載 CSV）儲存同樣的列。兩者都包含目前顯示的區域，數值是繪圖區四捨五入前的完整值：[`chartRows()` 和 `chartCsv()`](/components/chart#table) 讀取繪製圖表時用的選項，但不含被隱藏的資料序列。
+- **尚未結束的月份用虛線。** `partial` 把進入十二月的那段線畫成虛線，才不會被看成下滑。
+
+折線表現走向，所以它的量尺可以不從零開始，這裡的週和月就是如此。長條則不行。
+
+圖表上方的文字長度隨期間而變，而切換控制項不能從剛按下它的手指底下跑掉。因此卡片寬度不到 42rem 時，比較說明不論長短都自成一行；在很窄的卡片中，標頭預留兩行標題的空間，主題和日期則在選單按鈕下方佔滿整個寬度。
+
+## 載入中、尚無資料、失敗 \{#states\}
+
+這是同一張卡片放在儀表板三分之一寬度的樣子，不含數字和切換控制項。此處發現只有一行的空間，因此載入完成的卡片寫「Frankfurt passed Tokyo」，日期交給繪圖區呈現。另外三種狀態與完成狀態同高，繪圖區起點也相同，因此一排卡片在載入時不會跳動。它們都還沒有任何發現，所以標題是主題。
+
+<PagePreview name="states" title="載入中、尚無資料、失敗" behaviors bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={376} tabletHeight={384} phoneHeight={1040} html={`<div class="container-inline">
+  <div class="grid gap-md grid-cols(1) grid-cols(3)@container(--2xl)">
+    <section class="card min-h(316) min-h(332)@container(--2xl) min-h(316)@container(--4xl)" aria-labelledby="chart-loading-title">
+      <header class="card-header">
+        <h2 class="card-title" id="chart-loading-title">Requests by region</h2>
+        <p class="card-description" role="status">Loading the last 7 days…</p>
+      </header>
+      <figure class="chart" id="chart-loading" style="--chart-height: 9rem" aria-busy="true"></figure>
+    </section>
+
+    <section class="card min-h(316) min-h(332)@container(--2xl) min-h(316)@container(--4xl)" aria-labelledby="chart-none-title">
+      <header class="card-header">
+        <h2 class="card-title" id="chart-none-title">Requests by region</h2>
+        <p class="card-description">The last 7 days</p>
+      </header>
+      <figure class="chart" id="chart-none" style="--chart-height: 9rem"></figure>
+      <footer class="card-footer">
+        <a class="btn btn-sm" href="#deploy">Deploy a project</a>
+      </footer>
+    </section>
+
+    <section class="card min-h(316) min-h(332)@container(--2xl) min-h(316)@container(--4xl)" aria-labelledby="chart-failed-title">
+      <header class="card-header">
+        <h2 class="card-title" id="chart-failed-title" tabindex="-1">Requests by region</h2>
+        <p class="card-description fg-danger" role="status" id="chart-failed-note">The last 7 days did not load</p>
+      </header>
+      <figure class="chart" id="chart-failed" style="--chart-height: 9rem"></figure>
+      <footer class="card-footer">
+        <button type="button" class="btn btn-sm" id="chart-failed-retry">Try again</button>
+      </footer>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  const regions = [
+    { name: 'Tokyo', category: 'blue', values: [627, 515, 495, 640, 662, 657, 651] },
+    { name: 'Frankfurt', category: 'orange', values: [596, 478, 455, 604, 688, 716, 722] },
+    { name: 'Virginia', category: 'teal', values: [488, 392, 380, 491, 510, 499, 497] }
+  ]
+  const known = regions.map(function (region) { return { name: region.name, category: region.category, values: [] } })
+  const draw = function (id, series, empty) {
+    return MasterUI.chart(document.getElementById(id), {
+      type: 'line',
+      label: 'Requests by region, 18 to 24 Dec',
+      labels: ['Fri 18', 'Sat 19', 'Sun 20', 'Mon 21', 'Tue 22', 'Wed 23', 'Thu 24'],
+      empty: empty,
+      min: series === regions ? 300 : undefined,
+      format: function (value) { return value + 'K' },
+      tickFormat: function (value) { return value + 'K' },
+      series: series
+    })
+  }
+  draw('chart-loading', known, '')
+  draw('chart-none', [], 'No requests yet')
+  let failed = draw('chart-failed', [], 'No connection')
+  const chart = document.getElementById('chart-failed')
+  const retry = document.getElementById('chart-failed-retry')
+  const note = document.getElementById('chart-failed-note')
+  const title = document.getElementById('chart-failed-title')
+  retry.addEventListener('click', function () {
+    failed()
+    chart.setAttribute('aria-busy', 'true')
+    failed = draw('chart-failed', known, '')
+    note.classList.remove('fg-danger')
+    note.textContent = 'Loading the last 7 days…'
+    title.focus()
+    retry.closest('.card-footer').hidden = true
+    setTimeout(function () {
+      failed()
+      chart.removeAttribute('aria-busy')
+      failed = draw('chart-failed', regions)
+      title.textContent = 'Frankfurt passed Tokyo'
+      note.innerHTML = '<span class="sr-only">Loaded. Frankfurt passed Tokyo. </span>Requests, 18 to 24 Dec'
+    }, 1200)
+  })
+})
+</script>`} />
+
+- **載入中**：日期和區域在數字到達之前就已知道，所以圖表先用它們和尚無值的資料序列繪製。figure 上的 `aria-busy="true"` 讓兩者之間的繪圖區呈現[骨架畫面](/components/skeleton)。
+- **尚無資料**：圖表保留日期，在應該出現線條的地方寫「No requests yet」（尚無請求），頁尾放能帶來第一筆資料的操作。
+- **失敗**：標題下方那行用危險色說明，繪圖區在原因已知時寫出原因，「Try again」（再試一次）放在失敗的那張卡片裡，而不是頁面頂端。按下它：卡片回到載入中，焦點移到標題，因為按鈕會消失。
+
+重新整理已顯示的數字不屬於以上任何一種。新數字到達之前保留舊的。
+
+## 無障礙 \{#accessibility\}
+
+- 面板是以標題命名的 `<section>`。
+- 圖表是一個清單，只有一個 Tab 停駐點：方向鍵在日期間移動，每一天是一句包含各區域數值的話。圖例是核取方塊。
+- 一個 `role="status"` 說明按下操作後改變了什麼：切換期間後的新標題和數字、隱藏區域後的數字，以及表格已取代圖表。在需要載入的卡片中，標題下方那行就是這個狀態區，數字到達時它會說「Loaded」（已載入）和發現。
+- [選單](/components/menu)是由按鈕組成的彈出面板；選擇後焦點回到它的按鈕。表格在鍵盤可到達的具名區域中捲動。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['chart', 'card', 'stat', 'segmented', 'menu', 'table', 'scroll-area', 'category', 'skeleton']} />
+
+<ComponentLinks kind="charts" slugs={['line', 'area', 'bar']} />
+
+<ComponentLinks kind="blocks" slugs={['kpi-cards', 'traffic-sources', 'date-filter']} />
+
+<ComponentLinks kind="pages" slugs={['dashboard']} />

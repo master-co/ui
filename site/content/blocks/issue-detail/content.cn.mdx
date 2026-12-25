@@ -1,0 +1,93 @@
+---
+title: "事项详情"
+description: "一个事项，旁边是状态、负责人、优先级、标签和日期，在哪里读就在哪里改，下面是子任务和关联链接。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+一个事项页会被打开很多次，每次只改一两个词：有人认领、推进状态、定个日期。所以它没有编辑模式。每个属性都在阅读的位置直接修改，描述占据宽栏，因为大家来就是为了读它。
+
+<PagePreview name="default" title="事项详情" example="issue-detail" caption="按下属性即可修改，按下标题即可重命名，按下子任务即可完成它。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **标题使用[行内编辑](/components/editable)。** 它读起来是标题，按下后在原位以相同字体打开一个字段。Enter 保存，Esc 恢复原文。
+- **每个属性是一个名称配一个低调的按钮。** 静止时值看起来就是文字，与其他值左右对齐，一个淡淡的小箭头表示可以修改，毕竟用手指操作时无法靠悬停来发现这一点。指针移上去或获得焦点时按钮才显形，五个控件就不会看起来像一张表单。
+- **每一项选择对应一个[菜单](/components/menu)。** 菜单行是带图标或头像的原生单选按钮，选中一项即关闭菜单。标签用复选框，菜单保持打开，因为标签常常一次选两个。
+- **日期在弹出层中打开一个[日历](/components/calendar)**，下面有“No date”（不设日期）。能设置的日期就必须能去掉。
+- **每个值都有文字。** 图标和头像只是帮眼睛找到它。
+- **子任务是一个[核对清单](/components/checklist)**，标题旁有进度环和“2 of 4”（4 项中已完成 2 项）。
+- **链接说明彼此的关系。** “Waiting for Po-han Chen”（在等 Po-han Chen）和“waits for this issue”（在等本事项）正是读者原本要点进链接才能弄清的事。
+- **空间较窄时，属性移到标题下方**、描述之前：在手机上，人们通常想知道的是谁在负责、什么时候到期。
+
+没有负责人、标签或日期的事项仍保留这些行，以“No one”（无人负责）、“Add a label”（添加标签）和“No date”作为按钮。事项下方的讨论是单独的区块，即[评论](/blocks/comments)；事项发生过什么则是[动态记录](/blocks/activity-feed)。
+
+## 新建事项 \{#new\}
+
+第一次填写时什么值都还没有，用表单正合适。同样的属性在这里是原生[下拉选择框](/components/select)，常用的答案已经预选，因此只填标题就够了。它们无需脚本即可工作，并随表单一起提交。这里没有“Clear”（清空）：放在“Create”（创建）旁边，它只会让人不小心丢掉写好的描述。
+
+<PagePreview name="new" title="新建事项" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={480} tabletHeight={480} phoneHeight={480} html={`<section class="container-inline max-w(560) mx-auto" aria-labelledby="new-issue-title">
+  <form class="sheet flex flex-col gap-lg p-lg" id="new-issue">
+    <h2 class="heading heading-sm" id="new-issue-title">New issue in Regions</h2>
+    <div class="flex flex-col gap-md">
+      <label class="field">Title
+        <input class="input" name="title" required maxlength="80" autocomplete="off" placeholder="What should be different?">
+      </label>
+      <label class="field">Description
+        <textarea class="input" name="description" rows="3"></textarea>
+      </label>
+      <div class="grid grid-cols(2) gap-sm">
+        <label class="field">Assignee
+          <select class="select" name="assignee">
+            <option class="select-option" value="">No one yet</option>
+            <option class="select-option">Po-han Chen</option>
+            <option class="select-option">Misaki Sato</option>
+            <option class="select-option">Kenta Nakamura</option>
+            <option class="select-option">Seo-yeon Kim</option>
+          </select>
+        </label>
+        <label class="field">Priority
+          <select class="select" name="priority">
+            <option class="select-option">Urgent</option>
+            <option class="select-option">High</option>
+            <option class="select-option" selected>Normal</option>
+            <option class="select-option">Low</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div class="flex items-center justify-between gap-md">
+      <p class="m(0) min-w(0) (overflow-wrap:anywhere) fg-text-muted" role="status" id="new-issue-status">Everyone in the project can see it.</p>
+      <button type="submit" class="btn btn-primary shrink(0)">Create issue</button>
+    </div>
+  </form>
+</section>
+<script>
+let number = 48
+document.getElementById('new-issue').addEventListener('submit', function (event) {
+  event.preventDefault()
+  document.getElementById('new-issue-status').textContent = 'REG-' + number++ + ' is created: ' + this.elements.title.value
+  this.reset()
+  this.elements.title.focus()
+})
+</script>`} />
+
+## 哪些操作需要脚本 \{#script\}
+
+弹出层的打开和关闭不需要脚本。示例挂载 `menu`、`calendar` 和 `editable` [行为脚本](/guide/behaviors)，然后把选中行复制回按钮，从而写入每次的选择，图标和文字只需维护一处。每次改动即时保存。如果服务器拒绝某次改动，恢复旧值，并在状态行里说明原因。
+
+## 无障碍 \{#accessibility\}
+
+- 属性是一个 `<dl>`。每个按钮以属性名加当前值命名，如“Status In progress”（状态 进行中），其菜单以属性名命名。
+- 方向键在菜单中移动但不选中；Enter 或 Space 选中，焦点回到按钮。
+- 每次改动由同一个 `role="status"` 播报：“Priority is now Urgent.”（优先级现为紧急。）在屏幕上，变化后的值本身就是反馈。
+- 姓名旁的头像对辅助技术隐藏。子任务中头像单独出现，由它来承载姓名。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['editable', 'menu', 'calendar', 'checklist', 'progress', 'badge', 'select', 'list']} />
+
+<ComponentLinks kind="blocks" slugs={['tasks', 'comments', 'activity-feed']} />

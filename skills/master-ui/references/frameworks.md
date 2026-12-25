@@ -22,6 +22,7 @@ These hold a value, render rows from data, join parts by id or have a lifetime, 
 | Component | Renders the contract of | The framework owns |
 | --- | --- | --- |
 | `avatar` | avatar | Which of the photo and its fallback shows, as the photo loads or fails |
+| `barcode` | barcode | What the code holds; the drawing, written from `barcodeLayout()` as it renders |
 | `calendar` | calendar | The value, the month it draws |
 | `carousel` | carousel | The current slide, the slides, the ids that join each dot to its slide |
 | `cascader` | cascader | The value, the options, the levels it loads as they open |
@@ -40,6 +41,7 @@ These hold a value, render rows from data, join parts by id or have a lifetime, 
 | `field` | input (`field`) | The ids that join the label, the control, the hint and the error |
 | `gantt` | gantt | The ranges, the rows |
 | `gradient` | gradient | The gradient: its type, its angle or centre, and its stops |
+| `hold` | hold | The two labels, the status beside the button, the lifetime of the behavior that times the press |
 | `kanban` | kanban | The arrangement: which items each column holds and in what order; the columns, the items, the ids that join a column to its title and a move button to the mover |
 | `listbox` | listbox | The value, the options |
 | `log` | scroll-area | Whether it follows the end, the lifetime of its behavior |

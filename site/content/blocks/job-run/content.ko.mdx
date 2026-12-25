@@ -1,0 +1,68 @@
+---
+title: "작업 실행"
+description: "파이프라인의 한 번의 실행을 단계와 작업별로 보여 줍니다. 무엇이 통과하고 실패했는지, 그 때문에 무엇이 시작되지 못했는지, 각각 얼마나 걸렸는지 알려 주고, 실패한 작업을 다시 실행할 수 있게 합니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+작업 실행 화면은 배포가 나가지 않았다는 메시지를 받은 사람이 여는 화면입니다. 무엇이 실행을 멈춰 세웠는지, 그 탓에 무엇이 실행되지 못했는지, 다시 시도할지를 알고 싶어 합니다. 단계는 실행 순서대로 놓이고, 작업 하나가 [목록](/components/list)의 한 행이며, 실패한 작업은 하위 단계의 [트레이스](/components/trace)로 그 아래에 이미 펼쳐져 있습니다.
+
+<PagePreview name="default" title="작업 실행" example="job-run" touchHeight={{ desktop: 728, tablet: 856, phone: 1192 }} caption="아무 작업이나 열어 하위 단계를 보세요. 브라우저 테스트를 다시 실행해 보세요. 통과한 결과는 유지되고, 나머지는 알아서 이어지며, 도중에 중지할 수 있습니다. 시계는 실제보다 여덟 배 빠르게 갑니다." />
+
+블록은 복사해 사용하는 마크업입니다. 페이지의 텍스트 색상과 크기를 따르며, 미리보기에서는 body에 `fg-text-body text-sm` 클래스를 설정합니다. 각 블록은 크기 컨테이너이므로 넓은 페이지, 사이드바 너비의 공간, 대화 상자 어디서든 자체 너비에 맞춰 배치가 바뀝니다.
+
+## 구성 요소 \{#anatomy\}
+
+- **첫 문장만으로 페이지 전체의 답이 됩니다.** 어느 작업이 실패했는지, 아무것도 배포되지 않았다는 것, 사이트가 여전히 무엇을 제공하고 있는지입니다. 방문자에게 영향이 있는지만 알면 되는 사람은 거기서 읽기를 마칠 수 있습니다.
+- **단계는 열이며 번호가 붙습니다.** 한 열의 작업은 나란히 실행되고, 열은 앞 열이 통과해야 시작됩니다. 중간 너비에서는 두 열, 휴대폰에서는 한 열이 되며, 번호가 무엇이 다음인지 계속 알려 줍니다.
+- **색은 실패에만 있습니다.** 통과한 작업에는 흐릿한 체크 표시가, 시작되지 않은 작업에는 빈 원과 “Not run”(실행 안 됨)이 있습니다. 빨간 표시는 페이지에서 유일하게 눈에 띄는 것입니다. 살펴봐야 할 것이 그것이기 때문입니다.
+- **걸린 시간이 각 행의 끝에 놓이며** 고정폭 숫자를 쓰므로, 가장자리를 눈으로 훑으면 느린 작업을 찾을 수 있습니다.
+- **작업은 그 자리에서 열립니다.** 고른 행은 오목한 영역에서 작은 시트로 솟아오르고, 하위 단계는 단계들 아래에서 읽습니다. 실패한 하위 단계는 [로그](/blocks/log-viewer) 전체가 아니라 테스트가 출력한 줄로 이유를 알려 줍니다.
+- **시작하지 않은 작업은 무엇을 기다리는지 말합니다.** 다른 행이 시간을 적는 자리에 “Waits for browser tests”(브라우저 테스트 대기)를 적으므로, 있지도 않은 오류를 찾는 사람이 없습니다.
+- **주요 버튼에는 다시 실행할 작업의 이름이 있습니다.** 통과한 것은 두 번 실행하지 않습니다. 실행되는 동안에는 버튼 자리에 Stop(중지)이 오고, 모두 통과하면 사이트로 가는 링크가 옵니다.
+
+## 시간이 어디에 쓰였는가 \{#time\}
+
+모두 통과했는데도 너무 오래 걸리는 실행은 다른 질문을 낳습니다. 하나의 시간 축 위에 [간트 차트](/components/gantt)로 그리면, 어떤 작업이 나란히 실행되었고 모두가 기다린 작업이 무엇인지 드러납니다.
+
+<PagePreview name="time" title="시간이 어디에 쓰였는가" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={448} tabletHeight={448} phoneHeight={640} html={`<section class="card container-inline max-w(760) mx-auto" aria-labelledby="run-time-title">
+  <header class="card-header">
+    <h2 class="card-title" id="run-time-title">Browser tests take 1 min 4 s of 2 min 27 s</h2>
+    <p class="card-description">Deployment of 4f021c8, <time datetime="2026-12-25T11:40">today at 11:40</time>. Lint and types already run beside the unit tests.</p>
+  </header>
+  <div class="card-body">
+    <ol class="gantt" style="--gantt-from: 0; --gantt-to: 5" aria-label="Jobs, by when they ran">
+      <li class="gantt-row gantt-scale" aria-hidden="true"><ol class="gantt-ticks"><li>0 s</li><li>30 s</li><li>1 min</li><li>1:30</li><li>2 min</li></ol></li>
+      <li class="gantt-row" style="--from: 0; --to: .3"><span class="gantt-label">Lint <span class="text-xs fg-text-muted font-regular">9 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:00 to 0:09</span></span></li>
+      <li class="gantt-row" style="--from: 0; --to: .233"><span class="gantt-label">Types <span class="text-xs fg-text-muted font-regular">7 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:00 to 0:07</span></span></li>
+      <li class="gantt-row" style="--from: 0; --to: .6"><span class="gantt-label">Unit tests <span class="text-xs fg-text-muted font-regular">18 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:00 to 0:18</span></span></li>
+      <li class="gantt-row" style="--from: .6; --to: 2.2"><span class="gantt-label">Build <span class="text-xs fg-text-muted font-regular">48 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:18 to 1:06</span></span></li>
+      <li class="gantt-row" aria-current="true" style="--from: 2.2; --to: 4.333"><span class="gantt-label">Browser tests <span class="text-xs fg-text-muted font-regular">1 min 4 s</span></span><span class="gantt-bar"><span class="sr-only">from 1:06 to 2:10</span></span></li>
+      <li class="gantt-row" style="--from: 2.2; --to: 3.233"><span class="gantt-label">Accessibility <span class="text-xs fg-text-muted font-regular">31 s</span></span><span class="gantt-bar"><span class="sr-only">from 1:06 to 1:37</span></span></li>
+      <li class="gantt-row" style="--from: 4.333; --to: 4.8"><span class="gantt-label">Send to regions <span class="text-xs fg-text-muted font-regular">14 s</span></span><span class="gantt-bar"><span class="sr-only">from 2:10 to 2:24</span></span></li>
+      <li class="gantt-row" style="--from: 4.8; --to: 4.9"><span class="gantt-label">Switch atlas.dev <span class="text-xs fg-text-muted font-regular">3 s</span></span><span class="gantt-bar"><span class="sr-only">from 2:24 to 2:27</span></span></li>
+    </ol>
+  </div>
+</section>`} />
+
+제목이 곧 알아낸 결론이며, 제목이 가리키는 막대는 잉크색입니다. 대부분의 막대는 너무 짧아 걸린 시간을 담을 수 없으므로 작업 이름 옆에 적습니다. 시작하고 끝난 시각은 스크린 리더를 위해 둡니다.
+
+## 스크립트가 필요한 동작 \{#script\}
+
+실행과 실패한 작업의 하위 단계는 서버가 작성하는 마크업입니다. `main.js`는 작업을 열고, 실행을 다시 시작하며, 실행이 보고하는 내용을 그립니다. 실행이 진행되는 동안 하위 단계 영역은 실행 중인 작업을 따라가지만, 사용자가 다른 작업을 열면 그때부터 화면은 사용자가 연 작업에 머뭅니다.
+
+## 접근성 \{#accessibility\}
+
+- 단계는 순서 있는 목록이어서 스크린 리더가 직접 순서를 세므로, 번호는 스크린 리더에서 숨깁니다. 각 단계에는 제목과 작업 목록이 있으므로, 작업보다 먼저 “Test, 2 items”(Test, 항목 2개)를 듣습니다.
+- 행은 “Browser tests, Failed, 1 min 4 s”(브라우저 테스트, 실패, 1분 4초)처럼 시간보다 상태를 먼저 말합니다. 표시는 숨기며, 어떤 상태도 색만으로 전하지 않습니다.
+- 열려 있는 작업은 `aria-current`이며, 행은 `aria-controls`로 자신이 채우는 영역을 가리킵니다.
+- 시작하거나 중지하면 포커스는 누른 버튼의 자리를 대신한 버튼으로 옮겨 갑니다. 각 작업의 시작, 중지, 종료는 완료된 작업 수와 함께 `role="status"`로 알리며, 초는 알리지 않습니다.
+
+## 관련 항목 \{#related\}
+
+모든 행이 앞 행을 기다리는 목록에는 단계가 필요 없습니다. 그것은 [트레이스](/components/trace)입니다. 사람이 직접 밟아 가는 절차는 [단계](/components/steps) 컴포넌트로 보여 주고, 시각과 함께 일어난 일은 [타임라인](/components/timeline)입니다. 작업이 출력한 줄은 [로그 뷰어](/blocks/log-viewer)에서 읽습니다.
+
+<ComponentLinks slugs={['list', 'trace', 'gantt', 'badge', 'code', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['log-viewer', 'change-review', 'webhooks']} />

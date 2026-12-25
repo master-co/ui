@@ -1,0 +1,153 @@
+---
+title: "時計"
+description: "時刻と、その場所が昼か夜かを示す、小さな丸い文字盤です。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+時計は、ある場所がいま何時なのかを示します。複数の場所を一度に見比べて、どこがまだ昼なのかを知りたい利用者のためのものです。針が時刻を伝え、文字盤が昼と夜を区別します。ライトでもダークでも、文字盤は 6 時から 18 時まではパール色、それ以外の時間は暗い色です。数字で書いた時刻、場所、日付は、通常のテキストとして横に置きます。
+
+<ComponentPreview name="default" height={200} mediumHeight={200} narrowHeight={360} title="時計" background="plain" bodyClass="flex items-center justify-center p-lg" caption="時計は時を刻みます。短いスクリプトが 1 分ごとに針を動かします。日付が利用者のいる場所と異なる場合は、その旨を表示します。" html={`<ul class="(list-style:none) m(0) p(0) flex flex-wrap justify-center gap(40) text-sm fg-text-body">
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="America/New_York">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 9; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">New York</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-25T09:17">09:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day></span>
+    </div>
+  </li>
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="Europe/London">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 14; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">London</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-25T14:17">14:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day></span>
+    </div>
+  </li>
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="Asia/Taipei">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 22; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">Taipei</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-25T22:17">22:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day></span>
+    </div>
+  </li>
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="Australia/Sydney">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 1; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">Sydney</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-26T01:17">01:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day>Tomorrow</span>
+    </div>
+  </li>
+</ul>
+<script>
+  var places = document.querySelectorAll('[data-zone]')
+  function read(now, zone) {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'short' }).format(now).split(' ')
+  }
+  function tick() {
+    var now = new Date()
+    var here = read(now)[0]
+    places.forEach(function (place) {
+      var there = read(now, place.dataset.zone)
+      var clock = place.querySelector('.clock')
+      var time = place.querySelector('time')
+      clock.style.setProperty('--clock-hour', Number(there[1].slice(0, 2)))
+      clock.style.setProperty('--clock-minute', Number(there[1].slice(3)))
+      time.dateTime = there.join('T')
+      time.textContent = there[1]
+      place.querySelector('[data-day]').textContent = there[0] > here ? 'Tomorrow' : there[0] < here ? 'Yesterday' : ''
+    })
+    setTimeout(tick, 60000 - Date.now() % 60000)
+  }
+  tick()
+</script>`} />
+
+## 時刻の指定 \{#time\}
+
+文字盤には、0～23 の `--clock-hour` と、0～59 の `--clock-minute` の 2 つの数値を指定します。残りは文字盤が計算します。2 本の針（短針は時と時の間まで進みます）と、文字盤の色です。昼と夜は針と同じ「時」の値から決まるため、両者が食い違うことはありません。
+
+数値をサーバーで書き込めば、スクリプトがなくても、ページを生成した時点の正しい時刻を示します。時刻を合わせ続けるには、上の例のように、スクリプトで `Intl.DateTimeFormat` から各タイムゾーンの時と分を取得し、毎分ちょうどに書き直します。時差の時間数ではなく `Europe/London` のような名前を使うため、夏時間にも対応できます。アニメーションはありません。1 分ごとに分針が 6 度動きます。
+
+## 日付 \{#day\}
+
+利用者と日付が異なる場所では、それを言葉で伝え、同じ場合は日付を書きません。01:17 の横に「Tomorrow」（明日）とあれば、相手が深夜なのに電話してしまうのを防げます。文字盤では日付を伝えられません。
+
+## 名前の横に置く \{#small\}
+
+`--clock-size` で直径を指定すると、針と目盛りもそれに合わせて変わります。2.5rem 以下では、12 本の目盛りはつながって見えるため、12、3、6、9 の位置にだけ目盛りを付けます。1.75rem の時計は行の末尾に置く印になり、昼か夜かがひと目でわかります。電話してよいかどうかは、横に書いた時刻が伝えます。1.5rem より小さいと針が短すぎて読めないため、時刻だけを書いてください。
+
+<ComponentPreview name="small" height={272} title="名前の横に置く" background="plain" bodyClass="flex justify-center p-lg" html={`<ul class="(list-style:none) m(0) p(0) w-full max-w(360) text-sm fg-text-body">
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="Asia/Taipei">
+    <img class="avatar" src="/demo/people/pohan-chen.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Po-han Chen</span><span class="text-xs fg-text-muted">Taipei<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T22:17">22:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 22; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="Asia/Seoul">
+    <img class="avatar" src="/demo/people/seoyeon-kim.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Seo-yeon Kim</span><span class="text-xs fg-text-muted">Seoul<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T23:17">23:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 23; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="Europe/London">
+    <img class="avatar" src="/demo/people/misaki-sato.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Misaki Sato</span><span class="text-xs fg-text-muted">London<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T14:17">14:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 14; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="America/New_York">
+    <img class="avatar" src="/demo/people/kenta-nakamura.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Kenta Nakamura</span><span class="text-xs fg-text-muted">New York<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T09:17">09:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 9; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+</ul>
+<script>
+  var places = document.querySelectorAll('[data-zone]')
+  function read(now, zone) {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'short' }).format(now).split(' ')
+  }
+  function tick() {
+    var now = new Date()
+    var here = read(now)[0]
+    places.forEach(function (place) {
+      var there = read(now, place.dataset.zone)
+      var clock = place.querySelector('.clock')
+      var time = place.querySelector('time')
+      clock.style.setProperty('--clock-hour', Number(there[1].slice(0, 2)))
+      clock.style.setProperty('--clock-minute', Number(there[1].slice(3)))
+      time.dateTime = there.join('T')
+      time.textContent = there[1]
+      place.querySelector('[data-day]').textContent = there[0] > here ? ', tomorrow' : there[0] < here ? ', yesterday' : ''
+    })
+    setTimeout(tick, 60000 - Date.now() % 60000)
+  }
+  tick()
+</script>`} />
+
+時刻が 1 つだけなら、時計は必要ありません。「Call at 14:00」（14:00 に電話）はどんな文字盤よりも早く読め、横に時計を置いても装飾にしかなりません。
+
+## アクセシビリティ \{#accessibility\}
+
+文字盤には `aria-hidden="true"` を指定します。横の `<time>` にある時刻を繰り返しているだけだからです。スクリーンリーダーは、場所、時刻、日付を読み上げます。リストをライブリージョンにしてはいけません。毎分読み上げられてしまいます。強制カラーモードでは、文字盤は明るい色と暗い色を保ち、文字色の輪郭線が付きます。この 2 色こそが、文字盤の伝える内容だからです。
+
+## クラス \{#classes\}
+
+<ContractTable name="clock" />
+
+## カスタムプロパティ \{#custom-properties\}
+
+<ContractTable name="clock" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['countdown', 'gauge', 'stat', 'calendar']} />
+
+## ソース \{#source\}
+
+<ComponentSource name="clock" />

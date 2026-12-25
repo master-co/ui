@@ -1,0 +1,85 @@
+---
+title: "재고 현황"
+description: "먼저 떨어질 것부터 보여 줍니다. 지금 속도로 며칠 남았는지, 발주된 것은 무엇인지, 몇 개를 다시 발주할지 제안합니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+재고 블록은 발주 담당자의 할 일 목록입니다. 카라페 아홉 개는 넉넉할 수도 위기일 수도 있습니다. 얼마나 팔리고 납품에 얼마나 걸리는지에 달려 있습니다. 그래서 행은 남은 개수가 아니라 바닥나는 시점으로 정렬하며, 각 행은 무엇을 해야 하는지 말합니다. 제때 받으려면 언제까지 발주해야 하는지, 또는 이미 무엇이 오고 있는지입니다.
+
+<PagePreview name="default" title="재고 현황" example="stock-levels" caption="Reorder(재발주)를 눌러 보세요. 대화 상자가 수량을 제안하고, 행이 도착일을 알려 줍니다. 어디로도 전송되는 것은 없습니다." />
+
+블록은 복사해 사용하는 마크업입니다. 페이지의 텍스트 색상과 크기를 따르며, 미리보기에서는 body에 `fg-text-body text-sm` 클래스를 설정합니다. 각 블록은 크기 컨테이너이므로 넓은 페이지, 사이드바 너비의 공간, 대화 상자 어디서든 자체 너비에 맞춰 배치가 바뀝니다.
+
+## 구성 요소 \{#anatomy\}
+
+- **제목은 오늘 해야 할 일을 셉니다.** 한 상품은 발주품이 도착하기 전에 떨어지며 오고 있는 것도 없습니다. 발주하면 제목은 발주가 필요한 상품이 없다고 말합니다.
+- **일수 다음에 날짜입니다.** “Lasts 3 days, until 28 Dec”(3일분, 12월 28일까지)는 보유 수량을 최근 4주간의 하루 판매량으로 나눈 값입니다. 계산에 쓴 두 숫자는 이름 아래에 둡니다.
+- **조언은 납품 기간을 뺀 결과입니다.** 발주에 12일이 걸리므로, 1월 8일까지 버티는 볼은 12월 27일까지 발주해야 합니다. “Order today”(오늘 발주)는 이 날이 이미 지났다는 뜻입니다. 카라페는 12월 28일에 떨어지고, 발주하면 다음 물량이 1월 6일에 도착합니다. 대화 상자는 그 9일 동안 재고가 없다고 알리며, 이 조언만 위험 잉크색입니다.
+- **오고 있는 물량이 버튼 자리를 차지합니다.** 램프는 품절이지만 할 일이 없습니다. 1월 4일에 24개가 도착합니다.
+- **주요 버튼은 하나입니다.** 모든 행을 발주할 수 있지만, 오늘 해야 하는 것만 잉크색으로 채운 버튼을 가집니다.
+- **계산은 [대화 상자](/components/dialog)가 해 둡니다.** 도착일부터 30일 동안 쓸 상자 단위 수량을 제안하고, 다른 수량이면 며칠을 가는지 알려 주며, 버튼에 수량을 담습니다. 그날 선반에 남아 있을 재고도 계산에 넣습니다. 냅킨 링이 48개 남으므로 72개만 더 있으면 됩니다. [스테퍼](/components/stepper)는 상자 단위로 움직입니다.
+
+휴대폰에서는 행에 사진, 이름, 재고가 가는 기간, 조언, 버튼이 남습니다.
+
+### 스크립트가 읽는 것 \{#script\}
+
+행과 날짜, 제목은 서버가 작성합니다. `main.js`는 대화 상자를 열고 행의 속성 네 가지로 발주 수량을 계산합니다. 보유 수량 `data-left`, 하루 판매량 `data-rate`, 한 상자의 개수 `data-carton`, 개당 가격 `data-cost`입니다. 맨 위의 상수 세 개를 바꾸세요. 발주에서 납품까지의 일수 `LEAD`, 한 번의 발주로 버틸 일수 `COVER`, 그리고 재고를 센 서버의 날짜여야 하는 `TODAY`입니다. 미리보기가 “Ordered”(발주됨)라고 하는 지점에서는 먼저 발주를 보내고, 접수된 뒤에만 행을 바꾸세요.
+
+각 행은 넓은 행용과 좁은 행용으로 같은 문구를 두 번 담고, 둘 중 하나만 그립니다. 양쪽의 조언에는 `data-stock-next`가 있으므로, 발주하면 둘 다 바뀝니다.
+
+## 입고 예정 \{#coming\}
+
+입고품을 푸는 사람의 질문은 다릅니다. 무엇이 언제 들어오는가입니다. 이미 도착한 것이 맨 앞에 오고 버튼이 있습니다. 지연은 새 날짜와 [배지](/components/badge)로 두 번 말합니다. 누군가 이전 날짜를 고객에게 약속했을 수 있기 때문입니다.
+
+<PagePreview name="coming" title="입고 예정" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={344} tabletHeight={344} phoneHeight={344} html={`<section class="card max-w(560) mx-auto" aria-labelledby="coming-title">
+  <header class="card-header">
+    <h2 class="card-title" id="coming-title">On the way</h2>
+    <p class="card-description">1 delivery is here, 2 are coming</p>
+  </header>
+  <ul class="list list-wrap" aria-labelledby="coming-title">
+    <li class="list-row">
+      <img class="list-media list-thumbnail" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt="" width="40" height="40">
+      <div class="list-body">
+        <h3 class="list-title">8 × Bentwood armchair</h3>
+        <p class="list-description">Arrived today at 9:20</p>
+      </div>
+      <span class="list-end self-center"><a class="btn btn-sm" href="#count">Count in</a></span>
+    </li>
+    <li class="list-row">
+      <img class="list-media list-thumbnail" src="/demo/scenes/wallpaper-dawn-silk-4x3.webp" alt="" width="40" height="40">
+      <div class="list-body">
+        <h3 class="list-title">60 × Washed linen throw</h3>
+        <p class="list-description">Tuesday 29 December</p>
+      </div>
+      <span class="list-end">In 4 days</span>
+    </li>
+    <li class="list-row">
+      <img class="list-media list-thumbnail" src="/demo/scenes/interior-desk-window-4x3.webp" alt="" width="40" height="40">
+      <div class="list-body">
+        <h3 class="list-title">24 × Pleated table lamp</h3>
+        <p class="list-description">Now 4 January, 5 days late</p>
+      </div>
+      <span class="list-end"><span class="badge badge-warning badge-dot">Late</span></span>
+    </li>
+  </ul>
+</section>`} />
+
+계절을 타거나 지난주에 행사를 한 상품은 판매 속도가 실제와 어긋납니다. 상품 페이지에서 하루 판매량을 바꿀 수 있게 하고, 직접 설정한 값이면 행에 표시하세요. 부족한 것이 없으면 목록을 유지하고 제목이 그렇게 말하게 하세요. “Nothing to order before 6 January”(1월 6일 전에는 발주할 것 없음)처럼 씁니다.
+
+## 접근성 \{#accessibility\}
+
+- 행은 목록이며, 각 이름은 링크가 있는 `<h3>`입니다. 모든 버튼은 “Reorder Oak serving bowl”(Oak serving bowl 재발주)처럼 어느 상품을 발주하는지 말합니다.
+- 대화 상자는 수량에 포커스를 둔 채 열리고 Escape로 닫히며, 포커스는 버튼으로 돌아갑니다. 발주한 뒤에는 그 버튼이 사라지므로 포커스는 상품 이름으로 갑니다.
+- `role="status"`가 몇 개를 발주했고 언제 도착하는지 알립니다. 열린 대화 상자 뒤의 페이지는 읽히지 않으므로, 대화 상자 안의 두 번째 status가 발주가 거절된 이유를 말합니다.
+- 발주할 수 없는 수량은 입력란에서 그에 맞는 문구로 거절합니다. “Whole cartons of 6 only”(6개들이 상자 단위만 가능), “960 at most in one order”(한 번에 최대 960개), “Order at least 6”(6개 이상 발주)입니다. 값이 올바를 때까지 합계와 버튼의 수치는 사라집니다.
+- 사진의 `alt`는 비워 둡니다. 옆의 이름이 같은 것을 말합니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['dialog', 'stepper', 'button', 'list', 'badge', 'surface', 'input']} />
+
+<ComponentLinks kind="blocks" slugs={['product-list', 'table-view', 'needs-attention']} />
+
+<ComponentLinks kind="pages" slugs={['dashboard']} />

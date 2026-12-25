@@ -1,0 +1,109 @@
+---
+title: "匯入欄位對應"
+description: "把檔案的欄對應到系統欄位，每個對應旁附上檔案中的值，並指出缺了什麼、有多少列可以匯入。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+從選好檔案到匯入之間，得有人說明每一欄是什麼。這個區塊自己完成大部分，只問剩下的。像 `contact` 這樣的名稱可能是任何東西，所以旁邊列出前幾筆值；底部則在寫入任何資料前，先說明目前的對應會得到什麼結果。
+
+<PagePreview name="default" title="匯入欄位對應" example="import-mapping" caption="「Email」還沒有對應的欄。按「Use Email」（使用 Email），或按「Import」（匯入）看它會帶你到哪裡。再試試不符合的欄位，或已被其他欄使用的欄位。「Another file」（換一個檔案）和「See the customers」（查看客戶）原本會離開這個區塊，在這裡則不會前往任何地方。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **一個[表格](/components/table)，檔案的每一欄占一列**：檔案中原本的欄名、前幾筆值，以及要匯入的欄位。空間窄時三者上下堆疊。
+- **對應用原生[下拉選單](/components/select)。** 必填欄位排在前面，自成一組並註明；「Do not import」（不匯入）和其他選項一樣是一個選擇。
+- **有把握的猜測直接套用，沒把握的只提議。** 認得出的欄名已經對應好。只能從值看出端倪時，該列寫著「Looks like email addresses」（看起來是電子郵件地址），按一下即可同意。
+- **日期要說明是怎麼判讀的。** 03/04/2026 在某個國家是 4 月，在另一個是 3 月。這裡的 17/04/2026 只有一種讀法，所以該列寫「3 April 2026」（2026 年 4 月 3 日），什麼都不問。如果沒有任何值能確定讀法，就像 `contact` 那一列提議 Email 一樣，在那一行提供兩種讀法，選定前不把任何列算作可匯入。
+- **一個欄位只來自一欄。** 第二次選它會把它移過來，底部會指出哪一欄失去了它。用方向鍵只是路過的欄位，會還給原本那一欄。
+- **底部就是答案**：「1,268 of 1,284 rows are ready. 16 have no email and will be skipped.」（1,284 列中有 1,268 列可匯入；16 列沒有電子郵件，將略過。）按鈕上再寫一次數字。
+- **按鈕一律可以按。** 太早按時，它把焦點移到擋住匯入的那一欄。
+
+沒有欄名列的檔案用的是同一個表格：欄名稱為「Column 1」和「Column 2」，只靠值來對應。選擇和傳送檔案在這之前，屬於[檔案上傳](/blocks/file-upload)。
+
+匯入後，同一個位置說明進來了幾筆、幾筆沒進來。耗時的匯入在離開頁面後繼續進行：在列出工作的地方顯示進度，並以電子郵件寄出結果。
+
+## 需要檢查的資料列 \{#rows\}
+
+缺電子郵件的那 16 列，直接略過很容易。當每列的問題各不相同時，就把那些列顯示出來。每列附上它在檔案中的行號、原本寫的值，以及用文字說明的問題；其他資料不會因它們而卡住。
+
+這四列可以另存成檔案帶走，問題單獨放一欄，在試算表中修正後再匯入。寫檔方式比照[匯出](/blocks/export)：含逗號、引號或換行的值要加引號；以 `=`、`+`、`-` 或 `@` 開頭的值前面加撇號，否則試算表會當成公式執行。匯入時再把那個撇號拿掉。
+
+<PagePreview name="rows" title="需要檢查的資料列" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={440} tabletHeight={440} phoneHeight={656} caption="下載這四列來修正，其餘的現在就匯入。" html={`<section class="container-inline max-w(720) mx-auto" aria-labelledby="rows-title">
+  <div class="sheet">
+    <header class="flex flex-col gap-2xs px-lg pt-lg pb-md">
+      <h2 class="heading heading-sm" id="rows-title">4 rows need a look</h2>
+      <p class="m(0) fg-text-muted (text-wrap:pretty)" role="status" id="rows-status">The other 1,092 rows of subscribers.csv are ready.</p>
+    </header>
+    <div class="px-lg pb-xs">
+      <table class="table-grid table-stack-sm (--table-padding-x:0px)" role="table" aria-labelledby="rows-title" style="--table-columns: 5rem minmax(0, 1fr) minmax(0, 1.2fr); --table-label-width: 4rem">
+        <thead class="table-group" role="rowgroup">
+          <tr class="table-grid-row" role="row">
+            <th class="table-heading" role="columnheader" scope="col">Line</th>
+            <th class="table-heading" role="columnheader" scope="col">In the file</th>
+            <th class="table-heading" role="columnheader" scope="col">What is wrong</th>
+          </tr>
+        </thead>
+        <tbody class="table-group" role="rowgroup">
+          <tr class="table-grid-row" role="row">
+            <th class="table-grid-cell table-primary" role="rowheader" scope="row"><span class="hidden@container(width>=30rem)">Line </span>48</th>
+            <td class="table-grid-cell" role="cell"><code class="font-mono text-sm">daniel.lumen.example</code></td>
+            <td class="table-grid-cell" role="cell">The email has no @.</td>
+          </tr>
+          <tr class="table-grid-row" role="row">
+            <th class="table-grid-cell table-primary" role="rowheader" scope="row"><span class="hidden@container(width>=30rem)">Line </span>312</th>
+            <td class="table-grid-cell" role="cell"><code class="font-mono text-sm">31/02/2026</code></td>
+            <td class="table-grid-cell" role="cell">February has no 31st.</td>
+          </tr>
+          <tr class="table-grid-row" role="row">
+            <th class="table-grid-cell table-primary" role="rowheader" scope="row"><span class="hidden@container(width>=30rem)">Line </span>313</th>
+            <td class="table-grid-cell" role="cell"><code class="font-mono text-sm">lena@northwind.io</code></td>
+            <td class="table-grid-cell" role="cell">The same email is on line 20.</td>
+          </tr>
+          <tr class="table-grid-row" role="row">
+            <th class="table-grid-cell table-primary" role="rowheader" scope="row"><span class="hidden@container(width>=30rem)">Line </span>977</th>
+            <td class="table-grid-cell" role="cell"><code class="font-mono text-sm">gold</code></td>
+            <td class="table-grid-cell" role="cell">There is no plan with this name.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <footer class="flex flex-wrap justify-end gap-xs px-lg py-md bt(1) bt-solid b-line-hair">
+      <a class="btn" id="rows-file" download="subscribers-4-rows.csv" href="data:text/csv;charset=utf-8,%EF%BB%BFline,name,email,plan,since,what%20is%20wrong%0D%0A48,Daniel%20Ortiz,daniel.lumen.example,pro,17%2F04%2F2026,The%20email%20has%20no%20@%0D%0A312,Aiko%20Mori,aiko@northwind.io,hobby,31%2F02%2F2026,February%20has%20no%2031st%0D%0A313,Lena%20Vogel,lena@northwind.io,pro,02%2F03%2F2026,The%20same%20email%20is%20on%20line%2020%0D%0A977,Emma%20Fischer,emma@northwind.io,gold,03%2F04%2F2026,There%20is%20no%20plan%20with%20this%20name%0D%0A">Download 4 rows</a>
+      <button type="button" class="btn btn-primary" id="rows-import">Import 1,092 rows</button>
+    </footer>
+  </div>
+</section>
+<script>
+document.getElementById('rows-import').addEventListener('click', function (event) {
+  var button = event.currentTarget
+  if (button.getAttribute('aria-busy')) return
+  button.setAttribute('aria-busy', 'true')
+  button.textContent = 'Importing'
+  setTimeout(function () {
+    document.getElementById('rows-status').textContent = 'The other 1,092 rows are imported. Import these once they are corrected.'
+    button.remove()
+    document.getElementById('rows-file').focus()
+  }, 1200)
+})
+</script>`} />
+
+## 哪些功能需要腳本 \{#script\}
+
+`columns.js` 代表伺服器讀到的內容：欄名、前幾筆值、猜測結果和空白儲存格。`main.js` 為每一欄畫一列，每次修改後重新計數。實際應用程式中，數量來自讀過每一列（而不只前三列）的伺服器。檔案只在選取時傳送一次，之後只傳對應關係。
+
+## 無障礙 \{#accessibility\}
+
+- 每個下拉選單以所屬的欄命名，例如「Field for contact」（contact 的對應欄位），並以下方那行作為描述：提示、日期的判讀方式，或哪裡不符合。
+- 底部是一個 `role="status"`，每次修改只回應一次目前的結果。它的圖示是裝飾，句子已經說明一切。
+- 不符合的欄位標為 `aria-invalid`，原因寫在旁邊。
+- 匯入後，焦點移到陳述結果的標題。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['table', 'select', 'surface', 'heading', 'spinner', 'link', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['file-upload', 'export', 'table-view']} />

@@ -1,6 +1,6 @@
 ---
 name: master-ui-charts
-description: Draw, extend and review the Master UI chart, the SVG unit in packages/ui that draws more than twenty forms, from lines and bars to a treemap and a sunburst. Use when changing chart.css, chart.json, behaviors/chart-core.js or a form's module (behaviors/chart-*.js), when adding a chart type or an option, when writing a chart into a page, a block or an example, when choosing between a chart and a smaller component such as a stat or a sparkline, and when reviewing a chart's scale, marks, colors, readout, keys or legend.
+description: Draw, extend and review the Master UI chart, the SVG unit in packages/ui that draws more than twenty-five forms, from lines and bars to a treemap and a sunburst. Use when changing chart.css, chart.json, behaviors/chart-core.js or a form's module (behaviors/chart-*.js), when adding a chart type or an option, when writing a chart into a page, a block or an example, when choosing between a chart and a smaller component such as a stat or a sparkline, and when reviewing a chart's scale, marks, colors, readout, keys or legend.
 license: MIT
 metadata:
   author: master-co
@@ -38,16 +38,18 @@ The job of the data picks the form, and sometimes the answer is not a chart.
 | How one figure became another | `waterfall`; `subtotals` for a result part of the way, `good: 'down'` for costs, `horizontal` for long names |
 | Each of several measures against its own target and bands of how good | `bullet` |
 | Which few causes make most of one count | `pareto` |
+| How two groups differ step by step, by age, by level | `pyramid`; the parts of one row or amounts with a sign are `bar` |
 | Spans between two values | `range` |
 | What totals are made of, over time or across groups | `bar` or `area` with `stacked`; `'percent'` when only the mix matters; `marimekko` when the groups differ in size |
 | What one whole is made of | `donut` or `pie` for five parts at most; `waffle` to the percent, or with `unit` a cell to so many; `treemap` for many; `sunburst` for two levels; along one bar, a `breakdown` |
+| Which way answers lean on an ordered scale | `diverging`; `neutral: 'apart'` when the undecided must not be lent to a side |
 | How much of a flow reaches each stage | `funnel`; `share: 'previous'` for each step's own rate; two side by side share one `max` |
 | A few readings, each with a whole of its own | `rings` |
 | Two or three things on five to eight shared measures | `radar` |
-| How readings are spread | `histogram`; several groups at once, `box` |
+| How readings are spread | `histogram`; several groups at once, `box`; every reading of a few groups, or two clusters a box would hide, `strip` |
 | A pattern across two named scales | `heatmap` |
 | Two measures against each other | `scatter`; a `size` for a third |
-| A value against a target, a limit, a range or a moment | `references` on a line, an area, a bar, a histogram or a scatter; a target that changes from bar to bar is a series with `type: 'line'` |
+| A value against a target, a limit, a range or a moment | `references` on a line, an area, a bar, a histogram, a scatter or a strip plot; a target that changes from bar to bar is a series with `type: 'line'` |
 | Moments that are not evenly apart | `line` or `area` with `times` |
 | Values across orders of magnitude | `line` or `scatter` with `scale: 'log'`, not bars |
 | One figure and how it moved | `stat` |
@@ -71,6 +73,7 @@ A chart fits any width with no script on resize. Keep it that way.
 - **The readout is placed by the stylesheet.** A point carries `--chart-x`, `--chart-y` and `--chart-reach`; the behavior copies them to `chart-tip`, and the stylesheet stands the readout on the side with more room and slides it along its own size so it never leaves the plot. A behavior never computes a position in pixels.
 - **A behavior may read the pointer only through the document.** Each point has a `chart-hit` larger than its marks, so `event.target.closest('.chart-point')` says which point; no rectangle is read.
 - **A point that is a path stands in the canvas.** A slope's line, a bump's curve and a funnel's stage cannot be placed by percentages, so those forms set `layout.radial` and keep `layout.stretch`: their points are written inside the stretched canvas. A dot there is a `chart-knot`, a path of no length with a round end, which stays a circle however the canvas stretches; its hit is `chart-hit-line`, a wide stroke nobody sees.
+- **A pyramid's halves are placed as if they met, and moved apart.** Every bar, hairline and figure is a percentage of a plot with its middle at 50%. `layout.middle` counts the widest name between the halves in digits, `--chart-middle` carries it to the body, and the stylesheet moves each half out by half that room with one `transform` and lengthens the hit bands by as much. `grid` and `valueAxis` take a `side` so a scale moves with its half.
 - **What only one mark knows goes on as a custom property.** A share of a color is `tone` on the mark, written as `--chart-tone`; a bubble's radius is `size`, written as `--chart-dot`. The stylesheet does the mixing.
 - **Words on the plot are counted too.** A treemap's tile carries the width of plot at which its name and its value fit across it, `need` in em, and its height as a share of the plot, `tall`, written as `--chart-need` and `--chart-tall`; the stylesheet writes each where `100cqi` reaches the need and that share of `--chart-height` holds its lines, so a wide card names more tiles than a narrow one. Labels at the ends of a slope are nudged apart by a share of the plot's height. Nothing is measured to decide either.
 
@@ -87,6 +90,7 @@ Nothing under the plot is ever drawn over its neighbor or outside the plot, with
 - **`span()` counts a text's width in em**, letter by letter, a little wide on purpose. It is the only way a width is known. New text under or on the plot goes through it.
 - **A tick carries `at`, `need` and `until`**, written as `--chart-x`, `--chart-need` and `--chart-until`. The stylesheet shows it from a plot `need` em wide, until one `until` em wide, comparing with `100cqi`, and hides it by `clip-path`. Never switch SVG text with `font-size` or `display`.
 - **`foot()` is the one writer.** Names: a dozen at most, counted from the `partial` or `current` point, cut for a wide card (56em) and for a narrow one (37em), then given way by halves from the one that stays. `cut()` ends after a word; a first word that fits is never cut inside.
+- **A statement stands over its row, whole or cut after a word.** A diverging chart whose names pass a dozen letters writes them all as `chart-tick-over`, each in as many lengths as the plot's widths ask for, handed over with `need` and `until` as a name under the plot is. The accessible name and the readout keep every word.
 - **Weights decide who goes first.** With `weigh`, all of the lightest weight give way together and the heaviest gives way by halves. The figures of a scale across weigh by `rounder()`, so what is left is a rounder scale and never a lone zero; a log scale weighs its powers over 2 and 5; a scale of time weighs the larger boundary, noon over the hours and midnight over noon, with `whole` (written whole or not at all) and `anchor` (the first of a month stays last).
 - **Figures are not names.** Only what `nameAxis` wrote is in the private `named` set, which is what an empty chart keeps. Figures go with the scale.
 
@@ -134,6 +138,9 @@ Nothing under the plot is ever drawn over its neighbor or outside the plot, with
 | Slope, bump | One line to a series with a knot at each label; the series is the point, and the others step back under the pointer. Names stand at the last end, so there is no legend |
 | Histogram | Bins that meet, parted by a hairline of the surface; edges are the round ticks of the scale across |
 | Box | An ink box from the first quartile to the third, the median a line of the surface cut through it, whiskers to the furthest reading within one and a half boxes, outliers small and hollow |
+| Strip | Every reading a tick of its row's ink, lighter the more readings the row has (`--chart-tone`), so a crowd darkens and does not close up; the one that is read is whole and wider. The median is a rule longer than the ticks and over them, and belongs to no point. Readings of one value share a point that says them all. `children` in place of `values` names each reading. Its module is the box plot's |
+| Pyramid | The first series before the names, the second after them, both from zero on one scale. What both sides of a row reach is a 50% tint and what the longer one has beyond it the whole color, so the difference is seen without measuring across the middle. `change` says it in the readout and the table, with no sign. The legend stands as the halves do, either side of the middle |
+| Diverging | A row of shares slid along until its neutral answer is split on zero. Two hues, the first and the last series' (orange and blue by default); within a side a step of `--chart-tone`, whole at the far end; the neutral a step of ink. Shares are of every series given, hidden ones too, and percentages that add up to 99 or 101 are read as given |
 | Heatmap cell, funnel stage, sunburst child | Steps of one color, `--chart-tone`; the lowest heatmap value keeps a trace of ink. In forced colors a cell is its tone of the system's ink over a floor, 14% light and 28% dark by `light-dark()`, so the lightest cell never reads as the Canvas or as a missing one, and the written values turn where the color they stand on turns. A funnel's `share` writes the share of the first stage (`'first'`), of the stage before (`'previous'`) or nothing (`false`); a `max` wider than the widest stage is the plot's width Around a `midpoint` a heatmap's cell is as dark as it is far from it, in its category over it and the opposite one under it (blue and orange by default) |
 | Waffle | A hundred units filled from the foot, shares rounded by the largest remainder so they fill it exactly. With `unit` a cell is that many of what is counted, as many as the whole has, in a grid as near a square as they make, or as `max` would make so two waffles have cells of one size; the legend says values, and the table keeps the share |
 | Treemap | Squarified, largest first; a tile is the category's surface or a wash of ink, so its name reads on it in the text tokens |
@@ -146,7 +153,7 @@ Text never wears a series' color: names and values take the text tokens and a ma
 - Several series, and the parts of a whole, take categories in the fixed order in `palette` in `chart.js`: blue, orange, teal, violet, amber, pink, green, sky. The order was checked for separation under protanopia and deuteranopia in both schemes; do not reorder it or add a ninth without checking again. Past eight it repeats, so the page folds the rest into "Other".
 - Color follows the thing, not its place: a hidden series does not repaint the others, and a series the product already colors names its `category`.
 - A status color never stands for a series. The one exception is a waterfall's steps, which are a change with a sign, as a stat's delta is: success up, danger down, always beside the signed value. A reference's `tone` is a status on a line that is not a series, and its label must say it in words.
-- A form whose marks are steps of one measure (a histogram, a box plot, a heatmap, a funnel, a waterfall, a treemap, a bullet chart, a Pareto chart) sets `palette: 'never'`: its series stay ink unless one names a category. The parts of a whole set `'always'`.
+- A form whose marks are steps of one measure (a histogram, a box plot, a heatmap, a funnel, a waterfall, a treemap, a bullet chart, a Pareto chart, a strip plot) sets `palette: 'never'`: its series stay ink unless one names a category. Diverging bars set it too and choose their own two hues, since their series are steps of one scale and not kinds of thing. The parts of a whole set `'always'`.
 - A mark reads `var(--category-mark, var(--chart-color))` from a `category-<name>` class on itself. The stylesheet writes no color.
 
 ## The point, the readout and the keys

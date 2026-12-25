@@ -22,10 +22,10 @@
   import { chart, chartLayout, type ChartLayout, type ChartMark } from '@master/ui/behaviors/chart.js'
   import { behavior } from './behavior.svelte.js'
 
-  let { type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, subtotals, good, share, change, grades, unit, highlight, bins, ascending, words, references, times, timeZone, scale, xScale, empty, midpoint, locale, value = $bindable(), onValueChange, select, selected = $bindable(), onSelectedChange, class: className, ...root }: ChartProps = $props()
+  let { type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, subtotals, good, share, change, grades, unit, highlight, bins, ascending, words, references, times, timeZone, scale, xScale, empty, midpoint, neutral, locale, value = $bindable(), onValueChange, select, selected = $bindable(), onSelectedChange, class: className, ...root }: ChartProps = $props()
   const first = untrack(() => value ?? [])
   let hidden = $state.raw(first)
-  const layout = $derived(chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, subtotals, good, share, change, grades, unit, highlight, bins, ascending, words, references, times, timeZone, scale, xScale, empty, midpoint, locale, hidden }))
+  const layout = $derived(chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, subtotals, good, share, change, grades, unit, highlight, bins, ascending, words, references, times, timeZone, scale, xScale, empty, midpoint, neutral, locale, hidden }))
   let handle = $state.raw<ReturnType<typeof chart> | null>(null)
   /** The last chosen point the owner gave or was told. */
   let given: number | null | undefined
@@ -71,7 +71,7 @@
     <!-- The first point is the stop in the tab order of the first render; the behavior moves it from there. A form
          may pass over a series, so the first point is the first written, whatever its index. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <g class="chart-point" role="listitem" aria-label={point.text} aria-current={point.current ? 'true' : undefined} data-label={point.label} data-series={point.series} data-child={point.child} tabindex={at ? -1 : 0} style="--chart-x: {point.x}; --chart-y: {point.y}; --chart-reach: {point.reach}; --chart-index: {point.index}">
+    <g class="chart-point" role="listitem" aria-label={point.text} aria-current={point.current ? 'true' : undefined} data-label={point.label} data-series={point.series} data-child={point.child} data-also={point.also?.join(' ')} tabindex={at ? -1 : 0} style="--chart-x: {point.x}; --chart-y: {point.y}; --chart-reach: {point.reach}; --chart-index: {point.index}">
       {#if point.hit && 'd' in point.hit}
         <path class="chart-hit" d={point.hit.d} />
       {:else if point.hit && 'r' in point.hit}
@@ -86,7 +86,7 @@
         {:else if item.kind === 'dot'}
           <circle class={classes(item)} cx={item.cx} cy={item.cy} r={item.r || undefined} style={known(item)} data-name={item.name} data-value={item.name === undefined ? undefined : item.value ?? ''} />
         {:else if item.kind === 'line'}
-          <line class={classes(item)} x1={item.x1} y1={item.y1} x2={item.x2} y2={item.y2} data-name={item.name} data-value={item.name === undefined ? undefined : item.value ?? ''} />
+          <line class={classes(item)} x1={item.x1} y1={item.y1} x2={item.x2} y2={item.y2} style={known(item)} data-name={item.name} data-value={item.name === undefined ? undefined : item.value ?? ''} />
         {:else}
           <path class={classes(item)} d={item.d} stroke-width={item.stroke || undefined} pathLength={item.kind === 'arc' ? 1 : undefined} style={known(item)} data-name={item.name} data-value={item.name === undefined ? undefined : item.value ?? ''} />
         {/if}
@@ -96,15 +96,15 @@
 {/snippet}
 
 {#snippet entry(key: ChartLayout['legend'][number])}
-  <span class={key.mark}></span>{key.name}{#if key.value !== undefined}<span class="chart-key-value">{key.value}</span>{/if}
+  <span class={key.mark} style:--chart-tone={key.tone === undefined ? undefined : `${key.tone}%`}></span>{key.name}{#if key.value !== undefined}<span class="chart-key-value">{key.value}</span>{/if}
 {/snippet}
 
 <figure class={['chart', className]} {@attach attach} {...root}>
-  <div class="chart-body" style="--chart-gutter: {layout.gutter}; --chart-tail: {layout.tail}">
+  <div class="chart-body" style="--chart-gutter: {layout.gutter}; --chart-tail: {layout.tail}{layout.middle ? `; --chart-middle: ${layout.middle}` : ''}{layout.free ? `; --chart-free: ${layout.free}` : ''}">
     <!-- A list of nothing is no list: with no point to read, the plot is a picture with the chart's name. -->
     <svg class={layout.classes} role={layout.points.length ? 'list' : 'img'} aria-label={layout.label || undefined}>
       <g aria-hidden="true">
-        {#each layout.grid as line, index (index)}<line class={['chart-grid', line.base && 'chart-grid-base']} x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} />{/each}
+        {#each layout.grid as line, index (index)}<line class={['chart-grid', line.base && 'chart-grid-base', line.side && `chart-grid-${line.side}`]} x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} />{/each}
         {#each layout.ticks as tick, index (index)}{#if !tick.over}<text class={tick.classes} x={tick.x} y={tick.y} style={placed(tick)}>{tick.text}</text>{/if}{/each}
       </g>
       <svg class="chart-canvas" viewBox={layout.viewBox} preserveAspectRatio={layout.stretch ? 'none' : undefined} role={layout.radial ? 'presentation' : undefined} aria-hidden={layout.radial ? undefined : 'true'}>

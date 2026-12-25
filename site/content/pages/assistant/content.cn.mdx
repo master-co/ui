@@ -1,0 +1,46 @@
+---
+title: "助手"
+description: "历史对话、当前打开的对话，旁边是它正在生成的文档，消息编辑器固定不动。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+会写东西的助手需要两个地方：一个用来讨论工作，一个用来阅读成果。对话居中，它生成的方案、代码或邮件放在旁边，分版本保存，在提出下一处修改时仍可阅读。历史对话是起始一侧的列表。页面框架是[固定式应用框架](/pages/app-shell#fixed)。
+
+<PagePreview name="default" title="助手" example="assistant" caption="点击一条建议，看方案变为第 3 版；或者中途停止回答。打开 redirects.json，关闭文档，新建一个对话。切换到平板视图或手机视图：文档移入抽屉。" />
+
+当助手本身就是产品、并产出需要保留的内容时使用它。嵌在其他页面中的对话，用 [AI 对话](/blocks/ai-chat)区块。需要一边写内容、一边在旁边调设置时，用[工作区](/pages/app-shell#workspace)布局。
+
+回答都是预先写好的，用定时器模拟流式输出。在实际产品中，模块在 `wait()` 等待的地方读取下一个数据块，并向服务器请求文档。
+
+## 实现方式 \{#how-it-is-built\}
+
+- **三栏，其中一栏可以关闭。** `shell shell-fixed` 配 `shell-sidebar`、`shell-main` 和 `shell-aside`。`--shell-aside: 44cqi` 让文档按比例占应用框架的宽度，因此它与对话一起变窄。关闭文档就是给 aside 设 `hidden`。
+- **对话保持固定行宽。** 各轮消息和[消息编辑器](/components/composer)放在 `w-full max-w(720) mx-auto` 中，因此文档关闭时行宽不会变长。
+- **每一栏只有一个区域滚动。** 各轮消息放在带“跟随”行为脚本的[滚动区域](/components/scroll-area)中：回答生成时停在末尾，读者向上回看时松开跟随，并提供一个跳到最新消息的按钮。消息编辑器位于它下方。
+- **只有用户的话放在气泡里。** 回答往往很长，包含文件、列表和代码，因此直接排在页面上。回答上方的一行是[执行轨迹](/components/trace)，说明读取了什么、用了多长时间。
+- **文档在对话中是一张卡片，在旁边是一页内容。** 卡片是一个[文件](/components/file)按钮，停留在生成它的位置。文档页有两个下拉框，分别选择文档和版本。
+- **改动在哪里发生，就在哪里展示。** 回答新增一节时，文档页打开新版本并滚动到那一节。应用框架较窄时不会自动打开任何东西：抽屉会盖住回答。
+- **发送按钮变为停止按钮。** 两者位于同一位置。按 <kbd>Esc</kbd> 也能停止，已写出的内容保留，并附一行说明回答已停止。
+
+## 平板和手机 \{#responsive\}
+
+应用框架窄于 64rem 时，aside 退出布局；窄于 48rem 时，侧边栏退出布局。此时文档通过页眉中的按钮打开，显示在宽度相当于一页纸的[抽屉](/components/dialog#drawer)中。它们是用 `moveBefore()` 移过去的同一批元素，因此版本和阅读位置随之保留。对话列表和账户则放在起始一侧的抽屉里。
+
+## 无障碍 \{#accessibility\}
+
+- 地标包括名为 Conversations 的侧边栏、`<main>`，以及名为“What the assistant made”（助手生成的内容）的 `<aside>`。`<h1>` 是当前对话的标题，文档标题是 `<h2>`。
+- 各轮消息位于 `role="log"` 中。段落在文字陆续到达时设为 `inert`，完整后才加入日志，因此只朗读一次。打开另一个对话时，日志保持静默。
+- 每轮消息由谁发出写在文本中，但视觉上隐藏：“You”（你）和“Assistant”（助手）。
+- 点击建议后焦点落在停止按钮上，回答结束后焦点移到输入框。
+- 关闭文档后，焦点落在可重新打开它的按钮上。
+- 开启减少动态效果时，回答逐段出现。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['composer', 'message', 'trace', 'file', 'scroll-area', 'caret', 'shimmer', 'copy', 'timeline', 'code', 'select', 'nav', 'dialog', 'skip']} />
+
+<ComponentLinks kind="blocks" slugs={['ai-chat', 'sidebar', 'comments']} />
+
+<ComponentLinks kind="pages" slugs={['app-shell', 'studio', 'document', 'inbox']} />

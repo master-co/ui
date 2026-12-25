@@ -1,0 +1,89 @@
+---
+title: "위시리스트"
+description: "저장한 상품을 새 소식부터 보여 줍니다. 가격이 내린 상품, 다시 입고된 의자, 품절된 램프가 있습니다. 각각 장바구니로 옮기거나 삭제했다가 되돌릴 수 있고, 목록을 공유할 수 있습니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+사람들이 상품을 저장하는 것은 가격, 재고, 때 같은 무언가가 가로막았기 때문입니다. 그래서 돌아온 고객에게는 새 소식을 먼저, 말로 알려 주고 나머지는 그다음에 보여 줘야 합니다. 둘러보는 진열대에는 [상품 목록](/blocks/product-list)을 사용하세요.
+
+<PagePreview name="default" title="위시리스트" example="wishlist" caption="상품을 장바구니로 옮기거나 삭제해 보세요. 그 자리에 Undo(실행 취소)가 나타납니다. 전송되는 것은 없습니다." />
+
+블록은 복사해 사용하는 마크업입니다. 페이지의 텍스트 색상과 크기를 따르며, 미리보기에서는 body에 `fg-text-body text-sm` 클래스를 설정합니다. 각 블록은 크기 컨테이너이므로 자체 너비에 맞춰 배치가 바뀝니다.
+
+## 구성 요소 \{#anatomy\}
+
+- **바뀐 것은 맨 위에 더 크게 둡니다.** 값이 내린 담요와 다시 들어온 의자는 솟은 면의 [카드](/components/card)이고, 나머지 넷은 테두리와 배경이 없습니다. 새 소식이 없으면 첫 번째 섹션은 사라지고 두 번째 섹션의 제목은 스크린 리더에만 남깁니다.
+- **새 소식은 저장한 날을 기준으로 합니다.** “$18.00 less than when you saved it”(저장할 때보다 $18.00 내렸습니다)처럼 씁니다. 취소선 가격만으로는 매장이 예전에 얼마를 불렀는지만 말할 뿐, 이 사람에게 무엇이 바뀌었는지는 말하지 않습니다.
+- **모든 상태는 글입니다.** “Back in stock, 2 left”(재입고, 2개 남음), “Sold out until 4 January”(1월 4일까지 품절)처럼 씁니다. 배지로 되풀이하지 않습니다.
+- **“Move to cart”(장바구니로 옮기기)는 정말 옮깁니다.** 상품은 목록에서 빠지고, 그 자리는 어디로 갔는지 알리며 Undo를 담습니다. 삭제도 같은 방식이므로 둘 다 먼저 묻지 않아도 됩니다.
+- **삭제는 사진 모서리의 작은 버튼입니다.** 모든 카드에서 같은 위치이며, 사람들이 가장 많이 누르는 버튼과 떨어져 있습니다.
+- **품절된 상품은 자리와 사진을 유지합니다.** 버튼은 “Notify me”(입고 알림 받기)입니다. 누르면 카드는 “We write to you then”(그때 알려 드립니다)이라고 하고 버튼은 “Cancel”(취소)이 됩니다.
+- **공유는 무엇이 공유되는지 말한 뒤에** 링크를 복사합니다. 공유되는 것은 상품과 이름(성 제외)이며 주소는 아닙니다.
+- **휴대폰에서는 두 열, 블록이 42rem 이상이면 네 열입니다.** 새 소식이 있는 카드는 휴대폰에서 전체 너비를 쓰고, 64rem부터는 나란히 놓입니다.
+
+빈 목록은 채우는 방법을 말합니다. 상품의 하트를 누르면 됩니다. 위 목록의 상품을 모두 빼면 볼 수 있습니다.
+
+## 스크립트가 필요한 동작 \{#script\}
+
+`main.js`는 옮기거나 삭제한 상품을 숨기고, 같은 목록의 `<template>`에서 그 자리를 대신할 것을 복제합니다. Undo는 한 번에 하나만 기다립니다. [복사](/components/copy) 동작이 링크를 복사합니다. 실제 매장에서는 각 버튼이 상품을 전송합니다. 여기처럼 바로 응답하고, 전송에 실패하면 한 문장을 덧붙여 상품을 되돌리세요.
+
+## 친구가 여는 목록 \{#shared\}
+
+공유받은 목록은 선물하려는 사람이 읽으며, 이 사람의 걱정은 두 가지입니다. 다른 사람이 이미 준비한 것을 또 가져가는 것, 그리고 혼자 너무 많이 쓰는 것입니다. 그래서 상품마다 아직 선택 가능한지 말하고, 큰 상품은 나눠서 선물할 수 있으며, 목록의 주인은 누가 무엇을 골랐는지 볼 수 없습니다.
+
+<PagePreview name="shared" title="친구가 여는 목록" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={520} tabletHeight={496} phoneHeight={1184} html={`<section class="container-inline" aria-labelledby="wishlist-shared-title">
+  <form class="flex flex-col gap-xl max-w(960) mx-auto" action="#">
+    <header class="flex flex-col gap-2xs max-w(560)">
+      <h2 class="heading heading-lg" id="wishlist-shared-title">Yi-ching’s list for the new flat</h2>
+      <p class="m(0) fg-text-muted (text-wrap:balance)">The party is on <time class="fg-text-strong" datetime="2027-01-16">Saturday 16 January</time>. Yi-ching sees who gave what on that day, and not before.</p>
+    </header>
+    <ul class="grid gap-md grid-cols(1) grid-cols(3)@container(--2xl) m(0) p(0) (list-style:none)" aria-labelledby="wishlist-shared-title">
+      <li class="card (--card-media-ratio:2/1)@container(--max-2xl)">
+        <img class="card-media" src="/demo/scenes/dining-bowls-oak-4x3.webp" alt="Two bowls on an oak table" width="2000" height="1500" decoding="async">
+        <div class="card-header">
+          <h3 class="card-title">Oak serving bowl</h3>
+          <p class="card-description">Large. For the salad we make too much of.</p>
+        </div>
+        <p class="card-body m(0) grow(1) flex items-end fg-text-strong">$46.00</p>
+        <div class="card-footer"><button class="btn w-full" name="give" value="bowl" aria-label="Give the oak serving bowl">Give this</button></div>
+      </li>
+      <li class="card (--card-media-ratio:2/1)@container(--max-2xl)">
+        <img class="card-media" src="/demo/scenes/kitchen-oak-table-4x3.webp" alt="A round oak table in a kitchen" width="2000" height="1500" decoding="async">
+        <div class="card-header">
+          <h3 class="card-title">Round oak dining table</h3>
+          <p class="card-description">120 cm. From all of you together.</p>
+        </div>
+        <div class="card-body grow(1) flex flex-col justify-end">
+          <label class="field"><span><span class="fg-text-strong">$410.00 to go</span> <span class="fg-text-muted">of $1,240.00</span></span><progress class="progress" value="830" max="1240">67%</progress></label>
+        </div>
+        <div class="card-footer"><button class="btn w-full" name="give" value="table" aria-label="Give a part of the round oak dining table">Give a part</button></div>
+      </li>
+      <li class="card (--card-media-ratio:2/1)@container(--max-2xl)">
+        <img class="card-media (opacity:.4)" src="/demo/scenes/still-stoneware-bottle-4x3.webp" alt="A speckled white carafe with two cups" width="2000" height="1500" decoding="async">
+        <div class="card-header">
+          <h3 class="card-title fg-text-muted">Stoneware carafe set</h3>
+          <p class="card-description">Speckled white, two cups.</p>
+        </div>
+        <p class="card-body m(0) grow(1) flex items-end">Someone is giving this.</p>
+      </li>
+    </ul>
+  </form>
+</section>`} />
+
+전체 가격보다 아직 남은 금액이 먼저 옵니다. 친구가 실제로 정할 수 있는 것은 그 금액이기 때문입니다. 누군가 고른 상품은 흐려지고 버튼 없이 이유를 말하며, 목록에 남아 있으므로 원래 있었는지 궁금해할 일이 없습니다.
+
+## 접근성 \{#accessibility\}
+
+- 같은 문구가 버튼 다섯 개에 있으므로, 각 버튼은 “Move Washed linen throw to the cart”(Washed linen throw를 장바구니로 옮기기)처럼 이름에 상품을 말합니다.
+- 상품이 빠지면 포커스는 그 자리의 Undo로 옮겨 가고, 누르면 포커스가 원래 누른 버튼으로 돌아옵니다.
+- `role="status"` 줄 하나가 무슨 일이 일어났고 몇 개가 남았는지 알립니다.
+- “Notify me”는 “Cancel”이 될 때 포커스를 유지합니다. 이름이 문구와 함께 바뀌므로 `aria-pressed`가 필요 없습니다.
+- 공유 링크는 읽기 전용 입력란이므로, 브라우저가 클립보드를 거부해도 직접 선택해 복사할 수 있습니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['card', 'price', 'popover', 'copy', 'empty', 'progress', 'surface', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['cart', 'product-list', 'product-compare', 'recommendations']} />

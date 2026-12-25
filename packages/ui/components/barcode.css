@@ -1,0 +1,69 @@
+/*
+ * Barcode: a value a scanner reads, dark bars on a light plate, with its characters under it.
+ * The plate is the component: a flat face in --color-surface-scan with a half-pixel contour and no shadow, light in
+ * both themes, and the bars are --color-on-scan, dark in both. A scanner looks for dark on light, so the plate does
+ * not follow the theme, as a QR's does not.
+ *
+ * The drawing is an inline <svg> a script or a server writes: a viewBox in modules, ten of quiet zone at either end,
+ * and a single <path>. --barcode-module is the width of one module, the narrowest bar, and everything follows from it:
+ * the drawing is forty modules tall and as wide as its value is long. The quiet zone is inside the drawing, so the
+ * plate has no padding at its ends and nothing may stand there. Keep the module a whole number of pixels: every bar
+ * is then as wide as the standard says on any screen. In a room too narrow for the value the modules narrow
+ * together and the bars keep their height. Their edges then fall between pixels and are left smooth, never crisp:
+ * snapped to a pixel, a bar was up to .41 of a module off on a 2x screen in WebKit, where a reader forgives .5, and
+ * smooth it is off by .08. Under 1.25px a module a 1x screen no longer tells the bars apart.
+ *
+ * The characters are the plate's own text, in the figures of a machine: they are what a person types when a scanner
+ * is not at hand or does not read, so they are never left out for looks. They run left to right on every page, as the
+ * bars do: in a right-to-left one, groups of figures would change places.
+ *
+ * Forced colors: the plate and the bars keep their own colors (forced-color-adjust: none), since a code painted in the
+ * system's colors would be light on dark in a dark theme and would not scan. The plate gains an outline in CanvasText.
+ */
+@layer components.ui {
+  .barcode {
+    --barcode-module: 2px;
+    --surface-color: var(--color-surface-scan);
+    display: grid;
+    flex: none;
+    grid-template-columns: minmax(0, auto);
+    justify-content: center;
+    justify-items: center;
+    gap: .5rem;
+    width: fit-content;
+    max-width: 100%;
+    padding-block: 1rem .75rem;
+    border-radius: calc(var(--radius-control-lg) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    background: var(--color-surface-scan);
+    color: var(--color-on-scan);
+    box-shadow: var(--shadow-flat);
+    font: var(--font-weight-control) var(--font-size-secondary)/1.25rem var(--font-family-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .08em;
+    direction: ltr;
+    text-align: center;
+    overflow-wrap: anywhere;
+    /* A printed page leaves faces out unless asked, and a label is made to be printed. */
+    print-color-adjust: exact;
+
+    @media (forced-colors: active) {
+      forced-color-adjust: none;
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+  }
+
+  /* The <svg>: the bars and the quiet zone at either end. A bar is one shape, so no line shows between its modules. */
+  .barcode-code {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: calc(var(--barcode-module) * 40);
+    fill: currentColor;
+  }
+
+  .barcode[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+}

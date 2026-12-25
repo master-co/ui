@@ -1,0 +1,93 @@
+---
+title: "通话"
+description: "一场小型会议：谁在场、谁在说话，静音、摄像头和共享，以及与它们分开放置的离开按钮。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+通话区块是从会议内部看到的一场小型会议：谁在场、谁在说话，以及参会者不用看就能按到的几个控件。每个人是一个画面格，即一张无框[卡片](/components/card)的画面框，画面上叠着姓名；控件放在下方的[工具栏](/components/toolbar)里，“Leave”（离开）与其余按钮分开。
+
+<PagePreview name="default" title="通话" example="call-controls" caption="试试静音、关闭摄像头、共享屏幕或离开：按钮、画面格和控件旁的那句话会一起变化。没有真实声音，由一个定时器代替。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **空间留给参会者。** 画面格周围没有别的东西，既没有面板，也没有侧栏。标题和通话时长在它们上方同占一行。
+- **正在说话的人，画面格外有一圈墨色环。** 它是画在画面间隙里、落在页面自身表面上的 `outline`：如果标记只压在视频上，遇到黑衬衫或白墙就看不见了。姓名标签同样会体现。每个姓名都是画面格底部的一个浮起[徽标](/components/badge)，说话者的徽标换成 `badge-ink badge-live`。
+- **摄像头关闭时，在同一个画面格中央显示[头像](/components/avatar)**，这样每个人的位置都不变。姓名前带斜线的麦克风图标表示此人已静音。
+- **切换按钮名称不变，外观改变。** 静音是一个带 `aria-pressed` 的低调[按钮](/components/button)。按下后，它下沉到凹槽里，图标上多一道斜线。
+- **用一句话说明别人能收到什么。** “You are muted. Everyone can see you.”（你已静音，所有人都能看到你。）回答了每次开会都有人问的问题。它随三个按钮而变化，屏幕共享也包括在内。
+- **离开按钮不会和它们混淆。** 只有它带文字，只有它用危险色填充，并且位于另一端，远离静音按钮。它不要求确认，因为误点的代价只是再按一次：“Join again”（重新加入）让通话恢复，麦克风和摄像头保持原来的状态。
+- **共享时说明正在展示什么。** 舞台区域不会把你自己的屏幕再映回给你，而是写明所有人能看到整个屏幕，并放置“Stop sharing”（停止共享）按钮；参会者缩到它下方的一行，控件留在原处。
+- **在手机上画面格是 4:5 的竖幅**，和手机的握持方向一致。设备按钮靠一侧边缘，离开按钮靠另一侧，两边都在拇指够得着的地方。
+
+## 加入之前 \{#joining\}
+
+会议开始前的那一刻有它自己的问题：我看起来怎么样、用的是哪个麦克风、谁已经到了。预览画面与之后的画面格一样大，每个设备有一个[开关](/components/switch)用来选择关闭状态加入，唯一的按钮就是加入。在这里关掉摄像头，看到的就是别人将看到的画面格。它不需要脚本：开关关闭时，由 `:has()` 隐藏画面。
+
+<PagePreview name="joining" title="加入之前" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={384} tabletHeight={344} phoneHeight={624} html={`<section class="container-inline w-full max-w(880) mx-auto" aria-labelledby="call-join-title">
+  <form action="#call-join-title" class="grid gap-lg gap-xl@container(--2xl) items-center (grid-template-columns:minmax(0,1.1fr)_minmax(0,1fr))@container(--2xl)" data-join>
+    <div class="card card-bare">
+      <div class="card-media" style="--card-media-ratio: 4 / 3">
+        <img class="card-image hidden:is(form:has([name=camera]:not(:checked))_*)" src="/demo/people/yiching-lin.webp" alt="Your camera: you, smiling in front of a white wall" width="256" height="256">
+        <span class="card-overlay card-overlay-center hidden:is(form:has([name=camera]:checked)_*)"><span class="avatar avatar-xl" aria-hidden="true">YL</span></span>
+        <span class="card-overlay card-overlay-bottom"><span class="badge badge-lg badge-raised"><span class="inline-flex hidden:is(form:has([name=microphone]:checked)_*)"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6251 12.3929A4.8675 4.8675 0 0 1 8.5 13.1412L8.4994 14.6912A0.5 0.5 0 0 1 7.5054 14.7401L7.5 14.6667V13.1412A4.8342 4.8342 0 0 1 3.1667 8.3333L3.1673 6.9755A0.5 0.5 0 0 1 4.1613 6.9266L4.1667 7V8.3333A3.834 3.834 0 0 0 9.8972 11.665L10.6251 12.3929ZM12.3031 10.5354A4.8541 4.8541 0 0 0 12.8333 8.3333L12.8327 6.9755A0.5 0.5 0 0 0 11.8387 6.9266L11.8333 7V8.3333A3.8115 3.8115 0 0 1 11.5492 9.7815L12.3031 10.5354ZM10.3507 8.583A2.8428 2.8428 0 0 0 10.8334 7V4.3333A2.8335 2.8335 0 0 0 5.2862 3.5184L6.1667 4.3989V4.3333A1.8334 1.8334 0 0 1 9.7047 3.6585Q9.8334 3.9836 9.8334 4.3333V7A1.8421 1.8421 0 0 1 9.6223 7.8546L10.3507 8.583ZM5.1667 6.9345V7A2.8334 2.8334 0 0 0 8.0648 9.8326L5.1667 6.9345Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2 2L14 14"/></svg></span>You</span></span>
+      </div>
+    </div>
+    <div class="flex flex-col gap-lg">
+      <header class="flex flex-col gap-xs">
+        <h2 class="heading heading-lg" id="call-join-title">Launch review</h2>
+        <div class="flex items-center gap-xs fg-text-muted">
+          <span class="avatar-group" aria-hidden="true">
+            <span class="avatar avatar-sm"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="256" height="256"></span>
+            <span class="avatar avatar-sm"><img class="avatar-image" src="/demo/people/misaki-sato.webp" alt="" width="256" height="256"></span>
+          </span>
+          <span>Kenta and Misaki are in the call</span>
+        </div>
+      </header>
+      <div class="grid (grid-template-columns:auto_minmax(0,1fr)_auto) items-center gap-sm">
+          <span class="inline-flex fg-text-muted"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.6667" y="2" width="4.6667" height="7.3333" rx="2.3333"/><path d="M3.6667 7V8.3333A4.3333 4.3333 0 0 0 12.3333 8.3333V7"/><path d="M8 12.6667L8 14.6667"/></svg></span>
+          <select class="select min-w(0)" name="microphone-device" aria-label="Microphone">
+            <option class="select-option">Studio microphone</option>
+            <option class="select-option">Built-in microphone</option>
+          </select>
+          <input type="checkbox" role="switch" class="switch" name="microphone" aria-label="Join with the microphone on" checked>
+          <span class="inline-flex fg-text-muted"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3.6667" width="8" height="8.6667" rx="1"/><path d="M10 6.6667L12.4961 5.2106A1 1 0 0 1 14 6.0744L14 9.9256A1 1 0 0 1 12.4961 10.7894L10 9.3333" stroke-linecap="butt"/></svg></span>
+          <select class="select min-w(0)" name="camera-device" aria-label="Camera">
+            <option class="select-option">Built-in camera</option>
+            <option class="select-option">Desk camera</option>
+          </select>
+          <input type="checkbox" role="switch" class="switch" name="camera" aria-label="Join with the camera on" checked>
+          <span class="inline-flex fg-text-muted"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6L4.4365 6A0.6 0.6 0 0 0 4.8378 5.846L6.9986 3.9013A0.6 0.6 0 0 1 8 4.3472L8 11.6528A0.6 0.6 0 0 1 6.9986 12.0987L4.8378 10.154A0.6 0.6 0 0 0 4.4365 10L2.6 10A0.6 0.6 0 0 1 2 9.4L2 6.6A0.6 0.6 0 0 1 2.6 6Z"/><path d="M10.3333 6C11.3333 7 11.3333 9 10.3333 10"/><path d="M12.3333 3.6667C14.6667 6 14.6667 10 12.3333 12.3333"/></svg></span>
+          <select class="select min-w(0)" name="speaker-device" aria-label="Speaker">
+            <option class="select-option">Headphones</option>
+            <option class="select-option">Built-in speaker</option>
+          </select>
+      </div>
+      <button class="btn btn-primary btn-lg">Join the call</button>
+    </div>
+  </form>
+</section>`} />
+
+有些内容只有产品自己知道，需要自行添加：随麦克风音量跳动的[计量条](/components/meter)；以及浏览器未获得摄像头权限时，在画面位置显示的[行内提示](/components/alert)，附上授权方法。
+
+## 哪些操作需要脚本 \{#script\}
+
+软件包中的 [`toolbar`](/components/toolbar) 行为脚本负责切换按钮的按下状态。`main.js` 让画面格和那句话与按钮保持一致，把标记移到说话者身上，并为通话计时。通话本身、音视频轨道和设备列表，来自你的应用和浏览器的媒体 API。
+
+## 无障碍 \{#accessibility\}
+
+- 区块是一个以会议命名的 `<section>`，参会者是一个列表，屏幕阅读器因此会说出有多少人。
+- 每个姓名都用隐藏文本带上状态：“Kenta Nakamura, speaking”（Kenta Nakamura，正在说话）、“Po-han Chen, muted, camera off”（Po-han Chen，已静音，摄像头已关闭）。
+- 那句话是一个 `role="status"`，因此按下静音会得到文字回应。谁在说话不做播报，否则会盖过说话者本人。时钟是一个 `role="timer"`，读者浏览到它时才读出，从不自动播报。
+- 设备按钮整组是一个 <kbd>Tab</kbd> 停靠点，组内用方向键移动。下一个停靠点是离开按钮。
+- 设备按钮以未按下时点按所做的事命名，如“Mute”（静音）；是否已开启由 `aria-pressed` 表示。指针停在按钮上时，[工具提示](/components/tooltip)显示同一个名称。
+- 停止共享后焦点回到共享按钮，离开后焦点移到“You left the call”（你已离开通话），重新加入后焦点落在静音按钮上。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['card', 'badge', 'avatar', 'toolbar', 'button', 'tooltip', 'select', 'switch', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['meeting-notes', 'messaging', 'schedule-view']} />

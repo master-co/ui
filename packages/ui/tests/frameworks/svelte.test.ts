@@ -179,6 +179,7 @@ test('svelte: the first HTML, rendered on a server, holds the state, and hydrate
     'wheel': [() => page.all('[aria-selected="true"]').map(option => option.getAttribute('data-value')), ['10']],
     'otp': [() => values('.otp-slot'), ['4', '8', '', '']],
     'cropper': [() => ['x', 'y', 'width', 'height'].map(name => page.one<HTMLElement>('.cropper').style.getPropertyValue(`--cropper-${name}`)), ['0.1', '0.1', '0.5', '0.5']],
+    'barcode': [() => [page.one('.barcode-code').getAttribute('viewBox'), page.all('.barcode-code > path').length, page.one('.barcode').textContent?.trim()], ['0 0 187 40', 1, 'ATL-2048-7719']],
     'qr': [() => [page.one('.qr-code').getAttribute('viewBox'), page.all('.qr-modules').length, page.all('.qr-mark').length], ['0 0 49 49', 1, 1]],
     'context-menu': [() => page.all('.menu.menu-context').length, 1],
     'tree': [() => page.all('.tree-item').map(row => row.getAttribute('aria-checked')), ['mixed', 'true', 'false']],

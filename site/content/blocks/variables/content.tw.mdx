@@ -1,0 +1,69 @@
+---
+title: "環境變數"
+description: "一次看一個環境的專案變數：名稱直接顯示、值隱藏，指出哪些覆寫了共用值或缺漏，並可貼上 .env。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+看環境變數的人，是想知道 staging 為什麼和 production 表現不同，或手上有一份 <code class="code">.env</code>、需要放到伺服器上。頁面顯示某個環境實際讀到什麼：它自己的值、退而取用的共用值，以及兩者都沒有的缺口。資料列是一個[表格](/components/table)，其中每個值在要求顯示前都是隱藏的。Atlas 發給腳本、讓它代表工作區操作的金鑰是[API 金鑰](/blocks/api-keys)；本頁放的是專案自己讀取的內容。
+
+<PagePreview name="default" title="環境變數" example="variables" caption="顯示一個值，再顯示另一個：第一個會重新隱藏，第二個在半分鐘後隱藏。打開「Staging」找出缺了什麼，或按「Add variables」（新增變數）貼上 .env，在儲存前看它會改變什麼。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **一次一個環境**，用[分段控制項](/components/segmented)選擇。三欄隱藏的值就是三欄圓點。讀者需要的是名稱和它在這裡的值。
+- **缺漏寫在環境切換鈕旁，涵蓋所有環境。** 看著 production 的人不用打開 staging，就知道它沒有 <code class="code">WEBHOOK_SECRET</code>。在 staging 中，該列以警告色寫著「Missing」（缺少）、指出哪個環境有，並提供新增。
+- **每個名稱說明值從哪裡來。**「Shared」（共用）、「Only in production」（僅 production）和「Overrides the shared value」（覆寫共用值）是三種答案，最後一種用較深的墨色，因為差異就是由它解釋的。
+- **一次只顯示一個值，為時半分鐘。** 顯示另一個會隱藏前一個，切換環境也一樣。圓點固定十二個，不會透露長度。不必顯示就能複製或替換值：替換用的欄位一開始是空的。
+- **公開變數直接寫出。** 它的名稱以 <code class="code">PUBLIC_</code> 開頭，會建置進頁面，隱藏它只是假裝。
+- **貼上的 <code class="code">.env</code> 在貼上當下就解析**，包括註解、引號和多行的私鑰。[對話框](/components/dialog)統計哪些是新增、哪些會改變、哪些已經存在，指出哪個名稱寫了兩次，並標出讀不懂的那一行。按鈕上寫著會儲存幾項。
+- **每次變更留下一行附「Undo」（復原）的訊息**，同時說明何時生效：不是現在，而是下次部署時。
+
+## 部署前攔下 \{#gate\}
+
+同一個缺口晚一分鐘才發現，代價是一次建置失敗。在部署即將開始的地方直接要求填入缺少的值再繼續，不要讓讀者跑到本頁再回來。
+
+<PagePreview name="gate" title="部署前攔下" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={400} tabletHeight={400} phoneHeight={424} html={`<form class="card container-inline max-w(480) mx-auto" aria-labelledby="gate-title">
+  <header class="card-header">
+    <h2 class="card-title" id="gate-title">Staging needs two more values</h2>
+    <p class="card-description">Commit 8d27c14 reads them, and staging has neither.</p>
+  </header>
+  <div class="card-body flex flex-col gap-md">
+    <div class="field">
+      <label class="font-mono text-xs" for="gate-secret">WEBHOOK_SECRET</label>
+      <input class="input font-mono" id="gate-secret" name="WEBHOOK_SECRET" required autocomplete="off" spellcheck="false" aria-describedby="gate-secret-hint">
+      <p class="field-hint" id="gate-secret-hint">Production has one. Staging needs its own.</p>
+    </div>
+    <div class="field">
+      <label class="font-mono text-xs" for="gate-search">SEARCH_KEY</label>
+      <input class="input font-mono" id="gate-search" name="SEARCH_KEY" required autocomplete="off" spellcheck="false" aria-describedby="gate-search-hint">
+      <p class="field-hint" id="gate-search-hint">New in this commit. No environment has it yet.</p>
+    </div>
+  </div>
+  <footer class="card-footer">
+    <button type="button" class="btn">Not now</button>
+    <button type="submit" class="btn btn-primary">Save and deploy</button>
+  </footer>
+</form>`} />
+
+每個欄位下方那行說明去哪裡找值。它不提供複製 production 的值：兩邊共用同一個機密時，staging 出一次錯，就可能用光 production 需要的額度。
+
+## 哪些功能需要腳本 \{#script\}
+
+`main.js` 畫出所選環境的資料列、顯示和隱藏值、讀取貼上的內容，並保留前一步供復原。值放在範例自己的模組中，因為它沒有伺服器。實際應用程式中，頁面只保存名稱：值不在標記裡、不在複製按鈕上，也不在替換欄位中；有人要求查看或複製時，才由伺服器傳送，並記入[稽核紀錄](/blocks/audit-log)。
+
+## 無障礙 \{#accessibility\}
+
+- 圓點對螢幕閱讀器隱藏，它聽到的是「Hidden」（已隱藏）。顯示值的按鈕是帶 `aria-pressed` 的切換按鈕，以所屬變數命名，並保有焦點。值重新隱藏時由 `role="status"` 說明。
+- <kbd class="kbd">Enter</kbd> 儲存值，加按 <kbd class="kbd">Shift</kbd> 則換行。儲存值後，焦點在該列的鉛筆按鈕上；變數刪除後，焦點在「Undo」上。
+- 無法解析的行會讓欄位標為 `aria-invalid`，下方訊息說明是第幾行、哪裡有問題。
+- 打開另一個環境時，同一個狀態訊息會說明它有幾個變數、缺了幾個。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['table', 'segmented', 'dialog', 'input', 'select', 'copy', 'alert', 'badge']} />
+
+<ComponentLinks kind="blocks" slugs={['api-keys', 'feature-flags', 'audit-log']} />

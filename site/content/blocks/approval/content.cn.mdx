@@ -1,0 +1,100 @@
+---
+title: "审批"
+description: "一项等某个人拍板的请求：花费多少、谁提出的、谁已经同意，回答要么是同意，要么是附上理由退回。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+审批是向一个人要一个答复。回答所需的一切，包括请求什么、花多少钱、谁已经同意，页面都得摆出来，免得有人为了按一个按钮打开四个标签页。另外，光回一个“不行”只会让对方回去瞎猜，所以另一种回答是带着理由把请求退回。
+
+<PagePreview name="default" title="审批" example="approval" caption="先批准，再撤回。或者退回：它要求填写理由，不填发不出去。报价单是一个链接，指向本预览中并不存在的文件。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **徽标说明轮到谁了**，即“Waiting for you”（等待你处理），下面的标题用的是请求人的原话。
+- **金额是页面上最大的内容。** 要同意的正是这笔钱，所以它放在最显眼的位置，而不是混在其他行里。
+- **理由出自一个具体的人**，用本人的措辞，配本人的头像。下面用[数据列表](/components/data-list)列出两项信息：最晚哪天要答复，以及报价单本身。
+- **由谁决定，用一列[步骤条](/components/steps)表示**：Misaki Sato 已经同意并写了原因，当前轮到你，之后是 Ji-hoon Park。在你点同意和实际付款之间没有其他人把关，最后一步会写明这一点。
+- **预算按同意之后的样子画出来。** [占比分布](/components/breakdown)把 $8,000 分成已支出、本次占用和剩余三部分，因此“付得起吗”和“还要谁同意”放在一起回答。
+- **主按钮重复金额**，写作“Approve $1,840”（批准 $1,840），让人最后读到的正是自己要同意的内容。
+- **“Send back”（退回）在原地展开一个字段**，并说明谁会看到。理由为空时会用文字拒绝提交。
+- **下一个人处理之前，答复可以撤回。** 这比对所有人都弹一个“确定吗？”的对话框更体贴。
+
+如果别人抢先答复了，保留页面，在按钮的位置写明是谁、什么时候答复的。过了期限，徽标显示“Expired”（已过期），也就没有什么可答复的了。
+
+如果是助手要执行某个步骤，会在工作途中发问，几秒内就要得到回答，这种情况用[智能体操作审批](/blocks/agent-approval)。客户需要在某份东西上签下自己的名字时，用[签署请求](/blocks/sign-request)。
+
+## 退回之后 \{#sent-back\}
+
+请求人从另一端看到的是同一项请求。理由放在最前面，保留原话，因为要据此采取行动；按钮把人带回请求表单，之前填的内容都还在。
+
+<PagePreview name="sent-back" title="已退回" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={376} tabletHeight={376} phoneHeight={400} caption="撤销请求，再恢复它。“Change and ask again”（修改后重新提交）通向表单页，本预览中没有这个页面。" html={`<section class="container-inline max-w(520) mx-auto" aria-labelledby="sent-back-title">
+  <div class="sheet flex flex-col gap-lg p-lg">
+    <header class="flex flex-col gap-2xs">
+      <div class="mb-2xs"><span class="badge badge-dot badge-danger" id="sent-back-state">Sent back to you</span></div>
+      <h2 class="heading" id="sent-back-title">Interpreters for the Tokyo launch</h2>
+      <p class="m(0) fg-text-muted">$1,840, asked on <time datetime="2026-12-22">22 December</time></p>
+    </header>
+    <figure class="quote">
+      <blockquote class="quote-body">
+        <p class="quote-text">Ask for one interpreter for the first talk only. The second one is in Japanese.</p>
+      </blockquote>
+      <figcaption class="quote-source">
+        <span class="avatar" aria-hidden="true"><img class="avatar-image" src="/demo/people/yiching-lin.webp" alt="" width="256" height="256"></span>
+        <span><span class="quote-name">Yi-ching Lin</span><time datetime="2026-12-25T11:20+08:00">Today at 11:20</time></span>
+      </figcaption>
+    </figure>
+    <div>
+      <div id="sent-back-answer">
+        <div class="flex flex-wrap justify-end gap-xs">
+          <button type="button" class="btn" id="sent-back-withdraw">Withdraw</button>
+          <a class="btn btn-primary" href="#">Change and ask again</a>
+        </div>
+      </div>
+      <div id="sent-back-status"></div>
+    </div>
+  </div>
+  <template id="sent-back-withdrawn">
+    <div class="flex items-center justify-between gap-md">
+      <p class="m(0) (outline:0)" tabindex="-1">You withdrew the request. No one is asked any more.</p>
+      <button type="button" class="btn shrink(0)">Undo</button>
+    </div>
+  </template>
+</section>
+<script>
+(function () {
+  function get(id) { return document.getElementById(id) }
+  function draw(withdrawn) {
+    var state = get('sent-back-state')
+    state.textContent = withdrawn ? 'Withdrawn' : 'Sent back to you'
+    state.classList.toggle('badge-danger', !withdrawn)
+    get('sent-back-answer').hidden = withdrawn
+    get('sent-back-status').replaceChildren()
+    if (!withdrawn) return get('sent-back-withdraw').focus()
+    get('sent-back-status').append(get('sent-back-withdrawn').content.cloneNode(true))
+    get('sent-back-status').querySelector('button').addEventListener('click', function () { draw(false) })
+    get('sent-back-status').querySelector('p').focus()
+  }
+  get('sent-back-withdraw').addEventListener('click', function () { draw(true) })
+})()
+</script>`} />
+
+## 哪些操作需要脚本 \{#script\}
+
+`main.js` 只维护一个状态：等待中、已批准或已退回，并据此绘制徽标、步骤和底部区域。“Take it back”（撤回）出现在原先“Approve”（批准）所在的位置，因此它会忽略双击中的第二下。提交答复时要附上屏幕上那一版请求的版本号。如果期间金额变了，服务器拒绝这次答复，页面显示新金额；如果两个人同时答复，以先到的为准，并告诉另一个人是谁答复了。
+
+## 无障碍 \{#accessibility\}
+
+- 步骤是一个有序列表。当前步骤带 `aria-current="step"`，每一步都用文字说出其记号所表示的状态。
+- 答复之后，焦点移到说明结果的那句话上，使它被读出来，而下一次按 Tab 就到“Take it back”。
+- 点“Send back”后焦点移入字段。理由为空或只有空格时会被拒绝：字段标记为 `aria-invalid`，下方一行说明原因，焦点留在原处。按 Esc 或“Cancel”（取消）回到按钮，已写的内容保留。
+- 预算的各个部分是一个列表，每一项都用文字写出数额。条形图根据这个列表绘制，不添加任何额外信息。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['steps', 'breakdown', 'data-list', 'badge', 'quote', 'input', 'surface', 'avatar', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['agent-approval', 'sign-request', 'needs-attention']} />

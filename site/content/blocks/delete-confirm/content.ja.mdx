@@ -1,0 +1,181 @@
+---
+title: "削除の確認"
+description: "失われるものを数え、残るものも示します。先へ進むには名前の入力が必要で、横には穏やかな別の道を用意します。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+たいていの削除に必要なのは確認の質問ではなく、元に戻す手段です。このブロックは、元に戻せず、ほかの人にも影響が及ぶ、プロジェクト、チーム、アカウントのような少数の削除のためのものです。役割は 1 つ、何がなくなるのかを利用者に確実に理解してもらうことです。そのために、失われるものを数え、残るものを明示し、名前の入力を求め、より穏やかな代案も手の届くところに置きます。
+
+<PagePreview name="default" title="削除の確認" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={576} tabletHeight={576} phoneHeight={592} html={`<section class="container-inline max-w(720) mx-auto" aria-labelledby="danger-title">
+  <div id="danger-zone">
+   <div class="flex flex-col gap-md">
+    <h2 class="heading heading-sm" id="danger-title">Archive or delete atlas</h2>
+    <div class="sheet px-lg">
+      <div class="flex flex-wrap items-center justify-between gap-md py-lg">
+        <div class="flex flex-col gap-3xs grow(1) basis(260) min-w(0)">
+          <h3 class="m(0) text-sm font-medium fg-text-strong">Archive</h3>
+          <p class="m(0) fg-text-muted" id="archive-line" role="status">Nothing runs and nothing is lost. Bring it back at any time.</p>
+        </div>
+        <button type="button" class="btn" id="archive-button">Archive project</button>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-md py-lg bt(1) bt-solid b-line-hair">
+        <div class="flex flex-col gap-3xs grow(1) basis(260) min-w(0)">
+          <h3 class="m(0) text-sm font-medium fg-text-strong">Delete</h3>
+          <p class="m(0) fg-text-muted">Its deployments and domains go, for all five of you.</p>
+        </div>
+        <button type="button" class="btn btn-danger" id="delete-button" commandfor="delete-dialog" command="show-modal">Delete project</button>
+      </div>
+    </div>
+   </div>
+  </div>
+  <div id="deleted" hidden>
+   <div class="flex flex-col items-start gap-lg">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm (outline:0)" id="deleted-title" tabindex="-1">atlas is deleted</h2>
+      <p class="m(0) fg-text-muted">Its domains no longer answer. The other four members have been told by email.</p>
+    </div>
+    <a class="btn" href="#">All projects</a>
+   </div>
+  </div>
+
+  <dialog id="delete-dialog" class="dialog dialog-sheet-small" role="alertdialog" aria-labelledby="delete-title" aria-describedby="delete-description delete-lost">
+    <header class="dialog-header">
+      <h2 class="dialog-title" id="delete-title">Delete atlas?</h2>
+      <p class="dialog-description" id="delete-description">This cannot be undone. You and four other members lose:</p>
+    </header>
+    <form class="dialog-body flex flex-col gap-lg" method="dialog" id="delete-form">
+      <ul class="well grid gap-2xs m(0) p-md" id="delete-lost">
+        <li class="flex gap-sm"><span class="w(24) shrink(0) text-end font-medium fg-text-strong">14</span> deployments, and the pages they serve</li>
+        <li class="flex gap-sm"><span class="w(24) shrink(0) text-end font-medium fg-text-strong">2</span> domains, atlas.dev and docs.atlas.dev</li>
+        <li class="flex gap-sm"><span class="w(24) shrink(0) text-end font-medium fg-text-strong">31</span> days of logs</li>
+      </ul>
+      <p class="m(0) fg-text-muted">The repository on GitHub and your invoices stay.</p>
+      <div class="field">
+        <label for="delete-name">Project name</label>
+        <input class="input" id="delete-name" aria-describedby="delete-hint" required pattern=" *atlas *" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <span class="field-hint" id="delete-hint">Type <strong id="delete-word">atlas</strong> to go on.</span>
+      </div>
+    </form>
+    <footer class="dialog-footer">
+      <button type="button" class="btn btn-quiet btn-hang-start mxe-auto" id="archive-instead">Archive instead</button>
+      <button type="button" class="btn" commandfor="delete-dialog" command="close">Cancel</button>
+      <button type="submit" class="btn btn-primary btn-danger" form="delete-form" id="delete-submit">Delete project</button>
+    </footer>
+  </dialog>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  var get = function (id) { return document.getElementById(id) }
+  var dialog = get('delete-dialog')
+  var field = get('delete-name')
+  var zone = get('danger-zone')
+  var archived = false
+  // Where the focus goes once the dialog is closed: to its button, unless an answer has led elsewhere.
+  var next = 'delete-button'
+
+  // Spaces around the name are forgiven, which a paste brings; its letters are not.
+  function match() { get('delete-submit').disabled = field.value.trim() !== get('delete-word').textContent }
+
+  function archive(on) {
+    archived = on
+    get('archive-line').textContent = on ? 'atlas is archived. Nothing runs, and nothing is lost.' : 'Nothing runs and nothing is lost. Bring it back at any time.'
+    get('archive-button').textContent = on ? 'Bring it back' : 'Archive project'
+  }
+
+  field.addEventListener('input', match)
+  get('archive-button').addEventListener('click', function () { archive(!archived) })
+  get('archive-instead').addEventListener('click', function () {
+    archive(true)
+    next = 'archive-button'
+    dialog.close()
+  })
+  get('delete-form').addEventListener('submit', function (event) {
+    if (field.value.trim() !== get('delete-word').textContent) return event.preventDefault()
+    zone.hidden = true
+    get('deleted').hidden = false
+    next = 'deleted-title'
+  })
+  // Closed either way, it forgets what was typed, and that it was wrong.
+  dialog.addEventListener('close', function () {
+    get('delete-form').reset()
+    match()
+    zone.inert = false
+    zone.style.opacity = ''
+    dialog.setAttribute('role', 'alertdialog')
+    get(next).focus()
+    next = 'delete-button'
+  })
+  match()
+
+  // For whoever only looks at the preview: the dialog is in view before anything is pressed, held over the page by
+  // its open attribute, without a scrim, without taking the focus and without alerting anyone. Leave the rest out: the button opens the
+  // dialog as a modal, as it does here once this one is closed.
+  zone.inert = true
+  zone.style.opacity = '.35'
+  dialog.style.insetBlock = '0'
+  dialog.setAttribute('role', 'dialog')
+  dialog.setAttribute('closedby', 'closerequest')
+  dialog.open = true
+})
+</script>`} caption="atlas と入力すると、最後のボタンが押せるようになります。「Cancel」（キャンセル）、Esc、「Archive instead」（代わりにアーカイブ）のいずれかで背後のページに移り、そこの「Delete project」（プロジェクトを削除）でダイアログをもう一度開けます。末尾の「All projects」（すべてのプロジェクト）には、ここでは移動先がありません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。このプレビューは、押す前に内容を読めるように、ダイアログをページの上に開いたままにし、ページを薄くしてスクリムは省いています。製品ではボタンで開きます。
+
+## 構成 \{#anatomy\}
+
+- **2 つの操作はページに並べて置き、** 穏やかなほうを先にして、それぞれが何をするかを 1 文で添えます。プロジェクトを削除しに来る人の多くは、ただ止めたいだけです。
+- **ダイアログはネイティブの[ダイアログ](/components/dialog)で、** `role="alertdialog"` を指定します。タイトルは「Are you sure?」（本当によろしいですか）ではなく、「Delete atlas?」（atlas を削除しますか）と名前を挙げて尋ねます。
+- **失われるものは数え、** [くぼみ](/components/surface#well)に示します。14 件のデプロイ、名前を挙げた 2 つのドメイン、31 日分のログです。警告は読み飛ばされても、数字は確かめられます。
+- **残るものも伝えます。** 伝えなければ、リポジトリを心配する人はそこで手を止めるか、もっと悪ければ、わからないまま先へ進みます。
+- **名前を入力してもらう** ので、習慣で答えることはできません。貼り付けは可能で、名前の前後の空白も許しますが、大文字で始まる「Atlas」は別の名前とみなします。
+- **「Archive instead」はダイアログにも置きます。** 一覧を見て考え直した人のために、「Delete」（削除）から離れた反対側に置きます。
+- **危険を示す色は、1 つのボタンにだけ使います。** ダイアログのほかの部分は控えめにするので、色が何を指しているかはそのボタンで明らかです。
+
+ほとんどの削除は、ここまでする必要はありません。ビューや下書きはすぐに削除し、[トースト](/components/toast)で「元に戻す」を提示します。失われるものを 1 文で言い切れるなら、ボタンが 2 つの[アラートダイアログ](/components/dialog#alert-dialog)で十分です。警告がすぐ横にある操作なら、[長押しボタン](/components/hold)にすればダイアログは要りません。名前の入力を求めるのは、ほかの人も何かを失う場合です。
+
+## 削除を妨げるものがある場合 \{#blocked\}
+
+まだ削除できないものもあります。押しても拒否されるボタンを押される前に、ページ上でそう伝えます。何が妨げになっているかを挙げ、それぞれを解消できる場所へのリンクにします。ここには削除ボタンを置かず、無効化したボタンも置きません。一覧が空になったら、この位置に表示します。
+
+<PagePreview name="blocked" title="削除を妨げるものがある場合" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={296} tabletHeight={296} phoneHeight={336} caption="各行は、解消できるページへのリンクです。このプレビューにそれらのページはありません。" html={`<section class="container-inline max-w(560) mx-auto" aria-labelledby="team-title">
+  <div class="sheet flex flex-col gap-md p-lg">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="team-title">Delete Atlas Labs</h2>
+      <p class="m(0) fg-text-muted">Two things have to be settled before the team can be deleted.</p>
+    </header>
+    <ul class="list list-wrap" aria-labelledby="team-title">
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#">Cancel Pro</a></p>
+          <p class="list-description">The next $100.00 is charged on Friday 1 January</p>
+        </div>
+        <svg class="icon list-end" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#">Move or release atlas.dev</a></p>
+          <p class="list-description">Bought here, and paid until March</p>
+        </div>
+        <svg class="icon list-end" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5"/></svg>
+      </li>
+    </ul>
+  </div>
+</section>`} />
+
+## スクリプトが必要な処理 \{#script\}
+
+開閉と、名前の誤りを受け付けない処理は、`commandfor`、`required`、`pattern` を使ってブラウザーが行います。スクリプトは、名前が一致するまでボタンを無効にし、ダイアログを閉じたら欄を空にし、何が起きたかを伝えます。失われるものは、ダイアログを開いた時点でサーバー側で数えてください。削除の実行中は、ボタンに `aria-busy` を指定し、2 回目の押下は無視します。失敗した場合は、ダイアログを開いたままにして、ボタンの上に理由を示します。
+
+## アクセシビリティ \{#accessibility\}
+
+- アラートダイアログの説明には文と一覧を関連付けるので、開くと両方が読み上げられます。
+- フォーカスは、ダイアログ内の最初のコントロールである名前の入力欄から始まります。名前が一致するまで、そこで Enter を押しても何も起きません。一致した後は、ボタンと同じ働きをします。
+- Esc と「Cancel」でダイアログが閉じ、フォーカスはページのボタンに戻ります。削除後はそのボタンがないので、結果を述べる見出しにフォーカスが移ります。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['dialog', 'hold', 'toast', 'input', 'surface', 'list', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['cancel-plan', 'save-bar', 'members']} />

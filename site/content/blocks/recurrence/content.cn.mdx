@@ -1,0 +1,81 @@
+---
+title: "重复规则"
+description: "一件事多久发生一次、在哪几天、到什么时候为止，用一句话复述出来，并列出接下来的日期。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+重复规则设定某件事多久发生一次：一份报告、一次备份、一场会议。四个控件能组合出成千上万种规则，很少有人能从控件状态反推出规则是什么。所以这个区块用一句话把它说出来，下面列出接下来的五个日期，两者随每一次操作更新。
+
+<PagePreview name="default" title="重复规则" example="recurrence" caption="改成每两周一次、去掉周四、设一个结束日期，或把周改成月。那句话和日期会随之变化。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **一块[凸起面板](/components/surface#sheet)分两半。** 规则在凸起的表面上，用来修改。它产生的结果放在一个[凹槽](/components/surface#well)里，其中没有任何可按的东西。空间较窄时，凹槽移到字段下方。
+- **那句话是面板上最大的内容。** “Every second week on Monday and Thursday, until 28 March 2027.”（每两周的周一和周四，直到 2027 年 3 月 28 日。）读者核对的就是它。
+- **五个日期，并标明距今多久。** 句子可能被理解错，日期不会：它们能确定“每两周一次”从哪一周起算。
+- **“Every”（每）由一个[数字步进器](/components/stepper)和一个[下拉选择框](/components/select)组成**，一个数字加一个单位词，数字大于一时单位词用复数。
+- **“On”（重复于）随单位变化。** 按周时要选星期几，用本身是原生复选框的[胶囊标签](/components/chip)。按月时只问一件事：每月 28 日，还是最后一个星期一，两个选项都根据起始日期得出。
+- **“Ends”（结束）始终占一行。** 默认是“Never”（永不）；选日期或次数时，对应字段出现在词旁边，下方内容不会移位。结束点设得足够远时，最后一次的日期也会算出来。
+- **无法执行的规则说明原因**，写在那句话的位置，日期随之消失：某周没有选任何一天，或结束早于开始。
+
+## 在表单中 \{#in-a-form\}
+
+大多数重复无非五种。如果重复只是众多字段中的一个，就提供这五种选项，按已选日期写好措辞，并在提示中写出接下来的日期。最后加一个选项，在[对话框](/components/dialog)中打开完整区块，处理其余情况。
+
+<PagePreview name="in-a-form" title="在表单中" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={328} tabletHeight={328} phoneHeight={328} html={`<section class="container-inline max-w(440) mx-auto" aria-labelledby="repeat-form-title">
+  <form class="sheet flex flex-col gap-lg p-lg" id="repeat-form">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="repeat-form-title">Maintenance window</h2>
+      <p class="m(0) fg-text-muted"><time datetime="2027-01-07T02:00+08:00">Thursday 7 January 2027, 02:00</time> to 02:30</p>
+    </header>
+    <div class="field">
+      <label for="repeat-form-rule">Repeats</label>
+      <select class="select" id="repeat-form-rule" name="rule" aria-describedby="repeat-form-next">
+        <option class="select-option" value="" data-next="It happens once.">Does not repeat</option>
+        <option class="select-option" value="weekday" data-next="Then Friday 8 and Monday 11 January.">Every weekday</option>
+        <option class="select-option" value="week" data-next="Then 14 and 21 January.">Every week on Thursday</option>
+        <option class="select-option" value="month" data-next="Then 4 February and 4 March." selected>Every month on the first Thursday</option>
+        <option class="select-option" value="year" data-next="Then 7 January 2028 and 2029.">Every year on 7 January</option>
+      </select>
+      <span class="field-hint" id="repeat-form-next" role="status">Then 4 February and 4 March.</span>
+    </div>
+    <div class="flex justify-end gap-xs">
+      <a class="btn" href="#">Cancel</a>
+      <button type="submit" class="btn btn-primary">Schedule it</button>
+    </div>
+  </form>
+</section>
+<script>
+var repeatRule = document.getElementById('repeat-form-rule')
+var repeatNext = document.getElementById('repeat-form-next')
+repeatRule.addEventListener('change', function () {
+  repeatNext.textContent = repeatRule.selectedOptions[0].dataset.next
+})
+document.getElementById('repeat-form').addEventListener('submit', function (event) {
+  event.preventDefault()
+  repeatNext.textContent = 'Scheduled. ' + repeatRule.selectedOptions[0].dataset.next
+})
+</script>`} />
+
+## 哪些操作需要脚本 \{#script\}
+
+`rule.js` 把计算逻辑和页面分开：`dates()` 列出规则命中的日期，`words()` 把规则写成句子，服务器或测试可以使用同样的两个函数。`main.js` 读取字段并绘制结果。
+
+要保存的是规则而不是日期，连同所用的钟点和时区。有四种规则容易出错，示例逐一给出了处理方式。每两周一次从起始日所在的那一周算起。没有 31 日的月份用最后一天，平年的 2 月 29 日同理。第五个星期一按最后一个处理。
+
+## 无障碍 \{#accessibility\}
+
+- 每组是一个以问题作为组标题的 `<fieldset>`，每个星期几的复选框用全称命名，如“Monday”。
+- 那句话设置了 `role="status"`，改动后读出完整规则。日期是一个名为“Next”（接下来）的列表，不会每次都播报。
+- 导致规则无法执行的字段带 `aria-invalid`，按“Save schedule”（保存计划）会把焦点移到那里。
+- 步进器的按钮不在 Tab 顺序中：它的字段是数字输入框，用方向键增减。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['stepper', 'select', 'chip', 'radio', 'input', 'list', 'surface', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['working-hours', 'appointment', 'schedule-view']} />

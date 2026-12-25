@@ -1,0 +1,77 @@
+---
+title: "日志查看器"
+description: "一次失败构建的日志，打开时停在第一个错误处，可按级别筛选、搜索、在错误之间跳转，还能复制某一行。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+构建失败、需要弄清原因时，人们打开的就是日志查看器。它用一句话说明构建结果，打开时停在第一个错误上，并提供途径跳到下一个错误、找到要搜的词、定位一行可以贴进消息里的内容。日志行放在一个[代码](/components/code)块中，像[滚动区域](/components/scroll-area)那样滚动。
+
+<PagePreview name="default" title="日志查看器" example="log-viewer" caption="在错误间逐个跳转，搜索“prices”，或者按某一行，用方向键从它开始移动并复制。“Build again”（重新构建）会播放第二次构建，日志会一直跟随，直到你向上滚动。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **答案排在日志前面。** 一个[徽标](/components/badge)写着“Failed”（失败），标题下一行说明运行多久后、因何失败。很多读者看到这里就够了。
+- **打开时停在第一个错误上。** 该行是当前行：`code-line-highlight` 给它加底色和行首竖线，日志滚动到能在它上方看见前因的位置。停在开头或结尾的日志，会让每个人都去找同一行。
+- **只有出问题的行带文字标记。** 警告和错误带一个对应语气色的小徽标，普通行什么都没有，因此三十行里的三个错误一眼可见。
+- **查找和跳转放在一起。** 两个按钮用来在错误间跳转；只显示警告时在警告间跳转；搜索框里有内容时在匹配项间跳转。旁边的文字说明当前是哪一种：“Error 1 of 3”（错误 1/3）、“Match 2 of 6”（匹配 2/6）。在搜索框中按 <kbd class="kbd">Enter</kbd> 跳到下一个，<kbd class="kbd">Shift</kbd> <kbd class="kbd">Enter</kbd> 回到上一个。
+- **筛选绝不重新编号。** [分段控件](/components/segmented)显示全部行、警告或错误，并附数量。每一行保留原来的行号和时间，因此“第 23 行”对下一个读它的人来说还是同一行。
+- **底栏只说一行。** 它写出当前行及其时间，并能连同两者一起[复制](/components/copy)。没有选中任何行，或选中行被筛选隐藏时，底栏给出当前显示的行数，同一个按钮复制这些行。
+- **行会自动换行，也可以关掉换行。** 换行后的文字更易读；堆栈跟踪或表格不换行时更易扫读。换行用[开关](/components/switch)控制，因为按下和未按下的按钮看起来差别很小；不换行的日志在自身区域内横向滚动。
+
+## 构建进行中 \{#follow\}
+
+“Build again”启动另一次构建，日志随进度不断追加。[follow](/components/scroll-area#follow) 行为脚本让末尾保持可见，读者一向上滚动查看内容，它就停止跟随：底部的“Follow”（跟随）开关自动关闭，重新打开即回到末尾。在有东西可停止期间，启动构建的按钮变成“Stop build”（停止构建）；构建结束时，徽标、那句话和各项数量随之写出。
+
+搜索或某个级别下没有任何内容时，在日志行的位置说明这一点，并提供重新显示全部的办法。
+
+## 只看错误 \{#excerpt\}
+
+在某次部署的页面上，或在讨论它的消息里，没人会读三十行。大家需要的是错误、指明文件的那几行、有没有东西发布出去，以及一个指向完整日志中该行的链接。
+
+<PagePreview name="excerpt" title="只看错误" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={304} tabletHeight={304} phoneHeight={368} html={`<section class="card container-inline max-w(640) mx-auto" aria-labelledby="log-excerpt-title">
+  <header class="card-header">
+    <h2 class="card-title" id="log-excerpt-title">Marketing site was not deployed</h2>
+    <span class="card-action"><span class="badge badge-dot badge-danger">Failed</span></span>
+    <p class="card-description">Commit b71e04d by Kenta Nakamura, <time datetime="2026-12-25T14:02">today at 14:02</time>. atlas.dev still serves 4f021c8.</p>
+  </header>
+  <div class="card-body">
+    <pre class="code-block whitespace-pre-wrap wrap-anywhere" role="group" aria-label="Lines 24 to 26 of the log"><span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))">/pricing was not prerendered: loadPrices() has no prices to show</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  at loadPrices (src/lib/prices.ts:18:27)</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  at src/pages/pricing.astro:6:16</span></pre>
+  </div>
+  <footer class="card-footer">
+    <a class="btn" href="#">Open the log at line 24</a>
+    <button type="button" class="btn btn-primary">Build again</button>
+  </footer>
+</section>`} />
+
+## 空间较窄时 \{#phone\}
+
+行号留在每行开头，因为底栏靠它指代行，而且它能区分新的一行和换行后的续行。警告和错误把级别文字和时间单独放一行，位于事件内容上方，让正文占满整个宽度。普通行的时间不再显示，选中某行时由底栏给出。
+
+网址是一个很长的单词，放任不管的话它会整个掉到下一行，把“GET”单独留下。可以在斜杠后放一个 `<wbr>`，允许在那里断行。缩进过的行换行后沿用自己的缩进。
+
+## 哪些操作需要脚本 \{#script\}
+
+日志行是服务器写好的标记，没有脚本也能完整阅读。`main.js` 负责跳转、搜索、筛选和复制；`run.js` 模拟第二次构建的数据流。不符合搜索条件的行会从文档中移除而不是隐藏，之后原样放回。
+
+所有行都在页面里，几千行的日志这样做没有问题。更长的日志应交给服务器搜索，只发送匹配行周围的部分。
+
+## 无障碍 \{#accessibility\}
+
+- 日志区是一个 `role="log"`，有名称和 `tabindex="0"`，因此能接收键盘操作。选中某行后，<kbd class="kbd">↑</kbd> 和 <kbd class="kbd">↓</kbd> 从它移到任意其他行，不用指针也能复制。<kbd class="kbd">Esc</kbd> 取消选中，方向键恢复滚动。它设置了 `aria-live="off"`：一次构建会写出数百行，逐行朗读只是噪音。
+- 每次跳转找到的内容由一个 `role="status"` 播报一次：位置、行号和文字。输入停顿后的匹配数量，以及构建的开始和结束，也同样播报。
+- 级别在行内用文字写出，语气色只是重复它。当前行带 `aria-current="true"`。
+- 两个按钮按当下的作用命名，“Next error”（下一个错误）或“Next match”（下一个匹配），没有可跳转的目标时禁用。
+
+## 相关内容 \{#related\}
+
+几行固定不变的内容，用[代码](/components/code)块即可。构成一次构建的各个任务及其耗时，用[任务运行](/blocks/job-run)；助手一步步做了什么，用[智能体运行过程](/blocks/agent-run)。
+
+<ComponentLinks slugs={['code', 'scroll-area', 'segmented', 'input', 'mark', 'copy', 'switch', 'badge', 'empty', 'card']} />
+
+<ComponentLinks kind="blocks" slugs={['job-run', 'agent-run', 'audit-log', 'activity-feed']} />

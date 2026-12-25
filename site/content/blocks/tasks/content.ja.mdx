@@ -1,0 +1,71 @@
+---
+title: "タスク"
+description: "1 人分の作業を期限順に並べます。元に戻せる形でチェックを付け、しかるべき場所に追加し、1 分で読み通せます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+タスク一覧は、毎朝 1 つの問いに答えます。自分の担当は何で、何が先か。この一覧は 1 人のもので、期限でグループ分けします。それが片付ける順番だからです。1 つの目標に向けた手順は[チェックリスト](/components/checklist)、チームで分担する作業は[ボード](/pages/board)、1 日の時間割は[今日の予定](/blocks/agenda)です。
+
+<PagePreview name="default" title="タスク" example="tasks" caption="タスクにチェックを付け、通知から元に戻してみてください。「Today」（今日）に 1 件追加するか、「Done today」（今日の完了分）を開いて 1 件戻してみてください。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **タイトルの下は 1 文です。** 「1 overdue, 3 for today, 9 in all」（期限切れ 1 件、今日 3 件、全 9 件）は一覧全体を 1 行にしたもので、チェックのたびに数え直します。
+- **日付ごとのグループを[アコーディオン](/components/accordion)にします。** 「Overdue」（期限切れ）、「Today」、「Next week」（来週）は開き、「Later」（それ以降）と「Done today」は件数を見せたまま畳みます。「Overdue」は、遅れているものがある間だけ表示します。
+- **[リスト](/components/list)の行は一方向に読みます。** チェックボックス、タイトル、続いて優先度、プロジェクト、日付の順です。末尾の列は幅を固定するので、グループをまたいで日付が揃います。
+- **違いがあるものだけを示します。** 高い優先度には旗と言葉を付け、普通のタスクには何も付けません。色が付くのは遅れている日付だけで、そのグループは名前でも遅れを伝えています。誰のタスクかはタイトルが示すので、行に顔写真は置きません。
+- **チェックしたタスクは 0.5 秒待ちます。** 打ち消し線が付いてから「Done today」に移ります。間違って押したチェックは、同じ場所で外せます。移った後は[トースト](/components/toast)が「Undo」（元に戻す）を示し、「Done today」からも戻せます。
+- **「Add a task」（タスクを追加）は各グループの末尾に置き、** そこに入力したものはそのグループに入ります。タスクは続けて何件も書くことが多いので、Enter を押しても入力欄は開いたままです。Esc で閉じます。
+- **スマートフォンでは、列はタイトルの下の 1 行にまとまり、** タイトルは切らずに折り返します。
+
+空のグループは見出しを残し、「Nothing」（なし）と示して、下に「Add a task」を置きます。タスクが 1 件もない場合は、グループの代わりに[空の状態](/components/empty)を表示します。
+
+## ダッシュボードに置く \{#card\}
+
+ページにほかの内容もある場合は、今日のタスクだけを示し、残りはリンクにします。行からはプロジェクトを省き、時刻を残します。チェックボックスはネイティブなので、チェックするとスクリプトなしで打ち消し線が付きます。
+
+<PagePreview name="card" title="ダッシュボードに置く" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={264} tabletHeight={264} phoneHeight={312} html={`<section class="card container-inline max-w(440) mx-auto" aria-labelledby="tasks-today-title">
+  <header class="card-header">
+    <h2 class="card-title" id="tasks-today-title">Due today</h2>
+    <a class="card-action link" href="/blocks/tasks">All 9 tasks</a>
+  </header>
+  <div class="card-body">
+    <ul class="list list-wrap" aria-labelledby="tasks-today-title">
+      <li class="list-row">
+        <input type="checkbox" class="checkbox list-media" aria-label="Mark “Answer Northwind about their invoice” as done">
+        <div class="list-body"><p class="list-title line-through:is(li:has(:checked)_*) fg-text-muted:is(li:has(:checked)_*)">Answer Northwind about their invoice</p></div>
+        <time class="list-end" datetime="2026-12-25T15:00+08:00">15:00</time>
+      </li>
+      <li class="list-row">
+        <input type="checkbox" class="checkbox list-media" aria-label="Mark “Review the region picker” as done">
+        <div class="list-body"><p class="list-title line-through:is(li:has(:checked)_*) fg-text-muted:is(li:has(:checked)_*)">Review the region picker</p></div>
+        <time class="list-end" datetime="2026-12-25T17:00+08:00">17:00</time>
+      </li>
+      <li class="list-row">
+        <input type="checkbox" class="checkbox list-media" aria-label="Mark “Choose the photographs for the careers page” as done">
+        <div class="list-body"><p class="list-title line-through:is(li:has(:checked)_*) fg-text-muted:is(li:has(:checked)_*)">Choose the photographs for the careers page</p></div>
+      </li>
+    </ul>
+  </div>
+</section>`} />
+
+## スクリプトが必要な処理 \{#script\}
+
+このサンプルは、タスクを `tasks.js` にデータとして持ち、そこからグループ、件数、文を描くので、これらが食い違うことはありません。変更は、トーストが消えるときではなく、チェックした時点でサーバーに送り、「Undo」ではもう一度送ります。変更が拒否された場合は、タスクを元に戻し、トーストで理由を伝えます。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各チェックボックスの名前は、「Mark “Review the region picker” as done」（「Review the region picker」を完了にする）のように、何をするかを示します。横のタイトルはタスクへのリンクなので、両者は別々の名前と押す対象を持ちます。
+- チェックしたタスクが移ると、フォーカスはその位置に来るタスクに、最後の 1 件だった場合はグループの見出しに移ります。「Undo」を押すと、フォーカスはそのタスクに戻ります。
+- チェック、戻す操作、追加は、それぞれ 1 つの `role="status"` が伝えます。
+- 優先度と遅れは言葉で示し、色だけには頼りません。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['accordion', 'list', 'checkbox', 'checklist', 'toast', 'input', 'empty', 'card']} />
+
+<ComponentLinks kind="blocks" slugs={['issue-detail', 'agenda', 'recurrence']} />

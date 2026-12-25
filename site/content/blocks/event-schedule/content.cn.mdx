@@ -1,0 +1,95 @@
+---
+title: "活动议程"
+description: "按时间和分会场排出的一日大会：谁在什么时候讲、访问者收藏了哪些场次，以及其中哪些时间冲突。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+大会议程要读两遍：一遍在办公桌前，决定听什么；一遍是当天整天在手机上，查自己该去哪儿。这份议程按时间和会场平铺印在页面上。访问者收藏的场次会作为[凸起面板](/components/surface#sheet)从页面上浮起来，不用读一个字就能在整张议程里看出自己这一天的安排。
+
+<PagePreview name="default" title="活动议程" example="event-schedule" caption="点书签收藏一个演讲，在时间冲突的两场中放弃一场，然后按 My day（我的一天）。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+这是一场活动面向参会者的议程。如果是团队日历，日程要创建和挪动，用[日程视图](/blocks/schedule-view)；如果是某个人今天剩下的安排，用[今日日程](/blocks/agenda)。
+
+## 区块组成 \{#anatomy\}
+
+- **时间纵向排，会场横向排。** 每个开始时间是一行，每个会场是一列，每个单元格上方各有一条细线。行高取决于文字多少，而不是时长：严格按比例的话，半小时的演讲矮得连标题都放不下。
+- **工作坊占两行高**，因为它和两场演讲同时进行。只有在这里，时长对访问者有影响，所以只有这里把时长画了出来。它也是唯一需要参会者做点准备的场次，所以写明了要带什么、有多少座位。
+- **每场演讲都配一张脸。** 人们挑演讲人和挑主题一样常见。主题演讲的头像大一倍，不需要彩色标签就能区分出来。
+- **写“Until 11:30”（到 11:30）**，而不是“30 min”（30 分钟）。在大会上，人们想问的是自己什么时候有空。
+- **用书签收藏**：一个带 `aria-pressed` 的弱化[按钮](/components/button)。不需要账户，也不弹对话框。收藏的演讲后面出现一块凸起面板，页面上没有任何东西移位。
+- **时间冲突只提示，不阻止。** 同一时间收藏的两场演讲，会用琥珀色的文字互相点名。访问者完全可能两场都留着，到走廊上再决定。
+- **午餐也占一行。** 末尾的问答也是。议程里留着空档，就会有人来问。
+
+## 在手机上 \{#phone\}
+
+自身宽度不足 42rem 时，各列合并成一个列表。开始时间作为标题放在该时段的演讲上方，并设为 `sticky`，各会场的演讲滚过时，时间一直停在屏幕顶部。此时每场演讲会标出自己的会场，原先这由列来表示。如果页面有固定在顶部的导航栏，给这些标题设置一个与其高度相同的 `top`。
+
+## 哪些操作需要脚本 \{#script\}
+
+`main.js` 从 `data-from` 和 `data-to` 读取时间，因此标记是议程的唯一一份数据。它负责切换书签、找出时间冲突的已收藏场次、说明收藏了几场，并在“My day”（我的一天）下按顺序单列显示它们。在那里取消收藏某场演讲时，焦点移到下一场已收藏的演讲。什么都没收藏时，该视图会说明如何收藏。
+
+收藏结果只存在于当前页面，页面关掉就没了。可以存到访问者的账户里；没有账户体系的大会，可以存在 `localStorage` 中。脚本运行之前，议程内容是完整的，书签和“My day”处于禁用状态。
+
+## 一间会场，一个晚上 \{#evening\}
+
+只有一间会场时，没什么可选，也就没什么可收藏。三位演讲人并排站在各自的开始时间下面，肖像大到在门口就能认出人，再各配一句话说明要讲什么。
+
+<PagePreview name="evening" title="一间会场，一个晚上" height={736} tabletHeight={784} phoneHeight={1088} bodyClass="p(0) bg-surface-base fg-text-body text-sm" html={`<section class="container-inline px-lg py-4xl" aria-labelledby="evening-title">
+  <div class="flex flex-col gap-2xl max-w(1040) mx-auto">
+    <header class="flex flex-wrap items-end justify-between gap-lg">
+      <div class="flex flex-col gap-sm">
+        <p class="eyebrow">Atlas evenings, Taipei</p>
+        <h2 class="heading heading-2xl" id="evening-title">Three people, one room, no slides.</h2>
+        <p class="lead">Tuesday <time datetime="2027-01-19">19 January 2027</time>. Doors at 18:30, forty chairs.</p>
+      </div>
+      <a href="#" class="btn btn-primary">Take a chair</a>
+    </header>
+    <ol class="m(0) p(0) (list-style:none) grid gap-2xl grid-cols(3)@container(--2xl) gap-xl@container(--2xl)">
+      <li class="grid (grid-template-columns:min(6rem,30%)_minmax(0,1fr)) (grid-template-rows:auto_1fr) (column-gap:1rem) (row-gap:.25rem) flex@container(--2xl) flex-col@container(--2xl) gap-lg@container(--2xl) pt-lg bt(1) bt-solid b-line-hair">
+        <p class="m(0) heading heading-lg fg-text-muted (font-variant-numeric:tabular-nums) (grid-column:2)"><time datetime="2027-01-19T19:00+08:00">19:00</time></p>
+        <div class="figure self-start w(168)@container(--2xl) (grid-area:1/1/3/2)"><img class="figure-media" src="/demo/people/meiling-wang.webp" alt="Mei-ling Wang" width="256" height="256"></div>
+        <div class="flex flex-col gap-xs">
+          <h3 class="heading heading-sm">The rollback nobody noticed</h3>
+          <p class="m(0) leading-md (text-wrap:pretty)">Eleven seconds at half past nine, told by the person who pressed the button.</p>
+          <p class="m(0) fg-text-strong">Mei-ling Wang<span class="fg-text-muted">, Kestrel</span></p>
+        </div>
+      </li>
+      <li class="grid (grid-template-columns:min(6rem,30%)_minmax(0,1fr)) (grid-template-rows:auto_1fr) (column-gap:1rem) (row-gap:.25rem) flex@container(--2xl) flex-col@container(--2xl) gap-lg@container(--2xl) pt-lg bt(1) bt-solid b-line-hair">
+        <p class="m(0) heading heading-lg fg-text-muted (font-variant-numeric:tabular-nums) (grid-column:2)"><time datetime="2027-01-19T19:40+08:00">19:40</time></p>
+        <div class="figure self-start w(168)@container(--2xl) (grid-area:1/1/3/2)"><img class="figure-media" src="/demo/people/haruto-takahashi.webp" alt="Haruto Takahashi" width="256" height="256"></div>
+        <div class="flex flex-col gap-xs">
+          <h3 class="heading heading-sm">What a checkout may not do</h3>
+          <p class="m(0) leading-md (text-wrap:pretty)">Four rules for the one page where being slow costs money.</p>
+          <p class="m(0) fg-text-strong">Haruto Takahashi<span class="fg-text-muted">, Quanta</span></p>
+        </div>
+      </li>
+      <li class="grid (grid-template-columns:min(6rem,30%)_minmax(0,1fr)) (grid-template-rows:auto_1fr) (column-gap:1rem) (row-gap:.25rem) flex@container(--2xl) flex-col@container(--2xl) gap-lg@container(--2xl) pt-lg bt(1) bt-solid b-line-hair">
+        <p class="m(0) heading heading-lg fg-text-muted (font-variant-numeric:tabular-nums) (grid-column:2)"><time datetime="2027-01-19T20:20+08:00">20:20</time></p>
+        <div class="figure self-start w(168)@container(--2xl) (grid-area:1/1/3/2)"><img class="figure-media" src="/demo/people/misaki-sato.webp" alt="Misaki Sato" width="256" height="256"></div>
+        <div class="flex flex-col gap-xs">
+          <h3 class="heading heading-sm">A preview for the lawyers</h3>
+          <p class="m(0) leading-md (text-wrap:pretty)">How the people who read contracts came to comment on pages.</p>
+          <p class="m(0) fg-text-strong">Misaki Sato<span class="fg-text-muted">, Northwind</span></p>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>`} />
+
+## 无障碍 \{#accessibility\}
+
+- 议程是一个由开始时间组成的 `<ol>`。每个时间是一个 `<h3>`，每场演讲是一个 `<h4>`，因此屏幕阅读器可以按时间跳转，也可以按场次跳转。标记中的顺序是先按时间，再按会场。
+- 每场演讲是一个以标题命名的 `<article>`，它的书签名称是“Keep”（收藏）加标题。按下后名称不变，其余状态由 `aria-pressed` 说明。
+- 收藏了什么、哪些冲突，放在一个 `role="status"` 中，因此按下后能听到，焦点不必移动。
+- 两场演讲中都用文字写明冲突。琥珀色和凸起面板都不是唯一的提示。
+- 每个时间都是一个 `<time>`，带有日期和举办城市的时区偏移。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['heading', 'avatar', 'surface', 'segmented', 'button', 'figure', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['schedule-view', 'agenda', 'team', 'waitlist']} />

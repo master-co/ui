@@ -1,0 +1,62 @@
+---
+title: "プロフィール"
+description: "写真、名前、ハンドル、短い自己紹介を入力し、ほかの人にどう見えるかを横に描きます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+プロフィールブロックでは、周りの人に自分がどう見えるかを本人が決めます。写真、名前、ハンドル、短い自己紹介です。[フォーム](/components/form)はページの地の上に置き、その横に、ほかの人が目にする形で同じ 4 つを、カードと会話の 1 行として描きます。プロジェクトの設定には、[設定ページ](/pages/settings)から始めてください。
+
+<PagePreview name="default" title="プロフィール" example="profile-form" caption="どれかのフィールドに入力して、カードを見てください。使用済みのハンドル「pohan」を試してみてください。「Change photo」（写真を変更）では、手元の画像を丸い枠に入れて開きます。このプレビューから何かが送信されることはありません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **カードは「どう見えるか」への答えです。** 点の[テクスチャ](/components/texture)を敷いた[トレイ](/components/surface#tray)に置くので、2 つ目のフォームではなく図として読めます。写真は 80px と 24px で載せます。一方の大きさでは見分けられる顔が、もう一方では見分けられないことがあるからです。
+- **スマートフォンでは、カードをフィールドとボタンの間に置きます。** 書いて、確かめて、保存する順です。42rem 以上では専用の列になり、画面内に残ります。
+- **写真は、選び、枠を合わせ、それから使います。**「Change photo」は端末の選択画面を開きます。選んだ画像は、丸い[画像トリミング](/components/cropper#avatar)を備えた[ダイアログ](/components/dialog)に表示され、「Use photo」（この写真を使う）を押すと、切り抜きがすべての場所に一度に反映されます。種類の違うファイルや 5 MB を超えるファイルは、ボタンの下に赤字でファイル名を挙げて受け付けません。その他の種類のファイルは、[ファイルアップロード](/blocks/file-upload)の担当です。
+- **「Remove」（削除）後は、灰色の人影ではなくイニシャルを表示します。** ボタンは「Add a photo」（写真を追加）に変わり、フォームを保存するまでは「Discard」（破棄）で画像を戻せます。
+- **ハンドルには URL を添えます。** `atlas.dev/@` は[入力グループ](/components/input#input-group)の付加要素なので、入力した内容はリンクの末尾として読めます。使えるハンドルであれば、古いハンドルがいつまで使えるかを伝えます。
+- **下端は現状を伝えます。**「Everything is saved」（すべて保存されています）は、横の 2 つのボタンが無効である理由にもなります。最初の変更でボタンが有効になり、変更の数が表示されます。
+
+## 使用済みのハンドル \{#taken\}
+
+2 人が同じハンドルを持つことはできないので、最もエラーになりやすいフィールドです。最後のキー入力から 0.5 秒後に確認し、待つ間はフィールドに[スピナー](/components/spinner)を表示します。応答では、そのハンドルの持ち主を示し、空いているハンドルを 2 つ提案します。1 回押せば採用できます。カードは保存済みのハンドルに戻ります。
+
+<PagePreview name="taken" title="使用済みのハンドル" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={176} html={`<form class="form max-w(480) mx-auto">
+  <div class="field">
+    <label for="profile-taken-handle">Handle</label>
+    <div class="input-group gap(1)" dir="ltr">
+      <span class="input-group-addon">atlas.dev/@</span>
+      <input class="input-group-field" id="profile-taken-handle" name="handle" value="pohan" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" required aria-invalid="true" aria-describedby="profile-taken-error">
+    </div>
+    <p class="field-error" id="profile-taken-error">@pohan belongs to Po-han Chen.</p>
+    <p class="flex flex-wrap items-center gap-2xs m(0) font-regular"><span class="fg-text-muted text-xs">Free now</span><button type="button" class="btn btn-xs">yiching-lin</button><button type="button" class="btn btn-xs">lin-yiching</button></p>
+  </div>
+</form>
+<script>
+for (const button of document.querySelectorAll('.field .btn')) button.addEventListener('click', () => {
+  const field = document.getElementById('profile-taken-handle')
+  field.value = button.textContent
+  field.removeAttribute('aria-invalid')
+  field.focus()
+})
+</script>`} />
+
+確認の応答が返る前に保存を押すと、応答を待ちます。使用済みのハンドルが保存されることはありません。フォーカスはそのフィールドに移り、ほかの変更は入力したまま残ります。保存自体が失敗した場合は下端で伝え、入力した内容は何も失われません。
+
+## アクセシビリティ \{#accessibility\}
+
+- ブロックは `<h2>` を名前とする `<section>` で、「How others see you」（ほかの人からの見え方）は `<h3>` を持つ `<aside>` です。そこのアバターは、横に名前があるので `aria-hidden` にします。
+- 下端の行は `role="status"` です。変更の数はキー入力のたびではなく、数が変わったときに伝え、保存後は「Saved. Others see it now.」（保存しました。ほかの人にも反映されています）と伝えます。
+- ハンドルの確認結果と、受け付けられないファイルは、それぞれの場所の `role="status"` で伝えます。
+- 切り抜きは、ドラッグ、ピンチ、矢印キー、<kbd class="kbd">+</kbd> と <kbd class="kbd">-</kbd>、「Zoom」（拡大）という名前の[スライダー](/components/slider)と、どんな操作方法でも行えます。
+- ダイアログを閉じるとフォーカスは「Change photo」に戻り、保存または破棄の後は最初のフィールドに戻ります。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['form', 'input', 'avatar', 'cropper', 'dialog', 'slider', 'surface', 'texture', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['members', 'account-menu', 'save-bar', 'file-upload']} />

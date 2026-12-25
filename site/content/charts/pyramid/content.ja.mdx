@@ -1,0 +1,144 @@
+---
+title: "人口ピラミッド"
+description: "2 つのグループを同じ段に背中合わせで並べ、中央の名前を挟んで左右対称に配置します。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+人口ピラミッドは、年齢、勤続年数、レベルなど、同じ段を持つ 2 つのグループを背中合わせに並べます。段はそれぞれ 1 行になり、中央に名前を置いて、左に一方のグループの棒、右にもう一方の棒を伸ばします。どちらの棒もゼロが起点で、尺度は共通です。片側を上から下へ追えば分布の形が読め、名前を挟んで左右を見れば行ごとに比較できます。
+
+<ComponentPreview name="pyramid" height={536} narrowHeight={552} title="人口ピラミッド" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Residents by age</h3>
+    <p class="card-description">24,520 women and 23,780 men. The second shade is how many more.</p>
+  </div>
+  <figure class="chart" id="residents" style="--chart-height: 20rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('residents'), {
+    type: 'pyramid',
+    label: 'Residents of the harbor district by age, women and men',
+    change: true,
+    labels: ['85+', '80–84', '75–79', '70–74', '65–69', '60–64', '55–59', '50–54', '45–49', '40–44', '35–39', '30–34', '25–29', '20–24', '15–19', '10–14', '5–9', '0–4'],
+    series: [
+      { name: 'Women', values: [980, 860, 1180, 1420, 1390, 1480, 1640, 1820, 1760, 1610, 1590, 1720, 1680, 1350, 1080, 1060, 1010, 890] },
+      { name: 'Men', values: [430, 540, 910, 1230, 1290, 1450, 1650, 1860, 1810, 1660, 1650, 1800, 1790, 1460, 1140, 1110, 1060, 940] }
+    ]
+  })
+})
+</script>`} />
+
+名前を挟んで向かい合う 2 本の棒は、目で比べにくいものです。そこで、比較はグラフが引き受けます。各行で、大きい側が反対側を上回る部分を、その系列の色の別の濃さで塗ります。明るいカードでは濃く、暗いカードでは明るくなります。凡例が示すのは左右の 2 系列の名前だけで、この濃淡は説明しません。この例のようにカードの説明文で意味を伝え、数値は `change` を指定して値表示に出します。この例では、50 代までは男性がわずかに多く、60 歳以上では女性が上回り、その差は年齢の段が上がるごとに広がります。
+
+## 左右の 2 系列と共通の段 \{#sides\}
+
+`series` には左右の 2 系列を左側から順に指定し、`labels` には両者に共通する段を指定します。行は指定した順に上から並ぶため、年齢のピラミッドでは最年長を先頭にして、最年少を一番下に置きます。3 つ目の系列は、描画されず、名前も表示されません。同じ段で 3 つ以上のグループを比べる場合は、[折れ線グラフ](/charts/line)か[棒グラフ](/charts/bar)を使います。
+
+- **段の幅はすべて同じにします。** 10 歳刻みの段の隣に 5 歳刻みの段があると、データにはない膨らみが現れます。`85+` のように上限のない区切りにできるのは、端の段だけです。
+- **尺度は 1 つです。** 左右の尺度は同じ数値まで伸びるため、長さの等しい 2 本の棒は同じ件数を表します。2 つのピラミッドを並べる場合は、`max` を指定して尺度をそろえます。
+- **名前は短くします。** 名前の幅は左右の棒の領域から割くため、約 15 文字を超える名前は単語の区切りで切り詰められます。グラフが[読み込み中](/components/chart#loading)の間も名前は先に表示されるため、値が届いても位置はずれません。
+
+生のレコードは、描画する前に段ごとの件数に集計します。この例のレコードには、それぞれ年齢とグループがあります。
+
+```js name=app.js
+import { chart } from '@master/ui/behaviors/chart.js'
+
+const people = [
+  { age: 34, group: 'women' },
+  { age: 71, group: 'men' },
+  // …
+]
+const width = 5, last = 85
+const starts = Array.from({ length: last / width + 1 }, (_, index) => index * width).reverse()
+const step = (age) => Math.min(Math.floor(age / width) * width, last)
+const count = (group) => starts.map((start) => people.filter((person) => person.group === group && step(person.age) === start).length)
+
+chart(document.querySelector('.chart'), {
+  type: 'pyramid',
+  label: 'Residents by age, women and men',
+  change: true,
+  labels: starts.map((start) => (start === last ? `${start}+` : `${start}–${start + width - 1}`)),
+  series: [
+    { name: 'Women', values: count('women') },
+    { name: 'Men', values: count('men') },
+  ],
+})
+```
+
+## 割合と差 \{#difference\}
+
+件数を使うと、グループをそのままの大きさで比較できます。一方が他方よりずっと大きいと、その側の棒はどれも長くなり、分布の形を比べられなくなります。その場合は、各グループの値をグループ内の割合にして渡します。`values: true` を指定すると、棒の外側の端に値を表示します。そのうえで `axis: false` を指定すると、尺度の数値と細い罫線がなくなり、最も長い棒は片側の幅いっぱいまで伸びます。`change` を指定すると、各行の差を、値表示、スクリーンリーダー向けの行の名前、[グラフのテーブル](/components/chart#table)の列で伝えます。
+
+<ComponentPreview name="levels" height={400} narrowHeight={424} title="割合と差" bodyClass="p-lg" behaviors html={`<div class="card max-w(520) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Levels in engineering</h3>
+    <p class="card-description">Share of each group by level. The second shade is how much more.</p>
+  </div>
+  <figure class="chart" id="levels" style="--chart-height: 13rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('levels'), {
+    type: 'pyramid',
+    label: 'Share of the women and of the men in engineering at each level',
+    labels: ['Principal', 'Staff', 'Senior', 'Mid-level', 'Junior'],
+    values: true,
+    axis: false,
+    format: function (value) { return value + '%' },
+    change: function (points) { return points + ' pts' },
+    series: [
+      { name: 'Women', category: 'violet', values: [3, 8, 24, 35, 30] },
+      { name: 'Men', category: 'teal', values: [6, 12, 31, 30, 21] }
+    ]
+  })
+})
+</script>`} />
+
+左右はそれぞれ合計が 100 になるため、行が示すのはグループの大きさではなく構成です。2 つのグループの人数にかかわらず、ジュニアは女性では 30%、男性では 21% で、9 ポイントの差があります。`change` は大きいほうから小さいほうを引いた値で、符号は付きません。どちら側が多いかは、横に並ぶ 2 つの値でわかります。`true` を指定すると `format` と同じ形式で、関数を指定するとその戻り値で表示します。`words: { change: 'Gap' }` で、この値の名前を指定できます。
+
+名前と数値の幅は、棒の領域から割きます。左右の領域に合計で約 100px を確保できないほど狭いグラフでは、数値を表示しません。その場合も、数値は値表示で確認できます。件数が 3 桁で、名前がこの例のように短ければ、スマートフォンにも収まります。それより長くなる場合は、どの幅でも読み取れる尺度を残してください。
+
+## ほかの形式を使う場合 \{#choose\}
+
+| 利用者に見せたいこと | 適した形式 |
+| --- | --- |
+| 2 つのグループの段ごとの構成 | 人口ピラミッド |
+| 項目ごとの 2 つの値と、その差の大きさ | [ダンベルチャート](/charts/dumbbell)。ゼロを起点にする必要はありません |
+| 一覧の各項目にある 2〜3 個の量 | 並列の[棒グラフ](/charts/bar) |
+| 質問への回答がどちらに傾いているか | [分岐棒グラフ](/charts/diverging) |
+| 1 つのグループの観測値がどう分布しているか | [ヒストグラム](/charts/histogram) |
+
+ピラミッドは、順序のある段に使う形式です。地域や製品には順序がないため、片側の輪郭に意味はありません。そうした比較には、1 本の基準線にそろう棒グラフを使います。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各行はリスト項目で、「70–74: Women 1,420, Men 1,230」（70～74 歳：女性 1,420、男性 1,230）のように、`series` の順に左右の値を伝えます。`change` を指定すると、最後に差も伝えます。
+- 矢印キーで行から行へ移動し、Home キーと End キーで最初と最後の行に移動します。
+- 左右の 2 系列は色に加えて位置でも区別でき、グラフの下の凡例も同じ順に名前を示します。凡例で一方を非表示にしても、もう一方は元の側に残り、単色になって、尺度はその系列に合わせて調整されます。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
+
+## オプション \{#options\}
+
+| オプション | 既定 | 説明 |
+| --- | --- | --- |
+| `label` | なし | グラフが何をどの単位で示すかを伝える、プロットのアクセシブルな名前 |
+| `labels` | `[]` | 段の名前。上の行から順に指定します |
+| `series` | `[]` | 左右の 2 系列を左側から順に指定します。それぞれに `name` と、ラベルごとに 1 つの値を持つ `values` を指定します。`category` は任意です |
+| `values` | `false` | グラフの幅が足りる場合に、各棒の外側の端に値を表示します |
+| `change` | `false` | 各行で大きい側がどれだけ多いかを示します。`true`、または値を書き出す関数を指定します |
+| `max`, `ticks` | データに合わせる、`3` | 尺度の終端と、左右それぞれの目盛りの段階数の目安。どちらもゼロから始まります |
+| `axis` | `true` | 尺度の数値を表示するかどうか。`values` を指定している場合、`false` にすると細い罫線もなくなります |
+| `format`, `tickFormat` | ロケールに従う | 値と目盛りの表示形式 |
+| `current` | なし | `aria-current` を付ける行のインデックス |
+| `legend`, `toggle` | `true` | 凡例を表示するかどうかと、凡例の項目をチェックボックスにするかどうか |
+
+値表示、キー操作、凡例、色、目盛りはすべてのグラフ形式で共通です。[チャート](/components/chart)に、すべてのオプション、クラス、カスタムプロパティとあわせて記載しています。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['diverging', 'bar', 'dumbbell', 'histogram']} />
+
+<ComponentLinks slugs={['table']} />

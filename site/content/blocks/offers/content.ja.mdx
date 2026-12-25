@@ -1,0 +1,98 @@
+---
+title: "特典"
+description: "持っている、または獲得できるクーポンを、割引内容、条件、有効期限、コピーできるコードを載せたチケットで示し、カートではその中から 1 つを選びます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+特典は、買い物客が次の注文で使える割引です。利用者は、いくら引かれるか、条件は何か、いつまでかを 1 つずつ読み、コードを手にして次へ進みます。それぞれは[チケット](/components/ticket)で、価値を示す本体と、ミシン目の先にある手渡し用の半券からなります。入場券や搭乗券には、コンポーネントそのものを使います。
+
+<PagePreview name="default" title="特典" example="offers" caption="コードをコピーしてから、最後の特典の「Get code」（コードを取得）を押してください。何も送信されません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **価値をタイトルにします。** チケット内で大きな文字は「$15 off」（$15 引き）、「15% off linen」（リネン 15% 引き）、「Free shipping」（送料無料）だけなので、4 枚のチケットをひと目で比べられます。
+- **条件はその下に短く示します。** 「On $120 or more」（$120 以上の購入）のようにします。規約の全文はリンクの先に置きます。
+- **有効期限は日付で、** `<time>` に入れます。明日で終わる特典は、最初に濃いインク色で「Ends tomorrow」（明日終了）と伝えます。言葉だけで十分で、赤色もカウントダウンも使いません。
+- **終了が早い順に並べるため、** 最初に使うべきものが最初に読まれます。まだコードのない特典は、期間が始まっていないので最後に置きます。
+- **半券にはコードを、** 読んで選択できるテキストで載せ、その下に[コピー](/components/copy)ボタンを置きます。半券の幅はすべて 8rem なので、縦に並べるとミシン目が 1 直線に揃います。
+- **コードのない特典は、ボタンでそれを伝えます。** ほかの半券でコードがある位置に「Get code」（コードを取得）を置きます。押すとボタンはコードに置き換わり、「30 days from getting the code」（コード取得から 30 日間）は有効期限の日付になります。
+- **使用済みや終了した特典は、もうチケットではありません。** 手渡すものが残っていないため、控えめなインク色の[リスト](/components/list)の行にし、どの注文でいくら得したかを示します。
+- **ブロックの幅が 42rem 以上では 1 行に 2 枚、** それ未満では 1 枚ずつ並べます。スマートフォンでも半券は末尾側に保ちます。そこではミシン目がカードとの違いを示すからです。
+
+## スクリプトが必要な処理 \{#script\}
+
+`main.js` は各ボタンに[コピー](/components/copy)のビヘイビアを組み込み、「Get code」（コードを取得）に応答します。クリップボードが使えない場合、このビヘイビアはコードを選択してそのことを伝えます。スクリプトを使わない場合は、「Get code」を独自のフォームの送信ボタンにしてください。返されるページにコードが表示されます。
+
+## チェックアウトで 1 つ選ぶ \{#choose\}
+
+[カート](/blocks/cart)で問われるのは、この注文でどの特典が最も得かです。そのため各選択肢は割引額を示し、最も得なものを先頭に選択済みの状態で置いて、それが最もお得だと伝えます。条件に合わない特典は、何が足りないかを示します。
+
+<PagePreview name="choose" title="チェックアウトで 1 つ選ぶ" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={552} tabletHeight={552} phoneHeight={568} caption="カートには、テーブルウェアが $184.00 分入っています。" html={`<form class="container-inline" action="#" aria-labelledby="offers-choose-title">
+  <div class="flex flex-col gap-lg max-w(560) mx-auto">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading" id="offers-choose-title">Use an offer</h2>
+      <p class="m(0) fg-text-muted">On $184.00 of things in your cart.</p>
+    </header>
+    <div class="flex flex-col gap-xs" role="radiogroup" aria-labelledby="offers-choose-title">
+      <label class="choice">
+        <input type="radio" class="radio" name="offer" value="TABLE15" checked>
+        <span class="choice-body">
+          <span class="choice-title">$15 off</span>
+          <span class="choice-description">The most you can save on this order. Ends tomorrow.</span>
+        </span>
+        <data class="choice-end" value="-15.00">−$15.00</data>
+      </label>
+      <label class="choice">
+        <input type="radio" class="radio" name="offer" value="SHIPFREE">
+        <span class="choice-body">
+          <span class="choice-title">Free shipping</span>
+          <span class="choice-description">Standard delivery. Ends 31 January.</span>
+        </span>
+        <data class="choice-end" value="-12.00">−$12.00</data>
+      </label>
+      <label class="choice">
+        <input type="radio" class="radio" name="offer" value="YEAR20" disabled>
+        <span class="choice-body">
+          <span class="choice-title">$20 off</span>
+          <span class="choice-description">Add $16.00 more to use it: it starts at $200.</span>
+        </span>
+      </label>
+      <label class="choice">
+        <input type="radio" class="radio" name="offer" value="LINEN15" disabled>
+        <span class="choice-body">
+          <span class="choice-title">15% off linen</span>
+          <span class="choice-description">There is no linen in your cart.</span>
+        </span>
+      </label>
+      <label class="choice">
+        <input type="radio" class="radio" name="offer" value="">
+        <span class="choice-body">
+          <span class="choice-title">Keep them for later</span>
+        </span>
+      </label>
+    </div>
+    <div class="flex justify-end">
+      <button class="btn btn-primary w-full w-auto@container(--xs)">Apply to the order</button>
+    </div>
+  </div>
+</form>`} />
+
+「Keep them for later」（今回は使わない）も、ほかと同じ回答の 1 つです。これがないと、もっと大きな注文のために特典を取っておきたい人は、外す方法を自分で探すことになります。
+
+## アクセシビリティ \{#accessibility\}
+
+- チケットはリストなので、スクリーンリーダーは特典の件数を伝えます。各価値は見出しで、見出し間を移動できます。
+- 各ボタンは「Copy the code TABLE15」（コード TABLE15 をコピー）のようにコードを含む名前を持ち、後ろの `<output>` が「Copied」（コピーしました）と伝えます。
+- 「Get code」（コードを取得）の後、押したボタンはなくなります。フォーカスは代わりに現れたコピーボタンに移り、`role="status"` の行がコードと有効期限を伝えます。
+- 使用済みや終了した特典は、そのことを言葉で示します。控えめなインク色はそれを補うだけです。
+- 条件に合わない特典は無効のラジオボタンで、理由を説明に含めます。説明は読み取れるインク色を保ちます。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['ticket', 'copy', 'code', 'list', 'choice', 'radio', 'heading', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['cart', 'gift-card', 'bundle', 'delivery-options']} />

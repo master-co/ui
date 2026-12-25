@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from '../assert.ts'
 import { dom } from './dom.ts'
-import { chart, chartCsv, chartForms, chartLayout, chartMarkup, chartRows, chartSync } from '../../behaviors/chart.js'
+import { chart, chartCsv, chartForms, chartLayout, chartMarkup, chartRows, chartSync, type ChartConfig } from '../../behaviors/chart.js'
 import { check, createIndex } from '../../check/index.js'
 import { contracts, utilities } from '../support.ts'
 
@@ -1066,7 +1066,7 @@ test('chartLayout: with unit a waffle\'s cell is that many of what is counted', 
 })
 
 test('chartLayout: nothing to draw is still a layout, in every form', () => {
-  const types = ['line', 'area', 'bar', 'scatter', 'pie', 'donut', 'rings', 'radar', 'waterfall', 'range', 'dumbbell', 'slope', 'bump', 'marimekko', 'histogram', 'box', 'heatmap', 'funnel', 'waffle', 'treemap', 'sunburst', 'bullet', 'pareto'] as const
+  const types = ['line', 'area', 'bar', 'scatter', 'pie', 'donut', 'rings', 'radar', 'waterfall', 'range', 'dumbbell', 'slope', 'bump', 'marimekko', 'histogram', 'box', 'heatmap', 'funnel', 'waffle', 'treemap', 'sunburst', 'bullet', 'pareto', 'pyramid', 'diverging', 'strip'] as const
   assert.deepEqual([...chartForms()].sort(), [...types].sort(), 'chart.js has every form')
   for (const type of types) {
     for (const config of [{ type }, { type, labels: ['a'], series: [{ name: 'A' }] }, { type, series: [{ name: 'A', values: [], value: 0, points: [], ranges: [], children: [] }] }]) {
@@ -1092,7 +1092,7 @@ test('chartLayout: a chart with nothing to draw keeps its room and says so in wo
       assert.equal(layout.empty, 'No data', `${type} says so`)
       assert.deepEqual([layout.points, layout.values, layout.center, layout.scale], [[], [], null, null], `${type} draws no mark`)
       assert.ok(layout.ticks.every(tick => !/^[\d.,%-]+$/.test(tick.text)), `${type} writes no figure of a scale of nothing`)
-      assert.equal(layout.grid.length + layout.paths.length, 1, `${type} keeps one line to stand on`)
+      assert.equal(layout.grid.length + layout.paths.length, type === 'pyramid' ? 2 : 1, `${type} keeps one line to stand on, and a pyramid one to each half`)
       const markup = chartMarkup(layout)
       assert.match(markup, /<svg class="chart-plot[^"]*" role="img" aria-label="Requests">/, `${type}: a list of nothing is no list`)
       assert.match(markup, /<p class="chart-empty">No data<\/p><div class="chart-tip"/)
@@ -1119,6 +1119,10 @@ test('chartLayout: a chart with nothing to draw keeps its room and says so in wo
   assert.deepEqual(heat.ticks.map(tick => tick.text), ['09', '12', 'Mon', 'Tue'])
   assert.equal(heat.gutter, 3, 'and the room its rows\' names take')
   assert.equal(heat.scale, null, 'a scale of nothing is not written')
+  // A pyramid keeps its steps between its halves and a diverging chart its statements, so both are as wide as they will be.
+  const steps = { labels: ['65+', '18–64'], series: [{ name: 'Women', values: [] }, { name: 'Men', values: [] }] }
+  assert.deepEqual([chartLayout({ type: 'pyramid', ...steps }).ticks.map(tick => tick.text), chartLayout({ type: 'pyramid', ...steps }).middle], [['65+', '18–64'], chartLayout({ type: 'pyramid', ...steps, series: [{ name: 'Women', values: [3, 4] }, { name: 'Men', values: [4, 3] }] }).middle])
+  assert.ok(chartLayout({ type: 'diverging', labels: ['Meetings are a good use of my time'], series: steps.series }).ticks.some(tick => tick.text === 'Meetings are a good use of my time'))
   // The legend stays: the series are known. Hidden from it, they are not missing, and the plot says nothing.
   const named = chartLayout({ type: 'line', labels: week, series: [{ name: 'Tokyo', values: [] }, { name: 'Osaka', values: [] }] })
   assert.deepEqual(named.legend.map(key => key.name), ['Tokyo', 'Osaka'])
@@ -1167,6 +1171,11 @@ test('chartMarkup: every chart satisfies the contract, and words are escaped', (
       { type: 'sunburst', label: 'Devices', series: [{ name: 'Mobile', children: [{ name: 'iOS', value: 3 }, { name: 'Android', value: 2 }] }, { name: 'Desktop', value: 5 }] },
       { type: 'bullet', label: 'Revenue', values: true, grades: ['Poor', 'Fair', 'Good'], series: [{ name: 'North', value: 270, target: 250, bands: [150, 225, 300] }, { name: 'South', target: 200, bands: [150, 225, 300], quiet: true }] },
       { type: 'bullet', label: 'Revenue', horizontal: false, series: [{ name: 'North', value: -20, target: 250, bands: [150, 300] }] },
+      { type: 'pyramid', label: 'Residents', values: true, change: true, labels: ['65+', '18–64', '0–17'], series: [{ name: 'Women', values: [30, 80, 20] }, { name: 'Men', values: [20, 80, 25] }] },
+      { type: 'diverging', label: 'Answers', values: true, labels: ['I know what is expected of me', 'Meetings'], series: [{ name: 'Disagree', values: [5, 40] }, { name: 'Neutral', values: [15, 20] }, { name: 'Agree', values: [80, 40] }] },
+      { type: 'diverging', label: 'Answers', neutral: 'apart', labels: ['Search', 'Billing'], series: [{ name: 'Unhappy', values: [5, 40] }, { name: 'No opinion', values: [15, 20] }, { name: 'Happy', values: [80, 40] }] },
+      { type: 'strip', label: 'Latency', values: true, series: regions, references: [{ value: 50, label: 'Limit' }] },
+      { type: 'strip', label: 'Latency', horizontal: false, series: [{ name: 'Payments', children: [{ name: 'Checkout', value: 9 }, { name: 'Refunds', value: 9 }] }] },
       { type: 'pareto', label: 'Tickets', labels: ['Auth', 'DNS'], series: [{ name: 'Tickets', values: [3, 9] }], references: [{ value: 80, label: '80%' }] },
       { type: 'waterfall', label: 'Costs', labels: ['Open', 'Rent', 'Subtotal', 'Ads'], subtotals: [2], good: 'down', horizontal: true, values: true, series: [{ name: 'Spend', values: [40, 10, null, -5] }] },
       { type: 'dumbbell', label: 'Pay', labels: week, change: true, horizontal: true, series: regions },
@@ -1196,6 +1205,208 @@ test('chartLayout: a histogram\'s scale counts whole readings', () => {
   assert.deepEqual(few.ticks.filter(tick => tick.classes.includes('chart-tick-y')).map(tick => tick.text), ['0', '1', '2'], 'no tick at half a reading')
   const more = chartLayout({ type: 'histogram', bins: 2, series: [{ name: 'Readings', values: [1, 2, 3, 4, 5, 6, 11] }] })
   assert.ok(more.ticks.filter(tick => tick.classes.includes('chart-tick-y')).every(tick => Number.isInteger(Number(tick.text))), 'every tick is a whole count')
+})
+
+test('chartLayout: a pyramid stands two groups back to back on one scale, the larger one\'s surplus apart', () => {
+  const ages = { type: 'pyramid' as const, labels: ['65+', '18–64', '0–17'], series: [{ name: 'Women', values: [30, 80, 20] }, { name: 'Men', values: [20, 80, 25] }] }
+  const layout = chartLayout(ages)
+  assert.deepEqual(layout.points.map(point => point.text), ['65+: Women 30, Men 20', '18–64: Women 80, Men 80', '0–17: Women 20, Men 25'], 'a row says both its sides')
+  assert.deepEqual(layout.ticks.filter(tick => tick.classes.includes('chart-tick-between')).map(tick => [tick.text, tick.x]), [['65+', '50%'], ['18–64', '50%'], ['0–17', '50%']], 'the names stand in the middle')
+  assert.equal(layout.middle, 5, 'in a room as wide as the longest')
+  const figuresOf = (side: string) => layout.ticks.filter(tick => tick.classes.includes(`chart-tick-${side}`)).map(tick => [tick.text, tick.x])
+  assert.deepEqual(figuresOf('before').at(-1), ['0', '50%'], 'both scales begin at zero in the middle')
+  assert.deepEqual(figuresOf('after')[0], ['0', '50%'])
+  assert.deepEqual(figuresOf('before').map(([text]) => text).reverse(), figuresOf('after').map(([text]) => text), 'and are one scale, mirrored')
+  // A side ends where its value does, whichever parts it is drawn in.
+  const ends = (config: Parameters<typeof chartLayout>[0]) => chartLayout(config).points.map(point => [Math.min(...point.marks.filter(mark => mark.kind === 'bar').map(mark => pct(mark.x))), Math.max(...point.marks.filter(mark => mark.kind === 'bar').map(mark => pct(mark.x) + pct(mark.width)))].map(end => Math.round(end * 10) / 10))
+  assert.deepEqual(ends(ages), [[31.3, 62.5], [0, 100], [37.5, 65.6]])
+  const parts = layout.points.map(point => point.marks.map(mark => [mark.classes.replace(/chart-bar-?/g, '').trim().replace(/\s+/g, ' '), mark.name]))
+  assert.deepEqual(parts, [[['across down surplus', undefined], ['across down shared', 'Women'], ['across', 'Men']], [['across down', 'Women'], ['across', 'Men']], [['across down', 'Women'], ['across surplus', undefined], ['across shared', 'Men']]], 'what one side has more is a part of its own, a second shade')
+  assert.ok(layout.points.every(point => point.marks.every(mark => mark.tone === undefined)), 'and both sides are in their whole color')
+  assert.equal(chartLayout({ ...ages, series: [{ name: 'Women', values: [1000, 0, 5] }, { name: 'Men', values: [1002, 4, 0] }] }).points.map(point => point.marks.length).join(), '2,2,2', 'a difference under a pixel is not drawn, and a side with nothing beside it is one bar')
+  // The difference is said, unsigned, and is a column of the table.
+  const compared = { ...ages, change: true, words: { change: 'Gap' } }
+  assert.equal(chartLayout(compared).points[2].text, '0–17: Women 20, Men 25, Gap 5')
+  assert.equal(chartLayout({ ...ages, change: (gap: number) => `${gap} pts` }).points[0].marks.at(-1)?.value, '10 pts')
+  assert.deepEqual(table(compared), { caption: '', columns: ['Label', 'Women#', 'Men#', 'Gap#'], rows: [[['65+', '65+'], [30, '30'], [20, '20'], [10, '10']], [['18–64', '18–64'], [80, '80'], [80, '80'], [0, '0']], [['0–17', '0–17'], [20, '20'], [25, '25'], [5, '5']]] })
+  // Hidden from the legend, a side leaves the other where it stands, in one shade.
+  const alone = chartLayout({ ...ages, hidden: ['Women'] })
+  assert.ok(alone.points.every(point => point.marks.every(mark => mark.kind === 'bar' && pct(mark.x) === 50 && !/surplus|shared/.test(mark.classes))))
+  // A third series is neither drawn nor named, in the legend, the points or the table.
+  const third = { ...ages, series: [...ages.series, { name: 'Not stated', values: [1, 2, 3] }] }
+  assert.deepEqual([chartLayout(third).legend.map(key => key.name), table(third).columns], [['Women', 'Men'], ['Label', 'Women#', 'Men#']])
+  assert.deepEqual(chartLayout(third).points.map(point => point.text), layout.points.map(point => point.text))
+  assert.ok(chartLayout({ ...ages, series: [{ ...ages.series[0], quiet: true }, ages.series[1]] }).points[0].marks.some(mark => /chart-series-quiet/.test(mark.classes)), 'a quiet side is muted')
+  // A name too long for the middle is cut after a word, and said whole.
+  const wordy = chartLayout({ ...ages, labels: ['Less than one year of service', '1 to 5', 'Over 5'] })
+  assert.deepEqual([wordy.ticks.find(tick => tick.classes.includes('chart-tick-between'))!.text, wordy.points[0].label], ['Less than one…', 'Less than one year of service'])
+  assert.ok(wordy.middle <= 15)
+  // Values stand at the outer ends, with as much room on either side so the names stay in the middle.
+  const valued = chartLayout({ ...ages, values: true, series: [{ name: 'Women', values: [30, 80, 20] }, { name: 'Men', values: [20, 1080, 25] }] })
+  assert.equal(valued.gutter, valued.tail)
+  assert.equal(valued.gutter, 5)
+  assert.deepEqual(valued.values.map(value => [value.text, value.classes.split(' ').at(-1)]).slice(2, 4), [['80', 'chart-value-before'], ['1,080', 'chart-value-across']])
+  // With no figures under it either, the bars stand on their two baselines and the longest takes its whole half.
+  const bare = chartLayout({ ...ages, values: true, axis: false })
+  assert.deepEqual([bare.grid.map(line => line.base), bare.ticks.filter(tick => /^\d/.test(tick.text) && !tick.classes.includes('between'))], [[true, true], []])
+  assert.equal(pct(bare.points[1].marks.find(mark => mark.kind === 'bar')!.x), 0)
+  assert.ok(chartLayout({ ...ages, axis: false }).grid.length > 2, 'without the values the hairlines stay')
+  assert.deepEqual(ends({ ...ages, max: 160 })[1], [25, 75], 'max sets the end of both sides')
+  assert.deepEqual(chartLayout({ ...ages, current: 1 }).points.map(point => point.current), [false, true, false])
+  const written = chartLayout({ ...ages, ticks: 1, format: (value: number) => `${value} people`, tickFormat: (value: number) => `${value}k` })
+  assert.equal(written.points[0].text, '65+: Women 30 people, Men 20 people')
+  assert.ok(written.ticks.filter(tick => !tick.classes.includes('between')).every(tick => /^\d+k$/.test(tick.text)))
+  assert.ok(written.grid.length < layout.grid.length, 'ticks asks for fewer steps to a side')
+  const missing = chartLayout({ ...ages, change: true, series: [{ name: 'Women', values: [30, null, 0] }, { name: 'Men', values: [20, 80, 0] }] })
+  assert.deepEqual(missing.points.map(point => point.text), ['65+: Women 30, Men 20, Difference 10', '18–64: Men 80', '0–17: Women 0, Men 0, Difference 0'])
+})
+
+test('chartLayout: a diverging chart lays each row\'s shares either side of its neutral middle', () => {
+  const answers = { type: 'diverging' as const, labels: ['Search', 'Billing'], series: [{ name: 'Disagree', values: [10, 90] }, { name: 'Neutral', values: [20, 60] }, { name: 'Agree', values: [70, 50] }] }
+  const layout = chartLayout({ ...answers, values: true })
+  assert.deepEqual(layout.points.map(point => point.text), ['Search: Disagree 10 (10%), Neutral 20 (20%), Agree 70 (70%)', 'Billing: Disagree 90 (45%), Neutral 60 (30%), Agree 50 (25%)'], 'every row says its count and its share, one that happens to hold a hundred answers too')
+  // The neutral part is halved by zero in every row, and the parts of a row meet and make one whole.
+  const zero = pct(layout.grid.find(line => line.base)!.x1)
+  for (const point of layout.points) {
+    const [under, neutral, over] = point.marks.map(mark => (mark.kind === 'bar' ? [pct(mark.x), pct(mark.x) + pct(mark.width)] : []))
+    assert.ok(Math.abs((neutral[0] + neutral[1]) / 2 - zero) < 0.01, 'zero is the middle of the neutral part')
+    assert.ok(Math.abs(under[1] - neutral[0]) < 0.01 && Math.abs(neutral[1] - over[0]) < 0.01)
+  }
+  const lengths = layout.points.map(point => point.marks.reduce((sum, mark) => sum + (mark.kind === 'bar' ? pct(mark.width) : 0), 0))
+  assert.ok(Math.abs(lengths[0] - lengths[1]) < 0.01, 'every row is as long, whatever its count')
+  assert.ok(layout.ticks.filter(tick => tick.classes.includes('chart-tick-x')).every(tick => /^\d+%$/.test(tick.text)), 'the scale counts shares outward, with no sign')
+  assert.deepEqual(layout.values.map(value => value.text), ['10%', '20%', '70%', '45%', '30%', '25%'])
+  assert.ok(layout.values.every(value => value.need! > 0), 'a share is written where its part has the room')
+  // Two hues, stronger away from the middle, the same in the legend.
+  const five = chartLayout({ type: 'diverging', labels: ['a'], series: ['a', 'b', 'c', 'd', 'e'].map(name => ({ name, values: [20] })) })
+  assert.deepEqual(five.legend.map(key => [key.category, key.tone]), [['orange', 100], ['orange', 50], [undefined, 30], ['blue', 50], ['blue', 100]])
+  assert.deepEqual(five.points[0].marks.map(mark => [mark.category, mark.tone]), five.legend.map(key => [key.category, key.tone]))
+  assert.deepEqual(chartLayout({ type: 'diverging', labels: ['a'], series: [{ name: 'a', values: [2], category: 'red' }, { name: 'b', values: [2] }, { name: 'c', values: [2] }, { name: 'd', values: [2], category: 'green' }] }).legend.map(key => [key.category, key.tone]), [['red', 100], ['red', 50], ['green', 50], ['green', 100]], 'an end names its side\'s color, and an even count has no neutral')
+  // No step falls where neither ink is read on it in the dark scheme, from 55 to 73.
+  for (const count of [3, 4, 5, 6, 7, 8, 9]) {
+    const tones = chartLayout({ type: 'diverging', labels: ['a'], series: Array.from({ length: count }, (_, index) => ({ name: `${index}`, values: [1] })) }).legend.map(key => key.tone!)
+    assert.ok(tones.every(tone => tone < 55 || tone > 73), `${count} answers: ${tones}`)
+    assert.deepEqual(tones, [...tones].reverse(), 'both sides take the same steps')
+    assert.deepEqual(tones.slice(0, Math.floor(count / 2)), tones.slice(0, Math.floor(count / 2)).sort((a, b) => b - a), 'each stronger toward its end')
+  }
+  // Set apart, the neutral answers begin on a line of their own and both sides begin at zero.
+  const apart = chartLayout({ ...answers, neutral: 'apart' })
+  const axis = apart.grid.filter(line => line.base).map(line => pct(line.x1))
+  assert.equal(axis.length, 2)
+  for (const point of apart.points) {
+    const [under, over, neutral] = point.marks.map(mark => (mark.kind === 'bar' ? [pct(mark.x), pct(mark.x) + pct(mark.width)] : []))
+    assert.ok(Math.abs(under[1] - axis[0]) < 0.01 && Math.abs(over[0] - axis[0]) < 0.01 && Math.abs(neutral[0] - axis[1]) < 0.01 && neutral[1] <= 100.01)
+  }
+  // It is named over its column, and is the last to be named wherever the answers are: the parts keep the legend's order.
+  assert.deepEqual([apart.legend.map(key => key.name), apart.points[0].marks.map(mark => mark.name)], [['Disagree', 'Agree', 'Neutral'], ['Disagree', 'Agree', 'Neutral']])
+  assert.equal(apart.points[0].text, 'Search: Disagree 10 (10%), Agree 70 (70%), Neutral 20 (20%)')
+  assert.deepEqual(apart.values.map(value => [value.text, value.classes.includes('chart-note-over')]), [['Neutral', true]])
+  assert.ok(chartLayout({ ...answers, neutral: 'apart', values: true }).values.filter(value => value.classes === 'chart-value chart-value-across').length === 2, 'and its shares stand after its bars')
+  assert.deepEqual(chartLayout({ ...answers, neutral: 'apart', hidden: ['Neutral'] }).values, [], 'hidden, it leaves no name behind')
+  // The two ends of a row are turned, wherever they fall, and one that stands on zero is not turned there.
+  const corners = chartLayout({ type: 'diverging', labels: ['a', 'b', 'c', 'd'], series: [{ name: 'No', values: [1, 0, 0, 0] }, { name: 'Maybe', values: [1, 1, 1, 0] }, { name: 'Yes', values: [1, 1, 0, 1] }] })
+  assert.deepEqual(corners.points.map(point => point.marks.map(mark => mark.classes.replace(/chart-bar(?:-across|-part)?(?= |$)/g, '').replace(/chart-bar-/g, '').trim().replace(/ +/g, ' '))), [['down', 'inner', ''], ['down', ''], ['floating'], ['']])
+  // An answer hidden from the legend changes no share of the others.
+  assert.equal(chartLayout({ ...answers, hidden: ['Neutral'] }).points[1].text, 'Billing: Disagree 90 (45%), Agree 50 (25%)')
+  // What the rows hold is decided once: percentages where every row adds up to a hundred, or misses it by the rounding
+  // of its answers, and one hits it; and counts otherwise, 99, 100 or 101 of them too.
+  const said = (rows: number[][]) => chartLayout({ type: 'diverging', labels: rows.map((_, at) => `Q${at}`), series: ['No', 'Maybe', 'Yes'].map((name, at) => ({ name, values: rows.map(row => row[at]) })) }).points.map(point => point.text)
+  assert.deepEqual(said([[33, 33, 33], [50, 20, 30], [34, 33, 34]]), ['Q0: No 33%, Maybe 33%, Yes 33%', 'Q1: No 50%, Maybe 20%, Yes 30%', 'Q2: No 34%, Maybe 33%, Yes 34%'], 'as they were given')
+  assert.deepEqual(said([[31, 22, 259], [20, 29, 52], [20, 30, 50]]), ['Q0: No 31 (9.9%), Maybe 22 (7.1%), Yes 259 (83%)', 'Q1: No 20 (19.8%), Maybe 29 (28.7%), Yes 52 (51.5%)', 'Q2: No 20 (20%), Maybe 30 (30%), Yes 50 (50%)'])
+  for (const total of [98, 99, 101, 102]) assert.match(said([[20, 30, total - 50]])[0], /No 20 \(/, `a single row of ${total} is counted`)
+  assert.match(said([[20, 30, 50], [20, 30, 52]])[0], /No 20 \(20%\)/, 'a row two off is not rounding of three answers')
+  const whole = chartLayout({ type: 'diverging', labels: ['Q0', 'Q1'], series: [{ name: 'No', values: [33, 50] }, { name: 'Yes', values: [66, 50] }] }).points.map(point => point.marks.reduce((sum, mark) => sum + (mark.kind === 'bar' ? pct(mark.width) : 0), 0))
+  assert.ok(Math.abs(whole[0] - whole[1]) < 0.01, 'and a row of 99 is drawn as long as one of 100')
+  // A function given for the scale is told how far from zero a step is, the same on both sides.
+  const steps = chartLayout({ ...answers, tickFormat: (value: number) => `${value} of 100` }).ticks.filter(tick => / of 100$/.test(tick.text)).map(tick => tick.text)
+  assert.ok(steps.length > 2 && steps.every(text => !/[-−]/.test(text)), steps.join())
+  assert.deepEqual(chartLayout({ ...answers, min: -100, max: 100, ticks: 2 }).ticks.filter(tick => tick.classes.includes('chart-tick-x')).map(tick => tick.text), ['100%', '0%', '100%'])
+  assert.deepEqual(chartLayout({ ...answers, current: 0 }).points.map(point => point.current), [true, false])
+  assert.equal(chartLayout({ ...answers, format: (value: number) => `${value} people` }).points[1].text, 'Billing: Disagree 90 people (45%), Neutral 60 people (30%), Agree 50 people (25%)')
+  assert.deepEqual(chartLayout({ ...answers, axis: false }).ticks.map(tick => tick.text), ['Search', 'Billing'], 'without its figures the scale keeps its hairlines')
+  assert.equal(chartLayout({ ...answers, axis: false }).grid.length, layout.grid.length)
+  // A statement stands over its row, one form of it at any width; a short name stands beside.
+  assert.equal(layout.ticks.filter(tick => tick.classes.includes('chart-tick-y')).length, 2)
+  const statement = 'I would recommend this company as a place to work'
+  const long = chartLayout({ ...answers, labels: [statement, 'Meetings'] })
+  assert.equal(long.gutter, 0)
+  const forms = long.ticks.filter(tick => tick.classes.includes('chart-tick-over'))
+  for (const plot of [8, 16, 20, 26, 34, 60]) for (const place of new Set(forms.map(tick => tick.y))) {
+    assert.equal(forms.filter(tick => tick.y === place && tick.need! <= plot && (tick.until === undefined || plot < tick.until)).length, 1, `one form of a statement in a plot ${plot}em wide`)
+  }
+  assert.ok(forms.some(tick => tick.text === statement && tick.until === undefined), 'and the whole of it from some width on')
+  // No answer at all draws no bar, and does not stop the rows that have some.
+  assert.deepEqual(chartLayout({ ...answers, series: [{ name: 'No', values: [0, 2] }, { name: 'Yes', values: [0, 2] }] }).points.map(point => point.marks.length), [0, 2])
+})
+
+test('chartLayout: a strip plot marks every reading, names those that have names, and rules the median', () => {
+  const layout = chartLayout({ type: 'strip', label: 'Build time', values: true, series: [{ name: 'Linux', values: [60, 64, 64, null, 80] }, { name: 'macOS', values: [70, 90] }] })
+  assert.deepEqual(layout.points.map(point => point.text), ['Linux: 60', 'Linux: 64, Count 2', 'Linux: 80', 'macOS: 70', 'macOS: 90'], 'readings of one value share a point')
+  assert.deepEqual(layout.points.map(point => point.index), [0, 1, 4, 5, 6], 'an index is a reading\'s place in the data')
+  assert.deepEqual(chartLayout({ type: 'strip', hidden: ['Linux'], series: [{ name: 'Linux', values: [60, 64, 64, null, 80] }, { name: 'macOS', values: [70, 90] }] }).points.map(point => point.index), [5, 6], 'and does not move when another series is hidden')
+  assert.equal(layout.label, 'Build time; Linux Median 64; macOS Median 80', 'the medians are said by the plot')
+  assert.deepEqual(layout.rules.map(rule => rule.classes), ['chart-median chart-median-rule', 'chart-median chart-median-rule'])
+  assert.deepEqual(layout.values.map(value => value.text), ['64', '80'])
+  assert.deepEqual(layout.points[1].marks.map(mark => [mark.name, mark.value]), [['Reading', '64'], ['Count', '2'], ['Median', '64']])
+  // Each reading takes the pointer to halfway to the next, and never beyond the plot.
+  const hits = layout.points.slice(0, 3).map(point => { const hit = point.hit as { x: string, width: string }; return [pct(hit.x), pct(hit.x) + pct(hit.width)] })
+  hits.forEach(([from, to], index) => assert.ok(from >= 0 && to <= 100 && from < to && (!index || from >= hits[index - 1][1] - 0.01)))
+  // Named readings, a limit, and the table of both.
+  const teams = { type: 'strip' as const, references: [{ value: 300, label: 'Limit' }], series: [{ name: 'Payments', children: [{ name: 'Checkout', value: 412 }, { name: 'Refunds', value: 120 }, { name: 'Payouts', value: 120 }] }] }
+  assert.deepEqual(chartLayout(teams).points.map(point => point.text), ['Payments: Refunds 120, Payouts 120, below Limit', 'Payments: Checkout 412, above Limit'])
+  assert.deepEqual(table(teams), { caption: '', columns: ['Series', 'Name', 'Value#'], rows: [[['Payments', 'Payments'], ['Checkout', 'Checkout'], [412, '412']], [['Payments', 'Payments'], ['Refunds', 'Refunds'], [120, '120']], [['Payments', 'Payments'], ['Payouts', 'Payouts'], [120, '120']]] })
+  assert.deepEqual(table({ type: 'strip', series: [{ name: 'Linux', values: [3, null, 4] }] }).rows, [[['Linux', 'Linux'], [3, '3']], [['Linux', 'Linux'], [4, '4']]])
+  // Stood up, the scale is beside the plot and the names under it.
+  const up = chartLayout({ type: 'strip', horizontal: false, series: [{ name: 'Linux', values: [60, 80] }] })
+  assert.equal(up.points[0].x, 0.5)
+  assert.ok(up.ticks.some(tick => tick.classes.includes('chart-tick-y') && tick.text === '60'))
+  const written = chartLayout({ type: 'strip', horizontal: false, values: true, series: [{ name: 'Linux', values: [60, 80] }] })
+  assert.deepEqual([up.values, up.tail, up.free, written.tail], [[], 0, 0, 2], 'and the last median\'s figure may take room after the plot')
+  assert.deepEqual(written.values.map(value => [value.classes, value.need]), [['chart-value chart-value-across chart-value-median', undefined]])
+  // A tick is whole where it stands alone and lighter the more others stand by it, so a lone one is never the faintest.
+  const tones = (values: number[], category?: 'blue') => chartLayout({ type: 'strip', series: [{ name: 'a', values, category }] }).points.map(point => point.marks[0].tone!)
+  const crowded = tones([...Array.from({ length: 40 }, (_, index) => 100 + index / 4), 180])
+  assert.equal(crowded.at(-1), 88)
+  assert.ok(crowded.slice(0, -1).every(tone => tone >= 36 && tone < 88) && crowded[20] < crowded[0], `the middle of a crowd is the lightest: ${crowded}`)
+  assert.deepEqual(tones([10, 50, 90], 'blue'), [100, 100, 100], 'in a category a lone tick is the whole color')
+  assert.ok(tones([10, 10, 50])[0] > tones([10, 50])[0], 'a tick two readings share is darker than one')
+  // A group with no reading keeps its row and says so there and in the plot's name; the scale and the others stand.
+  const empty = chartLayout({ type: 'strip', label: 'Build time', words: { missing: 'Keine' }, series: [{ name: 'Linux', values: [60, 80] }, { name: 'BSD', values: [] }] })
+  assert.deepEqual([empty.points.length, empty.label], [2, 'Build time; Linux Median 70; BSD Keine'])
+  assert.deepEqual(empty.values.map(value => [value.text, value.classes, value.y]), [['Keine', 'chart-value chart-value-across chart-value-missing', '75%']])
+  assert.deepEqual(empty.ticks.filter(tick => tick.classes.includes('chart-tick-y')).map(tick => tick.text), ['Linux', 'BSD'])
+  // The median is a rule over the ticks, and its figure in every row or in none.
+  assert.ok(layout.values.every(value => value.classes.includes('chart-value-median') && value.tall === undefined))
+  // What stands free between a rule and the next row is one share of the plot, the same stood up, and the body's to say.
+  const rule = layout.rules[0]
+  assert.ok(Math.abs(layout.free - (0.5 - (pct(rule.y2) - pct(rule.y1)) / 100)) < 0.001 && layout.free === chartLayout({ type: 'strip', horizontal: false, values: true, series: [{ name: 'Linux', values: [60, 80] }, { name: 'macOS', values: [70, 90] }] }).free)
+  assert.match(chartMarkup(layout), new RegExp(`class="chart-body" style="[^"]*; --chart-free: ${layout.free}"`))
+  const bare = chartLayout({ type: 'strip', series: [{ name: 'Linux', values: [60, 80] }] })
+  assert.deepEqual([bare.values, bare.free], [[], 0])
+  assert.doesNotMatch(chartMarkup(bare), /--chart-free/)
+  // A reference's label and line are drawn clear of the medians, and any index of a shared tick is current.
+  assert.deepEqual(chartLayout({ type: 'strip', current: 2, series: [{ name: 'Linux', values: [60, 64, 64, 80] }] }).points.map(point => point.current), [false, true, false])
+  const worded = chartLayout({ type: 'strip', format: (value: number) => `${value} s`, words: { reading: 'Lauf', count: 'Anzahl', median: 'Mittel' }, series: [{ name: 'Linux', values: [60, 64, 64] }] })
+  assert.deepEqual(worded.points[1].marks.map(mark => [mark.name, mark.value]), [['Lauf', '64 s'], ['Anzahl', '2'], ['Mittel', '64 s']])
+  assert.deepEqual([worded.points[1].text, worded.label], ['Linux: 64 s, Anzahl 2', 'Linux Mittel 64 s'])
+  const limited = chartLayout({ type: 'strip', values: true, references: [{ value: 71, label: 'Limit 71 s' }], series: [{ name: 'Linux', values: [60, 70, 80] }, { name: 'macOS', values: [61, 72, 83] }] })
+  assert.deepEqual(limited.rules.map(rule => /median/.test(rule.classes)), [true, true, false])
+  assert.deepEqual(limited.values.filter(value => value.classes.includes('median')).map(value => value.classes.split(' ').at(-1)), ['chart-value-end', 'chart-value-start'], 'a figure ends or begins at its rule where the line would run through it')
+  assert.ok(limited.values.some(value => /chart-note-over/.test(value.classes)), 'and the label stands over the plot')
+  // The label takes the side of its line where the first row's median is not under it, and one that is longer than the
+  // plot after its line says how far the plot's end is. With no figure written, or one on the other side, it ends there.
+  const label = (median: number, options: Partial<ChartConfig> = {}) => {
+    const note = chartLayout({ type: 'strip', values: true, min: 0, max: 500, references: [{ value: 300, label: 'Limit 300 ms' }], series: [median, 98, 80].map((value, index) => ({ name: ['Payments', 'Search', 'Accounts'][index], values: [value - 30, value, value + 30] })), ...options }).values.find(value => value.text === 'Limit 300 ms')!
+    return [note.classes, note.x, note.rule, note.until]
+  }
+  assert.deepEqual(label(219), ['chart-note chart-note-start chart-note-over', '60%', 0.4, undefined])
+  assert.deepEqual(label(219, { values: false }), ['chart-note chart-note-over', '60%', undefined, undefined])
+  assert.deepEqual(label(360), ['chart-note chart-note-over', '60%', undefined, undefined])
+  // Near the plot's end it stands over the figure in a narrow plot whichever side it takes, and is a line higher there.
+  const [classes, , room, until] = label(260, { max: 340 })
+  assert.deepEqual([classes, room], ['chart-note chart-note-start chart-note-over chart-note-high', 0.1176])
+  assert.ok(Number(until) > 16 && Number(until) < 40, `until ${until}`)
+  assert.deepEqual(chartLayout({ type: 'strip', min: 0, max: 100, ticks: 2, tickFormat: value => `${value} s`, series: [{ name: 'Linux', values: [60, 80] }] }).ticks.filter(tick => / s$/.test(tick.text)).map(tick => tick.text), ['0 s', '50 s', '100 s'])
 })
 
 test('chartLayout: a marimekko\'s name wider than its column is held inside the plot, and that of the narrowest column gives way first', () => {
@@ -1324,6 +1535,62 @@ test('chart: in a heatmap the up and down keys go to the cell above or below', (
   assert.deepEqual(errors, [])
 })
 
+test('chart: in a strip plot two of the arrow keys go along a row and two to the row beside', () => {
+  const series = [{ name: 'Linux', values: [60, 64, 64, 100] }, { name: 'BSD', values: [] }, { name: 'macOS', values: [70, 66, 98] }]
+  const across = setup({ type: 'strip', label: 'Builds', series })
+  const said = (page: typeof across) => page.document.activeElement!.getAttribute('aria-label')
+  const press = (page: typeof across, name: string) => { assert.equal(page.key(page.document.activeElement as HTMLElement, name), true); return said(page) }
+  across.all<HTMLElement>('.chart-point')[0].focus()
+  assert.equal(press(across, 'ArrowRight'), 'Linux: 64, Count 2')
+  assert.equal(press(across, 'ArrowDown'), 'macOS: 66', 'the reading nearest in value, in the next row that has any')
+  assert.equal(press(across, 'ArrowDown'), 'macOS: 66', 'and at the last row the focus stays')
+  assert.equal(press(across, 'ArrowRight'), 'macOS: 70')
+  assert.equal(press(across, 'End'), 'macOS: 98')
+  assert.equal(press(across, 'ArrowUp'), 'Linux: 100')
+  assert.equal(press(across, 'ArrowRight'), 'macOS: 66', 'past the end of a row comes the next')
+  assert.deepEqual(across.errors, [])
+  const up = setup({ type: 'strip', label: 'Builds', horizontal: false, series })
+  up.all<HTMLElement>('.chart-point')[0].focus()
+  assert.equal(press(up, 'ArrowUp'), 'Linux: 64, Count 2', 'stood up, Up is a higher reading')
+  assert.equal(press(up, 'ArrowRight'), 'macOS: 66', 'and Right the group beside')
+  assert.equal(press(up, 'ArrowLeft'), 'Linux: 64, Count 2')
+  assert.equal(press(up, 'ArrowDown'), 'Linux: 60')
+  assert.equal(press(up, 'ArrowDown'), 'Linux: 60', 'under the first group\'s lowest there is none')
+  assert.deepEqual(up.errors, [])
+})
+
+test('chart: a tick that several readings share answers to the index of each', () => {
+  const { root, all, handle, errors } = setup({ type: 'strip', label: 'Builds', select: true, selected: 2, series: [{ name: 'Linux', values: [60, 64, 64, 80] }] })
+  const chosen = () => all('.chart-point').map(point => point.getAttribute('aria-selected')).join()
+  assert.equal(chosen(), 'false,true,false', 'chosen to begin with')
+  handle.selected = 1
+  assert.equal(chosen(), 'false,true,false')
+  handle.selected = 3
+  assert.equal(chosen(), 'false,false,true')
+  handle.point = 2
+  assert.equal(root.querySelector('.chart-tip-title')!.textContent, 'Linux')
+  assert.equal(root.querySelector('.chart-point[tabindex="0"]')!.getAttribute('aria-label'), 'Linux: 64, Count 2')
+  assert.deepEqual(errors, [])
+})
+
+test('chart: the readout\'s keys take the tones of what they name, and a pyramid says the room of its names', () => {
+  const page = setup({ type: 'diverging', label: 'Answers', labels: ['Search'], series: ['a', 'b', 'c', 'd', 'e'].map(name => ({ name, values: [20] })) })
+  page.pointer(page.one('.chart-hit'), 'pointerover')
+  const rows = page.all<HTMLElement>('.chart-tip-row')
+  assert.deepEqual(rows.map(row => row.style.getPropertyValue('--chart-tone')), ['100%', '50%', '30%', '50%', '100%'])
+  assert.ok(rows.every(row => row.querySelector('.chart-tip-key.chart-tip-key-part')), 'drawn as parts, with an edge')
+  const pyramid = { type: 'pyramid' as const, label: 'Residents', labels: ['65+', '18–64'], series: [{ name: 'Women', values: [30, 80] }, { name: 'Men', values: [20, 80] }] }
+  const sides = setup(pyramid)
+  assert.equal(sides.one<HTMLElement>('.chart-body').style.getPropertyValue('--chart-middle'), String(chartLayout(pyramid).middle))
+  sides.pointer(sides.one('.chart-hit'), 'pointerover')
+  assert.equal(sides.all('.chart-tip-key-part').length, 0)
+  assert.equal(setup().one<HTMLElement>('.chart-body').style.getPropertyValue('--chart-middle'), '', 'which no other form has')
+  const strip = { type: 'strip' as const, label: 'Builds', values: true, series: [{ name: 'Linux', values: [60, 80] }] }
+  assert.equal(setup(strip).one<HTMLElement>('.chart-body').style.getPropertyValue('--chart-free'), String(chartLayout(strip).free))
+  assert.equal(setup({ ...strip, values: false }).one<HTMLElement>('.chart-body').style.getPropertyValue('--chart-free'), '', 'nor what stands free by a median but a strip plot that writes them')
+  assert.deepEqual([...page.errors, ...sides.errors], [])
+})
+
 test('chart: a legend\'s checkbox hides its series and the chart is written again; the value is the hidden names', () => {
   const { root, all, handle, errors } = setup()
   const heard: string[] = []
@@ -1400,6 +1667,13 @@ test('chart: chartselect says which part was chosen in every form, and a chosen 
   assert.deepEqual([heard.at(-1).name, heard.at(-1).series, heard.at(-1).index], ['API', 0, 1], 'a dot with no label is called by its series')
   pick({ type: 'heatmap', labels: ['09', '12'], series: [{ name: 'Mon', values: [0, 10] }, { name: 'Tue', values: [5, 7] }] }, 3)
   assert.deepEqual(heard.at(-1), { index: 3, label: '12', name: '12', series: 1, child: null, values: [{ name: 'Tue', value: '7' }] })
+  const teams = [{ name: 'Payments', children: [{ name: 'Checkout', value: 412 }, { name: 'Refunds', value: 286 }] }, { name: 'Search', children: [{ name: 'Results', value: 164 }, { name: 'Export', value: 348 }, { name: 'Suggest', value: 38 }] }]
+  pick({ type: 'strip', series: teams }, 4)
+  assert.deepEqual(heard.at(-1), { index: 3, label: 'Search', name: 'Search', series: 1, child: 1, values: [{ name: 'Export', value: '348' }, { name: 'Median', value: '164' }] }, 'a strip plot\'s reading by its series and its place among its readings')
+  pick({ type: 'pyramid', change: true, labels: ['65+', '18–64'], series: [{ name: 'Women', values: [30, 80] }, { name: 'Men', values: [20, 80] }] }, 0)
+  assert.deepEqual(heard.at(-1), { index: 0, label: '65+', name: '65+', series: null, child: null, values: [{ name: 'Women', value: '30' }, { name: 'Men', value: '20' }, { name: 'Difference', value: '10' }] })
+  pick({ type: 'diverging', neutral: 'apart', labels: ['Search'], series: [{ name: 'No', values: [1] }, { name: 'Unsure', values: [1] }, { name: 'Yes', values: [2] }] }, 0)
+  assert.deepEqual(heard.at(-1).values.map((value: { name: string }) => value.name), ['No', 'Yes', 'Unsure'])
   pick({ type: 'slope', labels: ['2019', '2024'], series: [{ name: 'Chrome', values: [50, 60] }, { name: 'Edge', values: [10, 11] }] }, 1)
   assert.deepEqual([heard.at(-1).name, heard.at(-1).series, heard.at(-1).values], ['Edge', 1, [{ name: '2019', value: '10' }, { name: '2024', value: '11' }]])
 
@@ -1672,7 +1946,7 @@ test('chartRows: each form gives the rows that suit it', () => {
   assert.deepEqual(timed.columns, ['Series', 'Name', 'X', 'Y#', 'Size#'])
   assert.deepEqual(timed.rows[0].map(cell => cell[0]), ['API', 'v2.1', '2026-03-01T00:00:00.000Z', 2, 3])
   // Every form the library has gives a table, and each row is as long as the headings.
-  for (const type of ['line', 'area', 'bar', 'scatter', 'pie', 'donut', 'rings', 'radar', 'waterfall', 'range', 'dumbbell', 'slope', 'bump', 'marimekko', 'histogram', 'box', 'heatmap', 'funnel', 'waffle', 'treemap', 'sunburst', 'bullet', 'pareto'] as const) {
+  for (const type of ['line', 'area', 'bar', 'scatter', 'pie', 'donut', 'rings', 'radar', 'waterfall', 'range', 'dumbbell', 'slope', 'bump', 'marimekko', 'histogram', 'box', 'heatmap', 'funnel', 'waffle', 'treemap', 'sunburst', 'bullet', 'pareto', 'pyramid', 'diverging', 'strip'] as const) {
     const all = chartRows({ type, labels: ['a', 'b'], series: [{ name: 'One', value: 3, values: [1, 2], ranges: [[1, 2], [2, 3]], points: [{ x: 1, y: 2 }] }, { name: 'Two', value: 5, values: [2, 1], ranges: [[1, 2], [2, 3]], points: [{ x: 2, y: 1 }] }] })
     assert.ok(all.rows.length > 0, type)
     assert.ok(all.rows.every(row => row.length === all.columns.length), type)

@@ -1,0 +1,49 @@
+---
+title: "收件箱"
+description: "文件夹、会话，以及正在阅读的那一条和它的回复框，各自独立滚动，手机上一次只显示一栏。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+在收件箱里，人们整个上午都在回复别人：扫一遍列表，打开新消息，回复，再看下一条。它有三个窗格：文件夹、某个文件夹中的会话，以及正在阅读的会话和底部的回复框。页面框架是[固定式应用框架](/pages/app-shell#fixed)，因此各窗格独立滚动。
+
+<PagePreview name="default" title="收件箱" example="inbox" caption="打开一个会话，选择“Note”（备注），或按“Solve”（解决）：下一条自动打开，轻提示可以撤销。选择一个文件夹或话题，再搜索。切换到平板视图或手机视图：只够放一个窗格，会话上方的按钮返回列表。" />
+
+适用于团队共同处理来件的场景。个人邮件、可直接在列表中归档或稍后处理的，用[邮件列表](/blocks/mail-list)区块。在现有页面中处理单个工单、资料列在其上方的，用[客服会话](/blocks/support-conversation)区块。用于查询或修改的记录列表，用[主从布局](/pages/master-detail)。
+
+示例把八个会话存在页面里：发送、指派、稍后处理和解决都只改变屏幕上的内容。
+
+## 实现方式 \{#how-it-is-built\}
+
+- **文件夹就是应用框架的侧边栏。** 一个[纵向导航](/components/nav)，每行末尾带数量。话题列在一个 `nav-label` 下。
+- **另外两个窗格共用一块凸起面板。** `<main class="sheet container-inline flex overflow-hidden">` 中放列表 `w(336)@container(--3xl) shrink(0)` 和阅读区 `grow(1) basis(0) min-w(0)`，两者之间是一条细线。
+- **三个区域滚动，页面本身不滚动。** 侧边栏通过 `shell-sidebar` 滚动。列表和消息区各是一个设了 `grow(1) min-h(0)` 的[滚动区域](/components/scroll-area)，还有内容时边缘渐隐。搜索框、页眉和回复框始终不动。
+- **一行给出足够的信息供人取舍。** 主题、发件人及其来自哪里、最后写下的话，各占一行。新消息的标题字重更大，并带一个写有文字的[徽标](/components/badge)。
+- **会话呈现为[讨论串](/components/thread)，而不是气泡。** 客服邮件篇幅长，消息之间还穿插事件和内部备注。
+- **回复和备注共用一个[消息编辑器](/components/composer)。** 工具栏中的选项同时改变按钮，从“Send”（发送）变为“Add note”（添加备注），内部意见因此不会被顺手发出去。
+- **解决后自动打开下一条。** 该会话离开列表，下一条补上，焦点落在其标题上，[轻提示](/components/toast)提供撤销。轻提示位于消息编辑器上方，即 `bottom(120)@xs`，因此绝不遮住发送按钮。
+
+## 平板和手机 \{#responsive\}
+
+面板低于 48rem 时只够放一个窗格。平板视图中文件夹仍在旁边；手机视图中文件夹连同账户移入[抽屉](/components/dialog#drawer)。
+
+显示哪个窗格由一个类决定：显示列表时阅读区带 `hidden@container(--max-3xl)`，显示会话时则加在列表上。会话上方有一个以要返回的文件夹命名的按钮，只在此时存在：`hidden@container(--3xl)`。按 <kbd>Esc</kbd> 也能返回，焦点回到读者刚才离开的那一行。
+
+在实际应用中，打开的会话应体现在地址中，如 `/inbox/4863`，这样浏览器自带的后退也能起同样作用。
+
+## 无障碍 \{#accessibility\}
+
+- 地标包括一个带名为 Folders 的导航的 `<aside>`，以及 `<main>`。其中列表是以 `<h1>`（即当前文件夹名称）命名的区段，阅读区是名为 Conversation 的区段。每个会话是一个以其 `<h2>` 命名的 `<article>`。
+- 消息中可操作的控件很少，因此消息区域带 `tabindex="0"` 和名称，可以用按键滚动。
+- 打开的行带 `aria-current="true"`。宽面板中焦点停在该行，`role="status"` 播报主题；阅读区替换列表时，焦点移到主题上。
+- 同一个状态区域还播报搜索、筛选或切换文件夹后剩下多少会话，以及指派给了谁。
+- 按 <kbd>Ctrl</kbd> 或 <kbd>Command</kbd> 加 <kbd>Enter</kbd> 发送。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['nav', 'list', 'thread', 'composer', 'segmented', 'scroll-area', 'badge', 'avatar', 'select', 'menu', 'toast', 'empty', 'dialog', 'skip']} />
+
+<ComponentLinks kind="blocks" slugs={['mail-list', 'support-conversation', 'notification-inbox']} />
+
+<ComponentLinks kind="pages" slugs={['app-shell', 'master-detail', 'customer']} />

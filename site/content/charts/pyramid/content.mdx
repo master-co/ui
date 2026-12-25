@@ -1,0 +1,139 @@
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+A population pyramid sets two groups back to back on the same steps: ages, years of service, levels. Each step is a row with its name in the middle, one group's bar to the left of it and the other's to the right, both from zero and on one scale. A side is read down as a shape, and a row is compared across its name.
+
+<ComponentPreview name="pyramid" height={536} narrowHeight={552} title="Population pyramid" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Residents by age</h3>
+    <p class="card-description">24,520 women and 23,780 men. The second shade is how many more.</p>
+  </div>
+  <figure class="chart" id="residents" style="--chart-height: 20rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('residents'), {
+    type: 'pyramid',
+    label: 'Residents of the harbor district by age, women and men',
+    change: true,
+    labels: ['85+', '80–84', '75–79', '70–74', '65–69', '60–64', '55–59', '50–54', '45–49', '40–44', '35–39', '30–34', '25–29', '20–24', '15–19', '10–14', '5–9', '0–4'],
+    series: [
+      { name: 'Women', values: [980, 860, 1180, 1420, 1390, 1480, 1640, 1820, 1760, 1610, 1590, 1720, 1680, 1350, 1080, 1060, 1010, 890] },
+      { name: 'Men', values: [430, 540, 910, 1230, 1290, 1450, 1650, 1860, 1810, 1660, 1650, 1800, 1790, 1460, 1140, 1110, 1060, 940] }
+    ]
+  })
+})
+</script>`} />
+
+Two bars on either side of a name are hard to compare by eye, so the chart does it: what the larger side of a row has beyond the other is drawn in a second shade of its color, darker on a light card and lighter on a dark one. The legend names the two sides and not the shade, so say in the card's description what it is, as here, and set `change` to have the readout give the number. The men are ahead by a little through their fifties, and from sixty on the women are, by more at every step.
+
+## Two sides, one set of steps \{#sides\}
+
+`series` holds the two sides, the left one first, and `labels` the steps they share. The rows run down in the order given, so a pyramid of ages has the oldest first and stands on the youngest. A third series is neither drawn nor named: more groups than two on the same steps are [lines](/charts/line) or [bars](/charts/bar).
+
+- **Every step is as wide as the next.** Five years beside ten makes a bulge that is not in the data. Only the last step may be open, as `85+` is.
+- **The scale is one.** Both sides run to the same figure, so two bars of one length are one count. `max` keeps it the same between two pyramids side by side.
+- **The names are short.** They take their room from both sides, and one of more than about 15 letters is cut after a word. While the chart is [busy](/components/chart#loading) they stand already, so nothing moves when the values arrive.
+
+Raw records are counted into steps before they are drawn. Each here has an age and a group:
+
+```js name=app.js
+import { chart } from '@master/ui/behaviors/chart.js'
+
+const people = [
+  { age: 34, group: 'women' },
+  { age: 71, group: 'men' },
+  // …
+]
+const width = 5, last = 85
+const starts = Array.from({ length: last / width + 1 }, (_, index) => index * width).reverse()
+const step = (age) => Math.min(Math.floor(age / width) * width, last)
+const count = (group) => starts.map((start) => people.filter((person) => person.group === group && step(person.age) === start).length)
+
+chart(document.querySelector('.chart'), {
+  type: 'pyramid',
+  label: 'Residents by age, women and men',
+  change: true,
+  labels: starts.map((start) => (start === last ? `${start}+` : `${start}–${start + width - 1}`)),
+  series: [
+    { name: 'Women', values: count('women') },
+    { name: 'Men', values: count('men') },
+  ],
+})
+```
+
+## Shares and the difference \{#difference\}
+
+Counts compare the groups as they are. When one is much larger than the other, every bar of it is longer and the shapes can no longer be compared: give each group's values as shares of that group. `values: true` writes them at the outer ends of the bars. `axis: false` then leaves out the scale, its figures and its hairlines, and the longest bar takes its whole half. `change` says the difference of a row in its readout, in its name for a screen reader and as a column of [its table](/components/chart#table).
+
+<ComponentPreview name="levels" height={400} narrowHeight={424} title="Shares and the difference" bodyClass="p-lg" behaviors html={`<div class="card max-w(520) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Levels in engineering</h3>
+    <p class="card-description">Share of each group by level. The second shade is how much more.</p>
+  </div>
+  <figure class="chart" id="levels" style="--chart-height: 13rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('levels'), {
+    type: 'pyramid',
+    label: 'Share of the women and of the men in engineering at each level',
+    labels: ['Principal', 'Staff', 'Senior', 'Mid-level', 'Junior'],
+    values: true,
+    axis: false,
+    format: function (value) { return value + '%' },
+    change: function (points) { return points + ' pts' },
+    series: [
+      { name: 'Women', category: 'violet', values: [3, 8, 24, 35, 30] },
+      { name: 'Men', category: 'teal', values: [6, 12, 31, 30, 21] }
+    ]
+  })
+})
+</script>`} />
+
+Each side adds up to 100, so a row says how a group is made up and not how large it is. Of the women 30% are junior and of the men 21%, nine points apart, whatever the size of the two groups. `change` is the larger less the smaller and has no sign; the two values beside it say which side it is on. `true` writes it as `format` does, a function as it returns, and `words: { change: 'Gap' }` names it.
+
+The names and the figures take their room from the bars. A chart too narrow to leave the two halves about 100px together writes no figures, and the readout still gives them. Counts of three digits and names as short as these fit a phone; for longer ones keep the scale, which reads at any width.
+
+## When to use another form \{#choose\}
+
+| The reader has to see | Use |
+| --- | --- |
+| How two groups are made up, step by step | A pyramid |
+| The two values of each thing, and how far apart they are | A [dumbbell](/charts/dumbbell), which needs no zero |
+| Two or three amounts for each thing in a list | [Bars](/charts/bar) side by side |
+| Which way the answers to a question lean | A [diverging bar chart](/charts/diverging) |
+| How the readings of one group are spread | A [histogram](/charts/histogram) |
+
+A pyramid is for steps in an order. Regions or products have none, so the outline of a side says nothing, and bars compare them on one baseline.
+
+## Accessibility \{#accessibility\}
+
+- Each row is a list item that says both sides in the order of `series`: "70–74: Women 1,420, Men 1,230". With `change` it says the difference last.
+- The arrow keys move from row to row, and Home and End go to the first and the last.
+- The two sides are told apart by where they stand as well as by color, and the legend under the chart names them in the same order. Hiding one from the legend leaves the other on its side, in one shade, and fits the scale to it.
+
+[Working with charts](/guide/charts#accessibility) has what every form shares.
+
+## Options \{#options\}
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `label` | none | What the chart shows and in what unit: the plot's accessible name |
+| `labels` | `[]` | The steps, from the top row down |
+| `series` | `[]` | The two sides, the left one first: each with a `name`, its `values`, one to a label, and optionally a `category` |
+| `values` | `false` | Write each value at the outer end of its bar, where the chart is wide enough |
+| `change` | `false` | Say how much more the larger side of a row holds: `true`, or a function that writes it |
+| `max`, `ticks` | fit, `3` | The end of the scale and about how many steps mark each side; both begin at zero |
+| `axis` | `true` | Whether the figures of the scale are written; with `values`, `false` leaves out its hairlines too |
+| `format`, `tickFormat` | the locale's | How a value and a tick are written |
+| `current` | none | The index of the row marked `aria-current` |
+| `legend`, `toggle` | `true` | Whether a legend is written, and whether its entries are checkboxes |
+
+The readout, the keys, the legend, the colors and the scale are the same in every form: [Chart](/components/chart) holds them, with every option, class and custom property.
+
+## Related \{#related\}
+
+<ComponentLinks kind="charts" slugs={['diverging', 'bar', 'dumbbell', 'histogram']} />
+
+<ComponentLinks slugs={['table']} />

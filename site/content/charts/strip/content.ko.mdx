@@ -1,0 +1,138 @@
+---
+title: "스트립 플롯"
+description: "몇 개 그룹의 모든 관측값을 하나의 눈금 위에 짧은 선으로 그리고 중앙값을 표시합니다."
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+스트립 플롯은 몇 개 그룹의 모든 관측값을 하나의 눈금 위에 짧은 선으로 그리고, 그룹마다 중앙값 위치에 기준선을 긋습니다. 관측값이 빠짐없이 플롯에 남으므로 두 개의 군집, 빈 구간, 나머지에서 멀리 떨어진 값처럼 요약하면 가려지는 것이 드러납니다.
+
+<ComponentPreview name="strip" height={368} narrowHeight={392} title="스트립 플롯" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">The last 24 builds on each runner, in seconds, with the median marked</p>
+  </div>
+  <figure class="chart" id="builds" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds'), {
+    type: 'strip',
+    values: true,
+    label: 'Build time of the last 24 builds on each runner, in seconds',
+    series: [
+      { name: 'Linux', values: [61, 63, 64, 66, 67, 68, 70, 71, 72, 74, 75, 78, 130, 132, 134, 137, 138, 140, 141, 143, 146, 148, 151, 156] },
+      { name: 'macOS', values: [98, 104, 109, 111, 114, 116, 117, 119, 120, 122, 123, 124, 126, 127, 129, 130, 132, 134, 137, 139, 143, 148, 155, 171] },
+      { name: 'Windows', values: [121, 126, 131, 134, 138, 141, 143, 145, 148, 150, 152, 153, 155, 157, 160, 163, 166, 170, 174, 179, 185, 192, 204, 238] }
+    ]
+  })
+})
+</script>`} />
+
+Linux에서는 빌드의 절반은 캐시가 준비되어 있었고 절반은 그렇지 않았습니다. 중앙값은 104초인데 실제로 이 시간이 걸린 Linux 빌드는 하나도 없으며, 같은 관측값을 [상자 수염 그림](/charts/box)으로 그리면 넓은 상자 하나가 빈 구간을 덮어 버립니다. 스트립 플롯은 두 무리와 그 사이의 빈 공간을 그대로 보여 줍니다.
+
+계열 하나가 한 행이며, `values`에는 원본 관측값을 순서와 상관없이 담습니다. 짧은 선은 길이가 아니라 눈금 위의 위치를 나타내므로, 눈금은 값에 맞춰지고 0에서 시작하지 않아도 됩니다. `values: true`는 각 중앙값을 기준선 위에 쓰되, 모든 행에 쓰거나 아예 쓰지 않습니다. 이를 위해 한 행에 약 2.25rem의 `--chart-height`가 필요합니다. `horizontal: false`를 지정하면 그룹이 세로로 서고 중앙값은 기준선 뒤에 쓰이며, 이때 그룹에 필요한 것은 너비입니다. 세 자리 수라면 그룹마다 플롯 너비가 약 5.5rem 필요합니다. 차트가 이보다 좁으면 중앙값을 아예 쓰지 않고 그 공간을 플롯이 그대로 사용합니다. 관측값이 없는 계열도 행은 유지하며 그 안에 “No data”(데이터 없음)라고 표시합니다.
+
+## 이름이 있는 관측값 \{#names\}
+
+관측값은 엔드포인트, 사람, 매장처럼 특정 대상인 경우가 많습니다. 관측값을 `name`과 `value`가 있는 `children`으로 지정하면, 값 표시에서 포인터가 가리키는 대상을 알려 줍니다. [참조선](/components/chart#references)은 모든 행을 가로질러 한계값을 긋고, 각 관측값은 자신이 그 선의 어느 쪽에 있는지 알립니다.
+
+<ComponentPreview name="names" height={392} narrowHeight={408} title="이름이 있는 관측값" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time by team</h3>
+    <p class="card-description">Typical time of each endpoint this week, with each team's median marked</p>
+  </div>
+  <figure class="chart" id="endpoints" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('endpoints'), {
+    type: 'strip',
+    values: true,
+    label: 'Typical response time of each endpoint this week by team, in milliseconds',
+    format: function (value) { return value + ' ms' },
+    tickFormat: String,
+    references: [{ value: 300, label: 'Limit 300 ms', tone: 'danger' }],
+    series: [
+      { name: 'Payments', children: [{ name: 'Checkout', value: 412 }, { name: 'Refunds', value: 286 }, { name: 'Invoices', value: 240 }, { name: 'Payouts', value: 198 }, { name: 'Cards', value: 176 }, { name: 'Receipts', value: 122 }] },
+      { name: 'Search', children: [{ name: 'Suggest', value: 38 }, { name: 'Results', value: 164 }, { name: 'Filters', value: 92 }, { name: 'Facets', value: 104 }, { name: 'Recent', value: 51 }, { name: 'Export', value: 348 }] },
+      { name: 'Accounts', children: [{ name: 'Sign-in', value: 96 }, { name: 'Profile', value: 71 }, { name: 'Avatar', value: 58 }, { name: 'Sessions', value: 83 }, { name: 'Invites', value: 134 }, { name: 'Devices', value: 77 }] }
+    ]
+  })
+})
+</script>`} />
+
+Payments(결제)에 하나, Search(검색)에 하나, 모두 두 개의 엔드포인트가 한계값을 넘습니다. Search는 중앙값이 98ms로 219ms보다 훨씬 빠르지만, 여전히 348ms가 걸리는 Export(내보내기)가 있습니다. 기록마다 팀이 하나씩 있다면 먼저 계열로 묶습니다.
+
+```js name=app.js
+import { chart } from '@master/ui/behaviors/chart.js'
+
+const endpoints = [
+  { team: 'Search', path: 'Export', median: 348 },
+  { team: 'Payments', path: 'Checkout', median: 412 },
+  // …
+]
+const teams = Object.groupBy(endpoints, (endpoint) => endpoint.team)
+
+chart(document.querySelector('.chart'), {
+  type: 'strip',
+  label: 'Median response time of each endpoint this week by team, in milliseconds',
+  references: [{ value: 300, label: 'Limit 300 ms', tone: 'danger' }],
+  series: Object.entries(teams).map(([name, list]) => ({
+    name,
+    children: list.map((endpoint) => ({ name: endpoint.path, value: endpoint.median })),
+  })),
+})
+```
+
+관측값 선택은 다른 형태와 똑같이 동작합니다. [`select`](/components/chart#select)를 지정하면 눌러서 선택합니다. 이벤트의 `series`는 행을, `child`는 그 행 안에서 관측값의 위치를 가리키므로 Export는 `series[1].children[5]`입니다. `index`는 지정한 순서대로 모든 계열의 관측값을 통틀어 세며, `current`와 `point`에는 이 값을 씁니다.
+
+## 관측값이 많거나 같을 때 \{#many\}
+
+홀로 떨어진 선은 온전한 진하기로 그리고 이웃이 가까울수록 옅게 그립니다. 그래서 관측값이 몰린 곳은 뭉개지지 않고 겹치면서 함께 진해지며, 나머지에서 멀리 떨어진 값이 흐리게 보이는 일은 없습니다. 넓은 카드에서는 한 행에 약 50개까지, 휴대폰에서는 그 절반 정도까지 구별됩니다. 이를 넘으면 선들이 하나의 질감처럼 보이므로 [히스토그램](/charts/histogram)이나 상자 수염 그림이 더 많은 것을 알려 줍니다.
+
+값이 같은 관측값은 선 하나를 함께 씁니다. 이때 값 표시는 각각의 이름을 알리고, 이름이 없으면 개수를 알립니다. 1점부터 5점까지의 평점처럼 몇 단계로 반올림한 값은 서로 겹치므로 [막대 차트](/charts/bar)가 알맞습니다.
+
+## 산포를 보여 주는 형태 선택 \{#choose\}
+
+| 관측값 | 사용할 차트 |
+| --- | --- |
+| 그룹마다 약 50개(휴대폰에서는 그 절반)까지인 몇 개 그룹, 그리고 이름이 있는 대상인 관측값 | 스트립 플롯 |
+| 관측값이 많은 여러 그룹을 중앙과 산포로 비교할 때 | [상자 수염 그림](/charts/box) |
+| 관측값이 많은 한 그룹과 그 분포 모양 | [히스토그램](/charts/histogram) |
+| 대상마다 지표가 두 개일 때 | [산점도](/charts/scatter) |
+
+스트립 플롯은 점을 옆으로 빽빽이 늘어놓지도, 그 위에 곡선을 그리지도 않습니다. 선이 눈금의 어느 위치에 있는지가 전달하는 내용의 전부입니다.
+
+## 접근성 \{#accessibility\}
+
+- 각 관측값은 그룹, 이름, 값을 담은 목록 항목입니다. 예를 들면 “Search: Export 348 ms, above Limit 300 ms”(Search: Export 348ms, 한계값 300ms 초과)입니다. 플롯 자체의 이름은 `label` 뒤에 모든 그룹의 중앙값을 알립니다.
+- 왼쪽·오른쪽 방향키는 한 행 안에서 가장 낮은 관측값부터 가장 높은 관측값까지 이동한 다음 다음 행으로 넘어갑니다. 위쪽·아래쪽 방향키는 옆 행에서 값이 가장 가까운 관측값으로 이동합니다. `horizontal: false`에서는 두 쌍의 역할이 서로 바뀌며, 위쪽 방향키가 더 높은 관측값으로 이동합니다.
+- 포인터와 손가락은 그 행에서 가장 가까운 관측값을 잡으므로, 따로 떨어진 선은 너비가 1.5px이어도 정확히 겨냥할 필요가 없습니다. 선이 몰린 곳에서는 손가락으로 하나를 골라낼 수 없으며, 방향키로는 모두 하나씩 이동할 수 있습니다.
+- 모든 수치가 중요하면 차트 옆의 [표](/components/chart#table)에 관측값마다 한 행씩 담으세요. 휴대폰에서 모든 값을 전달하는 방법이기도 합니다.
+- 관측값이 없는 그룹은 플롯 이름에서 중앙값들과 함께 “Search No data”(Search 데이터 없음)처럼 알립니다.
+
+모든 형태에 공통인 내용은 [차트 활용](/guide/charts#accessibility)에 있습니다.
+
+## 옵션 \{#options\}
+
+| 옵션 | 기본값 | 설명 |
+| --- | --- | --- |
+| `label` | 없음 | 차트가 보여 주는 내용과 단위를 설명하는 플롯의 접근성 이름 |
+| `series` | `[]` | 그룹. 각각에 `name`과 원본 관측값인 `values`, 또는 `name`과 `value`가 있는 `children`을 지정합니다. |
+| `values` | `false` | 모두 들어갈 공간이 있으면 각 중앙값을 기준선에 씁니다. 한 행에 약 2.25rem의 높이가 필요하며, 세로로 선 그룹은 세 자리 수 기준으로 그룹마다 약 5.5rem의 너비가 필요합니다. |
+| `references` | 없음 | 페이지에서 이름을 붙여 표시할 값: 한계값, 목표 또는 띠 |
+| `horizontal` | `true` | 행을 가로로 배치합니다. `false`는 그룹을 세로로 세우고 이름을 플롯 아래에 표시합니다. |
+| `min`, `max`, `ticks` | 데이터에 맞춤, `4` | 눈금의 양 끝과 대략적인 눈금 개수입니다. |
+| `format`, `tickFormat` | 로캘 기본 형식 | 값과 눈금의 표시 형식입니다. |
+| `current` | 없음 | `aria-current`로 표시할 관측값의 인덱스. 모든 계열을 통틀어 셉니다. |
+| `words` | 영어 | `reading`, `median`, `count`는 값 표시의 행 이름이고, `missing`은 관측값이 없는 그룹을 알리는 말입니다. |
+
+값 표시, 키보드 조작, 범례, 색상, 눈금은 모든 차트 유형에 공통으로 적용됩니다. [차트](/components/chart)에서 공통 동작과 모든 옵션, 클래스, 사용자 지정 속성을 확인할 수 있습니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['box', 'histogram', 'scatter', 'dumbbell']} />
+
+<ComponentLinks slugs={['table']} />

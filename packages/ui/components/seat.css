@@ -1,0 +1,233 @@
+/*
+ * Seat map: places to choose from, drawn where they stand.
+ * A theatre, a coach, a plane, a row of desks. Every seat is a <label> around a native checkbox, or a radio
+ * where one seat is chosen, so the form keeps the value and the keyboard works. A free seat is a flat face on one
+ * contour, seen from above: nearly square towards the front, round at its back. A chosen one is a mark of ink. A taken
+ * one sinks into a well with a small cross in place of its number: a well and a flat face are 1.1:1 apart, too close
+ * to say it, and on a map whose seats carry no number the cross is all there is to read.
+ *
+ * The geometry is one cell. A seat-row lays its children in equal cells, from 28 to 40px as the room allows: a seat, a
+ * row's letter and an aisle are a cell each, and an aisle is an empty <span>. Rows with the same number of cells
+ * line up. Below 28px a cell the map scrolls. A seat is its whole cell and draws its face 2px inside it, so the
+ * faces stand 4px apart and no press between two seats is lost.
+ *
+ * On a touch screen a cell is 36 to 44px. The targets meet and never overlap, and 36px is what lets eight seats and
+ * an aisle stand whole on a 390px phone: at 44px the last column was out of view.
+ */
+@layer components.ui {
+  .seat-map {
+    display: grid;
+    /* As wide as the room, or as the widest row at its smallest: what stands over the rows is centered on them. */
+    grid-template-columns: minmax(min-content, 1fr);
+    min-width: 0;
+    margin: 0;
+    border: 0;
+    /* Room for a focus ring at the edges of what scrolls. */
+    padding: .25rem;
+    scroll-padding-inline: 2.75rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .seat-row {
+    --seat-cell: 1.75rem;
+    --seat-cell-max: 2.5rem;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(var(--seat-cell), var(--seat-cell-max));
+    justify-content: center;
+    align-items: center;
+    justify-items: center;
+    /* The letters at the ends of a row. */
+    color: var(--color-text-muted);
+    font-family: var(--font-family-figures, inherit);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-control);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+
+    @media (pointer: coarse) {
+      --seat-cell: 2.25rem;
+      --seat-cell-max: 2.75rem;
+    }
+  }
+
+  .seat {
+    --seat-face: 2px;
+    --icon-size: 1rem;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    flex: none;
+    place-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: 1;
+    margin: 0;
+    color: var(--color-text-body);
+    font: var(--font-weight-control) var(--font-size-caption)/1 var(--font-family-figures, var(--font-family-sans));
+    font-feature-settings: inherit;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+
+    /* The face. */
+    &::before {
+      content: '';
+      position: absolute;
+      inset: var(--seat-face);
+      z-index: -1;
+      border-radius: calc(var(--radius-chip) * var(--corner-scale)) calc(var(--radius-chip) * var(--corner-scale)) calc(var(--radius-surface) * var(--corner-scale)) calc(var(--radius-surface) * var(--corner-scale));
+      corner-shape: var(--corner-shape);
+      @apply --control-face;
+      box-shadow: var(--shadow-flat);
+      transition: box-shadow var(--duration-quick) var(--easing-glide);
+    }
+
+    /* A price zone, a class of travel: the wash and the ink of its category, always named in words beside the map. */
+    &.seat-category {
+      color: var(--category-text, var(--color-text-body));
+
+      &::before {
+        background: var(--category-surface, var(--color-surface-raised));
+        box-shadow: 0 0 0 var(--contour-width) var(--category-line, var(--color-line-contour));
+      }
+    }
+
+    &:has(.seat-input) {
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    @media (hover: hover) {
+      &:hover:has(.seat-input:not(:checked, :disabled)) {
+        color: var(--color-text-strong);
+
+        &::before {
+          box-shadow: 0 0 0 var(--contour-width) light-dark(var(--color-line-mark), var(--color-line-strong));
+        }
+      }
+    }
+
+    /* Pressed: the seat sinks before it turns to ink. */
+    &:active:has(.seat-input:not(:checked, :disabled))::before {
+      background: none;
+      @apply --well-face;
+      box-shadow: var(--shadow-pressed);
+      transition-duration: var(--duration-press);
+    }
+
+    /* Chosen: ink. The face swaps at once; only its shadow eases. */
+    &:has(.seat-input:checked) {
+      color: var(--color-text-inverse);
+
+      &::before {
+        background: var(--color-surface-inverse);
+        box-shadow: var(--shadow-ink-mark);
+      }
+    }
+
+    /* Taken: a well, with a cross where the number was. It is thin and small, so the free seats still lead. */
+    &:has(.seat-input:disabled) {
+      color: transparent;
+      cursor: not-allowed;
+
+      &::before {
+        background: none;
+        @apply --well-face;
+        box-shadow: var(--shadow-well);
+      }
+
+      &:not(:has(.seat-input:checked))::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: var(--color-text-muted);
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='black' stroke-linecap='round'%3E%3Cpath d='m2 2 6 6m0-6-6 6'/%3E%3C/svg%3E") center / .625rem no-repeat;
+        pointer-events: none;
+      }
+    }
+
+    /* Chosen and no longer to be changed: a seat already paid for. */
+    &:has(.seat-input:checked:disabled) {
+      color: var(--color-surface-raised);
+
+      &::before {
+        background: var(--color-text-disabled);
+      }
+    }
+
+    &:has(.seat-input:focus-visible)::before {
+      @apply --focus-ring;
+    }
+
+    @media (pointer: coarse) {
+      --seat-face: 3px;
+      --icon-size: 1.125rem;
+    }
+
+    @media (forced-colors: active) {
+      &::before {
+        outline: 1px solid CanvasText;
+        outline-offset: -1px;
+      }
+
+      &:has(.seat-input:checked) {
+        color: HighlightText;
+        forced-color-adjust: none;
+
+        &::before {
+          background: Highlight;
+          box-shadow: none;
+        }
+      }
+
+      /* Kept out of forced colors, which would paint the number back over the cross. */
+      &:has(.seat-input:disabled) {
+        forced-color-adjust: none;
+
+        &::before {
+          background: Canvas;
+          box-shadow: none;
+          outline: 1px dashed GrayText;
+        }
+
+        &:not(:has(.seat-input:checked))::after {
+          background: GrayText;
+        }
+      }
+
+      &:has(.seat-input:checked:disabled) {
+        color: Canvas;
+
+        &::before {
+          background: GrayText;
+        }
+      }
+
+      &:has(.seat-input:focus-visible)::before {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+      }
+    }
+  }
+
+  /* The native checkbox or radio covers its seat and is not drawn: the seat is its face. */
+  .seat-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    appearance: none;
+    cursor: inherit;
+  }
+
+  :is(.seat-map, .seat-row, .seat)[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+}

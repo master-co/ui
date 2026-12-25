@@ -1,0 +1,70 @@
+---
+title: "键盘快捷键"
+description: "问号背后的那张面板：产品的全部快捷键及对应按键，当前页面的排在最前，支持跨组搜索。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+有人第十次用指针做同一件事，心想有没有快捷键。按下 <kbd class="kbd">?</kbd>，或者按带这个键帽的按钮，会打开一个[对话框](/components/dialog)，先回答当前页面的问题，再回答产品其他部分的。然后关掉它，试试那个键。
+
+<PagePreview name="default" title="键盘快捷键" example="shortcuts" caption="关闭面板，按 ? 重新打开。上面列出的快捷键在这里全部可用：J 和 K 在部署记录间移动，Enter 打开日志，E 跳到下一个错误，先按 G 再按 D 返回。在日志中打开时，面板从日志的快捷键开始。本示例自动打开面板；在产品中，面板等按键触发。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **当前页面的快捷键排在最前，放在一个凹槽里。** 产品能用键盘完成的所有操作中，这几个马上就能试。分组标明“on this page”（在本页）。在日志中打开时，面板从日志的快捷键开始，部署记录的快捷键下移，和随处可用的那些放在一起。
+- **先读到功能，按键放在行末。** 人们知道自己想做什么，要找的是按键。按键画成凸起的[键帽](/components/kbd)，一个键一个；依次按下的两键之间写“then”（然后），做同一件事的两种方式之间写“or”（或）。
+- **搜索框既接受词，也接受按键。** 搜“copy”找到两个快捷键；搜“E”回答这个键是做什么的。
+- **打开面板的按钮带着自己的键帽**，因此面板还没打开就已经教会了第一个快捷键。
+- **按下前缀键会得到回应。** 按 <kbd class="kbd">G</kbd> 之后，页面下方一行会显示接下来可以按哪些键，持续一秒半。
+- **不带 ⌘ 或 Ctrl 的按键可以关闭。** 用语音输入的人说几个普通的词就可能触发它们，手搁在键盘上也可能误触。关闭后的项仍留在面板上，墨色更淡、键帽变平，开关旁的一行字说明哪些仍然有效。
+
+手机不接键盘时用不着这个按钮。如果你的产品很少在外接键盘的手机上使用，可以在手机上去掉按钮，面板仍能用按键打开。
+
+## 只有几个时 \{#few\}
+
+快捷键不超过五个时，去掉搜索、分组和凹槽，把列表放进 `dialog-sm`。
+
+<PagePreview name="few" title="只有几个时" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={336} tabletHeight={336} phoneHeight={336} html={`<div class="flex flex-col items-center">
+  <button type="button" class="btn mt-2xl" commandfor="shortcuts-few" command="show-modal">Shortcuts</button>
+  <dialog class="dialog dialog-sm" id="shortcuts-few" open aria-labelledby="shortcuts-few-title">
+    <header class="dialog-header">
+      <h2 class="dialog-title" id="shortcuts-few-title">Shortcuts for pictures</h2>
+    </header>
+    <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="shortcuts-few" command="close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+    <div class="dialog-body"><ul class="m(0) p(0) (list-style:none)">
+      <li class="flex items-center justify-between gap-sm min-h(34)"><span class="min-w(0) wrap-anywhere">Next picture</span><span class="sr-only">Right arrow</span><kbd class="kbd kbd-raised" aria-hidden="true">→</kbd></li>
+      <li class="flex items-center justify-between gap-sm min-h(34)"><span class="min-w(0) wrap-anywhere">Previous picture</span><span class="sr-only">Left arrow</span><kbd class="kbd kbd-raised" aria-hidden="true">←</kbd></li>
+      <li class="flex items-center justify-between gap-sm min-h(34)"><span class="min-w(0) wrap-anywhere">First picture</span><span class="sr-only">Home</span><kbd class="kbd kbd-raised" aria-hidden="true">Home</kbd></li>
+      <li class="flex items-center justify-between gap-sm min-h(34)"><span class="min-w(0) wrap-anywhere">Full size, and back</span><span class="sr-only">Enter</span><kbd class="kbd kbd-raised" aria-hidden="true">Enter</kbd></li>
+      <li class="flex items-center justify-between gap-sm min-h(34)"><span class="min-w(0) wrap-anywhere">Back to the album</span><span class="sr-only">Escape</span><kbd class="kbd kbd-raised" aria-hidden="true">Esc</kbd></li>
+    </ul></div>
+  </dialog>
+</div>`} caption="这里让它在页面中保持打开，方便查看。关闭后，可用它后面的按钮重新打开。" />
+
+这里没有开关，也不需要：方向键、Home、Enter 和 Esc 不是字符，语音输入的文字永远按不到它们。列表里只要加进一个字母键，开关就得回来。
+
+## 哪些操作需要脚本 \{#script\}
+
+按钮、<kbd class="kbd">Esc</kbd> 和点击外部由浏览器处理。`main.js` 监听按键、排列分组并执行搜索。在非 Mac 设备上，它把 ⌘ 写成 Ctrl。开关的选择应随账户保存。
+
+它读取的是输入的字符，而不是按键位置，因此在德语或法语键盘上，即使 <kbd class="kbd">?</kbd> 和 <kbd class="kbd">/</kbd> 位置不同，也照样有效。在没有拉丁字母的布局（如俄语）上，则按按键位置判断。
+
+`mount` 返回前的那三行用于在本页自动打开面板。在产品中请删掉。
+
+## 无障碍 \{#accessibility\}
+
+- 在字段里输入的字符就只是字符：在搜索框里输入 <kbd class="kbd">?</kbd> 是查找这个键，不会关闭面板。对话框打开时，单键快捷键也会停用；开关则可将它们彻底关闭，符合 WCAG 2.1.4 的要求。
+- 快捷键让操作更快，但绝不应是唯一途径。每个快捷键在页面里都要有对应的按钮或链接。
+- 屏幕阅读器把每个快捷键按文字读出，如“G, then D”（先 G 后 D），而不是读键帽。已关闭的读作“G, then D, off”（先 G 后 D，已关闭）。按钮用 `aria-keyshortcuts` 标明自己的按键。
+- 打开时焦点在搜索框，关闭后回到原来的位置。在触屏设备上，焦点不会一开始就进入字段，否则弹出的软键盘会盖住列表。
+
+## 相关内容 \{#related\}
+
+这张面板只教按键，不执行任何操作。要让人输入想做的事并立即执行，用[命令面板](/components/command)。要查找页面、人员或文档，用[全局搜索](/blocks/search)。
+
+<ComponentLinks slugs={['kbd', 'dialog', 'command', 'input', 'switch', 'scroll-area', 'list', 'segmented']} />
+
+<ComponentLinks kind="blocks" slugs={['search', 'log-viewer', 'account-menu']} />

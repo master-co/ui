@@ -1,0 +1,138 @@
+---
+title: "ストリッププロット"
+description: "少数のグループのすべての観測値を 1 つの尺度上の短い線で示し、中央値に印を付けます。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+ストリッププロットは、少数のグループのすべての観測値を 1 つの尺度上の短い線で描き、各グループの中央値の位置には線を引きます。観測値がすべてプロットに残るため、2 つの集まり、空白、ほかから大きく離れた値など、要約では隠れてしまう特徴が見えます。
+
+<ComponentPreview name="strip" height={368} narrowHeight={392} title="ストリッププロット" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">The last 24 builds on each runner, in seconds, with the median marked</p>
+  </div>
+  <figure class="chart" id="builds" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds'), {
+    type: 'strip',
+    values: true,
+    label: 'Build time of the last 24 builds on each runner, in seconds',
+    series: [
+      { name: 'Linux', values: [61, 63, 64, 66, 67, 68, 70, 71, 72, 74, 75, 78, 130, 132, 134, 137, 138, 140, 141, 143, 146, 148, 151, 156] },
+      { name: 'macOS', values: [98, 104, 109, 111, 114, 116, 117, 119, 120, 122, 123, 124, 126, 127, 129, 130, 132, 134, 137, 139, 143, 148, 155, 171] },
+      { name: 'Windows', values: [121, 126, 131, 134, 138, 141, 143, 145, 148, 150, 152, 153, 155, 157, 160, 163, 166, 170, 174, 179, 185, 192, 204, 238] }
+    ]
+  })
+})
+</script>`} />
+
+Linux では、ビルドの半数はキャッシュが温まっていて、残りの半数はそうではありませんでした。中央値は 104 秒ですが、Linux のビルドにこの時間がかかったものは 1 つもありません。同じ観測値を[箱ひげ図](/charts/box)にすると、この空白をまたぐ幅の広い箱が 1 つできます。ストリッププロットなら、2 つの集まりと、その間に何もないことがわかります。
+
+系列はそれぞれ 1 行になり、`values` には生の観測値を順不同で指定します。線は長さではなく尺度上の位置を示すため、尺度は観測値に合わせて決まり、ゼロから始める必要はありません。`values: true` を指定すると、中央値の線の上に値を書き込みます。表示するのはすべての行か、どの行にも表示しないかのどちらかで、1 行あたり `--chart-height` が 2.25rem ほど必要です。`horizontal: false` を指定するとグループは縦の列になり、中央値は線の後ろに書かれます。このとき必要になるのは各グループの幅で、3 桁の数値ならプロットの幅が 1 グループあたり 5.5rem ほど必要です。それより狭いグラフでは中央値を書き込まず、その分の幅もプロットに使います。観測値のない系列も行は残り、「No data」（データなし）と表示されます。
+
+## 名前のある観測値 \{#names\}
+
+観測値は、エンドポイント、人、店舗など、何かに対応することがよくあります。観測値を、それぞれ `name` と `value` を持つ `children` として指定すると、ポインターがどれを指しているかを値表示で示します。[参照線](/components/chart#references)を指定すると、すべての行を横切る上限の線が引かれ、各観測値は自身がその線のどちら側にあるかを伝えます。
+
+<ComponentPreview name="names" height={392} narrowHeight={408} title="名前のある観測値" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time by team</h3>
+    <p class="card-description">Typical time of each endpoint this week, with each team's median marked</p>
+  </div>
+  <figure class="chart" id="endpoints" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('endpoints'), {
+    type: 'strip',
+    values: true,
+    label: 'Typical response time of each endpoint this week by team, in milliseconds',
+    format: function (value) { return value + ' ms' },
+    tickFormat: String,
+    references: [{ value: 300, label: 'Limit 300 ms', tone: 'danger' }],
+    series: [
+      { name: 'Payments', children: [{ name: 'Checkout', value: 412 }, { name: 'Refunds', value: 286 }, { name: 'Invoices', value: 240 }, { name: 'Payouts', value: 198 }, { name: 'Cards', value: 176 }, { name: 'Receipts', value: 122 }] },
+      { name: 'Search', children: [{ name: 'Suggest', value: 38 }, { name: 'Results', value: 164 }, { name: 'Filters', value: 92 }, { name: 'Facets', value: 104 }, { name: 'Recent', value: 51 }, { name: 'Export', value: 348 }] },
+      { name: 'Accounts', children: [{ name: 'Sign-in', value: 96 }, { name: 'Profile', value: 71 }, { name: 'Avatar', value: 58 }, { name: 'Sessions', value: 83 }, { name: 'Invites', value: 134 }, { name: 'Devices', value: 77 }] }
+    ]
+  })
+})
+</script>`} />
+
+上限を超えるエンドポイントは 2 つで、Payments と Search に 1 つずつあります。中央値では Search が 98 ms、Payments が 219 ms で、Search のほうがずっと高速ですが、それでも Export は 348 ms かかっています。レコードごとにチームがある場合は、先に系列にまとめます。
+
+```js name=app.js
+import { chart } from '@master/ui/behaviors/chart.js'
+
+const endpoints = [
+  { team: 'Search', path: 'Export', median: 348 },
+  { team: 'Payments', path: 'Checkout', median: 412 },
+  // …
+]
+const teams = Object.groupBy(endpoints, (endpoint) => endpoint.team)
+
+chart(document.querySelector('.chart'), {
+  type: 'strip',
+  label: 'Median response time of each endpoint this week by team, in milliseconds',
+  references: [{ value: 300, label: 'Limit 300 ms', tone: 'danger' }],
+  series: Object.entries(teams).map(([name, list]) => ({
+    name,
+    children: list.map((endpoint) => ({ name: endpoint.path, value: endpoint.median })),
+  })),
+})
+```
+
+観測値の選択は、ほかの形式と同じように動作します。[`select`](/components/chart#select) を指定すると、押した観測値が選択されます。イベントの `series` は行、`child` はその行の観測値の中での位置を表すため、Export は `series[1].children[5]` です。`index` は、すべての系列の観測値を指定した順に通して数えた値で、`current` と `point` にはこの値を指定します。
+
+## 多数の観測値と同じ値 \{#many\}
+
+周りに何もない線はそのままの濃さで描き、近くに線が多いほど淡くします。そのため、観測値が集まる場所はつぶれずに全体として濃くなり、ほかから離れた値が薄く見えることはありません。幅の広いカードでは 1 行あたり約 50 個まで、スマートフォンではその半分ほどまでなら、1 つずつ見分けられます。それを超えると線は模様のようになるため、[ヒストグラム](/charts/histogram)か箱ひげ図のほうが多くを伝えられます。
+
+値が同じ観測値は、1 本の線にまとまります。値表示ではそれぞれの名前を示し、名前がなければ件数を示します。1 から 5 の評価のように、少数の段階に丸めた値は互いに重なるため、[棒グラフ](/charts/bar)が適しています。
+
+## ばらつきを示す形式の選び方 \{#choose\}
+
+| 観測値の性質 | 適した形式 |
+| --- | --- |
+| 少数のグループで、各グループが約 50 個まで（スマートフォンではその半分まで）。観測値が名前のあるものを指す | ストリッププロット |
+| 観測値の多いグループが複数あり、中央とばらつきで比較する | [箱ひげ図](/charts/box) |
+| 観測値の多いグループが 1 つあり、分布の形を見る | [ヒストグラム](/charts/histogram) |
+| 項目ごとに 2 つの指標がある | [散布図](/charts/scatter) |
+
+ストリッププロットは、点を横に詰めて並べることも、曲線を重ねることもしません。伝えるのは、尺度のどこに線があるかだけです。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各観測値はリスト項目で、「Search: Export 348 ms, above Limit 300 ms」（Search：Export 348 ms、上限の 300 ms を超過）のように、グループ、名前、値を伝えます。プロット自体の名前は、`label` に続けて、すべてのグループの中央値を伝えます。
+- 左右の矢印キーは行に沿って最小の観測値から最大の観測値へ移動し、その先は次の行に移ります。上下の矢印キーは隣の行の、値が最も近い観測値に移動します。`horizontal: false` を指定すると 2 組のキーの役割が入れ替わり、上矢印キーで大きい値に移動します。
+- ポインターや指の操作では、その行で最も近い観測値が選ばれるため、ほかと離れていれば、幅 1.5px の線を正確に狙う必要はありません。線が密集している場所は指では選び分けられませんが、矢印キーならすべての観測値に移動できます。
+- すべての数値が重要な場合は、観測値を 1 つずつ行にした[テーブル](/components/chart#table)をグラフの横に置きます。スマートフォンですべての値を伝える方法にもなります。
+- 観測値のないグループは、プロットの名前の中で、「Search No data」（Search はデータなし）のように中央値と並べて示します。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
+
+## オプション \{#options\}
+
+| オプション | 既定 | 説明 |
+| --- | --- | --- |
+| `label` | なし | グラフが何をどの単位で示すかを伝える、プロットのアクセシブルな名前 |
+| `series` | `[]` | グループ。それぞれに `name` と生の観測値を指定します。観測値は `values`、または `name` と `value` を持つ `children` で指定します |
+| `values` | `false` | すべての中央値を書き込める場合に、各中央値の線の位置に値を表示します。必要なのは 1 行あたり約 2.25rem の高さで、グループを縦の列にする場合は、3 桁の数値で 1 グループあたり約 5.5rem の幅です |
+| `references` | なし | 上限、目標、範囲など、ページ側で名前を付けて示す値 |
+| `horizontal` | `true` | 行を横向きにします。`false` では縦の列にし、名前をプロットの下に表示します |
+| `min`, `max`, `ticks` | データに合わせる、`4` | 尺度の両端と、目盛りの段階数の目安 |
+| `format`, `tickFormat` | ロケールに従う | 値と目盛りの表示形式 |
+| `current` | なし | `aria-current` を付ける観測値のインデックス。すべての系列を通して数えます |
+| `words` | 英語 | `reading`、`median`、`count` は値表示の行の名前、`missing` は観測値のないグループの表示 |
+
+値表示、キー操作、凡例、色、目盛りはすべてのグラフ形式で共通です。[チャート](/components/chart)に、すべてのオプション、クラス、カスタムプロパティとあわせて記載しています。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['box', 'histogram', 'scatter', 'dumbbell']} />
+
+<ComponentLinks slugs={['table']} />

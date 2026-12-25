@@ -1,0 +1,131 @@
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
+
+A hold button acts once it has been held down for a moment, so nothing is lost to a stray click. A tint fills the button while it is pressed; let go before it is full and nothing has happened. It is for one act that cannot be undone, in a place where a dialog would ask more than the act deserves.
+
+<ComponentPreview name="default" height={208} title="Hold button" bodyClass="flex items-center justify-center p-lg" behaviors html={`<section class="card w-full max-w(360)" aria-labelledby="hold-title">
+  <header class="card-header">
+    <h3 class="card-title" id="hold-title">Delete press-kit</h3>
+    <p class="card-description" id="hold-lost">Its 3 deployments and their logs go with it. There is no copy to bring back.</p>
+  </header>
+  <footer class="card-footer">
+    <button type="button" class="btn btn-danger hold" id="hold-delete" aria-describedby="hold-lost">
+      <span class="hold-label">Hold to delete</span>
+      <span class="hold-label" hidden>Press again to delete</span>
+    </button>
+    <output class="hold-status"></output>
+    <button type="button" class="btn" id="hold-again" hidden>Start over</button>
+  </footer>
+</section>
+<p class="sr-only" id="hold-said" role="status"></p>
+<script>
+  var button = document.getElementById('hold-delete')
+  var again = document.getElementById('hold-again')
+  var title = document.getElementById('hold-title')
+  var lost = document.getElementById('hold-lost')
+  var before = lost.textContent
+  button.addEventListener('hold', function () {
+    title.textContent = 'press-kit is deleted'
+    lost.textContent = 'Its 3 deployments and their logs went with it. The other 11 projects are as they were.'
+    document.getElementById('hold-said').textContent = 'press-kit is deleted.'
+    again.hidden = false
+    again.focus()
+    button.hidden = true
+  })
+  again.addEventListener('click', function () {
+    title.textContent = 'Delete press-kit'
+    lost.textContent = before
+    document.getElementById('hold-said').textContent = ''
+    button.hidden = false
+    button.focus()
+    again.hidden = true
+  })
+</script>`} caption="Hold the button until it is full. Or press it once, and then once more." />
+
+## How it works \{#how-it-works\}
+
+`hold` goes on a button beside `btn`. The button's class is still its face, its size, its focus ring and its disabled state; `hold` is what a press does. Inside are two `hold-label` elements: what the button says at rest, and what it says when it asks for one more press, which starts `hidden`. An empty `hold-status` follows the button.
+
+The `hold` [behavior](/guide/behaviors) times the press and dispatches one `hold` event, which bubbles, when the fill comes round. Listen for that event and never for `click`:
+
+```js name=app.js
+document.querySelector('#delete-project').addEventListener('hold', () => deleteProject())
+```
+
+A plain click does nothing, so a page whose script has not arrived yet, or has failed, deletes nothing. Letting go early, moving off the button, scrolling with the finger that is on it and switching to another window all end the hold.
+
+The act comes while the finger or the key is still down. The behavior follows that press until it is let go, so a page that removes the button at once, or puts another in its place, does not have that one pressed as well.
+
+## Two ways to say yes \{#two-ways\}
+
+Not everyone can keep a button pressed: a tremor, a switch, a voice command and most screen readers send a press and nothing longer. So a short press is not a mistake. It turns the label to its second words and announces them, and the next press acts. A double click counts as one press, and there is no time limit on the answer.
+
+<kbd class="kbd">Esc</kbd>, a press anywhere else, or moving the focus away takes the question back. The two labels share one place, so the button is as wide as the longer one from the start and nothing beside it moves.
+
+## Faces \{#faces\}
+
+The fill is mixed from the label's own ink, so it follows the button it is on: a tint of danger on a danger button, of ink on a plain one. A face that is itself toned moves away from the label's ink instead, and the words gain contrast as the fill passes under them. An icon goes inside the label, before its words.
+
+<ComponentPreview name="faces" height={96} narrowHeight={208} title="Faces" behaviors html={`<button type="button" class="btn btn-sm hold">
+  <span class="hold-label">Hold to stop</span>
+  <span class="hold-label" hidden>Press again to stop</span>
+</button>
+<output class="hold-status"></output>
+<button type="button" class="btn btn-danger hold">
+  <span class="hold-label"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5L13.5 4.5"/><path d="M4 4.5L4.4501 13.0526A1 1 0 0 0 5.4488 14L10.5512 14A1 1 0 0 0 11.5499 13.0526L12 4.5"/><path d="M6 4.5L6 3A1 1 0 0 1 7 2L9 2A1 1 0 0 1 10 3L10 4.5"/><path d="M8 7.5L8 11"/></svg>Hold to delete</span>
+  <span class="hold-label" hidden>Press again to delete</span>
+</button>
+<output class="hold-status"></output>
+<button type="button" class="btn btn-primary btn-danger hold">
+  <span class="hold-label">Hold to erase</span>
+  <span class="hold-label" hidden>Press again to erase</span>
+</button>
+<output class="hold-status"></output>`} caption="Hold each one: the fill takes the ink of its label." />
+
+Set `--hold-duration` on the button to change how long it is held; the fill and the behavior both read it. The default is 1.2 seconds. Under a second it is reached by accident, over two it is a wait.
+
+## When to use something else \{#when\}
+
+- What was done can be undone: do it at once, and offer Undo in a [toast](/components/toast).
+- What is lost has to be read first, or there is more than one way out of it: ask in a [dialog](/components/dialog).
+- One short question is enough: a [popover](/components/popover) beside the button, with the act on a button inside it, asks for two presses as well and needs no script.
+- It happens many times a day: a hold that is paid ten times an hour teaches people to resent it. Make the act reversible instead.
+
+Never use one to slow down leaving, cancelling or refusing. The delay is there to protect the reader's own work.
+
+## React, Svelte and Vue \{#frameworks\}
+
+The `hold` component writes the button, its two labels and the status after it, and attaches the behavior for as long as the button is on the page. Its content is the first label, `again` is the second, and `onHold`, or `@hold` in Vue, is called once. Copy it into the project with `npx master-ui add hold`.
+
+<FrameworkSource name="hold" />
+
+## Accessibility \{#accessibility\}
+
+- Both labels say what the button does and how: "Hold to delete", "Press again to delete". Someone who works by voice says the words they see.
+- Say what is lost in text beside the button, and point at it with `aria-describedby`.
+- After the act, move the focus to something that is still there and announce the result in a status of the page's own: `hold-status` only asks the question.
+- With reduced motion nothing sweeps across the button. The whole face deepens over the same time.
+- With forced colors the fill is a line along the button's foot, in the color of its words.
+
+## Keyboard \{#keyboard\}
+
+<ContractTable name="hold" show="keyboard" />
+
+## Classes \{#classes\}
+
+<ContractTable name="hold" />
+
+## Custom properties \{#custom-properties\}
+
+<ContractTable name="hold" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['button', 'dialog', 'popover', 'toast', 'swipe']} />
+
+## Source \{#source\}
+
+<ComponentSource name="hold" />

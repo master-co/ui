@@ -1,0 +1,65 @@
+---
+title: "ニュースレター"
+description: "購読できるお便りです。何がどのくらいの頻度で届くかを示し、最新号を先に読めるようにし、アドレスが間違っていれば答えを返します。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+ニュースレターのブロックはメールアドレスを求めるので、訪問者が何を申し込むのかを見せる義務があります。このブロックは最新のお便りそのものを見せます。冒頭はフォームの横で読めて、過去の号を表す[重ね表示](/components/pile)のいちばん上に載っています。最初の 2 段落が気に入った訪問者は、もう心を決めています。
+
+<PagePreview name="default" title="ニュースレター" example="newsletter" caption="yiching@atlas で購読して間違ったアドレスへの応答を確かめてから、.dev を足して Enter を押してください。何も送信されません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+見せるお便りがなく、何かが出たら知らせるという約束だけなら、1 行の文と入力欄で十分です。それが[入力欄付きの行動喚起](/blocks/cta#field)です。
+
+## 構成 \{#anatomy\}
+
+- **タイトルは約束です。** 「A letter every other Tuesday」（隔週火曜日のお便り）は、何がどのくらいの頻度で届くかを 1 行で伝え、リード文は読むのにかかる時間を伝えます。下の日付は、約束が守られていることを示します。12 月 22 日と 8 日、11 月 24 日と 10 日です。
+- **最新号は開いて見せます。** `pile` の中の `sheet` に、号数、日付、タイトル、`text-md leading-lg` の 2 段落、署名した人を載せます。写真付きのカードではなく手紙として組みます。読むことこそが購読する理由だからです。下から 2 枚のシートがのぞき、数えなくてもほかにもあることが伝わります。
+- **過去の 3 号は**控えめなリストで、先頭にタイトル、末尾に日付を置きます。ブロック自身の幅が 42rem 以上で 2 列の余地があるときはフォームの下に、スマートフォンではお便りの後に置きます。
+- **入力欄 1 つとボタン 1 つ。** ラベルはスクリーンリーダー向けで、プレースホルダーはアドレスの形を示します。入力欄の下のヒントは、何人が読んでいるかと、やめる方法を伝えます。残る疑問はこの 2 つです。
+- **間違ったアドレスへの応答は、どこが違うかを伝えます。** 「“atlas” is missing its ending」（“atlas” には末尾の部分がありません）なら直せますが、「Invalid email」（無効なメールアドレス）では直せません。応答は[入力フィールド](/components/input#hint-and-error)のヒントの位置に表示し、アドレスは入力されたまま残します。
+- **確認の表示はフォームと入れ替わり**、次にすべきこと、送信先のアドレス、そのアドレスを変更する方法を示します。持ち主がリンクを開くまでアドレスは登録されたことにならないので、言葉は「You are in」（登録完了）ではなく「One more step」（あと 1 ステップ）です。
+
+ボタンはインク色です。このブロックが、すでに `btn-brand` のあるページの締めくくりになる場合は、これが適切です。ニュースレター自体がページの主役なら、「Subscribe」（購読する）にブランドカラーを使ってください。
+
+## スクリプトが必要な処理 \{#script\}
+
+`main.js` はフォームの送信時にアドレスを検査し、入力中には検査しません。`@` の欠落、ドメインの欠落、末尾の部分がないドメイン、空白を調べます。規則はブラウザーの `type="email"` のものに 1 つ加えたものです。`name@company` はブラウザーの検査を通りますが、決して届かないからです。アドレスが正しくなり得る状態になると、エラーはすぐに消えます。正しいアドレスなら、それをテキストとして確認の表示に書き込み、表示してフォーカスをそのタイトルに移します。何も送信しません。リクエストの送信はあなたの役目です。サーバーだけが持つ 2 つの応答も同じです。登録済みのアドレスには、誰が購読しているかを探れないように同じ確認を返します。リクエストが失敗した場合は、アドレスを残したまま、入力欄の下の同じ行で伝えます。
+
+## 記事の末尾に置く \{#inline\}
+
+記事を読み終えた読者に、お便りをもう一度見せる必要はありません。次号がいつ届くかを 1 行で伝え、横に入力欄を置きます。このプレビューは、スクリプトなしで間違ったアドレスを送ったときにサーバーが返すものです。`aria-invalid="true"`、入力されたままの値、その下の理由です。
+
+<PagePreview name="inline" title="記事の末尾に置く" height={232} tabletHeight={232} phoneHeight={312} bodyClass="p(0) bg-surface-base fg-text-body text-sm" html={`<section class="container-inline px-lg py-3xl" aria-labelledby="newsletter-inline-title">
+  <div class="flex flex-wrap items-start justify-between gap-lg max-w(720) mx-auto pt-xl bt(1) bt-solid b-line-hair">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="newsletter-inline-title">The next letter is on 5 January.</h2>
+      <p class="m(0) leading-md">Atlas Notes, every other Tuesday. Ten minutes.</p>
+    </div>
+    <form class="flex items-start gap-xs grow(1) max-w(360) basis(280)">
+      <div class="field grow(1) min-w(0)">
+        <label class="sr-only" for="newsletter-inline-email">Email</label>
+        <input class="input" id="newsletter-inline-email" type="email" name="email" autocomplete="email" value="yiching@atlas" aria-invalid="true" aria-describedby="newsletter-inline-error" required>
+        <span class="field-error" id="newsletter-inline-error">“atlas” is missing its ending, such as .com.</span>
+      </div>
+      <button class="btn">Subscribe</button>
+    </form>
+  </div>
+</section>`} />
+
+## アクセシビリティ \{#accessibility\}
+
+- ブロックは `<h2>` を名前とする `<section>` です。お便りは自身の `<h3>` を名前とする `<article>` なので、スクリーンリーダーはまるごと飛ばすことも、中に入ることもできます。
+- エラーは、ヒントの代わりに `aria-describedby` で入力欄に結び付けます。フォームが拒否されるとフォーカスは入力欄に戻るので、理由も一緒に読み上げられます。
+- 正しいアドレスを送ると、フォーカスは「One more step: open your inbox」（あと 1 ステップ：受信トレイを開いてください）に移ります。移さなければ、キーボードで操作していたフォームがなくなり、フォーカスも一緒に失われます。
+- お便りの下のシートは装飾です。何号あるかは「All 42 letters」（全 42 号）の言葉が伝えます。
+- 各日付は `datetime` を持つ `<time>` で、`autocomplete="email"` によりブラウザーが入力欄を自動入力できます。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['pile', 'surface', 'input', 'button', 'heading', 'link', 'avatar']} />
+
+<ComponentLinks kind="blocks" slugs={['article-list', 'cta', 'waitlist', 'footer']} />

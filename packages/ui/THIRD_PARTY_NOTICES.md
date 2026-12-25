@@ -30,7 +30,7 @@ SOFTWARE.
 
 ## Drawings made after other works
 
-Of the 161 icons in use, Master Icons records these 25 as studies or redraws of another library's icon. Their notices are kept here.
+Of the 200 icons in use, Master Icons records these 28 as studies or redraws of another library's icon. Their notices are kept here.
 
 | Icon | Copyright | License | Reference |
 | --- | --- | --- | --- |
@@ -49,6 +49,7 @@ Of the 161 icons in use, Master Icons records these 25 as studies or redraws of 
 | `hourglass` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/hourglass.svg) |
 | `layers` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/layers.svg) |
 | `layout-list` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/layout-list.svg) |
+| `layout-template` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/layout-template.svg) |
 | `leaf` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/leaf.svg) |
 | `library` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/library.svg) |
 | `picture-in-picture` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/picture-in-picture-2.svg) |
@@ -58,7 +59,9 @@ Of the 161 icons in use, Master Icons records these 25 as studies or redraws of 
 | `settings` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/settings-01.svg) |
 | `signal-bars` | Copyright (c) 2020-2026 Paweł Kuna | MIT | [source](https://github.com/tabler/tabler-icons/blob/4581ad20d8d13e24f6c3be75caaea1c4ad6c4b35/icons/outline/antenna-bars-5.svg) |
 | `star` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/star.svg) |
+| `sunrise` | Copyright (c) 2026 Lucide Icons and Contributors | ISC | [source](https://github.com/lucide-icons/lucide/blob/55782beff3a0133df79c417eb68f96e8f19e2404/icons/sunrise.svg) |
 | `user` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/user.svg) |
+| `wheelchair` | Copyright (c) 2025 Hugeicons | MIT | [source](https://github.com/hugeicons/hugeicons/blob/834e28d965946c1ee60d080027fe9dae4adc58d0/icons/wheelchair.svg) |
 
 ### hugeicons-MIT.txt
 

@@ -1,0 +1,79 @@
+---
+title: "即将推出"
+description: "发布前的一屏静页：即将推出什么、一个留下邮箱以便上线时收到通知的输入框，以及一张值得一看的图片。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+发布前的页面只有一屏、一位读者：一个点链接进来、没人邀请就不会再来的人。页面用一句话说明即将推出什么，收下一个邮箱地址，再给对方一点可看的东西。它使用[页面框架](/pages/page)，铺满窗口且无需滚动。
+
+<PagePreview name="default" title="即将推出" example="coming-soon" caption="在输入框为空时按“Tell me”（通知我），然后填入地址再按：回应出现在输入框原来的位置，并提供修改的途径。" />
+
+## 实现方式 \{#how-it-is-built\}
+
+- **高度由 `page` 给出。** 它至少为 `100dvh`，也就是手机的实际可视窗口。页眉和页脚保持各自的高度，`<main>` 用 `grow(1)` 占据剩余部分，并用 `justify-end` 把文字放在底部。窗口太矮放不下时，页面滚动，不会有任何内容被裁掉。页面框架同时是一个 `container-inline`，因此三个区域使用同一套左右边距：24px，随窗口变宽增至 32px 和 48px。
+- **图片铺在所有内容之下**，在设了 `relative` 的框架中用 `absolute inset(0)`，以 `object-cover` 裁切。页眉、`<main>` 和页脚也设 `relative`，因此按源码顺序叠在图片之上。图片用 `(scale:-1|1):dir(ltr)` 做了镜像，让明亮的边缘穿过空白的一侧，文字落在暗的一侧。从右向左阅读的页面，文字在另一侧，图片保持原样。
+- **图片在文字开始处淡出。** `<img>` 上的 `mask-image` 让页面自身的表面透出来。从 56rem 起，渐变从起始边缘延伸到 48rem，大致是文字所及的范围，明亮的边缘则完整保留，一直延伸出窗口。它和文字一样以 rem 为单位，因此无论窗口大小都能盖住文字所在区域。
+- **该区域在两种主题下都是深色。** 框架上的 `(color-scheme:dark)` 让其下所有令牌解析为深色值，因此输入框、按钮和墨色都是组件库自带的，没有为这个页面单独写任何颜色。页面的明暗由图片决定，而不是由读者的设置决定。
+- **一句话，一个输入框。** `<h1>` 说明这是什么东西，而不是说它很新。标签说明邮箱地址作何用途，提示说明会多频繁地使用它。按钮是屏幕上唯一的亮色表面。
+- **不写日期**，因为日期还不确定。给一个会变动的日子做倒计时，等于当众许下一个注定食言的承诺。日期确定后，再用文字写在标题上方。
+
+## 图片与文字并排 \{#beside\}
+
+能拍成照片的东西，就把它展示出来，页面沿用读者的主题。从 48rem 起，页面分成两半，图片占第二半，并顶到窗口边缘。低于这个宽度时，图片排在前面，占文字以外的剩余高度，即 `minmax(14rem,1fr)_auto`。按拍摄主体选择裁切位置：`(object-position:85%_50%)` 让印花靠垫留在较窄的半边内。这个页面没有可加入的名单，所以它的按钮是写邮件，既不需要脚本，也不需要服务端。
+
+<PagePreview name="beside" title="图片与文字并排" height={800} tabletHeight={900} phoneHeight={780} html={`<div class="page bg-surface-base fg-text-body text-sm">
+  <main class="container-inline grow(1) w-full flex">
+    <div class="grid w-full (grid-template-rows:minmax(14rem,1fr)_auto) (grid-template-rows:none)@container(--3xl) grid-cols(2)@container(--3xl)">
+      <div class="relative (order:2)@container(--3xl)">
+        <img class="absolute inset(0) w-full h-full object-cover (object-position:85%_50%)" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A bentwood armchair with a printed cushion beside a window, in soft light" width="2000" height="1333" fetchpriority="high">
+      </div>
+      <div class="flex flex-col justify-between gap-2xl p-lg p-xl@container(--3xl)">
+        <p class="m(0) text-md font-medium fg-text-strong">Cairn</p>
+        <div class="flex flex-col gap-lg">
+          <div class="flex flex-col gap-md">
+            <p class="eyebrow">Coming soon to Kyoto</p>
+            <h1 class="heading heading-display">The paint is still wet.</h1>
+            <p class="lead lead-lg max-w(480)">Our second shop has two rooms, one long table and everything we make, to pick up and turn over before you buy it.</p>
+          </div>
+          <div class="flex flex-wrap gap-xs">
+            <a class="btn btn-primary btn-lg" href="mailto:kyoto@cairn.example?subject=The%20Kyoto%20shop">Write to the shop</a>
+            <a class="btn btn-lg" href="#">Visit us online</a>
+          </div>
+        </div>
+        <p class="m(0) fg-text-muted">Until then we are on Dihua Street, Taipei, every day but Monday.</p>
+      </div>
+    </div>
+  </main>
+</div>`} />
+
+## 在手机上 \{#phone\}
+
+文字仍在底部，也就是拇指所在的位置。图片在文字上方 23rem 处结束，并从下方淡出，明亮的边缘穿过空白的上半部分，到标题处已经消失。标题自动缩小到 40px。在 390×780 的屏幕上，所有内容都在首屏。键盘弹出时，浏览器滚动到输入框。
+
+## 对区块做了哪些修改 \{#changes\}
+
+- **[首屏](/blocks/hero)** 区块提供标题和一句话，靠起始侧排列。它的两个操作在这里变成了一个输入框。
+- **输入框就是[文章页](/pages/article)底部的订阅框**，使用大尺寸。
+- **[候补名单](/blocks/waitlist)** 区块给人一个排队名次，适合放在还有更多内容可看的网站上。本页面则用于只有发布预告可放的阶段。
+
+## 哪些操作需要脚本 \{#script\}
+
+只有提交后的回应需要脚本。地址由浏览器校验，模块拦下浏览器的提示气泡，让页面自己的错误信息能被看清。通过校验的地址替换掉表单，以一句话说明接下来会怎么做。请把地址保存在你自己的服务中。如果法律要求先确认，就发送确认邮件，并相应修改提示和这句话：提示里承诺只发一封邮件，就不能发两封。如果地址保存失败，保留表单原样，并在输入框下方说明。
+
+## 无障碍 \{#accessibility\}
+
+- “Skip to the form”（跳到表单）是第一个 Tab 停靠点。目前它只跳过一个邮件链接；页面在上线前可能会加上菜单。
+- 地标包括页眉、`<main>` 和页脚，只有一个 `<h1>`。
+- 文字背后的图片为 `alt=""`。并排版本中的图片带描述，因为它展示了店里卖什么。
+- 换用其他图片时，要在每一种宽度、两个文字方向下，对照文字可能压到的最亮部分检查对比度。对比度太低时，让淡出开始得晚一些。
+- 回应替换表单时获得焦点，因此会朗读一次，“Use another address”（换一个邮箱地址）是下一个停靠点。错误显示期间，它在 `aria-describedby` 中取代提示。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['heading', 'input', 'button', 'link', 'countdown']} />
+
+<ComponentLinks kind="blocks" slugs={['waitlist', 'hero', 'video-hero', 'cta']} />
+
+<ComponentLinks kind="pages" slugs={['centered', 'landing', 'error']} />

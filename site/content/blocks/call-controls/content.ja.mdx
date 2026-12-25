@@ -1,0 +1,93 @@
+---
+title: "通話"
+description: "少人数の会議です。参加者と発言中の人、ミュート、カメラ、画面共有、そしてそれらと離して置いた退出を扱います。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+通話ブロックは、内側から見た少人数の会議です。誰がいるか、誰が話しているか、そして参加者が手元を見ずに操作するいくつかのコントロールを示します。参加者はタイルで、各タイルは素の[カード](/components/card)の枠に映像を入れ、その上に名前を置いたものです。コントロールは下の[ツールバー](/components/toolbar)に置き、「Leave」（退出）はほかから離します。
+
+<PagePreview name="default" title="通話" example="call-controls" caption="ミュート、カメラのオフ、画面共有、退出を試してみてください。ボタン、タイル、コントロール横の文がまとめて切り替わります。音声の代わりにはタイマーを使っています。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **主役は参加者です。** タイルの周りには、シートもサイドパネルも置きません。タイトルと通話時間は、上の 1 行にまとめます。
+- **発言中の人は、タイルの周りにインク色のリングが付きます。** これは、ページ自体の地の上にある、映像の間の隙間に引いた `outline` です。映像の上だけに重ねた印は、黒いシャツや白い壁の上では見えなくなります。名前でも伝えます。どの名前もタイル下部の浮き上がった[バッジ](/components/badge)で、発言中の人のバッジは `badge-ink badge-live` に変わります。
+- **カメラがオフの人は、** 同じタイルの中央の[アバター](/components/avatar)になるので、誰の位置も変わりません。名前の前の斜線入りマイクが、ミュート中の人を示します。
+- **切り替えボタンは名前を変えず、見た目を変えます。** ミュートは `aria-pressed` を持つ控えめな[ボタン](/components/button)です。押すと、くぼみに沈み、アイコンに斜線が入ります。
+- **相手にどう見えるかを文で示します。**「You are muted. Everyone can see you.」（ミュート中です。全員にあなたが見えています）は、どの会議でも出る質問への答えです。画面共有を含む 3 つのボタンに合わせて変わります。
+- **退出はほかの操作と取り違えようがありません。** 文字があり、危険を示す塗りを持つコントロールはこれだけで、ミュートから離れた反対の端に置きます。誤って押しても 1 回の操作で戻れるので、確認は求めません。「Join again」（再参加）を押すと、マイクとカメラが元の状態のまま通話に戻ります。
+- **共有中は、何が見えているかを伝えます。** ステージに自分の画面を映し返すことはしません。全員に画面全体が見えていることを伝えて「Stop sharing」（共有を停止）を置き、参加者はその下の 1 行に移り、コントロールは元の位置に残ります。
+- **スマートフォンではタイルが縦長になります。** 端末の持ち方に合わせた 4 対 5 の比率です。デバイスのボタンは一方の端に、「Leave」はもう一方の端に置き、どちらにも親指が届きます。
+
+## 参加する前 \{#joining\}
+
+会議の直前には、特有の疑問があります。自分はどう映るか、どのマイクを使うのか、すでに誰がいるのか。プレビューは実際のタイルと同じ大きさで表示し、各デバイスにはオフの状態で参加するための[スイッチ](/components/switch)を置き、参加ボタンは 1 つだけです。ここでカメラをオフにすると、ほかの人に見えるタイルを確認できます。スクリプトは不要です。スイッチがオフのとき、`:has()` で映像を隠しています。
+
+<PagePreview name="joining" title="参加する前" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={384} tabletHeight={344} phoneHeight={624} html={`<section class="container-inline w-full max-w(880) mx-auto" aria-labelledby="call-join-title">
+  <form action="#call-join-title" class="grid gap-lg gap-xl@container(--2xl) items-center (grid-template-columns:minmax(0,1.1fr)_minmax(0,1fr))@container(--2xl)" data-join>
+    <div class="card card-bare">
+      <div class="card-media" style="--card-media-ratio: 4 / 3">
+        <img class="card-image hidden:is(form:has([name=camera]:not(:checked))_*)" src="/demo/people/yiching-lin.webp" alt="Your camera: you, smiling in front of a white wall" width="256" height="256">
+        <span class="card-overlay card-overlay-center hidden:is(form:has([name=camera]:checked)_*)"><span class="avatar avatar-xl" aria-hidden="true">YL</span></span>
+        <span class="card-overlay card-overlay-bottom"><span class="badge badge-lg badge-raised"><span class="inline-flex hidden:is(form:has([name=microphone]:checked)_*)"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6251 12.3929A4.8675 4.8675 0 0 1 8.5 13.1412L8.4994 14.6912A0.5 0.5 0 0 1 7.5054 14.7401L7.5 14.6667V13.1412A4.8342 4.8342 0 0 1 3.1667 8.3333L3.1673 6.9755A0.5 0.5 0 0 1 4.1613 6.9266L4.1667 7V8.3333A3.834 3.834 0 0 0 9.8972 11.665L10.6251 12.3929ZM12.3031 10.5354A4.8541 4.8541 0 0 0 12.8333 8.3333L12.8327 6.9755A0.5 0.5 0 0 0 11.8387 6.9266L11.8333 7V8.3333A3.8115 3.8115 0 0 1 11.5492 9.7815L12.3031 10.5354ZM10.3507 8.583A2.8428 2.8428 0 0 0 10.8334 7V4.3333A2.8335 2.8335 0 0 0 5.2862 3.5184L6.1667 4.3989V4.3333A1.8334 1.8334 0 0 1 9.7047 3.6585Q9.8334 3.9836 9.8334 4.3333V7A1.8421 1.8421 0 0 1 9.6223 7.8546L10.3507 8.583ZM5.1667 6.9345V7A2.8334 2.8334 0 0 0 8.0648 9.8326L5.1667 6.9345Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M2 2L14 14"/></svg></span>You</span></span>
+      </div>
+    </div>
+    <div class="flex flex-col gap-lg">
+      <header class="flex flex-col gap-xs">
+        <h2 class="heading heading-lg" id="call-join-title">Launch review</h2>
+        <div class="flex items-center gap-xs fg-text-muted">
+          <span class="avatar-group" aria-hidden="true">
+            <span class="avatar avatar-sm"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="256" height="256"></span>
+            <span class="avatar avatar-sm"><img class="avatar-image" src="/demo/people/misaki-sato.webp" alt="" width="256" height="256"></span>
+          </span>
+          <span>Kenta and Misaki are in the call</span>
+        </div>
+      </header>
+      <div class="grid (grid-template-columns:auto_minmax(0,1fr)_auto) items-center gap-sm">
+          <span class="inline-flex fg-text-muted"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.6667" y="2" width="4.6667" height="7.3333" rx="2.3333"/><path d="M3.6667 7V8.3333A4.3333 4.3333 0 0 0 12.3333 8.3333V7"/><path d="M8 12.6667L8 14.6667"/></svg></span>
+          <select class="select min-w(0)" name="microphone-device" aria-label="Microphone">
+            <option class="select-option">Studio microphone</option>
+            <option class="select-option">Built-in microphone</option>
+          </select>
+          <input type="checkbox" role="switch" class="switch" name="microphone" aria-label="Join with the microphone on" checked>
+          <span class="inline-flex fg-text-muted"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3.6667" width="8" height="8.6667" rx="1"/><path d="M10 6.6667L12.4961 5.2106A1 1 0 0 1 14 6.0744L14 9.9256A1 1 0 0 1 12.4961 10.7894L10 9.3333" stroke-linecap="butt"/></svg></span>
+          <select class="select min-w(0)" name="camera-device" aria-label="Camera">
+            <option class="select-option">Built-in camera</option>
+            <option class="select-option">Desk camera</option>
+          </select>
+          <input type="checkbox" role="switch" class="switch" name="camera" aria-label="Join with the camera on" checked>
+          <span class="inline-flex fg-text-muted"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6L4.4365 6A0.6 0.6 0 0 0 4.8378 5.846L6.9986 3.9013A0.6 0.6 0 0 1 8 4.3472L8 11.6528A0.6 0.6 0 0 1 6.9986 12.0987L4.8378 10.154A0.6 0.6 0 0 0 4.4365 10L2.6 10A0.6 0.6 0 0 1 2 9.4L2 6.6A0.6 0.6 0 0 1 2.6 6Z"/><path d="M10.3333 6C11.3333 7 11.3333 9 10.3333 10"/><path d="M12.3333 3.6667C14.6667 6 14.6667 10 12.3333 12.3333"/></svg></span>
+          <select class="select min-w(0)" name="speaker-device" aria-label="Speaker">
+            <option class="select-option">Headphones</option>
+            <option class="select-option">Built-in speaker</option>
+          </select>
+      </div>
+      <button class="btn btn-primary btn-lg">Join the call</button>
+    </div>
+  </form>
+</section>`} />
+
+製品側では、製品にしかわからないものを追加します。マイクの音量に合わせて動く[メーター](/components/meter)や、ブラウザーでカメラの使用が許可されなかった場合に映像の代わりに表示し、許可の方法を案内する[アラート](/components/alert)などです。
+
+## スクリプトが必要な処理 \{#script\}
+
+切り替えボタンの押下は、パッケージの [`toolbar`](/components/toolbar) のビヘイビアが処理します。`main.js` はタイルと文をボタンの状態に合わせ、発言中の印を移し、時間を数えます。通話そのもの、トラック、デバイスの一覧は、アプリケーションとブラウザーのメディア API が担います。
+
+## アクセシビリティ \{#accessibility\}
+
+- ブロックは会議名を名前とする `<section>` で、参加者はリストなので、スクリーンリーダーは人数を伝えます。
+- 各名前には、状態を伝えるテキストを視覚的に隠して添えます。「Kenta Nakamura, speaking」（Kenta Nakamura、発言中）、「Po-han Chen, muted, camera off」（Po-han Chen、ミュート中、カメラオフ）のようになります。
+- 文は `role="status"` なので、ミュートを押すと言葉で応答があります。誰が話しているかは読み上げません。話している人の声に重なるからです。時間表示は `role="timer"` で、利用者がそこに移動したときに読み上げ、自動では読み上げません。
+- デバイスのボタン群は <kbd>Tab</kbd> で 1 回だけ止まり、ボタン間は矢印キーで移動します。次に止まるのは「Leave」です。
+- デバイスのボタンの名前は、オフの状態で押したときの動作（「Mute」（ミュート）など）で、オンかどうかは `aria-pressed` が伝えます。ポインターには[ツールチップ](/components/tooltip)が同じ名前を表示します。
+- 「Stop sharing」を押すと、フォーカスは共有ボタンに戻ります。退出するとフォーカスは「You left the call」（通話から退出しました）に移り、再参加するとミュートボタンに移ります。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['card', 'badge', 'avatar', 'toolbar', 'button', 'tooltip', 'select', 'switch', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['meeting-notes', 'messaging', 'schedule-view']} />

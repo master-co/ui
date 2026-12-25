@@ -1,0 +1,86 @@
+---
+title: "提示詞庫"
+description: "團隊儲存的提示詞：找到一則、看它有哪些空欄、邊填邊看文字補齊，然後使用。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+好的提示詞寫一次，由沒有寫它的人使用。他們知道自己想得到什麼，卻不知道提示詞寫了什麼，因此提示詞庫必須呈現每一則的用途、它還需要知道什麼，以及會送出什麼。之後它就退到一旁：完成的文字進入一個新對話。對話本身是 [AI 對話](/blocks/ai-chat)，能找頁面、專案和人的欄位則是[全域搜尋](/blocks/search)。
+
+<PagePreview name="default" title="提示詞庫" example="prompt-library" caption="選一則提示詞，填空並觀察文字。在新對話中使用它，或搜尋「refund」。在「手機」尺寸下，提示詞取代清單的位置。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **每一列說的是產出什麼**，而不是輸入什麼：「Kind and clear, with the amount and the day」（親切清楚，附金額和日期）。提示詞本身很長，開頭又都一樣。
+- **空欄就是一張表單。** 每個空欄有標籤、大小合適的欄位和範例。長度或二選一的決定用[下拉選單](/components/select)，沒有人需要猜提示詞看得懂哪些詞。
+- **完整文字放在表單下方**，位於區塊唯一的[面板](/components/surface)上。未填的空欄是寫著名稱的外框[徽章](/components/badge)，填好的帶[醒目標記](/components/mark)，因此還缺什麼在原位就看得出來。貼上的文字可能很長：這時面板會捲動，按鈕留在原位。
+- **背後有人負責。** 兩則提示詞聽起來相似時，人們靠作者和使用次數判斷。
+- **按鈕旁那行顯示還有幾個空欄未填**，過早使用時列出它們的名稱。
+- **「Use in a new chat」（在新對話中使用）是主要操作**，但它不會送出。文字停在[訊息編輯器](/components/composer)中，最後幾個字還能修改。
+- **複製隨時可用。** 未填的空欄以方括號中的名稱複製出來，給想在別處完成它的人。
+- **打過的內容會保留**在各自的提示詞上，即使去看別的。
+
+## 撰寫提示詞 \{#write\}
+
+做一個空欄只要按兩個鍵：用方括號把一個詞括起來。不必學其他語法，空欄名稱會隨打字列在文字下方。分享預設開啟，因為只有作者看得到的提示詞只幫得到一個人。
+
+<PagePreview name="write" title="撰寫提示詞" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={496} tabletHeight={496} phoneHeight={520} html={`<section class="container-inline max-w(560) mx-auto" aria-labelledby="prompt-write-title">
+  <form class="flex flex-col gap-md" action="#prompt-write-title">
+    <h2 class="heading heading-lg" id="prompt-write-title">New prompt</h2>
+    <label class="field">
+      Name
+      <input class="input" name="name" value="Welcome a new customer" autocomplete="off" required>
+    </label>
+    <div class="field">
+      <label for="prompt-write-text">Prompt</label>
+      <textarea class="input input-auto" id="prompt-write-text" name="text" rows="6" style="--input-rows: 6" aria-describedby="prompt-write-hint" required>Write a welcome to [customer], who has just chosen [plan].
+
+Name the one thing worth doing on the first day: [first step]. Three short paragraphs, signed by [name].</textarea>
+      <p class="field-hint" id="prompt-write-hint">Put square brackets around what changes from one use to the next.</p>
+    </div>
+    <div class="flex flex-col gap-xs">
+      <p class="m(0) font-medium fg-text-strong" role="status" id="prompt-write-count">4 blanks to fill</p>
+      <div class="flex flex-wrap gap-2xs" id="prompt-write-blanks"><span class="badge badge-outline">customer</span><span class="badge badge-outline">plan</span><span class="badge badge-outline">first step</span><span class="badge badge-outline">name</span></div>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-sm mt-xs">
+      <label class="flex items-center gap-sm"><input type="checkbox" role="switch" class="switch" name="share" checked>Share with Atlas Labs</label>
+      <button class="btn btn-primary">Save prompt</button>
+    </div>
+  </form>
+</section>
+<script>
+document.getElementById('prompt-write-text').addEventListener('input', function (event) {
+  var names = new Set(Array.from(event.target.value.matchAll(/[[]([^\\]]+)]/g), function (found) { return found[1].trim() }))
+  names.delete('')
+  var count = names.size + (names.size === 1 ? ' blank to fill' : ' blanks to fill')
+  var line = document.getElementById('prompt-write-count')
+  if (line.textContent !== count) line.textContent = count
+  document.getElementById('prompt-write-blanks').replaceChildren.apply(document.getElementById('prompt-write-blanks'), Array.from(names, function (name) {
+    var badge = document.createElement('span')
+    badge.className = 'badge badge-outline'
+    badge.textContent = name
+    return badge
+  }))
+})
+</script>`} />
+
+## 哪些功能需要腳本 \{#script\}
+
+`main.js` 負責搜尋、依 `prompts.js` 建立提示詞的表單，並由欄位寫出文字。輸入的內容以文字形式放進去，因此貼上值裡的方括號或標記維持原樣。新提示詞的空欄以同樣的模式從其文字中讀出，因此表單絕不會要求提示詞用不到的東西。
+
+## 無障礙 \{#accessibility\}
+
+- 清單是一串按鈕，打開中的提示詞帶有 `aria-current`。並排顯示時焦點留在該列；在手機上焦點移到標題，「Back」（返回）讓它回到該列。
+- 過早按「Use in a new chat」會將每個未填空欄標記 `aria-invalid`，焦點移到第一個，並以 `role="status"` 說出所有名稱。
+- 文字是一個有名稱且可取得焦點的區域，因此能用鍵盤捲動。
+- 搜尋後剩下幾則提示詞，由 `role="status"` 說明。
+- 填好的空欄是 `<mark>`，未填的是句子中的一個詞，因此兩種狀態下朗讀文字都讀得通。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['list', 'input', 'select', 'mark', 'badge', 'copy', 'composer', 'segmented', 'scroll-area']} />
+
+<ComponentLinks kind="blocks" slugs={['ai-chat', 'model-picker', 'search']} />

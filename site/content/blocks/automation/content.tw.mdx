@@ -1,0 +1,79 @@
+---
+title: "自動化規則"
+description: "一條寫成句子的規則：當某事發生、如果符合條件，就執行動作；直接在原處逐詞修改，儲存前先拿最近的事件試跑。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+自動化規則被閱讀的次數遠多於撰寫的次數，多半是有人在問某則訊息為什麼會發出。所以它就是一句話：當某事發生、如果符合條件，就執行動作，句子裡可以換的部分各是一個小[下拉選單](/components/select)。背後沒有另一張表單：看得懂規則的人就改得了它。只用來縮小清單顯示範圍的條件是[篩選列](/blocks/filter-bar)；規則則會採取行動。
+
+<PagePreview name="default" title="自動化規則" example="automation" caption="改任何一個詞，下方清單就會顯示規則會對最近哪些事件採取行動，以及其他事件被什麼擋下。在此同時，已儲存的規則照常運作。加一個條件或動作，然後儲存或捨棄。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **「When」（當）、「if」（如果）、「then」（就）排在同一個窄欄中**，用淡墨色，讓眼睛先找到三個部分，再橫向讀下去。第二個條件或動作以「and」（而且）開頭：所有條件都要成立，所有動作都會執行。
+- **可以更改的詞是凹槽，寬度剛好容納其內容。** 周圍的文字就是句子本身。第一個詞選了什麼，決定最後一個詞有哪些選項，因此寫不出「the branch is production」（分支是正式環境）這種句子。
+- **新增按鈕放在各部分的結尾**，是低調的按鈕，只提供尚未使用的項目。每行末端的叉號可將該行移除。規則可以沒有條件，那就一律執行；最後一個動作沒有叉號，因為沒有動作就不成規則。
+- **最近的事件替規則作答。** 每個事件都問一次「Would it have acted?」（規則會採取行動嗎？）：「Yes」（會），或「No」（不會）加上第一個擋下它的原因，例如「No, the environment was staging」（不會，環境是 staging）。上方那行統計數量。每次修改都重新寫出，規則訂得太寬，在吵醒任何人之前就看得出來。
+- **畫面上的內容在儲存前只是草稿。** 一做第一個修改，「Saved」（已儲存）就換成「Not live yet」（尚未生效），旁邊是「Discard」（捨棄）和「Save rule」（儲存規則）。真正在運作的規則不能改一個下拉選單就生效一次：在「production」和「not production」之間，它會把所有人都吵醒。草稿儲存前，伺服器執行的仍是原本的規則。
+- **測試訊息寄給按下按鈕的人**，按鈕事後會說明這點。它絕不會發到規則所指的頻道。
+- **開關不需要等儲存。** 規則行為異常時，關掉它正是使用者會做的事。
+
+## 所有規則 \{#rules\}
+
+規則清單回答最先出現的問題：是哪一條做的？同樣的句子拿掉凹槽後一條條排列，並附上每條上次觸發的時間。
+
+<PagePreview name="rules" title="所有規則" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={328} tabletHeight={328} phoneHeight={424} html={`<section class="card container-inline max-w(720) mx-auto" aria-labelledby="rules-title">
+  <header class="card-header">
+    <h2 class="card-title" id="rules-title">Automation</h2>
+    <span class="card-action"><a class="btn btn-sm" href="#new-rule">New rule</a></span>
+  </header>
+  <div class="card-body">
+    <ul class="list list-wrap">
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#rule-1">When a deployment fails in production, post in #releases and open an incident</a></p>
+          <p class="list-description text-xs">Last today at 15:08, 9 times in December</p>
+        </div>
+        <span class="list-end"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Post and open an incident when production breaks" checked></span>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#rule-2">When a deployment of Public API goes live, write to the owners</a></p>
+          <p class="list-description text-xs">Last on 23 Dec 2026, 4 times in December</p>
+        </div>
+        <span class="list-end"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Write to the owners when Public API goes live" checked></span>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#rule-3">When a deployment fails in the evening, pause deployments until the morning</a></p>
+          <p class="list-description text-xs">Turned off by Po-han Chen on 2 Dec 2026</p>
+        </div>
+        <span class="list-end"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Pause deployments until the morning after an evening failure"></span>
+      </li>
+    </ul>
+  </div>
+</section>`} />
+
+停用的規則會寫明是誰關掉的。「為什麼什麼事都沒發生」的答案通常就是這個。
+
+## 哪些功能需要腳本 \{#script\}
+
+`main.js` 新增和移除行、依前一個下拉選單變更下一個的選項，並用頁面中現有的事件評估規則。文字、規則和評估邏輯獨立成一個模組 `rule.js`，伺服器可以用它執行當初試跑的同一條規則。
+
+## 無障礙 \{#accessibility\}
+
+- 表單以一句完整的規則作為描述，每次修改都重新寫出，因此使用者先聽到整句，再聽到各個部分。
+- 「When」、「If」、「Then」是有名稱的群組，每個下拉選單也有自己的名稱，例如「What to do」（要做什麼）和接著的「Which channel」（哪個頻道），因為周圍的文字並不是它的標籤。叉號以它會移除的內容命名。
+- 新增一行時，焦點移到它的第一個下拉選單。移除一行時，焦點移到下一個叉號，或新增按鈕。
+- 修改後，由一個 `role="status"` 說明在最近的事件中，規則會對幾個採取行動。清單本身可供逐一閱讀。
+- 規則是否會採取行動，在每個事件下方用文字說明，不只靠標記。開關以所屬規則命名；旁邊的「On」（開啟）是給眼睛看的。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['select', 'switch', 'list', 'button', 'card', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['webhooks', 'recurrence', 'filter-bar']} />

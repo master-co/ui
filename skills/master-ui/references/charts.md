@@ -15,13 +15,15 @@ Start from what the reader has to see. When a figure says it, do not draw it.
 | How one figure became another | `chart` with `type: 'waterfall'` |
 | Each of several measures against its own target, over bands of how good it is | `chart` with `type: 'bullet'` |
 | Which few causes make most of one count | `chart` with `type: 'pareto'` |
+| How two groups are made up over the same steps, such as ages | `chart` with `type: 'pyramid'` |
 | Spans between two values | `chart` with `type: 'range'` |
 | What totals are made of, over time or across groups | `chart` with `stacked: true`, on bars or areas; `type: 'marimekko'` when the groups differ in size |
 | What one whole is made of | `chart` with `type: 'donut'` or `'pie'` for five parts at most, `'waffle'` to the percent, `'treemap'` for many parts, `'sunburst'` for two levels; along one bar, `breakdown` |
 | How much of a flow reaches each stage | `chart` with `type: 'funnel'` |
+| Which way the answers to several questions lean, from disagree to agree | `chart` with `type: 'diverging'` |
 | A few readings, each with a whole of its own | `chart` with `type: 'rings'` |
 | Two or three things on five to eight shared measures | `chart` with `type: 'radar'` |
-| How readings are spread | `chart` with `type: 'histogram'`; several groups at once, `'box'` |
+| How readings are spread | `chart` with `type: 'histogram'`; several groups at once, `'box'`; every reading of a few groups of up to about 50 (half that on a phone), or readings with names, `'strip'` |
 | A pattern across two named scales | `chart` with `type: 'heatmap'` |
 | Two measures against each other | `chart` with `type: 'scatter'`; a `size` on each point for a third |
 | One figure and how it moved | `stat` |
@@ -68,6 +70,9 @@ Calling `chart()` again on the same element replaces the chart, and the function
 | `waterfall` | one series: `values` whose first is the opening figure and the rest steps up or down |
 | `bullet` | `name`, one `value`, a `target` and `bands`, the ends of the bands from poor to good on the scale |
 | `pareto` | one series: `values`, the count of each of the chart's `labels`, in any order; the chart sorts them |
+| `pyramid` | two series, the left side first: `name` and `values`, one for each step in `labels`, which run down from the first, so the oldest age comes first |
+| `diverging` | the answers in order from one end to the other: `name` and `values`, counts or percentages, one for each question in `labels`; with an odd count the middle one is neutral |
+| `strip` | `name` and `values`, the raw readings of a group, or `children`, each `{ name, value }`, when the readings have names |
 | `range` | `name` and `ranges`, a `[low, high]` pair for each label |
 | `histogram`, `box` | `name` and `values`, the raw readings; the chart bins or sums them. In a box plot each series is a group |
 | `pie`, `donut`, `rings`, `funnel`, `waffle`, `treemap` | `name` and one `value`; a ring may give its own `max`; a funnel's series are its stages in order |
@@ -78,7 +83,7 @@ Calling `chart()` again on the same element replaces the chart, and the function
 - `format` and `tickFormat` take a number and return a string. A series' own `format` writes that series' values, for series in different units. Give `locale` when a server writes the chart, so both sides agree.
 - A series with `type: 'line'` in a bar chart is drawn as a line over the bars, on the same scale.
 - `stacked: 'percent'` makes every stack a whole; `stacked: 'stream'` centers stacked areas on a middle line. `mark: 'lollipop'` draws bars as stems with a dot.
-- A waterfall's `total` names a closing bar at the sum; `subtotals` lists the indices of labels drawn as whole bars at the count there; `good: 'down'` turns its inks for costs; `horizontal: true` runs it across. A funnel's `share` is `'first'`, `'previous'` or `false`, and funnels side by side share one `max`. A waffle's `unit` makes a cell that many of what is counted. A dumbbell's and a slope's `change` writes the signed difference. A bullet's `grades` names its bands. A histogram's `bins` asks for about that many bins. A bump chart ranks the highest value first unless `ascending`. A box plot's `words` names its five figures in the page's language.
+- A waterfall's `total` names a closing bar at the sum; `subtotals` lists the indices of labels drawn as whole bars at the count there; `good: 'down'` turns its inks for costs; `horizontal: true` runs it across. A funnel's `share` is `'first'`, `'previous'` or `false`, and funnels side by side share one `max`. A waffle's `unit` makes a cell that many of what is counted. A dumbbell's and a slope's `change` writes the signed difference. A bullet's `grades` names its bands. A histogram's `bins` asks for about that many bins. A bump chart ranks the highest value first unless `ascending`. A pyramid draws what the larger side of a row has more in a second shade: say so in the card's description, and set `change`, which says how much in the readout and the table. A diverging chart's `neutral: 'apart'` stands the middle answer in a column of its own; sort its questions by how many agree before giving them, and give counts in every row or percentages in every row. A strip plot's `values` writes each median. A box plot's `words` names its five figures in the page's language.
 - `current` marks one point with `aria-current`; with the class `chart-quiet` on the chart, its bars alone are ink.
 - A series that is context, last year or a plan, is `quiet: true`: muted and read last. `highlight` with a series' name, or a list, steps the others back and keeps their colors and their order: for one series of several that the page points at.
 - `partial` is the index of a period still running, such as this month so far, in a line, an area or a bar chart: its bars are hatched, the line into it is dashed, and its name in the readout says `so far` (`words.partial` in another language, where a `{label}` in it writes the whole name: `'{label}（至今）'`). Do not leave a month half over drawn as a month that fell, and say it in the title or the description too.
@@ -92,11 +97,11 @@ Calling `chart()` again on the same element replaces the chart, and the function
 - When a color follows a thing across the product, name the series' `category` (`{ name: 'Tokyo', category: 'blue', … }`), so it matches that thing's `badge-category` or `chip-category`.
 - More than eight series repeat the order: fold the rest into "Other" or draw a second chart.
 - A status color (`success`, `warning`, `danger`) never stands for a series. Say a status in words beside the chart. A waterfall alone draws its steps up and down in the status inks, with the sign written beside each value.
-- A heatmap, a funnel, a box plot, a histogram, a treemap, a bullet and a Pareto chart are one ink in steps: do not give their series a palette. A treemap's tile takes a `category` only where the product already colors that part.
+- A heatmap, a funnel, a box plot, a histogram, a strip plot, a treemap, a bullet and a Pareto chart are one ink in steps: do not give their series a palette. A diverging chart takes its two colors by itself, orange for the first answers and blue for the last; a `category` on the first and the last series names others. A treemap's tile takes a `category` only where the product already colors that part.
 
 ## What must stay true
 
 - Each point is a list item named with its values; do not hide the plot from assistive technology or replace it with an image.
 - A chart of two series or more keeps its legend. Its entries are checkboxes; `toggle: false` makes it a plain list.
-- The readout is a convenience. Where exact numbers are the point, set `values: true`, which writes every bar's value at its end, or put a `table` beside the chart.
+- The readout is a convenience. Where exact numbers are the point, set `values: true`, which writes every bar's value at its end and a diverging chart's shares on their parts, or put a `table` beside the chart.
 - Change how a chart looks through its custom properties and the theme's tokens, as [customizing](customizing.md) says, not by editing the markup it writes.

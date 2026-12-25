@@ -97,6 +97,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Window | `window`, `window-flat`, `window-bar`, `window-controls`, `window-title`, `window-address`, `window-end`, `window-body` |
 | Ticket | `ticket`, `ticket-row`, `ticket-body`, `ticket-stub` |
 | Pile | `pile` |
+| Flip card | `flip`, `flip-front`, `flip-back`, `flip-input` |
 | Device | `device`, `device-screen`, `device-status`, `device-status-end` |
 | Hotspot | `hotspot`, `hotspot-pin` |
 | Divider | `divider`, `divider-vertical`, `divider-label` |
@@ -108,6 +109,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Icon | `icon` |
 | Icon frame | `icon-frame`, `icon-frame-xs`, `icon-frame-sm`, `icon-frame-lg`, `icon-frame-raised`, `icon-frame-info`, `icon-frame-success`, `icon-frame-warning`, `icon-frame-danger`, `icon-frame-category` |
 | Button | `btn`, `btn-primary`, `btn-quiet`, `btn-brand`, `btn-danger`, `btn-xs`, `btn-sm`, `btn-lg`, `btn-square`, `btn-pill`, `btn-hang-start`, `btn-hang-end`, `btn-group` |
+| Hold button | `hold`, `hold-label`, `hold-status` |
 | Toolbar | `toolbar`, `toolbar-floating`, `toolbar-separator` |
 | Link | `link`, `link-quiet` |
 | Skip link | `skip` |
@@ -131,6 +133,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Choice | `choice`, `choice-body`, `choice-title`, `choice-description`, `choice-media`, `choice-end`, `choice-footer` |
 | Poll | `poll`, `poll-title`, `poll-option`, `poll-input`, `poll-label`, `poll-value`, `poll-meta` |
 | Scale | `scale`, `scale-option`, `scale-input`, `scale-ends` |
+| Seat map | `seat-map`, `seat-row`, `seat`, `seat-input`, `seat-category` |
 | Keypad | `keypad`, `keypad-key`, `keypad-key-quiet`, `keypad-letters` |
 | Checklist | `checklist`, `checklist-item`, `checklist-label`, `checklist-body`, `checklist-title`, `checklist-description`, `checklist-end`, `checklist-count` |
 | Dropzone | `dropzone`, `dropzone-input`, `dropzone-title`, `dropzone-description` |
@@ -172,6 +175,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Gauge | `gauge`, `gauge-sm`, `gauge-lg`, `gauge-value`, `gauge-label` |
 | Uptime | `uptime`, `uptime-sm`, `uptime-day`, `uptime-degraded`, `uptime-down`, `uptime-none`, `uptime-group`, `uptime-all`, `uptime-recent`, `uptime-scale`, `uptime-legend`, `uptime-key` |
 | Gantt | `gantt`, `gantt-now`, `gantt-row`, `gantt-scale`, `gantt-label`, `gantt-bar`, `gantt-milestone`, `gantt-resize-start`, `gantt-resize-end`, `gantt-ticks`, `gantt-status` |
+| Bracket | `bracket`, `bracket-round`, `bracket-matches`, `bracket-slot`, `bracket-match`, `bracket-side`, `bracket-side-winner`, `bracket-side-self`, `bracket-score` |
 | Schedule | `schedule`, `schedule-now`, `schedule-sticky`, `schedule-editable`, `schedule-rail`, `schedule-zone`, `schedule-day`, `schedule-heading`, `schedule-events`, `schedule-event`, `schedule-title`, `schedule-time`, `schedule-slot`, `schedule-event-lane`, `schedule-event-continued`, `schedule-event-continues`, `schedule-event-day`, `schedule-event-plain`, `schedule-event-category`, `schedule-event-resizing`, `schedule-allday`, `schedule-allday-label`, `schedule-month`, `schedule-weekdays`, `schedule-weekday`, `schedule-weeks`, `schedule-week`, `schedule-date`, `schedule-date-outside`, `schedule-date-number`, `schedule-more`, `schedule-list`, `schedule-agenda`, `schedule-agenda-day`, `schedule-agenda-date`, `schedule-selected`, `schedule-view`, `schedule-view-header`, `schedule-view-title`, `schedule-view-previous`, `schedule-view-next`, `schedule-view-today`, `schedule-view-switch`, `schedule-view-body`, `schedule-view-scroll`, `schedule-status` |
 | Price | `price`, `price-sm`, `price-lg`, `price-amount`, `price-currency`, `price-period`, `price-was` |
 | Skeleton | `skeleton`, `skeleton-text`, `skeleton-circle` |
@@ -194,14 +198,17 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Stat | `stat`, `stat-label`, `stat-row`, `stat-value`, `stat-unit`, `stat-delta`, `stat-delta-up`, `stat-delta-down`, `stat-description` |
 | Odometer | `odometer`, `odometer-value`, `odometer-figures`, `odometer-digit` |
 | Countdown | `countdown`, `countdown-tiles`, `countdown-inline`, `countdown-unit`, `countdown-value`, `countdown-label` |
-| Chart | `chart`, `chart-quiet`, `chart-split`, `chart-group`, `chart-body`, `chart-plot`, `chart-plot-radial`, `chart-plot-radar`, `chart-canvas`, `chart-grid`, `chart-grid-base`, `chart-tick`, `chart-tick-y`, `chart-tick-x`, `chart-tick-around`, `chart-tick-start`, `chart-tick-end`, `chart-tick-scale`, `chart-tick-minor`, `chart-tick-long`, `chart-line`, `chart-line-partial`, `chart-area`, `chart-area-stacked`, `chart-point`, `chart-hit`, `chart-hit-line`, `chart-cursor`, `chart-bar`, `chart-bar-inner`, `chart-bar-down`, `chart-bar-across`, `chart-bar-floating`, `chart-bar-bin`, `chart-bar-partial`, `chart-bar-rise`, `chart-bar-fall`, `chart-bar-reversed`, `chart-dot`, `chart-dot-quiet`, `chart-dot-bubble`, `chart-dot-outlier`, `chart-series-quiet`, `chart-series-dim`, `chart-value`, `chart-value-across`, `chart-value-before`, `chart-value-tile`, `chart-value-cell`, `chart-value-hue`, `chart-value-quiet`, `chart-rule`, `chart-rule-success`, `chart-rule-warning`, `chart-rule-danger`, `chart-rule-after`, `chart-rule-before`, `chart-rule-key`, `chart-rule-wash`, `chart-rule-frame`, `chart-note`, `chart-note-start`, `chart-note-under`, `chart-note-wash`, `chart-note-over`, `chart-note-high`, `chart-note-key`, `chart-slice`, `chart-track`, `chart-arc`, `chart-web`, `chart-shape`, `chart-band`, `chart-stem`, `chart-whisker`, `chart-zone`, `chart-target`, `chart-box`, `chart-median`, `chart-link`, `chart-knot`, `chart-cell`, `chart-cell-empty`, `chart-unit`, `chart-stage`, `chart-tile`, `chart-center`, `chart-center-value`, `chart-center-label`, `chart-empty`, `chart-tip`, `chart-tip-title`, `chart-tip-row`, `chart-tip-key`, `chart-tip-name`, `chart-tip-value`, `chart-legend`, `chart-key`, `chart-key-input`, `chart-key-mark`, `chart-key-line`, `chart-key-dot`, `chart-key-value`, `chart-scale`, `chart-scale-step` |
+| Clock | `clock` |
+| Chart | `chart`, `chart-quiet`, `chart-split`, `chart-group`, `chart-body`, `chart-plot`, `chart-plot-radial`, `chart-plot-radar`, `chart-plot-pyramid`, `chart-plot-diverging`, `chart-canvas`, `chart-grid`, `chart-grid-base`, `chart-grid-before`, `chart-grid-after`, `chart-tick`, `chart-tick-y`, `chart-tick-x`, `chart-tick-around`, `chart-tick-between`, `chart-tick-over`, `chart-tick-start`, `chart-tick-end`, `chart-tick-scale`, `chart-tick-minor`, `chart-tick-before`, `chart-tick-after`, `chart-tick-long`, `chart-line`, `chart-line-partial`, `chart-area`, `chart-area-stacked`, `chart-point`, `chart-hit`, `chart-hit-line`, `chart-cursor`, `chart-bar`, `chart-bar-inner`, `chart-bar-down`, `chart-bar-across`, `chart-bar-floating`, `chart-bar-bin`, `chart-bar-partial`, `chart-bar-rise`, `chart-bar-fall`, `chart-bar-reversed`, `chart-bar-shared`, `chart-bar-surplus`, `chart-bar-part`, `chart-dot`, `chart-dot-quiet`, `chart-dot-bubble`, `chart-dot-outlier`, `chart-series-quiet`, `chart-series-dim`, `chart-value`, `chart-value-across`, `chart-value-before`, `chart-value-tile`, `chart-value-cell`, `chart-value-hue`, `chart-value-median`, `chart-value-start`, `chart-value-end`, `chart-value-missing`, `chart-value-quiet`, `chart-rule`, `chart-rule-success`, `chart-rule-warning`, `chart-rule-danger`, `chart-rule-after`, `chart-rule-before`, `chart-rule-key`, `chart-rule-wash`, `chart-rule-frame`, `chart-note`, `chart-note-start`, `chart-note-under`, `chart-note-wash`, `chart-note-over`, `chart-note-high`, `chart-note-key`, `chart-slice`, `chart-track`, `chart-arc`, `chart-web`, `chart-shape`, `chart-band`, `chart-stem`, `chart-whisker`, `chart-zone`, `chart-target`, `chart-box`, `chart-median`, `chart-median-rule`, `chart-reading`, `chart-reading-across`, `chart-link`, `chart-knot`, `chart-cell`, `chart-cell-empty`, `chart-unit`, `chart-stage`, `chart-tile`, `chart-center`, `chart-center-value`, `chart-center-label`, `chart-empty`, `chart-tip`, `chart-tip-title`, `chart-tip-row`, `chart-tip-key`, `chart-tip-key-part`, `chart-tip-name`, `chart-tip-value`, `chart-legend`, `chart-key`, `chart-key-input`, `chart-key-mark`, `chart-key-line`, `chart-key-dot`, `chart-key-value`, `chart-scale`, `chart-scale-step` |
 | Sparkline | `sparkline`, `sparkline-success`, `sparkline-warning`, `sparkline-danger`, `sparkline-plot`, `sparkline-line`, `sparkline-area`, `sparkline-baseline`, `sparkline-dot` |
 | Breakdown | `breakdown`, `breakdown-rows`, `breakdown-ascending`, `breakdown-item`, `breakdown-rest`, `breakdown-none`, `breakdown-label`, `breakdown-value` |
 | Heatmap | `heatmap`, `heatmap-lg`, `heatmap-cell` |
 | Timeline | `timeline`, `timeline-horizontal`, `timeline-item`, `timeline-marker`, `timeline-marker-info`, `timeline-marker-success`, `timeline-marker-warning`, `timeline-marker-danger`, `timeline-body`, `timeline-title`, `timeline-description`, `timeline-time` |
 | Trace | `trace`, `trace-step`, `trace-failed`, `trace-summary`, `trace-chevron`, `trace-marker`, `trace-meta`, `trace-detail` |
+| Flow | `flow`, `flow-step`, `flow-step-complete`, `flow-step-failed`, `flow-description`, `flow-split`, `flow-branch`, `flow-label` |
 | Calendar | `calendar`, `calendar-month`, `calendar-header`, `calendar-title`, `calendar-title-button`, `calendar-grid`, `calendar-week`, `calendar-weekday`, `calendar-day`, `calendar-day-outside`, `calendar-day-range-start`, `calendar-day-range`, `calendar-day-range-end`, `calendar-period`, `calendar-period-outside` |
 | Tree | `tree`, `tree-target`, `tree-item`, `tree-label`, `tree-check`, `tree-toggle`, `tree-chevron`, `tree-group`, `tree-sub`, `tree-sub-target`, `tree-item-carried`, `tree-item-target`, `tree-item-into`, `tree-handle`, `tree-status` |
+| Org chart | `org-chart`, `org-chart-item`, `org-chart-node`, `org-chart-branch`, `org-chart-toggle`, `org-chart-reports` |
 | Carousel | `carousel`, `carousel-slide`, `carousel-2`, `carousel-3`, `carousel-center`, `carousel-vertical`, `carousel-view`, `carousel-view-split`, `carousel-previous`, `carousel-next`, `carousel-dots`, `carousel-dot`, `carousel-thumbnails`, `carousel-thumbnail`, `carousel-thumbnail-image`, `carousel-status` |
 | Marquee | `marquee`, `marquee-reverse`, `marquee-track` |
 | Waveform | `waveform`, `waveform-sm`, `waveform-lg`, `waveform-bar`, `waveform-seek`, `waveform-time` |
@@ -212,6 +219,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Compare | `compare`, `compare-before`, `compare-after`, `compare-range` |
 | Cropper | `cropper`, `cropper-pan`, `cropper-round`, `cropper-image`, `cropper-box`, `cropper-handle`, `cropper-handle-top`, `cropper-handle-bottom`, `cropper-handle-left`, `cropper-handle-right`, `cropper-status` |
 | QR | `qr`, `qr-sm`, `qr-lg`, `qr-code`, `qr-modules`, `qr-mark`, `qr-veil` |
+| Barcode | `barcode`, `barcode-code` |
 | Quote | `quote`, `quote-lg`, `quote-body`, `quote-text`, `quote-source`, `quote-name` |
 | Message | `message`, `message-sent`, `message-note`, `message-avatar`, `message-bubble`, `message-meta`, `message-typing`, `message-event` |
 | Thread | `thread`, `thread-item`, `thread-avatar`, `thread-body`, `thread-header`, `thread-text`, `thread-actions`, `thread-error`, `thread-author`, `thread-meta`, `thread-replies`, `thread-note`, `thread-event`, `thread-event-marker`, `thread-event-text` |
@@ -228,6 +236,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Bullets | `bullets`, `bullets-check`, `bullets-numbered`, `bullets-item`, `bullets-off` |
 | Mention | `mention`, `mention-self` |
 | Citation | `citation` |
+| Sidenote | `sidenote`, `sidenote-mark`, `sidenote-body` |
 | Page (layout) | `page` |
 | Shell (layout) | `shell`, `shell-fixed`, `shell-header`, `shell-sidebar`, `shell-main`, `shell-aside`, `shell-footer`, `shell-toggle`, `shell-collapse` |
 | Auto grid (layout) | `auto-grid`, `auto-grid-fit` |

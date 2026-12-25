@@ -3,6 +3,7 @@ import { check, createIndex } from '../../check/index.js'
 import { contracts, utilities } from '../support.ts'
 import { dom } from '../behaviors/dom.ts'
 import { stub } from '../behaviors/media.ts'
+import { barcode, barcodeLayout } from '../../behaviors/barcode.js'
 import { qr, qrLayout } from '../../behaviors/qr.js'
 
 /**
@@ -2292,6 +2293,43 @@ export const scenarios: Record<string, Scenario> = {
     field.remove()
   },
 
+  async hold(driver, page) {
+    const wait = (time: number) => new Promise(resolve => setTimeout(resolve, time))
+    const quick = driver.framework === 'react' ? { style: { '--hold-duration': '40ms' } } : { style: '--hold-duration: 40ms' }
+    let held = 0
+    const mounted = await driver.mount('hold', { again: 'Press again to delete', ...quick, onHold: () => { held++ }, 'aria-describedby': 'lost' })
+    conforms(page)
+    const button = page.one<HTMLButtonElement>('.hold')
+    const words = () => page.all('.hold-label').filter(label => !label.hasAttribute('hidden')).map(label => label.textContent?.trim())
+    assert.equal(button.getAttribute('class'), 'btn hold', 'a plain button by default')
+    assert.equal(button.getAttribute('type'), 'button')
+    assert.equal(button.getAttribute('aria-describedby'), 'lost', 'the attributes go to the button')
+    assert.equal(button.nextElementSibling, page.one('.hold-status'), 'the status follows the button')
+    assert.deepEqual(words(), ['Hold to delete'])
+
+    await driver.act(async () => { page.pointer(button, 'pointerdown', { button: 0, isPrimary: true }); await wait(80) })
+    assert.equal(held, 1, 'held long enough, it says so')
+    await driver.act(() => { page.pointer(button, 'pointerup'); page.click(button, { detail: 1 }) })
+    assert.equal(held, 1, 'once')
+    assert.deepEqual(words(), ['Hold to delete'], 'and asks for nothing')
+
+    await driver.act(() => page.click(button))
+    assert.equal(held, 1, 'a click alone does not act')
+    assert.deepEqual(words(), ['Press again to delete'])
+    assert.equal(page.one('.hold-status').textContent, 'Press again to delete')
+    conforms(page)
+
+    // Another word and another listener, given while the button asks: it goes on asking, in the new word.
+    let other = 0
+    await driver.act(() => mounted.set({ again: 'Press again to remove', onHold: () => { other++ } }))
+    assert.deepEqual(words(), ['Press again to remove'])
+    await driver.act(async () => { await wait(520); page.click(button) })
+    assert.deepEqual([held, other], [1, 1], 'the second press acts, and the latest listener hears it')
+    assert.deepEqual(words(), ['Hold to delete'])
+    await driver.act(() => mounted.unmount())
+    assert.equal(page.all('.hold, .hold-status').length, 0)
+  },
+
   async avatar(driver, page) {
     const mounted = await driver.mount('avatar', { src: '/people/ada.jpg', alt: 'Ada Lovelace', initials: 'AL' })
     conforms(page)
@@ -2321,6 +2359,38 @@ export const scenarios: Record<string, Scenario> = {
 
     await driver.mount('avatar', { alt: 'Grace Hopper', initials: 'GH' })
     assert.equal(page.one<HTMLImageElement>('.avatar-image').hidden, true, 'no photo: the fallback alone')
+  },
+
+  async barcode(driver, page) {
+    const mounted = await driver.mount('barcode', { value: 'ATL-2048-7719', label: 'Barcode of parcel ATL-2048-7719' })
+    conforms(page)
+    const root = page.one<HTMLElement>('.barcode')
+    const code = page.one('.barcode-code')
+    const drawn = () => [code.getAttribute('viewBox'), page.one('.barcode-code > path').getAttribute('d')]
+    const laid = (value: string) => { const { viewBox, d } = barcodeLayout(value); return [viewBox, d] }
+    assert.equal(code.getAttribute('role'), 'img')
+    assert.equal(code.getAttribute('aria-label'), 'Barcode of parcel ATL-2048-7719')
+    assert.deepEqual(drawn(), laid('ATL-2048-7719'), 'the code is in the first render')
+    assert.equal(page.all('.barcode-code > *').length, 1, 'one path')
+    assert.equal(root.textContent?.trim(), 'ATL-2048-7719', 'its characters stand under it')
+    assert.equal(root.hasAttribute('data-value'), false, 'the component writes the code; the value is not left for a script')
+
+    // The behavior writes the same drawing: given the value, it finds nothing to change.
+    const path = page.one('.barcode-code > path')
+    const before = root.innerHTML
+    const detach = barcode(root, { value: 'ATL-2048-7719' })
+    assert.equal(page.one('.barcode-code > path'), path)
+    assert.equal(root.innerHTML, before)
+    detach()
+
+    await driver.act(() => mounted.set({ value: '204877190042' }))
+    assert.deepEqual(drawn(), laid('204877190042'), 'another value is another code')
+    assert.equal(root.textContent?.trim(), '204877190042')
+    await driver.act(() => mounted.set({ characters: '2048 7719 0042' }))
+    assert.equal(root.textContent?.trim(), '2048 7719 0042', 'the page may write the characters in groups')
+    assert.deepEqual(drawn(), laid('204877190042'), 'and the code stays as it was')
+    conforms(page)
+    await driver.act(() => mounted.unmount())
   },
 
   async qr(driver, page) {
@@ -2737,6 +2807,43 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => bullet.set({ horizontal: false }))
     assert.deepEqual(page.all('text.chart-tick-x').map(tick => tick.textContent), ['North', 'South'], 'stood up, the names are under the plot')
     await driver.act(() => bullet.unmount())
+
+    // A pyramid's halves move apart by the names between them, and each hairline and figure goes with its half.
+    const pyramid = await driver.mount('chart', { type: 'pyramid', label: 'Residents by age', labels: ['65+', '18–64'], change: true, values: true, series: [{ name: 'Women', values: [30, 80] }, { name: 'Men', values: [20, 85] }] })
+    conforms(page)
+    assert.equal(page.one<HTMLElement>('.chart-body').style.getPropertyValue('--chart-middle').trim(), '5')
+    assert.ok(page.all('line.chart-grid').every(line => line.classList.contains('chart-grid-before') !== line.classList.contains('chart-grid-after')))
+    assert.deepEqual(page.all('.chart-point').map(point => point.getAttribute('aria-label')), ['65+: Women 30, Men 20, Difference 10', '18–64: Women 80, Men 85, Difference 5'])
+    assert.deepEqual(page.all('rect.chart-bar-surplus').map(bar => bar.classList.contains('chart-bar-down')), [true, false], 'what the larger side has more is a part of its own')
+    await driver.act(() => pyramid.unmount())
+
+    // A diverging chart's parts are steps of a color, and each entry of its legend is drawn in the step of its part.
+    const answers = await driver.mount('chart', { type: 'diverging', label: 'Answers', labels: ['I know what is expected of me at work', 'Meetings are a good use of my time'], values: true, series: [{ name: 'Disagree', values: [10, 50] }, { name: 'Neutral', values: [20, 20] }, { name: 'Agree', values: [70, 30] }] })
+    conforms(page)
+    assert.deepEqual(page.all<HTMLElement>('.chart-key-mark').map(mark => mark.style.getPropertyValue('--chart-tone')), ['100%', '30%', '100%'])
+    assert.ok(page.all<SVGElement>('text.chart-tick-over').some(tick => tick.textContent === 'I know what is expected of me at work' && !tick.style.getPropertyValue('--chart-until')), 'a statement is written whole from some width on')
+    assert.equal(page.all('line.chart-grid-base').length, 1)
+    await driver.act(() => answers.set({ neutral: 'apart' }))
+    assert.equal(page.all('line.chart-grid-base').length, 2, 'set apart, the neutral answers have a line of their own')
+    assert.deepEqual(page.all('.chart-key').map(key => key.textContent!.trim()), ['Disagree', 'Agree', 'Neutral'], 'and are the last to be named')
+    assert.equal(page.one('text.chart-note-over').textContent, 'Neutral', 'over their column too')
+    await driver.act(() => answers.unmount())
+
+    // A strip plot's ticks carry how light they are, and the medians are rules over them.
+    const strip = await driver.mount('chart', { type: 'strip', label: 'Response time', series: [{ name: 'Payments', children: [{ name: 'Checkout', value: 412 }, { name: 'Refunds', value: 286 }] }] })
+    conforms(page)
+    assert.deepEqual(page.all('.chart-point').map(point => point.getAttribute('aria-label')), ['Payments: Refunds 286', 'Payments: Checkout 412'])
+    assert.ok(page.all<SVGLineElement>('line.chart-reading').every(tick => /^\d+%$/.test(tick.style.getPropertyValue('--chart-tone'))))
+    assert.equal(page.all('line.chart-median-rule').length, 1)
+    assert.deepEqual(page.all('.chart-point').map(point => [point.getAttribute('data-series'), point.getAttribute('data-child'), point.getAttribute('data-also')]), [['0', '1', null], ['0', '0', null]], 'a point says which of its series\' readings it is')
+    await driver.act(() => strip.set({ values: true, series: [{ name: 'Payments', values: [286, 412, 412] }, { name: 'Search', values: [] }] }))
+    conforms(page)
+    assert.deepEqual(page.all('.chart-point').map(point => point.getAttribute('data-also')), [null, '2'], 'and which others share its value')
+    assert.deepEqual(page.all('text.chart-value').map(value => [value.textContent, value.classList.contains('chart-value-missing')]), [['No data', true], ['412', false]])
+    assert.match(page.one<HTMLElement>('.chart-body').style.getPropertyValue('--chart-free').trim(), /^0\.\d+$/, 'the body says what stands free by a median')
+    await driver.act(() => strip.set({ values: false }))
+    assert.equal(page.one<HTMLElement>('.chart-body').style.getPropertyValue('--chart-free'), '', 'and nothing where none is written')
+    await driver.act(() => strip.unmount())
 
     // A highlight steps the other series back in the plot and the legend; a funnel's share and a dumbbell's change are options too.
     const lit = await driver.mount('chart', { type: 'line', label: 'Requests per day', labels: ['Mon', 'Tue'], highlight: 'Preview', series: [{ name: 'Production', values: [42, 58] }, { name: 'Preview', values: [30, 31] }] })

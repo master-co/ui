@@ -1,0 +1,69 @@
+---
+title: "環境変数"
+description: "プロジェクトの環境変数を、環境を 1 つずつ切り替えて示します。名前は表示し、値は隠します。共有値を上書きしているものや足りないものを伝え、.env の貼り付けにも対応します。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+環境変数を見るのは、ステージングが本番と違う動きをする理由を知りたい人や、手元の <code class="code">.env</code> をサーバーにも設定したい人です。このページは、ある環境が実際に読み込むもの、つまりその環境独自の値、フォールバック先の共有値、どちらもない抜けを示します。行は[テーブル](/components/table)で、値はどれも、求められるまで隠します。スクリプトがワークスペースに代わって操作するために Atlas が発行するキーは、[API キー](/blocks/api-keys)です。このページは、プロジェクト自身が読み込むものを扱います。
+
+<PagePreview name="default" title="環境変数" example="variables" caption="値を表示してから、別の値も表示してみてください。最初の値は隠れ、2 つ目も 30 秒後に隠れます。「Staging」（ステージング）を開いて足りないものを確かめるか、「Add variables」（変数を追加）を押して .env を貼り付け、保存前に何が変わるかを読んでみてください。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **環境は 1 つずつ表示し、**[セグメントコントロール](/components/segmented)で選びます。隠した値の列を 3 つ並べても、点の列が 3 つできるだけです。利用者に必要なのは、名前と、この環境での値です。
+- **足りないものは、すべての環境についてスイッチの横で伝えます。** 本番を見ている人も、ステージングに <code class="code">WEBHOOK_SECRET</code> がないことを、開かずに知ることができます。ステージングでは、その行が警告の色相で「Missing」（未設定）を示し、どの環境にあるかを伝え、追加する手段を出します。
+- **各名前には、値の出どころを示します。** 「Shared」（共有）、「Only in production」（本番のみ）、「Overrides the shared value」（共有値を上書き）の 3 通りです。最後のものは違いの原因になるので、やや強いインク色にします。
+- **値は一度に 1 つ、30 秒間だけ表示します。** 別の値を表示すると前の値は隠れ、環境を切り替えても隠れます。点は常に 12 個なので、値の長さは漏れません。値は表示せずにコピーや置き換えができ、置き換え用の入力欄は空の状態で始まります。
+- **公開変数はそのまま書き出します。** 名前が <code class="code">PUBLIC_</code> で始まる変数はページに組み込まれるので、隠しても見せかけにすぎません。
+- **貼り付けた <code class="code">.env</code> は、貼り付けと同時に読み取ります。** コメント、引用符、複数行の秘密鍵にも対応します。[ダイアログ](/components/dialog)は、新しいもの、変わるもの、すでにあるものの数を示し、2 回書かれている名前を伝え、読み取れない行を指摘します。ボタンには保存する件数を示します。
+- **変更のたびに、「Undo」（元に戻す）の付いた行を残します。** 反映されるのは今ではなく次のデプロイからだということも、その行で伝えます。
+
+## デプロイの前で止まった場合 \{#gate\}
+
+同じ抜けに 1 分後に気づくと、ビルドが 1 回失敗します。デプロイを始めようとするときは、利用者をこのページに行き来させず、その場で足りない値を尋ねて先に進めます。
+
+<PagePreview name="gate" title="デプロイの前で止まった場合" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={400} tabletHeight={400} phoneHeight={424} html={`<form class="card container-inline max-w(480) mx-auto" aria-labelledby="gate-title">
+  <header class="card-header">
+    <h2 class="card-title" id="gate-title">Staging needs two more values</h2>
+    <p class="card-description">Commit 8d27c14 reads them, and staging has neither.</p>
+  </header>
+  <div class="card-body flex flex-col gap-md">
+    <div class="field">
+      <label class="font-mono text-xs" for="gate-secret">WEBHOOK_SECRET</label>
+      <input class="input font-mono" id="gate-secret" name="WEBHOOK_SECRET" required autocomplete="off" spellcheck="false" aria-describedby="gate-secret-hint">
+      <p class="field-hint" id="gate-secret-hint">Production has one. Staging needs its own.</p>
+    </div>
+    <div class="field">
+      <label class="font-mono text-xs" for="gate-search">SEARCH_KEY</label>
+      <input class="input font-mono" id="gate-search" name="SEARCH_KEY" required autocomplete="off" spellcheck="false" aria-describedby="gate-search-hint">
+      <p class="field-hint" id="gate-search-hint">New in this commit. No environment has it yet.</p>
+    </div>
+  </div>
+  <footer class="card-footer">
+    <button type="button" class="btn">Not now</button>
+    <button type="submit" class="btn btn-primary">Save and deploy</button>
+  </footer>
+</form>`} />
+
+各入力欄の下の行は、値の入手先を示します。本番の値をコピーする選択肢は出しません。1 つの秘密の値を両方で使うと、ステージングでのミスが、本番に必要な利用枠を使い切ってしまうことがあります。
+
+## スクリプトが必要な処理 \{#script\}
+
+`main.js` は、選んだ環境の行を描き、値の表示と非表示を切り替え、貼り付けた行を読み取り、「Undo」のために直前の状態を保持します。このサンプルにはサーバーがないので、値は専用のモジュールに置いています。アプリケーションでは、ページが持つのは名前だけです。値はマークアップにも、コピーボタンにも、置き換え用の入力欄にも含めません。表示かコピーを求められたときにサーバーが送り、そのことを[監査ログ](/blocks/audit-log)に記録します。
+
+## アクセシビリティ \{#accessibility\}
+
+- 点はスクリーンリーダーから隠し、代わりに「Hidden」（非表示）と読み上げます。値を表示するボタンは `aria-pressed` を持つトグルボタンで、名前に変数名を含み、フォーカスを保ちます。値が再び隠れると、`role="status"` が伝えます。
+- <kbd class="kbd">Enter</kbd> で値を保存し、<kbd class="kbd">Shift</kbd> を併用すると改行します。値を保存した後は、その行の鉛筆アイコンにフォーカスが移ります。変数を削除した後は、「Undo」に移ります。
+- 読み取れない行があると、入力欄に `aria-invalid` を指定し、下のメッセージで行番号と問題点を伝えます。
+- 別の環境を開くと、変数の数と足りない数を、同じステータスで伝えます。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['table', 'segmented', 'dialog', 'input', 'select', 'copy', 'alert', 'badge']} />
+
+<ComponentLinks kind="blocks" slugs={['api-keys', 'feature-flags', 'audit-log']} />

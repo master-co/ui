@@ -1,0 +1,144 @@
+---
+title: "人口金字塔"
+description: "兩組資料在相同級距上背對背排列，以中間的名稱為軸左右對映。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+人口金字塔把兩組資料背對背排在相同的級距上，例如年齡、年資、職級。每個級距占一列，名稱放在中間，一組的長條向左、另一組向右，兩邊都從零起算，並使用同一個刻度。由上往下讀一側，看到的是它的形狀；隔著名稱左右看，比的是同一列。
+
+<ComponentPreview name="pyramid" height={536} narrowHeight={552} title="人口金字塔" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Residents by age</h3>
+    <p class="card-description">24,520 women and 23,780 men. The second shade is how many more.</p>
+  </div>
+  <figure class="chart" id="residents" style="--chart-height: 20rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('residents'), {
+    type: 'pyramid',
+    label: 'Residents of the harbor district by age, women and men',
+    change: true,
+    labels: ['85+', '80–84', '75–79', '70–74', '65–69', '60–64', '55–59', '50–54', '45–49', '40–44', '35–39', '30–34', '25–29', '20–24', '15–19', '10–14', '5–9', '0–4'],
+    series: [
+      { name: 'Women', values: [980, 860, 1180, 1420, 1390, 1480, 1640, 1820, 1760, 1610, 1590, 1720, 1680, 1350, 1080, 1060, 1010, 890] },
+      { name: 'Men', values: [430, 540, 910, 1230, 1290, 1450, 1650, 1860, 1810, 1660, 1650, 1800, 1790, 1460, 1140, 1110, 1060, 940] }
+    ]
+  })
+})
+</script>`} />
+
+名稱兩側的兩根長條很難用眼睛比較，所以由圖表代勞：每一列中，較大的一側超出另一側的部分，會以同色的另一種深淺畫出，在淺色卡片上較深，在深色卡片上較淺。圖例只標示兩側的名稱，不會說明這個深淺，因此請像這裡一樣，在卡片的說明文字中交代它代表什麼，並設定 `change`，讓數值提示給出差額。五十幾歲以前，男性略多；六十歲起則是女性較多，而且每往上一個級距，差距就更大。
+
+## 兩側資料，一組級距 \{#sides\}
+
+`series` 放兩側的資料，左側在前；`labels` 放兩側共用的級距。各列依提供的順序由上往下排列，所以年齡金字塔要把最年長的放在最前面，讓最年輕的墊在底部。第三個資料序列不會畫出，也不會列名：相同級距上若有兩組以上，請改用[折線圖](/charts/line)或[長條圖](/charts/bar)。
+
+- **每個級距的寬度都相同。** 十歲一組旁邊夾著五歲一組，會鼓出資料裡並不存在的一塊。只有最後一個級距可以不設上限，例如 `85+`。
+- **刻度只有一個。** 兩側的終點是同一個數字，所以兩根一樣長的長條代表一樣的數量。兩張金字塔並排時，可用 `max` 讓刻度保持一致。
+- **名稱要短。** 名稱占的空間是從兩側挪來的，超過約 15 個字母的名稱會在單字之後截斷。圖表[忙碌](/components/chart#loading)時，名稱就已經就位，因此數值送達時版面不會移動。
+
+原始紀錄要先依級距計數，再拿去繪製。這裡的每筆紀錄都有年齡和組別：
+
+```js name=app.js
+import { chart } from '@master/ui/behaviors/chart.js'
+
+const people = [
+  { age: 34, group: 'women' },
+  { age: 71, group: 'men' },
+  // …
+]
+const width = 5, last = 85
+const starts = Array.from({ length: last / width + 1 }, (_, index) => index * width).reverse()
+const step = (age) => Math.min(Math.floor(age / width) * width, last)
+const count = (group) => starts.map((start) => people.filter((person) => person.group === group && step(person.age) === start).length)
+
+chart(document.querySelector('.chart'), {
+  type: 'pyramid',
+  label: 'Residents by age, women and men',
+  change: true,
+  labels: starts.map((start) => (start === last ? `${start}+` : `${start}–${start + width - 1}`)),
+  series: [
+    { name: 'Women', values: count('women') },
+    { name: 'Men', values: count('men') },
+  ],
+})
+```
+
+## 占比與差額 \{#difference\}
+
+用人數比較，看到的是兩組的原貌。當其中一組大得多，它的每根長條都比較長，形狀就無從比較：這時請改提供各數值占所屬組別的比例。`values: true` 會把數值寫在長條的外側末端。接著用 `axis: false` 省去刻度的數字和細線，最長的長條就能占滿自己那一半。`change` 會在數值提示中、在螢幕閱讀器讀出的名稱中，以及在[圖表的表格](/components/chart#table)裡以獨立一欄，說明每一列的差額。
+
+<ComponentPreview name="levels" height={400} narrowHeight={424} title="占比與差額" bodyClass="p-lg" behaviors html={`<div class="card max-w(520) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Levels in engineering</h3>
+    <p class="card-description">Share of each group by level. The second shade is how much more.</p>
+  </div>
+  <figure class="chart" id="levels" style="--chart-height: 13rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('levels'), {
+    type: 'pyramid',
+    label: 'Share of the women and of the men in engineering at each level',
+    labels: ['Principal', 'Staff', 'Senior', 'Mid-level', 'Junior'],
+    values: true,
+    axis: false,
+    format: function (value) { return value + '%' },
+    change: function (points) { return points + ' pts' },
+    series: [
+      { name: 'Women', category: 'violet', values: [3, 8, 24, 35, 30] },
+      { name: 'Men', category: 'teal', values: [6, 12, 31, 30, 21] }
+    ]
+  })
+})
+</script>`} />
+
+兩側各自加總為 100，因此一列呈現的是組內的組成，而不是組別的規模。女性有 30% 是初階，男性是 21%，相差九個百分點，與兩組人數多寡無關。`change` 是較大值減去較小值，不帶正負號；旁邊的兩個數值會告訴你差額在哪一側。設為 `true` 時，以 `format` 的寫法呈現；設為函式時，以函式傳回的內容呈現；`words: { change: 'Gap' }` 則用來為它命名。
+
+名稱和數字占用的是長條的空間。如果圖表太窄，扣掉它們之後兩半合計分不到約 100px，就不會寫出數字，數值提示仍然查得到。像這裡的三位數人數和這麼短的名稱，手機上放得下；更長的話，請保留刻度，任何寬度都讀得出來。
+
+## 何時改用其他圖表 \{#choose\}
+
+| 讀者需要看出什麼 | 使用 |
+| --- | --- |
+| 兩個群體在各級距的組成 | 人口金字塔 |
+| 每個項目的兩個數值，以及兩者相差多少 | [啞鈴圖](/charts/dumbbell)，不需要從零起算 |
+| 清單中每個項目的兩三個數量 | 並排的[長條圖](/charts/bar) |
+| 一道題目的回答偏向哪一邊 | [分歧長條圖](/charts/diverging) |
+| 一組觀測值如何分布 | [直方圖](/charts/histogram) |
+
+金字塔適用於有先後順序的級距。地區或產品沒有這種順序，一側的輪廓看不出任何意義，用長條圖在同一條基準線上比較才合適。
+
+## 無障礙 \{#accessibility\}
+
+- 每一列是一個清單項目，依 `series` 的順序說出兩側的數值，例如「70–74: Women 1,420, Men 1,230」。使用 `change` 時，最後會說出差額。
+- 方向鍵可逐列移動，Home 和 End 鍵跳到第一列和最後一列。
+- 兩側除了靠色彩，也靠所在位置區分，圖表下方的圖例依相同順序列出名稱。透過圖例隱藏其中一側時，另一側仍留在原本那一邊，只剩一種深淺，刻度也會改依它調整。
+
+[使用圖表](/guide/charts#accessibility)說明所有圖表形式共通的事項。
+
+## 選項 \{#options\}
+
+| 選項 | 預設 | 作用 |
+| --- | --- | --- |
+| `label` | 無 | 說明圖表呈現的內容與單位，作為繪圖區的無障礙名稱 |
+| `labels` | `[]` | 級距，從最上面一列往下排 |
+| `series` | `[]` | 兩側的資料，左側在前：各有 `name`、每個標籤一個值的 `values`，也可指定 `category` |
+| `values` | `false` | 在圖表夠寬時，把各數值寫在長條的外側末端 |
+| `change` | `false` | 說明每一列較大的一側多出多少：設為 `true`，或設為負責寫出差額的函式 |
+| `max`, `ticks` | 依資料調整、`3` | 刻度的終點，以及每一側大致的刻度數量；兩側都從零開始 |
+| `axis` | `true` | 是否顯示刻度數字；搭配 `values` 時，`false` 也會省去細線 |
+| `format`, `tickFormat` | 依語系 | 數值與刻度標籤的顯示格式 |
+| `current` | 無 | 標有 `aria-current` 的列索引 |
+| `legend`, `toggle` | `true` | 是否顯示圖例，以及圖例項目是否為核取方塊 |
+
+所有圖表形式共用數值顯示、鍵盤操作、圖例、配色與刻度設定。完整的選項、CSS 類別和自訂屬性請參閱 [圖表](/components/chart)。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['diverging', 'bar', 'dumbbell', 'histogram']} />
+
+<ComponentLinks slugs={['table']} />

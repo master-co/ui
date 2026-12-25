@@ -1,0 +1,77 @@
+---
+title: "退货申请"
+description: "选择退哪些、退几件、为什么、怎么寄回、钱退到哪里，退款金额在问题旁边实时算出，申请通过后给出要出示的退货码。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+退货的人本来就有点失望，他们想知道能拿回多少钱、要花多少功夫。所以金额从一开始就放在问题旁边，随每个回答更新，问题也只问这次退货所需要的那些。
+
+<PagePreview name="default" title="退货申请" example="return-request" caption="把两条盖毯都退回，加上那盏灯，或说某样东西到货时已损坏。任何内容都不会发送。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+进入这里的入口是[订单记录](/blocks/order-history)中某个订单的“Return”（退货）按钮，且仅在该订单仍可退货时出现。
+
+## 区块组成 \{#anatomy\}
+
+- **最后期限写在第一行**，带星期几。退货是一个有截止时间的承诺，在这里读到比在条款里读到好。
+- **先勾选东西，再询问细节。** 某件东西被选中后，数量和原因才出现在它下面，因此列表始终和订单一样短。[数字步进器](/components/stepper)的上限是购买数量。
+- **不能退的东西也列在其中并说明原因**：“Mixed for you, so it cannot come back.”（按你的要求调配，因此无法退回。）如果不列出来，用户会去找它。
+- **原因用购物者的话来说**，共五条。其中两条是商店的过错，即“It arrived damaged”（到货时已损坏）和“It is not what I ordered”（与我订的不符），选中任一条，上门取件立即变为免费，金额里也随之体现。这里不要要求上传照片：需要时在答复中索要。
+- **每种寄回方式写明价格和要花的功夫**：“No box and no label needed”（无需纸箱和面单）的分量可能不亚于那六美元。
+- **钱原路退回。** 默认选中银行卡，站内余额供想更快到账的人选择。不用赠金引导用户选它。
+- **退款金额是页面上最大的内容**，下面列出构成：商品、对应税费，以及收费时的取件费。运费不在其中，因为订单的其余部分保留了。整单退货时运费可能也必须退还，例如在欧盟，这时它单独占一行。
+- **按钮发出的是一个申请**，下面一行说明何时答复，以及此时一切尚未定下。发出后按钮显示“Sent”（已发送），在某个回答改变之前保持不动，因此不会有人重复申请。
+
+区块宽度达到 56rem 时，金额位于第二栏并保持可见。在手机上它排在问题之后，紧挨按钮上方。
+
+## 哪些操作需要脚本 \{#script\}
+
+`main.js` 计算金额，展开和收起每件东西的问题，并禁用已收起的问题，浏览器因此既不校验也不提交它们。实际商店中由服务器重新计算退款；这里的数字是它应得的结果。
+
+## 申请已通过 \{#accepted\}
+
+答复是一个退货码和一个日期。标题说明带什么、最迟何时，退货码大到扫描枪能读，另有三行按发生顺序说明其余事项。
+
+<PagePreview name="accepted" title="申请已通过" behaviors bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={296} tabletHeight={296} phoneHeight={640} html={`<section class="container-inline" aria-labelledby="return-code-title">
+  <div class="grid gap-xl gap-2xl@container(--2xl) grid-cols(1) (grid-template-columns:auto_1fr)@container(--2xl) items-center (justify-items:center) (justify-items:start)@container(--2xl) max-w(800) mx-auto">
+    <div class="flex flex-col items-center gap-sm">
+      <div class="qr qr-lg" data-value="https://cairn.example/r/RT-41906-1"><svg class="qr-code" role="img" aria-label="QR code that the shop scans to take your return"></svg></div>
+      <p class="m(0) fg-text-muted">Or say <span class="fg-text-strong font-medium">RT-41906-1</span></p>
+    </div>
+    <div class="flex flex-col gap-lg">
+      <header class="flex flex-col gap-2xs">
+        <h2 class="heading heading-lg (text-wrap:balance)" id="return-code-title">Bring the throw by <time class="whitespace-nowrap" datetime="2027-01-10">Sunday 10 January</time></h2>
+        <p class="m(0) fg-text-muted">Yongkang Street is open every day, 11:00 to 21:00.</p>
+      </header>
+      <ol class="bullets bullets-numbered">
+        <li class="bullets-item">Put it in any bag. The box and the label can stay at home.</li>
+        <li class="bullets-item">Show this code at the counter, on your phone or on paper.</li>
+        <li class="bullets-item">$56.70 goes back to your Visa ending 4821, in three to five days.</li>
+      </ol>
+      <div class="flex flex-wrap items-center gap-md">
+        <a class="btn" href="#">Way to the shop</a>
+        <a class="link link-quiet" href="#">Keep it after all</a>
+      </div>
+    </div>
+  </div>
+</section>`} />
+
+“Keep it after all”（还是留下吧）是一个弱化墨色的链接：在东西交出去之前，已发出的申请都可以撤销。如果选的是上门取件，退货码换成日期和时段，第一行换成打包方法。
+
+## 无障碍 \{#accessibility\}
+
+- 每件东西是一个带名称、规格和价格的 `<label>`，因此复选框朗读时三者都会读到。
+- 问题紧跟在展开它们的复选框之后，放在以该物品命名的 `<fieldset>` 中，因此 <kbd>Tab</kbd> 会进入其中。
+- 禁用的复选框以其原因作为说明。
+- 漏填原因是对应字段的错误，在发送申请时提示，焦点移到该字段。
+- 每次改动后，新金额用一句短话在 `role="status"` 行中读出，已发送的内容也一样。此时按钮保留焦点：它使用 `aria-disabled` 而不是 `disabled`。
+- 已通过申请的退货码写在码图旁边，因此可以在柜台念出来。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['checkbox', 'stepper', 'select', 'choice', 'price', 'qr', 'surface', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['order-history', 'order-tracking', 'delivery-options', 'cart']} />

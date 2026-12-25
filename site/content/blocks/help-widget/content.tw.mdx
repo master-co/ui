@@ -1,0 +1,70 @@
+---
+title: "說明小工具"
+description: "角落說明按鈕背後的面板：搜尋文件、本畫面的相關文章、誰在線上，以及提問的方式。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+說明小工具是給做事做到一半卡住的人用的。它在他們所在頁面的一角打開，先提供和該頁有關的文章，並在請人寫訊息之前先說明有沒有人在。面板是一個[彈出面板](/components/popover)，即使操作後方的頁面，仍保持開啟。
+
+這個面板是顧客那一端。團隊閱讀並回覆訊息的地方是[客服對話](/blocks/support-conversation)，獨占整個頁面的聊天則是[訊息對話](/blocks/messaging)。
+
+<PagePreview name="default" title="說明小工具" example="help-widget" caption="打開一篇文章，搜尋「build」，再搜尋一個沒有任何文章提到的詞。從任一處開始對話。只有在本範例中，面板才會自行打開。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **它知道你在哪個畫面。** 一個字都還沒打，清單就列出三篇關於 Domains 的文章。多數人正是為其中一篇而來。
+- **文章在面板中打開**，而不是另開分頁，讀步驟時可以同時看著它講的那個頁面。「Back」（返回）會回到開啟它的那一列。
+- **按頁面時面板不會關閉。** 它是 `popover="manual"`：一邊讀第三步、一邊操作第二步，正是重點所在。要離開就用「Close」（關閉）、「Help」（說明）按鈕或 <kbd>Esc</kbd>。
+- **寫出是哪些人。** 兩個[頭像](/components/avatar)、「Misaki and Po-han are here」（Misaki 和 Po-han 在線上），以及通常多久能得到回覆。一個綠點說得比這少。
+- **只有一個主要操作**，位於每個畫面底部：「Start a conversation」（開始對話）。一旦有了對話，同一個按鈕就帶你回到它。
+- **找不到結果不是死路。** 它會直接說明，而打過的字成為向團隊提問的開頭。
+- **送出後說明接下來會怎樣**：回覆會出現在這裡，也會寄到電子郵件，沒有人需要坐著等。
+- **面板高度固定**，清單換成文章時，底部的按鈕留在原位。高度足以容納這裡的每一篇文章；更長的文章則捲動。
+- **在手機上，它是底部面板**，貼著底部邊緣，與螢幕同寬，使用 `popover-sheet-small`。
+
+## 沒有人在的時候 \{#away\}
+
+在團隊的服務時間外，開一個沒人回的對話比不開更糟。這個畫面在面板中取代對話：說明何時有人回來（含日期和時間），並收下留言。電子郵件地址已填好，可以更正。
+
+<PagePreview name="away" title="沒有人在的時候" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={472} tabletHeight={472} phoneHeight={472} html={`<section class="sheet container-inline max-w(384) mx-auto" aria-labelledby="help-widget-away-title">
+  <div class="flex flex-col gap-md p-md">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="help-widget-away-title">Leave a message</h2>
+      <p class="m(0)">Nobody is here right now. The team is back on <time datetime="2026-12-28T09:00" class="fg-text-strong">Monday, 28 December at 09:00</time>.</p>
+    </div>
+    <form class="flex flex-col gap-md" action="#help-widget-away-title">
+      <label class="field">
+        What are you trying to do?
+        <textarea class="input input-auto" name="message" rows="4" style="--input-rows: 4" required></textarea>
+      </label>
+      <label class="field">
+        Email for the answer
+        <input class="input" type="email" name="email" value="yiching@atlaslabs.dev" autocomplete="email" required>
+      </label>
+      <button class="btn btn-primary">Send message</button>
+    </form>
+    <p class="m(0) text-xs fg-text-muted">Is a project down? <a class="link" href="#help-widget-away-title">Report an outage</a>, at any hour.</p>
+  </div>
+</section>`} />
+
+## 哪些功能需要腳本 \{#script\}
+
+按鈕透過 `popovertarget` 開關面板，不需要腳本。`main.js` 搜尋 `articles.js` 中的文章、切換畫面並移動焦點。它最後一個呼叫 `panel.showPopover()` 是為了讓範例在這裡看得到：請拿掉，因為自行打開的面板會蓋住讀者要看的內容。把搜尋接到你的文件、清單接到讀者所在的畫面、訊息接到你的客服工具。
+
+## 無障礙 \{#accessibility\}
+
+- 面板是以其標題命名的 `role="dialog"`，名稱隨畫面改變。它不是強制回應的：頁面仍可操作。
+- 用按鈕打開時，焦點移到搜尋欄，觸控螢幕除外，因為那樣會叫出鍵盤。<kbd>Esc</kbd> 從面板內部或從按鈕上都能關閉面板（搜尋欄有文字時，會先清除搜尋），焦點回到按鈕。
+- 打開文章時焦點移到文章標題。返回時焦點移回原本那一列。
+- 搜尋結果是一個 `role="status"`，對話是一個 `role="log"`：新的回覆會被讀出。
+- <kbd>Enter</kbd> 送出，<kbd>Shift</kbd> <kbd>Enter</kbd> 換行，但輸入法組字期間除外。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['popover', 'list', 'input', 'avatar', 'message', 'composer', 'bullets']} />
+
+<ComponentLinks kind="blocks" slugs={['support-conversation', 'ai-chat', 'messaging', 'question-answers']} />

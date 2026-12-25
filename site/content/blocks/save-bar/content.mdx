@@ -1,0 +1,89 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+In a long form the Save button is usually out of sight when it is needed. A save bar brings it to the reader: it comes with the first change, names what is not saved yet, and leaves once everything is. The form itself needs no button, and a page that was only read asks for nothing.
+
+<PagePreview name="default" title="Save bar" example="save-bar" caption="Scroll the form, change a field and change it back. Save, or discard and undo. The name “borealis” is refused." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width: in a wide page, a sidebar's worth of room or a dialog.
+
+## What is in it \{#anatomy\}
+
+- **The bar is the last thing in the form, on a [sticky foot](/components/sticky-foot).** It holds to the foot of the screen while the fields pass under it, and rests at the end of the form when the reader gets there. It keeps that place while it is hidden, so nothing jumps when it comes. `scroll-mb(96)_*` on the fields keeps the one that has focus clear of it.
+- **It names the changes**, "Build command and Default region". In a form this long, a number alone sends people looking.
+- **A change is a difference from what is saved.** Typing the old value back takes it off the list, and with the last one the bar leaves.
+- **Discard is one press, with Undo in the same place.** That is quicker than a question, and forgives more.
+- **Saving keeps the bar still.** The button says "Saving" with a [spinner](/components/spinner), and the fields stay open: what is typed meanwhile is counted as a new change.
+- **A refusal goes to its field.** The bar says that nothing is saved, the field says why, and focus moves there, unless the reader has gone on to another field meanwhile.
+- **Saved is said, then the bar goes**, after four seconds.
+- **On a phone the names go under the count** on one line, cut at its end, so the two buttons keep their size.
+
+Use it for settings and long records that are saved as one. A page whose groups each save by themselves is the [settings page](/pages/settings), a short [form](/components/form) keeps its button at its foot, and a document that saves itself needs none; it says when it last did. For actions on rows that were picked, float a [toolbar](/components/toolbar#floating) on the sticky foot instead.
+
+## When saving fails \{#failed\}
+
+A lost connection is not the reader's mistake, so nothing is marked in the form. The bar says what happened and that the changes are kept, which is the first thing anyone wants to know, and Save becomes Try again.
+
+<PagePreview name="failed" title="When saving fails" bodyClass="px-lg pt-lg bg-surface-base fg-text-body text-sm" height={224} tabletHeight={224} phoneHeight={288} html={`<section class="container-inline max-w(760) mx-auto" aria-labelledby="failed-title">
+  <form id="failed-form">
+    <div class="form">
+      <section class="form-section" aria-labelledby="failed-title">
+        <header class="form-heading">
+          <h2 class="form-title" id="failed-title">Regions</h2>
+          <p class="form-description">Where a new deployment starts.</p>
+        </header>
+        <div class="form-fields">
+          <label class="field">Default region
+            <select class="select" name="region">
+              <option class="select-option">Taipei</option>
+              <option class="select-option" selected>Tokyo</option>
+              <option class="select-option">Seoul</option>
+              <option class="select-option">Frankfurt</option>
+            </select>
+          </label>
+        </div>
+      </section>
+    </div>
+    <div class="sticky-foot mt-xl mx(-8) px(8) bg-surface-base">
+      <div class="flex items-center justify-between gap-md py-sm min-h(63) bt(1) bt-solid b-line-hair">
+        <div class="flex flex-col flex-row@container(--xl) (gap:0_.5rem) min-w(0)" role="status">
+          <p class="flex items-center gap-2xs m(0) font-medium fg-text-strong" id="failed-words"><svg class="icon fg-danger" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6" transform="rotate(180 8 8)"/><circle cx="8" cy="5" r="0.5" fill="currentColor" stroke="none" transform="rotate(180 8 8)"/><path d="M8 8L8 11" transform="rotate(180 8 8)"/></svg>Not saved</p>
+          <p class="m(0) fg-text-muted" id="failed-which">No connection. Your change is kept.</p>
+        </div>
+        <button type="submit" class="btn btn-primary shrink(0)" id="failed-again">Try again</button>
+      </div>
+    </div>
+  </form>
+</section>
+<script>
+document.getElementById('failed-form').addEventListener('submit', function (event) {
+  event.preventDefault()
+  var again = document.getElementById('failed-again')
+  if (again.getAttribute('aria-busy')) return
+  again.setAttribute('aria-busy', 'true')
+  again.textContent = 'Saving'
+  setTimeout(function () {
+    document.getElementById('failed-words').textContent = 'Everything is saved'
+    document.getElementById('failed-which').textContent = ''
+    again.remove()
+    event.target.elements.region.focus()
+  }, 1000)
+})
+</script>`} />
+
+## What needs a script \{#script\}
+
+The module keeps the saved values and compares each field with its own; `data-label` holds the name the bar uses. Send only the fields that changed, so two people in the same settings do not undo each other. While something is unsaved, add a `beforeunload` listener and let the browser ask before the page is left, and remove it once everything is saved. A router that changes pages by itself does not raise that event, so ask there too. The example does neither, since it would hold you on this page.
+
+## Accessibility \{#accessibility\}
+
+- The words are a `role="status"`, so the first change, a refusal and "Everything is saved" are read out without moving focus. They are written only when they differ, so typing on in a field that is already named says nothing.
+- Enter in a field saves, as in any form. The bar comes last in the tab order, where the end of a form is expected.
+- Saving from the keyboard takes focus back to the field that was changed last, since the button goes. While the keyboard is on Undo, the bar stays.
+- Hidden, it is out of the tab order and out of the accessibility tree.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['sticky-foot', 'form', 'input', 'select', 'checkbox', 'spinner', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['profile-form', 'delete-confirm', 'working-hours']} />

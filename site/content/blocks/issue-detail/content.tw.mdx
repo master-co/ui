@@ -1,0 +1,93 @@
+---
+title: "議題詳情"
+description: "一個議題，旁邊是狀態、負責人、優先順序、標籤和日期，各自在原處修改；下方是子任務和連結。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+議題頁面會被打開很多次，每次只改一點點：有人認領、往下推進、定個日期。所以沒有編輯模式。每個屬性在讀它的地方直接修改，說明內容則占寬欄，因為那是大家來看的東西。
+
+<PagePreview name="default" title="議題詳情" example="issue-detail" caption="按屬性可修改，按標題可重新命名，按子任務可將它標為完成。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **標題是[行內編輯](/components/editable)。** 它讀起來是標題；按下後在原處以相同字型開啟欄位。Enter 儲存，Esc 還原原本的文字。
+- **屬性是名稱配上低調按鈕。** 靜止時，值看起來像文字，和其他值對齊同一邊；淡淡的箭頭表示可以修改，因為用手指操作時，無法靠指標停留發現這一點。指標移上去或取得焦點時才顯出按鈕，五個控制項因此不會看起來像一張表單。
+- **每種選擇用一個[選單](/components/menu)。** 選項是帶圖示或頭像的原生單選按鈕，選了就關閉選單。標籤是核取方塊，那個選單保持開啟，因為標籤常一次選兩個。
+- **日期在彈出面板中開啟[月曆](/components/calendar)**，下方有「No date」（無日期）。能設定的日期就要能移除。
+- **每個值都有文字。** 圖示和頭像只是幫眼睛找到它。
+- **子任務是[檢查清單](/components/checklist)**，標題旁有進度環和「2 of 4」（4 項中 2 項）。
+- **連結說明彼此的關係。**「Waiting for Po-han Chen」（等待 Po-han Chen）和「waits for this issue」（等待本議題完成）正是讀者點進連結想知道的事。
+- **空間窄時，屬性排到標題下方**、說明內容之前：在手機上，通常想問的是誰負責、何時到期。
+
+沒有負責人、標籤或日期的議題仍保留這些列，以「No one」（無人負責）、「Add a label」（新增標籤）和「No date」作為按鈕。議題下方的討論是另一個區塊[留言](/blocks/comments)，議題發生過的事則是[動態紀錄](/blocks/activity-feed)。
+
+## 新議題 \{#new\}
+
+第一次填寫、什麼都還沒有值的時候，適合用表單。同樣的屬性在這裡是原生[下拉選單](/components/select)，常用的答案已預選，因此只要填標題就行。它們不需要腳本即可運作，並隨表單送出。這裡沒有「Clear」（清除）：放在「Create」（建立）旁邊，只會讓人不小心弄丟說明內容。
+
+<PagePreview name="new" title="新議題" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={480} tabletHeight={480} phoneHeight={480} html={`<section class="container-inline max-w(560) mx-auto" aria-labelledby="new-issue-title">
+  <form class="sheet flex flex-col gap-lg p-lg" id="new-issue">
+    <h2 class="heading heading-sm" id="new-issue-title">New issue in Regions</h2>
+    <div class="flex flex-col gap-md">
+      <label class="field">Title
+        <input class="input" name="title" required maxlength="80" autocomplete="off" placeholder="What should be different?">
+      </label>
+      <label class="field">Description
+        <textarea class="input" name="description" rows="3"></textarea>
+      </label>
+      <div class="grid grid-cols(2) gap-sm">
+        <label class="field">Assignee
+          <select class="select" name="assignee">
+            <option class="select-option" value="">No one yet</option>
+            <option class="select-option">Po-han Chen</option>
+            <option class="select-option">Misaki Sato</option>
+            <option class="select-option">Kenta Nakamura</option>
+            <option class="select-option">Seo-yeon Kim</option>
+          </select>
+        </label>
+        <label class="field">Priority
+          <select class="select" name="priority">
+            <option class="select-option">Urgent</option>
+            <option class="select-option">High</option>
+            <option class="select-option" selected>Normal</option>
+            <option class="select-option">Low</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div class="flex items-center justify-between gap-md">
+      <p class="m(0) min-w(0) (overflow-wrap:anywhere) fg-text-muted" role="status" id="new-issue-status">Everyone in the project can see it.</p>
+      <button type="submit" class="btn btn-primary shrink(0)">Create issue</button>
+    </div>
+  </form>
+</section>
+<script>
+let number = 48
+document.getElementById('new-issue').addEventListener('submit', function (event) {
+  event.preventDefault()
+  document.getElementById('new-issue-status').textContent = 'REG-' + number++ + ' is created: ' + this.elements.title.value
+  this.reset()
+  this.elements.title.focus()
+})
+</script>`} />
+
+## 哪些功能需要腳本 \{#script\}
+
+彈出面板不需要腳本即可開關。範例掛上 `menu`、`calendar` 和 `editable` [行為](/guide/behaviors)，再把所選那一列複製進按鈕，因此圖示和對應文字只需維護一處。每次修改當下就儲存。如果伺服器拒絕某項修改，放回舊值，並在狀態列說明原因。
+
+## 無障礙 \{#accessibility\}
+
+- 屬性是一個 `<dl>`。每個按鈕以屬性名稱和值命名，例如「Status In progress」（狀態：進行中），其選單則以屬性名稱命名。
+- 方向鍵在選單中移動但不選取；Enter 或 Space 才選取，焦點回到按鈕。
+- 每次修改由同一個 `role="status"` 播報：「Priority is now Urgent.」（優先順序已改為緊急。）畫面上，改過的值本身就是回應。
+- 姓名旁的頭像對輔助技術隱藏。子任務中頭像單獨出現，因此由頭像提供姓名。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['editable', 'menu', 'calendar', 'checklist', 'progress', 'badge', 'select', 'list']} />
+
+<ComponentLinks kind="blocks" slugs={['tasks', 'comments', 'activity-feed']} />

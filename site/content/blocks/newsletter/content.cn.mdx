@@ -1,0 +1,65 @@
+---
+title: "邮件订阅"
+description: "一份可订阅的邮件通讯：会收到什么、多久一次、可以先读的最近一期，以及地址写错时的回应。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+订阅区块向人要邮箱地址，就该让访问者看看自己要订的是什么。这个区块直接把最近一期摆出来：表单旁就能读到它的开头，它放在一个代表往期的[叠层](/components/pile)最上面。喜欢前两段的访问者，其实已经做了决定。
+
+<PagePreview name="default" title="邮件订阅" example="newsletter" caption="用 yiching@atlas 订阅，看错误地址会得到什么回应，然后补上 .dev 再按 Enter。不会发送任何内容。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+如果没有往期可展示，只承诺有东西发布时写信通知，那么一行文字加一个输入框就够了：这就是[带输入框的行动号召](/blocks/cta#field)。
+
+## 区块组成 \{#anatomy\}
+
+- **标题就是承诺。** “A letter every other Tuesday”（每隔一周的周二寄一封信）一行说清收到什么、多久一次，导语说读完要多长时间。下面的日期证明承诺兑现了：12 月 22 日和 8 日，11 月 24 日和 10 日。
+- **最近一期，摊开给人看。** `pile` 中的一张 `sheet`：期号、日期、标题、两段 `text-md leading-lg` 的正文，以及落款人。它按一封信排版，而不是做成带图的卡片，因为读它正是订阅的理由。下面露出两张纸，表示往期还有很多，但不用数出有几期。
+- **三期往期**排成一个低调的列表，标题在起始侧，日期在末端。区块自身宽度从 42rem 起有两栏的空间时，它们位于表单下方；在手机上则排在那封信之后。
+- **一个输入框，一个按钮。** 标签供屏幕阅读器读出，占位文字示意地址的格式。输入框下的提示说明有多少人在读、如何退订，这正是剩下的两个问题。
+- **地址写错时，要说清错在哪里。** “‘atlas’ is missing its ending”（“atlas”缺少后缀）让人知道怎么改，“Invalid email”（邮箱无效）则不能。它占用[输入框](/components/input#hint-and-error)中提示的位置，输入的地址原样保留。
+- **确认信息取代表单**，给出下一步、确认邮件发到了哪个地址，以及修改地址的办法。地址主人点开邮件里的链接之前，订阅并未生效，所以用词是“One more step”（还差一步），而不是“You are in”（订阅成功）。
+
+按钮是墨色的。如果这个区块用作页面结尾，而页面上已经有了 `btn-brand`，保持墨色正合适；如果整个页面就是为这份通讯做的，就把品牌色给“Subscribe”（订阅）按钮。
+
+## 哪些操作需要脚本 \{#script\}
+
+`main.js` 在提交表单时检查地址，输入过程中从不检查：缺少 `@`、缺少域名、域名没有后缀、含有空格。规则是浏览器对 `type="email"` 的规则再加一条，因为 `name@company` 能通过浏览器检查，却永远收不到邮件。一旦地址有可能正确，错误提示立即消失。地址无误时，脚本把它以文本形式写入确认信息，显示确认信息，并把焦点移到其标题上。它不发送任何内容；请求由你来发，只有服务器才知道答案的两种情况也由你处理：地址已经订阅过，应返回同样的确认信息，免得有人借此试探谁订阅了你；请求失败，应显示在输入框下的同一行，并保留地址。
+
+## 文章末尾 \{#inline\}
+
+读到文章末尾的读者，不需要再看一遍样刊。一行文字说明下一期什么时候发，输入框放在旁边。预览展示的是没有脚本时服务器针对错误地址返回的结果：`aria-invalid="true"`、原样保留的输入值，以及下方的原因。
+
+<PagePreview name="inline" title="文章末尾" height={232} tabletHeight={232} phoneHeight={312} bodyClass="p(0) bg-surface-base fg-text-body text-sm" html={`<section class="container-inline px-lg py-3xl" aria-labelledby="newsletter-inline-title">
+  <div class="flex flex-wrap items-start justify-between gap-lg max-w(720) mx-auto pt-xl bt(1) bt-solid b-line-hair">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="newsletter-inline-title">The next letter is on 5 January.</h2>
+      <p class="m(0) leading-md">Atlas Notes, every other Tuesday. Ten minutes.</p>
+    </div>
+    <form class="flex items-start gap-xs grow(1) max-w(360) basis(280)">
+      <div class="field grow(1) min-w(0)">
+        <label class="sr-only" for="newsletter-inline-email">Email</label>
+        <input class="input" id="newsletter-inline-email" type="email" name="email" autocomplete="email" value="yiching@atlas" aria-invalid="true" aria-describedby="newsletter-inline-error" required>
+        <span class="field-error" id="newsletter-inline-error">“atlas” is missing its ending, such as .com.</span>
+      </div>
+      <button class="btn">Subscribe</button>
+    </form>
+  </div>
+</section>`} />
+
+## 无障碍 \{#accessibility\}
+
+- 区块是一个以其 `<h2>` 命名的 `<section>`。那封信是一个以自身 `<h3>` 命名的 `<article>`，因此屏幕阅读器可以整个跳过，也可以进入阅读。
+- 错误信息通过 `aria-describedby` 关联到输入框，取代原来的提示；表单被拒绝时焦点回到输入框，原因会随之读出。
+- 地址无误时，焦点移到“One more step: open your inbox”（还差一步：打开收件箱）。否则键盘用户刚刚所在的表单消失了，焦点也跟着丢了。
+- 信下面的纸张只是装饰。“All 42 letters”（全部 42 期）这几个字说明了有多少期。
+- 每个日期都是带 `datetime` 的 `<time>`，`autocomplete="email"` 让浏览器可以自动填写输入框。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['pile', 'surface', 'input', 'button', 'heading', 'link', 'avatar']} />
+
+<ComponentLinks kind="blocks" slugs={['article-list', 'cta', 'waitlist', 'footer']} />

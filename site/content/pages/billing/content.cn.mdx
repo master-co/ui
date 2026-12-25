@@ -1,0 +1,43 @@
+---
+title: "计费"
+description: "用一页设置呈现工作区的付费情况：套餐、用量、支付方式、账单，以及谁可以查看。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+打开这个页面的人想知道要扣多少钱、什么时候扣、从哪里扣，所以第一行就用一句话说清。下面依次是套餐、用量、支付方式、账单，以及可以查看这些内容的人，各是同一页面上的一个区段。账户、通知等其他设置用[设置页](/pages/settings)。[计费摘要](/blocks/billing-summary)、[支付方式](/blocks/payment-methods)和[用量上限](/blocks/usage-limits)本身是独立的区块；这里它们去掉了各自的卡片，共用一块凸起面板。
+
+<PagePreview name="default" title="计费" example="billing" caption="增加一个席位：对话框说明今天要付多少、从一月起要付多少，之后顶部的句子、价格、构建分钟数和账单都随之更新。再把它去掉：十二月已经付过费，所以席位保留到本月结束。切换到 Hobby 套餐，然后保留 Pro。" />
+
+## 实现方式 \{#how-it-is-built\}
+
+- **使用表单布局，但没有表单。** 各区段是写在 `<div>` 上的[表单](/components/form)中的 `form-section`：一侧说明区段讲什么，另一侧放内容，两个区段之间是一条细线。设置页也用同样的方式构建。页面框架是[应用框架](/pages/app-shell)，整个文档滚动。
+- **一句话先给答案。** 金额、日期和账户写在标题下方。每次变更后这句话都重新生成，因此绝不会落后于下方的内容。
+- **价格是最大的数字**，组成价格的席位列在它下方。用量部分说明按今天的使用速度，到月底会达到多少。
+- **会产生费用的变更要先确认。** [对话框](/components/dialog)显示今天支付多少、从一月起支付多少以及换来什么，三项都随[数字步进器](/components/stepper)变化。它的按钮写明操作内容，如“Add 2 seats”（增加 2 个席位）；没有任何变化时无法点击。
+- **付过费的部分予以保留。** 去掉的席位保留到本月结束，价格下方的一行同时列出两个数字。在那之前加回来不收费。
+- **降级和升级一样容易。** Hobby 与其他套餐列在同一个列表中，并说明哪些内容会下线、何时下线。到本月结束之前，该区段提供一个按钮：“Keep Pro”（保留 Pro）。
+- **可免费更改的设置立即生效。** 超出上限后是否继续构建、谁能查看本页，都用[开关](/components/switch)控制。所有者的开关处于打开且禁用状态，姓名下方的一行说明原因。
+- **支付方式画成一张卡片。** 一块银行卡比例的反色[凸起面板](/components/surface)，字号用 `cqi`，因此像图片一样整体缩放。旁边的文字说明同样的信息。
+- **账单表格没有状态列。** 所有账单都已支付，区段中说明一次即可。
+
+## 平板和手机 \{#responsive\}
+
+表单按自身宽度响应：自身宽度低于 40rem 时，区段的说明文字排到内容上方。手机上对话框从底部边缘弹出，拇指正好够得到按钮。账单表格先去掉编号，再把用途折到日期下方；日期、金额和下载保留。侧边栏收进抽屉，抽屉中是同样的导航和账户。
+
+## 无障碍 \{#accessibility\}
+
+- `<h1>` 是 Billing（计费），每个区段以其 `<h2>` 命名。账单表格为屏幕阅读器保留列标题，每个下载链接的名称带账单编号。
+- 对话框把焦点放在需要决定的内容上：席位数量，或当前选中的套餐或支付方式。关闭后焦点回到打开它的按钮上；如果那个按钮已经消失，则落在“Keep Pro”上。
+- 变更的费用位于一个 `aria-live` 区域中，因此席位每增减一步，都会连同价格一起播报。结果以[轻提示](/components/toast)给出。
+- 每个开关的名称都带人名，如“Misaki Sato sees billing”（Misaki Sato 可查看计费）。
+- 不完整的邮箱地址会被标记、说明原因并获得焦点；保存后会说明保存了什么。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['form', 'price', 'meter', 'switch', 'dialog', 'stepper', 'choice', 'data-list', 'table', 'list', 'input', 'toast', 'badge']} />
+
+<ComponentLinks kind="blocks" slugs={['billing-summary', 'usage-limits', 'payment-methods', 'invoice', 'members', 'pricing']} />
+
+<ComponentLinks kind="pages" slugs={['app-shell', 'settings', 'pricing', 'project']} />

@@ -1,0 +1,71 @@
+---
+title: "任务"
+description: "一个人的工作按到期时间排列：勾掉后还能找回，新任务直接加到所属分组，一分钟就能读完。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+任务清单每天早上回答一个问题：哪些是我的，先做哪个。这一份属于一个人，按到期时间分组，因为做事就是按这个顺序。朝同一个目标推进的步骤用[核对清单](/components/checklist)，团队共享的工作用[看板页](/pages/board)，一天里按钟点的安排用[今日日程](/blocks/agenda)。
+
+<PagePreview name="default" title="任务" example="tasks" caption="勾选一项任务，再从通知里撤销。给“Today”（今天）添加一项，或展开“Done today”（今天已完成）找回一项。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **标题下一句话。** “1 overdue, 3 for today, 9 in all”（1 项逾期，今天 3 项，共 9 项）用一行概括整个清单，每次勾选后重新计数。
+- **按日期分组，放在[折叠面板](/components/accordion)中。** “Overdue”（逾期）、“Today”和“Next week”（下周）展开；“Later”（以后）和“Done today”收起，但仍显示数量。只有确实有任务逾期时才出现“Overdue”。
+- **[列表](/components/list)行朝一个方向读**：复选框、标题，然后是优先级、项目和日期。末端各列宽度固定，因此日期在各组之间上下对齐。
+- **只写与众不同之处。** 高优先级带一面旗帜和相应文字；普通任务什么都不标。逾期日期是唯一的颜色，而所在分组的名称已经说明了这一点。这是谁的任务由标题交代，因此行里不放头像。
+- **勾选后的任务带删除线停留半秒**，然后移到“Done today”。误勾的话在原地取消即可。之后，[轻提示](/components/toast)提供“Undo”（撤销），“Done today”也一直保留找回的途径。
+- **每组末尾有“Add a task”（添加任务）**，在那里输入的内容归入该组。按 Enter 后字段保持打开，因为任务通常一写就是好几条。Esc 关闭它。
+- **在手机上，各列合成标题下的一行**，标题换行而不是截断。
+
+空的分组保留标题并写“Nothing”（暂无任务），下面放“Add a task”。一个任务都没有的人，应该用[空状态](/components/empty)替代这些分组。
+
+## 放在数据看板上 \{#card\}
+
+当它只是页面上众多内容之一时，只显示今天的任务，其余用链接过去。行里去掉项目，保留时间。复选框是原生的，因此无需脚本，勾选即可划掉。
+
+<PagePreview name="card" title="放在数据看板上" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={264} tabletHeight={264} phoneHeight={312} html={`<section class="card container-inline max-w(440) mx-auto" aria-labelledby="tasks-today-title">
+  <header class="card-header">
+    <h2 class="card-title" id="tasks-today-title">Due today</h2>
+    <a class="card-action link" href="/blocks/tasks">All 9 tasks</a>
+  </header>
+  <div class="card-body">
+    <ul class="list list-wrap" aria-labelledby="tasks-today-title">
+      <li class="list-row">
+        <input type="checkbox" class="checkbox list-media" aria-label="Mark “Answer Northwind about their invoice” as done">
+        <div class="list-body"><p class="list-title line-through:is(li:has(:checked)_*) fg-text-muted:is(li:has(:checked)_*)">Answer Northwind about their invoice</p></div>
+        <time class="list-end" datetime="2026-12-25T15:00+08:00">15:00</time>
+      </li>
+      <li class="list-row">
+        <input type="checkbox" class="checkbox list-media" aria-label="Mark “Review the region picker” as done">
+        <div class="list-body"><p class="list-title line-through:is(li:has(:checked)_*) fg-text-muted:is(li:has(:checked)_*)">Review the region picker</p></div>
+        <time class="list-end" datetime="2026-12-25T17:00+08:00">17:00</time>
+      </li>
+      <li class="list-row">
+        <input type="checkbox" class="checkbox list-media" aria-label="Mark “Choose the photographs for the careers page” as done">
+        <div class="list-body"><p class="list-title line-through:is(li:has(:checked)_*) fg-text-muted:is(li:has(:checked)_*)">Choose the photographs for the careers page</p></div>
+      </li>
+    </ul>
+  </div>
+</section>`} />
+
+## 哪些操作需要脚本 \{#script\}
+
+示例把任务作为数据存在 `tasks.js` 中，分组、计数和那句话都据此绘制，因此彼此不会对不上。在勾选时就把改动发给服务器，而不是等轻提示消失；“Undo”再发送一次。如果改动被拒绝，把任务放回去，并在轻提示中说明原因。
+
+## 无障碍 \{#accessibility\}
+
+- 每个复选框按其作用命名，如“Mark “Review the region picker” as done”（将“Review the region picker”标记为完成）。旁边的标题是指向任务的链接，因此两者有各自的名称和点击目标。
+- 勾选的任务离开后，焦点移到接替其位置的任务上；如果它是最后一项，则移到分组标题上。“Undo”把焦点放回该任务。
+- 勾选、找回和添加都由同一个 `role="status"` 播报。
+- 优先级和逾期都用文字表达，从不只靠颜色。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['accordion', 'list', 'checkbox', 'checklist', 'toast', 'input', 'empty', 'card']} />
+
+<ComponentLinks kind="blocks" slugs={['issue-detail', 'agenda', 'recurrence']} />

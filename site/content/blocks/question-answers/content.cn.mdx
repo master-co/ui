@@ -1,0 +1,84 @@
+---
+title: "问答"
+description: "社区里的一个问题及其回答：投票、被采纳的那一条、每条回答下的评论，以及撰写回答的位置。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+打开一个问题的人，多数并不是提问者。他们遇到了同样的问题，从搜索结果点进来，想先看到管用的答案，再看围绕它的讨论。这个区块把那条答案放在最前，写明是谁采纳的，其余的交给[赞踩投票](/components/vote)说话。
+
+这里的回答彼此竞争：一条被采纳，其余按票数排序。如果不需要分出胜负，文档下方的讨论用[评论](/blocks/comments)，回复组织成[讨论串](/components/thread)。赶在别人提问之前自问自答的内容，则是[常见问题](/blocks/faq)。
+
+<PagePreview name="default" title="问答" example="question-answers" caption="投票，再按一次同一个箭头可撤回。打开某条回答的评论并添加一条，再发布一条你自己的回答。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **问题就是标题**，写成以问号结尾的句子。人们搜的正是这句话。
+- **被采纳的回答排在最前**，即使另一条日后票数更多。它的[徽标](/components/badge)写着“Accepted by Rosa”（Rosa 已采纳）：确认它有效的是遇到问题的本人，而不是网站。
+- **只有提问者能采纳。** 在徽标的位置只向提问者显示一个小的切换按钮“Accept”（采纳），其他人看不到。再按一次撤销，按另一条回答上的按钮则转移采纳；没有被采纳的回答时，按票数决定顺序。
+- **投票可以撤回。** 再按一次同一个箭头即可撤回，按另一个箭头则改投，因此一个人绝不会算两票。
+- **分数单独占一列**，3 分和 24 分宽度相同，因此每条回答的正文从同一条边起始，整页的数字也便于上下比较。
+- **回答之间用细线分隔，而不是卡片。** 回答里可能有代码，卡片里再放一个[代码面板](/components/code)就成了盒子套盒子。在手机上，长代码行可以滚动，[`scroll-area-inline`](/components/scroll-area) 在未显示完的一侧做渐隐。
+- **内部员工会注明身份。** 姓名后的小徽标用来区分 Atlas Labs 的回答和社区成员的回答。
+- **评论折叠在所属回答下**，只显示条数。展开后末尾有一个追问输入框，让针对某条回答的提问不混进回答列表。
+- **写回答放在最后**，排在所有已有内容之后。发布后表单消失：每人一条回答。
+- **不能给自己的回答投票。** 它的箭头处于禁用状态但仍留在原位，使这一列保持对齐。
+
+## 还没有人回答 \{#unanswered\}
+
+没有回答的问题有两类读者：知道答案的人和等待答案的人。表单上移，向前者求助；后者则开启邮件通知，不必反复回来查看。
+
+<PagePreview name="unanswered" title="还没有回答的问题" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={408} tabletHeight={408} phoneHeight={464} html={`<section class="container-inline max-w(720) mx-auto" aria-labelledby="qa-open-title">
+  <div class="flex flex-col gap-lg">
+    <div class="flex flex-col gap-md">
+      <h2 class="heading heading-lg" id="qa-open-title">Do scheduled jobs run on a preview deployment?</h2>
+      <div class="flex gap-sm">
+        <fieldset class="vote w(32) (flex:none) (margin-inline-start:-.5rem)" aria-label="Vote on the question" style="--votes: 8">
+          <input type="radio" class="vote-up" name="qa-open-vote" value="up" aria-label="Upvote">
+          <output class="vote-score"></output>
+          <input type="radio" class="vote-down" name="qa-open-vote" value="down" aria-label="Downvote">
+        </fieldset>
+        <div class="flex flex-col gap-sm grow(1) min-w(0)">
+          <p class="m(0) flex flex-wrap items-center gap-xs min-h(24) text-xs fg-text-muted"><span class="avatar avatar-sm" aria-hidden="true">TF</span><span class="fg-text-body">Tomás Ferreira</span><time datetime="2026-12-25T08:40">50 minutes ago</time></p>
+          <p class="m(0)">A job of ours sends the weekly digest. I would like to see it work on a preview, but it must not write to real customers from there.</p>
+          <label class="flex items-center gap-sm mt-xs">
+            <input type="checkbox" role="switch" class="switch" name="tell">
+            Email me when there is an answer
+          </label>
+        </div>
+      </div>
+    </div>
+    <form class="flex flex-col gap-sm" action="#qa-open-title">
+      <label class="heading heading-sm" for="qa-open-field">Nobody has answered yet. Do you know?</label>
+      <div class="composer">
+        <textarea class="composer-field" id="qa-open-field" name="answer" placeholder="What worked for you, and why" style="--composer-rows: 3" required></textarea>
+        <div class="composer-toolbar">
+          <div class="composer-end"><button class="btn btn-primary btn-sm">Post answer</button></div>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>`} />
+
+## 哪些操作需要脚本 \{#script\}
+
+投票和打开评论无需脚本。软件包的 `vote` 行为脚本让再按一次可以撤回投票，`copy` 负责复制代码。`main.js` 把新评论和新回答添加到页面上。保存它们、决定排序、让提问者采纳回答，由你的应用完成。
+
+## 无障碍 \{#accessibility\}
+
+- 区块是一个以问题命名的 `<section>`。回答是一个有序列表，位于自己的标题“3 answers”（3 条回答）之下。
+- 每组投票是一个 `<fieldset>`，按投票对象命名：“Vote on Kenta’s answer”（为 Kenta 的回答投票）。
+- 评论按钮的名称同样带上回答归属：“2 comments on Kenta’s answer”（Kenta 的回答有 2 条评论）。它是原生 `<summary>`，因此会说明是否展开。
+- 代码是一个以文件名命名的区域，<kbd>Tab</kbd> 会停在上面，因此可以用方向键滚动。
+- 添加评论后由一个 `role="status"` 回应：“Your comment is added. 3 comments.”（评论已添加，共 3 条。）焦点留在输入框中。
+- 发布后焦点落在新回答上，一个 `role="status"` 告知已发布。
+- “Accepted”（已采纳）是文字加对勾，绝不只靠颜色。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['vote', 'badge', 'avatar', 'code', 'copy', 'composer', 'input', 'scroll-area']} />
+
+<ComponentLinks kind="blocks" slugs={['comments', 'faq', 'help-widget', 'reviews']} />

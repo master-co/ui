@@ -1,0 +1,109 @@
+---
+title: "インポートの列の対応付け"
+description: "ファイルの列を項目に対応付けます。対応の横にはファイル内の値を示し、足りないものと、取り込める行の数を伝えます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+ファイルを選んでから取り込むまでの間に、誰かが各列が何なのかを指定しなければなりません。このブロックはその大部分を自分で行い、残りを尋ねます。`contact` のような名前は何を指すかわからないので、最初のいくつかの値を横に示します。下部では、何かが書き込まれる前に、その対応付けだとどうなるかを伝えます。
+
+<PagePreview name="default" title="インポートの列の対応付け" example="import-mapping" caption="Email には、まだ対応する列がありません。「Use Email」（Email を使う）を押すか、「Import」（インポート）を押してどこに移るかを確かめてください。続けて、合わない項目や、ほかの列が使っている項目も選んでみてください。「Another file」（別のファイル）と「See the customers」（顧客を表示）はブロックの外に出るもので、ここでは移動先がありません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **ファイルの列ごとに 1 行の[テーブル](/components/table)です。** ファイルに書かれているとおりの列名、最初のいくつかの値、対応先の項目を示します。狭い場所では、3 つを縦に並べます。
+- **対応付けはネイティブの[セレクト](/components/select)です。** 必須項目は、そうとわかるグループにまとめて先頭に置きます。「Do not import」（取り込まない）も、ほかと同じ選択肢の 1 つです。
+- **確かな推測は適用し、自信のない推測は提案にとどめます。** 認識できる名前は、最初から対応付けておきます。値だけが手がかりの場合は、行に「Looks like email addresses」（メールアドレスのようです）と示し、1 回押せば採用できます。
+- **日付は、どう読んだかを示します。** 03/04/2026 は、ある国では 4 月、別の国では 3 月です。ここでは 17/04/2026 があるため読み方が 1 つに決まるので、行には「3 April 2026」（2026 年 4 月 3 日）と示し、何も尋ねません。どの値からも決められない場合は、`contact` が Email を提案するのと同じように、その行に両方の読み方を示し、どちらかが選ばれるまで、どの行も準備完了に数えません。
+- **1 つの項目に対応するのは 1 列です。** 同じ項目をもう一度選ぶと対応が移り、下部がどの列から外れたかを伝えます。矢印キーで通過しただけの項目は、元の列に戻ります。
+- **下部が答えです。** 「1,268 of 1,284 rows are ready. 16 have no email and will be skipped.」（1,284 行中 1,268 行が取り込めます。16 行はメールアドレスがないためスキップされます）のように示し、ボタンにも同じ数を繰り返します。
+- **ボタンは常に押せます。** 早すぎる段階で押すと、妨げになっている列にフォーカスが移ります。
+
+列名の行がないファイルも、同じテーブルで扱います。列は「Column 1」（列 1）、「Column 2」（列 2）と呼び、値だけで対応付けます。ファイルの選択と送信はこの前の段階で、[ファイルアップロード](/blocks/file-upload)で行います。
+
+取り込みの後は、同じ場所で、何件取り込めて何件取り込めなかったかを伝えます。時間のかかるインポートはページを離れても続くので、ジョブの一覧がある場所に進行状況を示し、結果はメールで送ります。
+
+## 確認が必要な行 \{#rows\}
+
+メールアドレスのない 16 行なら、そのままスキップすれば済みます。問題の内容が行ごとに違う場合は、行を表示します。それぞれにファイル内の行番号、書かれていたままの値、何が問題かの説明を添えます。ほかの行の取り込みは、これらのせいで止まりません。
+
+4 行は、問題の内容を専用の列に入れたファイルとして持ち出し、表計算ソフトで直して、もう一度取り込めます。書き出し方は[エクスポート](/blocks/export)と同じです。カンマ、引用符、改行を含む値は引用符で囲み、`=`、`+`、`-`、`@` で始まる値は表計算ソフトが数式として実行してしまうので、前にアポストロフィを付けます。取り込むときには、そのアポストロフィを取り除きます。
+
+<PagePreview name="rows" title="確認が必要な行" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={440} tabletHeight={440} phoneHeight={656} caption="4 行をダウンロードして修正し、残りは今すぐ取り込みます。" html={`<section class="container-inline max-w(720) mx-auto" aria-labelledby="rows-title">
+  <div class="sheet">
+    <header class="flex flex-col gap-2xs px-lg pt-lg pb-md">
+      <h2 class="heading heading-sm" id="rows-title">4 rows need a look</h2>
+      <p class="m(0) fg-text-muted (text-wrap:pretty)" role="status" id="rows-status">The other 1,092 rows of subscribers.csv are ready.</p>
+    </header>
+    <div class="px-lg pb-xs">
+      <table class="table-grid table-stack-sm (--table-padding-x:0px)" role="table" aria-labelledby="rows-title" style="--table-columns: 5rem minmax(0, 1fr) minmax(0, 1.2fr); --table-label-width: 4rem">
+        <thead class="table-group" role="rowgroup">
+          <tr class="table-grid-row" role="row">
+            <th class="table-heading" role="columnheader" scope="col">Line</th>
+            <th class="table-heading" role="columnheader" scope="col">In the file</th>
+            <th class="table-heading" role="columnheader" scope="col">What is wrong</th>
+          </tr>
+        </thead>
+        <tbody class="table-group" role="rowgroup">
+          <tr class="table-grid-row" role="row">
+            <th class="table-grid-cell table-primary" role="rowheader" scope="row"><span class="hidden@container(width>=30rem)">Line </span>48</th>
+            <td class="table-grid-cell" role="cell"><code class="font-mono text-sm">daniel.lumen.example</code></td>
+            <td class="table-grid-cell" role="cell">The email has no @.</td>
+          </tr>
+          <tr class="table-grid-row" role="row">
+            <th class="table-grid-cell table-primary" role="rowheader" scope="row"><span class="hidden@container(width>=30rem)">Line </span>312</th>
+            <td class="table-grid-cell" role="cell"><code class="font-mono text-sm">31/02/2026</code></td>
+            <td class="table-grid-cell" role="cell">February has no 31st.</td>
+          </tr>
+          <tr class="table-grid-row" role="row">
+            <th class="table-grid-cell table-primary" role="rowheader" scope="row"><span class="hidden@container(width>=30rem)">Line </span>313</th>
+            <td class="table-grid-cell" role="cell"><code class="font-mono text-sm">lena@northwind.io</code></td>
+            <td class="table-grid-cell" role="cell">The same email is on line 20.</td>
+          </tr>
+          <tr class="table-grid-row" role="row">
+            <th class="table-grid-cell table-primary" role="rowheader" scope="row"><span class="hidden@container(width>=30rem)">Line </span>977</th>
+            <td class="table-grid-cell" role="cell"><code class="font-mono text-sm">gold</code></td>
+            <td class="table-grid-cell" role="cell">There is no plan with this name.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <footer class="flex flex-wrap justify-end gap-xs px-lg py-md bt(1) bt-solid b-line-hair">
+      <a class="btn" id="rows-file" download="subscribers-4-rows.csv" href="data:text/csv;charset=utf-8,%EF%BB%BFline,name,email,plan,since,what%20is%20wrong%0D%0A48,Daniel%20Ortiz,daniel.lumen.example,pro,17%2F04%2F2026,The%20email%20has%20no%20@%0D%0A312,Aiko%20Mori,aiko@northwind.io,hobby,31%2F02%2F2026,February%20has%20no%2031st%0D%0A313,Lena%20Vogel,lena@northwind.io,pro,02%2F03%2F2026,The%20same%20email%20is%20on%20line%2020%0D%0A977,Emma%20Fischer,emma@northwind.io,gold,03%2F04%2F2026,There%20is%20no%20plan%20with%20this%20name%0D%0A">Download 4 rows</a>
+      <button type="button" class="btn btn-primary" id="rows-import">Import 1,092 rows</button>
+    </footer>
+  </div>
+</section>
+<script>
+document.getElementById('rows-import').addEventListener('click', function (event) {
+  var button = event.currentTarget
+  if (button.getAttribute('aria-busy')) return
+  button.setAttribute('aria-busy', 'true')
+  button.textContent = 'Importing'
+  setTimeout(function () {
+    document.getElementById('rows-status').textContent = 'The other 1,092 rows are imported. Import these once they are corrected.'
+    button.remove()
+    document.getElementById('rows-file').focus()
+  }, 1200)
+})
+</script>`} />
+
+## スクリプトが必要な処理 \{#script\}
+
+`columns.js` は、サーバーが読み取った内容、つまり列名、最初のいくつかの値、推測、空のセルの代わりです。`main.js` は、それぞれの行を描き、変更のたびに数え直します。アプリケーションでは、件数はサーバーから受け取ります。サーバーは最初の 3 行だけでなく、すべての行を読んでいるからです。ファイルの送信は選んだときの 1 回だけにして、その後は対応付けだけを送ります。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各セレクトの名前は「Field for contact」（contact の項目）のように対象の列を示し、説明には下の行を関連付けます。ヒント、日付の読み方、合わない理由などです。
+- 下部は `role="status"` なので、変更すると、その結果どうなるかが 1 回読み上げられます。アイコンは装飾で、必要なことはすべて文が伝えます。
+- 合わない項目には `aria-invalid` を指定し、横に理由を示します。
+- 取り込みの後は、結果を示す見出しにフォーカスが移ります。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['table', 'select', 'surface', 'heading', 'spinner', 'link', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['file-upload', 'export', 'table-view']} />

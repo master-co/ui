@@ -1,0 +1,46 @@
+---
+title: "문서 편집기"
+description: "조용한 프레임 안에서 작성 중인 페이지입니다. 개요, 본문 옆의 댓글, 함께 보고 있는 사람, 저장 상태를 둡니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+누군가 여기서 한 시간 동안 글을 쓰므로, 페이지는 가운데를 본문에 내주고 나머지는 조용하게 둡니다. 개요는 시작 쪽에서 소제목을 따라가고, 댓글은 끝 쪽에서 해당하는 글 옆에 놓이며, 맨 위의 한 단어가 마지막 문장이 저장되었는지 알려 줍니다. 프레임은 트레이 위의 [고정형 앱 셸](/pages/app-shell#fixed)이며, 본문은 그 위의 시트입니다.
+
+<PagePreview name="default" title="문서 편집기" example="document" caption="무언가를 써 보고 Saved(저장됨) 표시를 지켜보세요. 소제목을 바꾸면 개요가 따라 바뀝니다. 단어 몇 개를 선택해 Comment(댓글)를 누르거나, Misaki에게 답글을 달거나, 댓글을 해결한 뒤 실행을 취소해 보세요. Tablet(태블릿)을 고르면 댓글이 드로어로 옮겨 갑니다." />
+
+본문은 [Tiptap](https://tiptap.dev)이 담당합니다. 예제는 문서를 페이지 안에 담고 있고, Kenta의 캐럿은 멈춰 있으며, 입력이 잠시 멈추면 저장된 것으로 칩니다. 이 셋은 애플리케이션에서 서버에 연결합니다. 폼의 필드 하나로 쓰는 에디터는 [리치 텍스트](/guide/rich-text)에서 시작하세요. 읽기만 하는 페이지에는 [아티클](/pages/article)을 사용하세요.
+
+## 구성 방식 \{#how-it-is-built\}
+
+- **에디터에는 상자가 없습니다.** 페이지 전체가 문서일 때 [에디터](/components/editor)의 오목한 영역과 후광은 아무 의미가 없으므로, `(background:transparent)`와 `(box-shadow:none)`으로 없앱니다.
+- **도구는 머물고 본문은 스크롤됩니다.** 헤더와 도구 모음은 `grow(1) min-h(0)`인 [스크롤 영역](/components/scroll-area) 위의 행입니다.
+- **개요는 본문에서 작성합니다.** [목차](/components/toc)는 편집할 때마다 소제목을 가져옵니다. 하나를 누르면 캐럿이 그곳에 놓여, 다음에 누르는 키가 그 섹션에 입력됩니다.
+- **댓글은 글에 묶입니다.** 엔진은 범위를 데커레이션으로 보관하며, 데커레이션은 편집할 때마다 함께 움직이고 문서에는 들어가지 않습니다. [강조 표시](/components/mark)가 글에 선을 긋고, 열려 있는 댓글의 글에는 바탕색도 칠하므로, 색 없이도 둘이 구별됩니다. 글이 삭제되어도 댓글은 남아 그 사실을 알립니다.
+- **댓글은 하나만 열립니다.** 열린 댓글은 답글 필드와 해결 버튼과 함께 시트 위에 있고, 나머지는 트레이 위의 글입니다. 표시된 글에 캐럿을 두면 댓글이 열리고, 인용된 글을 누르면 본문에서 보여 줍니다.
+- **해결은 되돌릴 수 있습니다.** [토스트](/components/toast)에서 댓글을 되살릴 수 있으며, 그동안 범위를 보관하므로 다른 편집을 한 뒤에도 실행 취소가 글을 찾습니다.
+- **함께 있는 사람은 아바타와 캐럿으로 보입니다.** 헤더에 아바타 두 개, 본문에 이름이 붙은 [공동 작업자 커서](/components/presence) 캐럿이 있으며, 페이지에서 색은 이것뿐입니다.
+- **저장은 이름 옆의 말 한마디입니다.** “Saving…”(저장 중), “Saved”(저장됨), “Offline, kept here”(오프라인, 여기에 보관됨) 중 하나입니다. 결정할 것이 없으므로 버튼도 없습니다.
+
+## 태블릿과 휴대폰 \{#responsive\}
+
+셸이 64rem보다 좁으면 댓글은 [드로어](/components/dialog#drawer)로 옮겨 가며, 헤더에 있는 댓글 수를 표시한 버튼으로 엽니다. `moveBefore()`로 요소를 옮기므로 쓰다 만 답글도 함께 갑니다. 48rem보다 좁으면 개요, 돌아가는 링크, 계정이 시작 쪽 드로어로 옮겨 갑니다.
+
+도구 모음은 한 줄을 유지합니다. 시트가 36rem보다 좁으면 번호 목록, 인용문, 코드가 More formatting(서식 더 보기)이라는 [메뉴](/components/menu)로 들어가고, 28rem보다 좁으면 글머리 목록도 따라 들어갑니다. 아바타는 헤더에서 빠지며, 누가 있는지는 캐럿이 계속 알려 줍니다.
+
+## 접근성 \{#accessibility\}
+
+- 랜드마크는 Documents(문서)라는 이름의 사이드바, 이어서 `<main>`, 이어서 Comments(댓글)라는 이름의 `<aside>`입니다. 제목은 `<h1>`이며 편집할 수 있습니다.
+- 건너뛰기 링크는 개요를 지나 본문으로 갑니다. 도구 모음은 정지점 하나이며, 그 안에서는 화살표 키로 이동합니다.
+- <kbd>Ctrl</kbd> 또는 <kbd>Command</kbd>와 <kbd>Alt</kbd>, <kbd>M</kbd>을 함께 누르면 선택한 글에 댓글을 시작하고, <kbd>Esc</kbd>를 누르면 그만두고 본문으로 돌아갑니다.
+- Resolve(해결) 뒤에는 포커스가 다음 댓글로 가고, 마지막 댓글이었다면 제목으로 갑니다. 실행을 취소하면 돌아온 댓글에 포커스를 둡니다.
+- 저장은 문장마다 일어나므로 알리지 않습니다. 댓글 추가와 답글은 알립니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['editor', 'toolbar', 'menu', 'toc', 'thread', 'composer', 'mark', 'presence', 'scroll-area', 'popover', 'copy', 'toast', 'avatar', 'dialog', 'skip']} />
+
+<ComponentLinks kind="blocks" slugs={['comments', 'share', 'sidebar']} />
+
+<ComponentLinks kind="pages" slugs={['app-shell', 'article', 'assistant', 'studio']} />

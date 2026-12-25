@@ -1,0 +1,130 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A chart card is one chart as a panel of a dashboard, for a reader who wants the answer first and the drawing second. The title says what the chart shows happening, "Frankfurt passed Tokyo on Tuesday", and the subject and the dates stand under it. Below come the figure, a switch for the period and the [chart](/components/chart), here a [line](/charts/line) for each region.
+
+<PagePreview name="default" title="Chart card" example="chart-card" caption="Choose a period, hide a region from the legend, or open the menu to see the table and save the data. The numbers are made up." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. The [card](/components/card) is a size container, so the panel answers to its own width: a third of a dashboard, half of it, or a phone.
+
+It needs a script: `main.js` draws the chart, adds up the figure, keeps the title in step with what is shown, and fills the table and the file. `data.js` holds what a server would send for each period, with its title and the regions that title speaks of.
+
+## What is in it \{#anatomy\}
+
+- **The title is the finding.** It changes with the period, because the week, the month and the year each have something else to say. Where nothing stands out, let the subject be the title. The card does so by itself when the reader hides a region the title speaks of: "Frankfurt passed Tokyo" over a plot without Frankfurt would be a claim nobody can check.
+- **The finding is marked on the plot.** A `references` entry draws a dashed line at the moment behind the title, the day Frankfurt takes the lead or the month it expanded, and says in a few words what happened there.
+- **The figure is the sum of the lines.** It is a [stat](/components/stat) with its change and what that is held against. Its label says whose sum it is, the three busiest of 14 regions. Hide one from the legend, and the figure, the label and the change leave it out as well, so the number over a chart is always the number in it. With none shown there is no figure, and the card says where to choose one.
+- **The period is a [segmented](/components/segmented) group of radios**, and it changes the title, the dates, the figure and the drawing together. A region that was hidden stays hidden.
+- **Each region keeps its color** everywhere in the product: the series name a [category](/components/category).
+- **The menu holds the data.** "Show as a table" lays a [table](/components/table) over the chart, which keeps its place and its height, so nothing moves. "Download CSV" saves the same rows. Both hold the regions that are shown, in full where the plot rounds them: [`chartRows()` and `chartCsv()`](/components/chart#table) read the options the chart was drawn from, without the series that were hidden.
+- **A month still running is dashed.** `partial` draws the line into December so, and it is not read as a fall.
+
+A line shows a direction, so its scale may start above zero, as it does for the week and the month here. Bars may not.
+
+The words over the chart change their length with the period, and the switch must not move from under the finger that changed them. So in a card under 42rem the comparison has a line of its own, long or short, and in a narrow one the header keeps room for a title of two lines, with the subject and the dates running the whole width under the menu's button.
+
+## Loading, nothing yet, failed \{#states\}
+
+Here is the same card at a third of a dashboard, without its figure and its switch. A finding has one line there, so the loaded card says "Frankfurt passed Tokyo" and leaves the day to the plot. The three other states have the height of the finished one, and their plots start where its plot does, so a row of cards does not jump as they load. None of them knows a finding, so the title is the subject.
+
+<PagePreview name="states" title="Loading, nothing yet, failed" behaviors bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={376} tabletHeight={384} phoneHeight={1040} html={`<div class="container-inline">
+  <div class="grid gap-md grid-cols(1) grid-cols(3)@container(--2xl)">
+    <section class="card min-h(316) min-h(332)@container(--2xl) min-h(316)@container(--4xl)" aria-labelledby="chart-loading-title">
+      <header class="card-header">
+        <h2 class="card-title" id="chart-loading-title">Requests by region</h2>
+        <p class="card-description" role="status">Loading the last 7 days…</p>
+      </header>
+      <figure class="chart" id="chart-loading" style="--chart-height: 9rem" aria-busy="true"></figure>
+    </section>
+
+    <section class="card min-h(316) min-h(332)@container(--2xl) min-h(316)@container(--4xl)" aria-labelledby="chart-none-title">
+      <header class="card-header">
+        <h2 class="card-title" id="chart-none-title">Requests by region</h2>
+        <p class="card-description">The last 7 days</p>
+      </header>
+      <figure class="chart" id="chart-none" style="--chart-height: 9rem"></figure>
+      <footer class="card-footer">
+        <a class="btn btn-sm" href="#deploy">Deploy a project</a>
+      </footer>
+    </section>
+
+    <section class="card min-h(316) min-h(332)@container(--2xl) min-h(316)@container(--4xl)" aria-labelledby="chart-failed-title">
+      <header class="card-header">
+        <h2 class="card-title" id="chart-failed-title" tabindex="-1">Requests by region</h2>
+        <p class="card-description fg-danger" role="status" id="chart-failed-note">The last 7 days did not load</p>
+      </header>
+      <figure class="chart" id="chart-failed" style="--chart-height: 9rem"></figure>
+      <footer class="card-footer">
+        <button type="button" class="btn btn-sm" id="chart-failed-retry">Try again</button>
+      </footer>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  const regions = [
+    { name: 'Tokyo', category: 'blue', values: [627, 515, 495, 640, 662, 657, 651] },
+    { name: 'Frankfurt', category: 'orange', values: [596, 478, 455, 604, 688, 716, 722] },
+    { name: 'Virginia', category: 'teal', values: [488, 392, 380, 491, 510, 499, 497] }
+  ]
+  const known = regions.map(function (region) { return { name: region.name, category: region.category, values: [] } })
+  const draw = function (id, series, empty) {
+    return MasterUI.chart(document.getElementById(id), {
+      type: 'line',
+      label: 'Requests by region, 18 to 24 Dec',
+      labels: ['Fri 18', 'Sat 19', 'Sun 20', 'Mon 21', 'Tue 22', 'Wed 23', 'Thu 24'],
+      empty: empty,
+      min: series === regions ? 300 : undefined,
+      format: function (value) { return value + 'K' },
+      tickFormat: function (value) { return value + 'K' },
+      series: series
+    })
+  }
+  draw('chart-loading', known, '')
+  draw('chart-none', [], 'No requests yet')
+  let failed = draw('chart-failed', [], 'No connection')
+  const chart = document.getElementById('chart-failed')
+  const retry = document.getElementById('chart-failed-retry')
+  const note = document.getElementById('chart-failed-note')
+  const title = document.getElementById('chart-failed-title')
+  retry.addEventListener('click', function () {
+    failed()
+    chart.setAttribute('aria-busy', 'true')
+    failed = draw('chart-failed', known, '')
+    note.classList.remove('fg-danger')
+    note.textContent = 'Loading the last 7 days…'
+    title.focus()
+    retry.closest('.card-footer').hidden = true
+    setTimeout(function () {
+      failed()
+      chart.removeAttribute('aria-busy')
+      failed = draw('chart-failed', regions)
+      title.textContent = 'Frankfurt passed Tokyo'
+      note.innerHTML = '<span class="sr-only">Loaded. Frankfurt passed Tokyo. </span>Requests, 18 to 24 Dec'
+    }, 1200)
+  })
+})
+</script>`} />
+
+- **Loading**: the dates and the regions are known before the numbers, so the chart is drawn with them and with series that have no values yet. `aria-busy="true"` on the figure makes the plot between them a [skeleton](/components/skeleton).
+- **Nothing yet**: the chart keeps its dates and says "No requests yet" where the lines would be, and the footer has what brings the first one.
+- **Failed**: the line under the title says so in the danger ink, the plot says why if that is known, and "Try again" is in the card that failed, not at the top of the page. Press it: the card goes back to loading, and the focus moves to the title, since the button leaves.
+
+A refresh of numbers already on show is none of these. Keep the old ones until the new ones are there.
+
+## Accessibility \{#accessibility\}
+
+- The panel is a `<section>` named by its title.
+- The chart is a list with one tab stop: the arrow keys go from day to day, and each day is a sentence with every region's value. The legend is checkboxes.
+- One `role="status"` says what a press changed: the new title and figure after a period, the figure after a region is hidden, and that the table has taken the chart's place. In a card that loads, the line under the title is that status, and it says "Loaded" and the finding when the numbers are there.
+- The [menu](/components/menu) is a popover of buttons; the focus goes back to its button after a choice. The table scrolls in a named region the keyboard can reach.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['chart', 'card', 'stat', 'segmented', 'menu', 'table', 'scroll-area', 'category', 'skeleton']} />
+
+<ComponentLinks kind="charts" slugs={['line', 'area', 'bar']} />
+
+<ComponentLinks kind="blocks" slugs={['kpi-cards', 'traffic-sources', 'date-filter']} />
+
+<ComponentLinks kind="pages" slugs={['dashboard']} />

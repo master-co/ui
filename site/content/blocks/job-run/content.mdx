@@ -1,0 +1,63 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A job run is what someone opens after a message says a deployment did not go out. They want to know what stopped it, what that kept from happening, and whether to try again. The stages stand in the order they run, each job is a row of a [list](/components/list), and the job that failed is already open under them as a [trace](/components/trace) of its steps.
+
+<PagePreview name="default" title="Job run" example="job-run" touchHeight={{ desktop: 728, tablet: 856, phone: 1192 }} caption="Open any job to see its steps. Run the browser tests again: what passed is kept, the rest follows by itself, and it can be stopped on the way. The clock runs eight times faster than a real one." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width: in a wide page, a sidebar's worth of room or a dialog.
+
+## What is in it \{#anatomy\}
+
+- **The first sentence answers for the whole page**: which job failed, that nothing went out, and what the site still serves. Someone who only had to know whether visitors are affected can stop reading there.
+- **Stages are columns, and they are numbered.** Jobs in one column run side by side, and a column starts once the one before it has passed. Two columns stand in a middle width and one on a phone, where the numbers still say which comes next.
+- **Only a failure has a color.** A passed job has a quiet check, a job that never started an open ring and the words “Not run”. The red mark is the one thing on the page that stands out, because it is the one to look at.
+- **How long it took ends each row**, in tabular figures, so the slow job is found by running an eye down the edge.
+- **A job opens in place.** The chosen row rises from the well as a small sheet and its steps are read under the stages. A step that failed says why in the lines the tests printed, not in the whole [log](/blocks/log-viewer).
+- **A job that did not start says what it waits for.** “Waits for browser tests” stands where the others say their time, so nobody looks for an error that is not there.
+- **The primary button names the job it runs again.** What passed is not run twice. While it runs, the button gives its place to Stop, and once everything has passed, to a link to the site.
+
+## Where the time went \{#time\}
+
+A run in which everything passed raises another question when it still takes too long. Drawn on one scale of time as a [gantt](/components/gantt), it shows which jobs ran beside each other and which one everybody waited for.
+
+<PagePreview name="time" title="Where the time went" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={448} tabletHeight={448} phoneHeight={640} html={`<section class="card container-inline max-w(760) mx-auto" aria-labelledby="run-time-title">
+  <header class="card-header">
+    <h2 class="card-title" id="run-time-title">Browser tests take 1 min 4 s of 2 min 27 s</h2>
+    <p class="card-description">Deployment of 4f021c8, <time datetime="2026-12-25T11:40">today at 11:40</time>. Lint and types already run beside the unit tests.</p>
+  </header>
+  <div class="card-body">
+    <ol class="gantt" style="--gantt-from: 0; --gantt-to: 5" aria-label="Jobs, by when they ran">
+      <li class="gantt-row gantt-scale" aria-hidden="true"><ol class="gantt-ticks"><li>0 s</li><li>30 s</li><li>1 min</li><li>1:30</li><li>2 min</li></ol></li>
+      <li class="gantt-row" style="--from: 0; --to: .3"><span class="gantt-label">Lint <span class="text-xs fg-text-muted font-regular">9 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:00 to 0:09</span></span></li>
+      <li class="gantt-row" style="--from: 0; --to: .233"><span class="gantt-label">Types <span class="text-xs fg-text-muted font-regular">7 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:00 to 0:07</span></span></li>
+      <li class="gantt-row" style="--from: 0; --to: .6"><span class="gantt-label">Unit tests <span class="text-xs fg-text-muted font-regular">18 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:00 to 0:18</span></span></li>
+      <li class="gantt-row" style="--from: .6; --to: 2.2"><span class="gantt-label">Build <span class="text-xs fg-text-muted font-regular">48 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:18 to 1:06</span></span></li>
+      <li class="gantt-row" aria-current="true" style="--from: 2.2; --to: 4.333"><span class="gantt-label">Browser tests <span class="text-xs fg-text-muted font-regular">1 min 4 s</span></span><span class="gantt-bar"><span class="sr-only">from 1:06 to 2:10</span></span></li>
+      <li class="gantt-row" style="--from: 2.2; --to: 3.233"><span class="gantt-label">Accessibility <span class="text-xs fg-text-muted font-regular">31 s</span></span><span class="gantt-bar"><span class="sr-only">from 1:06 to 1:37</span></span></li>
+      <li class="gantt-row" style="--from: 4.333; --to: 4.8"><span class="gantt-label">Send to regions <span class="text-xs fg-text-muted font-regular">14 s</span></span><span class="gantt-bar"><span class="sr-only">from 2:10 to 2:24</span></span></li>
+      <li class="gantt-row" style="--from: 4.8; --to: 4.9"><span class="gantt-label">Switch atlas.dev <span class="text-xs fg-text-muted font-regular">3 s</span></span><span class="gantt-bar"><span class="sr-only">from 2:24 to 2:27</span></span></li>
+    </ol>
+  </div>
+</section>`} />
+
+The title is the finding, and the bar it is about is the one in ink. How long a job took stands beside its name, since most bars are too short to hold it; when it began and ended is there for a screen reader.
+
+## What needs a script \{#script\}
+
+The run and the steps of the failed job are markup a server writes. `main.js` opens a job, starts the run again and draws what it reports. While the run goes on, the steps follow the job that is running, until the reader opens another one: then the page stays where they are.
+
+## Accessibility \{#accessibility\}
+
+- The stages are an ordered list, so their numbers are hidden from a screen reader, which counts them itself. Each has a heading and a list of its jobs, so “Test, 2 items” is heard before the jobs themselves.
+- A row says its state before its time, as “Browser tests, Failed, 1 min 4 s”. The marks are hidden, and no state is said by color alone.
+- The open job is `aria-current`, and its row names the region it fills with `aria-controls`.
+- Starting and stopping move the focus to the button that takes the pressed one's place. The start of each job, the stop and the end are said in a `role="status"`, with how many jobs are done; the seconds are not.
+
+## Related \{#related\}
+
+A list where every row waits for the one before it needs no stages: that is a [trace](/components/trace). Steps a person takes are [steps](/components/steps), and things that happened, with their times, are a [timeline](/components/timeline). The lines a job printed are read in a [log viewer](/blocks/log-viewer).
+
+<ComponentLinks slugs={['list', 'trace', 'gantt', 'badge', 'code', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['log-viewer', 'change-review', 'webhooks']} />

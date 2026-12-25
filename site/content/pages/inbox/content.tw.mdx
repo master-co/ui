@@ -1,0 +1,49 @@
+---
+title: "收件匣"
+description: "資料夾、對話清單，以及正在閱讀並回覆的那一則，各自捲動；手機上一次顯示一個。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+收件匣是某個人整個上午回覆別人的地方：瀏覽清單、打開新的、回覆，再看下一則。它有三個窗格：資料夾、單一資料夾中的對話，以及正在閱讀、回覆框位於底部的對話。版面採用[固定式應用程式框架](/pages/app-shell#fixed)，因此每個窗格各自捲動。
+
+<PagePreview name="default" title="收件匣" example="inbox" caption="打開一則對話、選「Note」（備註），或按「Solve」（解決）：下一則隨即開啟，浮動通知可以復原。選一個資料夾或主題，再搜尋看看。選擇「平板」或「手機」：空間只夠一個窗格，對話上方的按鈕可回到清單。" />
+
+用在團隊共同處理來信的情境。如果是個人郵件、要在清單上直接封存或延後處理，用[郵件列表](/blocks/mail-list)區塊。在既有頁面中呈現單一案件、上方附基本資料，用[客服對話](/blocks/support-conversation)區塊。要查閱或修改一批紀錄，則用[清單與詳細內容](/pages/master-detail)。
+
+範例把八則對話寫在頁面裡：傳送、指派、延後和解決只改變畫面上的內容，沒有其他作用。
+
+## 建構方式 \{#how-it-is-built\}
+
+- **資料夾就是框架的側邊欄。** 一個[導覽清單](/components/nav)，每列末端是數量。主題列在一個 `nav-label` 之下。
+- **另外兩個窗格共用一塊面板。** `<main class="sheet container-inline flex overflow-hidden">` 中放清單 `w(336)@container(--3xl) shrink(0)` 和閱讀區 `grow(1) basis(0) min-w(0)`，兩者之間一條細線。
+- **三個區域捲動，頁面本身不捲。** 側邊欄透過 `shell-sidebar` 捲動。清單和訊息各是一個帶 `grow(1) min-h(0)` 的[捲動區域](/components/scroll-area)，還有內容時邊緣會淡出。搜尋、標頭和回覆框始終不動。
+- **每一列提供足以做選擇的資訊。** 主旨、寄件人與來源，以及最後一句話，各占一行。新對話的標題較粗，並附寫明狀態的[徽章](/components/badge)。
+- **對話是[討論串](/components/thread)，不是訊息泡泡。** 客服信件很長，訊息之間還夾著事件和內部備註。
+- **「Reply」（回覆）和「Note」（備註）共用一個[訊息編輯器](/components/composer)。** 工具列中的選項也會改變按鈕，「Send」（傳送）變成「Add note」（新增備註），避免內部意見因為習慣而被寄出。
+- **解決後自動開啟下一則。** 該對話離開清單，下一則遞補上來，焦點在它的標題上，[浮動通知](/components/toast)提供復原。通知停在訊息編輯器上方，`bottom(120)@xs`，因此永遠不會蓋住傳送按鈕。
+
+## 平板與手機 \{#responsive\}
+
+面板寬度小於 48rem 時只容得下一個窗格。在平板上，資料夾仍留在旁邊；在手機上，它們連同帳戶移進[抽屜](/components/dialog#drawer)。
+
+由一個類別決定顯示哪個窗格：`hidden@container(--max-3xl)` 在顯示清單時加在閱讀區上，顯示對話時加在清單上。對話上方有一個以所返回資料夾命名的按鈕，只在這種情況下出現，`hidden@container(--3xl)`。按 <kbd>Esc</kbd> 也能返回，焦點回到讀者剛離開的那一列。
+
+在實際應用程式中，開啟中的對話應寫進網址，例如 `/inbox/4863`，讓瀏覽器本身的上一頁也有同樣效果。
+
+## 無障礙 \{#accessibility\}
+
+- 地標包括含 Folders 導覽的 `<aside>`，以及 `<main>`。在主要區域中，清單是以 `<h1>`（目前資料夾名稱）命名的區段，閱讀區是名為 Conversation 的區段。每則對話是以其 `<h2>` 命名的 `<article>`。
+- 訊息區的控制項很少，因此該區域帶有 `tabindex="0"` 和名稱，可用按鍵捲動。
+- 開啟中的那一列帶 `aria-current="true"`。面板夠寬時，焦點留在該列，由 `role="status"` 說出主旨；閱讀區取代清單時，焦點移到主旨上。
+- 同一個狀態區域也說明搜尋、篩選或切換資料夾後剩幾則對話，以及指派給了誰。
+- 按 <kbd>Ctrl</kbd> 或 <kbd>Command</kbd> 加 <kbd>Enter</kbd> 傳送。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['nav', 'list', 'thread', 'composer', 'segmented', 'scroll-area', 'badge', 'avatar', 'select', 'menu', 'toast', 'empty', 'dialog', 'skip']} />
+
+<ComponentLinks kind="blocks" slugs={['mail-list', 'support-conversation', 'notification-inbox']} />
+
+<ComponentLinks kind="pages" slugs={['app-shell', 'master-detail', 'customer']} />

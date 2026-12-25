@@ -1,0 +1,112 @@
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
+
+A barcode is a short value that a scanner reads: a parcel's number, a member's card, an asset's tag. It is drawn as Code 128, dark bars on a light plate in both themes, because a scanner looks for dark on light. The characters stand under the bars, for the person who has to type them when the scanner does not read.
+
+<ComponentPreview name="default" height={208} title="Barcode" background="plain" bodyClass="flex items-center justify-center p-lg" behaviors html={`<div class="barcode" data-value="ATL20487719">
+  <svg class="barcode-code" role="img" aria-label="Barcode of parcel ATL20487719"></svg>
+  <span>ATL20487719</span>
+</div>`} />
+
+## Drawing the code \{#drawing\}
+
+Write the value in `data-value` and attach the behavior: it encodes the value and writes one path into the drawing. Change the attribute and the code is drawn again.
+
+<ComponentPreview name="value" height={312} title="Another value" background="plain" bodyClass="flex flex-col items-center justify-center gap-lg p-lg" behaviors html={`<div class="barcode" id="tag" data-value="DESK-07">
+  <svg class="barcode-code" role="img" aria-label="Barcode of the tag"></svg>
+  <span id="tag-text">DESK-07</span>
+</div>
+<div class="field w-full max-w(264)">
+  <label for="tag-value">Tag</label>
+  <input class="input" id="tag-value" value="DESK-07" maxlength="16" pattern="[ -~]+" required autocomplete="off" spellcheck="false" aria-describedby="tag-error">
+  <p class="field-error" id="tag-error">Enter letters, figures or signs without accents.</p>
+</div>
+<script>
+  document.getElementById('tag-value').addEventListener('input', function (event) {
+    if (!event.target.validity.valid) return
+    document.getElementById('tag').dataset.value = event.target.value
+    document.getElementById('tag-text').textContent = event.target.value
+  })
+</script>`} />
+
+A server or a build can draw it instead, with `barcodeLayout()`. It reads no element and returns the `viewBox` and the path as data; the page then needs no script.
+
+```js
+import { barcodeLayout } from '@master/ui/behaviors/barcode.js'
+
+const { viewBox, d } = barcodeLayout('ATL20487719')
+const drawing = `<svg class="barcode-code" viewBox="${viewBox}" preserveAspectRatio="none"
+  role="img" aria-label="Barcode of parcel ATL20487719"><path d="${d}"/></svg>`
+```
+
+Code 128 holds the letters, figures and signs of ASCII. Any other character cannot be written: `barcodeLayout()` throws a `RangeError` that names it, and the behavior reports the error and leaves the drawing as it was. Plain values only: the code does not carry the FNC1 mark that GS1-128 labels start with.
+
+## Width \{#width\}
+
+A longer value makes a wider code. `--barcode-module` is the width of the narrowest bar, 2px, and the drawing is forty of them tall. Two figures side by side share one symbol, so twelve figures are narrower than the seven characters of `DESK-07`, and the two hyphens in the last value cost it 88px.
+
+| Value | Characters | At 2px | At least |
+| --- | --- | --- | --- |
+| `204877` | 6 figures | 176px | 110px |
+| `204877190042` | 12 figures | 242px | 152px |
+| `DESK-07` | 7 | 264px | 165px |
+| `ATL20487719` | 11 | 286px | 179px |
+| `ATL-2048-7719` | 13 | 374px | 234px |
+
+Keep the module a whole number of pixels, so every bar is as wide as it should be on any screen. In a room too narrow for the value, the bars narrow together and keep their height. "At least" is the room a value needs, 1.25px a module: with less, a screen that has one pixel to a CSS pixel no longer draws the bars apart. Then use fewer characters, or a [QR code](/components/qr).
+
+The light margin at either end belongs to the code. It is inside the drawing, so nothing you put beside the plate can come into it.
+
+A laser scanner reads a code in print and rarely on a screen. For a card on a phone, the desk needs a scanner with a camera.
+
+## On a ticket \{#ticket\}
+
+A [ticket](/components/ticket)'s stub is what a gate scans. The plate stays light on a dark ticket, and its number is what the clerk types.
+
+<ComponentPreview name="ticket" height={424} mediumHeight={424} narrowHeight={464} title="On a ticket" behaviors bodyClass="flex items-center justify-center p-lg" html={`<article class="ticket w-full max-w(360)">
+  <div class="ticket-body">
+    <p class="eyebrow">Parcel for Atlas Labs</p>
+    <p class="heading heading-lg mt-2xs">Locker 12, door C</p>
+    <dl class="data-list mt-md">
+      <div class="data-list-item"><dt class="data-list-term">Arrived</dt><dd class="data-list-value">Fri 25 Dec, 09:40</dd></div>
+      <div class="data-list-item"><dt class="data-list-term">Held until</dt><dd class="data-list-value">Mon 4 Jan</dd></div>
+    </dl>
+  </div>
+  <div class="ticket-stub flex justify-center">
+    <div class="barcode" data-value="204877190042">
+      <svg class="barcode-code" role="img" aria-label="Barcode that opens the locker"></svg>
+      <span>2048 7719 0042</span>
+    </div>
+  </div>
+</article>`} />
+
+## Accessibility \{#accessibility\}
+
+- The drawing is an image: `role="img"` with an `aria-label` that says what it is for, "Barcode that opens the locker".
+- The characters are text under the bars, so they can be read aloud, selected and typed. Never leave them out: a scanner fails more often than a person who reads.
+- The plate and the bars keep their colors with forced colors on, because a code in the system's colors may not scan. The plate gains an outline there.
+
+## React, Svelte and Vue \{#frameworks\}
+
+The `barcode` component writes the plate and the drawing from `barcodeLayout()` as it renders, so a server sends the code in its first HTML and no behavior is attached. `value` is what the code holds and `label` the image's name. The characters under the bars are the value; children take their place, for a number that reads better in groups. Copy it into the project with `npx master-ui add barcode`; [React, Svelte and Vue](/guide/frameworks) says how the components are built and used.
+
+<FrameworkSource name="barcode" />
+
+## Classes \{#classes\}
+
+<ContractTable name="barcode" />
+
+## Custom properties \{#custom-properties\}
+
+<ContractTable name="barcode" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['qr', 'ticket', 'copy', 'flip']} />
+
+## Source \{#source\}
+
+<ComponentSource name="barcode" />

@@ -1,0 +1,46 @@
+---
+title: "助理"
+description: "過往對話、目前開啟的這一則，以及旁邊正在產出的文件，下方的訊息編輯器固定不動。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+會寫東西的助理需要兩個地方：一個用來討論工作，一個用來閱讀成果。對話放在中間，它產出的計畫、程式碼或電子郵件放在旁邊，分版本保存，讓你一邊要求下一次修改、一邊閱讀。過往對話是起始側的一份清單。版面採用[固定式應用程式框架](/pages/app-shell#fixed)。
+
+<PagePreview name="default" title="助理" example="assistant" caption="按一個建議，看計畫改到第 3 版，或中途停止回答。開啟 redirects.json、關閉文件、開始新對話。選擇「平板」或「手機」：文件會移進抽屜。" />
+
+當助理本身就是產品，而且會產出要保留的東西時，使用這個版面。放在其他頁面裡的對話，用 [AI 對話](/blocks/ai-chat)區塊。如果主角是使用者自己撰寫、設定放在旁邊，用[工作區](/pages/app-shell#workspace)。
+
+回答是預先準備好的，以計時器模擬串流。在你的產品中，模組要在 `wait()` 等待的地方讀取下一段資料，並向伺服器索取文件。
+
+## 建構方式 \{#how-it-is-built\}
+
+- **三欄，其中一欄可以關閉。** `shell shell-fixed` 搭配 `shell-sidebar`、`shell-main` 和 `shell-aside`。`--shell-aside: 44cqi` 讓文件占框架的一定比例，因此它和對話會一起變窄。關閉時在 `aside` 上設定 `hidden`。
+- **對話維持固定行寬。** 各輪對話和[訊息編輯器](/components/composer)放在 `w-full max-w(720) mx-auto` 裡，所以關閉文件時，行不會跟著變長。
+- **每一欄只有一個捲動區域。** 各輪對話放在帶有 follow 行為的[捲動區域](/components/scroll-area)裡：回答生成時保持貼在末端，讀者往回捲時就放手，並提供一個跳到最新訊息的按鈕。訊息編輯器位於它下方。
+- **只有讀者的訊息用訊息泡泡。** 回答往往很長，還有檔案、清單和程式碼，因此直接排在頁面上。回答上方的那一行是[追蹤記錄](/components/trace)，說明讀了什麼、花了多久。
+- **文件在討論串裡是一張卡片，在旁邊是一個頁面。** 卡片是一個[檔案](/components/file)按鈕，停留在產生它的位置。頁面上有兩個下拉選單，一個選文件，一個選版本。
+- **修改處要在原地呈現。** 回答新增一個段落時，頁面會開啟新版本並捲到該段。框架較窄時不會自動開啟任何東西：抽屜會蓋住回答。
+- **「Send」（送出）按鈕會變成「Stop」（停止）。** 兩者位於同一處。按 <kbd>Esc</kbd> 也能停止，已經寫出的內容會保留，並附一行說明回答已停止。
+
+## 平板與手機 \{#responsive\}
+
+框架寬度小於 64rem 時收起文件欄，小於 48rem 時收起側邊欄。此時文件改由標頭中的按鈕開啟，顯示在寬度相當於一頁的[抽屜](/components/dialog#drawer)裡。用的是同一批元素，以 `moveBefore()` 搬移，因此版本和讀到的位置都會跟著走。對話清單和帳戶則收在起始側的抽屜。
+
+## 無障礙 \{#accessibility\}
+
+- 地標包括名為 Conversations 的側邊欄、`<main>`，以及名為「What the assistant made」的 `<aside>`。目前開啟對話的標題是 `<h1>`，文件標題是 `<h2>`。
+- 各輪對話位於 `role="log"` 中。段落在文字陸續到達時帶有 `inert`，完整後才納入記錄，因此只會朗讀一次。切換到另一則對話時，記錄保持靜默。
+- 每一輪是誰發言寫在文字裡，視覺上隱藏：「You」（你）和「Assistant」（助理）。
+- 按下建議後，焦點在「Stop」按鈕上；回答結束時，焦點移到輸入欄位。
+- 關閉文件後，焦點移到可以重新開啟它的按鈕。
+- 開啟減少動態效果時，回答以段落為單位逐段出現。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['composer', 'message', 'trace', 'file', 'scroll-area', 'caret', 'shimmer', 'copy', 'timeline', 'code', 'select', 'nav', 'dialog', 'skip']} />
+
+<ComponentLinks kind="blocks" slugs={['ai-chat', 'sidebar', 'comments']} />
+
+<ComponentLinks kind="pages" slugs={['app-shell', 'studio', 'document', 'inbox']} />

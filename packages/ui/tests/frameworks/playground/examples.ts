@@ -54,6 +54,7 @@ export const examples: Record<string, Record<string, unknown>> = {
   'panel': { value: { x: 24, y: 24, width: 288, height: null, minimized: false } },
   'password': { revealLabel: 'Show password', 'aria-label': 'Password', autocomplete: 'current-password' },
   'player': { src: '/demo/recording.m4a', label: 'A short recording' },
+  'barcode': { value: 'ATL-2048-7719', label: 'Barcode of parcel ATL-2048-7719' },
   'qr': { value: 'https://atlas.dev/t/8F2K-QX41', label: 'QR code that opens your ticket on a phone', marked: true },
   'transcript': { cues: [{ start: 0.3, text: 'This is a short recording.' }, { start: 3, text: 'It says a few words.' }] },
   'log': { rows: ['Cloning master-co/ui', 'Installing packages'], latestLabel: 'Jump to latest', 'aria-label': 'Build log' },
@@ -82,6 +83,7 @@ export const examples: Record<string, Record<string, unknown>> = {
     ],
   },
   'gradient': { value: { type: 'linear', angle: 90, center: [50, 50], stops: [{ id: 'dawn', offset: 0, color: '#ff6a00' }, { id: 'dusk', offset: 100, color: '#4f46e5' }] } },
+  'hold': { again: 'Press again to delete' },
 }
 
 /** What each component gives out, so the playground listens for that and nothing else. */

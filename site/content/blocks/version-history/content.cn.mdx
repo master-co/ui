@@ -1,0 +1,65 @@
+---
+title: "版本历史"
+description: "按日期和作者列出文档版本，任选一个与当前版本对照阅读，增删的词一目了然，还能恢复该版本，恢复后也可撤销。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+有人打开文档的版本列表，是因为某句话和记忆中的不一样。他们想知道它什么时候改的、谁改的，有时还想把它要回来。所以旧版本不是单独成页展示，而是与当前版本对照：之后新增的词加下划线，删去的词加删除线，和[修订标记](/components/revision)一样。等待他人批准的改动则属于[变更审查](/blocks/change-review)。
+
+<PagePreview name="default" title="版本历史" example="version-history" caption="选择一个版本，或用箭头逐步翻到更早的版本，看看此后改了什么。恢复其中一个，再撤销：无论哪种操作，列表里什么都不会丢。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **正文是页面主体，列表在旁边。** 改动在原处阅读，用文档本来的阅读字号，前后文都在。
+- **标题说明这是哪个版本、相差多远。** “3 words added and 3 struck since”（此后新增 3 个词、删去 3 个词），一个字还没读就能分清是小修小补还是整段重写。
+- **版本按日期归组，先写人名。** 人们记得的是谁改的、大概什么时候。行末是该版本增删的词数，改写了整段的那一版很容易找到。
+- **两个箭头用来按时间前后翻看。** 一步步往回翻到句子对了为止，比从列表里挑更快，在手机上正文位置也保持不动。
+- **恢复版本不是回退。** 它把旧文本作为新版本写在最上面，因此被替换的版本仍在列表中，之后写的内容也都在。按钮只在两者不同时出现，按下前无需确认：标题下一行说明发生了什么，并带有“Undo”（撤销）。
+- **被替换的短语整体划掉、整体写出**，而不是逐词标记。两处改动之间没变的词保持正文墨色，改动词后面的句号也一样，让视线有可以依托的地方。
+
+只有一个版本的文档不需要列表：在列表位置说明尚无任何改动。
+
+## 两个人同时编辑 \{#conflict\}
+
+同样的标记在更早一步也能派上用场。当一个人写作时另一个人保存了，后保存的人必须看到双方的改动才能做选择。
+
+<PagePreview name="conflict" title="两个人同时编辑" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={376} tabletHeight={376} phoneHeight={416} html={`<form class="card container-inline max-w(520) mx-auto" aria-labelledby="conflict-title">
+  <header class="card-header">
+    <h2 class="card-title" id="conflict-title">Misaki changed this paragraph too</h2>
+    <p class="card-description">It was saved two minutes ago, while you were writing. Your other changes fit with Misaki’s.</p>
+  </header>
+  <div class="card-body">
+    <fieldset class="fieldset">
+      <legend class="sr-only">Which one to keep</legend>
+      <label class="choice"><span class="choice-body"><span class="choice-title">Yours</span><span class="choice-description">We answer within <del class="del">three</del> <ins class="ins">one</ins> working <del class="del">days</del> <ins class="ins">day</ins>.</span></span><input type="radio" class="radio" name="keep" value="mine" checked></label>
+      <label class="choice"><span class="choice-body"><span class="choice-title">Misaki’s</span><span class="choice-description">We answer within <del class="del">three</del> <ins class="ins">two</ins> working days.</span></span><input type="radio" class="radio" name="keep" value="theirs"></label>
+    </fieldset>
+  </div>
+  <footer class="card-footer">
+    <button type="button" class="btn">Keep writing</button>
+    <button type="submit" class="btn btn-primary">Save this one</button>
+  </footer>
+</form>`} />
+
+只就双方都动过的那一段发问。无论保存哪一个，另一个都会作为一个版本留在列表中。
+
+## 哪些操作需要脚本 \{#script\}
+
+`diff.js` 找出两段文本共有的词，大约六十行，不依赖任何库。`main.js` 绘制结果、在版本间切换，并恢复某个版本。最先打开的版本是服务器用同一个函数写好的标记，因此脚本运行前就能阅读。
+
+## 无障碍 \{#accessibility\}
+
+- 改动用原生 `ins` 和 `del` 元素标记。并非所有屏幕阅读器都会读出它们，因此在正文上方用文字说明新增和删去的词数，打开另一个版本时再由 `role="status"` 播报一次。列表中的“+2 −2”读作“2 words added, 2 struck”（新增 2 个词，删去 2 个词）。
+- 下划线和删除线让差异不依赖两种色相也能分辨。
+- 列表是一个有名称的 `nav`，每一天对应一个有序列表。打开的版本标记为 `aria-current`。
+- 在第一个或最后一个版本处，无处可去的箭头设置 `aria-disabled` 并保持焦点。恢复版本后焦点在“Undo”上，撤销后回到之前按下的按钮。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['revision', 'list', 'avatar', 'button', 'choice', 'compare', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['change-review', 'audit-log', 'comments']} />

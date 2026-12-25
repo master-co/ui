@@ -1,0 +1,135 @@
+---
+title: "图表卡片"
+description: "把一张图表做成一个面板：直接说出结论的标题、大数字、时间段切换、图例，以及一个可下载数据或改为表格显示的菜单。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+图表卡片是数据看板上的一个面板，里面只有一张图表，面向先要答案、再看图的读者。标题说出图上正在发生什么，例如“Frankfurt passed Tokyo on Tuesday”（周二法兰克福超过了东京），主题和日期排在它下面。再往下是大数字、时间段切换和[图表](/components/chart)，这里是每个地区一条的[折线图](/charts/line)。
+
+<PagePreview name="default" title="图表卡片" example="chart-card" caption="选择时间段，在图例中隐藏某个地区，或打开菜单查看表格、保存数据。数字均为虚构。" />
+
+区块是可直接复制的标记。它沿用页面自身的文字颜色和字号；预览在 body 上设置 `fg-text-body text-sm`。[卡片](/components/card)是尺寸容器，因此面板随自身宽度调整：无论占看板的三分之一、一半，还是放在手机上。
+
+它需要脚本：`main.js` 绘制图表、计算大数字、让标题与当前显示的内容保持一致，并填充表格和下载文件。`data.js` 存放服务器会按每个时间段返回的内容，包括标题以及标题所提到的地区。
+
+## 区块组成 \{#anatomy\}
+
+- **标题就是结论。** 它随时间段变化，因为一周、一个月和一年各有不同的话要说。没有什么突出之处时，就用主题作标题。当读者隐藏了标题提到的地区时，卡片会自动这样处理：在没有法兰克福的绘图区上方写“Frankfurt passed Tokyo”（法兰克福超过了东京），是一个谁也无法核对的说法。
+- **结论在图上有标记。** 一条 `references` 条目在标题所指的时刻画一条虚线，可能是法兰克福领先的那一天，或它扩容的那个月，并用几个词说明那里发生了什么。
+- **大数字是各条线之和。** 它是一个[统计指标](/components/stat)，带变化量和比较对象。标签说明这是谁的总和，即 14 个地区中最繁忙的三个。在图例中隐藏其中一个，数字、标签和变化量也会把它排除，因此图表上方的数字永远就是图里的数字。一个都不显示时没有数字，卡片会说明到哪里去选。
+- **时间段是一组[分段控件](/components/segmented)样式的单选按钮**，它同时改变标题、日期、数字和图形。已隐藏的地区保持隐藏。
+- **每个地区在整个产品中颜色固定**：系列指定一个[分类色](/components/category)。
+- **数据在菜单里。** “Show as a table”（以表格显示）把一张[表格](/components/table)盖在图表上，图表保留位置和高度，什么都不会移动。“Download CSV”（下载 CSV）保存相同的行。两者都只含当前显示的地区，图上做了舍入的数值在这里是完整的：[`chartRows()` 和 `chartCsv()`](/components/chart#table) 读取绘制图表所用的选项，不包括已隐藏的系列。
+- **尚未结束的月份画成虚线。** `partial` 让通往十二月的线段这样绘制，就不会被读成下跌。
+
+折线表达走向，因此它的刻度可以不从零开始，这里的周视图和月视图就是如此。柱形则不可以。
+
+图表上方的文字长度随时间段变化，而切换控件不能从刚刚点它的手指下移开。所以当卡片窄于 42rem 时，比较说明无论长短都单独占一行；在窄卡片中，页头为两行标题预留空间，主题和日期横跨菜单按钮下方的整个宽度。
+
+## 加载中、暂无数据、加载失败 \{#states\}
+
+这里是同一张卡片放在看板三分之一宽度时的样子，没有大数字和切换控件。这个宽度下结论只有一行，所以加载完成的卡片写“Frankfurt passed Tokyo”（法兰克福超过了东京），具体哪一天留给图去说。另外三种状态与完成状态高度相同，绘图区起始位置也一致，因此一排卡片在加载时不会跳动。它们都还不知道结论，所以标题就是主题。
+
+<PagePreview name="states" title="加载中、暂无数据、加载失败" behaviors bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={376} tabletHeight={384} phoneHeight={1040} html={`<div class="container-inline">
+  <div class="grid gap-md grid-cols(1) grid-cols(3)@container(--2xl)">
+    <section class="card min-h(316) min-h(332)@container(--2xl) min-h(316)@container(--4xl)" aria-labelledby="chart-loading-title">
+      <header class="card-header">
+        <h2 class="card-title" id="chart-loading-title">Requests by region</h2>
+        <p class="card-description" role="status">Loading the last 7 days…</p>
+      </header>
+      <figure class="chart" id="chart-loading" style="--chart-height: 9rem" aria-busy="true"></figure>
+    </section>
+
+    <section class="card min-h(316) min-h(332)@container(--2xl) min-h(316)@container(--4xl)" aria-labelledby="chart-none-title">
+      <header class="card-header">
+        <h2 class="card-title" id="chart-none-title">Requests by region</h2>
+        <p class="card-description">The last 7 days</p>
+      </header>
+      <figure class="chart" id="chart-none" style="--chart-height: 9rem"></figure>
+      <footer class="card-footer">
+        <a class="btn btn-sm" href="#deploy">Deploy a project</a>
+      </footer>
+    </section>
+
+    <section class="card min-h(316) min-h(332)@container(--2xl) min-h(316)@container(--4xl)" aria-labelledby="chart-failed-title">
+      <header class="card-header">
+        <h2 class="card-title" id="chart-failed-title" tabindex="-1">Requests by region</h2>
+        <p class="card-description fg-danger" role="status" id="chart-failed-note">The last 7 days did not load</p>
+      </header>
+      <figure class="chart" id="chart-failed" style="--chart-height: 9rem"></figure>
+      <footer class="card-footer">
+        <button type="button" class="btn btn-sm" id="chart-failed-retry">Try again</button>
+      </footer>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  const regions = [
+    { name: 'Tokyo', category: 'blue', values: [627, 515, 495, 640, 662, 657, 651] },
+    { name: 'Frankfurt', category: 'orange', values: [596, 478, 455, 604, 688, 716, 722] },
+    { name: 'Virginia', category: 'teal', values: [488, 392, 380, 491, 510, 499, 497] }
+  ]
+  const known = regions.map(function (region) { return { name: region.name, category: region.category, values: [] } })
+  const draw = function (id, series, empty) {
+    return MasterUI.chart(document.getElementById(id), {
+      type: 'line',
+      label: 'Requests by region, 18 to 24 Dec',
+      labels: ['Fri 18', 'Sat 19', 'Sun 20', 'Mon 21', 'Tue 22', 'Wed 23', 'Thu 24'],
+      empty: empty,
+      min: series === regions ? 300 : undefined,
+      format: function (value) { return value + 'K' },
+      tickFormat: function (value) { return value + 'K' },
+      series: series
+    })
+  }
+  draw('chart-loading', known, '')
+  draw('chart-none', [], 'No requests yet')
+  let failed = draw('chart-failed', [], 'No connection')
+  const chart = document.getElementById('chart-failed')
+  const retry = document.getElementById('chart-failed-retry')
+  const note = document.getElementById('chart-failed-note')
+  const title = document.getElementById('chart-failed-title')
+  retry.addEventListener('click', function () {
+    failed()
+    chart.setAttribute('aria-busy', 'true')
+    failed = draw('chart-failed', known, '')
+    note.classList.remove('fg-danger')
+    note.textContent = 'Loading the last 7 days…'
+    title.focus()
+    retry.closest('.card-footer').hidden = true
+    setTimeout(function () {
+      failed()
+      chart.removeAttribute('aria-busy')
+      failed = draw('chart-failed', regions)
+      title.textContent = 'Frankfurt passed Tokyo'
+      note.innerHTML = '<span class="sr-only">Loaded. Frankfurt passed Tokyo. </span>Requests, 18 to 24 Dec'
+    }, 1200)
+  })
+})
+</script>`} />
+
+- **加载中**：日期和地区在数字到达之前就已知道，因此图表带着它们和尚无数值的系列画出来。图上的 `aria-busy="true"` 让两者之间的绘图区变成[骨架屏](/components/skeleton)。
+- **暂无数据**：图表保留日期，在本该画线的地方写“No requests yet”（还没有请求），页脚给出产生第一个请求的办法。
+- **加载失败**：标题下的一行用危险墨色说明，如果知道原因，绘图区写明原因，“Try again”（重试）放在出错的卡片里，而不是页面顶部。按下它：卡片回到加载中状态，由于按钮消失，焦点移到标题。
+
+刷新已经显示的数字不属于上述任何一种。新数字到达之前，保留旧的。
+
+## 无障碍 \{#accessibility\}
+
+- 面板是一个以其标题命名的 `<section>`。
+- 图表是一个只占一个 Tab 停靠点的列表：方向键逐日移动，每一天是一句包含各地区数值的话。图例是复选框。
+- 一个 `role="status"` 说明每次操作改变了什么：切换时间段后是新的标题和数字，隐藏地区后是数字，以及表格已替换了图表。在需要加载的卡片中，标题下的那一行就是这个状态区域，数字到达时它会读出“Loaded”（已加载）和结论。
+- [菜单](/components/menu)是一个由按钮组成的弹出层；做出选择后，焦点回到打开它的按钮。表格在一个有名称、键盘可以到达的区域内滚动。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['chart', 'card', 'stat', 'segmented', 'menu', 'table', 'scroll-area', 'category', 'skeleton']} />
+
+<ComponentLinks kind="charts" slugs={['line', 'area', 'bar']} />
+
+<ComponentLinks kind="blocks" slugs={['kpi-cards', 'traffic-sources', 'date-filter']} />
+
+<ComponentLinks kind="pages" slugs={['dashboard']} />

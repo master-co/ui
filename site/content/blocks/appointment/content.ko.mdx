@@ -1,0 +1,67 @@
+---
+title: "예약"
+description: "날짜를 고르고 빈 시간을 고릅니다. 시간은 방문자의 시간대로 보여 주고, 예약하기 전에 한 문장으로 알려 줍니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+예약 블록은 외부 사람이 내부 담당자의 시간 30분을 예약하는 곳입니다. 날짜를 고르고, 아직 비어 있는 시간을 고른 뒤 확정합니다. 모든 시각은 방문자의 시계를 기준으로 하며, 무엇을 예약하려는지는 버튼 앞의 한 문장이 알려 줍니다. 시간 없이 날짜만 필요하면 [달력](/components/calendar)으로 충분하고, 팀이 계획해 둔 것을 보여 줄 때는 [일정표 보기](/blocks/schedule-view)를 씁니다.
+
+<PagePreview name="default" title="예약" example="appointment" caption="날짜와 시간을 고르고 시간대를 바꾼 다음 예약해 보세요. 첫날의 마지막 시간은 고르는 사이에 다른 사람이 예약해 버립니다. 실제로 전송되는 것은 없습니다." />
+
+블록은 복사해 사용하는 마크업입니다. 페이지의 텍스트 색상과 크기를 따르며, 미리보기에서는 body에 `fg-text-body text-sm` 클래스를 설정합니다. 각 블록은 크기 컨테이너이므로 넓은 페이지, 사이드바 너비의 공간, 대화 상자 어디서든 자체 너비에 맞춰 배치가 바뀝니다.
+
+## 구성 요소 \{#anatomy\}
+
+- **언제보다 누구, 무엇, 얼마나가 먼저입니다.** [아바타](/components/avatar), 이름, 주제, 그리고 30분과 화상 통화라는 두 가지 사실입니다. 방문자는 이메일을 보고 들어오는 경우가 많아, 먼저 무슨 약속인지 알아볼 수 있어야 합니다.
+- **시간대는 알아낸 뒤 보여 줍니다.** 방문자가 어디에 있는지는 브라우저가 알려 주고, [셀렉트](/components/select)가 그 시간대의 이름을 화면에 표시된 날짜의 UTC 오프셋과 함께 보여 줍니다. 시간대를 바꾸면 날짜와 시각이 옮겨 가지만 고른 시간은 그대로입니다. 같은 순간이기 때문입니다.
+- **닫힌 날짜는 누를 수 없습니다.** 주말, 휴일, 지난 날짜, 예약이 꽉 찬 날짜는 격자에서 `disabled`이므로, 눌리는 날짜에는 반드시 고를 시간이 있습니다.
+- **빈 시간만 나열합니다.** [칩](/components/chip) 안의 네이티브 라디오 버튼이며 Morning(오전)과 Afternoon(오후)으로 나뉩니다. 회색으로 처리한 시간은 읽고 지나치면 되는 것일 뿐입니다. 몇 개가 비어 있는지는 날짜 옆에 적습니다.
+- **선택은 한 문장입니다.** “Tuesday 29 December, 10:30 to 11:00”(12월 29일 화요일 10:30~11:00)과 그 아래의 시간대가 버튼과 같은 줄에 놓입니다. 다른 날짜를 고르면 시간이 지워지고, 문장은 시간을 다시 골라 달라고 합니다.
+- **필드는 하나입니다.** 초대를 보내려면 주소가 필요하므로 그 밖의 것은 묻지 않습니다.
+
+## 예약 완료 \{#booked\}
+
+예약을 마친 뒤의 같은 시트이자, 초대에 담긴 링크가 다시 여는 페이지입니다. 제목은 날짜입니다. Add to calendar(캘린더에 추가)는 `download`를 지정한 링크의 `.ics` 파일입니다. Reschedule(일정 변경)은 통화 예약을 유지한 채 날짜 선택으로 돌아갑니다. 기존 시간은 새 시간을 예약해야 비워지며, Keep the old time(기존 시간 유지)을 누르면 원래 화면으로 돌아옵니다.
+
+<PagePreview name="booked" title="예약 완료" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={344} tabletHeight={344} phoneHeight={392} html={`<section class="container-inline max-w(480) mx-auto" aria-labelledby="booked-title">
+  <div class="sheet flex flex-col gap-lg p-lg">
+    <header class="flex items-center gap-md">
+      <span class="avatar avatar-xl"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt="" width="256" height="256"></span>
+      <div class="flex flex-col gap-3xs min-w(0)">
+        <p class="m(0) fg-text-muted">Booked with Po-han Chen</p>
+        <h2 class="heading" id="booked-title" tabindex="-1">Tuesday 29 December</h2>
+        <p class="m(0) fg-text-strong">10:30 to 11:00, Taipei time</p>
+      </div>
+    </header>
+    <dl class="data-list">
+      <div class="data-list-item"><dt class="data-list-term">Where</dt><dd class="data-list-value">Video call, with the link in the invitation</dd></div>
+      <div class="data-list-item"><dt class="data-list-term">Invitation</dt><dd class="data-list-value">Sent to meiling@lumen.example</dd></div>
+    </dl>
+    <div class="flex flex-wrap gap-xs">
+      <a class="btn btn-primary" download="atlas-call.ics" href="data:text/calendar;charset=utf-8,BEGIN%3AVCALENDAR%0D%0AVERSION%3A2.0%0D%0APRODID%3A-%2F%2FAtlas%2F%2FBooking%2F%2FEN%0D%0ABEGIN%3AVEVENT%0D%0AUID%3Acall-4821%40atlas.dev%0D%0ASEQUENCE%3A0%0D%0ADTSTAMP%3A20261225T020000Z%0D%0ADTSTART%3A20261229T023000Z%0D%0ADTEND%3A20261229T030000Z%0D%0ASUMMARY%3APlan%20your%20move%20to%20Atlas%0D%0AEND%3AVEVENT%0D%0AEND%3AVCALENDAR%0D%0A"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10.5" rx="1"/><path d="M2.5 6.5L13.5 6.5"/><path d="M5.5 2L5.5 4.5"/><path d="M10.5 2L10.5 4.5"/><path d="M6.75 10L9.25 10"/><path d="M8 8.75L8 11.25"/></svg>Add to calendar</a>
+      <a class="btn" href="#">Reschedule</a>
+    </div>
+  </div>
+</section>`} />
+
+## 스크립트가 필요한 동작 \{#script\}
+
+`openings.js`는 Po-han의 한 주 일정입니다. 이런 일정은 [근무 시간](/blocks/working-hours)에서 설정하며, 시계 시각만으로는 절대 전달하지 않고 오프셋이 붙은 순간으로 전달합니다. `main.js`는 `Intl.DateTimeFormat`으로 방문자의 시계에 맞춰 적습니다.
+
+방문자가 읽는 사이에 어떤 시간이 다른 사람에게 예약될 수 있습니다. 폼이 도착하면 서버에서 다시 확인하세요. 이미 사라졌다면, 예제처럼 선택 문장이 있던 자리에서 그 사실을 알리고 날짜는 열어 둔 채 그 시간을 목록에서 뺍니다. 캘린더 파일에서 옮긴 통화는 `UID`를 유지하고 `SEQUENCE`를 올리므로, 일정이 하나 더 생기지 않고 기존 일정이 옮겨집니다.
+
+## 접근성 \{#accessibility\}
+
+- 월 달력은 화살표 키로 다루는 ARIA 격자이며, 날짜의 이름은 전체 날짜입니다. 시간은 하나의 라디오 그룹이고, 오전과 오후마다 fieldset이 하나씩 있습니다.
+- 날짜 제목이 시간 그룹의 이름이 되고, 비어 있는 시간의 수는 polite 라이브 영역이므로, 달력에서 날짜를 바꾸면 그 변화를 들을 수 있습니다.
+- 선택 문장은 `role="status"`입니다. 시간을 고르면 시각만이 아니라 선택 전체를 다시 읽어 줍니다.
+- 시간이나 주소가 빠지면 브라우저 자체의 유효성 검사가 짚어 줍니다.
+- 예약한 뒤와 기존 시간을 유지한 뒤에는 포커스가 날짜 제목으로 갑니다. Reschedule(일정 변경)을 누르면 달력의 그 날짜에 포커스를 둡니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['calendar', 'chip', 'select', 'input', 'avatar', 'data-list', 'button', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['working-hours', 'schedule-view', 'contact']} />

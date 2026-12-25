@@ -70,7 +70,7 @@ const html = `<figure class="chart">${chartMarkup({ type: 'bar', label, labels, 
 
 ### 只載入頁面使用的圖表形式 \{#forms-only\}
 
-`chart.js` 包含所有形式，壓縮程式碼並以 gzip 壓縮後約為 16 kB。若頁面只繪製一兩種圖表，可以只載入需要的形式。`chart-core.js` 約為 6 kB，本身未包含任何圖表形式。各形式各有模組，可傳給 `chartForms()`。折線圖、面積圖和長條圖共用刻度，三者合計增加約 2 kB，其餘形式各增加不到 1 kB。
+`chart.js` 包含所有形式，壓縮程式碼並以 gzip 壓縮後約為 36 kB。若頁面只繪製一兩種圖表，可以只載入需要的形式。`chart-core.js` 約為 16 kB，本身未包含任何圖表形式。各形式各有模組，可傳給 `chartForms()`。折線圖、面積圖和長條圖共用刻度，三者合計增加約 3 kB，其餘形式各增加不到 2 kB。
 
 ```js name=app.js
 import { chartCore, chartForms } from '@master/ui/behaviors/chart-core.js'
@@ -88,9 +88,10 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | `chart-rings.js`, `chart-radar.js`, `chart-sunburst.js` | `rings`, `radar`, `sunburst` |
 | `chart-waterfall.js`, `chart-range.js` | `waterfall`; `range`, `dumbbell` |
 | `chart-bullet.js`, `chart-pareto.js` | `bullet`, `pareto` |
+| `chart-pyramid.js`, `chart-diverging.js` | `pyramid`, `diverging` |
 | `chart-slope.js`, `chart-bump.js` | `slope`, `bump` |
 | `chart-marimekko.js`, `chart-funnel.js`, `chart-waffle.js`, `chart-treemap.js` | `marimekko`, `funnel`, `waffle`, `treemap` |
-| `chart-histogram.js`, `chart-box.js`, `chart-heatmap.js` | `histogram`, `box`, `heatmap` |
+| `chart-histogram.js`, `chart-box.js`, `chart-strip.js`, `chart-heatmap.js` | `histogram`, `box`, `strip`, `heatmap` |
 
 若指定了尚未載入的圖表類型，就會立即擲出錯誤，指出應匯入的模組。
 
@@ -111,6 +112,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | [啞鈴圖](/charts/dumbbell) | `dumbbell` | 以線段連接各項目的兩個數值，凸顯兩者之間的差距。 |
 | [子彈圖](/charts/bullet) | `bullet` | 將每項指標與各自的目標相比，並以背景色帶標示表現好壞的區間。 |
 | [柏拉圖](/charts/pareto) | `pareto` | 將同一個計數的各項原因由大到小排列，並呈現它們的累計占比。 |
+| [人口金字塔](/charts/pyramid) | `pyramid` | 兩組資料在相同級距上背對背排列，名稱放在兩者之間。 |
 | [圓餅圖](/charts/pie) | `pie` | 用扇形呈現整體的組成。 |
 | [圓環圖](/charts/donut) | `donut` | 在中央數值周圍呈現整體的各個部分。 |
 | [多環圖](/charts/rings) | `rings` | 每個讀值各用一個環，以填滿的比例表示讀值占總量的多少。 |
@@ -119,8 +121,10 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | [華夫格圖](/charts/waffle) | `waffle` | 以一百個方格呈現整體，每格代表 1%；或讓每一格代表一定數量的計數對象。 |
 | [樹狀矩形圖](/charts/treemap) | `treemap` | 用矩形區塊呈現整體的各個部分，區塊面積反映各自的占比。 |
 | [旭日圖](/charts/sunburst) | `sunburst` | 用兩層圓環呈現整體、各個部分，以及各部分的細項。 |
+| [分歧長條圖](/charts/diverging) | `diverging` | 從一端排到另一端的答案，以中點為準擺放，讓每一列朝作答的傾向偏移。 |
 | [直方圖](/charts/histogram) | `histogram` | 用易讀的數值作為組界，將讀值分入各組距，並以柱高表示各組的筆數，以呈現分布。 |
 | [盒鬚圖](/charts/box) | `box` | 每組以五個統計量呈現分布，畫出盒體、中位數與兩端的鬚線。 |
+| [帶狀散點圖](/charts/strip) | `strip` | 幾組資料的每一筆觀測值都是同一刻度上的一道短線，並標出中位數。 |
 | [熱圖圖表](/charts/heatmap) | `heatmap` | 在兩個維度上呈現資料模式，以格子的色深表示數值。 |
 | [散佈圖](/charts/scatter) | `scatter` | 比較兩項指標之間的關係，每個項目以一個點表示。 |
 
@@ -177,11 +181,11 @@ addEventListener('DOMContentLoaded', function () {
 
 | `detail` | 作用 |
 | --- | --- |
-| `index` | 資料點的位置，計算方式與 `current` 相同：標籤在刻度上的位置、扇形或圓環在所給資料序列中的位置、圓點或格子在資料中的位置。在圖例中隱藏資料序列不會改變它 |
+| `index` | 資料點的位置，計算方式與 `current` 相同：標籤在刻度上的位置、扇形或圓環在所給資料序列中的位置、圓點或格子在資料中的位置、帶狀散點圖則是觀測值跨所有資料序列連續計數的位置。在圖例中隱藏資料序列不會改變它 |
 | `label` | 數值提示的標題：刻度上某個位置的標籤，或盒體、斜率圖線條所屬的資料序列。數值提示沒有標題時為空字串：扇形、圓環、階段、區塊，以及沒有標籤的圓點 |
 | `name` | 資料點的名稱，無論是哪種圖表形式：它的標籤，或它本身所代表的資料序列或部分的名稱 |
 | `series` | 資料點所屬的那一個資料序列在所給 `series` 中的索引；刻度上的位置包含每個資料序列的數值，因此為 `null` |
-| `child` | 在旭日圖中，扇形在所屬部分的 `children` 中的索引；其他資料點皆為 `null` |
+| `child` | 在旭日圖中，扇形在所屬部分的 `children` 中的索引；在帶狀散點圖中，則是觀測值在所屬資料序列中的索引；其他資料點皆為 `null` |
 | `values` | 數值提示所說的內容：每一列各有一個 `name` 和一個 `value`，數值為寫出來的文字 |
 
 取消選擇後，`values` 為空，其餘皆為 `null`。`values` 存放的是文字：請依 `index` 或 `series` 從你自己的資料中讀取數字。
@@ -270,18 +274,19 @@ revenue.selected = 5
 | `times`, `timeZone` | 無、讀者的時區 | 取代 `labels`，[指定每個資料點的時間](#time)：每個資料點各一個 `Date`、時間戳記或日期字串，讓資料點位於其時刻所在的位置；以及圖表用來表示這些時間的 IANA 時區，它決定一天從何時開始，以及一個時刻寫成什麼時間 |
 | `series` | `[]` | 每個資料序列都有 `name`，並依圖表形式提供 `values`、`value`、`points`、`ranges` 或 `children`。也可選填 `category`、`type`、`low`、`high`、多環圖中各環的 `max`、子彈圖的 `target` 和 `bands`、用於[作為對照的資料序列](#quiet)的 `quiet`，以及資料序列自己的 `partial` 和 `format` |
 | `stacked` | `false` | 堆疊長條或面積。`'percent'` 將各組堆疊調整為 100%，`'stream'` 使堆疊面積沿中線置中 |
-| `horizontal` | `false` | 橫向繪製長條、區間、啞鈴、盒鬚與瀑布圖的各級；子彈圖預設為橫向，設為 `false` 才改為直向 |
+| `horizontal` | `false` | 橫向繪製長條、區間、啞鈴、盒鬚與瀑布圖的各級；子彈圖和帶狀散點圖預設為橫向，設為 `false` 才改為直向；人口金字塔和分歧長條圖則一律橫向 |
 | `mark` | `'bar'` | `'lollipop'` 用末端帶圓點的線段表示長條 |
 | `curve` | `'smooth'` | `smooth`、`linear` 或 `step` |
 | `min`, `max`, `ticks` | 自動配合資料、`4` | 刻度的兩端與約略的間距數。散佈圖的橫軸刻度使用 `xMin`、`xMax` 和 `xTicks` |
 | `scale` | `'linear'` | `'log'` 以 [10 的次方](#log)標示刻度。散佈圖的橫軸刻度使用 `xScale`，它也接受 `'time'` |
-| `axis` | `true` | 是否顯示刻度數字。用於區塊內的小圖表時，可設為 `false` 以只保留極細線 |
-| `format`, `tickFormat` | 依語言標籤 | 數值與刻度的顯示格式。散佈圖的橫軸刻度使用 `xFormat` |
-| `dots`, `values` | `false` | 標示折線上的每個資料點，以及顯示各長條或各[熱圖格子](/charts/heatmap#values)的數值 |
+| `axis` | `true` | 是否顯示刻度數字。用於區塊內的小圖表時，可設為 `false` 以只保留極細線；在人口金字塔中搭配 `values` 時，`false` 則連刻度數字和細線都省去 |
+| `format`, `tickFormat` | 依語言標籤 | 數值與刻度的顯示格式。散佈圖的橫軸刻度使用 `xFormat`。分歧長條圖傳給 `tickFormat` 的是以百分比表示、與零的距離 |
+| `dots`, `values` | `false` | 標示折線上的每個資料點；顯示各長條、各[熱圖格子](/charts/heatmap#values)的數值、分歧長條圖中放得下的占比，或帶狀散點圖的中位數 |
 | `current` | 無 | 標有 `aria-current` 的資料點索引 |
 | `highlight` | 無 | 一個資料序列的名稱或名稱清單，讓它們[凸顯在前方](#highlight)：其他資料序列退到後方，但保留各自的色彩和位置 |
 | `partial` | 無 | 折線圖、面積圖或長條圖中仍在進行中的期間索引：該期間的長條加上斜線紋，通往它的線段為虛線，名稱也會註明。資料序列自己的 `partial` 只適用於該資料序列；在資料序列上設定 `partial: false`，則讓它保持完整 |
 | `midpoint` | 無 | 熱圖中代表不高也不低的數值：高於它的格子使用一種顏色，低於它的使用另一種，[離它越遠顏色越深](/charts/heatmap#midpoint) |
+| `neutral` | `'split'` | 分歧長條圖的中間答案放在哪裡：以零為中心平分到兩側，或設為 `'apart'`，放在[獨立的一欄](/charts/diverging#neutral) |
 | `select`, `selected` | `false`, 無 | 是否能以點按、Enter 或 Space [選擇資料點](#select)，以及一開始選擇的資料點索引 |
 | `legend`, `toggle` | 兩個以上資料序列時顯示、`true` | 是否顯示圖例，以及圖例項目是否使用核取方塊。熱圖的圖例是[它的色階](#scale-legend) |
 | `legendLabel` | `'Series'` | 圖例的無障礙名稱；熱圖的預設為 `'Scale'` |
@@ -290,12 +295,12 @@ revenue.selected = 5
 | `hole`, `center` | `.7`、無 | 圓環圖中央的孔洞，以及圓環圖、多環圖或旭日圖中央顯示的內容：一個 `value` 和一個 `label`。`value` 為函式時，會接收目前顯示的數值總和並傳回要顯示的數字，讓總數跟著圖例變化 |
 | `total`, `subtotals`, `good` | 無、無、`'up'` | 瀑布圖的最終長條及其名稱；[作為小計的標籤](/charts/waterfall#subtotals)的索引；以及上升代表變差時設為 `'down'` |
 | `share` | `'first'` | 漏斗圖各階段在數值後寫出的內容：占第一階段的比例；`'previous'` 為占前一階段的比例；`false` 則不寫出 |
-| `change` | `false` | 啞鈴圖和斜率圖會寫出每一列或每條線從第一個數值到最後一個數值的變化：設為 `true`，或設為負責寫出變化的函式 |
+| `change` | `false` | 啞鈴圖和斜率圖會寫出每一列或每條線從第一個數值到最後一個數值的變化，人口金字塔則說明每一列較大的一側多出多少：設為 `true`，或設為負責寫出變化的函式 |
 | `grades` | 無 | 子彈圖各區間的名稱，從第一個區間開始：也就是每個數值所落入的[等級](/charts/bullet#bands) |
 | `unit` | 無 | 華夫格圖的每一格代表這麼多個計數對象，而不是 1% |
 | `bins` | 依資料筆數 | 直方圖將讀值分成的約略組數 |
 | `ascending` | `false` | 在排名變化圖中，數值最低者排第一 |
-| `words` | 英文 | 圖表寫出的文字：盒鬚圖五個統計量的名稱 `min`、`q1`、`median`、`q3` 和 `max`；`partial`，也就是接在仍在進行中期間名稱後面的文字（如 `Dec (so far)`），其中含有 `{label}` 時，則是整個名稱的寫法：`'{label}（至今）'`；`above`、`below` 和 `within`，說明數值相對於[參考線](#references)的位置；`missing`，熱圖中沒有讀值的格子所顯示的文字 `No data`；`value`、`target`、`grade`、`change`、`cumulative` 和 `conversion`，數值提示與表格為子彈圖、啞鈴圖、斜率圖、柏拉圖和漏斗圖各列所取的名稱；以及[表格](#table)的標題 |
+| `words` | 英文 | 圖表寫出的文字：盒鬚圖五個統計量的名稱 `min`、`q1`、`median`、`q3` 和 `max`；`partial`，也就是接在仍在進行中期間名稱後面的文字（如 `Dec (so far)`），其中含有 `{label}` 時，則是整個名稱的寫法：`'{label}（至今）'`；`above`、`below` 和 `within`，說明數值相對於[參考線](#references)的位置；`missing`，熱圖中沒有讀值的格子和帶狀散點圖中沒有觀測值的資料序列所顯示的文字 `No data`；`value`、`target`、`grade`、`change`、`cumulative` 和 `conversion`，數值提示與表格為子彈圖、啞鈴圖、斜率圖、人口金字塔、柏拉圖和漏斗圖各列所取的名稱；`reading` 和 `count`，帶狀散點圖的數值提示如何稱呼沒有名稱的觀測值，以及有幾筆數值相同；以及[表格](#table)的標題 |
 | `hidden` | `[]` | 隱藏的資料序列名稱 |
 | `locale` | `'en-US'` | 用於數字格式的 BCP 47 語言標籤 |
 | `draw` | 無 | 由自行繪製圖表的渲染器接手，呼叫時會傳入隱藏的資料序列名稱 |
@@ -435,12 +440,12 @@ addEventListener('DOMContentLoaded', function () {
 
 ## 參考線 \{#references\}
 
-數值要和另一個數值對照著讀：目標、上限、預算、事故開始的那一天。`references` 會在折線圖、面積圖、長條圖、直方圖和散佈圖的繪圖區上畫出這些數值。每一項都是一個 `label`，加上繪圖區上的一個位置。
+數值要和另一個數值對照著讀：目標、上限、預算、事故開始的那一天。`references` 會在折線圖、面積圖、長條圖、直方圖、帶狀散點圖和散佈圖的繪圖區上畫出這些數值。每一項都是一個 `label`，加上繪圖區上的一個位置。
 
 | 欄位 | 作用 |
 | --- | --- |
 | `label` | 它是什麼，寫在它旁邊：「Target 50」。必填：沒有名稱的線不會繪製 |
-| `value` | 在刻度的這個數值上橫越繪圖區的一條線；長條為橫向時則縱貫繪圖區 |
+| `value` | 在刻度的這個數值上橫越繪圖區的一條線；長條或帶狀散點圖的列為橫向時則縱貫繪圖區 |
 | `from`, `to` | 刻度上兩個數值之間的帶狀區域：例如正常範圍 |
 | `at` | 在某個標籤處縱貫繪圖區的一條線，以標籤的名稱或索引指定：例如某個版本推出的時間。在直方圖和散佈圖中，則是橫軸刻度上的一個數值：例如中位數 |
 | `tone` | `success`、`warning` 或 `danger` 會為線條上色，用於標籤文字已說明該狀態時 |
@@ -786,7 +791,7 @@ addEventListener('DOMContentLoaded', function () {
 
 | 形式 | 每一列是 | 各欄 |
 | --- | --- | --- |
-| 折線圖、面積圖、長條圖、雷達圖、斜率圖、排名變化圖、馬賽克圖、啞鈴圖 | 一個標籤，或使用 `times` 時的一個時刻 | 每個資料序列一欄；有上下範圍的資料序列旁，另有它的 `low` 和 `high` |
+| 折線圖、面積圖、長條圖、雷達圖、斜率圖、排名變化圖、馬賽克圖、啞鈴圖、人口金字塔、分歧長條圖 | 一個標籤，或使用 `times` 時的一個時刻 | 每個資料序列一欄；有上下範圍的資料序列旁，另有它的 `low` 和 `high` |
 | 圓餅圖、圓環圖、華夫格圖、樹狀矩形圖 | 一個部分 | 它的數值和占整體的比例 |
 | 漏斗圖 | 一個階段 | 它的數值和占第一階段的比例；使用 `share: 'previous'` 時為占前一階段的比例 |
 | 多環圖 | 一個環 | 它的數值和 `max` |
@@ -795,9 +800,11 @@ addEventListener('DOMContentLoaded', function () {
 | 散佈圖 | 一個圓點 | 它的資料序列、名稱（若有任何圓點有名稱）、x、y，以及大小（若有任何圓點有大小） |
 | 直方圖 | 一個組距 | 它的起點、終點和筆數 |
 | 盒鬚圖 | 一個資料序列 | 盒體的五個統計量，以及位於鬚線之外的讀值數量 |
+| 帶狀散點圖 | 一筆觀測值 | 所屬資料序列、名稱（只要有任何觀測值帶名稱），以及數值 |
 | 瀑布圖 | 一級 | 它的變化量和之後的累計總額；小計和最終長條只有總額 |
 | 區間圖 | 一個標籤 | 每個資料序列區間的起點和終點 |
 | 使用 `change` 的啞鈴圖 | 一個標籤 | 每個資料序列一欄，以及從第一個到最後一個的變化 |
+| 使用 `change` 的人口金字塔 | 一個標籤 | 兩側各一欄，以及兩者的差額 |
 | 子彈圖 | 一項指標 | 它的數值、目標，以及使用 `grades` 時的等級 |
 | 柏拉圖 | 一項原因，從最大的開始 | 它的數量、占比和累計占比；沒有數量的原因排在最後 |
 
@@ -818,7 +825,7 @@ Excel 會以系統本身的編碼讀取沒有位元組順序標記的檔案：�
 
 ### 無資料 \{#nothing\}
 
-沒有資料序列，或所有資料序列都沒有任何數值時，圖表不會繪製刻度：在什麼都沒有的地方畫出從 0 到 1 的刻度，會被讀成資料。它保留它所在的那條線，也就是基準線或圓餅圖的外緣，以及沿線的名稱（如果有的話），因為期間是已知的，只是數值未知。它會在中央以文字說明這一點：`empty`，預設為 `No data`。請像[空狀態](/components/empty)一樣說明缺少了什麼：「No requests in this period」。
+沒有資料序列，或所有資料序列都沒有任何數值時，圖表不會繪製刻度：在什麼都沒有的地方畫出從 0 到 1 的刻度，會被讀成資料。它保留它所在的那條線，也就是基準線或圓餅圖的外緣，以及沿線的名稱（如果有的話），因為期間是已知的，只是數值未知。放在繪圖區內的名稱，也就是人口金字塔的級距名稱和分歧長條圖的敘述，則讓位給說明文字。圖表會在中央寫出這段文字：`empty`，預設為 `No data`。請像[空狀態](/components/empty)一樣說明缺少了什麼：「No requests in this period」。
 
 <ComponentPreview name="empty" height={332} narrowHeight={609} title="無資料" bodyClass="p-lg" behaviors html={`<div class="auto-grid auto-grid-fit max-w(640) mx-auto" style="--auto-grid-min: 12.5rem">
   <div class="card">

@@ -1,0 +1,164 @@
+---
+title: "コンバージョンファネル"
+description: "一連の流れの各段階をファネルで示し、横に各ステップの通過率と、最も多くの人が離脱するステップ名を添えます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+ファネルのパネルを見るのは、そのうちの 1 つのステップを変えられる人です。そのため形を見せるだけでは終わりません。タイトルは最も多くの人が離脱するステップを名指しし、[ファネルチャート](/charts/funnel)はほかのステップと並べてそれを示し、横にはわかる範囲で離脱の理由を置きます。
+
+<PagePreview name="default" title="コンバージョンファネル" behaviors bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={496} tabletHeight={792} phoneHeight={864} html={`<section class="sheet container-inline p-lg max-w(960) mx-auto" aria-labelledby="funnel-title">
+  <div class="flex flex-col gap-lg">
+    <header class="flex flex-wrap items-start justify-between gap-md">
+      <div class="flex flex-col gap-3xs">
+        <h2 class="heading heading-sm" id="funnel-title">Most sign-ups stop at connecting a repository</h2>
+        <p class="m(0) fg-text-muted">25 November to 24 December</p>
+      </div>
+      <div class="segmented w-full w-auto@container(--md)" role="radiogroup" aria-label="How they signed up" id="funnel-source">
+        <label class="segmented-item"><input class="segmented-input" type="radio" name="funnel-source" value="all" checked>All</label>
+        <label class="segmented-item"><input class="segmented-input" type="radio" name="funnel-source" value="github">GitHub</label>
+        <label class="segmented-item"><input class="segmented-input" type="radio" name="funnel-source" value="email">Email</label>
+      </div>
+    </header>
+    <div class="grid gap-xl grid-cols(1) (grid-template-columns:minmax(0,3fr)_minmax(0,2fr))@container(--3xl)">
+      <figure class="chart" id="funnel-chart" style="--chart-height: 20rem; --chart-color: var(--color-text-muted)"></figure>
+      <div class="flex flex-col gap-md" aria-labelledby="funnel-loss" role="group">
+        <div class="stat">
+          <h3 class="stat-label font-regular" id="funnel-loss">Lost at connecting a repository</h3>
+          <p class="stat-value"><span id="funnel-lost">2,247</span> <span class="stat-unit" id="funnel-of">of 3,873 verified</span></p>
+          <p class="stat-description" id="funnel-rate">58% stopped here, 42% went on</p>
+        </div>
+        <ul class="breakdown breakdown-rows" id="funnel-reasons" aria-label="Why they stopped">
+          <li class="breakdown-item" style="--value: 1057"><span class="breakdown-label">Left at the permission page <span class="breakdown-value">1,057</span></span></li>
+          <li class="breakdown-item" style="--value: 799"><span class="breakdown-label">Had no repository yet <span class="breakdown-value">799</span></span></li>
+          <li class="breakdown-item" style="--value: 391"><span class="breakdown-label">Were refused access <span class="breakdown-value">391</span></span></li>
+        </ul>
+        <a class="btn btn-sm self-start" href="#sessions">See their sessions</a>
+      </div>
+    </div>
+  </div>
+  <p class="sr-only" role="status" id="funnel-status"></p>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  const stages = ['Signed up', 'Verified', 'Connected', 'Deployed', 'Invited']
+  const sources = {
+    all: { of: 'All sign-ups', title: 'Most sign-ups stop at connecting a repository', values: [4210, 3873, 1626, 1431, 744], lost: [1057, 799, 391] },
+    github: { of: 'Sign-ups with GitHub', title: 'With GitHub, one in three stops at connecting', values: [1980, 1960, 1284, 1148, 611], lost: [402, 188, 86] },
+    email: { of: 'Sign-ups by email', title: 'By email, eight in ten stop at connecting', values: [2230, 1913, 342, 283, 133], lost: [655, 611, 305] }
+  }
+  const number = function (value) { return value.toLocaleString('en-US') }
+  const byId = function (id) { return document.getElementById(id) }
+  let stop
+  const draw = function (source) {
+    if (stop) stop()
+    stop = MasterUI.chart(byId('funnel-chart'), {
+      type: 'funnel',
+      share: 'previous',
+      current: 2,
+      label: source.of + ' of the last 30 days: how many reached each step, and the share of the step before',
+      series: stages.map(function (name, index) { return { name: name, value: source.values[index] } })
+    })
+  }
+  draw(sources.all)
+  byId('funnel-source').addEventListener('change', function (event) {
+    const source = sources[event.target.value]
+    const before = source.values[1]
+    const lost = before - source.values[2]
+    const rate = Math.round(lost / before * 100)
+    draw(source)
+    byId('funnel-title').textContent = source.title
+    byId('funnel-lost').textContent = number(lost)
+    byId('funnel-of').textContent = 'of ' + number(before) + ' verified'
+    byId('funnel-rate').textContent = rate + '% stopped here, ' + (100 - rate) + '% went on'
+    for (const [index, item] of [...byId('funnel-reasons').children].entries()) {
+      item.style.setProperty('--value', source.lost[index])
+      item.querySelector('.breakdown-value').textContent = number(source.lost[index])
+    }
+    byId('funnel-status').textContent = source.title + '. ' + number(lost) + ' of ' + number(before) + ' stop there.'
+  })
+})
+</script>`} />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **各ステップが自身の通過率を示します。** `share: 'previous'` は、前のステップから先に進んだ割合を書き出すため、「Connected, 42%」（接続済み、42%）を 92% や 88% と比べられます。最初の段階を基準にすると 39% と表示され、後のステップほど実際より悪く見えます。
+- **離脱が最も多いステップは、率ではなく人数で選びます。** リポジトリの接続で 2,247 人、チームメイトの招待で 687 人が止まっています。招待も通過率は低いものの、改善しても動く人数は少なくなります。
+- **離脱には数値と理由を添えます。** [内訳](/components/breakdown)は 2,247 人を多い順に 3 つに分け、合計はその数に一致します。ボタンで、対象のセッションを開けます。
+- **濃いインク色は離脱のためのものです。** `--chart-color` でファネルを控えめなインク色にするため、数値と最大の理由が目立ち、理由が同じ濃さの段階と取り違えられることもありません。
+- **切り替えは図ではなく流れを分けます。** GitHub での登録とメールでの登録は同じ 5 つのステップを通り、合わせると全体になります。Email を選ぶと、同じステップで 10 人中 8 人が止まりますが、GitHub では 3 人に 1 人です。最初に直すべきページは、メールで登録した人が見るページだとわかります。
+- **タイトルは選択に合わせて変わり、** 数値と理由も同様です。
+- **段階の名前は 1、2 語にします。** 「Signed up」（登録済み）、「Connected」（接続済み）のようにすると、スマートフォンでも図の横に収まります。
+
+シートの内側の幅が 48rem 未満の場合、理由はファネルの下に移ります。
+
+グラフにはスクリプトが必要ですが、タイトル、離脱の数値と理由はマークアップにあり、スクリプトなしで読めます。別の選択肢の読み込み中は直前の内容をページに残し、失敗した場合は、[チャートカード](/blocks/chart-card#states)と同じようにグラフの場所でそれを伝えます。
+
+## 改善した後 \{#weeks\}
+
+あるステップに手を加えた後に問題になるのは、効果があったかどうかです。30 日分のファネルでは、それが平均に埋もれてしまいます。ステップの[リスト](/components/list)に 8 週分の[スパークライン](/components/sparkline)を添えると、それが見えます。接続は権限ページを変更した週から上向き、招待は、そこまで進むチームが増えた分、少し下がっています。
+
+<PagePreview name="weeks" title="改善した後" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={432} tabletHeight={432} phoneHeight={432} html={`<section class="card max-w(480) mx-auto" aria-labelledby="weeks-title">
+  <header class="card-header">
+    <h2 class="card-title" id="weeks-title">Connecting is up 10 points in four weeks</h2>
+    <p class="card-description">New permission page since 30 November. Week of 14&nbsp;December, against four weeks before</p>
+  </header>
+  <ul class="list" aria-labelledby="weeks-title">
+    <li class="list-row">
+      <div class="list-body">
+        <h3 class="list-title">Verified</h3>
+        <p class="list-description">of sign-ups</p>
+      </div>
+      <span class="sparkline shrink(0)" aria-hidden="true" style="--sparkline-width: 6rem; --sparkline-height: 1.75rem"><svg class="sparkline-plot" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="sparkline-line" d="M0 57.14 L14.29 50 L28.57 50 L42.86 50 L57.14 50 L71.43 57.14 L85.71 42.86 L100 50" /></svg><span class="sparkline-dot" style="--x: 100; --y: 50"></span></span>
+      <span class="list-end pl-sm whitespace-nowrap flex-col items-end gap(0) w(72) (font-variant-numeric:tabular-nums)"><span class="fg-text-strong font-medium">92%</span><span class="text-xs">the same</span></span>
+    </li>
+    <li class="list-row">
+      <div class="list-body">
+        <h3 class="list-title">Connected</h3>
+        <p class="list-description">of verified</p>
+      </div>
+      <span class="sparkline shrink(0)" aria-hidden="true" style="--sparkline-width: 6rem; --sparkline-height: 1.75rem"><svg class="sparkline-plot" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="sparkline-line" d="M0 75 L14.29 89.29 L28.57 75 L42.86 82.14 L57.14 82.14 L71.43 53.57 L85.71 39.29 L100 10.71" /></svg><span class="sparkline-dot" style="--x: 100; --y: 10.71"></span></span>
+      <span class="list-end pl-sm whitespace-nowrap flex-col items-end gap(0) w(72) (font-variant-numeric:tabular-nums)"><span class="fg-text-strong font-medium">47%</span><span class="text-xs fg-success">up 10 pts</span></span>
+    </li>
+    <li class="list-row">
+      <div class="list-body">
+        <h3 class="list-title">Deployed</h3>
+        <p class="list-description">of connected</p>
+      </div>
+      <span class="sparkline shrink(0)" aria-hidden="true" style="--sparkline-width: 6rem; --sparkline-height: 1.75rem"><svg class="sparkline-plot" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="sparkline-line" d="M0 57.14 L14.29 50 L28.57 57.14 L42.86 57.14 L57.14 50 L71.43 57.14 L85.71 50 L100 42.86" /></svg><span class="sparkline-dot" style="--x: 100; --y: 42.86"></span></span>
+      <span class="list-end pl-sm whitespace-nowrap flex-col items-end gap(0) w(72) (font-variant-numeric:tabular-nums)"><span class="fg-text-strong font-medium">89%</span><span class="text-xs">up 2 pts</span></span>
+    </li>
+    <li class="list-row">
+      <div class="list-body">
+        <h3 class="list-title">Invited</h3>
+        <p class="list-description">of deployed</p>
+      </div>
+      <span class="sparkline shrink(0)" aria-hidden="true" style="--sparkline-width: 6rem; --sparkline-height: 1.75rem"><svg class="sparkline-plot" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="sparkline-line" d="M0 35.71 L14.29 42.86 L28.57 35.71 L42.86 35.71 L57.14 50 L71.43 57.14 L85.71 57.14 L100 64.29" /></svg><span class="sparkline-dot" style="--x: 100; --y: 64.29"></span></span>
+      <span class="list-end pl-sm whitespace-nowrap flex-col items-end gap(0) w(72) (font-variant-numeric:tabular-nums)"><span class="fg-text-strong font-medium">51%</span><span class="text-xs">down 4 pts</span></span>
+    </li>
+  </ul>
+</section>`} />
+
+4 本の線はいずれも、同じ高さの点が同じ値を表すため、実際に動いたステップと、ただ揺れているだけのステップを見分けられます。カードは変更内容と実施日を示し、線はそこで折れます。成功を示すインク色にするのは、変更の対象だったステップだけです。ほかはそれにつられたか偶然に動いたもので、本文のインク色のままにします。
+
+始まったばかりの流れは、率を出すには人数が足りません。あるステップが 100 人未満なら、人数を示して割合は省きます。まだ誰もいない場合は、グラフに `series: []` と `empty: 'No sign-ups yet'` を指定します。グラフは場所を保ったまま、登録がまだないことを伝えます。離脱と理由は省きます。0 人に対する割合は数値にならないからです。
+
+## アクセシビリティ \{#accessibility\}
+
+- ファネルは段階のリストで、各段階が人数と通過率を含む 1 文になっており、矢印キーで順に移動できます。`current: 2` はパネルの主題となる段階に印を付けるため、そのことも読み上げられます。
+- 切り替えは名前を持つラジオグループです。`role="status"` は新しいタイトルと離脱の数値を伝え、変わった数値のすべては読み上げません。
+- 理由は人数をテキストで持つリストで、その上のバーは同じリストから描きます。
+- スパークラインはスクリーンリーダーには隠します。通過率と増減が、横に言葉で書かれているためです。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['chart', 'segmented', 'breakdown', 'stat', 'list', 'sparkline', 'surface', 'card', 'button']} />
+
+<ComponentLinks kind="charts" slugs={['funnel']} />
+
+<ComponentLinks kind="blocks" slugs={['retention', 'traffic-sources', 'chart-card']} />
+
+<ComponentLinks kind="pages" slugs={['dashboard']} />

@@ -1,0 +1,66 @@
+---
+title: "パスキー"
+description: "アカウントのパスキーを、保存場所と最終使用日とともに一覧にします。追加、名前の変更、削除ができます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+パスキーブロックは、パスワード以外でアカウントに入る手段を一覧にします。パスキーの難しさは、目に見えないことです。どの端末にどれが入っているかを忘れ、違うものを削除してしまいます。そのため、各行はパスキーの保存場所と最後に使った日を示し、持ち主が付けた名前を載せます。
+
+<PagePreview name="default" title="パスキー" example="passkeys" caption="このページではスクリプトが端末の役を演じるので、実際の端末への問い合わせはありません。最初に追加するパスキーは少しして確認され、2 つ目は、誰かがキャンセルした場合のように拒否されます。名前を押すと変更できます。すべて削除して、最後の 1 つで何が表示されるかを確かめてください。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **最初の行は、パスキーが利用者にとって何をしてくれるかを伝えます。** 顔認証、指紋認証、PIN です。暗号技術の話はしません。
+- **各行は 3 行で、順序は常に同じです。** 名前、保存場所、そして追加日と最終使用日です。「On your Apple devices」（お使いの Apple デバイス）と「on that computer only」（そのコンピューターのみ）の違いが、ノートパソコンをなくしたときの意味を左右します。
+- **名前は読む場所で変更します。** [インライン編集](/components/editable)できる名前に、ダイアログは要りません。新しいパスキーは、フィールドを開いてテキストを選択した状態で追加します。後で名前を付けに戻る人はいないからです。
+- **主要なボタン 1 つが端末を待ちます。** システムのプロンプトが開いている間、ボタンには[スピナー](/components/spinner)を表示し、一覧の上の行でどこを見ればよいかを伝えます。利用者がキャンセルした場合は、何も追加されていないことを、エラーの色を使わずに伝えます。
+- **ここで削除しても、端末からは削除されません。** Atlas は受け付けなくなりますが、キーチェーンは引き続きそのパスキーを提示するので、[ダイアログ](/components/dialog)で削除する場所を案内します。
+- **最後の 1 つには、もう 1 文添えます。** パスワードは引き続き使えるので削除でき、ダイアログでもそう伝えます。パスワードのないアカウントでは、最後のパスキーを削除させてはいけません。ボタンを省き、先に何を設定する必要があるかを行に書いてください。
+
+## 最初の 1 つを追加する前 \{#empty\}
+
+[空の状態](/components/empty)には理由を述べる余地があるので、パスキーを勧める画面はここだけです。
+
+<PagePreview name="empty" title="最初の 1 つを追加する前" height={328} phoneHeight={352} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="sheet container-inline max-w(720) mx-auto" aria-labelledby="passkeys-none">
+  <div class="empty">
+    <span class="icon-frame empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.9167 11.6667V9.1667A7.0833 7.0833 0 0 1 17.0833 9.1667V10.8333"/><path d="M5.8333 15.8333C5.4167 14.1667 5.4167 11.6667 5.4167 9.1667A4.5833 4.5833 0 0 1 14.5833 9.1667C14.5833 12.0833 15 14.1667 16.6667 15.8333"/><path d="M8.75 17.5C7.9167 15 7.9167 11.6667 7.9167 9.1667A2.0833 2.0833 0 0 1 12.0833 9.1667C12.0833 12.5 12.0833 15 13.75 17.5"/></svg></span>
+    <h2 class="empty-title" id="passkeys-none">Sign in without a password</h2>
+    <p class="empty-description">A passkey opens with your face, your finger or the PIN of your device, and a false sign-in page cannot take it.</p>
+    <div class="empty-actions"><a class="btn btn-primary" href="#passkeys-none">Add a passkey</a></div>
+  </div>
+</section>`} />
+
+## 実際の端末に問い合わせる \{#webauthn\}
+
+スクリプトの `create` を、サーバーにオプションを、端末にパスキーを要求し、サーバーに保存させる関数に置き換えます。`post` は、JSON を返す独自のリクエストです。
+
+```js name=passkeys.js
+mount(root, {
+  async create() {
+    const options = PublicKeyCredential.parseCreationOptionsFromJSON(await post('/passkeys/options'))
+    const credential = await navigator.credentials.create({ publicKey: options })
+    return post('/passkeys', credential.toJSON()) // { id, name, where, home }
+  }
+})
+```
+
+- **保存場所はサーバーが伝えます。** パスキーを作ったキーチェーンの ID である AAGUID から判断します。この ID は欠けていたり偽りだったりすることがあるので、この表示の文言以外には使わないでください。
+- **削除後はキーチェーンに知らせます。** `PublicKeyCredential.signalAllAcceptedCredentials()` を使うと、受け付けなくなったものをキーチェーンが取り除けます。すべてのブラウザーが対応しているわけではなく、すべてのキーチェーンが応じるわけでもないので、ダイアログの案内文は残してください。
+
+## アクセシビリティ \{#accessibility\}
+
+- ブロックは `<h2>` を名前とする `<section>` で、パスキーはリストなので、まず件数が読み上げられます。
+- 名前は「Office PC, rename」（Office PC、名前を変更）という名前のボタンです。Enter で新しい名前を保存し、Escape で元の名前に戻し、フォーカスはボタンに戻ります。
+- スクリーンリーダーには、どの「Remove」（削除）もそのパスキーの名前で終わるように読み上げられます。
+- 何が起きたかは、一覧の上の誰にでも見える 1 つの `role="status"` の行で伝えます。
+- 削除後は次の行のボタンに、最後の行を削除した後は「Add a passkey」（パスキーを追加）にフォーカスが移ります。ダイアログは「Keep it」（残す）にフォーカスを置いて開きます。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['list', 'editable', 'surface', 'icon-frame', 'button', 'spinner', 'dialog', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['two-factor', 'sessions', 'sign-in', 'api-keys']} />

@@ -1,0 +1,65 @@
+---
+title: "電子報訂閱"
+description: "可訂閱的電子報：會收到什麼、多久一次、可以先讀的最近一期，以及地址填錯時的回應。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+電子報區塊向訪客要電子郵件地址，就該讓對方先看看要訂的是什麼。這個區塊直接展示最近一封信：開頭幾段在表單旁就能讀，底下墊著代表過往各期的一[疊](/components/pile)紙。喜歡前兩段的訪客，心裡已經決定了。
+
+<PagePreview name="default" title="電子報訂閱" example="newsletter" caption="用 yiching@atlas 訂閱，看看地址錯誤時的回應，接著補上 .dev 並按 Enter。不會送出任何資料。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，會依自身寬度重新排列。
+
+如果沒有可展示的信，只是承諾有新東西推出時寫信通知，一行文字加一個欄位就夠了：那就是[附輸入欄位的行動呼籲](/blocks/cta#field)。
+
+## 組成 \{#anatomy\}
+
+- **標題就是承諾。** 「A letter every other Tuesday」（每隔一週的週二寄一封信）一行就說清楚會收到什麼、多久一次，導言再說明讀完要多久。下方的日期證明承諾有兌現：12 月 22 日和 8 日、11 月 24 日和 10 日。
+- **最近一封信，攤開著。** `pile` 中的一塊 `sheet`：期號、日期、標題、兩段以 `text-md leading-lg` 排版的內文，以及署名的人。它排得像一封信，而不是附圖的卡片，因為讀到它正是訂閱的理由。下面露出兩張紙，不必數就知道還有更多。
+- **較早的三封信**排成低調的清單，標題在起始側，日期在結尾側。區塊本身寬度達 42rem、排得下兩欄時，它們位於表單下方；在手機上則排在信件之後。
+- **一個欄位、一個按鈕。** 標籤供螢幕閱讀器使用，預留位置呈現地址的格式。欄位下方的提示說明有多少人在讀、如何取消訂閱，正好回答剩下的兩個問題。
+- **地址錯誤時，回應要說出錯在哪裡。** 「“atlas” is missing its ending」（“atlas” 缺少結尾）讓人知道怎麼改；「Invalid email」（電子郵件無效）做不到。訊息顯示在[欄位](/components/input#hint-and-error)原本放提示的位置，輸入的地址保持原樣。
+- **確認訊息取代表單**，並說明下一步、信寄到哪個地址，以及如何更改。地址持有人點開連結之前，訂閱尚未成立，所以寫的是「One more step」（還差一步），而不是「You are in」（訂閱完成）。
+
+按鈕使用墨色。如果這個區塊位在已經有 `btn-brand` 的頁面結尾，這樣正合適；如果電子報本身就是整個頁面，就把品牌色給訂閱按鈕。
+
+## 哪些功能需要腳本 \{#script\}
+
+`main.js` 在表單送出時檢查地址，輸入過程中絕不檢查：缺少 `@`、缺少網域、網域沒有結尾、含有空格。規則沿用瀏覽器對 `type="email"` 的檢查再加一條，因為 `name@company` 能通過瀏覽器檢查，信卻永遠寄不到。地址一旦有可能正確，錯誤訊息就消失。地址沒問題時，它把地址以文字寫入確認訊息、顯示訊息，並將焦點移到訊息標題。它不送出任何資料；送出請求是你的工作，另外兩種只有伺服器知道的回應也是：已經訂閱的地址，要回以相同的確認訊息，免得有人藉此探查誰訂了你的信；請求失敗時，訊息顯示在欄位下方同一行，並保留輸入的地址。
+
+## 放在文章結尾 \{#inline\}
+
+讀到文章結尾的讀者，不需要再看一次信件內容。一行文字說明下一封何時寄出，欄位放在旁邊。預覽呈現的是沒有腳本時，伺服器對錯誤地址回傳的畫面：`aria-invalid="true"`、原樣保留的輸入值，以及下方的原因。
+
+<PagePreview name="inline" title="放在文章結尾" height={232} tabletHeight={232} phoneHeight={312} bodyClass="p(0) bg-surface-base fg-text-body text-sm" html={`<section class="container-inline px-lg py-3xl" aria-labelledby="newsletter-inline-title">
+  <div class="flex flex-wrap items-start justify-between gap-lg max-w(720) mx-auto pt-xl bt(1) bt-solid b-line-hair">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="newsletter-inline-title">The next letter is on 5 January.</h2>
+      <p class="m(0) leading-md">Atlas Notes, every other Tuesday. Ten minutes.</p>
+    </div>
+    <form class="flex items-start gap-xs grow(1) max-w(360) basis(280)">
+      <div class="field grow(1) min-w(0)">
+        <label class="sr-only" for="newsletter-inline-email">Email</label>
+        <input class="input" id="newsletter-inline-email" type="email" name="email" autocomplete="email" value="yiching@atlas" aria-invalid="true" aria-describedby="newsletter-inline-error" required>
+        <span class="field-error" id="newsletter-inline-error">“atlas” is missing its ending, such as .com.</span>
+      </div>
+      <button class="btn">Subscribe</button>
+    </form>
+  </div>
+</section>`} />
+
+## 無障礙 \{#accessibility\}
+
+- 區塊是以其 `<h2>` 命名的 `<section>`。信件是以自己的 `<h3>` 命名的 `<article>`，因此螢幕閱讀器可以整封略過，也可以進入閱讀。
+- 錯誤訊息取代提示，以 `aria-describedby` 連結欄位；表單被退回時焦點回到欄位，原因因此會一併讀出。
+- 地址正確時，焦點移到「One more step: open your inbox」（還差一步：打開你的收件匣）。否則鍵盤原本所在的表單一消失，焦點也跟著不見。
+- 信件下方的紙張只是裝飾。總數由「All 42 letters」（全部 42 封信）這行文字表達。
+- 每個日期是帶有 `datetime` 的 `<time>`，`autocomplete="email"` 則讓瀏覽器能自動填入欄位。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['pile', 'surface', 'input', 'button', 'heading', 'link', 'avatar']} />
+
+<ComponentLinks kind="blocks" slugs={['article-list', 'cta', 'waitlist', 'footer']} />

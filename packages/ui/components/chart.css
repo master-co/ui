@@ -1,7 +1,7 @@
 /*
  * Chart: numbers drawn in one SVG, in every form the chart behavior lays out: lines, areas and bars, a scatter,
  * a pie and a donut, rings, a radar, a waterfall, ranges, a slope, a bump, a marimekko, a histogram, a box plot,
- * a heatmap, a funnel, a waffle, a treemap and a sunburst.
+ * a heatmap, a funnel, a waffle, a treemap, a sunburst, a pyramid, diverging bars and a strip plot.
  * The plot is an SVG with no box of its own units: it is as wide as the room it is given and --chart-height
  * tall, and everything that stands on a scale (a hairline, a tick, a bar, a dot) is placed by percentages of it.
  * Only what must be a path (a line, an area, a slice) is drawn in chart-canvas, a 100 by 100 box inside the plot
@@ -60,6 +60,22 @@
  * its key is, chart-note-key after a sample of the line, in the row over the plot. A label a line higher there
  * comes down once the plot is --chart-until wide.
  */
+/*
+ * Two lengths a strip plot's body counts in its own em and ch, for the readout to read: it is set in another size, and
+ * would count them again in its own.
+ */
+@property --chart-from {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --chart-figures {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
 @layer components.ui {
   .chart {
     --chart-height: 14rem;
@@ -189,6 +205,17 @@
       corner-shape: round;
     }
 
+    /* A pyramid's block runs under its names, from one side of the chart to the other. */
+    .chart-body:not(:has(.chart-point)) .chart-plot.chart-plot-pyramid {
+      width: 100%;
+      margin-inline: 0;
+    }
+
+    /* The halo that keeps a hairline out of a statement would be a patch of the card on the block. */
+    .chart-body:not(:has(.chart-point)) .chart-tick-over {
+      stroke: none;
+    }
+
     /* The line an empty plot stands on and what it says belong to a chart that has loaded. */
     .chart-body:not(:has(.chart-point)) {
       .chart-grid, .chart-web, .chart-empty {
@@ -209,6 +236,11 @@
     margin-left: calc(var(--chart-gutter, 0) * 1ch + min(var(--chart-gutter, 0), 1) * .625rem);
     margin-right: calc(var(--chart-tail, 0) * 1ch + min(var(--chart-tail, 0), 1) * .625rem);
 
+    /* A pyramid takes the room its figures and its names need from the plot, which can ask how wide the chart is. */
+    &:has(.chart-plot-pyramid) {
+      margin-inline: 0;
+    }
+
     &:has(.chart-tick-x) {
       margin-bottom: 1.375rem;
     }
@@ -222,6 +254,11 @@
       margin-top: 0;
     }
 
+    /* A strip plot writes its medians within its rows. */
+    &:has(.chart-median-rule) {
+      margin-top: 0;
+    }
+
     /* A reference's label over the plot needs that line too, whichever way the bars run, and two where it stands a line higher. */
     &:has(.chart-note-over), &:has(.chart-note-key) {
       margin-top: 1rem;
@@ -229,6 +266,20 @@
 
     &:has(.chart-note-high) {
       margin-top: 2rem;
+    }
+
+    /*
+     * A strip plot stood up writes each median after its rule from the width of plot, --chart-from, that has the room
+     * of the longest of them between two groups, --chart-free of it. In a narrower chart none is written and the plot
+     * runs to the end. The last has half of that room before the plot's end, and the plot gives up what is missing
+     * and no more. It does so before the first is written, so none stands outside the chart and the plot never
+     * narrows as the chart grows.
+     */
+    &:has(.chart-value-median.chart-value-across) {
+      --chart-from: calc((var(--chart-tail, 0) * .64em + 1.2em) / var(--chart-free, 1));
+      --chart-figures: calc(var(--chart-tail, 0) * 1ch + .625rem);
+      --chart-whole: calc(100% - var(--chart-gutter, 0) * 1ch - min(var(--chart-gutter, 0), 1) * .625rem);
+      margin-right: max(0px, min(var(--chart-whole) - var(--chart-from), (var(--chart-figures) - var(--chart-whole) * var(--chart-free, 1) / 2) / (1 - var(--chart-free, 1) / 2)));
     }
 
     /* Over a lollipop's dot the value stands higher, clear of the dot, and needs that much more. */
@@ -289,7 +340,7 @@
     @media (hover: hover) {
       &:has(.chart-point:is(:hover, :focus, [aria-selected='true'])) .chart-point:not(:hover, :focus, [aria-selected='true']) {
         .chart-bar {
-          fill: color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface));
+          fill: var(--chart-bar-faded, color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface)));
         }
 
         .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier, .chart-target {
@@ -301,7 +352,7 @@
     @media (hover: none) {
       &:has(.chart-point:is(:focus, [aria-selected='true'])) .chart-point:not(:focus, [aria-selected='true']) {
         .chart-bar {
-          fill: color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface));
+          fill: var(--chart-bar-faded, color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface)));
         }
 
         .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier, .chart-target {
@@ -333,7 +384,7 @@
 
     .chart-point:not([tabindex='0'], [aria-selected='true']) {
       .chart-bar {
-        fill: color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface));
+        fill: var(--chart-bar-faded, color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface)));
       }
 
       .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier, .chart-target {
@@ -349,7 +400,7 @@
    * of them does.
    */
   .chart-group {
-    &:has(.chart-value:not(.chart-value-across, .chart-value-before, .chart-value-tile, .chart-value-quiet, .chart-value-cell), .chart-note-over, .chart-note-key) .chart-body {
+    &:has(.chart-value:not(.chart-value-across, .chart-value-before, .chart-value-tile, .chart-value-quiet, .chart-value-cell, .chart-value-median, .chart-value-missing), .chart-note-over, .chart-note-key) .chart-body {
       margin-top: 1rem;
     }
 
@@ -363,6 +414,134 @@
 
     &:has(.chart-stem):has(.chart-value:not(.chart-value-across)):has(.chart-note-high) .chart-body {
       margin-top: calc(2rem + var(--chart-dot) + 2px);
+    }
+  }
+
+  /*
+   * A pyramid: its two halves stand apart by the names between them. Each half is placed by percentages, as if the two
+   * met in the middle, and is moved out by half the names' room, --chart-apart: what stands before the names to the
+   * left, and what stands after them to the right. The plot is narrower than the chart by that room and by that of
+   * the figures at the bars' outer ends, --chart-beside, and the band a row is pointed at in is as wide as both.
+   *
+   * The figures give way whole: where the chart would leave the two halves less than 6.5rem beside them, none is
+   * written and the bars take their room. The point still says them.
+   */
+  .chart-plot.chart-plot-pyramid {
+    --chart-bar-back: 50%;
+    --chart-apart: calc(var(--chart-middle, 0) * .5ch + min(var(--chart-middle, 0), 1) * .625rem);
+    --chart-figures: calc(var(--chart-tail, 0) * 1ch + min(var(--chart-tail, 0), 1) * .625rem);
+    --chart-beside: var(--chart-figures);
+    width: calc(100% - 2 * (var(--chart-apart) + var(--chart-beside)));
+    margin-inline: calc(var(--chart-apart) + var(--chart-beside));
+
+    @supports (width: 1cqi) {
+      --chart-beside: clamp(0px, (100cqi - 2 * (var(--chart-apart) + var(--chart-figures)) - 6.5rem) * 999, var(--chart-figures));
+      --chart-wide: calc(100cqi - 2 * (var(--chart-apart) + var(--chart-beside)));
+    }
+
+    .chart-bar, .chart-grid-after, .chart-value-across {
+      --chart-shift: var(--chart-apart, 0px);
+    }
+
+    .chart-bar-down, .chart-grid-before, .chart-value-before {
+      --chart-shift: calc(-1 * var(--chart-apart, 0px));
+    }
+
+    .chart-value {
+      clip-path: inset(-.5em clamp(-.5em, (1px - var(--chart-beside)) * 999, 200vw) -.5em -.5em);
+    }
+
+    .chart-bar, .chart-grid {
+      transform: translate(var(--chart-shift), 0);
+    }
+
+    .chart-value.chart-value-across {
+      transform: translate(calc(.5rem + var(--chart-shift)), 0);
+    }
+
+    .chart-value.chart-value-before {
+      transform: translate(calc(var(--chart-shift) - .5rem), 0);
+    }
+
+    .chart-tick.chart-tick-after {
+      transform: translate(var(--chart-apart, 0px), 1.25rem);
+    }
+
+    .chart-tick.chart-tick-before {
+      transform: translate(calc(-1 * var(--chart-apart, 0px)), 1.25rem);
+    }
+
+    .chart-hit {
+      x: calc(-1 * (var(--chart-apart, 0px) + var(--chart-beside)));
+      width: calc(100% + 2 * (var(--chart-apart, 0px) + var(--chart-beside)));
+    }
+
+    /* The ring stands a little out of the row, so it touches none of its words. */
+    .chart-point:focus-visible .chart-hit {
+      x: calc(-1 * (var(--chart-apart, 0px) + var(--chart-beside)) - .25rem);
+      width: calc(100% + 2 * (var(--chart-apart, 0px) + var(--chart-beside)) + .5rem);
+    }
+  }
+
+  /*
+   * Diverging bars: a row is as wide as what is written in it, the shares after a neutral part that stands apart too,
+   * and the ring stands a little out of it, as a pyramid's does.
+   */
+  .chart-plot.chart-plot-diverging {
+    --chart-beside: calc(var(--chart-tail, 0) * 1ch + min(var(--chart-tail, 0), 1) * .625rem);
+
+    .chart-hit {
+      width: calc(100% + var(--chart-beside));
+    }
+
+    .chart-point:focus-visible .chart-hit {
+      x: -.25rem;
+      width: calc(100% + var(--chart-beside) + .5rem);
+    }
+  }
+
+  /*
+   * Names that stand in the plot itself, between a pyramid's halves and over the rows of statements, give way to the
+   * words of a chart with nothing to show, which stand in the same place. While the chart is busy no words are shown,
+   * and the names stand where they will.
+   */
+  .chart:not([aria-busy='true']) .chart-body:has(.chart-empty) :is(.chart-tick-between, .chart-tick-over) {
+    visibility: hidden;
+  }
+
+  /*
+   * A pyramid and diverging bars run from the left in every language, as every plot does, and their legends read as
+   * they stand: from the first side to the last. Each name still runs its own way.
+   */
+  .chart:has(.chart-plot-pyramid, .chart-plot-diverging) .chart-legend {
+    direction: ltr;
+
+    &:dir(rtl) {
+      justify-content: flex-end;
+    }
+
+    .chart-key:dir(rtl) {
+      direction: rtl;
+    }
+  }
+
+  /* The entries of a few answers stand on one line under a narrow plot. */
+  .chart:not(.chart-split):has(.chart-plot-diverging) .chart-legend {
+    column-gap: .75rem;
+  }
+
+  /* A pyramid's two sides are named either side of the middle. */
+  .chart:not(.chart-split):has(.chart-plot-pyramid) .chart-legend {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1.5rem;
+
+    .chart-key:first-child {
+      justify-self: end;
+    }
+
+    .chart-key:last-child {
+      justify-self: start;
     }
   }
 
@@ -417,6 +596,32 @@
       transform: translate(calc((var(--chart-x) - .5) * var(--chart-side)), calc((var(--chart-y) - .5) * var(--chart-side)));
     }
 
+    /* Between the halves of a pyramid: a row's name, in the middle of the room they leave. */
+    &.chart-tick-between {
+      fill: var(--color-text-body);
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+
+    /*
+     * Over its row, from the plot's start: a statement, too long to stand beside one. Each form of it, whole or cut,
+     * is written from the width of plot it needs until the one a longer form does, as a name under the plot is.
+     */
+    &.chart-tick-over {
+      fill: var(--color-text-body);
+      /* The scale's hairlines run behind the rows: a halo of the surface keeps them out of the words. */
+      stroke: var(--chart-surface);
+      stroke-width: 3px;
+      stroke-linejoin: round;
+      paint-order: stroke;
+      text-anchor: start;
+      transform: translate(0, -.4375rem);
+
+      @supports (width: 1cqi) {
+        clip-path: inset(-.5em clamp(-.5em, max(var(--chart-need, 0) * 1em - .5px - 100cqi, 100cqi - var(--chart-until, 9999) * 1em + .5px) * 999, 200vw) -.5em -.5em);
+      }
+    }
+
     &.chart-tick-start {
       text-anchor: start;
     }
@@ -463,15 +668,15 @@
          * A name under the plot is centered on its place, --chart-x, and held inside the plot: where half of it
          * would hang past an edge it moves in by that much, its own width read as 100% and the plot's as 100cqi.
          */
-        translate: calc(max(0px, 50% - var(--chart-x, .5) * 100cqi) - max(0px, 50% - (1 - var(--chart-x, .5)) * 100cqi));
+        translate: calc(max(0px, 50% - var(--chart-x, .5) * var(--chart-wide, 100cqi)) - max(0px, 50% - (1 - var(--chart-x, .5)) * var(--chart-wide, 100cqi)));
         /*
          * It is shown from the plot width it needs, --chart-need in em, and, where a longer form of it takes its
          * place, only until the plot is --chart-until wide. A length cannot switch display, so it clips the name:
          * by nothing where the plot is wide enough, and by more than any name is wide the moment it is not, so the
          * name is either there or not, at any width. A name takes no room in an SVG, so a clipped one moves
-         * nothing.
+         * nothing. A pyramid's plot is narrower than the body, by --chart-wide.
          */
-        clip-path: inset(-.5em clamp(-.5em, max(var(--chart-need, 0) * 1em - .5px - 100cqi, 100cqi - var(--chart-until, 9999) * 1em + .5px) * 999, 200vw) -.5em -.5em);
+        clip-path: inset(-.5em clamp(-.5em, max(var(--chart-need, 0) * 1em - .5px - var(--chart-wide, 100cqi), var(--chart-wide, 100cqi) - var(--chart-until, 9999) * 1em + .5px) * 999, 200vw) -.5em -.5em);
       }
     }
 
@@ -486,7 +691,7 @@
 
     /* A fill named from a token is an author color: the names around a radar take the system's text. */
     @media (forced-colors: active) {
-      &.chart-tick-around {
+      &.chart-tick-around, &.chart-tick-between, &.chart-tick-over {
         fill: CanvasText;
       }
     }
@@ -610,6 +815,24 @@
         stroke-width: 2px;
         clip-path: none;
         rx: 3px;
+      }
+
+      /*
+       * A strip plot's bands are as narrow as its readings are near, and a ring around one would close up into a bar:
+       * here the ring stands around the tick, at one width.
+       */
+      &:has(.chart-reading) .chart-hit {
+        x: calc(var(--chart-x) * 100% - .4375rem);
+        y: calc((var(--chart-y) - var(--chart-reach)) * 100% - .125rem);
+        width: .875rem;
+        height: calc(var(--chart-reach) * 200% + .25rem);
+      }
+
+      &:has(.chart-reading:not(.chart-reading-across)) .chart-hit {
+        x: calc((var(--chart-x) - var(--chart-reach)) * 100% - .125rem);
+        y: calc(var(--chart-y) * 100% - .4375rem);
+        width: calc(var(--chart-reach) * 200% + .25rem);
+        height: .875rem;
       }
 
       /* A line's ring is a band of the focus color along it. */
@@ -803,6 +1026,72 @@
       --chart-bar-color: var(--color-success);
     }
 
+    /* As far as both sides of a pyramid's row reach: square where the longer one goes on. */
+    &.chart-bar-shared, &.chart-bar-shared.chart-bar-down {
+      clip-path: inset(0);
+    }
+
+    /*
+     * What the longer one has beyond that: a step nearer the text's ink, darker in the light scheme and lighter in the
+     * dark, where the ink is less far away and the step is longer. It grows out of the part they share, once that stands.
+     */
+    &.chart-bar-surplus {
+      --chart-bar-color: light-dark(color-mix(in srgb, var(--category-mark, var(--chart-color)) 66%, var(--chart-color)), color-mix(in srgb, var(--category-mark, var(--chart-color)) 48%, var(--chart-color)));
+      transition-delay: calc(min(var(--chart-index, 0), 30) * 14ms + 240ms);
+    }
+
+    /*
+     * A part of a diverging bar: as much of its color as --chart-tone says, the more the further its answer is from
+     * the middle. Half of --chart-gap is cut at each of its ends, so every gap in a row is even and the one at zero
+     * has zero in its middle. The two ends of a row are turned: the right one of the last part, the left one of the
+     * first, chart-bar-down, both of a part that is alone, chart-bar-floating, and neither of one between others.
+     *
+     * Beside the row that is read it steps back less than a bar does, since its share is written on it in the ink its
+     * tone is read in. In the dark scheme that ink is dark from about three fifths of the color on, and such a part
+     * goes no further back than the tone it is still read on.
+     */
+    &.chart-bar-across.chart-bar-part {
+      --chart-bar-color: color-mix(in oklab, var(--category-mark, var(--chart-color)) var(--chart-tone, 100%), var(--chart-surface));
+      --chart-bar-faded: light-dark(color-mix(in oklab, var(--category-mark, var(--chart-color)) calc(var(--chart-tone, 100%) * .6), var(--chart-surface)), color-mix(in oklab, var(--category-mark, var(--chart-color)) max(var(--chart-tone, 100%) * .6, clamp(0%, (var(--chart-tone, 100%) - 63.5%) * 999, 59.2% + var(--chart-tone, 100%) * .2)), var(--chart-surface)));
+      clip-path: inset(0 calc(var(--chart-gap) / 2) round 0 var(--chart-bar-radius) var(--chart-bar-radius) 0);
+
+      @starting-style {
+        clip-path: inset(0 100% 0 0 round 0 var(--chart-bar-radius) var(--chart-bar-radius) 0);
+      }
+
+      &.chart-bar-down {
+        clip-path: inset(0 calc(var(--chart-gap) / 2) round var(--chart-bar-radius) 0 0 var(--chart-bar-radius));
+
+        @starting-style {
+          clip-path: inset(0 0 0 100% round var(--chart-bar-radius) 0 0 var(--chart-bar-radius));
+        }
+      }
+
+      &.chart-bar-floating {
+        clip-path: inset(0 calc(var(--chart-gap) / 2) round var(--chart-bar-radius));
+
+        @starting-style {
+          clip-path: inset(0 50% round var(--chart-bar-radius));
+        }
+      }
+
+      &.chart-bar-inner {
+        clip-path: inset(0 calc(var(--chart-gap) / 2));
+
+        @starting-style {
+          clip-path: inset(0 100% 0 0);
+        }
+      }
+
+      &.chart-bar-inner.chart-bar-down {
+        clip-path: inset(0 calc(var(--chart-gap) / 2));
+
+        @starting-style {
+          clip-path: inset(0 0 0 100%);
+        }
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       transition: none;
     }
@@ -938,6 +1227,42 @@
       text-anchor: end;
       dominant-baseline: central;
       transform: translate(-.5rem, 0);
+    }
+
+    /*
+     * In a strip plot, the median, beside its rule. Over it, where the rows run across: in the room between the rule
+     * and the row above, --chart-free of the plot's height, and where that is less than a line of words none is
+     * written. A figure that would leave the plot, or that a reference's line would run through, ends at its rule or
+     * begins there. After it, where the groups stand up: once the plot is wider than the room of all of them asks,
+     * --chart-from, which is when the body has made that of the last.
+     */
+    &.chart-value-median {
+      fill: var(--color-text-strong);
+      font-weight: var(--font-weight-control);
+
+      &:not(.chart-value-across) {
+        transform: translate(0, -.375rem);
+        clip-path: inset(-.5em clamp(-.5em, (.9375rem - var(--chart-free, 1) * var(--chart-height)) * 999, 200vw) -.5em -.5em);
+      }
+
+      &.chart-value-across {
+        @supports (width: 1cqi) {
+          clip-path: inset(-.5em clamp(-.5em, (var(--chart-from, 0px) + .5px - 100cqi) * 999, 200vw) -.5em -.5em);
+        }
+      }
+
+      &.chart-value-start {
+        text-anchor: start;
+      }
+
+      &.chart-value-end {
+        text-anchor: end;
+      }
+    }
+
+    /* What a row with no reading says of itself. */
+    &.chart-value-missing {
+      fill: var(--color-text-muted);
     }
 
     /*
@@ -1080,9 +1405,10 @@
 
   /*
    * Where two lines stand beyond a bar's end, a value that steps past the first may meet the second. It takes the
-   * halo a reference's label has, so the dashes stop at its figures.
+   * halo a reference's label has, so the dashes stop at its figures. A strip plot's median and a pyramid's values have
+   * it too, among the hairlines of their scales.
    */
-  .chart-plot:has(.chart-rule) .chart-value {
+  .chart-plot:is(.chart-plot-pyramid, :has(.chart-rule, .chart-median-rule)) .chart-value {
     stroke: var(--chart-surface);
     stroke-width: 3px;
     stroke-linejoin: round;
@@ -1237,6 +1563,17 @@
      */
     &.chart-note-over {
       transform: translate(0, -.25rem);
+
+      /*
+       * Where it begins at its line, over a strip plot's first median that ends before it, the plot may end sooner than
+       * the label does: with --chart-rule, how far the plot's end is, it moves back by what is missing.
+       */
+      &.chart-note-start {
+        @supports (width: 1cqi) {
+          transform-box: fill-box;
+          transform: translate(min(0px, var(--chart-rule, 99) * 100cqi - 100%), -.25rem);
+        }
+      }
     }
 
     /*
@@ -1459,6 +1796,40 @@
     stroke: var(--chart-surface);
     stroke-width: 2px;
     pointer-events: none;
+  }
+
+  /*
+   * In a strip plot the median belongs to no reading: a rule of ink across the row, longer than its ticks and drawn
+   * over them.
+   */
+  .chart-median.chart-median-rule {
+    stroke: var(--chart-color);
+    stroke-width: 3px;
+    stroke-linecap: round;
+  }
+
+  /*
+   * A reading of a strip plot: a short tick at its value. It takes as much of its color as --chart-tone says: all of it
+   * where it stands alone, and the less the nearer its neighbors are, so readings that crowd darken where they meet.
+   * The one that is read takes all.
+   */
+  .chart-reading {
+    stroke: var(--category-mark, var(--chart-color));
+    stroke-width: 1.5px;
+    stroke-opacity: var(--chart-tone, 50%);
+    pointer-events: none;
+  }
+
+  @media (hover: hover) {
+    .chart-point:hover .chart-reading {
+      stroke-width: 3px;
+      stroke-opacity: 1;
+    }
+  }
+
+  .chart-point:is(:focus, [aria-selected='true']) .chart-reading, .chart-body:has(.chart-tip:not([hidden])) .chart-point[tabindex='0'] .chart-reading {
+    stroke-width: 3px;
+    stroke-opacity: 1;
   }
 
   /* A waterfall's hairline from one bar's end to the next bar. */
@@ -1719,12 +2090,27 @@
    * plot and over it in the lower half, clear of the marks by --chart-reach, and slides along its own width. A row
    * is told by its hit area, which runs from one side of the plot to the other whatever is drawn in it.
    */
-  .chart-body:has(.chart-bar-across, .chart-hit[x='0'][width='100%']) .chart-tip {
-    --chart-tip-gap: .375rem;
-    --chart-tip-under: clamp(0, (.5 - var(--chart-y, 0)) * 1000, 1);
+  .chart-body:has(.chart-bar-across, .chart-reading-across, .chart-hit[x='0'][width='100%']) .chart-tip {
+    /*
+     * A strip plot writes a median over its rule. The readout of a row in the middle stands under it, away from that,
+     * and one over its row clears the figure too, a line of words, where it is written.
+     */
+    --chart-tip-under: clamp(0, (.5 - var(--chart-y, 0) + min(var(--chart-free, 0), .001)) * 1000, 1);
+    --chart-tip-gap: calc(.375rem + (1 - var(--chart-tip-under)) * clamp(0rem, (var(--chart-free, 0) * var(--chart-height) - .9375rem) * 999, 1rem));
     top: calc((var(--chart-y, 0) + var(--chart-reach, 0) * (2 * var(--chart-tip-under) - 1)) * 100%);
     left: calc(var(--chart-x, 0) * 100%);
     translate: clamp(min(0px, 100cqi + var(--chart-tail, 0) * 1ch - 100%) - var(--chart-x, 0) * 100cqi, var(--chart-x, 0) * -100%, 100cqi + var(--chart-tail, 0) * 1ch - 100% - var(--chart-x, 0) * 100cqi) calc(var(--chart-tip-under) * (100% + 2 * var(--chart-tip-gap)) - 100% - var(--chart-tip-gap));
+  }
+
+  /*
+   * Beside a strip plot's group that stands up it clears the median after the rule, where that is written: a group in
+   * the middle has it on its other side, and one before the middle past the figure.
+   */
+  .chart-body:has(.chart-value-median.chart-value-across) .chart-tip {
+    --chart-tip-side: clamp(0, (var(--chart-x, 0) - .499) * 1000, 1);
+    --chart-tip-gap: calc(.75rem + (1 - var(--chart-tip-side)) * clamp(0rem, (100cqi - var(--chart-from) - .5px) * 999, var(--chart-figures) - .5rem));
+    /* What the plot gives up for the last figure is no room to stand in. */
+    --chart-tail: 0;
   }
 
   /* In a square the readout stands on the point and slides along both of its sides. */
@@ -1831,6 +2217,18 @@
     @media (forced-colors: active) {
       forced-color-adjust: none;
       background: var(--category-mark, CanvasText);
+    }
+
+    /*
+     * Of a part drawn in a step of its color: a small block of that step, as on the bar and in the legend. The readout
+     * is a surface of its own, which a step may come near, so the block has an edge of the readout's ink.
+     */
+    &.chart-tip-key-part {
+      height: .625rem;
+      border-radius: calc(.1875rem * var(--corner-scale));
+      corner-shape: var(--corner-shape);
+      background: color-mix(in oklab, var(--category-mark, var(--chart-color)) var(--chart-tone, 100%), var(--chart-surface));
+      box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 52%, transparent);
     }
   }
 
@@ -1997,7 +2395,7 @@
     height: .625rem;
     border-radius: calc(.1875rem * var(--corner-scale));
     corner-shape: var(--corner-shape);
-    background: var(--category-mark, var(--chart-color));
+    background: color-mix(in oklab, var(--category-mark, var(--chart-color)) var(--chart-tone, 100%), var(--chart-surface));
 
     /* A short stroke, as a line is. */
     &.chart-key-line {

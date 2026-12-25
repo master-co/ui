@@ -1,0 +1,62 @@
+---
+title: "個人資料"
+description: "照片、姓名、帳號代稱和幾句話，旁邊畫出別人看到的樣子。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+個人資料區塊是一個人決定周圍的人怎麼看自己的地方：照片、姓名、帳號代稱和幾句話。[表單](/components/form)放在頁面上，旁邊把同樣四樣東西畫在別人會遇到它們的地方：一張卡片，以及對話中的一行。專案的設定請從[設定頁面](/pages/settings)開始。
+
+<PagePreview name="default" title="個人資料" example="profile-form" caption="在任一欄位打字，看卡片的變化。試試代稱「pohan」，它已有人使用。「Change photo」（更換照片）讓你選一張自己的圖片，在圓形框中打開。任何資料都不會離開本預覽。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **卡片回答「他們會看到什麼」。** 它放在帶點狀[紋理](/components/texture)的[托盤](/components/surface#tray)上，看起來是一幅示意圖而不是第二張表單。照片以 80px 和 24px 各呈現一次：某個尺寸認得出的臉，換個尺寸未必認得出。
+- **在手機上，卡片位於欄位和按鈕之間**：填寫、檢查、儲存。寬度 42rem 以上時，它自成一欄並保持在視線內。
+- **照片先選取、再裁切、後使用。** 「Change photo」打開裝置自己的選擇器。圖片進到帶圓形[圖片裁切](/components/cropper#avatar)的[對話框](/components/dialog)中，「Use photo」（使用照片）讓裁好的結果同時出現在各處。類型不對或超過 5 MB 的檔案會被拒絕，按鈕下方以紅字指出檔名。其他類型的檔案是[檔案上傳](/blocks/file-upload)的事。
+- **「Remove」（移除）留下姓名縮寫，而不是灰色剪影。** 按鈕變成「Add a photo」（新增照片），在表單儲存前，「Discard」（捨棄）可以把照片找回來。
+- **帳號代稱帶著它的網址。** `atlas.dev/@` 是[輸入群組](/components/input#input-group)的附加元素，因此打的字讀起來就是連結的結尾。可用的代稱會說明舊的還能用多久。
+- **底部說明目前狀態。** 「Everything is saved」（已全部儲存）同時說明旁邊兩個按鈕為何停用；第一個變更啟用它們並開始計數。
+
+## 代稱已有人使用 \{#taken\}
+
+兩個人不能用同一個代稱，因此這是最常出錯的欄位。最後一次按鍵半秒後開始檢查，等待期間欄位中顯示[旋轉指示器](/components/spinner)。回應說明代稱屬於誰，並提供兩個可用的：按一下就採用。卡片回到已儲存的代稱。
+
+<PagePreview name="taken" title="代稱已有人使用" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={176} html={`<form class="form max-w(480) mx-auto">
+  <div class="field">
+    <label for="profile-taken-handle">Handle</label>
+    <div class="input-group gap(1)" dir="ltr">
+      <span class="input-group-addon">atlas.dev/@</span>
+      <input class="input-group-field" id="profile-taken-handle" name="handle" value="pohan" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" required aria-invalid="true" aria-describedby="profile-taken-error">
+    </div>
+    <p class="field-error" id="profile-taken-error">@pohan belongs to Po-han Chen.</p>
+    <p class="flex flex-wrap items-center gap-2xs m(0) font-regular"><span class="fg-text-muted text-xs">Free now</span><button type="button" class="btn btn-xs">yiching-lin</button><button type="button" class="btn btn-xs">lin-yiching</button></p>
+  </div>
+</form>
+<script>
+for (const button of document.querySelectorAll('.field .btn')) button.addEventListener('click', () => {
+  const field = document.getElementById('profile-taken-handle')
+  field.value = button.textContent
+  field.removeAttribute('aria-invalid')
+  field.focus()
+})
+</script>`} />
+
+在檢查回應之前就按儲存的人會等它完成：已有人使用的代稱絕不會被儲存。焦點移到該欄位，其他變更維持輸入的內容。若儲存本身失敗，底部會說明，打過的內容不會遺失。
+
+## 無障礙 \{#accessibility\}
+
+- 區塊是以其 `<h2>` 命名的 `<section>`，「How others see you」（別人眼中的你）是帶 `<h3>` 的 `<aside>`。那裡的頭像是 `aria-hidden`，因為姓名就在旁邊。
+- 底部那一行是 `role="status"`。變更數改變時才讀出，不是每次按鍵都讀，儲存後讀出「Saved. Others see it now.」（已儲存。別人現在看得到了。）
+- 關於代稱的回應和被拒絕的檔案，各自在所在位置的 `role="status"` 中說明。
+- 不論用哪種方式操作都能裁切：拖曳、雙指縮放、方向鍵、<kbd class="kbd">+</kbd> 和 <kbd class="kbd">-</kbd>，以及名為「Zoom」（縮放）的[滑桿](/components/slider)。
+- 對話框關閉時焦點回到「Change photo」，儲存或捨棄後回到第一個欄位。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['form', 'input', 'avatar', 'cropper', 'dialog', 'slider', 'surface', 'texture', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['members', 'account-menu', 'save-bar', 'file-upload']} />

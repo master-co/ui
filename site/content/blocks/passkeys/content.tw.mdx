@@ -1,0 +1,66 @@
+---
+title: "通行金鑰"
+description: "帳戶的通行金鑰，附各自的存放位置和上次使用時間；可以新增、重新命名、移除。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+通行金鑰區塊列出密碼以外的帳戶登入方式。通行金鑰的難處在於看不見：使用者常忘記哪台裝置存了哪一把，結果移除錯的。因此每一列說明通行金鑰存在哪裡、上次何時使用，並帶有擁有者自己取的名稱。
+
+<PagePreview name="default" title="通行金鑰" example="passkeys" caption="這裡不會向任何裝置提出要求，由腳本扮演裝置：新增的第一把通行金鑰稍等片刻後確認，第二把會被拒絕，如同使用者取消。點名稱即可修改。全部移除，看看最後一把怎麼說。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **第一行說明通行金鑰能為讀者做什麼。** 臉部、指紋或 PIN；不談密碼學。
+- **每列三行，順序固定。** 名稱、存放位置，然後是新增和上次使用時間。「On your Apple devices」（在你的 Apple 裝置上）和「on that computer only」（僅在那台電腦上）的差別，決定了筆電遺失代表什麼。
+- **名稱在哪裡讀，就在哪裡改。** [行內編輯](/components/editable)的名稱不需要對話框。新的通行金鑰出現時欄位已打開、文字已選取，因為沒有人會事後回來命名。
+- **唯一的主要按鈕等待裝置回應。** 系統本身的提示視窗開啟期間，按鈕顯示[旋轉指示器](/components/spinner)，清單上方一行說明要看哪裡。使用者取消時，它說明什麼都沒有新增，不用錯誤的顏色。
+- **在這裡移除不會從裝置上刪除。** Atlas 不再接受它，但裝置的鑰匙圈仍會繼續提供，因此[對話框](/components/dialog)指出該到哪裡刪除。
+- **最後一把多一句話。** 可以移除，因為密碼仍然有效，對話框也如此說明。在沒有密碼的帳戶中，最後一把通行金鑰不能移除：省略它的按鈕，並在該列說明必須先設定什麼。
+
+## 第一把之前 \{#empty\}
+
+[空狀態](/components/empty)有空間說明原因，因此它是唯一需要替通行金鑰說服人的畫面。
+
+<PagePreview name="empty" title="第一把之前" height={328} phoneHeight={352} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="sheet container-inline max-w(720) mx-auto" aria-labelledby="passkeys-none">
+  <div class="empty">
+    <span class="icon-frame empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.9167 11.6667V9.1667A7.0833 7.0833 0 0 1 17.0833 9.1667V10.8333"/><path d="M5.8333 15.8333C5.4167 14.1667 5.4167 11.6667 5.4167 9.1667A4.5833 4.5833 0 0 1 14.5833 9.1667C14.5833 12.0833 15 14.1667 16.6667 15.8333"/><path d="M8.75 17.5C7.9167 15 7.9167 11.6667 7.9167 9.1667A2.0833 2.0833 0 0 1 12.0833 9.1667C12.0833 12.5 12.0833 15 13.75 17.5"/></svg></span>
+    <h2 class="empty-title" id="passkeys-none">Sign in without a password</h2>
+    <p class="empty-description">A passkey opens with your face, your finger or the PIN of your device, and a false sign-in page cannot take it.</p>
+    <div class="empty-actions"><a class="btn btn-primary" href="#passkeys-none">Add a passkey</a></div>
+  </div>
+</section>`} />
+
+## 向真實裝置提出要求 \{#webauthn\}
+
+把腳本的 `create` 換成這樣的版本：向伺服器索取選項、向裝置索取通行金鑰，再請伺服器儲存。`post` 是你自己的請求函式，回應 JSON：
+
+```js name=passkeys.js
+mount(root, {
+  async create() {
+    const options = PublicKeyCredential.parseCreationOptionsFromJSON(await post('/passkeys/options'))
+    const credential = await navigator.credentials.create({ publicKey: options })
+    return post('/passkeys', credential.toJSON()) // { id, name, where, home }
+  }
+})
+```
+
+- **由伺服器說明它存在哪裡**，依據是 AAGUID，也就是產生它的鑰匙圈 ID。這個 ID 可能缺少或造假，因此只用它來寫這些文字，不做其他用途。
+- **移除後通知鑰匙圈。** `PublicKeyCredential.signalAllAcceptedCredentials()` 讓它捨棄你不再接受的金鑰。不是每個瀏覽器都支援，也不是每個鑰匙圈都會理會，因此對話框中的那句話要保留。
+
+## 無障礙 \{#accessibility\}
+
+- 區塊是以其 `<h2>` 命名的 `<section>`，通行金鑰是一個清單，因此會先讀出數量。
+- 名稱是一個叫作「Office PC, rename」（Office PC，重新命名）的按鈕。Enter 儲存新名稱，Escape 還原舊名稱，焦點回到按鈕。
+- 對螢幕閱讀器而言，每個「Remove」（移除）都以其通行金鑰名稱結尾。
+- 發生的事寫在清單上方所有人都看得到的一行 `role="status"` 中。
+- 移除後焦點移到下一列的按鈕，移除最後一列後移到「Add a passkey」（新增通行金鑰）。對話框打開時焦點在「Keep it」（保留）上。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['list', 'editable', 'surface', 'icon-frame', 'button', 'spinner', 'dialog', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['two-factor', 'sessions', 'sign-in', 'api-keys']} />

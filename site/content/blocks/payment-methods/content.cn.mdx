@@ -1,0 +1,79 @@
+---
+title: "支付方式"
+description: "下次扣款用的银行卡或账户，画成一张卡片的样子；其他支付方式可供切换、替换或移除。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+支付方式区块首先回答一个问题：下次从哪里扣款、什么时候扣。即将用于扣款的那个方式画成拿在手里的银行卡，旁边的列表用于更改它。区块只展示支付服务商返回的信息，即卡组织、后四位数字和有效月份，不要求填写任何东西。
+
+<PagePreview name="default" title="支付方式" example="payment-methods" caption="把银行账户设为默认，卡片、上方的句子和列表会一起变化。默认支付方式要等另一个接替之后才能移除。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **答案是一句话。** 扣多少、哪天扣、从哪里扣，写在标题下。默认方式改变时，这句话随之重写，读者在最初看的地方就能确认自己的操作。
+- **这张卡是一块墨色的[凸起面板](/components/surface#sheet)**，即 `sheet sheet-inverse`，采用所有支付卡通用的比例 `(aspect-ratio:1.586)`。它是尺寸容器，字号和内边距用 `cqi` 设定，因此整个卡面像一幅画一样整体缩放。它不需要自己的类。
+- **卡面上没有任何新信息。** 卡组织、数字、姓名和月份在列表中都有文字，因此这幅图设为 `aria-hidden`。无需标志：账单上写的就是卡组织的名称。
+- **默认方式变更时各行顺序不变**，指针下的内容不会突然跳走。移动的是中性[徽标](/components/badge)。
+- **在手机上，卡片就代表默认方式那一行。** 否则列表在卡片下面一开头又把它重复一遍，因此这一行在窄屏下只供朗读（`sr-only@container(--max-2xl)`），列表中只保留读者可以改用的方式。
+- **每一行只有一件事可做。** 可用的方式可以设为默认。已过期的不行，因此在同一位置提供“Replace”（替换）。
+- **默认方式没有移除入口**，列表下面那一行说明要先做什么：另选一个；如果没有其他可扣款的方式，就先添加一个。移除它会让工作区无从付款。
+- **添加和替换都会离开本页。** 两者都是指向支付服务商自有表单的链接。银行卡号输入框绝不应出现在这个区块里。
+
+如果更改或移除被拒绝，一切保持原状，那句话会说明这一点。
+
+## 默认方式无法扣款时 \{#expired\}
+
+银行卡过期一个月后的同一个区块：一块柔和墨色的扁平面板，卡面上写明原因。标题说发生了什么，那句话说明会带来什么后果、须在何时之前处理，唯一的主按钮用来解决问题。第二个按钮是无需新卡的办法。
+
+<PagePreview name="expired" title="默认方式已过期时" height={256} tabletHeight={224} phoneHeight={536} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="container-inline max-w(840) mx-auto" aria-labelledby="payment-expired-title">
+  <div class="grid gap-xl items-center (grid-template-columns:minmax(0,2fr)_minmax(0,3fr))@container(--2xl) gap-2xl@container(--3xl)">
+    <div class="sheet sheet-flat fg-text-muted container-inline w-full max-w(384) (aspect-ratio:1.586)" aria-hidden="true">
+      <div class="flex flex-col justify-between (height:100%) (padding:7cqi) (font-size:5cqi) (line-height:1.3)">
+        <p class="flex items-start justify-between gap-sm m(0) font-medium"><span>Visa</span><span class="badge badge-danger badge-sm">Expired</span></p>
+        <div class="flex flex-col (gap:2cqi)">
+          <p class="m(0) font-mono (font-size:7cqi) (letter-spacing:.06em)"><bdi dir="ltr">•••• <span>4821</span></bdi></p>
+          <p class="flex justify-between gap-sm m(0) "><span>Yi-ching Lin</span><span>11/26</span></p>
+        </div>
+      </div>
+    </div>
+    <div class="flex flex-col items-start gap-lg min-w(0)">
+      <div class="flex flex-col gap-xs">
+        <h2 class="heading heading-lg" id="payment-expired-title">Your Visa expired on 30 November.</h2>
+        <p class="m(0) max-w(440)">The $100 for January will fail on <time datetime="2027-01-01">Friday 1 January</time>. Your projects stay online until <time datetime="2027-01-15">15 January</time> while you change it.</p>
+      </div>
+      <div class="flex flex-wrap gap-xs">
+        <a class="btn btn-primary" href="#payment-expired-title">Replace the card</a>
+        <a class="btn" href="#payment-expired-title">Use the bank account ending in 7310</a>
+      </div>
+    </div>
+  </div>
+</section>`} />
+
+另外两种情形沿用同样的标记，只是措辞不同。这两种情形下卡仍然存在，因此保留墨色。
+
+| | 卡面上 | 标题 | 第一个按钮 |
+| --- | --- | --- | --- |
+| 即将过期 | `badge-warning`，“Expires soon”（即将过期） | Your Visa expires on 31 December.（你的 Visa 卡将于 12 月 31 日过期。） | Replace the card（更换银行卡） |
+| 被拒绝 | `badge-danger`，“Declined”（已拒绝） | Your Visa was declined on 1 December.（你的 Visa 卡于 12 月 1 日被拒。） | Try again（重试） |
+
+只有当某次扣款落在卡片有效期之后时才发出警告。扣款被拒后，那句话要说明仍欠多少、何时再次尝试，而不是给出银行返回的代码。
+
+## 无障碍 \{#accessibility\}
+
+- 区块是一个以其 `<h2>` 命名的 `<section>`，每种支付方式是列表中的一个 `<h3>`，因此可以单独读出数量和名称。
+- 每个按钮都带上对应支付方式的名称：“Make default: Bank account ending in 7310”（设为默认：尾号 7310 的银行账户）、“Remove Mastercard ending in 1960”（移除尾号 1960 的 Mastercard）。
+- 标题下那句话是一个 `role="status"`，因此设定新的默认方式时会播报。
+- 把某个方式设为默认后，所按的按钮会隐藏，焦点移到它所在的行。移除后焦点移到下一行；移除被拒时，回到发起请求的按钮。
+- “Remove”在[对话框](/components/dialog)中询问确认，对话框打开时焦点在“Keep it”（保留）上。
+- “Default”（默认）和“Expired”（已过期）是文字。红色只是对后者的重复。
+- 在任何宽度下，默认方式那一行都保留在列表中供屏幕阅读器读取。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['surface', 'list', 'badge', 'button', 'dialog', 'heading']} />
+
+<ComponentLinks kind="blocks" slugs={['billing-summary', 'invoice', 'choice-cards', 'members']} />

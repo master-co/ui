@@ -1,0 +1,117 @@
+---
+title: "條碼"
+description: "供掃描器讀取的值：深色線條配淺色底板，兩種主題都一樣，字元印在下方。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
+
+條碼是供掃描器讀取的一小段值，例如包裹編號、會員卡號或資產標籤。它以 Code 128 繪製，兩種主題下都是淺色底板上的深色線條，因為掃描器辨識的是淺底上的深色。字元排在線條下方，供掃描器讀不到、得手動輸入的人看。
+
+<ComponentPreview name="default" height={208} title="條碼" background="plain" bodyClass="flex items-center justify-center p-lg" behaviors html={`<div class="barcode" data-value="ATL20487719">
+  <svg class="barcode-code" role="img" aria-label="Barcode of parcel ATL20487719"></svg>
+  <span>ATL20487719</span>
+</div>`} />
+
+## 繪製條碼 \{#drawing\}
+
+把值寫在 `data-value` 並掛上行為：行為會將值編碼，在圖形中寫入一條路徑。屬性一變更，條碼就會重新繪製。
+
+<ComponentPreview name="value" height={312} title="換一個值" background="plain" bodyClass="flex flex-col items-center justify-center gap-lg p-lg" behaviors html={`<div class="barcode" id="tag" data-value="DESK-07">
+  <svg class="barcode-code" role="img" aria-label="Barcode of the tag"></svg>
+  <span id="tag-text">DESK-07</span>
+</div>
+<div class="field w-full max-w(264)">
+  <label for="tag-value">Tag</label>
+  <input class="input" id="tag-value" value="DESK-07" maxlength="16" pattern="[ -~]+" required autocomplete="off" spellcheck="false" aria-describedby="tag-error">
+  <p class="field-error" id="tag-error">Enter letters, figures or signs without accents.</p>
+</div>
+<script>
+  document.getElementById('tag-value').addEventListener('input', function (event) {
+    if (!event.target.validity.valid) return
+    document.getElementById('tag').dataset.value = event.target.value
+    document.getElementById('tag-text').textContent = event.target.value
+  })
+</script>`} />
+
+也可以改由伺服器或建置流程用 `barcodeLayout()` 繪製。它不讀取任何元素，而是以資料形式回傳 `viewBox` 和路徑，頁面因此不需要任何腳本。
+
+```js
+import { barcodeLayout } from '@master/ui/behaviors/barcode.js'
+
+const { viewBox, d } = barcodeLayout('ATL20487719')
+const drawing = `<svg class="barcode-code" viewBox="${viewBox}" preserveAspectRatio="none"
+  role="img" aria-label="Barcode of parcel ATL20487719"><path d="${d}"/></svg>`
+```
+
+Code 128 可容納 ASCII 的字母、數字和符號。其他字元一概無法寫入：`barcodeLayout()` 會拋出指明該字元的 `RangeError`，行為則回報錯誤，並讓圖形維持原狀。只支援純值：條碼不含 GS1-128 標籤開頭的 FNC1 標記。
+
+## 寬度 \{#width\}
+
+值愈長，條碼愈寬。`--barcode-module` 是最窄線條的寬度，預設 2px，圖形高度是它的四十倍。兩個相鄰的數字共用一個符號，所以十二個數字比 `DESK-07` 的七個字元還窄，而最後一個值裡的兩個連字號讓它多出 88px。
+
+| 值 | 字元數 | 以 2px 繪製 | 最小寬度 |
+| --- | --- | --- | --- |
+| `204877` | 6 個數字 | 176px | 110px |
+| `204877190042` | 12 個數字 | 242px | 152px |
+| `DESK-07` | 7 | 264px | 165px |
+| `ATL20487719` | 11 | 286px | 179px |
+| `ATL-2048-7719` | 13 | 374px | 234px |
+
+模組寬度請維持整數像素，讓每條線在任何螢幕上都有應有的寬度。空間容不下這個值時，線條會一起變窄，高度維持不變。「最小寬度」是一個值需要的空間，每個模組 1.25px：再小的話，在一個 CSS 像素對應一個實體像素的螢幕上，線條就無法再分開畫出。這時請改用較少的字元，或改用 [QR Code](/components/qr)。
+
+兩端的淺色留白是條碼的一部分。它畫在圖形之內，因此你放在底板旁的任何東西都不會侵入。
+
+雷射掃描器讀得到印刷的條碼，卻很少讀得到螢幕上的。如果是手機上的卡片，櫃台需要配備帶相機的掃描器。
+
+## 放在票券上 \{#ticket\}
+
+閘口掃描的是[票券](/components/ticket)的存根。即使是深色票券，底板仍維持淺色，底下的編號則供櫃台人員輸入。
+
+<ComponentPreview name="ticket" height={424} mediumHeight={424} narrowHeight={464} title="放在票券上" behaviors bodyClass="flex items-center justify-center p-lg" html={`<article class="ticket w-full max-w(360)">
+  <div class="ticket-body">
+    <p class="eyebrow">Parcel for Atlas Labs</p>
+    <p class="heading heading-lg mt-2xs">Locker 12, door C</p>
+    <dl class="data-list mt-md">
+      <div class="data-list-item"><dt class="data-list-term">Arrived</dt><dd class="data-list-value">Fri 25 Dec, 09:40</dd></div>
+      <div class="data-list-item"><dt class="data-list-term">Held until</dt><dd class="data-list-value">Mon 4 Jan</dd></div>
+    </dl>
+  </div>
+  <div class="ticket-stub flex justify-center">
+    <div class="barcode" data-value="204877190042">
+      <svg class="barcode-code" role="img" aria-label="Barcode that opens the locker"></svg>
+      <span>2048 7719 0042</span>
+    </div>
+  </div>
+</article>`} />
+
+## 無障礙 \{#accessibility\}
+
+- 這個圖形是一張圖片：`role="img"`，並以 `aria-label` 說明用途，例如「Barcode that opens the locker」（用來開啟置物櫃的條碼）。
+- 字元是線條下方的文字，因此能被朗讀、選取和輸入。絕對不要省略：掃描器失敗的次數比人讀錯的次數多。
+- 開啟強制色彩時，底板和線條保留原本的顏色，因為套上系統色的條碼可能掃不出來。這時底板會加上外框線。
+
+## React、Svelte 和 Vue \{#frameworks\}
+
+`barcode` 元件在渲染時就依 `barcodeLayout()` 寫出底板和圖形，因此伺服器送出的第一份 HTML 就含有條碼，也不需掛載任何行為。`value` 是條碼承載的值，`label` 是圖片的名稱。線條下方的字元預設就是這個值；如果編號分組後比較好讀，可以用子元素取代。用 `npx master-ui add barcode` 將它複製到專案中；元件的建置和使用方式請見 [React、Svelte 和 Vue](/guide/frameworks)。
+
+<FrameworkSource name="barcode" />
+
+## 類別 \{#classes\}
+
+<ContractTable name="barcode" />
+
+## 自訂屬性 \{#custom-properties\}
+
+<ContractTable name="barcode" show="properties" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['qr', 'ticket', 'copy', 'flip']} />
+
+## 原始碼 \{#source\}
+
+<ComponentSource name="barcode" />

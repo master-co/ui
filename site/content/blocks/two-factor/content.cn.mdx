@@ -1,0 +1,101 @@
+---
+title: "两步验证"
+description: "为登录开启第二重验证：扫描二维码或手动输入密钥，输入六位数字确认，并在继续之前保存恢复码。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+两步验证区块为登录开启第二重验证，在一张卡片里一次只呈现一件事：把账户添加到身份验证器应用、证明添加成功、保存备用的登录途径。顺序很重要：把账户主人自己也锁在门外的保护，比没有保护更糟，因此恢复码要在结束之前给出。此后每次登录时输入验证码，是[登录](/blocks/sign-in#verify)流程中的一步。
+
+<PagePreview name="default" title="两步验证" example="two-factor" caption="任意六位数字都算正确，只有 000000 会显示错误状态。试试不保存恢复码就完成，然后更换身份验证器应用、生成新恢复码或关闭两步验证。“Not now”（暂不设置）是返回设置页的链接。不要扫描那个二维码，里面的密钥只是示例。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **一张卡片，三个视图。** 设置、保存恢复码和完成状态占据同一位置，主要操作最多一个。“Replace”（更换）会以另一套措辞重新打开第一个视图：在新应用给出验证码之前，旧应用继续有效。
+- **二维码和操作说明并排。** [二维码](/components/qr)的底板在深色主题下仍保持浅色，因为很多相机读不了反色二维码。
+- **密钥同时以文字给出**，四个一组便于手动输入，[复制](/components/copy)按钮复制时去掉空格。自己没法扫自己的屏幕，因此在手机上阅读的用户会得到一个链接，即可以打开应用的 `otpauth:` 地址。
+- **验证码输对了才算开启，仅仅展示过二维码不算。** [六位数字](/components/otp)证明应用已经拿到密钥。输错后各格清空，焦点回到第一格，提示信息说明通常的原因。位数不足的验证码不会提交。
+- **恢复码在结束之前给出。** 它们使用不易混淆的字符，并提供两种带走方式。“Finish”（完成）不会置灰；按得太早时，它会说明为什么要勾选那个框。用户仍可能在这时关掉页面，因此要记住恢复码尚未保存，下次访问时提供新的一组。
+- **生成新恢复码和关闭两步验证都会先询问**，并说明哪些东西会失效。
+
+## 开启之后 \{#on\}
+
+之后设置页保留同一张卡片：有哪些登录途径、还剩几个恢复码、手机丢了怎么办。最后这部分往往是在匆忙中阅读的，因此直接在页面上写三行，而不是链接到帮助中心。
+
+<PagePreview name="on" title="开启之后" height={544} tabletHeight={544} phoneHeight={664} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<div class="container-inline max-w(640) mx-auto">
+  <div class="sheet p-lg p-xl@container(--lg)">
+    <section aria-labelledby="methods-on-title">
+      <div class="flex flex-col gap-lg">
+        <header class="flex flex-col gap-2xs">
+          <div class="flex flex-wrap items-center gap-xs">
+            <h2 class="heading heading-lg (outline:0)" id="methods-on-title" tabindex="-1">Two-factor authentication</h2>
+            <span class="badge badge-success badge-dot">On</span>
+          </div>
+          <p class="m(0) fg-text-muted">Atlas asks for a code whenever you sign in on a new device.</p>
+        </header>
+        <ul class="list">
+          <li class="list-row">
+            <span class="icon-frame icon-frame-sm list-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.4167" y="2.0833" width="9.1667" height="15.8333" rx="1.25"/><path d="M8.75 15L11.25 15"/></svg></span>
+            <div class="list-body"><p class="list-title">Authenticator app</p><p class="list-description">Since <time datetime="2026-11-12">12 November</time></p></div>
+            <span class="list-end"><a class="btn btn-sm" href="#methods-on-title">Replace<span class="sr-only"> the authenticator app</span></a></span>
+          </li>
+          <li class="list-row">
+            <span class="icon-frame icon-frame-sm list-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.3333" cy="6.25" r="3.75"/><path d="M10.6833 8.9L2.9167 16.6667"/><path d="M5 14.5833L6.6667 16.25"/><path d="M7.5 12.0833L9.1667 13.75"/></svg></span>
+            <div class="list-body"><p class="list-title">Recovery codes</p><p class="list-description">8 of 10 left</p></div>
+            <span class="list-end"><button type="button" class="btn btn-sm" commandfor="methods-new" command="show-modal">New codes</button></span>
+          </li>
+        </ul>
+        <div class="flex flex-col gap-xs">
+          <h3 class="heading heading-xs" id="methods-lost">If you lose your phone</h3>
+          <ol class="bullets bullets-numbered">
+            <li class="bullets-item">Sign in with a recovery code where Atlas asks for the six digits.</li>
+            <li class="bullets-item">Replace the authenticator app here, with the new phone in your hand.</li>
+            <li class="bullets-item">No codes left either? Write to support from yiching@atlaslabs.dev. Checking that it is you takes up to three working days.</li>
+          </ol>
+        </div>
+        <div class="flex justify-end">
+          <button type="button" class="btn btn-quiet btn-danger btn-hang-end" commandfor="methods-off" command="show-modal">Turn off</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <dialog class="dialog" id="methods-new" role="alertdialog" aria-labelledby="methods-new-title" aria-describedby="methods-new-description">
+    <header class="dialog-header">
+      <h2 class="dialog-title" id="methods-new-title">Make new recovery codes?</h2>
+      <p class="dialog-description" id="methods-new-description">The 8 you have left stop working at once. You will see the new ones next, and need to save them again.</p>
+    </header>
+    <footer class="dialog-footer">
+      <button type="button" class="btn" commandfor="methods-new" command="close" autofocus>Keep the old ones</button>
+      <button type="button" class="btn btn-primary" commandfor="methods-new" command="close">Make new codes</button>
+    </footer>
+  </dialog>
+  <dialog class="dialog" id="methods-off" role="alertdialog" aria-labelledby="methods-off-title" aria-describedby="methods-off-description">
+    <header class="dialog-header">
+      <h2 class="dialog-title" id="methods-off-title">Turn off two-factor authentication?</h2>
+      <p class="dialog-description" id="methods-off-description">Your password alone will open the account. The app's codes and the recovery codes stop working.</p>
+    </header>
+    <footer class="dialog-footer">
+      <button type="button" class="btn" commandfor="methods-off" command="close" autofocus>Keep it on</button>
+      <button type="button" class="btn btn-primary btn-danger" commandfor="methods-off" command="close">Turn off</button>
+    </footer>
+  </dialog>
+</div>`} />
+
+恢复码少于三个时，在数量旁以警告色调提示，并发一次邮件。关闭两步验证应再次要求验证码或通行密钥：一台没锁屏的笔记本电脑证明不了坐在它前面的是谁。
+
+## 无障碍 \{#accessibility\}
+
+- 每个视图是一个以其 `<h2>` 命名的 `<section>`，视图切换时焦点移到该标题。
+- 二维码是一张以扫描后的作用命名的图片；旁边的密钥是同样内容的文字版。
+- 六个输入格是一个以上方那行文字命名的 `<fieldset>`，每格以它是第几位命名。错误信息与整组关联，并由一个 `role="status"` 读出。
+- 恢复码是一个列表，屏幕阅读器会说出有多少个。
+- 两个对话框都带 `role="alertdialog"`，打开时焦点在不会做任何改动的那个选项上。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['qr', 'otp', 'copy', 'surface', 'checkbox', 'list', 'bullets', 'dialog', 'badge']} />
+
+<ComponentLinks kind="blocks" slugs={['passkeys', 'sessions', 'sign-in', 'password-reset']} />

@@ -1,0 +1,148 @@
+---
+title: "分岐棒グラフ"
+description: "一方の端からもう一方の端へと並ぶ回答を、中央を基準に配置し、行ごとの回答の傾きを示します。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+分岐棒グラフは、「まったくそう思わない」から「とてもそう思う」まで、「一度もない」から「いつも」までのように、両端の間に順序のある回答を表示します。質問はそれぞれ割合を並べた 1 本の棒になり、回答の並びの中央がゼロの位置に来るように置かれます。肯定に傾いた行は右へ、否定に傾いた行は左へ伸びるため、1 ページ分の質問の傾向をひと目で読み取れます。平均値では、この違いが隠れてしまいます。「とてもそう思う」と「まったくそう思わない」が半数ずつでも、全員が中立でも、平均は同じになるからです。
+
+<ComponentPreview name="diverging" height={488} narrowHeight={512} title="分岐棒グラフ" bodyClass="p-lg" behaviors html={`<div class="card max-w(600) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">How work feels</h3>
+    <p class="card-description">212 people answered the autumn survey</p>
+  </div>
+  <figure class="chart" id="feels" style="--chart-height: 17rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('feels'), {
+    type: 'diverging',
+    label: 'Answers to five statements about work, from strongly disagree to strongly agree',
+    labels: [
+      'I know what is expected of me at work',
+      'I can take time off when I need it',
+      'I would recommend working here to a friend',
+      'My manager gives me feedback I can use',
+      'Meetings are a good use of my time'
+    ],
+    values: true,
+    series: [
+      { name: 'Strongly disagree', values: [2, 3, 4, 5, 18] },
+      { name: 'Disagree', values: [5, 8, 7, 11, 29] },
+      { name: 'Neutral', values: [9, 12, 15, 17, 24] },
+      { name: 'Agree', values: [46, 39, 40, 41, 22] },
+      { name: 'Strongly agree', values: [38, 38, 34, 26, 7] }
+    ]
+  })
+})
+</script>`} />
+
+5 つの文のうち 4 つは同じ方向に傾き、最後の 1 つは逆に傾いています。行は「そう思う」と答えた人の多い順に並んでいます。グラフは並べ替えをしないので、質問に決まった順序がなければ、ページ側でこの順に並べます。
+
+`values: true` を指定すると、プロットの幅が十分な区分には割合を書き込みます。すべての割合は値表示で確認できます。12 文字を超える名前は行の横に収まらないため、その場合はすべての名前を行の上に置きます。プロットに収まる名前は全文を表示し、収まらない名前は単語の区切りで切り詰めます。この配置のグラフには、`--chart-height` を 1 行あたり 3.25rem ほど確保してください。
+
+## 回答の順序 \{#order\}
+
+`series` には回答を一方の端から順に指定し、`labels` には質問を指定します。この順序がそのまま尺度になり、系列の前半はゼロの左に、後半は右に置かれます。回答の数が奇数なら、中央の回答が中立です。偶数なら中立はなく、中央の 2 つの回答の間がゼロになります。
+
+<ComponentPreview name="even" height={408} narrowHeight={424} title="4 段階の回答" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Do you know what to work on next?</h3>
+    <p class="card-description">Answers of 148 people by team, in percent</p>
+  </div>
+  <figure class="chart" id="next" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('next'), {
+    type: 'diverging',
+    label: 'Whether people know what to work on next, by team, in percent',
+    labels: ['Design', 'Platform', 'Support', 'Sales'],
+    values: true,
+    series: [
+      { name: 'Never', category: 'violet', values: [4, 6, 9, 14] },
+      { name: 'Rarely', values: [14, 21, 27, 36] },
+      { name: 'Often', values: [47, 45, 41, 34] },
+      { name: 'Always', category: 'teal', values: [35, 28, 23, 16] }
+    ]
+  })
+})
+</script>`} />
+
+2 つの色が左右の側を表し、中央から遠い回答ほど色が強くなるため、凡例を見なくても順序が読み取れます。この例では、最初と最後の系列の `category` に紫とティールを指定し、間の回答には、同じ側の色の濃さ違いを使っています。カテゴリーを指定しない場合は、前半の回答がオレンジ、後半の回答が青になります。この 2 色は、一般的な色覚特性でも区別できます。避けたいのは赤と緑の組み合わせです。最も混同されやすいうえに、回答をそのまま見せるべきグラフに、良し悪しの評価が加わってしまいます。
+
+## 中立の回答 \{#neutral\}
+
+既定では、中立の部分をゼロの位置で左右に半分ずつ分けるため、行は 1 本の棒のままで、その長さは常に全体を表します。ただし、中立の割合が大きいと、左右の区分が外側へ押し出されます。`neutral: 'apart'` を指定すると、中立の回答はほかの回答の後ろの独立した列に移り、列の上に名前が付き、凡例と値表示でも最後になります。左右はどちらもゼロから始まるので、賛否を示した人の割合だけを比較できます。「No opinion」（意見なし）や「Not applicable」（該当なし）のように、中央の回答が両端の中間の立場ではない場合に使います。
+
+<ComponentPreview name="apart" height={424} title="中立の回答を分けて表示" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Satisfaction by area</h3>
+    <p class="card-description">1,042 answers this quarter</p>
+  </div>
+  <figure class="chart" id="areas" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('areas'), {
+    type: 'diverging',
+    neutral: 'apart',
+    values: true,
+    ticks: 4,
+    label: 'Satisfaction by area of the product this quarter, with those of no opinion apart',
+    labels: ['Search', 'Billing', 'Exports', 'Mobile app'],
+    series: [
+      { name: 'Unhappy', values: [46, 24, 58, 51] },
+      { name: 'No opinion', values: [34, 85, 64, 45] },
+      { name: 'Happy', values: [232, 171, 118, 114] }
+    ]
+  })
+})
+</script>`} />
+
+Billing は Search より不満の回答が少ないものの、満足の回答も少なくなっています。30% は意見がないと答えており、行の横の列がそれを示しています。
+
+## 件数と割合 \{#shares\}
+
+値は件数と割合のどちらでも指定できますが、すべての行で同じ種類にします。値は行内の割合として扱うため、回答者が何人でもすべての行が同じ長さになり、値表示には「Happy 232 (74.4%)」（満足 232、74.4%）のように両方が示されます。どの行も合計が 100 になる場合、または回答ごとの丸めで生じる程度のわずかなずれしかない場合は、値を百分率とみなし、件数は示しません。合計が 312、101、100 の行があれば、3 行とも件数です。棒からは回答者数がわからないため、タイトルの横に人数を書き、回答がごくわずかな行は省いてください。
+
+割合は、凡例で非表示にした回答も含む、すべての回答に対するものです。回答を非表示にすると、その区分がなくなるだけで、ほかの区分は変わりません。誰も回答していない質問の行は、棒がないまま残ります。
+
+## ほかの形式を使う場合 \{#choose\}
+
+- [100% 積み上げ棒グラフ](/charts/bar#percent)では、全体の中の最初と最後の区分が端にそろうため、その 2 つを比較できます。料金プランやブラウザーのように、内訳に中央がない場合に使います。
+- 純増減や収支のように、値そのものがゼロより上か下になる場合は、[ゼロを境に上下へ伸びる棒](/charts/bar#diverging)を使います。
+- 質問が 1 つで回答の種類も少なければ、行を並べるグラフは不要です。[内訳バー](/components/breakdown)なら 1 本の棒で示せます。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各行はリスト項目で、「Meetings are a good use of my time: Strongly disagree 18%, Disagree 29%, Neutral 24%, Agree 22%, Strongly agree 7%」（会議は時間の有効な使い方だ：まったくそう思わない 18%、そう思わない 29%、どちらともいえない 24%、そう思う 22%、とてもそう思う 7%）のように、質問の全文とすべての回答を順に伝えます。
+- 矢印キーで行から行へ移動します。値表示はすべての回答を示し、区分が短くて数値を書き込めない回答も含まれます。
+- 回答は色だけで区別しません。区分は凡例と同じ順に並び、隣り合う区分の間には隙間があり、区分のある側が回答の傾きを示します。右から左へ読むページでも、棒と凡例は左から右へ並び、最初の回答が先頭になります。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
+
+## オプション \{#options\}
+
+| オプション | 既定 | 説明 |
+| --- | --- | --- |
+| `label` | なし | グラフが何をどの単位で示すかを伝える、プロットのアクセシブルな名前 |
+| `labels` | `[]` | 質問。上の行から順に指定します |
+| `series` | `[]` | 回答を一方の端から順に指定します。それぞれに `name` と、ラベルごとに 1 つの値を持つ `values` を指定します。最初と最後の系列には、その側の `category` を指定することもできます |
+| `neutral` | `'split'` | 回答の数が奇数の場合の、中央の回答の置き方。`'split'` はゼロの位置で左右に半分ずつ分け、`'apart'` は独立した列に置いて、凡例の最後に並べます |
+| `values` | `false` | 収まる区分に割合を書き込みます。分けて表示する中立の区分では、横に表示します |
+| `min`, `max`, `ticks` | データに合わせる、`6` | 尺度の両端（パーセント）と、目盛りの段階数の目安。`min` はゼロ未満の値です |
+| `axis` | `true` | 尺度の数値を表示するかどうか |
+| `format`, `tickFormat` | ロケールに従う | 件数と目盛りの表示形式。`tickFormat` にはゼロからの距離がパーセントで渡され、左右で同じ値になります |
+| `current` | なし | `aria-current` を付ける行のインデックス |
+| `legend`, `toggle` | `true` | 凡例を表示するかどうかと、凡例の項目をチェックボックスにするかどうか |
+
+値表示、キー操作、凡例、色、目盛りはすべてのグラフ形式で共通です。[チャート](/components/chart)に、すべてのオプション、クラス、カスタムプロパティとあわせて記載しています。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['bar', 'pyramid', 'marimekko', 'heatmap']} />
+
+<ComponentLinks slugs={['breakdown', 'table']} />

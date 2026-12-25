@@ -1,0 +1,136 @@
+---
+title: "流程图"
+description: "从上往下阅读的步骤，可以分成多个分支，再重新汇合。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+流程图用来表示带分叉的流程。步骤从上往下阅读，每一步有箭头指向下一步；遇到分叉时分成几个分支，之后再汇合。它是一个内部嵌套列表的有序列表，连线由 CSS 绘制。由于不计算任何位置，一个步骤无论是一个词还是两行文字，各处依然能接得上。当空间放不下并排的分支时，它们沿着一条绕过各分支通往后续步骤的线依次上下排列。
+
+<ComponentPreview name="default" height={360} mediumHeight={408} narrowHeight={408} title="流程图" background="plain" bodyClass="p-lg" html={`<ol class="flow">
+  <li class="flow-step">An expense is filed</li>
+  <li class="flow-split">
+    <div class="flow-branch">
+      <p class="flow-label">Up to $500</p>
+      <ol class="flow">
+        <li class="flow-step">Approved by the policy</li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <p class="flow-label">Over $500</p>
+      <ol class="flow">
+        <li class="flow-step">The team lead reviews it</li>
+        <li class="flow-step">Finance checks the budget</li>
+      </ol>
+    </div>
+  </li>
+  <li class="flow-step">Paid with the next salary</li>
+</ol>`} />
+
+## 分支 \{#branches\}
+
+`flow-split` 在列表中占据一个步骤的位置。它包含两个或三个 `flow-branch` 元素，每个分支有自己的 `flow`。`flow-label` 说明什么情况下走这个分支；标签要写得让任何时候恰好只有一个成立。如果分叉之后还有步骤，各分支会在它之前汇合；如果没有，每个分支就在各自结束处终止。没有步骤的分支直接向下通过，用于无需做任何事的情况。
+
+当流程图有 34rem（约 540 像素）宽时，两个或三个分支并排显示；分叉里再嵌套一层分叉时，需要 48rem。四个或更多分支在任何宽度下都保持窄布局，上下排列。分叉最多嵌套一层，再深就难以读懂了。带循环或连线交叉的流程需要真正的关系图：用图可视化库来绘制，并在旁边提供文字版本。
+
+## 进行到哪一步 \{#states\}
+
+不带状态时，流程图描述的是流程本身。要展示它的某一次运行，就给步骤做标记：已经结束的步骤加 `flow-step-complete`，正在进行的步骤加 `aria-current="step"`。当前步骤并不意味着它之前的步骤都已完成，因此被跳过的步骤能够如实呈现。之后的所有步骤保持扁平。连线随运行进度变为墨色；一旦某个带标签的分支被选中，另一分支的步骤就改用虚线边框，因为它们不会执行。流程图完全从步骤读取这些信息，所以在一次运行中每个分支都需要至少一个步骤，哪怕只写“No review needed”（无需审核）。
+
+<ComponentPreview name="run" height={432} mediumHeight={464} narrowHeight={464} title="进行中的一次运行" background="plain" bodyClass="p-lg" caption="一次发布：测试已完成，镜像正在构建。" html={`<ol class="flow">
+  <li class="flow-step flow-step-complete">
+    <span><span class="sr-only">Done: </span>Pull request merged</span>
+    <span class="flow-description">Po-han Chen, 14:02</span>
+  </li>
+  <li class="flow-split">
+    <div class="flow-branch">
+      <p class="flow-label"><span class="sr-only">Not taken: </span>Only the docs changed</p>
+      <ol class="flow">
+        <li class="flow-step">Publish the pages</li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <p class="flow-label">Code changed</p>
+      <ol class="flow">
+        <li class="flow-step flow-step-complete">
+          <span><span class="sr-only">Done: </span>Run the tests</span>
+          <span class="flow-description">412 passed in 48 seconds</span>
+        </li>
+        <li class="flow-step" aria-current="step">
+          <span>Build the image</span>
+          <span class="flow-description">2 minutes so far</span>
+        </li>
+      </ol>
+    </div>
+  </li>
+  <li class="flow-step">Deploy to production</li>
+</ol>`} />
+
+## 并行 \{#parallel\}
+
+省略标签，所有分支就都会执行：三项审核同时进行，下一步要等最后一项完成。可以同时有多个当前步骤。`flow-step-failed` 标记出错的步骤；它的 `flow-description` 说明发生了什么，解决办法应放在流程图附近。
+
+<ComponentPreview name="parallel" height={320} mediumHeight={416} narrowHeight={416} title="三项审核同时进行" background="plain" bodyClass="p-lg" html={`<ol class="flow">
+  <li class="flow-step flow-step-complete">
+    <span><span class="sr-only">Done: </span>Contract sent</span>
+    <span class="flow-description">Tue 22 Dec</span>
+  </li>
+  <li class="flow-split">
+    <p class="sr-only">At the same time:</p>
+    <div class="flow-branch">
+      <ol class="flow">
+        <li class="flow-step flow-step-complete">
+          <span><span class="sr-only">Done: </span>Legal review</span>
+          <span class="flow-description">Cleared on Wed 23 Dec</span>
+        </li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <ol class="flow">
+        <li class="flow-step flow-step-failed">
+          <span><span class="sr-only">Failed: </span>Security review</span>
+          <span class="flow-description">Two answers are missing</span>
+        </li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <ol class="flow">
+        <li class="flow-step" aria-current="step">
+          <span>Budget</span>
+          <span class="flow-description">Waiting for finance</span>
+        </li>
+      </ol>
+    </div>
+  </li>
+  <li class="flow-step">Sign with Borealis</li>
+</ol>`} />
+
+## 选用哪种步骤列表 \{#which\}
+
+- [步骤条](/components/steps)：没有分叉的顺序流程，例如结账。
+- [时间线](/components/timeline)：发生过什么、何时发生。
+- [执行轨迹](/components/trace)：步骤可以展开查看具体做了什么的工作过程。
+- 只有路径出现分叉时才用流程图。没有分叉的流程图，不过是一个箭头太多的列表。
+
+## 无障碍 \{#accessibility\}
+
+屏幕阅读器读出的是一个有序列表；遇到分叉时，会读出每个条件及其下的步骤列表。标记和连线不会被播报，因此预览用 `sr-only` 隐藏的文字说明它们表达的内容：步骤前的“Done”（已完成）或“Failed”（失败），未走分支的条件前的“Not taken”（未执行），以及全部执行的分支前的“At the same time”（同时进行）。`aria-current="step"` 让当前步骤得到播报。状态从不只靠颜色表达：对勾、圆点和感叹号的形状各不相同。
+
+## 类名 \{#classes\}
+
+<ContractTable name="flow" />
+
+## 自定义属性 \{#custom-properties\}
+
+<ContractTable name="flow" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['steps', 'timeline', 'trace', 'org-chart', 'bracket']} />
+
+## 源码 \{#source\}
+
+<ComponentSource name="flow" />

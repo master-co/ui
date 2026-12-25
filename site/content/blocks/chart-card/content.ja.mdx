@@ -1,0 +1,135 @@
+---
+title: "チャートカード"
+description: "1 つのグラフを載せたパネルです。わかったことを述べるタイトル、数値、期間の切り替え、凡例に加え、データのダウンロードやテーブル表示ができるメニューを備えます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+チャートカードは、1 つのグラフをダッシュボードのパネルにしたもので、まず答えを、次に図を見たい利用者に向けたものです。タイトルは「Frankfurt passed Tokyo on Tuesday」（火曜日に Frankfurt が Tokyo を上回った）のように、グラフに表れている出来事を述べ、その下に対象と期間を置きます。続いて数値、期間の切り替え、[チャート](/components/chart)が並びます。ここでは地域ごとの[折れ線グラフ](/charts/line)です。
+
+<PagePreview name="default" title="チャートカード" example="chart-card" caption="期間を選んだり、凡例で地域を非表示にしたり、メニューを開いてテーブルを表示したりデータを保存したりできます。数値は架空のものです。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。[カード](/components/card)はサイズコンテナーなので、ダッシュボードの 3 分の 1 でも、半分でも、スマートフォンでも、パネルは自身の幅に合わせて変わります。
+
+このブロックにはスクリプトが必要です。`main.js` はグラフを描画し、数値を合計し、表示中の内容にタイトルを合わせ、テーブルとファイルを作ります。`data.js` には、サーバーが期間ごとに送る内容を、タイトルとそのタイトルが言及する地域とともに入れています。
+
+## 構成 \{#anatomy\}
+
+- **タイトルはわかったことを述べます。** 週、月、年ではそれぞれ伝えることが違うため、期間とともに変わります。目立った点がなければ、対象をタイトルにします。タイトルで言及している地域を利用者が非表示にすると、カードは自動的にそうします。Frankfurt のないグラフの上に「Frankfurt passed Tokyo」（Frankfurt が Tokyo を上回った）とあれば、誰にも確かめられない主張になるからです。
+- **わかったことはグラフ上にも示します。** `references` の項目は、タイトルの根拠となる時点（Frankfurt が首位に立った日や、拡張した月）に破線を引き、そこで何が起きたかを短い言葉で伝えます。
+- **数値は各系列の合計です。** 増減と比較対象を添えた[統計指標](/components/stat)です。ラベルは何の合計かを示します。ここでは 14 地域のうちリクエストが多い上位 3 地域です。凡例で 1 つを非表示にすると、数値、ラベル、増減からも除かれるため、グラフの上の数は常にグラフに含まれる数と一致します。何も表示していないときは数値がなく、カードはどこで選べるかを案内します。
+- **期間はラジオボタンによる[セグメントコントロール](/components/segmented)です。** 切り替えると、タイトル、日付、数値、図がまとめて変わります。非表示にした地域は非表示のままです。
+- **各地域の色は、** 製品内のどこでも同じです。系列には[カテゴリーカラー](/components/category)の名前を指定します。
+- **データはメニューから取り出します。** 「Show as a table」（テーブルで表示）はグラフの上に[テーブル](/components/table)を重ねます。グラフの位置と高さは保たれるため、何も動きません。「Download CSV」（CSV をダウンロード）は同じ行を保存します。どちらも表示中の地域を対象とし、グラフでは丸めて表示する値も、丸めずに含みます。[`chartRows()` と `chartCsv()`](/components/chart#table) は、グラフの描画に使ったオプションを、非表示の系列を除いて読み取ります。
+- **まだ終わっていない月は破線にします。** `partial` を指定すると 12 月に入る線がそのように描かれ、落ち込みと読み違えられません。
+
+折れ線は変化の向きを示すため、週と月の表示のように、目盛りをゼロより上から始められます。棒グラフではそうはいきません。
+
+グラフの上の文言は期間によって長さが変わりますが、切り替えボタンは、それを押した指の下から動いてはいけません。そのため、幅が 42rem 未満のカードでは比較の説明を長短にかかわらず独立した行にします。さらに狭いカードでは、ヘッダーに 2 行分のタイトルの領域を確保し、対象と日付はメニューボタンの下で全幅を使います。
+
+## 読み込み中、データなし、失敗 \{#states\}
+
+こちらは同じカードをダッシュボードの 3 分の 1 の幅にし、数値と切り替えを省いたものです。この幅ではわかったことを 1 行で述べるため、読み込み後のカードは「Frankfurt passed Tokyo」（Frankfurt が Tokyo を上回った）とだけ伝え、日付はグラフに任せます。ほかの 3 つの状態は完成形と同じ高さで、グラフの開始位置も揃えているため、並んだカードが読み込みのたびにがたつくことはありません。どの状態もまだ何もわかっていないので、タイトルは対象を示します。
+
+<PagePreview name="states" title="読み込み中、データなし、失敗" behaviors bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={376} tabletHeight={384} phoneHeight={1040} html={`<div class="container-inline">
+  <div class="grid gap-md grid-cols(1) grid-cols(3)@container(--2xl)">
+    <section class="card min-h(316) min-h(332)@container(--2xl) min-h(316)@container(--4xl)" aria-labelledby="chart-loading-title">
+      <header class="card-header">
+        <h2 class="card-title" id="chart-loading-title">Requests by region</h2>
+        <p class="card-description" role="status">Loading the last 7 days…</p>
+      </header>
+      <figure class="chart" id="chart-loading" style="--chart-height: 9rem" aria-busy="true"></figure>
+    </section>
+
+    <section class="card min-h(316) min-h(332)@container(--2xl) min-h(316)@container(--4xl)" aria-labelledby="chart-none-title">
+      <header class="card-header">
+        <h2 class="card-title" id="chart-none-title">Requests by region</h2>
+        <p class="card-description">The last 7 days</p>
+      </header>
+      <figure class="chart" id="chart-none" style="--chart-height: 9rem"></figure>
+      <footer class="card-footer">
+        <a class="btn btn-sm" href="#deploy">Deploy a project</a>
+      </footer>
+    </section>
+
+    <section class="card min-h(316) min-h(332)@container(--2xl) min-h(316)@container(--4xl)" aria-labelledby="chart-failed-title">
+      <header class="card-header">
+        <h2 class="card-title" id="chart-failed-title" tabindex="-1">Requests by region</h2>
+        <p class="card-description fg-danger" role="status" id="chart-failed-note">The last 7 days did not load</p>
+      </header>
+      <figure class="chart" id="chart-failed" style="--chart-height: 9rem"></figure>
+      <footer class="card-footer">
+        <button type="button" class="btn btn-sm" id="chart-failed-retry">Try again</button>
+      </footer>
+    </section>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  const regions = [
+    { name: 'Tokyo', category: 'blue', values: [627, 515, 495, 640, 662, 657, 651] },
+    { name: 'Frankfurt', category: 'orange', values: [596, 478, 455, 604, 688, 716, 722] },
+    { name: 'Virginia', category: 'teal', values: [488, 392, 380, 491, 510, 499, 497] }
+  ]
+  const known = regions.map(function (region) { return { name: region.name, category: region.category, values: [] } })
+  const draw = function (id, series, empty) {
+    return MasterUI.chart(document.getElementById(id), {
+      type: 'line',
+      label: 'Requests by region, 18 to 24 Dec',
+      labels: ['Fri 18', 'Sat 19', 'Sun 20', 'Mon 21', 'Tue 22', 'Wed 23', 'Thu 24'],
+      empty: empty,
+      min: series === regions ? 300 : undefined,
+      format: function (value) { return value + 'K' },
+      tickFormat: function (value) { return value + 'K' },
+      series: series
+    })
+  }
+  draw('chart-loading', known, '')
+  draw('chart-none', [], 'No requests yet')
+  let failed = draw('chart-failed', [], 'No connection')
+  const chart = document.getElementById('chart-failed')
+  const retry = document.getElementById('chart-failed-retry')
+  const note = document.getElementById('chart-failed-note')
+  const title = document.getElementById('chart-failed-title')
+  retry.addEventListener('click', function () {
+    failed()
+    chart.setAttribute('aria-busy', 'true')
+    failed = draw('chart-failed', known, '')
+    note.classList.remove('fg-danger')
+    note.textContent = 'Loading the last 7 days…'
+    title.focus()
+    retry.closest('.card-footer').hidden = true
+    setTimeout(function () {
+      failed()
+      chart.removeAttribute('aria-busy')
+      failed = draw('chart-failed', regions)
+      title.textContent = 'Frankfurt passed Tokyo'
+      note.innerHTML = '<span class="sr-only">Loaded. Frankfurt passed Tokyo. </span>Requests, 18 to 24 Dec'
+    }, 1200)
+  })
+})
+</script>`} />
+
+- **読み込み中**：日付と地域は数値より先にわかっているため、それらと、まだ値のない系列でグラフを描きます。図に `aria-busy="true"` を指定すると、その間のプロット領域が[スケルトン](/components/skeleton)になります。
+- **データなし**：グラフは日付を保ち、線の代わりに「No requests yet」（リクエストはまだありません）と表示します。フッターには、最初のリクエストを送るための手がかりを置きます。
+- **失敗**：タイトルの下の行が危険を示すインク色でそのことを伝え、原因がわかればプロット領域に示します。「Try again」（再試行）は、ページ上部ではなく、失敗したカードに置きます。押すとカードは読み込み中に戻り、ボタンがなくなるため、フォーカスはタイトルに移ります。
+
+表示中の数値を更新する場合は、このどれにも当たりません。新しい数値が届くまで、古い数値を表示し続けます。
+
+## アクセシビリティ \{#accessibility\}
+
+- パネルは、タイトルを名前とする `<section>` です。
+- グラフはタブ移動の停止位置が 1 つのリストです。矢印キーで日を順に移動でき、各日は全地域の値を含む 1 文になっています。凡例はチェックボックスです。
+- 1 つの `role="status"` が、操作で何が変わったかを伝えます。期間を変えた後は新しいタイトルと数値を、地域を非表示にした後は数値を、テーブルに切り替えた後はテーブルがグラフに代わったことを伝えます。読み込みを伴うカードでは、タイトルの下の行がこのステータスを兼ね、数値が届くと「Loaded」（読み込み完了）とわかったことを伝えます。
+- [メニュー](/components/menu)はボタンを並べたポップオーバーで、項目を選ぶとフォーカスはメニューボタンに戻ります。テーブルは、キーボードで到達できる名前付きの領域内でスクロールします。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['chart', 'card', 'stat', 'segmented', 'menu', 'table', 'scroll-area', 'category', 'skeleton']} />
+
+<ComponentLinks kind="charts" slugs={['line', 'area', 'bar']} />
+
+<ComponentLinks kind="blocks" slugs={['kpi-cards', 'traffic-sources', 'date-filter']} />
+
+<ComponentLinks kind="pages" slugs={['dashboard']} />

@@ -1,0 +1,136 @@
+---
+title: "长按按钮"
+description: "按住一段时间后才执行操作的按钮，用于无法撤销的事。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
+
+长按按钮要按住片刻才执行操作，误点一下不会造成任何损失。按住时，一层色调逐渐填满按钮；在填满之前松手，什么都不会发生。它适用于单个无法撤销的操作，用在弹对话框显得小题大做的地方。
+
+<ComponentPreview name="default" height={208} title="长按按钮" bodyClass="flex items-center justify-center p-lg" behaviors html={`<section class="card w-full max-w(360)" aria-labelledby="hold-title">
+  <header class="card-header">
+    <h3 class="card-title" id="hold-title">Delete press-kit</h3>
+    <p class="card-description" id="hold-lost">Its 3 deployments and their logs go with it. There is no copy to bring back.</p>
+  </header>
+  <footer class="card-footer">
+    <button type="button" class="btn btn-danger hold" id="hold-delete" aria-describedby="hold-lost">
+      <span class="hold-label">Hold to delete</span>
+      <span class="hold-label" hidden>Press again to delete</span>
+    </button>
+    <output class="hold-status"></output>
+    <button type="button" class="btn" id="hold-again" hidden>Start over</button>
+  </footer>
+</section>
+<p class="sr-only" id="hold-said" role="status"></p>
+<script>
+  var button = document.getElementById('hold-delete')
+  var again = document.getElementById('hold-again')
+  var title = document.getElementById('hold-title')
+  var lost = document.getElementById('hold-lost')
+  var before = lost.textContent
+  button.addEventListener('hold', function () {
+    title.textContent = 'press-kit is deleted'
+    lost.textContent = 'Its 3 deployments and their logs went with it. The other 11 projects are as they were.'
+    document.getElementById('hold-said').textContent = 'press-kit is deleted.'
+    again.hidden = false
+    again.focus()
+    button.hidden = true
+  })
+  again.addEventListener('click', function () {
+    title.textContent = 'Delete press-kit'
+    lost.textContent = before
+    document.getElementById('hold-said').textContent = ''
+    button.hidden = false
+    button.focus()
+    again.hidden = true
+  })
+</script>`} caption="按住按钮直到填满。或者按一下，再按一下。" />
+
+## 工作原理 \{#how-it-works\}
+
+`hold` 与 `btn` 一起写在按钮上。按钮的外观、尺寸、焦点环和禁用状态仍由按钮类决定；`hold` 决定按下之后发生什么。按钮内部是两个 `hold-label` 元素：一个是平时显示的文字，另一个是要求再按一次时显示的文字，后者初始带 `hidden`。按钮后面紧跟一个空的 `hold-status`。
+
+`hold` [行为脚本](/guide/behaviors)为按压计时，并在填充走满时派发一个可冒泡的 `hold` 事件。请监听这个事件，绝不要监听 `click`：
+
+```js name=app.js
+document.querySelector('#delete-project').addEventListener('hold', () => deleteProject())
+```
+
+普通点击没有任何作用，因此页面的脚本尚未到达或加载失败时，什么都不会被删掉。提前松手、移出按钮、用按着按钮的那根手指滚动页面，或切换到另一个窗口，都会结束长按。
+
+操作在手指或按键仍然按下时就执行。行为脚本会跟踪这次按压直到松开，因此即使页面立刻移除按钮，或在原位换上另一个，新按钮也不会被一并按下。
+
+## 两种确认方式 \{#two-ways\}
+
+并不是每个人都能一直按住按钮：手部震颤、开关控制、语音指令和多数屏幕阅读器只能发出一次按压，无法持续更久。所以短按不算误操作：它把标签换成第二段文字并播报出来，下一次按压即执行操作。双击只算一次按压，回答没有时间限制。
+
+按 <kbd class="kbd">Esc</kbd>、在别处按一下或移开焦点，都会撤回这次询问。两个标签占同一位置，因此按钮从一开始就与较长的那个一样宽，旁边的内容不会移动。
+
+## 外观 \{#faces\}
+
+填充色由标签自身的墨色调和而成，因此随所在按钮而变：危险按钮上是危险色调，普通按钮上是墨色调。本身已经带色调的按钮，则朝远离标签墨色的方向变化，填充从文字下方扫过时，文字对比度反而提高。图标放在标签内部、文字之前。
+
+<ComponentPreview name="faces" height={96} narrowHeight={208} title="各种外观" behaviors html={`<button type="button" class="btn btn-sm hold">
+  <span class="hold-label">Hold to stop</span>
+  <span class="hold-label" hidden>Press again to stop</span>
+</button>
+<output class="hold-status"></output>
+<button type="button" class="btn btn-danger hold">
+  <span class="hold-label"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5L13.5 4.5"/><path d="M4 4.5L4.4501 13.0526A1 1 0 0 0 5.4488 14L10.5512 14A1 1 0 0 0 11.5499 13.0526L12 4.5"/><path d="M6 4.5L6 3A1 1 0 0 1 7 2L9 2A1 1 0 0 1 10 3L10 4.5"/><path d="M8 7.5L8 11"/></svg>Hold to delete</span>
+  <span class="hold-label" hidden>Press again to delete</span>
+</button>
+<output class="hold-status"></output>
+<button type="button" class="btn btn-primary btn-danger hold">
+  <span class="hold-label">Hold to erase</span>
+  <span class="hold-label" hidden>Press again to erase</span>
+</button>
+<output class="hold-status"></output>`} caption="逐个按住：填充色取自各自标签的墨色。" />
+
+在按钮上设置 `--hold-duration` 可以改变需要按住的时长；填充动画和行为脚本都读取它。默认值为 1.2 秒。不到一秒容易误触发，超过两秒就成了干等。
+
+## 何时改用其他方式 \{#when\}
+
+- 已做的操作可以撤销：立即执行，并在[轻提示](/components/toast)中提供撤销。
+- 需要先读清楚会失去什么，或退出方式不止一种：用[对话框](/components/dialog)询问。
+- 一个简短的问题就够了：按钮旁的[弹出层](/components/popover)，里面用一个按钮执行操作，同样需要按两次，而且不需要脚本。
+- 操作每天要做很多次：一小时要长按十次，只会让人心生反感。应该改为让这个操作可以撤销。
+
+绝不要用它来拖慢用户离开、取消或拒绝。这段延迟是为了保护读者自己的成果。
+
+## React、Svelte 和 Vue \{#frameworks\}
+
+`hold` 组件写出按钮、它的两个标签和后面的状态元素，并在按钮存在于页面期间挂载行为脚本。组件的内容是第一个标签，`again` 是第二个，`onHold`（Vue 中为 `@hold`）只调用一次。用 `npx master-ui add hold` 把它复制到项目中。
+
+<FrameworkSource name="hold" />
+
+## 无障碍 \{#accessibility\}
+
+- 两个标签都要说明按钮做什么、怎么操作：“Hold to delete”（长按删除）、“Press again to delete”（再按一次删除）。用语音操作的人念的是他们看到的文字。
+- 在按钮旁用文字说明会失去什么，并用 `aria-describedby` 指向这段文字。
+- 操作完成后，把焦点移到仍然存在的元素上，并在页面自己的状态区域中播报结果：`hold-status` 只负责提问。
+- 开启减少动态效果时，不会有填充扫过按钮，而是整个按钮表面在相同时间内逐渐加深。
+- 在强制颜色模式下，填充是按钮底部的一条线，颜色与文字相同。
+
+## 键盘操作 \{#keyboard\}
+
+<ContractTable name="hold" show="keyboard" />
+
+## 类名 \{#classes\}
+
+<ContractTable name="hold" />
+
+## 自定义属性 \{#custom-properties\}
+
+<ContractTable name="hold" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['button', 'dialog', 'popover', 'toast', 'swipe']} />
+
+## 源码 \{#source\}
+
+<ComponentSource name="hold" />

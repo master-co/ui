@@ -1,0 +1,95 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+An approval asks one person for one answer. The page has to hold everything the answer needs, what is asked, what it costs and who has already said yes, so nobody opens four tabs to press a button. And because a plain "no" sends someone away to guess, the other answer is a request sent back with its reason.
+
+<PagePreview name="default" title="Approval" example="approval" caption="Approve it, then take it back. Or send it back: it asks for a reason and is not sent without one. The quote is a link to a file this preview does not have." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width: in a wide page, a sidebar's worth of room or a dialog.
+
+## What is in it \{#anatomy\}
+
+- **The badge says whose turn it is**, "Waiting for you", over a title in the words of the person who asked.
+- **The amount is the largest thing on the page.** It is what is being agreed to, so it leads and is not one row among others.
+- **The reason comes from a person**, in their words and with their portrait. Two facts follow in a [data list](/components/data-list): the day the answer is needed by, and the quote itself.
+- **Who decides is a column of [steps](/components/steps)**: Misaki Sato has said yes and why, you are the current one, and Ji-hoon Park comes after. Nobody else stands between your yes and the payment, and the last step says so.
+- **The budget is drawn as a yes would leave it.** A [breakdown](/components/breakdown) parts $8,000 into what is spent, what this takes and what is left, so "can we afford it?" is answered beside "who else has to agree?".
+- **The primary button repeats the amount**, "Approve $1,840", so the last thing read is the thing agreed to.
+- **Send back opens a field in the same place**, and says who will read it. An empty reason is refused in words.
+- **An answer can be taken back** while the next person has not acted. That is kinder than a dialog that asks "Are you sure?" of everyone.
+
+If someone else answers first, keep the page and put who did and when in place of the buttons. After the date has passed, the badge says "Expired" and there is no answer left to give.
+
+A step that an assistant wants to take is asked in the middle of its work and answered in seconds: that is an [agent approval](/blocks/agent-approval). A client who has to put their name to something signs a [sign request](/blocks/sign-request).
+
+## Sent back \{#sent-back\}
+
+The person who asked sees the same request from the other side. The reason leads, in the words it was written in, because it is the thing to act on; the button takes them to the request with everything still filled in.
+
+<PagePreview name="sent-back" title="Sent back" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={376} tabletHeight={376} phoneHeight={400} caption="Withdraw it, then undo that. “Change and ask again” leads to the form, which this preview does not have." html={`<section class="container-inline max-w(520) mx-auto" aria-labelledby="sent-back-title">
+  <div class="sheet flex flex-col gap-lg p-lg">
+    <header class="flex flex-col gap-2xs">
+      <div class="mb-2xs"><span class="badge badge-dot badge-danger" id="sent-back-state">Sent back to you</span></div>
+      <h2 class="heading" id="sent-back-title">Interpreters for the Tokyo launch</h2>
+      <p class="m(0) fg-text-muted">$1,840, asked on <time datetime="2026-12-22">22 December</time></p>
+    </header>
+    <figure class="quote">
+      <blockquote class="quote-body">
+        <p class="quote-text">Ask for one interpreter for the first talk only. The second one is in Japanese.</p>
+      </blockquote>
+      <figcaption class="quote-source">
+        <span class="avatar" aria-hidden="true"><img class="avatar-image" src="/demo/people/yiching-lin.webp" alt="" width="256" height="256"></span>
+        <span><span class="quote-name">Yi-ching Lin</span><time datetime="2026-12-25T11:20+08:00">Today at 11:20</time></span>
+      </figcaption>
+    </figure>
+    <div>
+      <div id="sent-back-answer">
+        <div class="flex flex-wrap justify-end gap-xs">
+          <button type="button" class="btn" id="sent-back-withdraw">Withdraw</button>
+          <a class="btn btn-primary" href="#">Change and ask again</a>
+        </div>
+      </div>
+      <div id="sent-back-status"></div>
+    </div>
+  </div>
+  <template id="sent-back-withdrawn">
+    <div class="flex items-center justify-between gap-md">
+      <p class="m(0) (outline:0)" tabindex="-1">You withdrew the request. No one is asked any more.</p>
+      <button type="button" class="btn shrink(0)">Undo</button>
+    </div>
+  </template>
+</section>
+<script>
+(function () {
+  function get(id) { return document.getElementById(id) }
+  function draw(withdrawn) {
+    var state = get('sent-back-state')
+    state.textContent = withdrawn ? 'Withdrawn' : 'Sent back to you'
+    state.classList.toggle('badge-danger', !withdrawn)
+    get('sent-back-answer').hidden = withdrawn
+    get('sent-back-status').replaceChildren()
+    if (!withdrawn) return get('sent-back-withdraw').focus()
+    get('sent-back-status').append(get('sent-back-withdrawn').content.cloneNode(true))
+    get('sent-back-status').querySelector('button').addEventListener('click', function () { draw(false) })
+    get('sent-back-status').querySelector('p').focus()
+  }
+  get('sent-back-withdraw').addEventListener('click', function () { draw(true) })
+})()
+</script>`} />
+
+## What needs a script \{#script\}
+
+`main.js` keeps one state, waiting, approved or sent back, and draws the badge, the steps and the foot from it. "Take it back" appears where Approve was, so it ignores the second press of a double click. Send the answer with the version of the request that was on screen. If the amount changed in the meantime, the server refuses it and the page shows the new amount; if two people answer at once, it takes the first and tells the other who that was.
+
+## Accessibility \{#accessibility\}
+
+- The steps are an ordered list. The current one has `aria-current="step"`, and each says in words what its mark shows.
+- After an answer, focus moves to the sentence that states it, so it is read out, and "Take it back" is the next thing Tab reaches.
+- Send back moves focus into the field. A reason that is empty or only spaces is refused: the field is `aria-invalid`, the line under it says why, and the focus stays there. Esc or Cancel returns to the button and keeps what was written.
+- The parts of the budget are a list, each with its figure in words. The bar is drawn from that list and adds nothing to it.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['steps', 'breakdown', 'data-list', 'badge', 'quote', 'input', 'surface', 'avatar', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['agent-approval', 'sign-request', 'needs-attention']} />

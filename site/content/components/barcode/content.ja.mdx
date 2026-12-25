@@ -1,0 +1,117 @@
+---
+title: "バーコード"
+description: "スキャナーが読み取る値です。どちらのテーマでも明るい地に濃色のバーを描き、下に文字を添えます。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
+
+バーコードは、荷物の番号、会員証、備品の管理タグなど、スキャナーで読み取る短い値を表します。スキャナーは明るい地の上の濃い色を探すため、どちらのテーマでも Code 128 を明るい地の上の濃色のバーとして描きます。バーの下には、スキャナーが読み取れないときに人が手で入力できるよう、同じ値を文字で示します。
+
+<ComponentPreview name="default" height={208} title="バーコード" background="plain" bodyClass="flex items-center justify-center p-lg" behaviors html={`<div class="barcode" data-value="ATL20487719">
+  <svg class="barcode-code" role="img" aria-label="Barcode of parcel ATL20487719"></svg>
+  <span>ATL20487719</span>
+</div>`} />
+
+## コードの描画 \{#drawing\}
+
+`data-value` に値を書いてビヘイビアを適用すると、値が符号化され、図の中にパスが 1 本書き込まれます。属性を変えると、コードは描き直されます。
+
+<ComponentPreview name="value" height={312} title="別の値" background="plain" bodyClass="flex flex-col items-center justify-center gap-lg p-lg" behaviors html={`<div class="barcode" id="tag" data-value="DESK-07">
+  <svg class="barcode-code" role="img" aria-label="Barcode of the tag"></svg>
+  <span id="tag-text">DESK-07</span>
+</div>
+<div class="field w-full max-w(264)">
+  <label for="tag-value">Tag</label>
+  <input class="input" id="tag-value" value="DESK-07" maxlength="16" pattern="[ -~]+" required autocomplete="off" spellcheck="false" aria-describedby="tag-error">
+  <p class="field-error" id="tag-error">Enter letters, figures or signs without accents.</p>
+</div>
+<script>
+  document.getElementById('tag-value').addEventListener('input', function (event) {
+    if (!event.target.validity.valid) return
+    document.getElementById('tag').dataset.value = event.target.value
+    document.getElementById('tag-text').textContent = event.target.value
+  })
+</script>`} />
+
+`barcodeLayout()` を使えば、サーバーやビルドで描くこともできます。この関数は要素を読み取らず、`viewBox` とパスをデータとして返すため、ページにスクリプトは不要になります。
+
+```js
+import { barcodeLayout } from '@master/ui/behaviors/barcode.js'
+
+const { viewBox, d } = barcodeLayout('ATL20487719')
+const drawing = `<svg class="barcode-code" viewBox="${viewBox}" preserveAspectRatio="none"
+  role="img" aria-label="Barcode of parcel ATL20487719"><path d="${d}"/></svg>`
+```
+
+Code 128 で表せるのは、ASCII の英字、数字、記号です。それ以外の文字は書き込めません。`barcodeLayout()` はその文字を示す `RangeError` を投げ、ビヘイビアはエラーを報告して、図を元のままにします。扱えるのはプレーンな値だけです。GS1-128 のラベルの先頭に付く FNC1 は、このコードには含まれません。
+
+## 幅 \{#width\}
+
+値が長いほど、コードの幅は広がります。`--barcode-module` は最も細いバーの幅で 2px、図の高さはその 40 倍です。数字は 2 桁で 1 つの記号になるため、数字 12 桁のコードは 7 文字の `DESK-07` より狭くなります。また、最後の値では 2 つのハイフンのせいで 88px 広がっています。
+
+| 値 | 文字数 | 2px のとき | 最小幅 |
+| --- | --- | --- | --- |
+| `204877` | 数字 6 桁 | 176px | 110px |
+| `204877190042` | 数字 12 桁 | 242px | 152px |
+| `DESK-07` | 7 | 264px | 165px |
+| `ATL20487719` | 11 | 286px | 179px |
+| `ATL-2048-7719` | 13 | 374px | 234px |
+
+モジュールの幅をピクセルの整数値にしておくと、どの画面でもすべてのバーが正しい幅になります。値に対して場所が狭い場合は、高さを保ったまま、バー全体が一緒に細くなります。表の「最小幅」は値に必要な幅で、1 モジュールあたり 1.25px です。これより狭いと、CSS の 1 ピクセルが画面の 1 ピクセルに当たる画面では、バーを 1 本ずつ描き分けられなくなります。その場合は文字数を減らすか、[QR コード](/components/qr)を使います。
+
+両端の明るい余白もコードの一部です。余白は図の内側にあるため、地の横に何を置いても、そこに入り込むことはありません。
+
+レーザースキャナーは印刷されたコードは読み取れますが、画面上のコードはまず読み取れません。スマートフォンに会員証を表示して使うなら、受付にはカメラ式のスキャナーが必要です。
+
+## チケットに載せる \{#ticket\}
+
+ゲートで読み取るのは、[チケット](/components/ticket)の半券です。暗いチケットでもコードの地は明るいままで、下の番号は係員が手で入力するときに使います。
+
+<ComponentPreview name="ticket" height={424} mediumHeight={424} narrowHeight={464} title="チケットに載せる" behaviors bodyClass="flex items-center justify-center p-lg" html={`<article class="ticket w-full max-w(360)">
+  <div class="ticket-body">
+    <p class="eyebrow">Parcel for Atlas Labs</p>
+    <p class="heading heading-lg mt-2xs">Locker 12, door C</p>
+    <dl class="data-list mt-md">
+      <div class="data-list-item"><dt class="data-list-term">Arrived</dt><dd class="data-list-value">Fri 25 Dec, 09:40</dd></div>
+      <div class="data-list-item"><dt class="data-list-term">Held until</dt><dd class="data-list-value">Mon 4 Jan</dd></div>
+    </dl>
+  </div>
+  <div class="ticket-stub flex justify-center">
+    <div class="barcode" data-value="204877190042">
+      <svg class="barcode-code" role="img" aria-label="Barcode that opens the locker"></svg>
+      <span>2048 7719 0042</span>
+    </div>
+  </div>
+</article>`} />
+
+## アクセシビリティ \{#accessibility\}
+
+- 図は画像です。`role="img"` を指定し、何に使うコードかを「Barcode that opens the locker」（ロッカーを開けるバーコード）のように `aria-label` で伝えます。
+- バーの下の文字はテキストなので、読み上げ、選択、手入力ができます。文字は省かないでください。読み取りに失敗するのは、文字を読む人よりもスキャナーのほうが多いからです。
+- 強制カラーモードでも、地とバーは元の色を保ちます。システムの色で描いたコードは読み取れないことがあるためです。このとき、地には輪郭線が付きます。
+
+## React、Svelte、Vue \{#frameworks\}
+
+`barcode` コンポーネントは、レンダリング時に `barcodeLayout()` を使って地と図を書き出します。そのため、サーバーは最初の HTML にコードを含めて送り、ビヘイビアは適用されません。`value` はコードが持つ値、`label` は画像の名前です。バーの下の文字には値がそのまま表示されます。桁を区切ったほうが読みやすい番号は、子要素を渡して置き換えます。`npx master-ui add barcode` でプロジェクトにコピーできます。コンポーネントの構成と使い方は、[React、Svelte、Vue](/guide/frameworks)で説明しています。
+
+<FrameworkSource name="barcode" />
+
+## クラス \{#classes\}
+
+<ContractTable name="barcode" />
+
+## カスタムプロパティ \{#custom-properties\}
+
+<ContractTable name="barcode" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['qr', 'ticket', 'copy', 'flip']} />
+
+## ソース \{#source\}
+
+<ComponentSource name="barcode" />

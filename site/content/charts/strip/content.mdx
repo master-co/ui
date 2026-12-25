@@ -1,0 +1,133 @@
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+A strip plot draws every reading of a few groups as a short tick on one scale, with a rule at each group's median. Every reading stays on the plot, so what a summary hides is seen: two clusters, a gap, one reading far from the rest.
+
+<ComponentPreview name="strip" height={368} narrowHeight={392} title="Strip plot" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">The last 24 builds on each runner, in seconds, with the median marked</p>
+  </div>
+  <figure class="chart" id="builds" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds'), {
+    type: 'strip',
+    values: true,
+    label: 'Build time of the last 24 builds on each runner, in seconds',
+    series: [
+      { name: 'Linux', values: [61, 63, 64, 66, 67, 68, 70, 71, 72, 74, 75, 78, 130, 132, 134, 137, 138, 140, 141, 143, 146, 148, 151, 156] },
+      { name: 'macOS', values: [98, 104, 109, 111, 114, 116, 117, 119, 120, 122, 123, 124, 126, 127, 129, 130, 132, 134, 137, 139, 143, 148, 155, 171] },
+      { name: 'Windows', values: [121, 126, 131, 134, 138, 141, 143, 145, 148, 150, 152, 153, 155, 157, 160, 163, 166, 170, 174, 179, 185, 192, 204, 238] }
+    ]
+  })
+})
+</script>`} />
+
+On Linux half the builds found a warm cache and half did not. The median is 104 seconds, a time no Linux build took, and a [box plot](/charts/box) of the same readings draws one wide box across the gap. The strip shows two groups and nothing between them.
+
+Each series is a row, and its `values` are the raw readings in any order. The scale fits them and need not start at zero, since a tick is a place on it and not a length. `values: true` writes each median over its rule, in every row or in none: a row needs about 2.25rem of `--chart-height` for it. With `horizontal: false` the groups stand up, each median is written after its rule, and it is width a group needs: about 5.5rem of the plot for a figure of three digits. In a narrower chart no median is written and the plot keeps the room. A series with no readings keeps its row and says "No data" in it.
+
+## Readings with names \{#names\}
+
+A reading is often a thing: an endpoint, a person, a shop. Give the readings as `children`, each with a `name` and a `value`, and the readout says which one the pointer is on. A [reference](/components/chart#references) draws a limit through all the rows, and each reading then says which side of it it is on.
+
+<ComponentPreview name="names" height={392} narrowHeight={408} title="Readings with names" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time by team</h3>
+    <p class="card-description">Typical time of each endpoint this week, with each team's median marked</p>
+  </div>
+  <figure class="chart" id="endpoints" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('endpoints'), {
+    type: 'strip',
+    values: true,
+    label: 'Typical response time of each endpoint this week by team, in milliseconds',
+    format: function (value) { return value + ' ms' },
+    tickFormat: String,
+    references: [{ value: 300, label: 'Limit 300 ms', tone: 'danger' }],
+    series: [
+      { name: 'Payments', children: [{ name: 'Checkout', value: 412 }, { name: 'Refunds', value: 286 }, { name: 'Invoices', value: 240 }, { name: 'Payouts', value: 198 }, { name: 'Cards', value: 176 }, { name: 'Receipts', value: 122 }] },
+      { name: 'Search', children: [{ name: 'Suggest', value: 38 }, { name: 'Results', value: 164 }, { name: 'Filters', value: 92 }, { name: 'Facets', value: 104 }, { name: 'Recent', value: 51 }, { name: 'Export', value: 348 }] },
+      { name: 'Accounts', children: [{ name: 'Sign-in', value: 96 }, { name: 'Profile', value: 71 }, { name: 'Avatar', value: 58 }, { name: 'Sessions', value: 83 }, { name: 'Invites', value: 134 }, { name: 'Devices', value: 77 }] }
+    ]
+  })
+})
+</script>`} />
+
+Two endpoints are over the limit, one in Payments and one in Search. Search is far quicker by its median, 98 ms against 219 ms, and still has Export at 348 ms. Records with a team each are grouped into series first:
+
+```js name=app.js
+import { chart } from '@master/ui/behaviors/chart.js'
+
+const endpoints = [
+  { team: 'Search', path: 'Export', median: 348 },
+  { team: 'Payments', path: 'Checkout', median: 412 },
+  // …
+]
+const teams = Object.groupBy(endpoints, (endpoint) => endpoint.team)
+
+chart(document.querySelector('.chart'), {
+  type: 'strip',
+  label: 'Median response time of each endpoint this week by team, in milliseconds',
+  references: [{ value: 300, label: 'Limit 300 ms', tone: 'danger' }],
+  series: Object.entries(teams).map(([name, list]) => ({
+    name,
+    children: list.map((endpoint) => ({ name: endpoint.path, value: endpoint.median })),
+  })),
+})
+```
+
+Choosing a reading works as in every form: with [`select`](/components/chart#select) a press chooses it. In the event `series` is the row and `child` the reading's place among that row's own, so Export is `series[1].children[5]`. `index` counts through the readings of every series in the order given, and is what `current` and `point` take.
+
+## Many readings, and equal ones \{#many\}
+
+A tick that stands alone is drawn whole, and the nearer its neighbors are the lighter it is, so where readings crowd they darken together instead of closing up, and one far from the rest is never the faint one. In a wide card up to about 50 to a row are told apart, and on a phone about half as many; past that the ticks are a texture and a [histogram](/charts/histogram) or a box plot says more.
+
+Readings of one value share a tick. The readout then names each of them, or says their count when they have no names. Values rounded to a few steps, such as ratings from one to five, fall on top of each other and belong in [bars](/charts/bar).
+
+## Which form shows a spread \{#choose\}
+
+| The readings | Use |
+| --- | --- |
+| A few groups of up to about 50, or half that on a phone, and readings that are things with names | A strip plot |
+| Several groups of many readings, compared by their middle and their spread | A [box plot](/charts/box) |
+| One group of many readings, and the shape it makes | A [histogram](/charts/histogram) |
+| Two measures of each thing | A [scatter](/charts/scatter) |
+
+A strip draws no dots packed beside each other and no curve over them. Where a tick stands across the scale is all it says.
+
+## Accessibility \{#accessibility\}
+
+- Each reading is a list item with its group, its name and its value: "Search: Export 348 ms, above Limit 300 ms". The plot's own name says every group's median after its `label`.
+- Left and Right move along a row, from its lowest reading to its highest and then to the next row. Up and Down go to the row beside it, to the reading nearest in value. With `horizontal: false` the two pairs change places, and Up is a higher reading.
+- The pointer and a finger take the nearest reading of the row, so a tick 1.5px wide needs no aim where it stands apart. Where ticks crowd, a finger cannot choose between them: the arrow keys reach each one.
+- Where every number matters, set the readings in a [table](/components/chart#table) beside the chart, with a row to each. That is also what gives them all to a phone.
+- A group with no readings is named in the plot's name with the medians: "Search No data".
+
+[Working with charts](/guide/charts#accessibility) has what every form shares.
+
+## Options \{#options\}
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `label` | none | What the chart shows and in what unit: the plot's accessible name |
+| `series` | `[]` | The groups: each with a `name` and its raw readings, `values`, or `children` with a `name` and a `value` each |
+| `values` | `false` | Write each median at its rule, where all of them have the room: about 2.25rem of height to a row, or, for groups that stand up, about 5.5rem of width to each for three digits |
+| `references` | none | Values the page names: a limit, a target or a band |
+| `horizontal` | `true` | The rows run across; `false` stands them up, with the names under the plot |
+| `min`, `max`, `ticks` | fit, `4` | The ends of the scale and about how many steps mark it |
+| `format`, `tickFormat` | the locale's | How a value and a tick are written |
+| `current` | none | The index of the reading marked `aria-current`, counted through every series |
+| `words` | English | `reading`, `median` and `count` name the rows of the readout, and `missing` a group with no readings |
+
+The readout, the keys, the legend, the colors and the scale are the same in every form: [Chart](/components/chart) holds them, with every option, class and custom property.
+
+## Related \{#related\}
+
+<ComponentLinks kind="charts" slugs={['box', 'histogram', 'scatter', 'dumbbell']} />
+
+<ComponentLinks slugs={['table']} />

@@ -1,0 +1,69 @@
+---
+title: "环境变量"
+description: "一次查看一个环境中的项目变量：名称公开、值隐藏，覆盖共享值或缺失的会标明，还能粘贴 .env。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+查看环境变量的人，要么想知道预发布环境为什么和生产环境表现不同，要么本机有一个 <code class="code">.env</code>，需要放到服务器上。页面展示某个环境实际读到的内容：它自己的值、回退使用的共享值，以及两者都没有的空缺。各行组成一张[表格](/components/table)，其中每个值在请求查看之前都是隐藏的。由 Atlas 签发、供脚本代表工作区执行操作的密钥属于 [API 密钥](/blocks/api-keys)；本页存放的是项目自身读取的内容。
+
+<PagePreview name="default" title="环境变量" example="variables" caption="显示一个值，再显示另一个：第一个会重新隐藏，第二个半分钟后也隐藏。打开“Staging”（预发布）查看那里缺什么，或按“Add variables”（添加变量）粘贴一段 .env，保存前先看看会改动什么。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **一次一个环境**，用[分段控件](/components/segmented)选择。三列隐藏的值只会是三列圆点。读者需要的是名称和它在当前环境的值。
+- **缺失情况写在切换控件旁，涵盖所有环境。** 查看生产环境的人不用打开预发布环境，就知道那里没有 <code class="code">WEBHOOK_SECRET</code>。在预发布环境中，该行用警告色相标着“Missing”（缺失），写明谁有这个值，并提供添加入口。
+- **每个名称说明其值的来源。** “Shared”（共享）、“Only in production”（仅生产环境）和“Overrides the shared value”（覆盖共享值）是三种答案，最后一种用更重的墨色，因为差异正是由它造成的。
+- **同一时间只显示一个值，持续半分钟。** 显示另一个会隐藏前一个，切换环境也一样。圆点固定为十二个，因此不会泄露长度。值可以在不显示的情况下复制或替换：用于替换的字段一开始是空的。
+- **公开变量直接写出。** 它的名称以 <code class="code">PUBLIC_</code> 开头，会被构建进页面，隐藏它只是做样子。
+- **粘贴的 <code class="code">.env</code> 在粘贴时即被解析**，包括注释、引号和多行的私钥。[对话框](/components/dialog)统计新增、变更和已存在的数量，指出哪个名称写了两次，并定位读不懂的行。按钮写明将保存多少项。
+- **每次改动都留下一行带“Undo”（撤销）的提示**，同时说明何时生效：不是现在，而是下一次部署时。
+
+## 部署前拦下 \{#gate\}
+
+同样的缺口晚一分钟发现，代价就是一次失败的构建。在即将开始部署的地方直接索要缺失的值，然后继续，而不是让读者跳到本页再跳回去。
+
+<PagePreview name="gate" title="部署前拦下" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={400} tabletHeight={400} phoneHeight={424} html={`<form class="card container-inline max-w(480) mx-auto" aria-labelledby="gate-title">
+  <header class="card-header">
+    <h2 class="card-title" id="gate-title">Staging needs two more values</h2>
+    <p class="card-description">Commit 8d27c14 reads them, and staging has neither.</p>
+  </header>
+  <div class="card-body flex flex-col gap-md">
+    <div class="field">
+      <label class="font-mono text-xs" for="gate-secret">WEBHOOK_SECRET</label>
+      <input class="input font-mono" id="gate-secret" name="WEBHOOK_SECRET" required autocomplete="off" spellcheck="false" aria-describedby="gate-secret-hint">
+      <p class="field-hint" id="gate-secret-hint">Production has one. Staging needs its own.</p>
+    </div>
+    <div class="field">
+      <label class="font-mono text-xs" for="gate-search">SEARCH_KEY</label>
+      <input class="input font-mono" id="gate-search" name="SEARCH_KEY" required autocomplete="off" spellcheck="false" aria-describedby="gate-search-hint">
+      <p class="field-hint" id="gate-search-hint">New in this commit. No environment has it yet.</p>
+    </div>
+  </div>
+  <footer class="card-footer">
+    <button type="button" class="btn">Not now</button>
+    <button type="submit" class="btn btn-primary">Save and deploy</button>
+  </footer>
+</form>`} />
+
+每个字段下面一行说明到哪里找这个值。它不提供复制生产环境现有值的选项：两边共用一个密钥的话，预发布环境的一次失误就可能耗尽生产环境所需的配额。
+
+## 哪些操作需要脚本 \{#script\}
+
+`main.js` 绘制所选环境的行、显示和隐藏值、解析粘贴的内容，并保留上一步以供撤销。值放在示例自己的模块里，是因为它没有服务器。实际应用中，页面只持有名称：值不在标记里，不在复制按钮上，也不在用于替换的字段中；只有当有人要求查看或复制时，服务器才发送一个值，并记入[审计日志](/blocks/audit-log)。
+
+## 无障碍 \{#accessibility\}
+
+- 圆点对屏幕阅读器隐藏，它读到的是“Hidden”（已隐藏）。显示值的按钮是带 `aria-pressed` 的切换按钮，以对应变量命名，并保持焦点。值重新隐藏时由一个 `role="status"` 说明。
+- <kbd class="kbd">Enter</kbd> 保存值，同时按住 <kbd class="kbd">Shift</kbd> 则换行。保存值后，焦点在该行的铅笔按钮上；删除变量后，焦点在“Undo”上。
+- 有无法解析的行时，字段标记为 `aria-invalid`，下方信息给出行号和问题所在。
+- 打开另一个环境时，同一个状态区说明它有多少个变量、缺多少个。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['table', 'segmented', 'dialog', 'input', 'select', 'copy', 'alert', 'badge']} />
+
+<ComponentLinks kind="blocks" slugs={['api-keys', 'feature-flags', 'audit-log']} />

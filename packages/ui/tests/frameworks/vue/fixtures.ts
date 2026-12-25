@@ -1,5 +1,6 @@
 import type { Component } from 'vue'
 import Avatar from '../../../frameworks/vue/Avatar.vue'
+import BarcodeExample from './BarcodeExample.vue'
 import Calendar from '../../../frameworks/vue/Calendar.vue'
 import Cascader from '../../../frameworks/vue/Cascader.vue'
 import Chart from '../../../frameworks/vue/Chart.vue'
@@ -40,6 +41,7 @@ import KanbanExample from './KanbanExample.vue'
 import LogExample from './LogExample.vue'
 import MenuExample from './MenuExample.vue'
 import PanelExample from './PanelExample.vue'
+import HoldExample from './HoldExample.vue'
 import PopoverExample from './PopoverExample.vue'
 import SortableExample from './SortableExample.vue'
 import SplitterExample from './SplitterExample.vue'
@@ -55,6 +57,7 @@ import TranscriptExample from './TranscriptExample.vue'
  */
 export const fixtures: Record<string, Component> = {
   'avatar': Avatar,
+  'barcode': BarcodeExample,
   'calendar': Calendar,
   'carousel': CarouselExample,
   'cascader': Cascader,
@@ -81,6 +84,7 @@ export const fixtures: Record<string, Component> = {
   'log': LogExample,
   'menu': MenuExample,
   'gradient': Gradient,
+  'hold': HoldExample,
   'otp': Otp,
   'schedule': Schedule,
   'panel': PanelExample,

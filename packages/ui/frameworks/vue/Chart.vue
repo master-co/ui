@@ -12,7 +12,7 @@ import { useBehavior } from './use-behavior'
 defineOptions({ inheritAttrs: false })
 
 // A legend, its checkboxes and the scale's figures are the chart's to decide when they are left out: absent is not false.
-const { type, label, labels, series, stacked, horizontal = undefined, mark, curve, min, max, ticks, axis = undefined, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend = undefined, toggle = undefined, legendLabel, hole, center, total, subtotals, good, share = undefined, change, grades, unit, highlight, bins, ascending, words, references, times, timeZone, scale, xScale, empty, midpoint, locale, select } = defineProps<{
+const { type, label, labels, series, stacked, horizontal = undefined, mark, curve, min, max, ticks, axis = undefined, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend = undefined, toggle = undefined, legendLabel, hole, center, total, subtotals, good, share = undefined, change, grades, unit, highlight, bins, ascending, words, references, times, timeZone, scale, xScale, empty, midpoint, neutral, locale, select } = defineProps<{
   /** `bar` by default. */
   type?: ChartType
   /** What the chart shows and in what unit: the plot's accessible name. */
@@ -22,7 +22,7 @@ const { type, label, labels, series, stacked, horizontal = undefined, mark, curv
   series?: ChartSeries[]
   /** Bars, or areas, stand on each other instead of side by side. `percent` makes every stack a whole; `stream` centers stacked areas on a middle line. */
   stacked?: boolean | 'percent' | 'stream'
-  /** Bars, ranges, dumbbells, boxes and a waterfall's steps run across, one row to a label. A bullet runs across unless this is false. */
+  /** Bars, ranges, dumbbells, boxes and a waterfall's steps run across, one row to a label. A bullet and a strip plot run across unless this is false; a pyramid and a diverging chart always do. */
   horizontal?: boolean
   /** How a bar is drawn: `lollipop` is a stem with a dot at its end. */
   mark?: 'bar' | 'lollipop'
@@ -46,7 +46,7 @@ const { type, label, labels, series, stacked, horizontal = undefined, mark, curv
   xFormat?: (value: number) => string
   /** A line's points are always marked, not only the one under the pointer. */
   dots?: boolean
-  /** Every bar's value is written at its end. */
+  /** Every bar's value is written at its end, a diverging chart's shares on their parts, and a strip plot's medians over their rules. */
   values?: boolean
   /** The index of the point that is the point of the chart: it is marked `aria-current`. */
   current?: number
@@ -70,7 +70,7 @@ const { type, label, labels, series, stacked, horizontal = undefined, mark, curv
   good?: 'up' | 'down'
   /** What a funnel's stage writes after its value: its share of the first stage, `first` by default; of the stage before it, `previous`; or nothing, `false`. */
   share?: 'first' | 'previous' | false
-  /** A dumbbell and a slope write the change from each row's or line's first value to its last, signed: as `format` writes a value, or as a function given here writes it. */
+  /** A dumbbell and a slope write the change from each row's or line's first value to its last, signed: as `format` writes a value, or as a function given here writes it. A pyramid says how much more the larger side of a row holds in its readout, with no sign. */
   change?: boolean | ((change: number) => string)
   /** The names of a bullet's bands, from the first to the last: `['Poor', 'Fair', 'Good']`. */
   grades?: string[]
@@ -83,7 +83,7 @@ const { type, label, labels, series, stacked, horizontal = undefined, mark, curv
   /** In a bump chart, the lowest value ranks first. */
   ascending?: boolean
   /** The words the chart writes, in the page's language: a box plot's five figures, and what follows the name of a period still running, or that whole name when `partial` holds `{label}`. */
-  words?: { min?: string, q1?: string, median?: string, q3?: string, max?: string, partial?: string, above?: string, below?: string, within?: string, missing?: string, value?: string, target?: string, change?: string, cumulative?: string }
+  words?: { min?: string, q1?: string, median?: string, q3?: string, max?: string, partial?: string, above?: string, below?: string, within?: string, missing?: string, value?: string, target?: string, change?: string, cumulative?: string, count?: string, reading?: string }
   /** Values and moments the page names on the plot: a dashed line at a `value` of the scale or `at` a place along the other one, or a band `from` a value `to` another, each with its `label`. */
   references?: ChartReference[]
   /** When each step is, in place of `labels`, in a line or an area chart: a `Date`, a timestamp or a date string to a point. The points stand where their times fall. */
@@ -98,6 +98,8 @@ const { type, label, labels, series, stacked, horizontal = undefined, mark, curv
   empty?: string
   /** In a heatmap, the value that means neither side, such as 0 for a change: a cell is as dark as its value is far from it, in one color over it and another under it. */
   midpoint?: number
+  /** In a diverging chart with an odd count of series, where the one in the middle stands: `split`, the default, on zero with half of it to either side, or `apart`, on a line of its own after the others. */
+  neutral?: 'split' | 'apart'
   /** A BCP 47 tag for the numbers. `en-US` by default. */
   locale?: string
   /** A point can be chosen with a press, Enter or Space: the plot is then a listbox and the chosen point is marked `aria-selected`. */
@@ -119,7 +121,7 @@ const selected = defineModel<number | null>('selected')
  */
 const first = model.value ?? []
 const hidden = shallowRef<string[]>(first)
-const layout = computed(() => chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, subtotals, good, share, change, grades, unit, highlight, bins, ascending, words, references, times, timeZone, scale, xScale, empty, midpoint, locale, hidden: hidden.value }))
+const layout = computed(() => chartLayout({ type, label, labels, series, stacked, horizontal, mark, curve, min, max, ticks, axis, format, tickFormat, xMin, xMax, xTicks, xFormat, dots, values, current, partial, legend, toggle, legendLabel, hole, center, total, subtotals, good, share, change, grades, unit, highlight, bins, ascending, words, references, times, timeZone, scale, xScale, empty, midpoint, neutral, locale, hidden: hidden.value }))
 const root = useTemplateRef<HTMLElement>('root')
 /** The last chosen point the owner gave or was told. */
 let given: number | null | undefined
@@ -159,17 +161,17 @@ const place = (tick: ChartLayout['ticks'][number]) => {
 
 <template>
   <figure class="chart" ref="root" v-bind="$attrs">
-    <div class="chart-body" :style="`--chart-gutter: ${layout.gutter}; --chart-tail: ${layout.tail}`">
+    <div class="chart-body" :style="`--chart-gutter: ${layout.gutter}; --chart-tail: ${layout.tail}${layout.middle ? `; --chart-middle: ${layout.middle}` : ''}${layout.free ? `; --chart-free: ${layout.free}` : ''}`">
       <!-- A list of nothing is no list: with no point to read, the plot is a picture with the chart's name. -->
       <svg :class="layout.classes" :role="layout.points.length ? 'list' : 'img'" :aria-label="layout.label || undefined">
         <g aria-hidden="true">
-          <line v-for="(line, index) in layout.grid" :key="index" class="chart-grid" :class="{ 'chart-grid-base': line.base }" :x1="line.x1" :y1="line.y1" :x2="line.x2" :y2="line.y2" />
+          <line v-for="(line, index) in layout.grid" :key="index" class="chart-grid" :class="[line.base && 'chart-grid-base', line.side && `chart-grid-${line.side}`]" :x1="line.x1" :y1="line.y1" :x2="line.x2" :y2="line.y2" />
           <template v-for="(tick, index) in layout.ticks" :key="index"><text v-if="!tick.over" :class="tick.classes" :x="tick.x" :y="tick.y" v-bind="place(tick)">{{ tick.text }}</text></template>
         </g>
         <svg class="chart-canvas" :viewBox="layout.viewBox" :preserveAspectRatio="layout.stretch ? 'none' : undefined" :role="layout.radial ? 'presentation' : undefined" :aria-hidden="layout.radial ? undefined : 'true'">
           <path v-for="(path, index) in layout.paths" :key="index" :class="classes(path)" :d="path.d" v-bind="known(path)" />
           <template v-if="layout.radial">
-            <g v-for="(point, position) in layout.points" :key="point.index" class="chart-point" role="listitem" :aria-label="point.text" :aria-current="point.current ? 'true' : undefined" :data-label="point.label" :data-series="point.series" :data-child="point.child" :tabindex="position ? -1 : 0" :style="`--chart-x: ${point.x}; --chart-y: ${point.y}; --chart-reach: ${point.reach}; --chart-index: ${point.index}`">
+            <g v-for="(point, position) in layout.points" :key="point.index" class="chart-point" role="listitem" :aria-label="point.text" :aria-current="point.current ? 'true' : undefined" :data-label="point.label" :data-series="point.series" :data-child="point.child" :data-also="point.also?.join(' ')" :tabindex="position ? -1 : 0" :style="`--chart-x: ${point.x}; --chart-y: ${point.y}; --chart-reach: ${point.reach}; --chart-index: ${point.index}`">
               <path v-if="point.hit && 'd' in point.hit" class="chart-hit" :d="point.hit.d" />
               <circle v-else-if="point.hit && 'r' in point.hit" class="chart-hit" :cx="point.hit.cx" :cy="point.hit.cy" :r="point.hit.r" />
               <rect v-else-if="point.hit" class="chart-hit" :x="point.hit.x" :y="point.hit.y" :width="point.hit.width" :height="point.hit.height" />
@@ -177,14 +179,14 @@ const place = (tick: ChartLayout['ticks'][number]) => {
               <template v-for="(item, at) in point.marks" :key="at">
                 <rect v-if="item.kind === 'bar'" :class="classes(item)" :x="item.x" :y="item.y" :width="item.width" :height="item.height" v-bind="known(item)" :data-name="item.name" :data-value="named(item)" />
                 <circle v-else-if="item.kind === 'dot'" :class="classes(item)" :cx="item.cx" :cy="item.cy" :r="item.r || undefined" v-bind="known(item)" :data-name="item.name" :data-value="named(item)" />
-                <line v-else-if="item.kind === 'line'" :class="classes(item)" :x1="item.x1" :y1="item.y1" :x2="item.x2" :y2="item.y2" :data-name="item.name" :data-value="named(item)" />
+                <line v-else-if="item.kind === 'line'" :class="classes(item)" :x1="item.x1" :y1="item.y1" :x2="item.x2" :y2="item.y2" v-bind="known(item)" :data-name="item.name" :data-value="named(item)" />
                 <path v-else :class="classes(item)" :d="item.d" :stroke-width="item.stroke || undefined" :pathLength="item.kind === 'arc' ? 1 : undefined" v-bind="known(item)" :data-name="item.name" :data-value="named(item)" />
               </template>
             </g>
           </template>
         </svg>
         <template v-if="!layout.radial">
-          <g v-for="(point, position) in layout.points" :key="point.index" class="chart-point" role="listitem" :aria-label="point.text" :aria-current="point.current ? 'true' : undefined" :data-label="point.label" :data-series="point.series" :data-child="point.child" :tabindex="position ? -1 : 0" :style="`--chart-x: ${point.x}; --chart-y: ${point.y}; --chart-reach: ${point.reach}; --chart-index: ${point.index}`">
+          <g v-for="(point, position) in layout.points" :key="point.index" class="chart-point" role="listitem" :aria-label="point.text" :aria-current="point.current ? 'true' : undefined" :data-label="point.label" :data-series="point.series" :data-child="point.child" :data-also="point.also?.join(' ')" :tabindex="position ? -1 : 0" :style="`--chart-x: ${point.x}; --chart-y: ${point.y}; --chart-reach: ${point.reach}; --chart-index: ${point.index}`">
             <path v-if="point.hit && 'd' in point.hit" class="chart-hit" :d="point.hit.d" />
             <circle v-else-if="point.hit && 'r' in point.hit" class="chart-hit" :cx="point.hit.cx" :cy="point.hit.cy" :r="point.hit.r" />
             <rect v-else-if="point.hit" class="chart-hit" :x="point.hit.x" :y="point.hit.y" :width="point.hit.width" :height="point.hit.height" />
@@ -192,7 +194,7 @@ const place = (tick: ChartLayout['ticks'][number]) => {
             <template v-for="(item, at) in point.marks" :key="at">
               <rect v-if="item.kind === 'bar'" :class="classes(item)" :x="item.x" :y="item.y" :width="item.width" :height="item.height" v-bind="known(item)" :data-name="item.name" :data-value="named(item)" />
               <circle v-else-if="item.kind === 'dot'" :class="classes(item)" :cx="item.cx" :cy="item.cy" :r="item.r || undefined" v-bind="known(item)" :data-name="item.name" :data-value="named(item)" />
-              <line v-else-if="item.kind === 'line'" :class="classes(item)" :x1="item.x1" :y1="item.y1" :x2="item.x2" :y2="item.y2" :data-name="item.name" :data-value="named(item)" />
+              <line v-else-if="item.kind === 'line'" :class="classes(item)" :x1="item.x1" :y1="item.y1" :x2="item.x2" :y2="item.y2" v-bind="known(item)" :data-name="item.name" :data-value="named(item)" />
               <path v-else :class="classes(item)" :d="item.d" :stroke-width="item.stroke || undefined" :pathLength="item.kind === 'arc' ? 1 : undefined" v-bind="known(item)" :data-name="item.name" :data-value="named(item)" />
             </template>
           </g>
@@ -219,10 +221,10 @@ const place = (tick: ChartLayout['ticks'][number]) => {
       <span class="chart-key" :class="layout.scale.category && `category-${layout.scale.category}`">{{ layout.scale.low }}<span class="chart-scale"><span v-for="tone in layout.scale.under?.steps ?? []" :key="`under-${tone}`" class="chart-scale-step" :class="`category-${layout.scale.under?.category}`" :style="`--chart-tone: ${tone}%`"></span><span v-for="tone in layout.scale.steps" :key="tone" class="chart-scale-step" :style="`--chart-tone: ${tone}%`"></span></span><template v-if="layout.scale.low !== layout.scale.high">{{ layout.scale.high }}</template></span>
     </div>
     <div v-else-if="layout.legend.length && layout.toggle" class="chart-legend" role="group" :aria-label="layout.legendLabel">
-      <label v-for="key in layout.legend" :key="key.name" class="chart-key" :class="key.category && `category-${key.category}`"><input type="checkbox" class="chart-key-input" :value="key.name" :checked="!key.hidden" /><span :class="key.mark"></span>{{ key.name }}<span v-if="key.value !== undefined" class="chart-key-value">{{ key.value }}</span></label>
+      <label v-for="key in layout.legend" :key="key.name" class="chart-key" :class="key.category && `category-${key.category}`"><input type="checkbox" class="chart-key-input" :value="key.name" :checked="!key.hidden" /><span :class="key.mark" :style="key.tone === undefined ? undefined : { '--chart-tone': `${key.tone}%` }"></span>{{ key.name }}<span v-if="key.value !== undefined" class="chart-key-value">{{ key.value }}</span></label>
     </div>
     <ul v-else-if="layout.legend.length" class="chart-legend" :aria-label="layout.legendLabel">
-      <li v-for="key in layout.legend" :key="key.name" class="chart-key" :class="key.category && `category-${key.category}`"><span :class="key.mark"></span>{{ key.name }}<span v-if="key.value !== undefined" class="chart-key-value">{{ key.value }}</span></li>
+      <li v-for="key in layout.legend" :key="key.name" class="chart-key" :class="key.category && `category-${key.category}`"><span :class="key.mark" :style="key.tone === undefined ? undefined : { '--chart-tone': `${key.tone}%` }"></span>{{ key.name }}<span v-if="key.value !== undefined" class="chart-key-value">{{ key.value }}</span></li>
     </ul>
   </figure>
 </template>

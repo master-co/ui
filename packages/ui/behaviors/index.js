@@ -17,6 +17,7 @@
  * read it for what is chosen, set it to choose from outside. Setting it dispatches nothing.
  */
 import { avatar } from './avatar.js'
+import { barcode, barcodeLayout } from './barcode.js'
 import { calendar, calendarMonth, calendarPeriods } from './calendar.js'
 import { carousel } from './carousel.js'
 import { cascader } from './cascader.js'
@@ -41,6 +42,9 @@ import { chartTreemap } from './chart-treemap.js'
 import { chartSunburst } from './chart-sunburst.js'
 import { chartBullet } from './chart-bullet.js'
 import { chartPareto } from './chart-pareto.js'
+import { chartPyramid } from './chart-pyramid.js'
+import { chartDiverging } from './chart-diverging.js'
+import { chartStrip } from './chart-strip.js'
 import { colorPicker, colorPickerFormat, colorPickerState } from './color-picker.js'
 import { combobox } from './combobox.js'
 import { command } from './command.js'
@@ -49,6 +53,7 @@ import { copy } from './copy.js'
 import { editable } from './editable.js'
 import { emoji, emojiTone } from './emoji.js'
 import { gradient, gradientCss } from './gradient.js'
+import { hold } from './hold.js'
 import { dial } from './dial.js'
 import { follow } from './follow.js'
 import { gantt } from './gantt.js'
@@ -82,7 +87,7 @@ import { tree } from './tree.js'
 import { vote } from './vote.js'
 import { wheel } from './wheel.js'
 
-export { avatar, calendar, calendarMonth, calendarPeriods, carousel, cascader, chart, chartCore, chartForms, chartLayout, chartMarkup, chartRows, chartCsv, chartSync, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, drawer, editable, emoji, emojiTone, follow, gradient, gradientCss, gantt, kanban, listbox, menu, navbar, otp, panel, password, player, qr, qrLayout, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, suggest, table, tabs, tags, toast, toolbar, tour, transcript, transfer, tree, vote, wheel }
+export { avatar, barcode, barcodeLayout, calendar, calendarMonth, calendarPeriods, carousel, cascader, chart, chartCore, chartForms, chartLayout, chartMarkup, chartRows, chartCsv, chartSync, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto, chartPyramid, chartDiverging, chartStrip, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, drawer, editable, emoji, emojiTone, follow, gradient, gradientCss, gantt, hold, kanban, listbox, menu, navbar, otp, panel, password, player, qr, qrLayout, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, suggest, table, tabs, tags, toast, toolbar, tour, transcript, transfer, tree, vote, wheel }
 
 /**
  * Each pattern's root class and the behavior that drives it.
@@ -129,8 +134,10 @@ const patterns = [
   ['.range', range],
   ['.vote', vote],
   ['.copy', copy],
+  ['.hold', hold],
   ['.input-group-reveal', password],
   ['.qr', qr],
+  ['.barcode', barcode],
   ['.composer', suggest],
   ['.emoji', emoji],
 ]

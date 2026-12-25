@@ -1,0 +1,144 @@
+---
+title: "공개 프로필"
+description: "커뮤니티의 한 멤버를 보여 줍니다. 누구인지, 무엇을 만들고 썼는지, 팔로우하는 방법을 담고, 본인이 보는 모습도 함께 보여 줍니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+공개 프로필은 커뮤니티의 한 멤버가 누구인지 말하고 팔로우할 방법을 제공하며, 둘 다 첫 화면에 둡니다. 그 사람이 만든 것은 팔로우할 이유이므로 바로 아래에 크게 놓입니다. [페이지](/pages/page) 프레임 위에 놓입니다.
+
+<PagePreview name="default" title="공개 프로필" example="profile" caption="Follow(팔로우)를 눌러 팔로워 수를 지켜본 다음 다시 누르세요. 작품 사진의 북마크로 작품을 저장해 보세요. Phone(휴대폰)을 고르면 작품이 두 개씩 놓입니다." />
+
+## 구성 방식 \{#how-it-is-built\}
+
+- **커버는 양쪽 가장자리까지 이어집니다.** 평범한 `<img>`이며 `<main>`의 첫 번째 자식으로, 높이가 아니라 비율을 지정합니다. 48rem부터 `9 / 2`, 그보다 좁으면 `5 / 2`이며 `object-cover`로 자릅니다. `h-auto`가 필요합니다. 없으면 자리를 잡아 주는 `height` 속성이 비율보다 우선합니다.
+- **[아바타](/components/avatar)는 커버의 아래 가장자리에 걸칩니다.** 크기 절반의 음수 여백 `calc(var(--avatar-size) / -2)`로 끌어올리고, 페이지 색의 `outline`으로 사진에서 도려냅니다. 크기는 페이지를 기준으로 잰 `clamp(6rem, 11cqi, 8rem)`입니다.
+- **이름이 제목입니다.** `heading-display`이며 그 아래에 본인의 말로 쓴 한 줄을 둡니다. 그다음 행에는 수치와 “Followed by Kenta and Seo-yeon”(Kenta, Seo-yeon 님이 팔로우함)이 함께 놓입니다. 사용자가 아는 두 사람이 큰 숫자보다 많은 것을 말합니다.
+- **어두운 버튼은 하나입니다.** Follow(팔로우)는 누르기 전까지 `btn-primary`이고, 누른 뒤에는 체크 표시와 “Following”(팔로잉)이 있는 일반 버튼입니다. Message(메시지)와, 공유와 신고를 담은 메뉴는 그 옆에 눈에 띄지 않게 놓입니다. 셋은 소스에서 이름 뒤에 오며, 32rem부터 그리드가 `(grid-area:1_/_2)`로 아바타 행의 끝에 놓습니다.
+- **작품은 본인이 배치한 그리드입니다.** 표면이 없는 [카드](/components/card) `card card-bare` 다섯 개를 네 열에 놓습니다. 첫 카드는 두 열 두 행에 걸치고, 사진이 `grow(1)`로 남은 높이를 차지하므로 캡션이 옆 카드들과 같은 선에서 끝납니다. [벤토](/components/bento)도 같은 일을 하지만 휴대폰에서는 한 열이 되며, 이렇게 작은 사진은 두 열이 더 잘 읽힙니다.
+- **글은 가는 선으로 나눈 목록이며** 옆에 기본 정보가 있습니다. 글마다 제목과 문장 하나가 있습니다. 글마다 사진을 넣으면 작품과 경쟁합니다. 두 열은 같은 행의 `subgrid`이므로, “Writing”(글)과 더 작은 “About Misaki”(Misaki 소개)가 같은 기준선에 서고 첫 번째 가는 선이 하나의 선이 됩니다.
+
+## 본인의 프로필 \{#own\}
+
+본인은 다른 사람이 보는 페이지를 빈자리에 이름을 붙인 상태로 봅니다. Follow(팔로우) 자리에는 “Edit profile”(프로필 편집)이 있습니다. 커버, 한 줄 소개, 위치, 첫 작품은 각각 나타날 자리에서 요청하므로, 시작할 때 페이지를 채우려고 따로 폼을 둘 필요가 없습니다. 빈 커버는 끝에 버튼이 있는 낮은 띠여서, 먼저 와야 할 것을 밀어내지 않습니다. 작품에는 자체 [빈 상태](/components/empty)가 있고, 첫 화면의 어두운 버튼 하나가 거기 있습니다. 내용이 없는 섹션은 다른 사람에게 보이지 않으며, 페이지가 그렇게 알려 줍니다. 사진 대신에는 이니셜이 들어갑니다.
+
+<PagePreview name="own" title="첫날의 본인 프로필" height={800} tabletHeight={900} phoneHeight={780} html={`<div class="page bg-surface-base fg-text-body text-sm">
+  <a class="skip" href="#own-main">Skip to your profile</a>
+  <header class="navbar" style="--navbar-padding-x: max(1.5rem, calc(50% - 32.5rem))">
+    <a class="navbar-brand" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.8333C2 4.6333 2.1333 4.4712 2.3667 4.3667L7.5333 2.0424Q8 1.8333 8.4667 2.0424L13.6333 4.3667C13.8667 4.4712 14 4.6333 14 4.8333C14 5.0333 13.8667 5.1955 13.6333 5.3L8.4667 7.6242Q8 7.8333 7.5333 7.6242L2.3667 5.3C2.1333 5.1955 2 5.0333 2 4.8333Z"/><path d="M2 8C2 8.2 2.1333 8.3621 2.3667 8.4667L7.5333 10.7909Q8 11 8.4667 10.7909L13.6333 8.4667C13.8667 8.3621 14 8.2 14 8"/><path d="M2 11.1667C2 11.3667 2.1333 11.5288 2.3667 11.6333L7.5333 13.9576Q8 14.1667 8.4667 13.9576L13.6333 11.6333C13.8667 11.5288 14 11.3667 14 11.1667"/></svg>Folio</a>
+    <nav class="navbar-nav" aria-label="Main">
+      <a class="navbar-link" href="#">Explore</a>
+      <a class="navbar-link" href="#">People</a>
+      <a class="navbar-link" href="#">Journal</a>
+    </nav>
+    <div class="navbar-end">
+      <a class="btn btn-quiet btn-square btn-sm btn-pill" href="#" aria-label="Your profile" aria-current="page"><span class="avatar avatar-sm" aria-hidden="true">YL</span></a>
+      <a class="btn btn-sm" href="#">Add a work</a>
+      <button type="button" class="btn btn-quiet btn-square btn-sm navbar-toggle" popovertarget="own-menu" aria-label="Open the menu"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5L13 5.5"/><path d="M3 10.5L13 10.5"/></svg></button>
+      <div class="menu menu-end" id="own-menu" popover>
+        <a class="menu-item" href="#">Explore</a>
+        <a class="menu-item" href="#">People</a>
+        <a class="menu-item" href="#">Journal</a>
+      </div>
+    </div>
+  </header>
+  <main class="container-inline grow(1) w-full" id="own-main" tabindex="-1">
+    <div class="flex items-end justify-end (min-height:max(7.5rem,12.5cqi)) pb-md bg-surface-tray (padding-inline:max(1.5rem,calc(50%_-_32.5rem)))">
+      <a class="btn btn-sm" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.8759 2.1667H3A1.4999 1.4999 0 0 0 1.5 3.6667V12.3334A1.4999 1.4999 0 0 0 3 13.8334H13A1.4999 1.4999 0 0 0 14.5 12.3334V4.5H13.75V5.25A1.2536 1.2536 0 0 1 13.5 6.0004V10.1262L10.5036 7.1298Q10.29 6.9162 9.9881 6.925Q9.6862 6.9338 9.4854 7.1596L4.4421 12.8334H3A0.5 0.5 0 0 1 2.5 12.3334V3.6667A0.5 0.5 0 0 1 3 3.1667H9.2527A1.2494 1.2494 0 0 1 9.8759 2.1667ZM4.1 5.6667A0.9 0.9 0 0 0 5.8827 5.8423A0.9 0.9 0 0 0 4.1685 5.3223A0.9002 0.9002 0 0 0 4.1 5.6667ZM13.5 11.5404L10.0214 8.0618L5.78 12.8334H13A0.5 0.5 0 0 0 13.5 12.3334V11.5404Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M10.5 3.25L14.5 3.25"/><path d="M12.5 1.25L12.5 5.25"/></svg>Add a cover</a>
+    </div>
+    <header class="container-inline px-lg">
+      <div class="grid gap-lg max-w(1040) mx-auto (grid-template-columns:minmax(0,1fr)_auto)@container(--lg)">
+        <span class="avatar bg-surface-raised (margin-top:calc(var(--avatar-size)_/_-2)) (outline:4px_solid_var(--color-surface-base))" style="--avatar-size: clamp(6rem, 11cqi, 8rem)" aria-hidden="true">YL</span>
+        <div class="flex flex-col gap-md (grid-column:1_/_-1)">
+          <h1 class="heading heading-display">Yi-ching Lin</h1>
+          <p class="lead lead-lg max-w(640)"><a class="link" href="#">Add a line about what you make</a></p>
+          <p class="m(0) flex gap-md"><a class="link link-quiet" href="#"><strong class="font-medium fg-text-strong">0</strong> followers</a><a class="link link-quiet" href="#"><strong class="font-medium fg-text-strong">1</strong> following</a></p>
+        </div>
+        <div class="flex items-center gap-xs self-end@container(--lg) (grid-area:1_/_2)@container(--lg)">
+          <a class="btn grow(1)" href="#">See it as others do</a>
+          <a class="btn grow(1)" href="#">Edit profile</a>
+        </div>
+      </div>
+    </header>
+    <section class="container-inline px-lg pt-3xl" aria-labelledby="own-works-title">
+      <div class="flex flex-col gap-lg max-w(1040) mx-auto">
+        <h2 class="heading heading-xl" id="own-works-title">Works</h2>
+        <div class="well">
+          <div class="empty">
+            <h3 class="empty-title">Your first work goes here</h3>
+            <p class="empty-description">One picture is enough to start. You decide who sees it before it is published.</p>
+            <div class="empty-actions"><a class="btn btn-primary" href="#">Add a work</a></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="container-inline px-lg py-3xl">
+      <div class="grid gap-2xl max-w(1040) mx-auto (grid-template-columns:minmax(0,1fr)_21rem)@container(--4xl) (grid-template-rows:auto_1fr)@container(--4xl) col-gap-3xl@container(--4xl) row-gap-md@container(--4xl)">
+        <section class="grid gap-md (grid-row:span_2)@container(--4xl) (grid-template-rows:subgrid)@container(--4xl)" aria-labelledby="own-wrote-title">
+          <h2 class="heading heading-xl (align-self:last_baseline)" id="own-wrote-title">Writing</h2>
+          <div class="flex flex-col gap-xs">
+            <p class="m(0) text-md leading-md max-w(480)">Nothing yet, and only you see this section until there is.</p>
+            <a class="link w-fit" href="#">Write a first piece</a>
+          </div>
+        </section>
+        <aside class="grid gap-md content-start (grid-row:span_2)@container(--4xl) (grid-template-rows:subgrid)@container(--4xl)" aria-labelledby="own-about-title">
+          <h2 class="heading heading-sm (align-self:last_baseline)" id="own-about-title">About you</h2>
+          <dl class="data-list data-list-ruled">
+            <div class="data-list-item">
+              <dt class="data-list-term">Lives in</dt>
+              <dd class="data-list-value"><a class="link" href="#">Add a place</a></dd>
+            </div>
+            <div class="data-list-item">
+              <dt class="data-list-term">Work</dt>
+              <dd class="data-list-value"><a class="link" href="#">Add what you do</a></dd>
+            </div>
+            <div class="data-list-item">
+              <dt class="data-list-term">Joined</dt>
+              <dd class="data-list-value">December 2026</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </div>
+  </main>
+  <footer class="container-inline px-lg py-xl bt(1) bt-solid b-line-hair fg-text-muted">
+    <div class="flex flex-wrap items-center justify-between gap-md max-w(1040) mx-auto">
+      <p class="m(0)">© 2026 Folio. Works belong to their makers.</p>
+      <nav class="flex flex-wrap gap-lg row-gap-xs" aria-label="Folio">
+        <a class="link link-quiet" href="#">About</a>
+        <a class="link link-quiet" href="#">Licenses</a>
+        <a class="link link-quiet" href="#">Privacy</a>
+      </nav>
+    </div>
+  </footer>
+</div>`} />
+
+## 휴대폰에서 \{#phone\}
+
+행동 버튼은 이름, 한 줄 소개, 팔로우하는 사람 뒤에 자체 행으로 오며, Follow(팔로우)가 남은 너비를 차지합니다. 첫 작품은 두 열에 걸치고 나머지는 두 개씩 놓입니다. 글은 기본 정보보다 앞에 옵니다. 상단 바에는 사용자 본인의 아바타와 “Add a work”(작품 추가)가 남고, 링크는 [메뉴](/components/menu)로 옮겨 갑니다.
+
+## 블록에서 바꾼 것 \{#changes\}
+
+- **[아티클 목록](/blocks/article-list) 블록에서는** 글 부분을 가져왔습니다. 여기서는 한 사람의 글이므로 이름과 얼굴 사진을 뺐습니다.
+- **[팀](/blocks/team) 블록은** 한 사람을 여러 카드 중 하나로 보여 줍니다. 프로필은 그 카드가 자기 페이지를 가진 것이므로, 둘을 링크로 연결하세요.
+
+## 스크립트가 필요한 동작 \{#script\}
+
+스크립트가 없어도 페이지는 온전히 읽힙니다. 모듈은 Follow(팔로우)와 북마크를 전환하고, 각 수를 하나씩 바꾸고, 변화를 한 번 알립니다. 변경을 서버로 보내고, 전송되는 동안에는 새 상태를 그대로 두세요. 거절되면 버튼과 숫자를 되돌리고 상태 줄에서 이유를 말하세요. 로그인하지 않은 사용자는 [로그인](/blocks/sign-in)으로 보낸 뒤 이 사람의 페이지로 돌아오게 합니다.
+
+## 접근성 \{#accessibility\}
+
+- Follow(팔로우)는 이름이 상태를 말합니다. “Follow Misaki Sato”(Misaki Sato 팔로우) 다음에 “Following Misaki Sato”(Misaki Sato 팔로잉)가 되므로 `aria-pressed`를 쓰지 않습니다. 북마크는 이름을 “Save Dusk folds”(Dusk folds 저장)로 유지하고 `aria-pressed`를 씁니다.
+- 랜드마크는 헤더, `<main>`, 푸터입니다. `<main>`에서 작품, 글, 기본 정보는 제목을 이름으로 쓰는 영역이며, 기본 정보는 글 안이 아니라 옆에 있는 `<aside>`입니다. 사람 이름이 `<h1>`입니다.
+- 넓은 페이지에서는 행동 버튼이 이름 위쪽에 그려지지만 이름 뒤에 읽히므로, 버튼보다 누구를 팔로우하는지를 먼저 알게 됩니다.
+- 커버와 인물 사진은 `alt=""`입니다. 하나는 분위기이고, 다른 하나는 이름 옆에 있습니다. 작품 사진은 그것이 내용이므로 설명을 답니다.
+- 사진 위의 버튼은 카드 링크 위에 놓이므로, 눌러도 작품이 열리지 않습니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['avatar', 'card', 'button', 'data-list', 'empty', 'link', 'menu', 'bento', 'heading']} />
+
+<ComponentLinks kind="blocks" slugs={['team', 'article-list', 'share', 'activity-feed']} />
+
+<ComponentLinks kind="pages" slugs={['article', 'settings', 'landing']} />

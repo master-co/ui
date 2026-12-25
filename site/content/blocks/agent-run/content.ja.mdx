@@ -1,0 +1,130 @@
+---
+title: "エージェントの実行"
+description: "エージェントによる時間のかかる作業を扱います。計画と現在の位置、実行した内容、変更したファイル、そして軌道修正や停止の手段を示します。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+エージェントが 10 分かける作業は、ずっと見守るものではなく、ときどきのぞくものです。このブロックに戻ってきた人が知りたいのは 3 つです。正しい方向に進んでいるか、何に手を付けたか、自分が介入する必要があるか。1 つ目には計画が、2 つ目にはファイルが答え、下端のフィールドは 3 つ目のためにあります。数秒で返る答えは [AI との会話](/blocks/ai-chat)の 1 ターンであり、ビルドの決まった段階は[ジョブの実行](/blocks/job-run)です。
+
+<PagePreview name="default" title="エージェントの実行" example="agent-run" touchHeight={{ desktop: 664, tablet: 664, phone: 984 }} caption="実行は 30 秒ほど自動で進み、作業時間の 1 分が 6 秒で経過します。停止したり、指示を伝えたり、再開したり、完了したステップやファイルを開いたりしてみてください。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **計画は[ステップ](/components/steps)の一覧です。** 作業を始める前に書かれているので、進み具合は誰にもわからないパーセンテージではなく、一覧の中の位置で示せます。
+- **作業内容を表示するのは、現在のステップだけです。** その下の[トレース](/components/trace)は 1 行ずつ伸びます。ステップが終わると、トレースは結果を述べる 1 文の下に折りたたまれます。「$192 for each member, as in your note」（ご指示のとおり、メンバー 1 人あたり $192）。
+- **ファイルはトレースの中ではなく、計画の横に置きます。** 残るのはファイルだからです。[アコーディオン](/components/accordion)の各行は、追加した行数と削除した行数を示します。作業中のファイルは重要な箇所を開いて表示し、変更全体へのリンクを添えます。
+- **[バッジ](/components/badge)と時間は、タイトルの下の 1 行にまとめます。** 作業中、停止、完了のいずれか、経過した分数、ブランチを示します。秒まで出すと、監視されているように見えるだけです。
+- **停止ボタンは常に同じ場所にあり、** 赤くしません。何も失われないからです。変更はブランチに残り、同じボタンでそこから再開します。
+- **軌道修正のために止める必要はありません。** [メッセージ入力欄](/components/composer)に書いた内容は、エージェントが読んだ時点の位置でトレースに残るので、なぜ方向が変わったのかが後からわかります。
+- **入力欄は動きません。** [スティッキーフッター](/components/sticky-foot)に置くので、上でステップが開いたり閉じたりしても、入力中の人からフィールドが離れていくことはありません。完了したトレースは、ポインターが重なっている間は開いたままです。
+- **完了するとフィールドは消え、** 停止ボタンは残る唯一の操作に置き換わります。まだ送っていない文章は残り、次の実行を始めるのに使えます。
+
+## 完了と確認事項 \{#done\}
+
+「完了」は、利用者の仕事が始まるところです。最初に結果を 2 文で示し、まだ起きていないことで締めくくります。何も公開されていない、ということです。次に、エージェントが自分で判断した点の[チェックリスト](/components/checklist)を置きます。人が確認すべきなのはそこだからです。実行したことをすべて並べると、その点が埋もれてしまいます。「Discard the changes」（変更を破棄）を押すと、[アラートダイアログ](/components/dialog#alert-dialog)でどのブランチが消え、何が残るかを伝え、フォーカスは最初に「Keep them」（変更を残す）に置きます。
+
+<PagePreview name="done" title="完了した実行" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={512} tabletHeight={552} phoneHeight={896} touchHeight={{ desktop: 512, tablet: 552, phone: 904 }} html={`<section class="container-inline max-w(960) mx-auto" aria-labelledby="agent-run-done-title">
+  <div id="agent-run-done-kept">
+   <div class="flex flex-col gap-lg">
+    <header class="flex flex-col gap-xs">
+      <h2 class="heading heading-lg" id="agent-run-done-title">Let customers pay yearly</h2>
+      <p class="m(0) flex flex-wrap items-center gap-xs fg-text-muted"><span class="badge badge-dot badge-success">Done</span>11 min · on the branch yearly-billing</p>
+    </header>
+    <p class="m(0) text-md fg-text-strong max-w(640)">The pricing page has a switch between monthly and yearly, and the checkout charges a year at once. All 48 tests pass, 1 of them new. Nothing is live.</p>
+    <div class="grid (grid-template-columns:minmax(0,1.3fr)_minmax(0,1fr))@container(--2xl) gap-xl items-start">
+      <section class="flex flex-col gap-xs" aria-labelledby="agent-run-check">
+        <h3 class="heading heading-xs" id="agent-run-check">For you to check</h3>
+        <ul class="checklist">
+        <li class="checklist-item">
+          <label class="checklist-label">
+            <input type="checkbox" class="checkbox" name="agent-run-checked">
+            <span class="checklist-body"><span class="checklist-title">The yearly price is $192 for each member</span><span class="checklist-description">It is in your note, but nowhere else yet. The page and the order both read it from prices.ts.</span></span>
+          </label>
+        </li>
+        <li class="checklist-item">
+          <label class="checklist-label">
+            <input type="checkbox" class="checkbox" name="agent-run-checked">
+            <span class="checklist-body"><span class="checklist-title">“Save 20%” is new on the page</span><span class="checklist-description">I wrote these words. Say them another way if that is not how you put it.</span></span>
+          </label>
+        </li>
+        <li class="checklist-item">
+          <label class="checklist-label">
+            <input type="checkbox" class="checkbox" name="agent-run-checked">
+            <span class="checklist-body"><span class="checklist-title">Teams that pay monthly today stay on monthly</span><span class="checklist-description">I moved nobody. If you want to offer them the yearly plan, that is a next step.</span></span>
+          </label>
+        </li>
+        </ul>
+      </section>
+      <section class="flex flex-col gap-xs" aria-labelledby="agent-run-done-files">
+        <h3 class="heading heading-xs flex items-baseline justify-between gap-md" id="agent-run-done-files">Changed files <span class="text-xs fg-text-muted (font-weight:400) (font-variant-numeric:tabular-nums)">+99 −21</span></h3>
+        <div class="accordion">
+          <details class="accordion-item">
+            <summary class="accordion-trigger"><span class="(overflow-wrap:anywhere)">prices.ts</span><span class="accordion-end" data-lines>+18 −6</span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+            <div class="accordion-content"><pre class="code-block text-xs" tabindex="0" aria-label="Changes in prices.ts"><code class="block"><span class="code-line">  export const pro = &#123;</span><span class="code-line code-line-removed">-   price: 20</span><span class="code-line code-line-added">+   monthly: 20,</span><span class="code-line code-line-added">+   yearly: 192</span><span class="code-line">  &#125;</span></code></pre><p class="m(0) mt-xs"><a class="link" href="#agent-run-done-files">See the whole change</a></p></div>
+          </details>
+          <details class="accordion-item">
+            <summary class="accordion-trigger"><span class="(overflow-wrap:anywhere)">pricing.astro</span><span class="accordion-end" data-lines>+41 −12</span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+            <div class="accordion-content"><pre class="code-block text-xs" tabindex="0" aria-label="Changes in pricing.astro"><code class="block"><span class="code-line">  &lt;h2&gt;Plans&lt;/h2&gt;</span><span class="code-line code-line-added">+ &lt;PeriodSwitch value="monthly" /&gt;</span><span class="code-line code-line-removed">- &lt;Plans prices=&#123;monthly&#125; /&gt;</span><span class="code-line code-line-added">+ &lt;Plans prices=&#123;prices&#125; /&gt;</span></code></pre><p class="m(0) mt-xs"><a class="link" href="#agent-run-done-files">See the whole change</a></p></div>
+          </details>
+          <details class="accordion-item">
+            <summary class="accordion-trigger"><span class="(overflow-wrap:anywhere)">checkout.ts</span><span class="accordion-end" data-lines>+24 −3</span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+            <div class="accordion-content"><pre class="code-block text-xs" tabindex="0" aria-label="Changes in checkout.ts"><code class="block"><span class="code-line code-line-removed">- order.months = 1</span><span class="code-line code-line-added">+ order.months = period === 'yearly' ? 12 : 1</span><span class="code-line code-line-added">+ order.amount = plan[period] * seats</span></code></pre><p class="m(0) mt-xs"><a class="link" href="#agent-run-done-files">See the whole change</a></p></div>
+          </details>
+          <details class="accordion-item">
+            <summary class="accordion-trigger"><span class="(overflow-wrap:anywhere)">checkout.test.ts</span><span class="accordion-end" data-lines>+16 −0</span><svg class="icon accordion-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.3586 7.8586A0.2 0.2 0 0 1 10.3586 8.1414L6 12.5" transform="rotate(90 8 8)"/></svg></summary>
+            <div class="accordion-content"><pre class="code-block text-xs" tabindex="0" aria-label="Changes in checkout.test.ts"><code class="block"><span class="code-line code-line-added">+ test('charges a year at once', () =&gt; &#123;</span><span class="code-line code-line-added">+   expect(order('yearly', 5).amount).toBe(960)</span><span class="code-line code-line-added">+ &#125;)</span></code></pre><p class="m(0) mt-xs"><a class="link" href="#agent-run-done-files">See the whole change</a></p></div>
+          </details>
+        </div>
+      </section>
+    </div>
+    <div class="flex flex-wrap items-center gap-xs">
+      <button type="button" class="btn btn-quiet btn-hang-start" commandfor="agent-run-discard" command="show-modal">Discard the changes</button>
+      <div class="flex flex-wrap gap-xs grow(1) justify-end">
+        <a class="btn" href="#agent-run-done-title">Ask for a change</a>
+        <a class="btn btn-primary" href="#agent-run-done-title">Open pull request</a>
+      </div>
+    </div>
+   </div>
+  </div>
+  <p class="m(0) (outline:none)" id="agent-run-discarded" tabindex="-1" hidden>The changes are discarded, and the branch yearly-billing is gone. The site is as it was.</p>
+  <dialog class="dialog dialog-sheet-small" id="agent-run-discard" role="alertdialog" aria-labelledby="agent-run-discard-title" aria-describedby="agent-run-discard-about">
+    <header class="dialog-header">
+      <h2 class="dialog-title" id="agent-run-discard-title">Discard the changes in 4 files?</h2>
+      <p class="dialog-description" id="agent-run-discard-about">The branch yearly-billing is deleted, and 11 minutes of work with it. Nothing was live, so the site stays as it is. This cannot be undone.</p>
+    </header>
+    <footer class="dialog-footer">
+      <button type="button" class="btn" commandfor="agent-run-discard" command="close" autofocus>Keep them</button>
+      <button type="button" class="btn btn-primary btn-danger" commandfor="agent-run-discard" command="close" id="agent-run-discard-yes">Discard changes</button>
+    </footer>
+  </dialog>
+</section>
+<script>
+document.getElementById('agent-run-discard-yes').addEventListener('click', function () {
+  document.getElementById('agent-run-done-kept').hidden = true
+  document.getElementById('agent-run-discarded').hidden = false
+  setTimeout(function () { document.getElementById('agent-run-discarded').focus() })
+})
+</script>`} />
+
+失敗した実行も同じ形を保ちます。該当するステップに `steps-item-danger` を指定して理由を述べ、ファイルにはそれまでの変更を示し、フィールドではどうするかを尋ねます。
+
+## スクリプトが必要な処理 \{#script\}
+
+`main.js` は、あらかじめ用意した出来事のリストを順に再生して、実行の様子を再現します。実際の製品では、この部分でアプリケーションがエージェントからの通知を受け取ります。現在のステップを進め、完了したトレースを折りたたみ、変更行数を合計し、停止中はすべてを保留します。時間は数え上げるのではなく時計から読み取るので、タブを 1 時間放置した後でも正しい値になります。行の開閉にはスクリプトは要りません。
+
+## アクセシビリティ \{#accessibility\}
+
+- 計画は順序付きリストで、進行中のステップには `aria-current="step"` を指定します。作業中の行には `aria-busy` を指定します。
+- 行は 1 つずつ読み上げません。フィールドの上の `role="status"` が、ステップの完了と次のステップ、実行の停止と再開、メッセージの読み取り、実行の完了を伝えます。
+- 開いた行は実行が進んでも開いたままで、変化するものがフォーカスを奪うことはありません。フォーカスのあるボタンやフィールドが最後に消える場合、フォーカスはタイトルに移ります。
+- 追加行と削除行には「+」と「−」を残すので、色だけが手がかりになることはありません。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['steps', 'trace', 'accordion', 'code', 'composer', 'sticky-foot', 'checklist', 'dialog', 'badge']} />
+
+<ComponentLinks kind="blocks" slugs={['agent-approval', 'ai-chat', 'job-run', 'change-review']} />

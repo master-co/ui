@@ -1,0 +1,102 @@
+---
+title: "配送方式"
+description: "訂單寄到哪裡、多快到：已儲存的地址或另一個地址、以到貨日命名並標價的配送方式，以及可到店取貨的門市。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+配送方式位於[購物車](/blocks/cart)和付款之間。顧客有兩個問題：寄到哪裡、什麼時候到，而後者是在日期和價格之間取捨。所以每種方式都以到貨日命名。其他只有幾個答案的問題，請用[選擇卡片](/blocks/choice-cards)。
+
+<PagePreview name="default" title="配送方式" example="delivery-options" caption="換一個地址，或選一個你方便的晚上：各自會要求所需的資料，底部那一行隨之更新。不會送出任何資料。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **方式的標題是日期**，商店取的名稱放在下面那行：先是「Monday 28 December」（12 月 28 日星期一），再是「Express」（快速）。跨週末的「2 到 3 個工作天」怎麼算，是商店該做的事。
+- **每個選項是包住原生單選按鈕的[選項](/components/choice)**：日期、一句說明，末端是價格，價格因此能沿著一欄往下比。
+- **截止時間寫在它所屬的選項裡**：「Order by 18:00 today」（今天 18:00 前下單）。過了這個時間（以商店的時鐘為準，不是讀者的），選項改列下一個趕得上的日期，或停用並說明原因。送出時再檢查一次，因為頁面可能開著過了六點。
+- **已儲存的地址是姓名加完整地址。** 進入頁面時預選上次使用的那一個。
+- **某個答案需要的內容出現在它下方。** 選另一個地址會展開五個欄位，選晚上則展開可選的晚上時段，以同樣是單選按鈕的[膠囊標籤](/components/chip)呈現。在此之前欄位為 `disabled`，瀏覽器不會要求填寫。
+- **欄位標明自己填什麼。** `autocomplete` 以 `shipping` 開頭，瀏覽器會提供收件地址，而不是信用卡帳單地址。
+- **底部重述答案**，包含日期、地點和價格，旁邊是唯一的主要操作，名稱寫出下一頁。
+- **區塊寬度 56rem 以上排兩欄**：每個問題在答案旁邊。寬度不足時，問題放在答案上方。
+
+## 哪些功能需要腳本 \{#script\}
+
+`main.js` 顯示和隱藏兩個依答案而定的部分，並依所選單選按鈕的 `data-day` 和 `data-price` 改寫底部那一行。在實際商店中，日期和價格取決於地址，因此地址變更時要重新向伺服器查詢；若已選的日期改了，在底部說明。
+
+## 到店取貨 \{#pickup\}
+
+自行取貨的人選的是地點而非日期，因此標題是門市，可取貨日期放在各選項下緣。最近的門市排第一。缺少購物車中某樣商品的門市仍留在清單中，但停用，並說明缺什麼。
+
+<PagePreview name="pickup" title="到店取貨" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={496} tabletHeight={520} phoneHeight={840} caption="選一間門市。第三間缺那只碗，並如實說明。" html={`<form class="container-inline" action="#" aria-labelledby="pickup-title">
+  <div class="flex flex-col gap-xl max-w(960) mx-auto">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-lg" id="pickup-title">Collect it from a shop</h2>
+      <p class="m(0) fg-text-muted">Free, and kept for seven days. Distances are from <a class="link" href="#">Da’an District</a>.</p>
+    </header>
+    <div class="grid gap-sm grid-cols(1) grid-cols(2)@container(--2xl)" role="radiogroup" aria-labelledby="pickup-title">
+      <label class="choice">
+        <input type="radio" class="radio" name="shop" value="yongkang" checked>
+        <span class="choice-body">
+          <span class="choice-title">Yongkang Street</span>
+          <span class="choice-description">No. 14, Lane 31, Yongkang Street, Da’an District, Taipei 106</span>
+        </span>
+        <span class="choice-end fg-text-muted">0.8 km</span>
+        <span class="choice-footer">Ready tomorrow from 11:00</span>
+      </label>
+      <label class="choice">
+        <input type="radio" class="radio" name="shop" value="dihua">
+        <span class="choice-body">
+          <span class="choice-title">Dihua Street</span>
+          <span class="choice-description">No. 52, Section 1, Dihua Street, Datong District, Taipei 103</span>
+        </span>
+        <span class="choice-end fg-text-muted">5.2 km</span>
+        <span class="choice-footer">Ready Sunday 27 December from 12:00</span>
+      </label>
+      <label class="choice">
+        <input type="radio" class="radio" name="shop" value="taichung" disabled>
+        <span class="choice-body">
+          <span class="choice-title">Taichung</span>
+          <span class="choice-description">The oak serving bowl is not in this shop. The next one comes on Thursday 31 December.</span>
+        </span>
+        <span class="choice-end">132 km</span>
+      </label>
+      <label class="choice">
+        <input type="radio" class="radio" name="shop" value="tainan">
+        <span class="choice-body">
+          <span class="choice-title">The workshop, Tainan</span>
+          <span class="choice-description">No. 9, Shennong Street, West Central District, Tainan 700</span>
+        </span>
+        <span class="choice-end fg-text-muted">264 km</span>
+        <span class="choice-footer">Ready today, until 18:00</span>
+      </label>
+    </div>
+    <div class="flex flex-col flex-row@container(--2xl) items-end@container(--2xl) justify-between@container(--2xl) gap-lg pt-lg bt(1) bt-solid b-line-hair">
+      <label class="field w-full max-w(320)@container(--2xl)">Who collects it
+        <input class="input input-lg" name="collector" autocomplete="name" value="Yi-ching Lin" required>
+      </label>
+      <button class="btn btn-primary btn-lg shrink(0)">Continue to payment</button>
+    </div>
+  </div>
+</form>`} />
+
+若商店兩種都提供，在區塊上方放一個[分段控制項](/components/segmented)：「Deliver it」（宅配）和「Collect it」（自取），並保留兩邊各自的選擇。
+
+## 無障礙 \{#accessibility\}
+
+- 每個問題是以其標題命名的 `radiogroup`，對 <kbd>Tab</kbd> 是一個停駐點：方向鍵移動選取。
+- 每個選項讀成一個名稱：日期、方式、價格。
+- 另一個地址的欄位緊接在要求它的單選按鈕之後，<kbd>Tab</kbd> 會進到欄位中。留空的欄位會以 `aria-describedby` 指向的文字說明該填什麼。
+- 日期和下面那行合為一個 `role="status"`：新答案完整回報一次，包含日期、地點和價格，焦點留在單選按鈕上。
+- 無法選擇的門市是停用的單選按鈕，方向鍵會跳過它，因此原因也要寫在依序閱讀會讀到的位置。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['choice', 'radio', 'input', 'chip', 'checkbox', 'segmented', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['cart', 'choice-cards', 'offers', 'order-confirmation', 'order-tracking']} />
+
+<ComponentLinks kind="pages" slugs={['checkout', 'multi-step']} />

@@ -1,0 +1,164 @@
+---
+title: "转化漏斗"
+description: "用漏斗图呈现一个流程的各个阶段，旁边给出每一步的转化率，并点名流失人数最多的那一步。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+看漏斗面板的，是能改动其中某一步的人。所以它不能停在形状上：标题点名流失最多的那一步，[漏斗图](/charts/funnel)在各步之中把它显示出来，旁边则列出人们离开的原因，能查到多少就列多少。
+
+<PagePreview name="default" title="转化漏斗" behaviors bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={496} tabletHeight={792} phoneHeight={864} html={`<section class="sheet container-inline p-lg max-w(960) mx-auto" aria-labelledby="funnel-title">
+  <div class="flex flex-col gap-lg">
+    <header class="flex flex-wrap items-start justify-between gap-md">
+      <div class="flex flex-col gap-3xs">
+        <h2 class="heading heading-sm" id="funnel-title">Most sign-ups stop at connecting a repository</h2>
+        <p class="m(0) fg-text-muted">25 November to 24 December</p>
+      </div>
+      <div class="segmented w-full w-auto@container(--md)" role="radiogroup" aria-label="How they signed up" id="funnel-source">
+        <label class="segmented-item"><input class="segmented-input" type="radio" name="funnel-source" value="all" checked>All</label>
+        <label class="segmented-item"><input class="segmented-input" type="radio" name="funnel-source" value="github">GitHub</label>
+        <label class="segmented-item"><input class="segmented-input" type="radio" name="funnel-source" value="email">Email</label>
+      </div>
+    </header>
+    <div class="grid gap-xl grid-cols(1) (grid-template-columns:minmax(0,3fr)_minmax(0,2fr))@container(--3xl)">
+      <figure class="chart" id="funnel-chart" style="--chart-height: 20rem; --chart-color: var(--color-text-muted)"></figure>
+      <div class="flex flex-col gap-md" aria-labelledby="funnel-loss" role="group">
+        <div class="stat">
+          <h3 class="stat-label font-regular" id="funnel-loss">Lost at connecting a repository</h3>
+          <p class="stat-value"><span id="funnel-lost">2,247</span> <span class="stat-unit" id="funnel-of">of 3,873 verified</span></p>
+          <p class="stat-description" id="funnel-rate">58% stopped here, 42% went on</p>
+        </div>
+        <ul class="breakdown breakdown-rows" id="funnel-reasons" aria-label="Why they stopped">
+          <li class="breakdown-item" style="--value: 1057"><span class="breakdown-label">Left at the permission page <span class="breakdown-value">1,057</span></span></li>
+          <li class="breakdown-item" style="--value: 799"><span class="breakdown-label">Had no repository yet <span class="breakdown-value">799</span></span></li>
+          <li class="breakdown-item" style="--value: 391"><span class="breakdown-label">Were refused access <span class="breakdown-value">391</span></span></li>
+        </ul>
+        <a class="btn btn-sm self-start" href="#sessions">See their sessions</a>
+      </div>
+    </div>
+  </div>
+  <p class="sr-only" role="status" id="funnel-status"></p>
+</section>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  const stages = ['Signed up', 'Verified', 'Connected', 'Deployed', 'Invited']
+  const sources = {
+    all: { of: 'All sign-ups', title: 'Most sign-ups stop at connecting a repository', values: [4210, 3873, 1626, 1431, 744], lost: [1057, 799, 391] },
+    github: { of: 'Sign-ups with GitHub', title: 'With GitHub, one in three stops at connecting', values: [1980, 1960, 1284, 1148, 611], lost: [402, 188, 86] },
+    email: { of: 'Sign-ups by email', title: 'By email, eight in ten stop at connecting', values: [2230, 1913, 342, 283, 133], lost: [655, 611, 305] }
+  }
+  const number = function (value) { return value.toLocaleString('en-US') }
+  const byId = function (id) { return document.getElementById(id) }
+  let stop
+  const draw = function (source) {
+    if (stop) stop()
+    stop = MasterUI.chart(byId('funnel-chart'), {
+      type: 'funnel',
+      share: 'previous',
+      current: 2,
+      label: source.of + ' of the last 30 days: how many reached each step, and the share of the step before',
+      series: stages.map(function (name, index) { return { name: name, value: source.values[index] } })
+    })
+  }
+  draw(sources.all)
+  byId('funnel-source').addEventListener('change', function (event) {
+    const source = sources[event.target.value]
+    const before = source.values[1]
+    const lost = before - source.values[2]
+    const rate = Math.round(lost / before * 100)
+    draw(source)
+    byId('funnel-title').textContent = source.title
+    byId('funnel-lost').textContent = number(lost)
+    byId('funnel-of').textContent = 'of ' + number(before) + ' verified'
+    byId('funnel-rate').textContent = rate + '% stopped here, ' + (100 - rate) + '% went on'
+    for (const [index, item] of [...byId('funnel-reasons').children].entries()) {
+      item.style.setProperty('--value', source.lost[index])
+      item.querySelector('.breakdown-value').textContent = number(source.lost[index])
+    }
+    byId('funnel-status').textContent = source.title + '. ' + number(lost) + ' of ' + number(before) + ' stop there.'
+  })
+})
+</script>`} />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **每一步标出自己的转化率。** `share: 'previous'` 写的是上一步的人中有多少继续走了下来，因此“Connected, 42%”（已连接，42%）可以与 92% 和 88% 相比。如果以第一阶段为基数，它会显示 39%，而且越靠后的步骤看起来越比实际糟糕。
+- **流失最多的那一步按人数选，而不是按比率。** 有 2,247 人停在连接代码仓库这一步，687 人停在邀请队友这一步。后者的转化率也不好，但修好它能影响的人更少。
+- **流失有数字，也有原因。** 一个[占比分布](/components/breakdown)把 2,247 分成三部分，从大到小排列，相加正好等于它。按钮打开这些数字背后的会话记录。
+- **最重的墨色留给流失。** `--chart-color` 让漏斗使用弱化墨色，于是流失数字和最大的原因最醒目，原因也不会被当成同一色调的某个阶段。
+- **切换控件拆分的是流程，不是图形。** 用 GitHub 注册和用邮箱注册的人走同样的五步，两者合起来就是全部。选择 Email（邮箱）：十个人中有八个停在同一步，而 GitHub 注册的是三个里有一个。所以应该先改的页面，是邮箱注册用户看到的那一个。
+- **标题随选择变化**，数字和原因也一样。
+- **每个阶段的名称只有一两个词**，如“Signed up”（已注册）、“Connected”（已连接），在手机上也能排在图形旁边。
+
+当面板内边距以内的宽度不足 48rem 时，原因部分移到漏斗下方。
+
+图表需要脚本；标题、流失数字和旁边的原因写在标记里，没有脚本也能读到。加载另一个选项时，页面上保留上一次的内容；加载失败时，在图表的位置说明，做法与[图表卡片](/blocks/chart-card#states)相同。
+
+## 改动之后 \{#weeks\}
+
+针对某一步做了改动之后，问题变成它有没有用，而 30 天的漏斗把这一点藏在了平均值里。用一个[列表](/components/list)列出各步，配上八周的[迷你趋势线](/components/sparkline)，就能看出来。“连接”从权限页面改版那一周开始上扬，“邀请”略有回落，因为现在有更多团队走到了那一步。
+
+<PagePreview name="weeks" title="改动之后" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={432} tabletHeight={432} phoneHeight={432} html={`<section class="card max-w(480) mx-auto" aria-labelledby="weeks-title">
+  <header class="card-header">
+    <h2 class="card-title" id="weeks-title">Connecting is up 10 points in four weeks</h2>
+    <p class="card-description">New permission page since 30 November. Week of 14&nbsp;December, against four weeks before</p>
+  </header>
+  <ul class="list" aria-labelledby="weeks-title">
+    <li class="list-row">
+      <div class="list-body">
+        <h3 class="list-title">Verified</h3>
+        <p class="list-description">of sign-ups</p>
+      </div>
+      <span class="sparkline shrink(0)" aria-hidden="true" style="--sparkline-width: 6rem; --sparkline-height: 1.75rem"><svg class="sparkline-plot" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="sparkline-line" d="M0 57.14 L14.29 50 L28.57 50 L42.86 50 L57.14 50 L71.43 57.14 L85.71 42.86 L100 50" /></svg><span class="sparkline-dot" style="--x: 100; --y: 50"></span></span>
+      <span class="list-end pl-sm whitespace-nowrap flex-col items-end gap(0) w(72) (font-variant-numeric:tabular-nums)"><span class="fg-text-strong font-medium">92%</span><span class="text-xs">the same</span></span>
+    </li>
+    <li class="list-row">
+      <div class="list-body">
+        <h3 class="list-title">Connected</h3>
+        <p class="list-description">of verified</p>
+      </div>
+      <span class="sparkline shrink(0)" aria-hidden="true" style="--sparkline-width: 6rem; --sparkline-height: 1.75rem"><svg class="sparkline-plot" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="sparkline-line" d="M0 75 L14.29 89.29 L28.57 75 L42.86 82.14 L57.14 82.14 L71.43 53.57 L85.71 39.29 L100 10.71" /></svg><span class="sparkline-dot" style="--x: 100; --y: 10.71"></span></span>
+      <span class="list-end pl-sm whitespace-nowrap flex-col items-end gap(0) w(72) (font-variant-numeric:tabular-nums)"><span class="fg-text-strong font-medium">47%</span><span class="text-xs fg-success">up 10 pts</span></span>
+    </li>
+    <li class="list-row">
+      <div class="list-body">
+        <h3 class="list-title">Deployed</h3>
+        <p class="list-description">of connected</p>
+      </div>
+      <span class="sparkline shrink(0)" aria-hidden="true" style="--sparkline-width: 6rem; --sparkline-height: 1.75rem"><svg class="sparkline-plot" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="sparkline-line" d="M0 57.14 L14.29 50 L28.57 57.14 L42.86 57.14 L57.14 50 L71.43 57.14 L85.71 50 L100 42.86" /></svg><span class="sparkline-dot" style="--x: 100; --y: 42.86"></span></span>
+      <span class="list-end pl-sm whitespace-nowrap flex-col items-end gap(0) w(72) (font-variant-numeric:tabular-nums)"><span class="fg-text-strong font-medium">89%</span><span class="text-xs">up 2 pts</span></span>
+    </li>
+    <li class="list-row">
+      <div class="list-body">
+        <h3 class="list-title">Invited</h3>
+        <p class="list-description">of deployed</p>
+      </div>
+      <span class="sparkline shrink(0)" aria-hidden="true" style="--sparkline-width: 6rem; --sparkline-height: 1.75rem"><svg class="sparkline-plot" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="sparkline-line" d="M0 35.71 L14.29 42.86 L28.57 35.71 L42.86 35.71 L57.14 50 L71.43 57.14 L85.71 57.14 L100 64.29" /></svg><span class="sparkline-dot" style="--x: 100; --y: 64.29"></span></span>
+      <span class="list-end pl-sm whitespace-nowrap flex-col items-end gap(0) w(72) (font-variant-numeric:tabular-nums)"><span class="fg-text-strong font-medium">51%</span><span class="text-xs">down 4 pts</span></span>
+    </li>
+  </ul>
+</section>`} />
+
+四条线中同一高度代表同一数值，因此真正移动了的步骤能和只是在波动的步骤区分开。卡片写明改动内容和日期，线就在那里转向。只有改动所针对的那一步使用成功墨色；其他步骤的变化或是受它带动，或是出于偶然，保持正文墨色。
+
+刚上线的流程人数太少，算不出比率：某一步不足一百人时，只显示人数，不写百分比。还没有任何人时，给图表传 `series: []` 和 `empty: 'No sign-ups yet'`：它保留原有空间并说明还没有人注册。流失数字和原因一并省略，因为“没有人”的占比不是一个数。
+
+## 无障碍 \{#accessibility\}
+
+- 漏斗是一个阶段列表，每一项是一句包含人数和转化率的话，方向键逐项移动。`current: 2` 标记面板所讲的那一步，因此这一点也会读出来。
+- 切换控件是一个有名称的单选按钮组。一个 `role="status"` 读出新的标题和流失数字，而不是每一个变化了的数字。
+- 原因是一个带文字计数的列表；上方的条形由同一个列表画出。
+- 迷你趋势线对屏幕阅读器隐藏，因为转化率及其变化已经用文字写在旁边。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['chart', 'segmented', 'breakdown', 'stat', 'list', 'sparkline', 'surface', 'card', 'button']} />
+
+<ComponentLinks kind="charts" slugs={['funnel']} />
+
+<ComponentLinks kind="blocks" slugs={['retention', 'traffic-sources', 'chart-card']} />
+
+<ComponentLinks kind="pages" slugs={['dashboard']} />

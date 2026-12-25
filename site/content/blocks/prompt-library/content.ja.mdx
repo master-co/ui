@@ -1,0 +1,86 @@
+---
+title: "プロンプトライブラリ"
+description: "チームで保存したプロンプトです。探して、どんな空欄があるかを確かめ、空欄を埋めながら本文ができあがるのを見て、使います。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+よいプロンプトは一度書けば、書いた本人ではない人が使います。使う人は何を得たいかは知っていても、プロンプトに何が書いてあるかは知りません。そのためライブラリは、それぞれが何に使えるか、まだ何を知る必要があるか、何が送られるかを示さなければなりません。そのうえで、邪魔にならないようにします。完成した文章は新しいチャットに入ります。会話そのものは [AI との会話](/blocks/ai-chat)で、ページ、プロジェクト、人を探すフィールドは[グローバル検索](/blocks/search)です。
+
+<PagePreview name="default" title="プロンプトライブラリ" example="prompt-library" caption="プロンプトを選び、空欄を埋めて、本文を見てください。新しいチャットで使うか、「refund」を検索してみてください。スマートフォン表示では、プロンプトが一覧と入れ替わります。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **各行は、入れるものではなく出てくるものを示します。**「Kind and clear, with the amount and the day」（親切で明快、金額と日付入り）のように書きます。プロンプト本体は長く、どれも同じように始まります。
+- **空欄はフォームにします。** それぞれにラベル、適切な大きさのフィールド、例があります。長さや方針の指定には[セレクト](/components/select)を使うので、プロンプトがどの言葉を理解するのかを推測する必要はありません。
+- **本文の全体は、** フォームの下の、ブロックで唯一の[シート](/components/surface)に載せます。未入力の空欄は名前を入れた枠線の[バッジ](/components/badge)、入力済みの空欄は[マーク](/components/mark)になるので、何が足りないかをその場で確認できます。貼り付けた文章が長い場合は、シートがスクロールし、ボタンは位置を保ちます。
+- **プロンプトには作り手がいます。** 2 つのプロンプトが似ているとき、人は作成者と使用回数を手がかりにします。
+- **ボタン横の行は、未入力の空欄を数え、** 早すぎる段階で使おうとした場合は、空欄の名前を挙げます。
+- **「Use in a new chat」（新しいチャットで使う）が主要な操作で、** 送信はしません。文章は[メッセージ入力欄](/components/composer)で待つので、最後の言葉を直せます。
+- **コピーはいつでも使えます。** 別の場所で仕上げたい人のために、未入力の空欄は名前を角括弧で囲んだ形でコピーします。
+- **入力した内容は、** ほかのプロンプトを見ている間も、そのプロンプトに残ります。
+
+## プロンプトを書く \{#write\}
+
+空欄は、言葉を角括弧で囲むだけで、2 つのキーで作れます。ほかの記法を覚える必要はなく、入力するそばから空欄の名前が本文の下に並びます。共有はオンです。作った人にしか見えないプロンプトは、1 人の役にしか立たないからです。
+
+<PagePreview name="write" title="プロンプトを書く" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={496} tabletHeight={496} phoneHeight={520} html={`<section class="container-inline max-w(560) mx-auto" aria-labelledby="prompt-write-title">
+  <form class="flex flex-col gap-md" action="#prompt-write-title">
+    <h2 class="heading heading-lg" id="prompt-write-title">New prompt</h2>
+    <label class="field">
+      Name
+      <input class="input" name="name" value="Welcome a new customer" autocomplete="off" required>
+    </label>
+    <div class="field">
+      <label for="prompt-write-text">Prompt</label>
+      <textarea class="input input-auto" id="prompt-write-text" name="text" rows="6" style="--input-rows: 6" aria-describedby="prompt-write-hint" required>Write a welcome to [customer], who has just chosen [plan].
+
+Name the one thing worth doing on the first day: [first step]. Three short paragraphs, signed by [name].</textarea>
+      <p class="field-hint" id="prompt-write-hint">Put square brackets around what changes from one use to the next.</p>
+    </div>
+    <div class="flex flex-col gap-xs">
+      <p class="m(0) font-medium fg-text-strong" role="status" id="prompt-write-count">4 blanks to fill</p>
+      <div class="flex flex-wrap gap-2xs" id="prompt-write-blanks"><span class="badge badge-outline">customer</span><span class="badge badge-outline">plan</span><span class="badge badge-outline">first step</span><span class="badge badge-outline">name</span></div>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-sm mt-xs">
+      <label class="flex items-center gap-sm"><input type="checkbox" role="switch" class="switch" name="share" checked>Share with Atlas Labs</label>
+      <button class="btn btn-primary">Save prompt</button>
+    </div>
+  </form>
+</section>
+<script>
+document.getElementById('prompt-write-text').addEventListener('input', function (event) {
+  var names = new Set(Array.from(event.target.value.matchAll(/[[]([^\\]]+)]/g), function (found) { return found[1].trim() }))
+  names.delete('')
+  var count = names.size + (names.size === 1 ? ' blank to fill' : ' blanks to fill')
+  var line = document.getElementById('prompt-write-count')
+  if (line.textContent !== count) line.textContent = count
+  document.getElementById('prompt-write-blanks').replaceChildren.apply(document.getElementById('prompt-write-blanks'), Array.from(names, function (name) {
+    var badge = document.createElement('span')
+    badge.className = 'badge badge-outline'
+    badge.textContent = name
+    return badge
+  }))
+})
+</script>`} />
+
+## スクリプトが必要な処理 \{#script\}
+
+`main.js` は検索し、`prompts.js` からプロンプトのフォームを組み立て、フィールドの内容から本文を書き出します。入力した内容は文字列として本文に入るので、貼り付けた値に角括弧やマークアップが含まれていても、そのままの形を保ちます。新しいプロンプトの空欄は、同じパターンで本文から読み取るので、プロンプトが使わないものをフォームが尋ねることはありません。
+
+## アクセシビリティ \{#accessibility\}
+
+- 一覧はボタンのリストで、開いているプロンプトには `aria-current` を指定します。一覧が横にある場合、フォーカスは行に残ります。スマートフォンではタイトルに移り、戻ると行に戻ります。
+- 早すぎる段階で「Use in a new chat」を押すと、未入力の空欄すべてに `aria-invalid` を指定し、最初の空欄にフォーカスを移し、すべての名前を `role="status"` で伝えます。
+- 本文はフォーカスを受け取れる名前付きの領域なので、キーボードでスクロールできます。
+- 検索で残ったプロンプトの数は、`role="status"` で伝えます。
+- 入力済みの空欄は `<mark>`、未入力の空欄は文中の言葉なので、どちらの状態でも読み上げた本文は意味が通ります。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['list', 'input', 'select', 'mark', 'badge', 'copy', 'composer', 'segmented', 'scroll-area']} />
+
+<ComponentLinks kind="blocks" slugs={['ai-chat', 'model-picker', 'search']} />

@@ -1,0 +1,77 @@
+---
+title: "로그 뷰어"
+description: "실패한 빌드의 로그를 첫 번째 오류에서 열고, 수준 필터, 검색, 오류 사이를 이동하는 방법, 복사할 줄을 제공합니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+로그 뷰어는 빌드가 실패해 이유를 알아야 할 때 가는 곳입니다. 빌드가 어떻게 끝났는지 한 문장으로 알려 주고, 첫 번째 오류에서 열리며, 다음 오류, 찾는 낱말, 메시지에 붙여 넣을 줄로 가는 길을 제공합니다. 줄은 [스크롤 영역](/components/scroll-area)으로 스크롤되는 [코드](/components/code) 블록입니다.
+
+<PagePreview name="default" title="로그 뷰어" example="log-viewer" caption="오류를 하나씩 넘겨 보거나, “prices”를 검색하거나, 줄 하나를 누른 뒤 화살표 키로 이동해 복사해 보세요. “Build again”(다시 빌드)은 두 번째 빌드를 재생하며, 위로 스크롤하기 전까지 로그가 따라갑니다." />
+
+블록은 복사해 사용하는 마크업입니다. 페이지의 텍스트 색상과 크기를 따르며, 미리보기에서는 body에 `fg-text-body text-sm` 클래스를 설정합니다. 각 블록은 크기 컨테이너이므로 넓은 페이지, 사이드바 너비의 공간, 대화 상자 어디서든 자체 너비에 맞춰 배치가 바뀝니다.
+
+## 구성 요소 \{#anatomy\}
+
+- **로그보다 답이 먼저입니다.** [배지](/components/badge)가 Failed(실패)라고 알리고, 제목 아래 줄은 얼마 만에 무슨 이유로 실패했는지 말합니다. 많은 사용자에게는 이것으로 충분합니다.
+- **첫 번째 오류에서 열립니다.** 그 줄이 현재 줄입니다. `code-line-highlight`가 옅은 배경색과 앞쪽의 선을 더하고, 오류에 이르게 한 줄들이 위에 보이도록 로그를 스크롤합니다. 맨 위나 맨 끝에서 열리는 로그는 모두가 같은 줄을 찾아 헤매게 합니다.
+- **문제가 있는 줄에만 낱말이 붙습니다.** 경고와 오류에는 각 색조의 작은 배지가 있고 일반 줄에는 없으므로, 30줄 속의 오류 3개가 한눈에 보입니다.
+- **찾기와 이동은 함께 놓입니다.** 두 버튼은 오류를 차례로 이동하며, 경고만 표시할 때는 경고를, 검색어가 입력되어 있을 때는 일치 항목을 이동합니다. 옆의 글이 지금 무엇인지 알려 줍니다. “Error 1 of 3”(오류 3개 중 1번째), “Match 2 of 6”(일치 항목 6개 중 2번째)처럼 씁니다. 검색 필드에서 <kbd class="kbd">Enter</kbd>는 다음으로, <kbd class="kbd">Shift</kbd> <kbd class="kbd">Enter</kbd>는 이전으로 이동합니다.
+- **필터는 번호를 다시 매기지 않습니다.** [세그먼트 컨트롤](/components/segmented)은 모든 줄, 경고, 오류를 개수와 함께 보여 줍니다. 줄은 번호와 시각을 유지하므로, “23번 줄”은 다음에 읽는 사람에게도 같은 줄입니다.
+- **아래쪽 영역은 한 줄에 관한 것입니다.** 현재 줄과 시각을 적고, 둘을 함께 [복사](/components/copy)합니다. 고른 줄이 없거나 필터에 가려진 동안에는 보이는 줄 수를 세며, 같은 버튼이 그 줄들을 복사합니다.
+- **긴 줄은 줄을 바꿔 보여 주며, 줄 바꿈은 끌 수 있습니다.** 줄을 바꾼 글은 읽기 쉽고, 스택 트레이스나 표는 바꾸지 않아야 훑기 쉽습니다. 눌린 버튼과 눌리지 않은 버튼은 비슷해 보이므로 Wrap(줄 바꿈)은 [스위치](/components/switch)이며, 줄 바꿈을 끈 로그는 자체 영역 안에서 옆으로 스크롤합니다.
+
+## 빌드가 실행되는 동안 \{#follow\}
+
+“Build again”(다시 빌드)은 새 빌드를 시작하고, 진행되면서 로그가 채워집니다. [follow](/components/scroll-area#follow) 동작이 끝부분을 계속 보여 주다가, 사용자가 무언가를 보려고 위로 스크롤하는 순간 놓아줍니다. 아래쪽의 Follow(따라가기) 스위치가 저절로 꺼지고, 다시 켜면 끝으로 돌아갑니다. 빌드를 시작한 버튼은 중지할 것이 있는 동안 “Stop build”(빌드 중지)가 되며, 빌드가 끝나면 배지, 문장, 개수를 갱신합니다.
+
+검색이나 수준에 해당하는 것이 없으면, 줄이 있던 자리에서 그 사실을 알리고 모두 다시 볼 수 있게 합니다.
+
+## 오류만 보기 \{#excerpt\}
+
+배포 페이지나 배포에 관한 메시지에서 30줄을 읽는 사람은 없습니다. 필요한 것은 파일 이름이 적힌 줄을 포함한 오류, 배포된 것이 있는지, 그리고 전체 로그의 해당 줄로 가는 링크입니다.
+
+<PagePreview name="excerpt" title="오류만 보기" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={304} tabletHeight={304} phoneHeight={368} html={`<section class="card container-inline max-w(640) mx-auto" aria-labelledby="log-excerpt-title">
+  <header class="card-header">
+    <h2 class="card-title" id="log-excerpt-title">Marketing site was not deployed</h2>
+    <span class="card-action"><span class="badge badge-dot badge-danger">Failed</span></span>
+    <p class="card-description">Commit b71e04d by Kenta Nakamura, <time datetime="2026-12-25T14:02">today at 14:02</time>. atlas.dev still serves 4f021c8.</p>
+  </header>
+  <div class="card-body">
+    <pre class="code-block whitespace-pre-wrap wrap-anywhere" role="group" aria-label="Lines 24 to 26 of the log"><span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))">/pricing was not prerendered: loadPrices() has no prices to show</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  at loadPrices (src/lib/prices.ts:18:27)</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  at src/pages/pricing.astro:6:16</span></pre>
+  </div>
+  <footer class="card-footer">
+    <a class="btn" href="#">Open the log at line 24</a>
+    <button type="button" class="btn btn-primary">Build again</button>
+  </footer>
+</section>`} />
+
+## 좁은 공간에서 \{#phone\}
+
+번호는 각 줄의 시작에 남습니다. 아래쪽 영역이 번호로 줄을 가리키고, 번호가 새 줄과 이어지는 줄을 구별해 주기 때문입니다. 경고와 오류는 낱말과 시각을 내용 위의 별도 줄에 두므로, 내용이 전체 너비를 씁니다. 일반 줄의 시각은 빠지고, 고른 줄의 시각은 아래쪽 영역이 알려 줍니다.
+
+주소는 긴 낱말 하나라서 그대로 두면 다음 줄로 내려가 “GET”만 홀로 남습니다. 대신 `<wbr>`를 넣어 슬래시 뒤에서 끊을 수 있게 합니다. 들여 쓴 줄은 자기 들여쓰기 아래에서 이어집니다.
+
+## 스크립트가 필요한 동작 \{#script\}
+
+줄은 서버가 작성하는 마크업이며, 스크립트 없이도 전부 읽을 수 있습니다. `main.js`는 이동, 검색, 필터, 복사를 담당하고, `run.js`는 두 번째 빌드의 스트림을 대신합니다. 검색에 맞지 않는 줄은 숨기는 대신 문서에서 빠지며, 다시 돌아올 때는 원래 모습 그대로입니다.
+
+모든 줄이 페이지에 있으며, 몇천 줄 규모의 로그까지는 이 방식으로 감당합니다. 더 긴 로그는 서버에서 검색하고, 찾은 줄 주변만 보내세요.
+
+## 접근성 \{#accessibility\}
+
+- 로그는 이름과 `tabindex="0"`이 있는 `role="log"`이므로 키 입력을 받습니다. 줄을 고른 상태에서 <kbd class="kbd">↑</kbd>와 <kbd class="kbd">↓</kbd>로 다른 줄로 이동해, 포인터 없이 복사할 수 있습니다. <kbd class="kbd">Esc</kbd>를 누르면 선택이 풀리고 화살표 키가 다시 스크롤합니다. `aria-live="off"`를 지정합니다. 빌드는 수백 줄을 쓰므로 하나하나 읽어 주면 소음이 됩니다.
+- 이동해 찾은 결과는 `role="status"`에서 위치, 줄, 내용을 한 번 알립니다. 입력이 멈춘 뒤의 일치 항목 수, 빌드의 시작과 끝도 마찬가지입니다.
+- 수준은 줄 안의 낱말이며, 색조는 이를 반복할 뿐입니다. 현재 줄에는 `aria-current="true"`를 지정합니다.
+- 두 버튼의 이름은 “Next error”(다음 오류)나 “Next match”(다음 일치 항목)처럼 그 순간 하는 일이며, 갈 곳이 없으면 비활성화됩니다.
+
+## 관련 항목 \{#related\}
+
+바뀌지 않는 몇 줄은 [코드](/components/code) 블록입니다. 빌드를 이루는 작업과 각각 걸린 시간은 [작업 실행](/blocks/job-run)이고, 어시스턴트가 단계별로 한 일은 [에이전트 실행](/blocks/agent-run)입니다.
+
+<ComponentLinks slugs={['code', 'scroll-area', 'segmented', 'input', 'mark', 'copy', 'switch', 'badge', 'empty', 'card']} />
+
+<ComponentLinks kind="blocks" slugs={['job-run', 'agent-run', 'audit-log', 'activity-feed']} />

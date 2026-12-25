@@ -1,0 +1,138 @@
+---
+title: "条带散点图"
+description: "几组数据的每个观测值都在同一刻度上画成一条短线，并标出中位数。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+条带散点图把几组数据的每个观测值都画成同一刻度上的一条短线，并用一条线标出每组的中位数。所有观测值都留在绘图区上，汇总统计会掩盖的东西因此一目了然：两个聚集区、一段空白，或是远离其他值的某一个观测值。
+
+<ComponentPreview name="strip" height={368} narrowHeight={392} title="条带散点图" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">The last 24 builds on each runner, in seconds, with the median marked</p>
+  </div>
+  <figure class="chart" id="builds" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds'), {
+    type: 'strip',
+    values: true,
+    label: 'Build time of the last 24 builds on each runner, in seconds',
+    series: [
+      { name: 'Linux', values: [61, 63, 64, 66, 67, 68, 70, 71, 72, 74, 75, 78, 130, 132, 134, 137, 138, 140, 141, 143, 146, 148, 151, 156] },
+      { name: 'macOS', values: [98, 104, 109, 111, 114, 116, 117, 119, 120, 122, 123, 124, 126, 127, 129, 130, 132, 134, 137, 139, 143, 148, 155, 171] },
+      { name: 'Windows', values: [121, 126, 131, 134, 138, 141, 143, 145, 148, 150, 152, 153, 155, 157, 160, 163, 166, 170, 174, 179, 185, 192, 204, 238] }
+    ]
+  })
+})
+</script>`} />
+
+Linux 上的构建有一半命中了缓存，另一半没有。中位数是 104 秒，而没有任何一次 Linux 构建用过这个时间；用同样的观测值画[箱线图](/charts/box)，只会得到一个横跨这段空白的宽箱体。条带散点图则清楚地显示出两群点，中间什么都没有。
+
+每个数据系列占一行，`values` 是未经汇总的原始观测值，顺序不限。刻度按这些值自动适配，不必从零开始，因为短线表示的是刻度上的位置，而不是长度。`values: true` 会把各组的中位数写在中位数线上方，要么每一行都写，要么都不写：每行需要约 2.25rem 的 `--chart-height`。设置 `horizontal: false` 后，各组竖向排列，中位数写在中位数线之后，这时每组需要的是宽度：三位数的数值大约需要 5.5rem 的绘图区宽度。图表再窄一些就不写中位数，把空间留给绘图区。没有观测值的数据系列仍保留自己的一行，行内显示“No data”（暂无数据）。
+
+## 带名称的观测值 \{#names\}
+
+观测值常常对应某个具体对象：一个接口、一个人、一家门店。以 `children` 的形式传入观测值，每项包含 `name` 和 `value`，数值提示就会说明指针指向的是哪一个。[参考线](/components/chart#references)会画出一条贯穿所有行的界限，每个观测值随之说明自己位于它的哪一侧。
+
+<ComponentPreview name="names" height={392} narrowHeight={408} title="带名称的观测值" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time by team</h3>
+    <p class="card-description">Typical time of each endpoint this week, with each team's median marked</p>
+  </div>
+  <figure class="chart" id="endpoints" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('endpoints'), {
+    type: 'strip',
+    values: true,
+    label: 'Typical response time of each endpoint this week by team, in milliseconds',
+    format: function (value) { return value + ' ms' },
+    tickFormat: String,
+    references: [{ value: 300, label: 'Limit 300 ms', tone: 'danger' }],
+    series: [
+      { name: 'Payments', children: [{ name: 'Checkout', value: 412 }, { name: 'Refunds', value: 286 }, { name: 'Invoices', value: 240 }, { name: 'Payouts', value: 198 }, { name: 'Cards', value: 176 }, { name: 'Receipts', value: 122 }] },
+      { name: 'Search', children: [{ name: 'Suggest', value: 38 }, { name: 'Results', value: 164 }, { name: 'Filters', value: 92 }, { name: 'Facets', value: 104 }, { name: 'Recent', value: 51 }, { name: 'Export', value: 348 }] },
+      { name: 'Accounts', children: [{ name: 'Sign-in', value: 96 }, { name: 'Profile', value: 71 }, { name: 'Avatar', value: 58 }, { name: 'Sessions', value: 83 }, { name: 'Invites', value: 134 }, { name: 'Devices', value: 77 }] }
+    ]
+  })
+})
+</script>`} />
+
+有两个接口超出上限，一个在 Payments（支付），一个在 Search（搜索）。按中位数看，Search 快得多，是 98 毫秒对 219 毫秒，但它仍有一个 348 毫秒的 Export（导出）。如果原始记录各自带有所属团队，要先分组成数据系列：
+
+```js name=app.js
+import { chart } from '@master/ui/behaviors/chart.js'
+
+const endpoints = [
+  { team: 'Search', path: 'Export', median: 348 },
+  { team: 'Payments', path: 'Checkout', median: 412 },
+  // …
+]
+const teams = Object.groupBy(endpoints, (endpoint) => endpoint.team)
+
+chart(document.querySelector('.chart'), {
+  type: 'strip',
+  label: 'Median response time of each endpoint this week by team, in milliseconds',
+  references: [{ value: 300, label: 'Limit 300 ms', tone: 'danger' }],
+  series: Object.entries(teams).map(([name, list]) => ({
+    name,
+    children: list.map((endpoint) => ({ name: endpoint.path, value: endpoint.median })),
+  })),
+})
+```
+
+选取观测值的方式与其他图表形式相同：启用 [`select`](/components/chart#select) 后，按一下即可选中。事件中的 `series` 是所在的行，`child` 是该观测值在本行中的序号，因此 Export 就是 `series[1].children[5]`。`index` 则按给出的顺序跨所有数据系列连续计数，`current` 和 `point` 接收的就是它。
+
+## 观测值很多或相等时 \{#many\}
+
+孤立的短线以完整颜色绘制，相邻观测值越近，颜色就越浅。这样，观测值密集处会叠加变深，而不是糊成一片，远离其他值的那一个也绝不会显得很淡。在较宽的卡片中，每行大约 50 个以内还能逐个分辨，手机上大约减半；超过这个数量，短线就只能看出疏密，改用[直方图](/charts/histogram)或箱线图能传达更多信息。
+
+数值相同的观测值共用一条短线。数值提示会逐一列出它们的名称；如果没有名称，则给出个数。只取少数几档的数值，例如一到五分的评分，会层层重叠在一起，更适合用[柱状图](/charts/bar)。
+
+## 用哪种形式展示分布 \{#choose\}
+
+| 观测值的情况 | 使用 |
+| --- | --- |
+| 少数几组，每组约 50 个以内（手机上减半），且观测值是带名称的具体对象 | 条带散点图 |
+| 多组、每组大量观测值，比较中位数和离散程度 | [箱线图](/charts/box) |
+| 一组大量观测值，关注分布形态 | [直方图](/charts/histogram) |
+| 每个对象有两项指标 | [散点图](/charts/scatter) |
+
+条带散点图不会把圆点错开堆放，也不会在上面叠加曲线。它要表达的只有一件事：每条短线落在刻度的什么位置。
+
+## 无障碍 \{#accessibility\}
+
+- 每个观测值是一个列表项，包含所属组别、名称和数值：“Search: Export 348 ms, above Limit 300 ms”（搜索：导出 348 毫秒，高于上限 300 毫秒）。绘图区的无障碍名称会在 `label` 之后读出每组的中位数。
+- 左右方向键沿着一行移动，从最小的观测值到最大的观测值，然后进入下一行。上下方向键移到相邻的行，定位到数值最接近的观测值。设置 `horizontal: false` 后，两组按键的作用互换，上方向键移向更大的观测值。
+- 鼠标指针和手指都会选中该行中最近的观测值，因此短线虽然只有 1.5px 宽，只要周围没有别的短线，就不需要精确瞄准。短线密集处，手指无法分辨点的是哪一条，可以用方向键逐一查看。
+- 如果每个数字都重要，请在图表旁放一张[表格](/components/chart#table)，每个观测值占一行。手机上的读者也只有这样才能看到全部数值。
+- 没有观测值的组会和中位数一起出现在绘图区的无障碍名称中：“Search No data”（搜索：暂无数据）。
+
+[使用图表](/guide/charts#accessibility)介绍了所有图表形式共有的无障碍要点。
+
+## 选项 \{#options\}
+
+| 选项 | 默认值 | 作用 |
+| --- | --- | --- |
+| `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
+| `series` | `[]` | 各个组：每一项包含 `name`，以及原始观测值 `values`，或由 `name` 和 `value` 组成的 `children` |
+| `values` | `false` | 在所有中位数线处都有足够空间时写出各组中位数：每行约需 2.25rem 高度；竖向排列时，三位数每组约需 5.5rem 宽度 |
+| `references` | 无 | 页面指定名称的数值：上限、目标或区间带 |
+| `horizontal` | `true` | 各行横向排布；设为 `false` 时竖向排列，名称位于绘图区下方 |
+| `min`, `max`, `ticks` | 自动适配，`4` | 刻度的两端及大致的刻度数 |
+| `format`, `tickFormat` | 由区域设置决定 | 数值和刻度的显示格式 |
+| `current` | 无 | 标记为 `aria-current` 的观测值的索引，跨所有数据系列连续计数 |
+| `words` | 英语 | `reading`、`median` 和 `count` 为数值提示中的各行命名，`missing` 指没有观测值的组显示的文字 |
+
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['box', 'histogram', 'scatter', 'dumbbell']} />
+
+<ComponentLinks slugs={['table']} />

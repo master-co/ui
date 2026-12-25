@@ -1,0 +1,46 @@
+---
+title: "文档编辑器"
+description: "安静框架中正在撰写的一页：大纲、正文旁的评论、还有谁在场，以及保存状态。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+人们会在这里写上一个小时，所以页面把中间让给正文，其余一切都保持安静。大纲位于起始一侧，随标题变化；评论位于末尾一侧，挨着所评论的文字；顶部用一个词说明最后一句是否已保存。页面框架是托盘上的[固定式应用框架](/pages/app-shell#fixed)，正文就是托盘上的面板。
+
+<PagePreview name="default" title="文档编辑器" example="document" caption="写点东西，观察“Saved”（已保存）。改一个标题：大纲随之更新。选中几个词并按“Comment”（评论），回复 Misaki，或解决一条评论再撤销。切换到平板视图：评论移入抽屉。" />
+
+正文由 [Tiptap](https://tiptap.dev) 驱动。示例把文档存在页面里，Kenta 的光标静止不动，输入停顿即视为已保存；由你的应用把这三者接到服务器上。如果编辑器只是表单中的一个字段，从[富文本](/guide/rich-text)入手。只供阅读的页面，用[文章页](/pages/article)。
+
+## 实现方式 \{#how-it-is-built\}
+
+- **编辑器不加外框。** 整个页面就是文档时，[编辑器](/components/editor)的凹槽和光晕不传达任何信息，因此用 `(background:transparent)` 和 `(box-shadow:none)` 去掉。
+- **工具固定，正文滚动。** 页眉和工具栏是[滚动区域](/components/scroll-area)上方的两行，滚动区域设 `grow(1) min-h(0)`。
+- **大纲根据正文生成。** [目录](/components/toc)在每次编辑后提取标题。点击其中一项会把光标放到那里，接下来的输入就写进那一节。
+- **评论绑定到文字上。** 编辑引擎把评论范围保存为装饰，它随每次编辑移动，绝不写入文档。[文本高亮](/components/mark)在文字下画线标记，并给当前打开的评论所对应的文字铺底色，因此两种状态不靠颜色也能区分。文字被删除后，评论保留并说明这一点。
+- **同一时间只展开一条评论。** 它放在一块面板上，带回复输入框和解决按钮；其余评论是托盘上的文字。把光标放进标记过的文字会展开对应评论，点击引用的文字会在正文中定位到它。
+- **解决操作可以撤销。** [轻提示](/components/toast)提供找回评论的途径，其间范围一直保留，因此即使又做了其他编辑，撤销仍能找到原来的文字。
+- **其他在场者用头像和光标表示。** 页眉中两个头像，正文中一个带名字的[协作者光标](/components/presence)，是页面上唯一的彩色。
+- **保存状态是名称旁的一个词**：“Saving…”（正在保存…）、“Saved”（已保存）或“Offline, kept here”（离线，已保存在本地）。没有需要决定的事，所以没有按钮。
+
+## 平板和手机 \{#responsive\}
+
+应用框架低于 64rem 时，评论收进[抽屉](/components/dialog#drawer)，由页眉中带评论数的按钮打开。元素用 `moveBefore()` 移动，写到一半的回复也一起带走。低于 48rem 时，大纲、返回入口和账户移入起始一侧的抽屉。
+
+工具栏始终保持一行。面板窄于 36rem 时，有序列表、引用和代码收进名为 More formatting（更多格式）的[菜单](/components/menu)，低于 28rem 时无序列表也一并收入。头像从页眉中移除；光标仍能表明谁在场。
+
+## 无障碍 \{#accessibility\}
+
+- 地标依次是名为 Documents 的侧边栏、`<main>`，以及名为 Comments 的 `<aside>`。文档标题是 `<h1>`，可以编辑。
+- 跳过链接越过大纲直达正文。工具栏只占一个 Tab 停靠点，方向键在其中移动。
+- <kbd>Ctrl</kbd> 或 <kbd>Command</kbd> 加 <kbd>Alt</kbd> 和 <kbd>M</kbd> 对选中内容发起评论，<kbd>Esc</kbd> 放弃并返回正文。
+- 按下“Resolve”（解决）后焦点移到下一条评论，解决最后一条后移到标题。撤销后焦点落在恢复的评论上。
+- 保存状态不播报，因为每写一句都会发生一次。新增评论和回复会播报。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['editor', 'toolbar', 'menu', 'toc', 'thread', 'composer', 'mark', 'presence', 'scroll-area', 'popover', 'copy', 'toast', 'avatar', 'dialog', 'skip']} />
+
+<ComponentLinks kind="blocks" slugs={['comments', 'share', 'sidebar']} />
+
+<ComponentLinks kind="pages" slugs={['app-shell', 'article', 'assistant', 'studio']} />

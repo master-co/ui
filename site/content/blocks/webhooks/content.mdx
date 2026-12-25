@@ -1,0 +1,98 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A webhook is noticed when it stops working. Someone at the other end says that nothing has arrived since three o'clock, and the person who opens this page has to find out whether Atlas sent it, what came back, and how to send it once more. The endpoints stand in a [list](/components/list) with their state, and the one that is open shows its latest deliveries as rows that open in place.
+
+<PagePreview name="default" title="Webhooks" example="webhooks" caption="Open a delivery to see what was sent and what came back. Send one again, or both that failed, and the row, the strip and the endpoint's own state follow." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width: in a wide page, a sidebar's worth of room or a dialog.
+
+## What is in it \{#anatomy\}
+
+- **An endpoint is known by its address and what it is for.** The address alone says little to whoever did not set it up; “Tells Northwind what is live” says whom to call.
+- **Only a failing endpoint has a [badge](/components/badge).** The others say “Healthy” in muted words, so the red one is found before anything is read.
+- **The strip shows the shape of a failure.** [Uptime](/components/uptime) draws the last thirty deliveries, one tick to each. Two red ticks at the end mean it has just stopped; one in the middle means it once had a bad minute. The words beside it say the same, “The last 2 failed, the 28 before arrived”, so the shape is not left to the color.
+- **A delivery starts with its answer.** The status comes first, then the event and the time. No answer at all is written “Timeout”, not as a number the server never sent.
+- **What was sent and what came back stand side by side**, since the question is always which of the two is wrong. In a narrow room one follows the other. The line over them says how often Atlas tried and when it will try next. The request is there to the character, with the headers a developer checks it by.
+- **Sending again happens in the row.** The button turns busy, then the row says when the event arrived. Nothing jumps, and the same row can be sent once more.
+- **One button for all that failed** appears once there are two. It is the primary action here, because after the other side is repaired it is what everybody came for.
+
+## A new endpoint \{#new\}
+
+Adding an address is a task of its own, with three answers: where, what for, and which events. It is kept apart from the deliveries, on its own page or in a dialog.
+
+<PagePreview name="new" title="A new endpoint" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={512} tabletHeight={512} phoneHeight={552} html={`<form class="card container-inline max-w(480) mx-auto" aria-labelledby="new-hook-title">
+  <header class="card-header">
+    <h2 class="card-title" id="new-hook-title">Add an endpoint</h2>
+    <p class="card-description">Atlas sends it a test event first and turns it on once that arrives.</p>
+  </header>
+  <div class="card-body flex flex-col gap-md">
+    <div class="field">
+      <label for="new-hook-address">Address</label>
+      <input class="input" type="url" id="new-hook-address" name="address" placeholder="https://" required autocomplete="off" spellcheck="false" pattern="https://.+" title="An address that begins with https://">
+    </div>
+    <div class="field">
+      <label for="new-hook-about">What it is for</label>
+      <input class="input" id="new-hook-about" name="about" autocomplete="off" maxlength="60" aria-describedby="new-hook-about-hint">
+      <p class="field-hint" id="new-hook-about-hint">Such as “Opens an incident”, for whoever finds it failing.</p>
+    </div>
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">Send it</legend>
+      <label class="check"><input type="checkbox" class="checkbox" name="event" value="deployment.succeeded" checked>A deployment goes live</label>
+      <label class="check"><input type="checkbox" class="checkbox" name="event" value="deployment.failed" checked>A deployment fails</label>
+      <label class="check"><input type="checkbox" class="checkbox" name="event" value="domain.expiring">A domain expires within 30 days</label>
+    </fieldset>
+  </div>
+  <footer class="card-footer">
+    <button type="button" class="btn">Cancel</button>
+    <button type="submit" class="btn btn-primary">Send a test</button>
+  </footer>
+</form>`} />
+
+The events are said in words here and by their names in the deliveries: this reader chooses, the other one searches a program for them. Once the test has arrived, show the signing key of the endpoint one time, the way a new [API key](/blocks/api-keys) is shown.
+
+## What the other side checks \{#receive\}
+
+Anyone can post to an address they have found, so a delivery proves where it comes from. The three headers are those of [Standard Webhooks](https://www.standardwebhooks.com): the id, the second it was sent, and an HMAC-SHA256 over both and the body, made with the key of the endpoint. The receiver makes the same one and compares:
+
+```js name=verify.js
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+/**
+ * `body` is the text as it arrived: parsed and written again, it is no longer what was signed.
+ * `key` is bytes: what follows `whsec_` in the key the page showed, read as base64.
+ */
+export function verify(headers, body, key) {
+  const { 'webhook-id': id, 'webhook-timestamp': sent, 'webhook-signature': signatures = '' } = headers
+  if (!(Math.abs(Date.now() / 1000 - sent) <= 300)) return false
+  const expected = createHmac('sha256', key).update(`${id}.${sent}.${body}`).digest()
+  // More than one stands there while a key is being changed.
+  return signatures.split(' ').some((each) => {
+    const given = Buffer.from(each.replace('v1,', ''), 'base64')
+    return given.length === expected.length && timingSafeEqual(given, expected)
+  })
+}
+```
+
+- **An old one is refused.** Five minutes leave room for two clocks that disagree, and keep someone who recorded a request from sending it next week.
+- **The same delivery can come twice**, because the answer got lost on the way or somebody pressed Send again. Its `webhook-id` does not change, so the receiver keeps the ids it has handled, and answers 200 to one it knows without doing the work again. That is what makes the button on this page safe to press.
+- **Answer first, then work.** Atlas waits ten seconds. A receiver that builds a report before it answers shows up here as “Timeout”, although it had the event all along.
+
+## What needs a script \{#script\}
+
+The rows open and close by themselves. `main.js` fills in the endpoint that is chosen, copies what was sent and sends again. Here a second try always succeeds after a short wait; an application writes whatever came back, which may be another failure. The signatures come from the server with the deliveries: the key stays there.
+
+## Accessibility \{#accessibility\}
+
+- The open endpoint is `aria-current`, and its row names the region it fills with `aria-controls`.
+- The strip is a list whose items read “arrived” or “failed”, and the sentence beside it sums them up.
+- Each delivery is a native `details`: <kbd class="kbd">Enter</kbd> and <kbd class="kbd">Space</kbd> open it, and opening one closes the last.
+- A button that is sending has `aria-busy` and keeps the focus, and a second press does nothing. The button for all of them goes once nothing has failed, and the focus moves to the first delivery. What arrived is said in a `role="status"`.
+
+## Related \{#related\}
+
+The keys a program calls Atlas with, the other way round, are [API keys](/blocks/api-keys). A rule that does something inside Atlas when an event happens is an [automation](/blocks/automation).
+
+<ComponentLinks slugs={['list', 'uptime', 'accordion', 'badge', 'code', 'copy', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['automation', 'api-keys', 'job-run', 'log-viewer']} />

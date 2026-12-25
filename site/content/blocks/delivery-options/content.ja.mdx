@@ -1,0 +1,102 @@
+---
+title: "配送方法"
+description: "注文の届け先と速さを選びます。保存済みの住所か別の住所、到着日を名前にして料金を添えた配送方法、店舗受け取りを扱います。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+配送方法は、[カート](/blocks/cart)と支払いの間に置きます。買い物客の疑問は、どこに届くか、いつ届くかの 2 つで、後者は到着日と料金のどちらを取るかという選択です。そのため、どの配送方法も到着日を名前にします。いくつかの答えから選ぶそのほかの質問には、[選択カード](/blocks/choice-cards)を使います。
+
+<PagePreview name="default" title="配送方法" example="delivery-options" caption="別の住所や夜間の受け取りを選んでみてください。それぞれ必要な項目が現れ、下部の行もそれに合わせて変わります。何も送信されません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **配送方法のタイトルは到着日で、** 店が付けた名称はその下の行に置きます。「Monday 28 December」（12 月 28 日（月））の下に「Express」（お急ぎ便）と続きます。週末をまたいで「2～3 営業日」を数えるのは、店側の仕事です。
+- **各選択肢は、** ネイティブのラジオボタンを囲む[選択肢](/components/choice)です。到着日と 1 文の説明、末尾に料金を置くため、料金は縦に揃って読めます。
+- **締め切りは、該当する選択肢の中に示します。** 「Order by 18:00 today」（本日 18:00 までの注文）のようにします。利用者ではなく店の時計でその時刻を過ぎたら、選択肢は次に届けられる日を示すか、理由を添えて無効になります。18 時を過ぎてもページは開いたままになり得るため、送信時にもう一度確認します。
+- **保存済みの住所は、宛名と住所の全文で示します。** 表示した時点で、前回使った住所が選ばれています。
+- **回答に応じて必要な項目は、その下に現れます。** 別の住所を選ぶと 5 つのフィールドが開き、夜間を選ぶと、ラジオボタンでもある[チップ](/components/chip)で日を選べます。それまでフィールドは `disabled` なので、ブラウザーは入力を求めません。
+- **フィールドは何を入力する欄かを示します。** `autocomplete` の値を `shipping` で始めるため、ブラウザーはカードの住所ではなく配送先の住所を候補にします。
+- **下部には回答を繰り返します。** 到着日、届け先、料金を示し、横に置く唯一のプライマリー操作には次のページの名前を付けます。
+- **ブロックの幅が 56rem 以上では 2 列になり、** 質問と回答が横に並びます。それより狭い場合は、質問が回答の上に置かれます。
+
+## スクリプトが必要な処理 \{#script\}
+
+`main.js` は回答に左右される 2 つの部分の表示を切り替え、選択中のラジオボタンの `data-day` と `data-price` から下部の行を書き換えます。実際の店では到着日と料金は住所によって変わるため、住所が変わったらサーバーに問い合わせ直し、選んだ日が変わった場合は下部でそれを伝えます。
+
+## 店舗で受け取る \{#pickup\}
+
+注文を受け取りに行く人が選ぶのは日ではなく場所なので、タイトルは店舗名にし、受け取れる日は各選択肢の下部に置きます。最寄りの店舗を最初に並べます。カート内の品が揃わない店舗も、無効にした状態で一覧に残し、何が足りないかを伝えます。
+
+<PagePreview name="pickup" title="店舗で受け取る" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={496} tabletHeight={520} phoneHeight={840} caption="店舗を選んでください。3 番目の店舗にはボウルがなく、そのことが表示されます。" html={`<form class="container-inline" action="#" aria-labelledby="pickup-title">
+  <div class="flex flex-col gap-xl max-w(960) mx-auto">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-lg" id="pickup-title">Collect it from a shop</h2>
+      <p class="m(0) fg-text-muted">Free, and kept for seven days. Distances are from <a class="link" href="#">Da’an District</a>.</p>
+    </header>
+    <div class="grid gap-sm grid-cols(1) grid-cols(2)@container(--2xl)" role="radiogroup" aria-labelledby="pickup-title">
+      <label class="choice">
+        <input type="radio" class="radio" name="shop" value="yongkang" checked>
+        <span class="choice-body">
+          <span class="choice-title">Yongkang Street</span>
+          <span class="choice-description">No. 14, Lane 31, Yongkang Street, Da’an District, Taipei 106</span>
+        </span>
+        <span class="choice-end fg-text-muted">0.8 km</span>
+        <span class="choice-footer">Ready tomorrow from 11:00</span>
+      </label>
+      <label class="choice">
+        <input type="radio" class="radio" name="shop" value="dihua">
+        <span class="choice-body">
+          <span class="choice-title">Dihua Street</span>
+          <span class="choice-description">No. 52, Section 1, Dihua Street, Datong District, Taipei 103</span>
+        </span>
+        <span class="choice-end fg-text-muted">5.2 km</span>
+        <span class="choice-footer">Ready Sunday 27 December from 12:00</span>
+      </label>
+      <label class="choice">
+        <input type="radio" class="radio" name="shop" value="taichung" disabled>
+        <span class="choice-body">
+          <span class="choice-title">Taichung</span>
+          <span class="choice-description">The oak serving bowl is not in this shop. The next one comes on Thursday 31 December.</span>
+        </span>
+        <span class="choice-end">132 km</span>
+      </label>
+      <label class="choice">
+        <input type="radio" class="radio" name="shop" value="tainan">
+        <span class="choice-body">
+          <span class="choice-title">The workshop, Tainan</span>
+          <span class="choice-description">No. 9, Shennong Street, West Central District, Tainan 700</span>
+        </span>
+        <span class="choice-end fg-text-muted">264 km</span>
+        <span class="choice-footer">Ready today, until 18:00</span>
+      </label>
+    </div>
+    <div class="flex flex-col flex-row@container(--2xl) items-end@container(--2xl) justify-between@container(--2xl) gap-lg pt-lg bt(1) bt-solid b-line-hair">
+      <label class="field w-full max-w(320)@container(--2xl)">Who collects it
+        <input class="input input-lg" name="collector" autocomplete="name" value="Yi-ching Lin" required>
+      </label>
+      <button class="btn btn-primary btn-lg shrink(0)">Continue to payment</button>
+    </div>
+  </div>
+</form>`} />
+
+店が両方に対応する場合は、ブロックの上に「Deliver it」（配送する）と「Collect it」（店舗で受け取る）の[セグメントコントロール](/components/segmented)を置き、それぞれで選んだ内容を保持します。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各質問は見出しを名前とする `radiogroup` で、<kbd>Tab</kbd> の停止位置は 1 つです。矢印キーで選択を移します。
+- 選択肢は、到着日、配送方法、料金をまとめた 1 つの名前として読み上げられます。
+- 別の住所のフィールドは、それを開くラジオボタンの後にあるため、<kbd>Tab</kbd> でそのまま移れます。空のままのフィールドは、何を入力すべきかを `aria-describedby` が参照する文言で伝えます。
+- 到着日とその下の行は 1 つの `role="status"` です。回答を変えると、到着日、届け先、料金がまとめて読み上げられ、フォーカスはラジオボタンに残ります。
+- 選べない店舗は無効のラジオボタンで、矢印キーでは飛ばされるため、理由は順に読み上げられる場所にも書きます。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['choice', 'radio', 'input', 'chip', 'checkbox', 'segmented', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['cart', 'choice-cards', 'offers', 'order-confirmation', 'order-tracking']} />
+
+<ComponentLinks kind="pages" slugs={['checkout', 'multi-step']} />

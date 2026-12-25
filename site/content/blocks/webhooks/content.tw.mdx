@@ -1,0 +1,103 @@
+---
+title: "Webhook"
+description: "工作區在事件發生時呼叫的位址：哪些有回應、最近的遞送紀錄及狀態和時間、送出了什麼、收到什麼回覆，以及重新傳送的方法。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+Webhook 在故障時才會被注意到。另一端的人說三點之後就沒收到東西，打開這個頁面的人必須查出 Atlas 有沒有送出、收到什麼回覆，以及如何再送一次。各端點連同狀態列在[清單](/components/list)中，展開的那個端點把最近的遞送顯示為可原地展開的列。
+
+<PagePreview name="default" title="Webhook" example="webhooks" caption="打開一筆遞送，看送出了什麼、收到什麼回覆。重送其中一筆或兩筆失敗的，該列、狀態條和端點本身的狀態會隨之更新。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **端點靠位址和用途辨認。** 對沒設定過它的人，光看位址看不出什麼；「Tells Northwind what is live」（通知 Northwind 哪些內容已上線）則說明該找誰。
+- **只有故障的端點帶[徽章](/components/badge)。** 其他用淡色文字寫「Healthy」（正常），因此什麼都還沒讀就能找到紅色那個。
+- **狀態條呈現故障的樣貌。** [服務可用性](/components/uptime)畫出最近三十次遞送，一次一格。末端兩格紅色表示剛停擺；中間一格紅色表示曾有一分鐘異常。旁邊的文字說的是同一件事：「The last 2 failed, the 28 before arrived」（最近 2 次失敗，之前 28 次送達），因此這個樣貌不只靠顏色傳達。
+- **每筆遞送先寫回覆結果。** 狀態在最前，接著是事件和時間。完全沒有回應時寫「Timeout」（逾時），而不是寫一個伺服器從未送出的數字。
+- **送出的和收到的並排**，因為要問的永遠是哪一邊出錯。空間窄時上下排列。上方那行說明 Atlas 嘗試了幾次、下次何時再試。請求內容一字不差，附上開發者用來核對的標頭。
+- **在該列中重送。** 按鈕轉為忙碌狀態，之後該列寫出事件何時送達。畫面不會跳動，同一列可以再送一次。
+- **失敗達兩筆時，出現一顆重送全部失敗項目的按鈕。** 它是這裡的主要操作，因為對方修好之後，大家來就是為了按它。
+
+## 新增端點 \{#new\}
+
+新增位址是獨立的工作，要回答三件事：送到哪裡、做什麼用、哪些事件。它和遞送紀錄分開，放在自己的頁面或對話框中。
+
+<PagePreview name="new" title="新增端點" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={512} tabletHeight={512} phoneHeight={552} html={`<form class="card container-inline max-w(480) mx-auto" aria-labelledby="new-hook-title">
+  <header class="card-header">
+    <h2 class="card-title" id="new-hook-title">Add an endpoint</h2>
+    <p class="card-description">Atlas sends it a test event first and turns it on once that arrives.</p>
+  </header>
+  <div class="card-body flex flex-col gap-md">
+    <div class="field">
+      <label for="new-hook-address">Address</label>
+      <input class="input" type="url" id="new-hook-address" name="address" placeholder="https://" required autocomplete="off" spellcheck="false" pattern="https://.+" title="An address that begins with https://">
+    </div>
+    <div class="field">
+      <label for="new-hook-about">What it is for</label>
+      <input class="input" id="new-hook-about" name="about" autocomplete="off" maxlength="60" aria-describedby="new-hook-about-hint">
+      <p class="field-hint" id="new-hook-about-hint">Such as “Opens an incident”, for whoever finds it failing.</p>
+    </div>
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">Send it</legend>
+      <label class="check"><input type="checkbox" class="checkbox" name="event" value="deployment.succeeded" checked>A deployment goes live</label>
+      <label class="check"><input type="checkbox" class="checkbox" name="event" value="deployment.failed" checked>A deployment fails</label>
+      <label class="check"><input type="checkbox" class="checkbox" name="event" value="domain.expiring">A domain expires within 30 days</label>
+    </fieldset>
+  </div>
+  <footer class="card-footer">
+    <button type="button" class="btn">Cancel</button>
+    <button type="submit" class="btn btn-primary">Send a test</button>
+  </footer>
+</form>`} />
+
+事件在這裡用文字描述，在遞送紀錄中則用事件名稱：這裡的讀者在做選擇，那裡的讀者則是拿名稱去程式裡搜尋。測試事件送達後，顯示端點的簽章金鑰一次，做法和新建[API 金鑰](/blocks/api-keys)時相同。
+
+## 接收端要檢查什麼 \{#receive\}
+
+任何人只要找到位址就能發送請求，因此遞送要能證明來源。三個標頭沿用 [Standard Webhooks](https://www.standardwebhooks.com) 的定義：ID、送出的秒數，以及用端點金鑰對前兩者和本文計算的 HMAC-SHA256。接收端算出同樣的值並比對：
+
+```js name=verify.js
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+/**
+ * `body` is the text as it arrived: parsed and written again, it is no longer what was signed.
+ * `key` is bytes: what follows `whsec_` in the key the page showed, read as base64.
+ */
+export function verify(headers, body, key) {
+  const { 'webhook-id': id, 'webhook-timestamp': sent, 'webhook-signature': signatures = '' } = headers
+  if (!(Math.abs(Date.now() / 1000 - sent) <= 300)) return false
+  const expected = createHmac('sha256', key).update(`${id}.${sent}.${body}`).digest()
+  // More than one stands there while a key is being changed.
+  return signatures.split(' ').some((each) => {
+    const given = Buffer.from(each.replace('v1,', ''), 'base64')
+    return given.length === expected.length && timingSafeEqual(given, expected)
+  })
+}
+```
+
+- **過舊的請求要拒絕。** 五分鐘的寬限足以容許兩端時鐘的誤差，也讓側錄到請求的人無法在下週重送。
+- **同一筆遞送可能送達兩次**，因為回覆在途中遺失，或有人按了「Send again」（重新傳送）。它的 `webhook-id` 不變，因此接收端保存已處理過的 ID，遇到認得的就回應 200，不重做工作。本頁的按鈕能放心按，靠的就是這點。
+- **先回應，再處理。** Atlas 只等十秒。先產出報表才回應的接收端，即使早就收到事件，這裡仍會顯示「Timeout」。
+
+## 哪些功能需要腳本 \{#script\}
+
+各列自行開合。`main.js` 填入所選端點的內容、複製送出的資料並重送。這裡第二次嘗試在短暫等待後一定成功；實際應用程式則寫出實際收到的結果，可能又是一次失敗。簽章隨遞送紀錄由伺服器提供：金鑰留在伺服器上。
+
+## 無障礙 \{#accessibility\}
+
+- 開啟中的端點帶 `aria-current`，該列用 `aria-controls` 指明它填入內容的區域。
+- 狀態條是一個清單，項目讀作「arrived」（已送達）或「failed」（失敗），旁邊的句子加以總結。
+- 每筆遞送是原生 `details`：<kbd class="kbd">Enter</kbd> 和 <kbd class="kbd">Space</kbd> 可展開，展開一筆會收合前一筆。
+- 傳送中的按鈕帶 `aria-busy` 並保有焦點，再按一次沒有作用。沒有任何失敗項目後，全部重送的按鈕移除，焦點移到第一筆遞送。送達了什麼由 `role="status"` 播報。
+
+## 相關內容 \{#related\}
+
+反方向、由程式呼叫 Atlas 時用的金鑰是 [API 金鑰](/blocks/api-keys)。事件發生時在 Atlas 內部做事的規則則是[自動化規則](/blocks/automation)。
+
+<ComponentLinks slugs={['list', 'uptime', 'accordion', 'badge', 'code', 'copy', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['automation', 'api-keys', 'job-run', 'log-viewer']} />

@@ -1,0 +1,107 @@
+---
+title: "エージェントの操作承認"
+description: "エージェントが実行前に尋ねます。何を、なぜ、何に影響するのかをそのまま示し、今回だけ許可、この種類は常に許可、または理由を添えた拒否を選べます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+人に代わって動くエージェントは、いくつかの手順の前に立ち止まって尋ねる必要があります。相手が使える時間は数分ではなく数秒で、コマンドがなぜそう書かれているのかを知らなくても、断れなければなりません。そのため、問いは 1 つの文にし、その下に実際のコマンドをそのまま置き、何を作り、何を使い、何が残るのかを平易な言葉で続けます。同僚に承諾を求めるときは[承認](/blocks/approval)を送ります。利用者自身が始めた操作は、[アラートダイアログ](/components/dialog#alert-dialog)で確認します。
+
+<PagePreview name="default" title="エージェントの操作承認" example="agent-approval" touchHeight={{ desktop: 656, tablet: 656, phone: 888 }} caption="3 通りの方法で問いに答えてみてください。どの答えも上の作業の記録に残り、どの答えからも引き返せます。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **タイトルが問いです。** 対象と場所を含めます。「Deploy a preview of Atlas website?」（Atlas website のプレビューをデプロイしますか）。理由はすぐ下に 1 行で示します。
+- **コマンドは全体を表示します。** 切れて隠れる部分こそが重要なので、[コードブロック](/components/code)ではスクロールせずに折り返します。続きの行は字下げし、名前を途中で分割せず、目に見えない文字は `U+202E` のようにコードで書きます。
+- **事実は 3 つで、常に同じです。** 何を作るか、何を使うか、後から何ができるかです。同じ順序の[データリスト](/components/data-list)なら、10 回目にはひと目で読めます。
+- **落ち着いた見た目にします。** 警告色も盾の印もありません。毎回危険を訴えるように尋ねると、やがて読まずに答えられるようになります。
+- **「Allow once」（今回だけ許可）が主要な操作で、**「No」（いいえ）は控えめなリンクではなく、ほかと同じボタンです。「Always allow」（常に許可）は、押す前に、どこまで許可するのか、何は引き続き尋ねるのか、どこで取り消せるのかを示します。
+- **拒否は行き止まりではありません。** その場で、代わりに何をすべきかを尋ねます。何も書かずに答えれば、そこで止まります。
+- **答えは記録の一部になり、** [トレース](/components/trace)の 1 ステップになります。その下には、まだできることを置きます。停止する、作られたものを開くか削除する、「常に許可」を取り消す、などです。
+
+## 元に戻せない操作 \{#irreversible\}
+
+削除を伴う手順向けの同じブロックです。この場合、承諾は拒否より難しくする必要があります。拒否は 1 回押すだけです。削除には[長押しボタン](/components/hold)を使い、ゲージが満ちるまで押し続けるか、1 回押してからもう 1 回押します。「Always allow」（常に許可）は意図的に置いていません。取り戻せないものについては、将来の分まで含む答えを用意しないからです。コマンドは、「2 週間より古いもの」のような条件ではなく、6 つのプレビューを名指しします。条件で指定すると、実行される頃には 7 つ目が該当しているかもしれないからです。
+
+<PagePreview name="irreversible" title="元に戻せない手順" behaviors bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={568} tabletHeight={568} phoneHeight={768} caption="ボタンをゲージが満ちるまで押し続けるか、1 回押してからもう 1 回押します。拒否は 1 回押すだけです。" html={`<section class="container-inline max-w(640) mx-auto" aria-labelledby="agent-approval-delete">
+  <div id="agent-approval-delete-ask">
+    <div class="card">
+      <header class="card-header">
+        <h2 class="card-title" id="agent-approval-delete" tabindex="-1">Delete 6 preview deployments?</h2>
+        <p class="card-description">You asked for the ones that nobody needs. Their pull requests were merged over two weeks ago.</p>
+      </header>
+      <div class="card-body flex flex-col gap-sm">
+        <pre class="code-block (white-space:pre-wrap)"><code class="block (padding-left:2ch) (text-indent:-2ch) (overflow-wrap:anywhere)">atlas previews delete <span class="inline-block (text-indent:0)">smaller-logo</span> <span class="inline-block (text-indent:0)">footer-links</span> <span class="inline-block (text-indent:0)">faster-search</span> <span class="inline-block (text-indent:0)">new-plans-draft</span> <span class="inline-block (text-indent:0)">docs-redirects</span> <span class="inline-block (text-indent:0)">kenta/fonts</span></code></pre>
+        <dl class="data-list">
+          <div class="data-list-item"><dt class="data-list-term">Deletes</dt><dd class="data-list-value">6 of 38 previews, with their logs
+            <ul class="flex flex-col gap-2xs m(0) mt-xs p(0) (list-style:none) text-xs">
+            <li class="flex justify-between gap-md"><code class="truncate">smaller-logo</code><span class="fg-text-muted (white-space:nowrap)">merged 27 Nov</span></li>
+            <li class="flex justify-between gap-md"><code class="truncate">footer-links</code><span class="fg-text-muted (white-space:nowrap)">merged 30 Nov</span></li>
+            <li class="flex justify-between gap-md"><code class="truncate">faster-search</code><span class="fg-text-muted (white-space:nowrap)">merged 1 Dec</span></li>
+            <li class="flex justify-between gap-md"><code class="truncate">new-plans-draft</code><span class="fg-text-muted (white-space:nowrap)">merged 3 Dec</span></li>
+            <li class="flex justify-between gap-md"><code class="truncate">docs-redirects</code><span class="fg-text-muted (white-space:nowrap)">merged 8 Dec</span></li>
+            <li class="flex justify-between gap-md"><code class="truncate">kenta/fonts</code><span class="fg-text-muted (white-space:nowrap)">merged 9 Dec</span></li>
+            </ul>
+          </dd></div>
+          <div class="data-list-item"><dt class="data-list-term">Keeps</dt><dd class="data-list-value">Everything that is live, and previews of open pull requests</dd></div>
+          <div class="data-list-item"><dt class="data-list-term">Afterwards</dt><dd class="data-list-value" id="agent-approval-delete-after">They cannot be brought back</dd></div>
+        </dl>
+      </div>
+      <div class="flex flex-wrap justify-end gap-xs">
+        <button type="button" class="btn grow(1)@container(width<24rem)" id="agent-approval-keep">No, keep them</button>
+        <button type="button" class="btn btn-danger hold grow(1)@container(width<24rem)" id="agent-approval-hold" aria-describedby="agent-approval-delete-after">
+          <span class="hold-label">Hold to delete 6 previews</span>
+          <span class="hold-label" hidden>Press again to delete 6</span>
+        </button>
+        <output class="hold-status"></output>
+      </div>
+    </div>
+  </div>
+  <div id="agent-approval-delete-done" hidden>
+    <div class="flex flex-wrap items-center col-gap-md row-gap-xs">
+      <p class="m(0) (outline:none)" id="agent-approval-delete-outcome" tabindex="-1"></p>
+      <button type="button" class="btn btn-sm" id="agent-approval-delete-again">Ask me again</button>
+    </div>
+  </div>
+</section>
+<script>
+(function () {
+  function get(id) { return document.getElementById(id) }
+  function done(words, final) {
+    get('agent-approval-delete-ask').hidden = true
+    get('agent-approval-delete-done').hidden = false
+    get('agent-approval-delete-again').hidden = final
+    get('agent-approval-delete-outcome').textContent = words
+    get('agent-approval-delete-outcome').focus()
+  }
+  get('agent-approval-hold').addEventListener('hold', function () { done('6 previews are deleted, and 32 are left.', true) })
+  get('agent-approval-keep').addEventListener('click', function () { done('Nothing is deleted. All 38 previews stay.', false) })
+  get('agent-approval-delete-again').addEventListener('click', function () {
+    get('agent-approval-delete-done').hidden = true
+    get('agent-approval-delete-ask').hidden = false
+    get('agent-approval-delete').focus()
+  })
+})()
+</script>`} />
+
+## スクリプトが必要な処理 \{#script\}
+
+`main.js` は、問い、拒否、結果の表示を切り替え、コマンドは何も隠れないように書き出します。最初の 0.5 秒に押された承諾は数えません。直前にその場所にあったものを押そうとした操作だからです。長押しボタンには[ビヘイビア](/guide/behaviors)が必要です。ビヘイビアがなければ、押しても何も削除されません。
+
+答えは、コマンドを実行するサーバー側で確認してください。表示したコマンドと実行しようとしているコマンドを比較し、異なる場合は改めて尋ねます。無言を承諾とみなしてはいけません。
+
+## アクセシビリティ \{#accessibility\}
+
+- 問いは見出しで、そのグループの名前にもなるので、スクリーンリーダーはボタンが何に答えるのかを読み上げます。
+- 問いが現れると、`role="status"` がそれを読み上げます。フォーカスは移動せず、承諾のショートカットもないので、入力中の人がうっかり承諾することはありません。
+- 「Always allow」（常に許可）の説明には、どこまで許可するかを述べる行を、長押しボタンの説明には「They cannot be brought back」（元に戻せません）を関連付けます。
+- 答えた後、フォーカスはボタンではなく、誰が決めたかを示す行に移るので、キーを長く押しすぎても、それ以上何も起きません。改めて尋ねた場合は、問いに移ります。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['trace', 'card', 'code', 'data-list', 'hold', 'mark', 'message', 'button', 'input']} />
+
+<ComponentLinks kind="blocks" slugs={['agent-run', 'ai-chat', 'approval', 'delete-confirm']} />

@@ -1,0 +1,153 @@
+---
+title: "时钟"
+description: "显示当地时间以及当地是白天还是夜晚的小圆表盘。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+时钟显示某个地方现在几点，适合同时关注多地、想知道哪里还是白天的读者。指针表示时间，表盘区分昼夜：6 点到 18 点是珠白色，其余时间是深色，在浅色页面和深色页面中都一样。数字时间、地点和日期作为普通文本放在旁边。
+
+<ComponentPreview name="default" height={200} mediumHeight={200} narrowHeight={360} title="时钟" background="plain" bodyClass="flex items-center justify-center p-lg" caption="这些时钟会走时：一段简短的脚本每分钟更新一次。与读者日期不同的地方会标明是哪一天。" html={`<ul class="(list-style:none) m(0) p(0) flex flex-wrap justify-center gap(40) text-sm fg-text-body">
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="America/New_York">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 9; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">New York</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-25T09:17">09:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day></span>
+    </div>
+  </li>
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="Europe/London">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 14; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">London</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-25T14:17">14:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day></span>
+    </div>
+  </li>
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="Asia/Taipei">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 22; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">Taipei</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-25T22:17">22:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day></span>
+    </div>
+  </li>
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="Australia/Sydney">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 1; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">Sydney</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-26T01:17">01:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day>Tomorrow</span>
+    </div>
+  </li>
+</ul>
+<script>
+  var places = document.querySelectorAll('[data-zone]')
+  function read(now, zone) {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'short' }).format(now).split(' ')
+  }
+  function tick() {
+    var now = new Date()
+    var here = read(now)[0]
+    places.forEach(function (place) {
+      var there = read(now, place.dataset.zone)
+      var clock = place.querySelector('.clock')
+      var time = place.querySelector('time')
+      clock.style.setProperty('--clock-hour', Number(there[1].slice(0, 2)))
+      clock.style.setProperty('--clock-minute', Number(there[1].slice(3)))
+      time.dateTime = there.join('T')
+      time.textContent = there[1]
+      place.querySelector('[data-day]').textContent = there[0] > here ? 'Tomorrow' : there[0] < here ? 'Yesterday' : ''
+    })
+    setTimeout(tick, 60000 - Date.now() % 60000)
+  }
+  tick()
+</script>`} />
+
+## 设置时间 \{#time\}
+
+表盘接收两个数值：0 到 23 的 `--clock-hour` 和 0 到 59 的 `--clock-minute`，其余都由它推算：两根指针（时针会停在两个整点之间的相应位置）以及表盘颜色。昼夜和指针依据同一个小时值，因此两者不会互相矛盾。
+
+在服务器端写入这两个数值，页面无需脚本就能显示正确时间，即页面生成那一刻的时间。要让时钟走时，就用脚本向 `Intl.DateTimeFormat` 查询每个时区的时和分，并在每分钟整点重新写入，上面的示例就是这样做的。脚本使用 `Europe/London` 这样的时区名称，而不是相差的小时数，因此夏令时也自动处理好了。没有任何动画：分针每分钟转动 6 度。
+
+## 日期 \{#day\}
+
+某地的日期与读者所在地不同时，用文字说明；相同时则省略日期：01:17 旁的“Tomorrow”（明天），能避免一通打在深更半夜的电话。这一点表盘表达不了。
+
+## 放在名字旁 \{#small\}
+
+`--clock-size` 设置直径，指针和刻度随之缩放。直径不超过 2.5rem 时，只有 12、3、6、9 处有刻度，因为十二个刻度会挤成一片。1.75rem 的时钟是行尾的一个小标记，一眼就能分出昼夜；旁边的时间则告诉你现在是否适合打电话。小于 1.5rem 时指针太短，无法辨读，只写时间即可。
+
+<ComponentPreview name="small" height={272} title="放在名字旁" background="plain" bodyClass="flex justify-center p-lg" html={`<ul class="(list-style:none) m(0) p(0) w-full max-w(360) text-sm fg-text-body">
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="Asia/Taipei">
+    <img class="avatar" src="/demo/people/pohan-chen.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Po-han Chen</span><span class="text-xs fg-text-muted">Taipei<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T22:17">22:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 22; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="Asia/Seoul">
+    <img class="avatar" src="/demo/people/seoyeon-kim.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Seo-yeon Kim</span><span class="text-xs fg-text-muted">Seoul<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T23:17">23:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 23; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="Europe/London">
+    <img class="avatar" src="/demo/people/misaki-sato.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Misaki Sato</span><span class="text-xs fg-text-muted">London<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T14:17">14:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 14; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="America/New_York">
+    <img class="avatar" src="/demo/people/kenta-nakamura.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Kenta Nakamura</span><span class="text-xs fg-text-muted">New York<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T09:17">09:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 9; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+</ul>
+<script>
+  var places = document.querySelectorAll('[data-zone]')
+  function read(now, zone) {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'short' }).format(now).split(' ')
+  }
+  function tick() {
+    var now = new Date()
+    var here = read(now)[0]
+    places.forEach(function (place) {
+      var there = read(now, place.dataset.zone)
+      var clock = place.querySelector('.clock')
+      var time = place.querySelector('time')
+      clock.style.setProperty('--clock-hour', Number(there[1].slice(0, 2)))
+      clock.style.setProperty('--clock-minute', Number(there[1].slice(3)))
+      time.dateTime = there.join('T')
+      time.textContent = there[1]
+      place.querySelector('[data-day]').textContent = there[0] > here ? ', tomorrow' : there[0] < here ? ', yesterday' : ''
+    })
+    setTimeout(tick, 60000 - Date.now() % 60000)
+  }
+  tick()
+</script>`} />
+
+单个时间不需要时钟。“14:00 打电话”读起来比任何表盘都快，旁边再放一个时钟只是装饰。
+
+## 无障碍 \{#accessibility\}
+
+表盘设有 `aria-hidden="true"`，因为它只是重复了旁边 `<time>` 中的时间。屏幕阅读器读出地点、时间和日期。不要把列表设为实时区域，否则它每分钟都会播报一次。在强制颜色模式下，表盘保留浅色与深色，因为这两者正是它要表达的内容，同时加上一圈文本颜色的轮廓线。
+
+## 类名 \{#classes\}
+
+<ContractTable name="clock" />
+
+## 自定义属性 \{#custom-properties\}
+
+<ContractTable name="clock" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['countdown', 'gauge', 'stat', 'calendar']} />
+
+## 源码 \{#source\}
+
+<ComponentSource name="clock" />

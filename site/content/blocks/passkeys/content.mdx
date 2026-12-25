@@ -1,0 +1,61 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A passkeys block lists the ways into an account that are not a password. The hard part of a passkey is that it cannot be seen: people forget which device holds which, and remove the wrong one. So each row says where the passkey lives, when it was last used, and carries a name its owner chose.
+
+<PagePreview name="default" title="Passkeys" example="passkeys" caption="No device is asked here, since the script plays its part: the first passkey you add is confirmed after a moment, and the second one is refused, as when somebody cancels. Press a name to change it. Remove them all to see what the last one says." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width: in a wide page, a sidebar's worth of room or a dialog.
+
+## What is in it \{#anatomy\}
+
+- **The first line says what a passkey does for the reader.** Face, fingerprint or PIN; no cryptography.
+- **Three lines to a row, always in the same order.** The name, the place it is kept, then when it was added and last used. "On your Apple devices" and "on that computer only" is the difference that decides what a lost laptop means.
+- **Names are changed where they are read.** An [editable](/components/editable) name needs no dialog. A new passkey arrives with its field open and the text selected, since nobody comes back later to name one.
+- **The one primary button waits for the device.** While the system's own prompt is open the button shows a [spinner](/components/spinner) and a line above the list says where to look. When the person cancels, it says that nothing was added, without the color of an error.
+- **Removing it here does not delete it from the device.** Atlas stops accepting it, but its keychain goes on offering it, so the [dialog](/components/dialog) names the place to delete it from.
+- **The last one has a sentence more.** Removing it is allowed, because the password still works, and the dialog says so. In an account without a password the last passkey must not go: leave its button out and say in the row what has to be set up first.
+
+## Before the first one \{#empty\}
+
+The [empty state](/components/empty) has room to say why, so it is the only screen that argues for passkeys.
+
+<PagePreview name="empty" title="Before the first one" height={328} phoneHeight={352} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="sheet container-inline max-w(720) mx-auto" aria-labelledby="passkeys-none">
+  <div class="empty">
+    <span class="icon-frame empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.9167 11.6667V9.1667A7.0833 7.0833 0 0 1 17.0833 9.1667V10.8333"/><path d="M5.8333 15.8333C5.4167 14.1667 5.4167 11.6667 5.4167 9.1667A4.5833 4.5833 0 0 1 14.5833 9.1667C14.5833 12.0833 15 14.1667 16.6667 15.8333"/><path d="M8.75 17.5C7.9167 15 7.9167 11.6667 7.9167 9.1667A2.0833 2.0833 0 0 1 12.0833 9.1667C12.0833 12.5 12.0833 15 13.75 17.5"/></svg></span>
+    <h2 class="empty-title" id="passkeys-none">Sign in without a password</h2>
+    <p class="empty-description">A passkey opens with your face, your finger or the PIN of your device, and a false sign-in page cannot take it.</p>
+    <div class="empty-actions"><a class="btn btn-primary" href="#passkeys-none">Add a passkey</a></div>
+  </div>
+</section>`} />
+
+## Asking a real device \{#webauthn\}
+
+Replace the script's `create` with one that asks your server for the options, the device for the passkey, and the server to keep it. `post` is your own request, which answers JSON:
+
+```js name=passkeys.js
+mount(root, {
+  async create() {
+    const options = PublicKeyCredential.parseCreationOptionsFromJSON(await post('/passkeys/options'))
+    const credential = await navigator.credentials.create({ publicKey: options })
+    return post('/passkeys', credential.toJSON()) // { id, name, where, home }
+  }
+})
+```
+
+- **The server says where it lives**, from the AAGUID, the id of the keychain that made it. The id can be missing or false, so use it for these words and for nothing else.
+- **Tell the keychain after a removal.** `PublicKeyCredential.signalAllAcceptedCredentials()` lets it drop what you no longer accept. Not every browser has it and not every keychain listens, so keep the sentence in the dialog.
+
+## Accessibility \{#accessibility\}
+
+- The block is a `<section>` named by its `<h2>`, and the passkeys are a list, so their number is read first.
+- A name is a button called "Office PC, rename". Enter saves the new one, Escape puts the old one back, and the focus returns to it.
+- Every "Remove" ends in the name of its passkey for a screen reader.
+- What happened is said in one `role="status"` line above the list that everybody sees.
+- After a removal the focus goes to the next row's button, and after the last to "Add a passkey". The dialog opens with the focus on "Keep it".
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['list', 'editable', 'surface', 'icon-frame', 'button', 'spinner', 'dialog', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['two-factor', 'sessions', 'sign-in', 'api-keys']} />

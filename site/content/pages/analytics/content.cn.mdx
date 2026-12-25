@@ -1,0 +1,45 @@
+---
+title: "分析报告"
+description: "针对一个时间段回答一个问题：关键数字、图表、数字的来源，以及对比对象。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+一份报告回答一个问题，从上读到下。先给答案，再给支撑它的数字、这个数字的走势、来源和对比对象。这正是它与[数据看板](/pages/dashboard)的区别：看板把许多数字同时摆给还没有具体问题的人。页面框架是[应用框架](/pages/app-shell)，整页一起滚动。
+
+<PagePreview name="default" title="分析报告" example="analytics" caption="选择“7 days”（7 天）：结论变为否定，每一句话、每个数字和每一行都随之改变。滚动到末尾，按“Print”（打印）。切换到手机视图：第一张表中的条形消失，数字保留。" />
+
+示例中的每个时间段都带有自己的数据，以及有人读过数据后写下的句子。总计、占比和变化都由数据算出，从不手工填写，因此页面不会自相矛盾。
+
+## 实现方式 \{#how-it-is-built\}
+
+- **标题就是问题。** `<h1>` 提出问题，下方的[导语](/components/heading)用“Yes”（是）或“Not this week”（本周没有）回答。
+- **单栏，不用卡片。** 文章是[凸起面板](/components/surface)中的 `max-w(840) mx-auto`，各部分之间用 `gap-2xl` 分隔。分块的卡片会让视线跳来跳去；而这里的顺序本身就是论证。
+- **小标题就是结论。** “Links from other sites brought most of the growth”（增长主要来自其他网站的链接）说出了下方表格要表达的内容。时间段改变时，小标题也重新撰写，因为上周的结论不是本月的结论。
+- **上一时间段也画出来，但低调处理。** [图表](/components/chart)有两个系列，较早的那个设 `quiet: true`：作为主数据背后的一条弱化线，并在图例中标明。比较的是四周对四周，而不是三十天对三十天，这样周末对应的还是周末。
+- **表格不加外框。** 它们放在栏内，设 `--table-padding-x: .5rem`，再用 `mx(-8)` 向外移出同样的距离，使表格文字与正文起始线对齐。行内的条形是一个带 `aria-hidden` 的[计量条](/components/meter)，因为占比就写在旁边。
+- **末尾说明统计口径。** 什么算一次注册，一天按哪个时区的午夜结束，以及不含今天。
+
+## 打印 \{#print\}
+
+按钮调用 `window.print()`，页面同样适配浏览器自带的打印命令。`hidden@media(print)` 去掉侧边栏、顶部栏和时间段选项；面板失去阴影，托盘失去底色。日期标在数字上方，因此打印稿上仍能看出说的是哪几周。各区段设了 `(break-inside:avoid)`，没有哪一段会被拆到两页纸上。浏览器打印时不输出背景，深色主题的文字印在纸上会很淡：在 `beforeprint` 中切换到浅色主题，在 `afterprint` 中切换回来。
+
+## 平板和手机 \{#responsive\}
+
+应用框架窄于 48rem 时，侧边栏收进抽屉，账户位于抽屉底部。文章只是变窄：图表下方的名称在放不下时相互让位，条形列应用 `hidden@container(--max-xl)`。任何数字列都不会去掉，因为变化正是读者要看的。
+
+## 无障碍 \{#accessibility\}
+
+- 地标包括带导航的侧边栏、`<main>`，以及顶部栏中名为 Path 的第二个导航。文章以其 `<h1>` 命名；各个 `<h2>` 标题连起来读就是一份摘要。
+- 时间段是一组单选按钮：只占一个 Tab 停靠点，用方向键选择。随后 `role="status"` 播报新数字和之前的数字。
+- 图表是一个数据点列表，每个点带两个时间段的数值，用方向键访问。
+- 上升用一个箭头、一个隐藏的词和一种颜色表示。在表格中则是数字前的正负号，不加颜色。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['chart', 'stat', 'table', 'meter', 'segmented', 'heading', 'breadcrumb', 'navbar', 'surface', 'skip']} />
+
+<ComponentLinks kind="blocks" slugs={['stats', 'chart-card', 'kpi-cards']} />
+
+<ComponentLinks kind="pages" slugs={['dashboard', 'app-shell', 'article']} />

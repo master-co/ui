@@ -1,0 +1,71 @@
+---
+title: "工作区切换器"
+description: "工作区名称背后的菜单：查找工作区、切换过去、处理邀请，或新建一个。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+工作区切换器是工作区名称背后的菜单，位于[侧边栏](/blocks/sidebar)或[页眉](/blocks/header)的起始端。大多数人打开它，是为了去他们熟悉的三四个地方之一，所以它按两秒钟完成来设计：打开、敲三个字母、按 Enter。一年才遇到一次的事，比如邀请或新建工作区，放在同一面板里但不碍事。
+
+<PagePreview name="default" title="工作区切换器" example="workspace-switcher" caption="为了让你直接看到，这里的面板会自行打开。输入几个字母或用方向键，然后按 Enter。加入或拒绝 Northwind Trading。搜索一个不存在的名称，然后创建它。在窄窗口中，面板变为底部面板。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **按钮回答的是“我在哪儿”。** 标记、名称，再加表示还有其他选项的上下双箭头。名称过长时以省略号结尾，绝不会把箭头挤出去。
+- **搜索框排在最前并获得焦点。** 面板是一个[弹出层](/components/popover)，[列表框](/components/listbox)上方有一个搜索框。它匹配任意单词的开头，因此输入“sup”能找到 Harbor Supply。工作区达到四个左右时它才值得占这个位置。在触摸屏上焦点不进入搜索框，否则键盘会盖住列表。
+- **用两项事实区分工作区**：套餐和人数。“Only you”（仅你一人）比“1 member”（1 名成员）好读。
+- **当前工作区保持原位并带对勾。** 把它移到顶部会让其他各行全部移位，而人们是凭位置点按的。
+- **搜不到时给出新建入口。** 新建工作区是列表的最后一个选项，方向键可以走到；如果输入的名称无人使用，还会直接带上这个名称。表单出现在列表原来的位置，写明新工作区的费用，并可以返回。
+- **邀请写明邀请人。** 这是别人提出的问题，不属于列表选项，因此放在一条细线之后，配两个同样大小的按钮，回答结果出现在原位。加入只是增加一行，并不会把人带过去：他们打开面板本是要去别处的。
+- **在手机上它是底部面板。** `popover-sheet-small` 让它贴在底边，正是拇指所在之处。因为弹出层浮在页面之上，这是唯一跟随窗口而非区块变化的部分。
+
+预览打开面板是为了展示。在你的页面中请调用 `mount(root, { open: false })`，否则每次访问它都会打开。
+
+切换工作区是一次页面导航。如果两个工作区都有当前这类页面，就停留在同类页面上，例如从一个工作区的成员页切到另一个的成员页，并记住上次使用的工作区，供下次访问时使用。如果产品有[命令面板](/components/command)，也在那里列出工作区。属于读者个人的内容，例如主题和退出登录，应放在[账户菜单](/blocks/account-menu)中。
+
+## 只有一个工作区时 \{#alone\}
+
+只有一个工作区的人没什么可找的。同一个按钮打开一个普通[菜单](/components/menu)，列出拥有第二个工作区的两种途径。有两三个工作区时保留面板、去掉搜索框：这时焦点直接落在列表框上，由它自己的[行为脚本](/components/listbox)处理。
+
+<PagePreview name="alone" title="只有一个工作区时" height={240} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="container-inline max-w(880) mx-auto" aria-labelledby="alone-page">
+  <div class="flex flex-col flex-row@container(--2xl) items-start gap-lg gap-xl@container(--2xl)">
+    <div class="w-full w(320)@container(--2xl) shrink(0)">
+      <button type="button" class="btn btn-quiet max-w-full px(6) mxs(-6)" popovertarget="alone" id="alone-button" aria-label="Workspace: Personal">
+        <span class="avatar avatar-sm avatar-square" aria-hidden="true">Y</span>
+        <span class="truncate">Personal</span>
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.25 5L13.1086 7.8586A0.2 0.2 0 0 1 13.1086 8.1414L10.25 11" transform="rotate(-90 8 8)"/><path d="M10.25 5L13.1086 7.8586A0.2 0.2 0 0 1 13.1086 8.1414L10.25 11" transform="rotate(90 8 8)"/></svg>
+      </button>
+      <div class="menu" id="alone" popover aria-label="Workspaces">
+        <button type="button" class="menu-item" aria-current="true" popovertarget="alone" popovertargetaction="hide"><span class="avatar avatar-sm avatar-square" aria-hidden="true">Y</span>Personal</button>
+        <hr class="menu-separator">
+        <a class="menu-item" href="#alone-page"><span class="avatar avatar-sm avatar-square" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg></span>New workspace</a>
+        <a class="menu-item" href="#alone-page"><span class="avatar avatar-sm avatar-square" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M2.4453 5.7031L7.4453 2.3698A1 1 0 0 1 8.5547 2.3698L13.5547 5.7031A1 1 0 0 1 14 6.5352L14 13A1 1 0 0 1 13 14L3 14A1 1 0 0 1 2 13L2 6.5352A1 1 0 0 1 2.4453 5.7031Z"/><path d="M2.4507 5.6995A1.0076 1.0076 0 0 0 2 6.6009L7.6117 10.342A0.6999 0.6999 0 0 0 8.3882 10.3421L14 6.6009A1.0076 1.0076 0 0 0 13.5493 5.6995L8 9.399L2.4507 5.6995Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg></span>Join with an invitation</a>
+      </div>
+    </div>
+    <div class="flex flex-col gap-3xs w-full min-w(0)">
+      <h2 class="heading heading-lg" id="alone-page">Personal</h2>
+      <p class="m(0) fg-text-muted">1 project. Only you see it.</p>
+    </div>
+  </div>
+</section>
+<script>
+  // The preview opens the menu so the page shows it; in a product the button does.
+  document.getElementById('alone').showPopover({ source: document.getElementById('alone-button') })
+</script>`} />
+
+## 无障碍 \{#accessibility\}
+
+- 按钮名称是“Workspace: Atlas Labs”（工作区：Atlas Labs），既说明它改的是什么，也说明当前值。面板是否打开由浏览器补充播报。
+- 搜索框是一个控制列表框的 `combobox`。焦点留在其中，`aria-activedescendant` 指明方向键当前所在的选项。当前工作区是处于选中状态的选项。
+- <kbd>Esc</kbd> 先清空搜索框，再按则关闭面板，焦点回到按钮；做出选择后同样如此。点击面板外部也会关闭。
+- 两行 `role="status"` 说明发生了什么变化：标题下那行说明现在是哪个工作区，面板内那行说明邀请是如何回复的。
+- 工作区标记是重复名称的字母，用 `aria-hidden="true"` 隐藏。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['popover', 'listbox', 'menu', 'command', 'avatar', 'input', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['account-menu', 'invitation', 'sidebar', 'header']} />

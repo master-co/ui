@@ -1,0 +1,136 @@
+---
+title: "フロー図"
+description: "上から下へ読む手順の図です。途中で分岐し、また合流します。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+フロー図は、途中で枝分かれするプロセスを表します。手順は上から下へ読み、それぞれ次の手順へ矢印が伸びます。分岐で複数の枝に分かれ、枝はまた合流します。実体はリストを入れ子にした順序付きリストで、線は CSS が描きます。位置の計算はしないため、手順が 1 語でも 2 行でも、線はきちんとつながります。枝を横に並べる幅がない場合は、分岐を通り過ぎる線に沿って、枝が縦に並びます。
+
+<ComponentPreview name="default" height={360} mediumHeight={408} narrowHeight={408} title="フロー図" background="plain" bodyClass="p-lg" html={`<ol class="flow">
+  <li class="flow-step">An expense is filed</li>
+  <li class="flow-split">
+    <div class="flow-branch">
+      <p class="flow-label">Up to $500</p>
+      <ol class="flow">
+        <li class="flow-step">Approved by the policy</li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <p class="flow-label">Over $500</p>
+      <ol class="flow">
+        <li class="flow-step">The team lead reviews it</li>
+        <li class="flow-step">Finance checks the budget</li>
+      </ol>
+    </div>
+  </li>
+  <li class="flow-step">Paid with the next salary</li>
+</ol>`} />
+
+## 分岐 \{#branches\}
+
+`flow-split` は、リストの中で手順の代わりに置きます。中には 2 つか 3 つの `flow-branch` 要素を入れ、それぞれが自分の `flow` を持ちます。`flow-label` は、どういう場合にその枝に進むのかを示します。ラベルは、当てはまるものが必ず 1 つだけになるように書きます。分岐の後に手順がある場合、枝はその手前で合流します。ない場合は、それぞれの枝がそのまま終わります。手順のない枝はそのまま先へ進むため、何もしなくてよい場合に使います。
+
+2 つか 3 つの枝は、フロー図の幅が 34rem（約 540 ピクセル）以上あれば横に並びます。分岐の中にもう 1 つ分岐がある場合は、48rem 以上が必要です。枝が 4 つ以上の場合は、どの幅でも狭いときのレイアウトのまま、縦に並びます。分岐の入れ子は、中にもう 1 つまでが読み取れる限度です。ループや交差する矢印があるプロセスには、本格的な図が必要です。グラフ描画ライブラリーで描き、テキスト版を添えてください。
+
+## 進み具合 \{#states\}
+
+状態を指定しないフロー図は、プロセスそのものを説明します。ある 1 回の実行を示すには、手順に印を付けます。終わった手順には `flow-step-complete` を、実行中の手順には `aria-current="step"` を指定します。現在の手順があっても、それより前の手順が完了になるわけではないため、飛ばされた手順はそのとおりに示せます。それより後の手順は、すべて平らなままです。線は実行が進んだところまでインク色になります。ラベル付きの枝のどれかに進むと、実行されないもう一方の枝の手順は破線で表示されます。フロー図はこれらすべてを手順から読み取るため、実行を示すときは、「No review needed」（レビュー不要）と書くだけでもよいので、どの枝にも手順が必要です。
+
+<ComponentPreview name="run" height={432} mediumHeight={464} narrowHeight={464} title="実行中のフロー" background="plain" bodyClass="p-lg" caption="リリースの例です。テストが終わり、イメージをビルドしています。" html={`<ol class="flow">
+  <li class="flow-step flow-step-complete">
+    <span><span class="sr-only">Done: </span>Pull request merged</span>
+    <span class="flow-description">Po-han Chen, 14:02</span>
+  </li>
+  <li class="flow-split">
+    <div class="flow-branch">
+      <p class="flow-label"><span class="sr-only">Not taken: </span>Only the docs changed</p>
+      <ol class="flow">
+        <li class="flow-step">Publish the pages</li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <p class="flow-label">Code changed</p>
+      <ol class="flow">
+        <li class="flow-step flow-step-complete">
+          <span><span class="sr-only">Done: </span>Run the tests</span>
+          <span class="flow-description">412 passed in 48 seconds</span>
+        </li>
+        <li class="flow-step" aria-current="step">
+          <span>Build the image</span>
+          <span class="flow-description">2 minutes so far</span>
+        </li>
+      </ol>
+    </div>
+  </li>
+  <li class="flow-step">Deploy to production</li>
+</ol>`} />
+
+## 並行する処理 \{#parallel\}
+
+ラベルを省くと、すべての枝が実行されます。3 件のレビューが同時に進み、次の手順は最後の 1 件が終わるのを待ちます。複数の手順が同時に現在の手順になることもあります。`flow-step-failed` は、問題が起きた手順を示します。何が起きたかはその手順の `flow-description` に書き、解決する手段はフロー図の近くに置きます。
+
+<ComponentPreview name="parallel" height={320} mediumHeight={416} narrowHeight={416} title="同時に進む 3 件のレビュー" background="plain" bodyClass="p-lg" html={`<ol class="flow">
+  <li class="flow-step flow-step-complete">
+    <span><span class="sr-only">Done: </span>Contract sent</span>
+    <span class="flow-description">Tue 22 Dec</span>
+  </li>
+  <li class="flow-split">
+    <p class="sr-only">At the same time:</p>
+    <div class="flow-branch">
+      <ol class="flow">
+        <li class="flow-step flow-step-complete">
+          <span><span class="sr-only">Done: </span>Legal review</span>
+          <span class="flow-description">Cleared on Wed 23 Dec</span>
+        </li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <ol class="flow">
+        <li class="flow-step flow-step-failed">
+          <span><span class="sr-only">Failed: </span>Security review</span>
+          <span class="flow-description">Two answers are missing</span>
+        </li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <ol class="flow">
+        <li class="flow-step" aria-current="step">
+          <span>Budget</span>
+          <span class="flow-description">Waiting for finance</span>
+        </li>
+      </ol>
+    </div>
+  </li>
+  <li class="flow-step">Sign with Borealis</li>
+</ol>`} />
+
+## 手順を示すコンポーネントの使い分け \{#which\}
+
+- 分岐のない一連の手順（チェックアウトなど）には[ステップ](/components/steps)を使います。
+- いつ何が起きたかを示すには[タイムライン](/components/timeline)を使います。
+- 手順を開くと実行内容を確認できる作業には[トレース](/components/trace)を使います。
+- フロー図を使うのは、経路が分かれる場合だけです。分岐のないフロー図は、矢印が多すぎるただのリストです。
+
+## アクセシビリティ \{#accessibility\}
+
+スクリーンリーダーは順序付きリストとして読み上げ、分岐では各条件と、その下の手順のリストを読み上げます。印と線は読み上げられないため、プレビューでは、それらが示す内容を `sr-only` で隠した言葉で伝えています。手順の前の「Done」（完了）や「Failed」（失敗）、進まなかった枝の条件の前の「Not taken」（実行せず）、すべて実行される枝の前の「At the same time」（同時に実行）です。現在の手順は `aria-current="step"` によって読み上げられます。状態を色だけで伝えることはありません。チェックマーク、点、感嘆符は、形が異なります。
+
+## クラス \{#classes\}
+
+<ContractTable name="flow" />
+
+## カスタムプロパティ \{#custom-properties\}
+
+<ContractTable name="flow" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['steps', 'timeline', 'trace', 'org-chart', 'bracket']} />
+
+## ソース \{#source\}
+
+<ComponentSource name="flow" />

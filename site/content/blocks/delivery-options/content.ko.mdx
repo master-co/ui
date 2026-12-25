@@ -1,0 +1,102 @@
+---
+title: "배송 방법"
+description: "주문을 어디로, 얼마나 빨리 보낼지 정합니다. 저장한 주소나 다른 주소, 도착하는 날짜를 이름으로 하고 가격을 함께 적은 배송 방법, 찾으러 갈 매장이 있습니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+배송 방법은 [장바구니](/blocks/cart)와 결제 사이에 놓입니다. 고객의 질문은 두 가지, 어디로 가는지와 언제 오는지이며, 두 번째는 날짜와 가격 사이의 선택입니다. 그래서 모든 배송 방법의 이름은 도착하는 날짜입니다. 답이 몇 가지뿐인 다른 질문에는 [선택 카드](/blocks/choice-cards)를 사용하세요.
+
+<PagePreview name="default" title="배송 방법" example="delivery-options" caption="다른 주소나 원하는 저녁 시간대를 골라 보세요. 각각 필요한 것을 묻고, 하단의 줄이 따라 바뀝니다. 전송되는 것은 없습니다." />
+
+블록은 복사해 사용하는 마크업입니다. 페이지의 텍스트 색상과 크기를 따르며, 미리보기에서는 body에 `fg-text-body text-sm` 클래스를 설정합니다. 각 블록은 크기 컨테이너이므로 자체 너비에 맞춰 배치가 바뀝니다.
+
+## 구성 요소 \{#anatomy\}
+
+- **배송 방법의 제목은 날짜**이며, 매장이 붙인 이름은 그 아래 줄에 둡니다. “Monday 28 December”(12월 28일 월요일) 다음에 “Express”(빠른 배송)가 옵니다. 주말을 끼고 “영업일 2~3일”을 계산하는 일은 매장의 몫입니다.
+- **각 선택지는 네이티브 라디오 버튼을 감싼 [선택 옵션](/components/choice)입니다.** 날짜, 한 문장, 그리고 끝에 가격을 두어 가격이 한 열로 읽힙니다.
+- **마감 시간은 해당하는 선택지 안에 적습니다.** “Order by 18:00 today”(오늘 18:00까지 주문)처럼 씁니다. 읽는 사람의 시계가 아니라 매장의 시계로 그 시각이 지나면, 선택지는 가능한 다음 날짜를 이름으로 하거나 이유와 함께 비활성화됩니다. 페이지는 6시가 지나도록 열려 있을 수 있으므로 제출할 때 다시 확인하세요.
+- **저장한 주소는 이름과 전체 주소입니다.** 화면에 들어오면 마지막으로 사용한 주소가 선택되어 있습니다.
+- **답에 따라 필요한 입력란은 그 아래에 나타납니다.** 다른 주소를 고르면 입력란 다섯 개가, 저녁 배송을 고르면 시간대가 라디오 버튼이기도 한 [칩](/components/chip)으로 나타납니다. 그전까지 입력란은 `disabled`이므로 브라우저가 입력을 요구하지 않습니다.
+- **입력란은 무엇을 채우는지 밝힙니다.** `autocomplete`가 `shipping`으로 시작하므로, 브라우저는 카드 청구지가 아니라 배송지 주소를 제안합니다.
+- **하단은 선택한 답을 되풀이합니다.** 날짜, 장소, 가격을 하나뿐인 주요 작업 옆에 적으며, 그 작업의 이름은 다음 페이지를 알려 줍니다.
+- **블록이 56rem 이상이면 두 열입니다.** 각 질문이 답 옆에 놓입니다. 그보다 좁으면 답 위에 놓입니다.
+
+## 스크립트가 필요한 동작 \{#script\}
+
+`main.js`는 답에 따라 달라지는 두 부분을 보이거나 숨기고, 선택한 라디오 버튼의 `data-day`와 `data-price`로 하단 줄을 다시 씁니다. 실제 매장에서는 날짜와 가격이 주소에 따라 달라지므로, 주소가 바뀌면 서버에 다시 요청하고, 선택한 날짜가 옮겨졌다면 하단에 알리세요.
+
+## 매장에서 찾기 \{#pickup\}
+
+주문을 직접 찾으러 가는 사람은 날짜가 아니라 장소를 고릅니다. 그래서 제목은 매장이고, 준비되는 날짜는 각 선택지의 아래쪽에 둡니다. 가장 가까운 매장이 먼저 옵니다. 장바구니의 상품 일부가 없는 매장은 비활성화한 채 목록에 남기고 무엇이 없는지 알립니다.
+
+<PagePreview name="pickup" title="매장에서 찾기" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={496} tabletHeight={520} phoneHeight={840} caption="매장을 골라 보세요. 세 번째 매장에는 볼이 없으며, 그렇게 알려 줍니다." html={`<form class="container-inline" action="#" aria-labelledby="pickup-title">
+  <div class="flex flex-col gap-xl max-w(960) mx-auto">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-lg" id="pickup-title">Collect it from a shop</h2>
+      <p class="m(0) fg-text-muted">Free, and kept for seven days. Distances are from <a class="link" href="#">Da’an District</a>.</p>
+    </header>
+    <div class="grid gap-sm grid-cols(1) grid-cols(2)@container(--2xl)" role="radiogroup" aria-labelledby="pickup-title">
+      <label class="choice">
+        <input type="radio" class="radio" name="shop" value="yongkang" checked>
+        <span class="choice-body">
+          <span class="choice-title">Yongkang Street</span>
+          <span class="choice-description">No. 14, Lane 31, Yongkang Street, Da’an District, Taipei 106</span>
+        </span>
+        <span class="choice-end fg-text-muted">0.8 km</span>
+        <span class="choice-footer">Ready tomorrow from 11:00</span>
+      </label>
+      <label class="choice">
+        <input type="radio" class="radio" name="shop" value="dihua">
+        <span class="choice-body">
+          <span class="choice-title">Dihua Street</span>
+          <span class="choice-description">No. 52, Section 1, Dihua Street, Datong District, Taipei 103</span>
+        </span>
+        <span class="choice-end fg-text-muted">5.2 km</span>
+        <span class="choice-footer">Ready Sunday 27 December from 12:00</span>
+      </label>
+      <label class="choice">
+        <input type="radio" class="radio" name="shop" value="taichung" disabled>
+        <span class="choice-body">
+          <span class="choice-title">Taichung</span>
+          <span class="choice-description">The oak serving bowl is not in this shop. The next one comes on Thursday 31 December.</span>
+        </span>
+        <span class="choice-end">132 km</span>
+      </label>
+      <label class="choice">
+        <input type="radio" class="radio" name="shop" value="tainan">
+        <span class="choice-body">
+          <span class="choice-title">The workshop, Tainan</span>
+          <span class="choice-description">No. 9, Shennong Street, West Central District, Tainan 700</span>
+        </span>
+        <span class="choice-end fg-text-muted">264 km</span>
+        <span class="choice-footer">Ready today, until 18:00</span>
+      </label>
+    </div>
+    <div class="flex flex-col flex-row@container(--2xl) items-end@container(--2xl) justify-between@container(--2xl) gap-lg pt-lg bt(1) bt-solid b-line-hair">
+      <label class="field w-full max-w(320)@container(--2xl)">Who collects it
+        <input class="input input-lg" name="collector" autocomplete="name" value="Yi-ching Lin" required>
+      </label>
+      <button class="btn btn-primary btn-lg shrink(0)">Continue to payment</button>
+    </div>
+  </div>
+</form>`} />
+
+매장이 두 방식을 모두 제공한다면 블록 위에 “Deliver it”(배송받기)과 “Collect it”(직접 찾기)의 [세그먼트 컨트롤](/components/segmented)을 두고, 양쪽에서 선택한 내용을 각각 유지하세요.
+
+## 접근성 \{#accessibility\}
+
+- 각 질문은 제목을 이름으로 하는 `radiogroup`이며 <kbd>Tab</kbd> 정지점은 하나입니다. 화살표 키로 선택을 옮깁니다.
+- 선택지는 날짜, 방법, 가격이 하나의 이름으로 읽힙니다.
+- 다른 주소의 입력란은 이를 요청하는 라디오 버튼 뒤에 오므로 <kbd>Tab</kbd>이 그 안으로 이어집니다. 비워 둔 입력란은 `aria-describedby`가 가리키는 문구로 무엇을 입력해야 하는지 알려 줍니다.
+- 날짜와 그 아래 줄은 하나의 `role="status"`입니다. 답을 새로 고르면 날짜, 장소, 가격이 통째로 다시 읽히고, 포커스는 라디오 버튼에 남습니다.
+- 고를 수 없는 매장은 비활성화한 라디오 버튼이며 화살표 키가 건너뛰므로, 순서대로 읽는 위치에도 그 이유를 적습니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['choice', 'radio', 'input', 'chip', 'checkbox', 'segmented', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['cart', 'choice-cards', 'offers', 'order-confirmation', 'order-tracking']} />
+
+<ComponentLinks kind="pages" slugs={['checkout', 'multi-step']} />

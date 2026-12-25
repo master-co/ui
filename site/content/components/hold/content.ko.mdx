@@ -1,0 +1,136 @@
+---
+title: "길게 누르기 버튼"
+description: "되돌릴 수 없는 일을 위한 버튼으로, 누른 채로 있어야 실행됩니다."
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
+
+길게 누르기 버튼은 잠시 누른 채로 있어야 실행되므로, 실수로 누른 클릭 때문에 무언가를 잃는 일이 없습니다. 누르는 동안 색조가 버튼을 채우며, 다 차기 전에 손을 떼면 아무 일도 일어나지 않습니다. 대화 상자를 띄우기에는 과한 자리에서, 되돌릴 수 없는 한 가지 행동에 사용합니다.
+
+<ComponentPreview name="default" height={208} title="길게 누르기 버튼" bodyClass="flex items-center justify-center p-lg" behaviors html={`<section class="card w-full max-w(360)" aria-labelledby="hold-title">
+  <header class="card-header">
+    <h3 class="card-title" id="hold-title">Delete press-kit</h3>
+    <p class="card-description" id="hold-lost">Its 3 deployments and their logs go with it. There is no copy to bring back.</p>
+  </header>
+  <footer class="card-footer">
+    <button type="button" class="btn btn-danger hold" id="hold-delete" aria-describedby="hold-lost">
+      <span class="hold-label">Hold to delete</span>
+      <span class="hold-label" hidden>Press again to delete</span>
+    </button>
+    <output class="hold-status"></output>
+    <button type="button" class="btn" id="hold-again" hidden>Start over</button>
+  </footer>
+</section>
+<p class="sr-only" id="hold-said" role="status"></p>
+<script>
+  var button = document.getElementById('hold-delete')
+  var again = document.getElementById('hold-again')
+  var title = document.getElementById('hold-title')
+  var lost = document.getElementById('hold-lost')
+  var before = lost.textContent
+  button.addEventListener('hold', function () {
+    title.textContent = 'press-kit is deleted'
+    lost.textContent = 'Its 3 deployments and their logs went with it. The other 11 projects are as they were.'
+    document.getElementById('hold-said').textContent = 'press-kit is deleted.'
+    again.hidden = false
+    again.focus()
+    button.hidden = true
+  })
+  again.addEventListener('click', function () {
+    title.textContent = 'Delete press-kit'
+    lost.textContent = before
+    document.getElementById('hold-said').textContent = ''
+    button.hidden = false
+    button.focus()
+    again.hidden = true
+  })
+</script>`} caption="버튼이 다 찰 때까지 누르고 있으세요. 또는 한 번 누른 뒤 한 번 더 누르세요." />
+
+## 동작 방식 \{#how-it-works\}
+
+`hold`는 버튼에 `btn`과 함께 붙입니다. 버튼의 표면, 크기, 포커스 링, 비활성 상태는 여전히 버튼 클래스가 정하고, `hold`는 눌렀을 때 일어나는 일을 정합니다. 안에는 `hold-label` 요소 두 개가 있습니다. 평소에 버튼이 말하는 문구와, 한 번 더 눌러 달라고 할 때의 문구이며 뒤의 것은 `hidden` 상태로 시작합니다. 버튼 뒤에는 빈 `hold-status`가 옵니다.
+
+`hold` [동작](/guide/behaviors)은 누르는 시간을 재고, 채움이 끝까지 차면 버블링되는 `hold` 이벤트를 한 번 보냅니다. `click`이 아니라 반드시 이 이벤트를 수신하세요.
+
+```js name=app.js
+document.querySelector('#delete-project').addEventListener('hold', () => deleteProject())
+```
+
+그냥 클릭하면 아무 일도 일어나지 않으므로, 스크립트가 아직 도착하지 않았거나 실패한 페이지에서는 아무것도 삭제되지 않습니다. 일찍 떼거나, 포인터가 버튼을 벗어나거나, 버튼에 댄 손가락으로 스크롤하거나, 다른 창으로 전환하면 길게 누르기는 모두 취소됩니다.
+
+행동은 손가락이나 키를 아직 누르고 있는 동안 실행됩니다. 동작은 그 누름을 뗄 때까지 추적하므로, 페이지가 버튼을 곧바로 없애거나 그 자리에 다른 버튼을 놓아도 그 버튼까지 눌리지는 않습니다.
+
+## “예”라고 답하는 두 가지 방법 \{#two-ways\}
+
+누구나 버튼을 누른 채로 있을 수 있는 것은 아닙니다. 손이 떨리는 사람도 있고, 스위치 입력 장치, 음성 명령, 대부분의 스크린 리더는 한 번의 누름만 보낼 뿐 길게 누르지 못합니다. 그래서 짧게 누른 것은 실수로 치지 않습니다. 레이블이 두 번째 문구로 바뀌고 그 문구를 알리며, 다음에 누르면 실행됩니다. 더블 클릭은 한 번 누른 것으로 치며, 답하는 데 시간 제한은 없습니다.
+
+<kbd class="kbd">Esc</kbd>를 누르거나, 다른 곳을 누르거나, 포커스를 옮기면 확인 질문이 취소됩니다. 두 레이블은 한자리를 함께 쓰므로, 버튼은 처음부터 긴 쪽의 너비를 갖고 옆의 것이 움직이지 않습니다.
+
+## 표면 \{#faces\}
+
+채움 색은 레이블의 잉크색을 섞어 만들므로 버튼에 맞춰 달라집니다. 위험 버튼에는 위험 색조가, 일반 버튼에는 잉크색 색조가 깔립니다. 색조를 띤 표면은 반대로 레이블의 잉크색에서 멀어지는 쪽으로 바뀌며, 채움이 글자 밑을 지나가면서 대비가 높아집니다. 아이콘은 레이블 안, 글자 앞에 넣습니다.
+
+<ComponentPreview name="faces" height={96} narrowHeight={208} title="표면" behaviors html={`<button type="button" class="btn btn-sm hold">
+  <span class="hold-label">Hold to stop</span>
+  <span class="hold-label" hidden>Press again to stop</span>
+</button>
+<output class="hold-status"></output>
+<button type="button" class="btn btn-danger hold">
+  <span class="hold-label"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5L13.5 4.5"/><path d="M4 4.5L4.4501 13.0526A1 1 0 0 0 5.4488 14L10.5512 14A1 1 0 0 0 11.5499 13.0526L12 4.5"/><path d="M6 4.5L6 3A1 1 0 0 1 7 2L9 2A1 1 0 0 1 10 3L10 4.5"/><path d="M8 7.5L8 11"/></svg>Hold to delete</span>
+  <span class="hold-label" hidden>Press again to delete</span>
+</button>
+<output class="hold-status"></output>
+<button type="button" class="btn btn-primary btn-danger hold">
+  <span class="hold-label">Hold to erase</span>
+  <span class="hold-label" hidden>Press again to erase</span>
+</button>
+<output class="hold-status"></output>`} caption="하나씩 누르고 있어 보세요. 채움 색은 각 레이블의 잉크색을 따릅니다." />
+
+누르고 있어야 하는 시간을 바꾸려면 버튼에 `--hold-duration`을 지정하세요. 채움과 동작이 모두 이 값을 읽습니다. 기본값은 1.2초입니다. 1초보다 짧으면 실수로도 도달하고, 2초를 넘으면 기다림이 됩니다.
+
+## 다른 방법을 써야 할 때 \{#when\}
+
+- 한 일을 되돌릴 수 있다면 바로 실행하고, [토스트](/components/toast)에 실행 취소를 제공하세요.
+- 무엇을 잃는지 먼저 읽어야 하거나 벗어나는 선택지가 둘 이상이면 [대화 상자](/components/dialog)에서 물으세요.
+- 짧은 질문 하나면 충분하다면 버튼 옆의 [팝오버](/components/popover)를 쓰세요. 그 안의 버튼에 행동을 두면 역시 두 번 눌러야 하고 스크립트는 필요 없습니다.
+- 하루에도 여러 번 하는 일이라면 쓰지 마세요. 한 시간에 열 번씩 길게 눌러야 하면 사람들은 이를 싫어하게 됩니다. 대신 행동을 되돌릴 수 있게 만드세요.
+
+나가기, 해지, 거절을 늦추는 용도로는 절대 쓰지 마세요. 이 지연은 사용자 자신의 작업을 지키기 위한 것입니다.
+
+## React, Svelte 및 Vue \{#frameworks\}
+
+`hold` 컴포넌트는 버튼과 두 레이블, 그 뒤의 상태 영역을 작성하고, 버튼이 페이지에 있는 동안 동작을 연결합니다. 콘텐츠가 첫 번째 레이블, `again`이 두 번째 레이블이며, `onHold`(Vue에서는 `@hold`)는 한 번 호출됩니다. `npx master-ui add hold`로 프로젝트에 복사하세요.
+
+<FrameworkSource name="hold" />
+
+## 접근성 \{#accessibility\}
+
+- 두 레이블 모두 버튼이 무엇을 하며 어떻게 하는지 말합니다. “Hold to delete”(길게 눌러 삭제), “Press again to delete”(한 번 더 눌러 삭제)처럼 씁니다. 음성으로 조작하는 사람은 화면에 보이는 말을 그대로 말합니다.
+- 무엇을 잃는지 버튼 옆에 텍스트로 적고, `aria-describedby`로 연결하세요.
+- 행동한 뒤에는 남아 있는 요소로 포커스를 옮기고, 결과는 페이지 자체의 상태 영역에서 알리세요. `hold-status`는 질문만 합니다.
+- 동작 줄이기 설정에서는 버튼을 가로지르는 움직임이 없습니다. 같은 시간 동안 표면 전체가 점점 짙어집니다.
+- 강제 색상에서는 채움이 버튼 아래쪽을 따라 글자색으로 그어지는 선이 됩니다.
+
+## 키보드 \{#keyboard\}
+
+<ContractTable name="hold" show="keyboard" />
+
+## 클래스 \{#classes\}
+
+<ContractTable name="hold" />
+
+## 사용자 지정 속성 \{#custom-properties\}
+
+<ContractTable name="hold" show="properties" />
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['button', 'dialog', 'popover', 'toast', 'swipe']} />
+
+## 소스 \{#source\}
+
+<ComponentSource name="hold" />

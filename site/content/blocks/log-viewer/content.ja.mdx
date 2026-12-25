@@ -1,0 +1,77 @@
+---
+title: "ログビューアー"
+description: "失敗したビルドのログを最初のエラーの位置で開きます。レベルの絞り込み、検索、エラー間の移動、行のコピーを備えます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+ログビューアーは、ビルドが失敗して理由を知りたいときに開く場所です。ビルドがどう終わったかを 1 文で伝え、最初のエラーの位置で開き、次のエラー、探している語、そしてメッセージに貼り付けられる行へたどれるようにします。行は[コード](/components/code)ブロックで、[スクロール領域](/components/scroll-area)としてスクロールします。
+
+<PagePreview name="default" title="ログビューアー" example="log-viewer" caption="エラーを順にたどるか、「prices」を検索するか、行を押して矢印キーで移動し、コピーしてみてください。「Build again」（もう一度ビルド）を押すと 2 回目のビルドが再生され、上にスクロールするまでログが追従します。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **答えはログより先に示します。** [バッジ](/components/badge)が「Failed」（失敗）を示し、タイトル下の行が、何秒後に何が原因だったかを述べます。多くの利用者はこれで足ります。
+- **最初のエラーの位置で開きます。** その行が現在の行です。`code-line-highlight` が背景の色味と行頭の線を付け、そこに至る行が上に見える位置までスクロールします。先頭や末尾で開くログは、全員に同じ行を探させます。
+- **問題のある行にだけ、言葉を付けます。** 警告とエラーには、その色調の小さなバッジを付けます。普通の行には何も付けないので、30 行の中の 3 件のエラーがひと目でわかります。
+- **検索と移動はまとめて置きます。** 2 つのボタンは、ふだんはエラーの間を、警告だけを表示しているときは警告の間を、検索欄に入力があるときは一致箇所の間を移動します。横の文言が、「Error 1 of 3」（3 件中 1 件目のエラー）、「Match 2 of 6」（6 件中 2 件目の一致）のように、どれなのかを示します。検索欄で <kbd class="kbd">Enter</kbd> を押すと次へ、<kbd class="kbd">Shift</kbd> <kbd class="kbd">Enter</kbd> で前へ移ります。
+- **絞り込んでも番号は振り直しません。** [セグメントコントロール](/components/segmented)は、すべての行、警告、エラーを切り替え、それぞれの件数を示します。行の番号と時刻は変わらないので、「line 23」（23 行目）は、次に読む人にとっても同じ行です。
+- **下部は 1 つの行について示します。** 現在の行の番号と時刻を示し、両方を付けて[コピー](/components/copy)します。行を選んでいないときや、絞り込みで現在の行が隠れているときは、表示中の行数を示し、同じボタンでそれらをコピーします。
+- **行は折り返し、折り返しをやめることもできます。** 折り返した文章は読みやすく、スタックトレースや表は折り返さないほうが目で追いやすいものです。「Wrap」（折り返し）は[スイッチ](/components/switch)にします。押された状態のボタンは、押されていないボタンとよく似て見えるからです。折り返さないログは、自分の領域内で横にスクロールします。
+
+## ビルドの実行中 \{#follow\}
+
+「Build again」を押すと別のビルドが始まり、進むにつれてログが増えます。[追従](/components/scroll-area#follow)のビヘイビアは末尾を表示し続け、利用者が何かを確かめようと上にスクロールすると、すぐに追従をやめます。下部の「Follow」（追従）スイッチは自動でオフになり、オンにすると末尾に戻ります。ビルドを開始したボタンは、停止できる間は「Stop build」（ビルドを停止）になり、バッジ、文、件数はビルドの終了時に書き換わります。
+
+検索やレベルに該当するものがない場合は、行の位置でそう伝え、すべての行を再表示できるようにします。
+
+## エラーだけを示す \{#excerpt\}
+
+デプロイのページや、デプロイについてのメッセージで、30 行も読む人はいません。必要なのは、ファイル名を含む行を添えたエラー、何かが公開されたかどうか、そしてログ全体の該当行へのリンクです。
+
+<PagePreview name="excerpt" title="エラーだけを示す" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={304} tabletHeight={304} phoneHeight={368} html={`<section class="card container-inline max-w(640) mx-auto" aria-labelledby="log-excerpt-title">
+  <header class="card-header">
+    <h2 class="card-title" id="log-excerpt-title">Marketing site was not deployed</h2>
+    <span class="card-action"><span class="badge badge-dot badge-danger">Failed</span></span>
+    <p class="card-description">Commit b71e04d by Kenta Nakamura, <time datetime="2026-12-25T14:02">today at 14:02</time>. atlas.dev still serves 4f021c8.</p>
+  </header>
+  <div class="card-body">
+    <pre class="code-block whitespace-pre-wrap wrap-anywhere" role="group" aria-label="Lines 24 to 26 of the log"><span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))">/pricing was not prerendered: loadPrices() has no prices to show</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  at loadPrices (src/lib/prices.ts:18:27)</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  at src/pages/pricing.astro:6:16</span></pre>
+  </div>
+  <footer class="card-footer">
+    <a class="btn" href="#">Open the log at line 24</a>
+    <button type="button" class="btn btn-primary">Build again</button>
+  </footer>
+</section>`} />
+
+## 狭い場所では \{#phone\}
+
+行番号は各行の先頭に残します。下部の表示が番号で行を指し、番号があれば新しい行と折り返しの続きを区別できるからです。警告とエラーは、言葉と時刻を内容の上の独立した行に置くので、本文は幅をすべて使えます。普通の行の時刻は表示せず、選んだ行の時刻は下部が示します。
+
+アドレスは 1 つの長い単語なので、そのままでは次の行に落ち、「GET」だけが取り残されます。`<wbr>` を入れて、代わりにスラッシュの後で改行できるようにします。字下げした行の折り返しは、同じ字下げで続きます。
+
+## スクリプトが必要な処理 \{#script\}
+
+行はサーバーが出力するマークアップで、スクリプトがなくても全文を読めます。`main.js` は移動、検索、絞り込み、コピーを行い、`run.js` は 2 回目のビルドのストリームの代わりです。検索に一致しない行は、非表示にするのではなくドキュメントから取り除き、後で元のとおりに戻します。
+
+すべての行をページに置くので、数千行のログまでは対応できます。それより長い場合は、サーバーで検索し、見つかった行の前後を送ってください。
+
+## アクセシビリティ \{#accessibility\}
+
+- ログは名前と `tabindex="0"` を持つ `role="log"` なので、キー操作を受け付けます。行を選んだ状態では、<kbd class="kbd">↑</kbd> と <kbd class="kbd">↓</kbd> でほかのどの行にも移れ、ポインターを使わずにコピーできます。<kbd class="kbd">Esc</kbd> で選択を解除すると、矢印キーは再びスクロールします。`aria-live="off"` を指定します。ビルドは数百行を書き出すので、1 行ずつ読み上げると雑音になります。
+- 移動先の内容は、位置、行番号、本文の順に `role="status"` が 1 回伝えます。一致件数は入力が止まってから、ビルドの開始と終了もそれぞれ伝えます。
+- レベルは行の中の言葉で示し、色調はそれを繰り返すだけです。現在の行には `aria-current="true"` を指定します。
+- 2 つのボタンの名前は、その時点の働きに合わせて「Next error」（次のエラー）や「Next match」（次の一致）とし、移動先がないときは無効にします。
+
+## 関連項目 \{#related\}
+
+変化しない数行なら[コード](/components/code)ブロックです。ビルドを構成するジョブと所要時間は[ジョブの実行](/blocks/job-run)、アシスタントがステップごとに何をしたかは[エージェントの実行](/blocks/agent-run)です。
+
+<ComponentLinks slugs={['code', 'scroll-area', 'segmented', 'input', 'mark', 'copy', 'switch', 'badge', 'empty', 'card']} />
+
+<ComponentLinks kind="blocks" slugs={['job-run', 'agent-run', 'audit-log', 'activity-feed']} />

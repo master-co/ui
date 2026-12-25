@@ -2,9 +2,10 @@
  * Chart: numbers drawn as one SVG, in every form the library has.
  *
  * This is `chart-core.js` with every form taken: lines, areas and bars, a scatter, a pie and a donut, rings, a
- * radar, a waterfall, ranges and dumbbells, a slope, a bump, a marimekko, a histogram, a box plot, a heatmap, a
- * funnel, a waffle, a treemap, a sunburst, a bullet and a Pareto chart. `chart()` writes a chart into an element with the class `chart`
- * and works it; `chartLayout()` returns the drawing as data and `chartMarkup()` as markup, for a server.
+ * radar, a waterfall, ranges and dumbbells, a slope, a bump, a marimekko, a histogram, a box plot, a strip plot,
+ * a heatmap, a funnel, a waffle, a treemap, a sunburst, a bullet, a Pareto chart, a pyramid and diverging bars.
+ * `chart()` writes a chart into an element with the class `chart` and works it; `chartLayout()` returns the drawing
+ * as data and `chartMarkup()` as markup, for a server.
  * `chartRows()` gives a chart's data as the rows of a table and `chartCsv()` as comma-separated values, and
  * `chartSync()` keeps several charts on one point.
  *
@@ -37,8 +38,11 @@ import { chartTreemap } from './chart-treemap.js'
 import { chartSunburst } from './chart-sunburst.js'
 import { chartBullet } from './chart-bullet.js'
 import { chartPareto } from './chart-pareto.js'
+import { chartPyramid } from './chart-pyramid.js'
+import { chartDiverging } from './chart-diverging.js'
+import { chartStrip } from './chart-strip.js'
 
-chartForms(chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto)
+chartForms(chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto, chartPyramid, chartDiverging, chartStrip)
 
 /** @typedef {import('./chart-core.js').ChartType} ChartType */
 /** @typedef {import('./chart-core.js').ChartSeries} ChartSeries */

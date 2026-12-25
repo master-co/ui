@@ -1,0 +1,132 @@
+/*
+ * Hold: a button that acts once it has been held down, for what cannot be undone and has no confirmation step.
+ * It stands beside btn on the same button: btn is the face, the size, the focus ring and the disabled well, and
+ * hold is what the press does.
+ *
+ * Material: while the button is held a tint of the label's own ink fills the face from the start edge, under the
+ * words, in --hold-duration, and clears when it is let go. The behavior sets --hold-progress to 1 while the button is
+ * held and takes it away; the sweep and the time it takes are here. Its sharp edge is the clock, so it moves at one pace.
+ * On a face toned with danger or the brand it moves away from the label's ink instead, so the words gain contrast.
+ *
+ * State: a press that is let go early does not act. It turns the button to its second hold-label, which asks for one
+ * more press: the way for someone who cannot hold a button down. The two labels share one cell, so the button is as wide
+ * as the longer one from the start and nothing beside it moves.
+ */
+@layer components.ui {
+  .hold {
+    --hold-duration: 1.2s;
+    --hold-progress: 0;
+    --hold-tint: color-mix(in oklab, currentColor 14%, transparent);
+    isolation: isolate;
+    /* A long press on a phone holds the button; it does not call the menu of the page. */
+    -webkit-touch-callout: none;
+    display: inline-grid;
+    grid-template-columns: minmax(0, auto);
+
+    /*
+     * Danger's ink is a middle tone, and a tint of it over the pressed well would leave the words short of contrast: here
+     * the fill is a face of its own, as light as a raised one.
+     */
+    &.btn-danger:not(.btn-primary) {
+      --hold-tint: color-mix(in oklab, currentColor 12%, var(--color-surface-raised));
+    }
+
+    /* The brand's ink is light in both schemes, danger's turns with the scheme: each is given the ground it stands out on. */
+    &.btn-brand {
+      --hold-tint: color-mix(in oklab, black 20%, transparent);
+    }
+
+    &.btn-primary.btn-danger {
+      --hold-tint: color-mix(in oklab, light-dark(black, white) 20%, transparent);
+    }
+
+    &::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      /* The pressed well's contour is inside its edge, and the fill stops short of it. */
+      border: var(--contour-width) solid transparent;
+      border-radius: inherit;
+      corner-shape: inherit;
+      background: linear-gradient(var(--hold-tint), var(--hold-tint)) left bottom / calc(var(--hold-progress) * 100%) 100% no-repeat padding-box;
+      pointer-events: none;
+      /* Held, it takes the whole of the duration; let go, it clears at once, however far it had come. */
+      transition: background-size calc(var(--hold-duration) * var(--hold-progress) + var(--duration-base) * (1 - var(--hold-progress))) linear;
+    }
+
+    &:dir(rtl)::before {
+      background-position: right bottom;
+    }
+
+    /* Without motion nothing sweeps: the whole face deepens over the same time. */
+    @media (prefers-reduced-motion: reduce) {
+      &::before {
+        background-size: 100% 100%;
+        opacity: var(--hold-progress);
+        transition-property: opacity;
+      }
+    }
+
+    /*
+     * A system color behind the words would hide them, so the fill is a line along the foot of the button, in the color
+     * the system gives the words on that face.
+     */
+    @media (forced-colors: active) {
+      &::before {
+        background-image: linear-gradient(ButtonText, ButtonText);
+        background-size: calc(var(--hold-progress) * 100%) .25rem;
+        forced-color-adjust: none;
+      }
+
+      &:is(.btn-primary, .btn-brand)::before {
+        background-image: linear-gradient(HighlightText, HighlightText);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        &::before {
+          background-size: 100% .25rem;
+        }
+      }
+    }
+
+    &[hidden]:not([hidden="until-found" i]) {
+      display: none;
+    }
+
+    /* Nothing holds a button that has no script to hold it. */
+    @media (scripting: none) {
+      display: none;
+    }
+  }
+
+  /*
+   * What the button says, with an icon before the words where there is one. The label that is hidden keeps its room, so
+   * the button never changes its width.
+   */
+  .hold-label {
+    display: flex;
+    grid-area: 1 / 1;
+    align-items: center;
+    justify-content: center;
+    gap: var(--btn-gap);
+    transition: opacity var(--duration-quick) var(--easing-glide);
+
+    &[hidden] {
+      visibility: hidden;
+      opacity: 0;
+      transition: none;
+    }
+  }
+
+  /* An <output> the behavior writes the second label into: announced, never seen, since the button shows the same words. */
+  .hold-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

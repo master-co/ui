@@ -1,0 +1,103 @@
+---
+title: "웹훅"
+description: "무슨 일이 생길 때 워크스페이스가 호출하는 주소들입니다. 어느 주소가 응답하는지, 최근 전송의 상태와 시각, 보낸 것과 돌아온 것을 보여 주고, 다시 보낼 수 있게 합니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+웹훅은 작동을 멈춰야 눈에 띕니다. 상대편에서 3시 이후로 아무것도 오지 않았다고 말하면, 이 페이지를 연 사람은 Atlas가 보냈는지, 무엇이 돌아왔는지, 어떻게 다시 보낼지 알아내야 합니다. 엔드포인트는 상태와 함께 [목록](/components/list)에 놓이고, 열려 있는 엔드포인트는 최근 전송을 그 자리에서 펼치는 행으로 보여 줍니다.
+
+<PagePreview name="default" title="웹훅" example="webhooks" caption="전송 하나를 열어 무엇을 보냈고 무엇이 돌아왔는지 보세요. 하나를, 또는 실패한 두 건을 모두 다시 보내면 행, 띠, 엔드포인트의 상태가 따라 바뀝니다." />
+
+블록은 복사해 사용하는 마크업입니다. 페이지의 텍스트 색상과 크기를 따르며, 미리보기에서는 body에 `fg-text-body text-sm` 클래스를 설정합니다. 각 블록은 크기 컨테이너이므로 넓은 페이지, 사이드바 너비의 공간, 대화 상자 어디서든 자체 너비에 맞춰 배치가 바뀝니다.
+
+## 구성 요소 \{#anatomy\}
+
+- **엔드포인트는 주소와 용도로 알아봅니다.** 주소만으로는 설정하지 않은 사람에게 별 정보가 없습니다. “Tells Northwind what is live”(Northwind에 게시 중인 내용을 알림)를 보면 누구에게 연락할지 알 수 있습니다.
+- **실패 중인 엔드포인트에만 [배지](/components/badge)가 있습니다.** 나머지는 흐린 글자로 “Healthy”(정상)라고 하므로, 무엇을 읽기도 전에 빨간 배지를 찾게 됩니다.
+- **띠는 실패의 모양을 보여 줍니다.** [서비스 가동 이력](/components/uptime)이 최근 전송 30건을 한 건에 눈금 하나씩 그립니다. 끝에 빨간 눈금 두 개가 있으면 방금 멈춘 것이고, 가운데에 하나가 있으면 한때 잠깐 문제가 있었던 것입니다. 옆의 글도 “The last 2 failed, the 28 before arrived”(마지막 2건 실패, 그 전 28건 도착)로 같은 말을 하므로, 모양을 색에만 맡기지 않습니다.
+- **전송은 응답부터 보여 줍니다.** 상태가 먼저이고 이벤트와 시각이 뒤따릅니다. 응답이 아예 없으면 서버가 보낸 적 없는 숫자가 아니라 “Timeout”(시간 초과)이라고 적습니다.
+- **보낸 것과 돌아온 것은 나란히 놓입니다.** 질문은 언제나 둘 중 어느 쪽이 잘못되었는가이기 때문입니다. 공간이 좁으면 위아래로 놓입니다. 그 위의 줄은 Atlas가 몇 번 시도했고 다음에 언제 시도하는지 알려 줍니다. 요청은 개발자가 대조하는 데 쓰는 헤더까지 글자 하나 빠짐없이 보여 줍니다.
+- **다시 보내기는 행 안에서 이루어집니다.** 버튼이 처리 중 상태가 되었다가, 행이 이벤트가 언제 도착했는지 알려 줍니다. 아무것도 튀지 않으며, 같은 행을 또 보낼 수 있습니다.
+- **실패한 전송이 두 건 이상이면 모두 다시 보내는 버튼이 나타납니다.** 상대편을 고친 뒤 모두가 찾아온 이유가 이것이므로 여기서는 주요 작업입니다.
+
+## 새 엔드포인트 \{#new\}
+
+주소 추가는 어디로, 무엇을 위해, 어떤 이벤트를 보낼지 세 가지에 답하는 별개의 작업입니다. 전송 내역과 분리해 별도의 페이지나 대화 상자에 둡니다.
+
+<PagePreview name="new" title="새 엔드포인트" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={512} tabletHeight={512} phoneHeight={552} html={`<form class="card container-inline max-w(480) mx-auto" aria-labelledby="new-hook-title">
+  <header class="card-header">
+    <h2 class="card-title" id="new-hook-title">Add an endpoint</h2>
+    <p class="card-description">Atlas sends it a test event first and turns it on once that arrives.</p>
+  </header>
+  <div class="card-body flex flex-col gap-md">
+    <div class="field">
+      <label for="new-hook-address">Address</label>
+      <input class="input" type="url" id="new-hook-address" name="address" placeholder="https://" required autocomplete="off" spellcheck="false" pattern="https://.+" title="An address that begins with https://">
+    </div>
+    <div class="field">
+      <label for="new-hook-about">What it is for</label>
+      <input class="input" id="new-hook-about" name="about" autocomplete="off" maxlength="60" aria-describedby="new-hook-about-hint">
+      <p class="field-hint" id="new-hook-about-hint">Such as “Opens an incident”, for whoever finds it failing.</p>
+    </div>
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">Send it</legend>
+      <label class="check"><input type="checkbox" class="checkbox" name="event" value="deployment.succeeded" checked>A deployment goes live</label>
+      <label class="check"><input type="checkbox" class="checkbox" name="event" value="deployment.failed" checked>A deployment fails</label>
+      <label class="check"><input type="checkbox" class="checkbox" name="event" value="domain.expiring">A domain expires within 30 days</label>
+    </fieldset>
+  </div>
+  <footer class="card-footer">
+    <button type="button" class="btn">Cancel</button>
+    <button type="submit" class="btn btn-primary">Send a test</button>
+  </footer>
+</form>`} />
+
+이벤트는 여기서는 말로, 전송 내역에서는 이름으로 적습니다. 여기의 사용자는 고르는 사람이고, 저기의 사용자는 프로그램에서 그 이름을 찾는 사람입니다. 테스트가 도착하면, 새 [API 키](/blocks/api-keys)를 보여 주는 방식대로 엔드포인트의 서명 키를 한 번만 보여 주세요.
+
+## 받는 쪽이 확인할 것 \{#receive\}
+
+주소를 알아낸 사람은 누구든 거기에 요청을 보낼 수 있으므로, 전송은 어디에서 왔는지를 스스로 증명해야 합니다. [Standard Webhooks](https://www.standardwebhooks.com)의 헤더 세 개를 씁니다. id, 보낸 시각(초), 그리고 이 둘과 본문에 대해 엔드포인트의 키로 만든 HMAC-SHA256입니다. 받는 쪽은 같은 값을 만들어 비교합니다.
+
+```js name=verify.js
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+/**
+ * `body` is the text as it arrived: parsed and written again, it is no longer what was signed.
+ * `key` is bytes: what follows `whsec_` in the key the page showed, read as base64.
+ */
+export function verify(headers, body, key) {
+  const { 'webhook-id': id, 'webhook-timestamp': sent, 'webhook-signature': signatures = '' } = headers
+  if (!(Math.abs(Date.now() / 1000 - sent) <= 300)) return false
+  const expected = createHmac('sha256', key).update(`${id}.${sent}.${body}`).digest()
+  // More than one stands there while a key is being changed.
+  return signatures.split(' ').some((each) => {
+    const given = Buffer.from(each.replace('v1,', ''), 'base64')
+    return given.length === expected.length && timingSafeEqual(given, expected)
+  })
+}
+```
+
+- **오래된 요청은 거부합니다.** 5분이면 서로 어긋난 두 시계에 여유를 주면서, 요청을 기록해 둔 사람이 다음 주에 다시 보내지 못하게 합니다.
+- **같은 전송이 두 번 올 수 있습니다.** 도중에 응답이 사라졌거나 누군가 Send again(다시 보내기)을 눌렀기 때문입니다. `webhook-id`는 바뀌지 않으므로, 받는 쪽은 처리한 id를 보관하고, 아는 id에는 작업을 다시 하지 않고 200으로 응답합니다. 그래서 이 페이지의 버튼을 눌러도 안전합니다.
+- **먼저 응답하고 나중에 작업합니다.** Atlas는 10초를 기다립니다. 응답하기 전에 보고서를 만드는 수신 측은 이벤트를 내내 가지고 있었는데도 여기에 “Timeout”(시간 초과)으로 나타납니다.
+
+## 스크립트가 필요한 동작 \{#script\}
+
+행은 스크립트 없이 열리고 닫힙니다. `main.js`는 고른 엔드포인트를 채우고, 보낸 내용을 복사하고, 다시 보냅니다. 여기서는 두 번째 시도가 잠시 뒤 항상 성공하지만, 애플리케이션은 돌아온 결과를 그대로 적으며 또 실패일 수도 있습니다. 서명은 전송 내역과 함께 서버에서 옵니다. 키는 서버에 남습니다.
+
+## 접근성 \{#accessibility\}
+
+- 열려 있는 엔드포인트는 `aria-current`이며, 행은 `aria-controls`로 자신이 채우는 영역을 가리킵니다.
+- 띠는 항목이 “arrived”(도착) 또는 “failed”(실패)로 읽히는 목록이며, 옆의 문장이 이를 요약합니다.
+- 각 전송은 네이티브 `details`입니다. <kbd class="kbd">Enter</kbd>와 <kbd class="kbd">Space</kbd>로 열고, 하나를 열면 이전 것이 닫힙니다.
+- 보내는 중인 버튼에는 `aria-busy`를 지정하고 포커스를 유지하며, 두 번째 누름은 아무 일도 하지 않습니다. 모두 다시 보내는 버튼은 실패한 것이 없으면 사라지고, 포커스는 첫 번째 전송으로 이동합니다. 도착한 것은 `role="status"`로 알립니다.
+
+## 관련 항목 \{#related\}
+
+반대 방향으로 프로그램이 Atlas를 호출할 때 쓰는 키는 [API 키](/blocks/api-keys)입니다. 이벤트가 생기면 Atlas 안에서 무언가를 하는 규칙은 [자동화 규칙](/blocks/automation)입니다.
+
+<ComponentLinks slugs={['list', 'uptime', 'accordion', 'badge', 'code', 'copy', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['automation', 'api-keys', 'job-run', 'log-viewer']} />

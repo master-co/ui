@@ -1,0 +1,144 @@
+---
+title: "人口金字塔"
+description: "两组数据按相同的分档背靠背排列，以居中的名称为轴左右对称。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+人口金字塔把两组数据按相同的分档背靠背排在一起，分档可以是年龄、工龄或职级。每一档占一行，名称居中，一组的柱子向左伸，另一组的向右伸，两边都从零开始、共用一套刻度。纵向看一侧，读的是整体形状；横向看一行，则是隔着名称比较两侧。
+
+<ComponentPreview name="pyramid" height={536} narrowHeight={552} title="人口金字塔" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Residents by age</h3>
+    <p class="card-description">24,520 women and 23,780 men. The second shade is how many more.</p>
+  </div>
+  <figure class="chart" id="residents" style="--chart-height: 20rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('residents'), {
+    type: 'pyramid',
+    label: 'Residents of the harbor district by age, women and men',
+    change: true,
+    labels: ['85+', '80–84', '75–79', '70–74', '65–69', '60–64', '55–59', '50–54', '45–49', '40–44', '35–39', '30–34', '25–29', '20–24', '15–19', '10–14', '5–9', '0–4'],
+    series: [
+      { name: 'Women', values: [980, 860, 1180, 1420, 1390, 1480, 1640, 1820, 1760, 1610, 1590, 1720, 1680, 1350, 1080, 1060, 1010, 890] },
+      { name: 'Men', values: [430, 540, 910, 1230, 1290, 1450, 1650, 1860, 1810, 1660, 1650, 1800, 1790, 1460, 1140, 1110, 1060, 940] }
+    ]
+  })
+})
+</script>`} />
+
+分处名称两边的两根柱子很难靠肉眼比出长短，图表会替读者完成比较：一行中较长的一侧超出另一侧的部分，用同一颜色的另一种深浅绘制，在浅色卡片上更深，在深色卡片上更浅。图例只标明两侧是谁，不解释这段深浅的含义，因此要像本例一样在卡片的说明文字中写清楚，并设置 `change`，让数值提示给出具体的差额。本例中，五十多岁及以下的各档男性略多，从六十岁起则是女性更多，并且年龄越大，差距越大。
+
+## 两侧共用一组分档 \{#sides\}
+
+`series` 包含两侧的数据，左侧在前；`labels` 是两侧共用的分档。各行按给出的顺序从上往下排列，因此年龄金字塔应把年龄最大的一档放在最前面，让最年轻的一档垫底。第三个数据系列既不会绘制，也不会标出名称：要在相同分档上比较两组以上的数据，请用[折线图](/charts/line)或[柱状图](/charts/bar)。
+
+- **各档的跨度一致。** 在一排五岁一档的数据中混进一个十岁的档，会鼓出一块数据里并不存在的凸起。只有最后一档可以像 `85+` 这样不设上限。
+- **刻度只有一套。** 两侧的刻度终点相同，因此两根一样长的柱子代表一样多的数量。两个金字塔并排放置时，用 `max` 让它们的刻度保持一致。
+- **名称要短。** 名称的宽度是从两侧柱子的空间里挤出来的，超过大约 15 个字母的名称会在某个单词之后截断。图表处于[加载中](/components/chart#loading)状态时，名称就已经显示出来，数值到达后版面不会跳动。
+
+原始记录要先按分档计数，再交给图表绘制。下面的每条记录包含年龄和所属组别：
+
+```js name=app.js
+import { chart } from '@master/ui/behaviors/chart.js'
+
+const people = [
+  { age: 34, group: 'women' },
+  { age: 71, group: 'men' },
+  // …
+]
+const width = 5, last = 85
+const starts = Array.from({ length: last / width + 1 }, (_, index) => index * width).reverse()
+const step = (age) => Math.min(Math.floor(age / width) * width, last)
+const count = (group) => starts.map((start) => people.filter((person) => person.group === group && step(person.age) === start).length)
+
+chart(document.querySelector('.chart'), {
+  type: 'pyramid',
+  label: 'Residents by age, women and men',
+  change: true,
+  labels: starts.map((start) => (start === last ? `${start}+` : `${start}–${start + width - 1}`)),
+  series: [
+    { name: 'Women', values: count('women') },
+    { name: 'Men', values: count('men') },
+  ],
+})
+```
+
+## 占比与差值 \{#difference\}
+
+用计数比较，看到的是两组的实际规模。如果其中一组大得多，它的每根柱子都会更长，两边的形状就没法比了：这时应传入各档在本组中的占比。`values: true` 会把数值写在柱子的外端。在此基础上设置 `axis: false`，会去掉刻度数值和细线，让最长的柱子占满它所在的半边。`change` 则会给出每行的差值，出现在数值提示中、屏幕阅读器读出的名称中，以及[图表的表格](/components/chart#table)的单独一列中。
+
+<ComponentPreview name="levels" height={400} narrowHeight={424} title="占比与差值" bodyClass="p-lg" behaviors html={`<div class="card max-w(520) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Levels in engineering</h3>
+    <p class="card-description">Share of each group by level. The second shade is how much more.</p>
+  </div>
+  <figure class="chart" id="levels" style="--chart-height: 13rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('levels'), {
+    type: 'pyramid',
+    label: 'Share of the women and of the men in engineering at each level',
+    labels: ['Principal', 'Staff', 'Senior', 'Mid-level', 'Junior'],
+    values: true,
+    axis: false,
+    format: function (value) { return value + '%' },
+    change: function (points) { return points + ' pts' },
+    series: [
+      { name: 'Women', category: 'violet', values: [3, 8, 24, 35, 30] },
+      { name: 'Men', category: 'teal', values: [6, 12, 31, 30, 21] }
+    ]
+  })
+})
+</script>`} />
+
+两侧各自合计为 100，因此一行反映的是每一组的内部构成，而不是规模大小。无论两组各有多少人，女性中初级职级占 30%，男性中占 21%，相差 9 个百分点。`change` 是较大值减去较小值，不带正负号；差值偏向哪一侧，看旁边的两个数值就知道。设为 `true` 时，差值按 `format` 的方式书写；传入函数时，写出函数的返回值；`words: { change: 'Gap' }` 则把它命名为“Gap”（差距）。
+
+名称和数值占用的是柱子的空间。如果图表太窄，名称两边的两个半区合计不足约 100px，就不会写出数值，不过数值提示中仍能看到。三位数的计数配上本例这样短的名称，在手机上放得下；更长的数值则应保留刻度，它在任何宽度下都能读。
+
+## 何时改用其他形式 \{#choose\}
+
+| 读者需要看到什么 | 使用 |
+| --- | --- |
+| 两组数据各自的分档构成 | 人口金字塔 |
+| 每个对象的两个数值，以及两者相差多少 | [哑铃图](/charts/dumbbell)，它的刻度无需从零开始 |
+| 列表中每个对象的两三个数量 | 并排的[柱状图](/charts/bar) |
+| 对一个问题的回答偏向哪边 | [发散条形图](/charts/diverging) |
+| 一组观测值如何分布 | [直方图](/charts/histogram) |
+
+人口金字塔适用于有先后顺序的分档。地区或产品之间没有顺序，一侧的轮廓也就不说明任何问题，这类数据应该用柱状图，在同一条基线上比较。
+
+## 无障碍 \{#accessibility\}
+
+- 每一行是一个列表项，按 `series` 的顺序读出两侧的数值：“70–74: Women 1,420, Men 1,230”（70–74 岁：女性 1,420，男性 1,230）。启用 `change` 时，最后还会读出差值。
+- 方向键在行之间移动，Home 和 End 键分别跳到第一行和最后一行。
+- 两侧除了颜色不同，还可以凭所在位置区分，图表下方的图例也按同样的左右顺序标出名称。在图例中隐藏一侧后，另一侧仍留在原来的半边，只用一种深浅绘制，刻度也按它重新适配。
+
+[使用图表](/guide/charts#accessibility)介绍了所有图表形式共有的无障碍要点。
+
+## 选项 \{#options\}
+
+| 选项 | 默认值 | 作用 |
+| --- | --- | --- |
+| `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
+| `labels` | `[]` | 各个分档，从最上面一行往下排列 |
+| `series` | `[]` | 两侧的数据，左侧在前：每一项包含 `name` 和 `values`（每个标签对应一个值），还可指定 `category` |
+| `values` | `false` | 在图表足够宽时，把每个数值写在对应柱子的外端 |
+| `change` | `false` | 说明一行中较大的一侧多出多少：设为 `true`，或传入书写该差值的函数 |
+| `max`, `ticks` | 自动适配，`3` | 刻度的终点，以及每一侧大致的刻度数；两侧都从零开始 |
+| `axis` | `true` | 是否显示刻度数值；启用 `values` 时，设为 `false` 会连细线一起去掉 |
+| `format`, `tickFormat` | 由区域设置决定 | 数值和刻度的显示格式 |
+| `current` | 无 | 标记为 `aria-current` 的行的索引 |
+| `legend`, `toggle` | `true` | 是否显示图例，以及图例项是否为复选框 |
+
+所有图表类型共用相同的数值提示、键盘操作、图例、配色和刻度机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['diverging', 'bar', 'dumbbell', 'histogram']} />
+
+<ComponentLinks slugs={['table']} />

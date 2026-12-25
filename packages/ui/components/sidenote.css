@@ -1,0 +1,232 @@
+/*
+ * Sidenote: an aside a sentence can do without, one mark away from it.
+ * The mark is a bare raised figure, not the pill of a citation: a citation says where a claim came from and leaves
+ * for it, a sidenote stays. Its text is a popover written right after the mark, so it is read where it belongs, opens
+ * under its line and closes with Escape; the sheet, its place and its motion are the popover component's own.
+ *
+ * In a breakout of 72rem or more there is room beside a column of 40rem, and the note stands there from the start,
+ * level with its mark: no sheet, small quiet type, nothing to open. The mark is then a figure and no longer a button,
+ * so it takes no stop on the way through the page. A note is placed out of the flow against its mark, so it neither
+ * stretches the paragraph nor leaves a hole in it, starts under the note before it where the two would meet, and at
+ * the end of the article rises until it ends with it.
+ * Only a note in the breakout's own text leaves for the margin, one with no element between it and the breakout that
+ * has a class. A quote, a sheet, a card or a scroll area places and clips what is in it, so a note there would be lost
+ * and take the ones before it along; it stays a button, as every note does in a browser without anchor positioning
+ * and one that is open while the window grows.
+ * On paper nothing opens, so the note is set into its sentence in brackets.
+ *
+ * The figure is --sidenote-number on the note, and a counter shows it on the mark and on the text.
+ */
+
+/* The place of a note: level with its mark, or under the note before it, the nearest one placed already. */
+@position-try --sidenote-level {
+  top: max(anchor(--sidenote-mark top), anchor(--sidenote-body bottom, -1rem) + 1rem);
+  bottom: 0;
+  align-self: start;
+}
+
+/* Too long for what is left of the article under its mark: up from the article's foot, still under the note before it. */
+@position-try --sidenote-foot {
+  top: calc(anchor(--sidenote-body bottom, -1rem) + 1rem);
+  bottom: 0;
+  align-self: end;
+}
+
+@layer components.ui {
+  .sidenote {
+    --sidenote-number: 1;
+    counter-reset: sidenote var(--sidenote-number);
+    anchor-scope: --sidenote-mark;
+
+    /* A button breaks away from the word before it as a picture does. Joined to it, the mark never starts a line. */
+    &::before {
+      content: '\2060';
+      content: '\2060' / '';
+      white-space: nowrap;
+    }
+  }
+
+  .sidenote-mark {
+    display: inline;
+    position: relative;
+    margin: 0;
+    /* What the fill of an open note takes on each side of the figure, clear of the full stop before it. */
+    padding: .125em .2em;
+    border: 0;
+    border-radius: calc(var(--radius-chip) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    background: transparent;
+    color: var(--color-text-strong);
+    font: var(--font-weight-control) max(.625rem, .7em)/1 var(--font-family-figures, var(--font-family-sans));
+    font-feature-settings: inherit;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+    white-space: nowrap;
+    vertical-align: .4em;
+    appearance: none;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    anchor-name: --sidenote-mark;
+
+    /* The figure is drawn and not read out: a counter is left out of a button's name, so the name is words. */
+    &::before {
+      content: counter(sidenote);
+      content: counter(sidenote) / '';
+      text-decoration: underline;
+      text-decoration-color: var(--color-line-strong);
+      text-underline-offset: .25em;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-surface-chip);
+      }
+    }
+
+    /* The note it opens is showing. */
+    &:is(:active, :has(+ .sidenote-body:popover-open)) {
+      background: var(--color-surface-inverse);
+      color: var(--color-text-inverse);
+
+      &::before {
+        text-decoration-color: transparent;
+      }
+    }
+
+    &:focus-visible {
+      @apply --focus-ring;
+    }
+
+    /* A figure is a small thing to hit: 1.5rem of target for a mouse, and what a finger needs on a touch screen. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: min(0px, calc((100% - 1.5rem) / 2));
+    }
+
+    @media (pointer: coarse) {
+      &::after {
+        @apply --touch-target;
+      }
+    }
+
+    @media (forced-colors: active) {
+      color: ButtonText;
+
+      &:has(+ .sidenote-body:popover-open) {
+        forced-color-adjust: none;
+        background: Highlight;
+        color: HighlightText;
+      }
+    }
+  }
+
+  /* The text of the note, on a popover's sheet. */
+  .sidenote-body {
+    --popover-max-width: 20rem;
+    --popover-padding: .75rem .875rem;
+    font-weight: 400;
+    font-size: var(--font-size-secondary);
+    line-height: 1.5;
+    text-align: start;
+    text-wrap: pretty;
+
+    /* Not read out: the note is named by its mark, whose words say the number. */
+    &::before {
+      content: counter(sidenote) '\2002';
+      content: counter(sidenote) '\2002' / '';
+      color: var(--color-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  @supports (top: anchor(--a top)) {
+    /* The column its notes are placed beside. */
+    .breakout:has(.sidenote) {
+      position: relative;
+    }
+
+    @container (inline-size >= 72rem) {
+      .breakout .sidenote-mark:where(:not(:has(+ .sidenote-body:popover-open), .breakout [class] .sidenote .sidenote-mark)) {
+        visibility: hidden;
+        pointer-events: none;
+
+        &::before {
+          visibility: visible;
+          text-decoration: none;
+        }
+      }
+
+      .breakout .sidenote-body:where(:not(:popover-open, .breakout [class] .sidenote .sidenote-body)) {
+        display: block;
+        position: absolute;
+        inset: auto;
+        inset-inline-start: calc(50% + var(--breakout-measure) / 2 + 2rem);
+        /*
+         * Its two places are tried in turn, since the one it is given here has no height and never fits. It is what is
+         * left when the note before it leaves too little room: right under that one, past the end of the article, and
+         * never over another note.
+         */
+        anchor-name: --sidenote-body;
+        top: calc(anchor(--sidenote-body bottom, -1rem) + 1rem);
+        bottom: anchor(--sidenote-body bottom, 100%);
+        align-self: unsafe start;
+        position-area: none;
+        position-try-fallbacks: --sidenote-level, --sidenote-foot;
+        box-sizing: border-box;
+        width: min(14rem, 50cqi - var(--breakout-measure) / 2 - 3rem);
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        padding: 0;
+        overflow: visible;
+        outline: none;
+        background: none;
+        /* Quieter than the text it stands beside; the figure, which ties the two together, is as strong as its mark. */
+        color: var(--color-text-muted);
+        box-shadow: none;
+        font-weight: inherit;
+        opacity: 1;
+        scale: none;
+        transition: none;
+
+        &::before {
+          color: var(--color-text-strong);
+          font-weight: var(--font-weight-control);
+        }
+      }
+    }
+  }
+
+  @media print {
+    .sidenote-mark, .sidenote::before {
+      display: none;
+    }
+
+    .sidenote .sidenote-body {
+      display: inline;
+      position: static;
+      padding: 0;
+      background: none;
+      box-shadow: none;
+      font-size: .875em;
+      opacity: 1;
+      scale: none;
+
+      &::before {
+        content: ' (';
+      }
+
+      &::after {
+        content: ')';
+      }
+    }
+  }
+
+  :is(.sidenote, .sidenote-mark, .sidenote-body)[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+}

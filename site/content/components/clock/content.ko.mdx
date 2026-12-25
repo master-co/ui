@@ -1,0 +1,153 @@
+---
+title: "시계"
+description: "시각을 보여 주는 작고 둥근 문자판으로, 그곳이 낮인지 밤인지도 알려 줍니다."
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+시계는 어느 곳의 지금 시각을 보여 줍니다. 여러 곳을 한꺼번에 살피며 어디가 아직 낮인지 확인하려는 사용자를 위한 것입니다. 시각은 바늘이 알려 줍니다. 낮과 밤은 문자판이 알려 주며, 밝은 페이지에서든 어두운 페이지에서든 6시부터 18시까지는 진주색이고 나머지 시간에는 어둡습니다. 숫자로 적은 시각, 장소, 날짜는 옆에 일반 텍스트로 둡니다.
+
+<ComponentPreview name="default" height={200} mediumHeight={200} narrowHeight={360} title="시계" background="plain" bodyClass="flex items-center justify-center p-lg" caption="시계는 실제로 움직입니다. 짧은 스크립트가 1분에 한 번 바늘을 옮깁니다. 사용자가 있는 곳과 날짜가 다른 곳에는 날짜를 함께 적습니다." html={`<ul class="(list-style:none) m(0) p(0) flex flex-wrap justify-center gap(40) text-sm fg-text-body">
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="America/New_York">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 9; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">New York</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-25T09:17">09:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day></span>
+    </div>
+  </li>
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="Europe/London">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 14; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">London</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-25T14:17">14:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day></span>
+    </div>
+  </li>
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="Asia/Taipei">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 22; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">Taipei</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-25T22:17">22:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day></span>
+    </div>
+  </li>
+  <li class="(width:5.5rem) grid (justify-items:center) gap-sm text-center" data-zone="Australia/Sydney">
+    <span class="clock" aria-hidden="true" style="--clock-hour: 1; --clock-minute: 17"></span>
+    <div class="grid">
+      <span class="font-medium fg-text-strong">Sydney</span>
+      <time class="(font-variant-numeric:tabular-nums)" datetime="2026-12-26T01:17">01:17</time>
+      <span class="text-xs fg-text-muted (min-height:1lh)" data-day>Tomorrow</span>
+    </div>
+  </li>
+</ul>
+<script>
+  var places = document.querySelectorAll('[data-zone]')
+  function read(now, zone) {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'short' }).format(now).split(' ')
+  }
+  function tick() {
+    var now = new Date()
+    var here = read(now)[0]
+    places.forEach(function (place) {
+      var there = read(now, place.dataset.zone)
+      var clock = place.querySelector('.clock')
+      var time = place.querySelector('time')
+      clock.style.setProperty('--clock-hour', Number(there[1].slice(0, 2)))
+      clock.style.setProperty('--clock-minute', Number(there[1].slice(3)))
+      time.dateTime = there.join('T')
+      time.textContent = there[1]
+      place.querySelector('[data-day]').textContent = there[0] > here ? 'Tomorrow' : there[0] < here ? 'Yesterday' : ''
+    })
+    setTimeout(tick, 60000 - Date.now() % 60000)
+  }
+  tick()
+</script>`} />
+
+## 시각 설정 \{#time\}
+
+문자판은 0부터 23까지의 `--clock-hour`와 0부터 59까지의 `--clock-minute`, 두 숫자를 받아 나머지를 모두 정합니다. 두 바늘의 방향, 시와 시 사이에 놓이는 시침의 위치, 문자판의 색이 그것입니다. 낮과 밤은 바늘과 같은 시 값에서 정해지므로 둘이 어긋날 수 없습니다.
+
+서버에서 숫자를 써 두면 스크립트 없이도 페이지를 만든 시점의 시각이 정확히 표시됩니다. 시간을 계속 맞추려면, 위의 예처럼 스크립트가 `Intl.DateTimeFormat`으로 각 시간대의 시와 분을 구해 매분 정각에 다시 씁니다. 시차의 시간 수가 아니라 `Europe/London` 같은 이름을 사용하므로 서머타임도 알아서 반영됩니다. 애니메이션은 없습니다. 분침은 1분에 한 번 6도씩 움직입니다.
+
+## 날짜 \{#day\}
+
+어느 곳의 날짜가 사용자가 있는 곳과 다르면 말로 알려 주고, 같으면 날짜를 생략하세요. 01:17 옆의 “Tomorrow”(내일) 한마디가 한밤중에 잘못 거는 전화를 막아 줍니다. 문자판은 날짜를 알려 줄 수 없습니다.
+
+## 이름 옆에 \{#small\}
+
+`--clock-size`는 지름을 정하며, 바늘과 눈금은 여기에 맞춰집니다. 2.5rem 이하에서는 눈금 열두 개가 서로 뭉치므로 12시, 3시, 6시, 9시에만 눈금이 있습니다. 1.75rem이면 시계는 행 끝에서 낮과 밤을 한눈에 구분해 주는 표시가 되고, 전화해도 되는지는 옆의 시각이 알려 줍니다. 1.5rem보다 작으면 바늘이 너무 짧아 읽을 수 없으므로 시각만 적으세요.
+
+<ComponentPreview name="small" height={272} title="이름 옆에 둔 시계" background="plain" bodyClass="flex justify-center p-lg" html={`<ul class="(list-style:none) m(0) p(0) w-full max-w(360) text-sm fg-text-body">
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="Asia/Taipei">
+    <img class="avatar" src="/demo/people/pohan-chen.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Po-han Chen</span><span class="text-xs fg-text-muted">Taipei<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T22:17">22:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 22; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="Asia/Seoul">
+    <img class="avatar" src="/demo/people/seoyeon-kim.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Seo-yeon Kim</span><span class="text-xs fg-text-muted">Seoul<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T23:17">23:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 23; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="Europe/London">
+    <img class="avatar" src="/demo/people/misaki-sato.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Misaki Sato</span><span class="text-xs fg-text-muted">London<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T14:17">14:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 14; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+  <li class="flex flex-wrap items-center gap-sm py-xs" data-zone="America/New_York">
+    <img class="avatar" src="/demo/people/kenta-nakamura.webp" alt="" width="64" height="64">
+    <span class="grid (flex:1) (min-width:min-content)"><span class="fg-text-strong">Kenta Nakamura</span><span class="text-xs fg-text-muted">New York<span data-day></span></span></span>
+    <time class="ml-auto (font-variant-numeric:tabular-nums)" datetime="2026-12-25T09:17">09:17</time>
+    <span class="clock" aria-hidden="true" style="--clock-hour: 9; --clock-minute: 17; --clock-size: 1.75rem"></span>
+  </li>
+</ul>
+<script>
+  var places = document.querySelectorAll('[data-zone]')
+  function read(now, zone) {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'short' }).format(now).split(' ')
+  }
+  function tick() {
+    var now = new Date()
+    var here = read(now)[0]
+    places.forEach(function (place) {
+      var there = read(now, place.dataset.zone)
+      var clock = place.querySelector('.clock')
+      var time = place.querySelector('time')
+      clock.style.setProperty('--clock-hour', Number(there[1].slice(0, 2)))
+      clock.style.setProperty('--clock-minute', Number(there[1].slice(3)))
+      time.dateTime = there.join('T')
+      time.textContent = there[1]
+      place.querySelector('[data-day]').textContent = there[0] > here ? ', tomorrow' : there[0] < here ? ', yesterday' : ''
+    })
+    setTimeout(tick, 60000 - Date.now() % 60000)
+  }
+  tick()
+</script>`} />
+
+시각 하나에는 시계가 필요 없습니다. “Call at 14:00”(14:00에 통화)은 어떤 문자판보다 빨리 읽히며, 그 옆의 시계는 장식일 뿐입니다.
+
+## 접근성 \{#accessibility\}
+
+문자판에는 `aria-hidden="true"`를 지정합니다. 옆의 `<time>`에 있는 시각을 반복해 보여 줄 뿐이기 때문입니다. 스크린 리더는 장소, 시각, 날짜를 읽습니다. 목록을 라이브 영역으로 만들지 마세요. 그러면 매분 읽어 줍니다. 강제 색상에서도 문자판의 밝고 어두움은 그대로 유지됩니다. 이 두 색이 문자판이 전하는 내용이기 때문입니다. 또 글자색 윤곽선이 더해집니다.
+
+## 클래스 \{#classes\}
+
+<ContractTable name="clock" />
+
+## 사용자 지정 속성 \{#custom-properties\}
+
+<ContractTable name="clock" show="properties" />
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['countdown', 'gauge', 'stat', 'calendar']} />
+
+## 소스 \{#source\}
+
+<ComponentSource name="clock" />

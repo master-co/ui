@@ -1,0 +1,73 @@
+---
+title: "功能旗標"
+description: "專案各環境的功能旗標：每個旗標在哪裡開啟、多少比例的訪客用得到、最後由誰修改，以及在正式上線前先問一次。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+功能旗標讓「部署了什麼」和「訪客看到什麼」分開。使用者來到這個頁面，可能是要對測試人員開啟某個功能、在它證明可靠後擴大範圍，或在出事的那天趕緊關掉。它是一個[表格](/components/table)，每個環境各有一個[開關](/components/switch)，而會影響訪客的那一欄行為和其他欄不同。同事可以做什麼屬於[權限](/blocks/permissions)，使用者為自己選擇的是[通知設定](/blocks/notification-settings)；兩者都不是旗標。
+
+<PagePreview name="default" title="功能旗標" example="feature-flags" caption="Preview 和 staging 環境立即生效。在 production 開啟 prices-fallback 時，它會問一開始給多少訪客；按下某個比例即可擴大範圍；關閉任何旗標則什麼都不問。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **名稱就是程式碼裡的名稱**，用等寬字體，因為那是大家搜尋的依據。下方那行說明訪客會察覺到什麼，給不讀程式碼的人看。
+- **每個環境一個開關，依變更推進的順序排列。** 橫向讀一列，就知道旗標走到哪裡：preview 已開、staging 已開、production 還沒。
+- **只有 production 會詢問，而且只在開啟時。** 詢問中說明誰即將看到它、預設從最小比例開始，按鈕寫明會做什麼：「Turn on for 5%」（對 5% 開啟）。回答之前開關保持關閉。如果旗標在 staging 是關的，詢問中也會指出；重新開啟的旗標一律從最小比例重新開始。
+- **關閉從不詢問。** 發版出問題時，使用者伸手要按的就是這個開關，這時跳出對話框，浪費的正是關鍵的那一分鐘。
+- **比例以按鈕形式放在開關旁。** 它打開一個[彈出面板](/components/popover)，裡面的滑桿同時以人數和百分比表示比例。按下按鈕前什麼都不會改變。旗標關閉時，該位置寫著「Off」（關閉），沒有人需要靠滑鈕在哪一側來分辨 production 是開是關。
+- **列尾是最後修改者**，有問題知道找誰。你一做修改，那裡就換成你。
+- **空間窄時一次只顯示一個環境。** 手機上一列擠三個開關，就是三次按錯的機會。清單上方的分段控制項用來選環境，預設是 production。
+
+沒有任何旗標的專案，在表格的位置說明如何建立第一個；已經對所有人開啟好幾個月的旗標，會在表格下方列出名稱：它的程式碼可以移除了。
+
+## 擴大範圍安全嗎 \{#rollout\}
+
+有人去看它造成什麼影響，比例才有意義。在旗標頁面旁，或在寄給開啟者的訊息中，要問的只有一件事：用到它的人有沒有因此受害？
+
+<PagePreview name="rollout" title="擴大範圍安全嗎" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={352} tabletHeight={352} phoneHeight={392} html={`<section class="card container-inline max-w(560) mx-auto" aria-labelledby="rollout-title">
+  <header class="card-header">
+    <h2 class="card-title" id="rollout-title">passkey-signup shows no harm so far</h2>
+    <span class="card-action"><span class="badge">On for 5%</span></span>
+    <p class="card-description">Seven days, 8,680 visits with it and 164,920 without.</p>
+  </header>
+  <div class="card-body">
+    <table class="table table-compact" aria-labelledby="rollout-title" style="--table-padding-x: 0px">
+      <thead>
+        <tr class="table-row"><th class="table-heading" scope="col">Of all visits</th><th class="table-heading table-numeric" scope="col">With it</th><th class="table-heading table-numeric" scope="col">Without</th></tr>
+      </thead>
+      <tbody>
+        <tr class="table-row"><th class="table-cell" scope="row">Saw an error</th><td class="table-cell table-numeric fg-text-strong">0.12%</td><td class="table-cell table-numeric">0.12%</td></tr>
+        <tr class="table-row"><th class="table-cell" scope="row">Began to sign up</th><td class="table-cell table-numeric fg-text-strong">4.2%</td><td class="table-cell table-numeric">4.1%</td></tr>
+        <tr class="table-row"><th class="table-cell" scope="row">Finished signing up</th><td class="table-cell table-numeric fg-text-strong">3.3%</td><td class="table-cell table-numeric">2.9%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <footer class="card-footer">
+    <button type="button" class="btn">Turn off</button>
+    <button type="button" class="btn btn-primary">Widen to 25%</button>
+  </footer>
+</section>`} />
+
+兩組並排比較，標題宣稱的不超過它們能證明的：8,680 次造訪中出現 10 個錯誤，代表沒有跡象顯示有害，不代表情況變好。如果使用新功能的人中有更多人遇到錯誤，標題會直接說明，「Turn off」（關閉）則成為主要按鈕。
+
+## 哪些功能需要腳本 \{#script\}
+
+`main.js` 在問題獲得回答前不讓 production 旗標的開關切換、讓滑桿下方的數字保持正確，並在空間窄時只顯示一個環境。對話框、彈出面板、開關和滑桿都是瀏覽器原生的。
+
+## 無障礙 \{#accessibility\}
+
+- 每個開關以旗標和環境命名，例如「region-pricing in production」（production 中的 region-pricing），脫離所在列也看得懂。
+- 彈出面板是以旗標命名的 `dialog`：「Share of visitors with region-pricing」（使用 region-pricing 的訪客比例）。
+- 詢問是一個 `alertdialog`。開啟時焦點在「Keep it off」（保持關閉），按 <kbd class="kbd">Esc</kbd> 效果相同，焦點回到開關。
+- 比例是原生的範圍滑桿：方向鍵以 5 為單位調整，<kbd class="kbd">Enter</kbd> 儲存。螢幕閱讀器會讀出百分比。
+- 每次變更由一個 `role="status"` 播報一次，包含旗標、環境和比例。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['table', 'switch', 'dialog', 'popover', 'slider', 'choice', 'segmented', 'avatar']} />
+
+<ComponentLinks kind="blocks" slugs={['variables', 'audit-log', 'permissions']} />

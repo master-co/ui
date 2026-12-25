@@ -1,0 +1,68 @@
+---
+title: "任务运行"
+description: "一条流水线的一次运行，按阶段和任务列出：什么通过了、什么失败了、什么因此根本没启动、各花了多久，失败的任务可以重新运行。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+收到消息说部署没发出去之后，人们打开的就是任务运行页。他们想知道是什么卡住了、连带耽误了什么、要不要再试一次。各阶段按运行顺序排列，每个任务是[列表](/components/list)中的一行，失败的任务已经在下面展开，以其步骤的[执行轨迹](/components/trace)呈现。
+
+<PagePreview name="default" title="任务运行" example="job-run" touchHeight={{ desktop: 728, tablet: 856, phone: 1192 }} caption="打开任意任务查看步骤。重新运行浏览器测试：已通过的结果保留，后续任务自动接着跑，中途也可以停止。这里的时钟比实际快八倍。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **第一句话就回答了整页要说的事**：哪个任务失败了、什么都没发布出去、线上站点现在提供的是什么。只想知道访客有没有受影响的人读到这里就可以停了。
+- **阶段是带编号的列。** 同一列里的任务并行运行，上一列通过后下一列才开始。中等宽度下排成两列，手机上一列，这时仍能靠编号看出先后。
+- **只有失败带颜色。** 通过的任务是一个低调的对勾，从未启动的任务是一个空心圆环加“Not run”（未运行）字样。红色记号是页面上唯一跳出来的东西，因为要看的就是它。
+- **每行末尾是耗时**，用等宽数字，目光顺着右缘扫下来就能找到慢的任务。
+- **任务在原位展开。** 选中的行从凹槽中浮起，成为一块小的凸起面板，步骤显示在各阶段下方。失败的步骤用测试打印出的那几行说明原因，而不是摆出整份[日志](/blocks/log-viewer)。
+- **没启动的任务说明它在等什么。** 别的任务写耗时的位置，它写“Waits for browser tests”（等待浏览器测试），免得有人去找一个并不存在的错误。
+- **主按钮写明要重新运行哪个任务。** 已通过的不会重跑。运行期间按钮换成“Stop”（停止），全部通过后换成通往站点的链接。
+
+## 时间花在哪里 \{#time\}
+
+一次全部通过但仍然太慢的运行，带来的是另一个问题。按同一时间刻度画成[甘特图](/components/gantt)，就能看出哪些任务是并行的，大家又都在等哪一个。
+
+<PagePreview name="time" title="时间花在哪里" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={448} tabletHeight={448} phoneHeight={640} html={`<section class="card container-inline max-w(760) mx-auto" aria-labelledby="run-time-title">
+  <header class="card-header">
+    <h2 class="card-title" id="run-time-title">Browser tests take 1 min 4 s of 2 min 27 s</h2>
+    <p class="card-description">Deployment of 4f021c8, <time datetime="2026-12-25T11:40">today at 11:40</time>. Lint and types already run beside the unit tests.</p>
+  </header>
+  <div class="card-body">
+    <ol class="gantt" style="--gantt-from: 0; --gantt-to: 5" aria-label="Jobs, by when they ran">
+      <li class="gantt-row gantt-scale" aria-hidden="true"><ol class="gantt-ticks"><li>0 s</li><li>30 s</li><li>1 min</li><li>1:30</li><li>2 min</li></ol></li>
+      <li class="gantt-row" style="--from: 0; --to: .3"><span class="gantt-label">Lint <span class="text-xs fg-text-muted font-regular">9 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:00 to 0:09</span></span></li>
+      <li class="gantt-row" style="--from: 0; --to: .233"><span class="gantt-label">Types <span class="text-xs fg-text-muted font-regular">7 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:00 to 0:07</span></span></li>
+      <li class="gantt-row" style="--from: 0; --to: .6"><span class="gantt-label">Unit tests <span class="text-xs fg-text-muted font-regular">18 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:00 to 0:18</span></span></li>
+      <li class="gantt-row" style="--from: .6; --to: 2.2"><span class="gantt-label">Build <span class="text-xs fg-text-muted font-regular">48 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:18 to 1:06</span></span></li>
+      <li class="gantt-row" aria-current="true" style="--from: 2.2; --to: 4.333"><span class="gantt-label">Browser tests <span class="text-xs fg-text-muted font-regular">1 min 4 s</span></span><span class="gantt-bar"><span class="sr-only">from 1:06 to 2:10</span></span></li>
+      <li class="gantt-row" style="--from: 2.2; --to: 3.233"><span class="gantt-label">Accessibility <span class="text-xs fg-text-muted font-regular">31 s</span></span><span class="gantt-bar"><span class="sr-only">from 1:06 to 1:37</span></span></li>
+      <li class="gantt-row" style="--from: 4.333; --to: 4.8"><span class="gantt-label">Send to regions <span class="text-xs fg-text-muted font-regular">14 s</span></span><span class="gantt-bar"><span class="sr-only">from 2:10 to 2:24</span></span></li>
+      <li class="gantt-row" style="--from: 4.8; --to: 4.9"><span class="gantt-label">Switch atlas.dev <span class="text-xs fg-text-muted font-regular">3 s</span></span><span class="gantt-bar"><span class="sr-only">from 2:24 to 2:27</span></span></li>
+    </ol>
+  </div>
+</section>`} />
+
+标题就是结论，它说的那根条形正是用墨色画出的那一根。每个任务的耗时写在名称旁边，因为多数条形太短，放不下；起止时间提供给屏幕阅读器。
+
+## 哪些操作需要脚本 \{#script\}
+
+这次运行和失败任务的步骤是服务器写好的标记。`main.js` 负责展开任务、重新启动运行并绘制其报告的内容。运行期间，步骤区跟随正在运行的任务，直到读者打开别的任务：此后页面停在读者所看的位置。
+
+## 无障碍 \{#accessibility\}
+
+- 阶段是一个有序列表，因此编号对屏幕阅读器隐藏，它会自行计数。每个阶段有一个标题和一个任务列表，所以在读到任务之前会先听到“Test, 2 items”（测试，2 项）。
+- 每行先说状态再说时间，如“Browser tests, Failed, 1 min 4 s”（浏览器测试，失败，1 分 4 秒）。记号是隐藏的，任何状态都不只靠颜色表达。
+- 展开的任务标记为 `aria-current`，其所在行用 `aria-controls` 指明它填充的区域。
+- 启动和停止会把焦点移到接替原按钮位置的按钮上。每个任务开始、运行停止和结束都由一个 `role="status"` 播报，并说明已完成几个任务；秒数不播报。
+
+## 相关内容 \{#related\}
+
+如果列表里每一行都要等上一行，就用不着阶段：那是[执行轨迹](/components/trace)。由人来执行的步骤用[步骤条](/components/steps)，已经发生、带时间的事件用[时间线](/components/timeline)。任务打印出的日志行在[日志查看器](/blocks/log-viewer)中阅读。
+
+<ComponentLinks slugs={['list', 'trace', 'gantt', 'badge', 'code', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['log-viewer', 'change-review', 'webhooks']} />

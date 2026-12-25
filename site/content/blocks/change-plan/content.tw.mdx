@@ -1,0 +1,85 @@
+---
+title: "變更方案"
+description: "一側是各方案，另一側是所選方案帶來的改變：今天要付多少，或什麼會停止、要先決定什麼。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+變更方案是一個決定，今天有價格，日後有後果，而多數產品只呈現其中一項。這個區塊在一側放方案，另一側說明所選方案會改變什麼：一筆當著讀者的面算出的金額，或什麼會停止、哪一天停止。
+
+<PagePreview name="default" title="變更方案" example="change-plan" caption="逐一選擇各方案並閱讀面板。先不選專案就試著改用 Hobby，再選一個專案試一次，然後改變心意。不會向任何卡片扣款。「Another card」（改用其他卡片）、「Talk to sales」（聯絡業務）和「Go to billing」（前往帳務）通往本預覽沒有的頁面。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **標題下方那行說明現況**：席位數、方案，以及什麼都不改的話下次會扣多少。
+- **方案是單選按鈕。** 每個方案是一個[選項](/components/choice)，附一句話和一個價格，價格以五個席位計，而不是單一席位，因為沒有人只付一個席位的錢。完整比較在[定價](/blocks/pricing)頁面，讀者到這裡時已經看過。
+- **目前的方案也在清單裡。** 它寫著「What you have now」（目前方案），它的面板沒有按鈕。
+- **金額是一道算式。** 一年的費用，扣掉 12 月已付但未使用的七天，再加稅。少了中間那一行，總額就會變成一個得寫信問客服的數字。
+- **按鈕寫出金額**，和算式最後一行的數字相同。下方是付款卡片（附[改用其他卡片](/blocks/payment-methods)的連結），以及續訂的日期和價格。
+- **降級和升級一樣簡短。** 它說明從哪一天起、什麼會停止，以及誰會失去存取權，並指名道姓。
+- **必須先決定的事，就在這裡問。** Hobby 只容得下一個專案，因此面板放了[下拉選單](/components/select)。叫讀者先離開去刪掉十一個專案的按鈕，就是一堵牆。
+- **Enterprise 沒有價格，並說明原因**，以及多久內會有人回覆。
+- **失敗時要交代錢的去向。** 卡片遭拒表示沒有扣任何款項。若遲遲沒有回應，卡片可能已經扣款，因此那一行請讀者去查發票，而不是再按按鈕。
+
+金額請在伺服器上計算，再隨頁面送出。在瀏覽器中算出的總和，可能和實際扣款差一分錢。每筆付款都附上冪等性金鑰（idempotency key），第二次按下就不會重複扣款。打開區塊時，預先選好讀者為之而來的方案，或他們目前的方案。尚未登記卡片的首次付款，應該放在[結帳](/pages/checkout)。來這裡是要離開而不是比較的人，[取消方案](/blocks/cancel-plan)更適合，它的結局同樣是 Hobby。
+
+## 降級 \{#down\}
+
+單獨使用同一個面板，給已經在[定價](/blocks/pricing)頁面或電子郵件中選了 Hobby 的讀者。它放得進[對話框](/components/dialog)。這是一個不需腳本即可運作的表單：瀏覽器會在送出前要求選擇專案。留下的按鈕大小相同，並不更搶眼。
+
+<PagePreview name="down" title="降級" height={496} tabletHeight={496} phoneHeight={584} bodyClass="flex items-center justify-center p-lg bg-surface-tray fg-text-body text-sm min-h(496)" html={`<section class="sheet container-inline w-full max-w(480) p-xl" aria-labelledby="change-plan-down">
+  <form class="flex flex-col gap-lg" action="#change-plan-down">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-lg" id="change-plan-down">Hobby from Friday 1&nbsp;January</h2>
+      <p class="m(0)">Until then Pro goes on, since December is paid. After that you pay&nbsp;nothing.</p>
+    </div>
+    <ul class="bullets">
+      <li class="bullets-item">Eleven of your 12 projects go offline. They are kept until <time datetime="2027-04-01">1&nbsp;April</time>.</li>
+      <li class="bullets-item">Po-han, Misaki, Seo-yeon and Kenta lose their access.</li>
+      <li class="bullets-item">Analytics and the firewall are switched off.</li>
+    </ul>
+    <div class="field">
+      <label for="change-x-keep">Project that stays online</label>
+      <select class="select" id="change-x-keep" name="keep" required aria-describedby="change-x-keep-error">
+        <option class="select-option" value="" selected>Choose one</option>
+        <option class="select-option">Storefront</option>
+        <option class="select-option">Docs</option>
+        <option class="select-option">Status page</option>
+        <option class="select-option">Marketing site</option>
+        <option class="select-option">Checkout</option>
+        <option class="select-option">Dashboard</option>
+        <option class="select-option">API</option>
+        <option class="select-option">Blog</option>
+        <option class="select-option">Changelog</option>
+        <option class="select-option">Careers</option>
+        <option class="select-option">Design system</option>
+        <option class="select-option">Playground</option>
+      </select>
+      <span class="field-error" id="change-x-keep-error">Choose the project that stays online.</span>
+    </div>
+    <div class="flex flex-col gap-xs flex-row@container(--sm) justify-end@container(--sm)">
+      <a class="btn" href="#change-plan-down">Stay on Pro</a>
+      <button type="submit" class="btn btn-primary">Move to Hobby on 1&nbsp;January</button>
+    </div>
+  </form>
+</section>`} />
+
+## 無障礙 \{#accessibility\}
+
+- 各方案放在帶有 legend 的 `<fieldset>` 中，因此方向鍵可在它們之間移動，每個方案會連同說明句和價格一起讀出。
+- 選擇會改變旁邊的面板，並由一行 `role="status"` 說出決定性的事實：「Pro, paid yearly: $984.29 is due today.」（Pro，年繳：今天應付 $984.29。）
+- 金額是一個 `<dl>`，每筆與名稱一起讀出。折抵金額使用真正的減號。
+- 尚未選專案時，按鈕不裝作停用。按下去焦點移到下拉選單，理由顯示在其下方。
+- 失敗訊息放在剛按下的按鈕上方的 `role="alert"` 一行中，焦點留在按鈕上。
+- 完成後，結果取代表單的位置，其標題取得焦點。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['choice', 'surface', 'heading', 'select', 'bullets', 'button', 'spinner', 'link']} />
+
+<ComponentLinks kind="blocks" slugs={['pricing', 'billing-summary', 'payment-methods', 'cancel-plan']} />
+
+<ComponentLinks kind="pages" slugs={['checkout']} />

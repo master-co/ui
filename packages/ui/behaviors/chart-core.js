@@ -46,13 +46,13 @@
  */
 
 /**
- * @typedef {'line' | 'area' | 'bar' | 'scatter' | 'pie' | 'donut' | 'rings' | 'radar' | 'waterfall' | 'range' | 'dumbbell' | 'slope' | 'bump' | 'marimekko' | 'histogram' | 'box' | 'heatmap' | 'funnel' | 'waffle' | 'treemap' | 'sunburst' | 'bullet' | 'pareto'} ChartType
+ * @typedef {'line' | 'area' | 'bar' | 'scatter' | 'pie' | 'donut' | 'rings' | 'radar' | 'waterfall' | 'range' | 'dumbbell' | 'slope' | 'bump' | 'marimekko' | 'histogram' | 'box' | 'heatmap' | 'funnel' | 'waffle' | 'treemap' | 'sunburst' | 'bullet' | 'pareto' | 'pyramid' | 'diverging' | 'strip'} ChartType
  */
 
 /**
  * @typedef {object} ChartSeries
  * @property {string} name What the series is called, in the legend and beside its values.
- * @property {(number | null)[]} [values] One value to a label: a line's, an area's, a bar's, a radar's, a slope's, a bump's, a marimekko's, a waterfall's steps or a heatmap's row. `null` leaves a gap. For a histogram or a box, the raw readings.
+ * @property {(number | null)[]} [values] One value to a label: a line's, an area's, a bar's, a radar's, a slope's, a bump's, a marimekko's, a waterfall's steps, a side of a pyramid, an answer of a diverging chart or a heatmap's row. `null` leaves a gap. For a histogram, a box or a strip, the raw readings.
  * @property {(number | null)[]} [low] The lower end of what a value may be, one to a label: with `high`, a band around a line or a whisker on a bar.
  * @property {(number | null)[]} [high] The upper end.
  * @property {([number, number] | null)[]} [ranges] A range chart's spans, one to a label: where each begins and ends.
@@ -61,7 +61,7 @@
  * @property {number[]} [bands] A bullet's row: where each of its bands ends, in order, from the first, which begins at the scale's start, to the last: `[150, 225, 300]` is three, poor to good. The chart's `grades` names them.
  * @property {number} [max] What a ring is full at. The chart's `max`, or 100, by default.
  * @property {{ x: number | string | Date, y: number, size?: number, label?: string }[]} [points] A scatter's points; with `size`, bubbles. An `x` is a number, or a moment where the scale across is one of time.
- * @property {{ name: string, value: number }[]} [children] A sunburst's parts of this part.
+ * @property {{ name: string, value: number }[]} [children] A sunburst's parts of this part. In a strip plot, readings that have names, in place of `values`: a service, a person, a build.
  * @property {string} [category] A palette name for its category class, such as `blue` for `category-blue`.
  * @property {'line' | 'area' | 'bar'} [type] Another mark for this series than the chart's, such as a line over bars.
  * @property {number | false} [partial] In a line, an area or a bar chart, the index of the point of this series whose period is still running, where the chart's `partial` is not every series': this year's line runs into a month half over while last year's is whole. `false` leaves the series out of the chart's `partial`.
@@ -87,13 +87,13 @@
  * @property {ChartSeries[]} [series]
  * @property {string[]} [hidden] The names of the series left out, as the legend's unchecked boxes say.
  * @property {boolean | 'percent' | 'stream'} [stacked] Bars, or areas, stand on each other instead of side by side. `percent` makes every stack a whole; `stream` centers stacked areas on a middle line.
- * @property {boolean} [horizontal] Bars, ranges, dumbbells, boxes and a waterfall's steps run across, one row to a label. A bullet runs across unless this is false.
+ * @property {boolean} [horizontal] Bars, ranges, dumbbells, boxes and a waterfall's steps run across, one row to a label. A bullet and a strip plot run across unless this is false; a pyramid and a diverging chart always do.
  * @property {'bar' | 'lollipop'} [mark] How a bar is drawn: `lollipop` is a stem with a dot at its end.
  * @property {'smooth' | 'linear' | 'step'} [curve] How a line goes from point to point. `smooth` never overshoots a value.
- * @property {number} [min] Where the scale starts. 0, or the lowest value below it, by default; a scatter, a range and a box start near their lowest.
+ * @property {number} [min] Where the scale starts. 0, or the lowest value below it, by default; a scatter, a range, a box and a strip start near their lowest. A pyramid's two sides always start at zero.
  * @property {number} [max] Where the scale ends. A round number above the highest value by default. A histogram's grows past it to hold a count above it. A funnel's widest stage fills the plot unless `max` is wider, so two funnels given one `max` are drawn to one scale; and a waffle with `unit` has room for `max` of what is counted, so two waffles given one `max` have cells of one size.
  * @property {number} [ticks] About how many steps the scale is marked in. 4 by default.
- * @property {boolean} [axis] Whether the scale's figures are written. False leaves its hairlines alone, for a small chart whose bars are read against each other.
+ * @property {boolean} [axis] Whether the scale's figures are written. False leaves its hairlines alone, for a small chart whose bars are read against each other. A pyramid that writes its values keeps only its two baselines then.
  * @property {(value: number) => string} [format] How a value is written beside its name.
  * @property {(value: number) => string} [tickFormat] How a tick is written. Compact once the scale reaches 10,000 by default.
  * @property {number} [xMin] A scatter's scale across, as `min`. A histogram's runs from the round step at or under it, and further to hold a reading below it.
@@ -101,7 +101,7 @@
  * @property {number} [xTicks]
  * @property {(value: number) => string} [xFormat]
  * @property {boolean} [dots] A line's points are always marked, not only the one under the pointer.
- * @property {boolean} [values] Every bar's value is written at its end, and every cell's value on a heatmap's cell, in a plot wide enough for the widest of them. A bullet writes each row's value after the plot.
+ * @property {boolean} [values] Every bar's value is written at its end, and every cell's value on a heatmap's cell, in a plot wide enough for the widest of them. A bullet writes each row's value after the plot, a pyramid both of a row's at the outer ends of its bars, where the halves keep room enough to be read, a diverging chart each share on its part where it fits, and a strip plot each median beside its rule, where the rows are far enough apart.
  * @property {number} [current] The index of the point that is the point of the chart: it is marked `aria-current`.
  * @property {number} [partial] The index of a point whose period is still running, such as this month so far, counted as `current` is. In a line, an area or a bar chart its bars are hatched and the line into it and out of it is dashed, so it is not read as a fall, and its name says so. A series with a `partial` of its own keeps that one instead.
  * @property {boolean} [legend] Whether a legend is written. With two series or more by default; a heatmap's is the scale of its tone, written unless this is false.
@@ -113,18 +113,19 @@
  * @property {number[]} [subtotals] In a waterfall, the indices of the labels that are subtotals: each is a bar on the baseline at the count there, such as gross profit before the costs that follow it, and its own value is not read.
  * @property {'up' | 'down'} [good] Which way a waterfall's step is good. `up` by default: a step up is drawn in the success ink and a step down in the danger ink. `down` for what is spent, costs, where a step up is the danger ink.
  * @property {'first' | 'previous' | false} [share] What a funnel's stage writes after its value: its share of the first stage, `first` by default; of the stage before it, `previous`, which is the step's conversion; or nothing, `false`.
- * @property {boolean | ((change: number) => string)} [change] A dumbbell and a slope write the change of each row or line, from its first value to its last, signed: beyond a dumbbell's further end, and after a line's last value, `55 (-27)  Virginia`. The readout says it last. It is written as `format` writes a value, or by a function given here, for a change that is not a value: `(change) => change + ' pts'` for a change between two shares, which `%` would say as a share of the first. A plus is put before a rise.
+ * @property {boolean | ((change: number) => string)} [change] A dumbbell and a slope write the change of each row or line, from its first value to its last, signed: beyond a dumbbell's further end, and after a line's last value, `55 (-27)  Virginia`. The readout says it last. It is written as `format` writes a value, or by a function given here, for a change that is not a value: `(change) => change + ' pts'` for a change between two shares, which `%` would say as a share of the first. A plus is put before a rise. In a pyramid it is how much more the larger side of a row holds, with no sign, said in the readout and the table.
+ * @property {'split' | 'apart'} [neutral] In a diverging chart with an odd count of series, where the one in the middle stands: `split`, the default, on zero with half of it to either side, or `apart`, on a line of its own after the others, so that both sides begin at zero.
  * @property {string[]} [grades] The names of a bullet's bands, in order from the first to the last: `['Poor', 'Fair', 'Good']`. A row's value says the band it stands in.
  * @property {number} [unit] In a waffle, what one cell counts. Each part takes a cell for each `unit` of its value, and the cells are as many as the parts fill, in a grid as near a square as they make, in place of a hundred that are each a percent. With `max` the grid is as near a square as that many would make, and the cells fill it from the foot.
  * @property {string | string[]} [highlight] The series the chart is about, by name, in a line, an area or a bar chart, a pie, a donut, a radar, a slope and a bump: the others step back, as they do beside the pointer, and keep their colors and their places in the legend and the readout. Their point under the pointer or with the focus shows them whole. Unlike `quiet`, which makes a series context, a muted ink read last, it takes nothing away from the others.
  * @property {number} [bins] About how many bins a histogram sorts its readings into. Chosen from their count by default.
  * @property {boolean} [ascending] In a bump chart, the lowest value ranks first.
- * @property {{ min?: string, q1?: string, median?: string, q3?: string, max?: string, partial?: string, above?: string, below?: string, within?: string, missing?: string, label?: string, time?: string, series?: string, name?: string, value?: string, share?: string, change?: string, level?: string, from?: string, to?: string, low?: string, high?: string, count?: string, outliers?: string, x?: string, y?: string, size?: string, target?: string, grade?: string, cumulative?: string, conversion?: string }} [words] The words the chart writes, in the page's language: the names of a box plot's five figures, `Min`, `Q1`, `Median`, `Q3` and `Max` by default, and `partial`, what follows the name of a period still running, `so far` by default, written `Dec (so far)`. A `partial` that holds `{label}` is the whole name instead, with the label put there: `{label}（至今）` writes `12 月（至今）`. `above`, `below` and `within` say where a value stands against a reference, `above Target 200`; each may hold `{label}` the same way. `missing` is what a heatmap's cell or a bullet's row with no reading says, `No data` by default. The rest are the headings of the chart's table, which `chartRows()` writes: `label` over the names along the scale, `Label` by default, where a page says `Month` or `Region`; `time`, `series`, `name`, `value`, `share`, `change`, `level` (a waterfall's running total), `from`, `to`, `low`, `high`, `count`, `outliers`, `x`, `y`, `size`, `target`, `grade`, `cumulative` (a Pareto's running share) and `conversion` (a funnel's share of the stage before), each its own word in English by default. `value`, `target`, `cumulative` and `change` also name the rows of the readout that say them.
+ * @property {{ min?: string, q1?: string, median?: string, q3?: string, max?: string, partial?: string, above?: string, below?: string, within?: string, missing?: string, label?: string, time?: string, series?: string, name?: string, value?: string, share?: string, change?: string, level?: string, from?: string, to?: string, low?: string, high?: string, count?: string, outliers?: string, x?: string, y?: string, size?: string, target?: string, grade?: string, cumulative?: string, conversion?: string, reading?: string }} [words] The words the chart writes, in the page's language: the names of a box plot's five figures, `Min`, `Q1`, `Median`, `Q3` and `Max` by default, and `partial`, what follows the name of a period still running, `so far` by default, written `Dec (so far)`. A `partial` that holds `{label}` is the whole name instead, with the label put there: `{label}（至今）` writes `12 月（至今）`. `above`, `below` and `within` say where a value stands against a reference, `above Target 200`; each may hold `{label}` the same way. `missing` is what a heatmap's cell or a bullet's row with no reading says, `No data` by default. The rest are the headings of the chart's table, which `chartRows()` writes: `label` over the names along the scale, `Label` by default, where a page says `Month` or `Region`; `time`, `series`, `name`, `value`, `share`, `change`, `level` (a waterfall's running total), `from`, `to`, `low`, `high`, `count`, `outliers`, `x`, `y`, `size`, `target`, `grade`, `cumulative` (a Pareto's running share) and `conversion` (a funnel's share of the stage before), each its own word in English by default. `value`, `target`, `cumulative` and `change` also name the rows of the readout that say them; a pyramid's `change` is `Difference` by default. `reading`, `Reading`, names a strip plot's reading that has no name of its own, beside `median` and `count`.
  * @property {(Date | number | string)[]} [times] When each step is, in place of `labels`, in a line or an area chart: a `Date`, a timestamp in milliseconds or a date string to a point, in order. The points stand where their times fall, so uneven moments are drawn unevenly apart, and the scale under them is marked at the hours, days, weeks, months or years that suit its span.
  * @property {string} [timeZone] An IANA time zone the times are written in, such as `Asia/Tokyo`: where a day begins, and what a moment is called. The reader's own by default; give it when a server writes the chart, so both sides agree.
  * @property {'linear' | 'log'} [scale] `log` marks the scale in powers of ten, each as far from the next, for values that span orders of magnitude, in a line, an area, a bar chart or a scatter. A value of zero or under has no place on it: it stands at the foot of the plot.
  * @property {'linear' | 'log' | 'time'} [xScale] A scatter's scale across: `log` as `scale`, or `time`, where each point's `x` is a moment and the scale is marked as `times` are.
- * @property {ChartReference[]} [references] Values and moments the page names on the plot, in a line, an area or a bar chart, a histogram, a scatter and a Pareto chart, whose values are shares in percent: a dashed line at a `value` of the scale or `at` a place along the other one, or a band `from` a value `to` another, each with its `label` written beside it. The scale grows to hold them, the plot's name says them, and where one series is drawn each point says which side of a value it is on.
+ * @property {ChartReference[]} [references] Values and moments the page names on the plot, in a line, an area or a bar chart, a histogram, a scatter, a strip plot and a Pareto chart, whose values are shares in percent: a dashed line at a `value` of the scale or `at` a place along the other one, or a band `from` a value `to` another, each with its `label` written beside it. The scale grows to hold them, the plot's name says them, and where one series is drawn each point says which side of a value it is on.
  * @property {number} [midpoint] In a heatmap, the value that means neither side, such as 0 for a change or a correlation: a cell is as dark as its value is far from it, in one color over it and another under it, and the scale reaches as far under it as over it.
  * @property {string} [empty] What the plot says, in words, when there is nothing to draw: no series, or no value among them. `No data` by default; say what is missing, such as `No requests in this period`. An empty string writes nothing.
  * @property {string} [locale] A BCP 47 tag for the numbers. `en-US` by default.
@@ -158,7 +159,8 @@
  * @typedef {object} ChartPoint What one step of the scale, one slice, one ring, one tile or one dot holds.
  * @property {number} index Its place in order. A point that is one series, a slice, a ring, a stage, a tile or a line of a slope, is counted as its series is given, and a dot and a cell as the data holds them, so the index of a point does not move when the legend hides another.
  * @property {number} [series] The index, in the series as given, of the one series the point belongs to: a slice, a ring, a dot, a box, a cell's row. A step of a scale, which holds a value of every series, has none.
- * @property {number} [child] In a sunburst, the index of the part's child the point is, among its children as given.
+ * @property {number[]} [also] The other indices it answers to, as `current`, `selected` and `point` count them: in a strip plot, those of the readings that share its value.
+ * @property {number} [child] In a sunburst, the index of the part's child the point is, among its children as given. In a strip plot, that of the reading among its series', the first where several share a value.
  * @property {string} label Its name: the readout's title.
  * @property {string} text The sentence that says it: its accessible name.
  * @property {boolean} current
@@ -180,14 +182,16 @@
  * @property {boolean} stretch The canvas stretches to the plot instead of keeping its shape.
  * @property {number} gutter How many digits wide the labels beside the plot are.
  * @property {number} tail How many digits wide what is written after the plot is.
+ * @property {number} middle How many digits wide the names between the two halves of a pyramid are: the halves stand that far apart. 0 in every other form.
+ * @property {number} free In a strip plot that writes its medians, how much of the plot stands free between a median's rule and the row, or the group, beside it: the room of its figure, a share of the plot's height, or of its width where the groups stand up. 0 in every other form.
  * @property {boolean} foot Whether labels stand under the plot.
- * @property {{ x1: string, y1: string, x2: string, y2: string, base: boolean }[]} grid
+ * @property {{ x1: string, y1: string, x2: string, y2: string, base: boolean, side?: 'before' | 'after' }[]} grid The scale's hairlines. In a pyramid each belongs to a `side`, the half before the names or the one after them, and moves with it.
  * @property {{ text: string, classes: string, x: string, y: string, at: [number, number] | null, need?: number, until?: number, over?: boolean }[]} ticks A figure of the scale or a name along it. `at` is its place as shares of the plot, for what the stylesheet places: a name under the plot, which is kept inside it, and a name around a radar. A name under the plot is written from a plot `need` em wide, and only `until` it is that wide where a longer form of it takes its place. A figure that stands among the marks, as a radar's do up its first spoke, is written `over` them, so a line that passes it is cut by its halo instead of crossing it.
  * @property {{ kind: string, classes: string, d: string, category?: string, tone?: number }[]} paths What is drawn in the canvas and belongs to no point: a line, an area, a web.
  * @property {ChartPoint[]} points
- * @property {{ text: string, classes: string, x: string, y: string, rule?: number, room?: number, need?: number, until?: number, tone?: number, tall?: number }[]} values What is written on the plot: a bar's value, a line's name at its end, a tile's name, a cell's value, a reference's label. A value written on a heatmap's cell carries the cell's `tone`, so it is written in the color that is read on it. A tile's name and value are shown from a plot `need` em wide, where the tile, `tall` as a share of the plot's height, has the room of their lines. A bar's value with a reference's line beyond it carries how far the line is, `rule`, as a share of the plot, and the `room` in em it needs before the line: with less, the stylesheet writes it past the line. A reference's label in the plot is shown from a plot `need` em wide, and its key over the plot `until` then, `room` em before the plot's end; a label a line higher over the plot is there `until` the plot is that wide.
+ * @property {{ text: string, classes: string, x: string, y: string, rule?: number, room?: number, need?: number, until?: number, tone?: number, tall?: number }[]} values What is written on the plot: a bar's value, a line's name at its end, a tile's name, a cell's value, a reference's label. A value written on a heatmap's cell carries the cell's `tone`, so it is written in the color that is read on it. A tile's name and value are shown from a plot `need` em wide, where the tile, `tall` as a share of the plot's height, has the room of their lines. A bar's value with a reference's line beyond it carries how far the line is, `rule`, as a share of the plot, and the `room` in em it needs before the line: with less, the stylesheet writes it past the line. A reference's label in the plot is shown from a plot `need` em wide, and its key over the plot `until` then, `room` em before the plot's end; a label a line higher over the plot is there `until` the plot is that wide. One that begins at its line over a strip plot carries `rule` too, how far the plot's end is from the line, and moves back by what it is longer.
  * @property {{ classes: string, x1: string, y1: string, x2: string, y2: string, rule?: number, room?: number, need?: number, until?: number, frame?: boolean }[]} rules The lines of the references, drawn over the marks. A part of a line that stops short of a value is moved by `room` em, and by the share `rule` where the value steps past another line, drawn from a plot `need` em wide, where more than a stray dash of it is left, and in a `frame`, the plot's own box, which cuts it at the plot's edge; the sample of a key stands `room` em before the plot's end `until` the plot is that wide.
- * @property {{ name: string, category?: string, mark: string, hidden: boolean, value?: string }[]} legend
+ * @property {{ name: string, category?: string, mark: string, hidden: boolean, value?: string, tone?: number }[]} legend The entries of the legend. A series drawn in a step of its color carries it, as a mark's `tone` is, and its key is drawn in that step.
  * @property {{ low: string, high: string, steps: number[], label: string, category?: string, under?: { steps: number[], category: string } } | null} scale A scale of tone in place of the legend: what the lightest and the darkest of a form's marks stand for, the tones from one to the other, each as a mark's `tone` is, and the name it is read by, which says both ends. Around a midpoint the scale has two sides: `under` holds the tones from the low end down to the midpoint, in the color of the values under it, and they are written before `steps`, which go on from the midpoint to the high end.
  * @property {string} empty What the plot says when there is nothing to draw; empty while there is, and while the legend hides every series.
  * @property {boolean} toggle
@@ -214,10 +218,10 @@
  * @property {(value: number, series?: ChartSeries) => string} format How a value is written: a series' own `format`, given the series, or the chart's.
  * @property {(series: ChartEntry) => string} dim What a series' marks carry beside their own classes when the chart's `highlight` leaves it out: ` chart-series-dim`, or nothing. A quiet series, already a muted ink, is left as it is.
  * @property {(ticks: number[], own?: (value: number) => string) => (value: number) => string} tickFormat How a scale's ticks are written: in full, or compact once the scale reaches 10,000.
- * @property {(describe?: (series: ChartEntry, shown: boolean) => { mark?: string, value?: string }) => void} legend Writes the legend's entries, when the chart has one.
- * @property {(axis: ChartScale, options?: { across?: boolean, format?: (value: number) => string, lines?: boolean, weigh?: (value: number) => number }) => void} valueAxis Writes a scale's hairlines and figures: up the plot, or across it, where its figures give way as names do, those on the finest step first. With `weigh`, the figures of the lightest weight give way first instead.
+ * @property {(describe?: (series: ChartEntry, shown: boolean) => { mark?: string, value?: string, category?: string, tone?: number }, order?: ChartEntry[]) => void} legend Writes the legend's entries, when the chart has one: of every series, the quiet ones last, or of those in `order`, in that order.
+ * @property {(axis: ChartScale, options?: { across?: boolean, format?: (value: number) => string, lines?: boolean, weigh?: (value: number) => number, side?: 'before' | 'after' }) => void} valueAxis Writes a scale's hairlines and figures: up the plot, or across it, where its figures give way as names do, those on the finest step first. With `weigh`, the figures of the lightest weight give way first instead. With `side` it is the scale of one half of a pyramid, and moves with that half.
  * @property {(labels: string[], middle: (index: number) => number, options?: { across?: boolean, edges?: boolean, whole?: boolean, weigh?: (index: number) => number, anchor?: number }) => void} nameAxis Writes the names along the other side: beside the plot, or under it, a dozen at most, each with the width of plot it needs. With `edges` they are the names of a line that runs from one edge of the plot to the other. With `weigh`, the names of the lightest weight give way first where the plot is narrow, all of one weight together, and those of the heaviest by halves. With `whole` they are moments the form chose, not the names of points: every one is written, whole or not at all.
- * @property {(scales: { value?: (value: number) => number, at?: (place: number | string | Date) => number | null, across?: boolean, joined?: boolean }) => void} references Writes the chart's references: `value` says where a value stands along the scale and `at` where a place stands along the other one, each as a share of the plot. With `across` the scale runs across. With `joined` the dots of a series are the points of a line, which a label keeps clear of as it does of a bar. Call it after the points and the values at their ends are written: a label keeps clear of them and carries the width of plot it is clear from, with its key for a narrower one, the label of a line down the plot stands over the plot, and a value a line would cross is given what the stylesheet needs to write it past the line.
+ * @property {(scales: { value?: (value: number) => number, at?: (place: number | string | Date) => number | null, across?: boolean, joined?: boolean, hang?: number }) => void} references Writes the chart's references: `value` says where a value stands along the scale and `at` where a place stands along the other one, each as a share of the plot. With `across` the scale runs across. With `joined` the dots of a series are the points of a line, which a label keeps clear of as it does of a bar. With `hang` a label over the plot may reach that many em over the room before it, rather than be written in the plot. Call it after the points and the values at their ends are written: a label keeps clear of them and carries the width of plot it is clear from, with its key for a narrower one, the label of a line down the plot stands over the plot, and a value a line would cross is given what the stylesheet needs to write it past the line.
  * @property {(number: number, value?: (value: number) => number) => string} against Where a value stands against the references that are values, in words, to end a point's sentence with: `, above Target 200`. Empty with none. `value` is the scale the references are drawn on, as `references` takes it: one that has no place on it is not drawn, and not said.
  * @property {(here: (at: number | string | Date) => boolean) => string} noted The labels of the references that stand at a place along the other scale, joined: what the point there adds to its name. `here` says whether a reference's `at` is that point's place.
  * @property {(values: (Date | number | string)[], names?: (string | undefined)[]) => { moments: number[], name: (index: number) => string, at?: (moment: number) => number, write?: () => void }} time Reads moments, each a `Date`, a timestamp or a date string. `moments` are their milliseconds, NaN for one that is no time; `name` writes the moment at an index as its point says it, or the name given for it. With two moments apart, `at` says where a moment stands across the plot and `write` writes the scale under it, marked at the hours, days, weeks, months or years that suit its span.
@@ -236,6 +240,7 @@
  * @property {typeof real} real
  * @property {typeof width} width
  * @property {typeof brief} brief
+ * @property {typeof cut} cut
  * @property {typeof add} add
  * @property {typeof span} span
  * @property {typeof numbers} numbers
@@ -267,7 +272,7 @@
  * @property {(text: string) => string} running The name of a period still running, as `words.partial` writes it.
  * @property {(values: unknown[]) => { moments: number[], name: (index: number) => string }} time Reads moments as the chart does: their milliseconds, NaN for one that is no time, and the name each point says its own by.
  * @property {(moment: number) => ChartCell} when A cell that holds a moment: its ISO 8601 string, and no text of its own.
- * @property {() => Pick<ChartTable, 'columns' | 'rows'>} matrix The table of a row to a label and a column to a series, for a type of the form that holds one.
+ * @property {(own?: ChartEntry[] | ChartData['series']) => Pick<ChartTable, 'columns' | 'rows'>} matrix The table of a row to a label and a column to a series, for a type of the form that holds one; of the series given, where the form draws only those.
  * @property {ChartKit['tickFormat']} tickFormat
  * @property {typeof scale} scale
  * @property {typeof moment} moment
@@ -914,6 +919,8 @@ export function chartLayout(config = {}) {
     stretch: true,
     gutter: 0,
     tail: 0,
+    middle: 0,
+    free: 0,
     foot: false,
     grid: [],
     ticks: [],
@@ -935,10 +942,10 @@ export function chartLayout(config = {}) {
   const tickFormat = (ticks, own) => own ?? figures(config.locale, ticks)
 
   /** @type {ChartKit['legend']} */
-  const legend = (describe) => {
-    if (!(config.legend ?? all.length > 1)) return
+  const legend = (describe, order = [...all.filter((series) => !series.quiet), ...all.filter((series) => series.quiet)]) => {
+    if (!(config.legend ?? order.length > 1)) return
     // A quiet series is named last, after what it is the context of, with a mark of its own ink.
-    layout.legend = [...all.filter((series) => !series.quiet), ...all.filter((series) => series.quiet)].map((series) => {
+    layout.legend = order.map((series) => {
       const key = { name: series.name, category: series.category, mark: 'chart-key-mark', hidden: hiddenNames.has(series.name), ...describe?.(series, !hiddenNames.has(series.name)) }
       // A key steps back with its series, so the legend says which one the chart is about.
       return series.quiet ? { ...key, mark: `${key.mark} chart-series-quiet` } : { ...key, mark: `${key.mark}${dim(series)}` }
@@ -958,7 +965,7 @@ export function chartLayout(config = {}) {
       const share = clamp(axis.at(step), 0, 1)
       const base = step === 0 || (axis.start > 0 && step === axis.start) || (axis.end < 0 && step === axis.end)
       if (options.across) {
-        if (options.lines !== false) layout.grid.push({ x1: percent(share), y1: '0', x2: percent(share), y2: '100%', base })
+        if (options.lines !== false) layout.grid.push({ x1: percent(share), y1: '0', x2: percent(share), y2: '100%', base, ...(options.side ? { side: options.side } : null) })
         across.push({ index: order, text: write(step), at: share })
       } else {
         if (options.lines !== false) layout.grid.push({ x1: '0', y1: percent(1 - share), x2: '100%', y2: percent(1 - share), base })
@@ -968,7 +975,7 @@ export function chartLayout(config = {}) {
     // Across, the figures stand under the plot as names do, each on its hairline, and give way as names do: those on
     // the finest step first, all of them together, then those on the next rounder step, so what is left is still
     // a scale of round numbers evenly apart.
-    if (across.length && config.axis !== false) foot(across, { figures: true, weigh: (index) => options.weigh?.(axis.ticks[index]) ?? (axis.log ? Number(decade(axis.ticks[index])) : rounder(axis.ticks, axis.ticks[index])) }, -1)
+    if (across.length && config.axis !== false) foot(across, { figures: true, side: options.side, weigh: (index) => options.weigh?.(axis.ticks[index]) ?? (axis.log ? Number(decade(axis.ticks[index])) : rounder(axis.ticks, axis.ticks[index])) }, -1)
   }
 
   /** The names written along the plot, which stay when there is nothing to draw: the period is known, its values are not. */
@@ -978,7 +985,7 @@ export function chartLayout(config = {}) {
    * Writes what stands under the plot, names or the figures of a scale that runs across, each with the width of plot
    * it needs, so that those written at one width never touch.
    * @param {{ index: number, text: string, at: number }[]} kept Each with its place along the plot, from 0 to 1.
-   * @param {{ edges?: boolean, figures?: boolean, whole?: boolean, weigh?: (index: number) => number }} options
+   * @param {{ edges?: boolean, figures?: boolean, whole?: boolean, side?: 'before' | 'after', weigh?: (index: number) => number }} options
    * @param {number} first The place among them of the one that never gives way; -1 for the first of the heaviest.
    */
   const foot = (kept, options, first) => {
@@ -1074,7 +1081,7 @@ export function chartLayout(config = {}) {
         let need = state.need
         for (const later of states.slice(order + 1)) if (later.level <= rank(place) && later.texts[place] === text) need = later.need
         if (text === written || need >= until) continue
-        const tick = { text, classes: `chart-tick chart-tick-x${options.edges ? ' chart-tick-start' : ''}`, x: percent(name.at), y: '100%', at: /** @type {[number, number]} */ ([round(name.at, 4), 1]), need, ...(until === Infinity ? null : { until }) }
+        const tick = { text, classes: `chart-tick chart-tick-x${options.edges ? ' chart-tick-start' : ''}${options.side ? ` chart-tick-${options.side}` : ''}`, x: percent(name.at), y: '100%', at: /** @type {[number, number]} */ ([round(name.at, 4), 1]), need, ...(until === Infinity ? null : { until }) }
         if (!options.figures) named.add(tick)
         layout.ticks.push(tick)
         written = text
@@ -1147,7 +1154,7 @@ export function chartLayout(config = {}) {
   const noted = (here) => marked.filter((reference) => !real(reference.value) && !(real(reference.from) && real(reference.to)) && reference.at !== undefined && reference.at !== null && here(reference.at)).map((reference) => reference.label).join(', ')
 
   /** @type {ChartKit['references']} */
-  const references = ({ value, at, across = false, joined = false }) => {
+  const references = ({ value, at, across = false, joined = false, hang = 0 }) => {
     // Whether a label has room turns on the plot's width, which only the stylesheet knows. So no place is judged for
     // one width: each is counted as the width of plot, in em, from which it is clear, and what is written carries
     // that for the stylesheet to compare with the plot it is in. A height is counted for the shortest plot, 10em of
@@ -1198,6 +1205,8 @@ export function chartLayout(config = {}) {
       const place = reference.at === undefined || reference.at === null || !at ? null : at(reference.at)
       return place === null || !(place >= -0.0005 && place <= 1.0005) ? [] : [{ reference, tone, kind: 'at', level: across, place: clamp(place, 0, 1), far: clamp(place, 0, 1) }]
     })
+    // What the form itself rules across its rows, a strip plot's medians, is kept clear of as a mark is.
+    for (const rule of layout.rules) hold(Math.min(share(rule.x1), share(rule.x2)), Math.min(share(rule.y1), share(rule.y2)) - 0.01, Math.max(share(rule.x1), share(rule.x2)), Math.max(share(rule.y1), share(rule.y2)) + 0.01, 0.2, 0.2)
     // A label keeps clear of the other lines as well: one across the plot, one down it.
     for (const each of placed) {
       if (each.kind === 'band') continue
@@ -1209,9 +1218,24 @@ export function chartLayout(config = {}) {
     const stands = placed.filter((each) => each.kind === 'value').map((each) => each.place)
     /** @type {{ x: number, y: number, long: number, moved: number }[]} */
     const stood = []
+    // What a strip plot writes in its rows, its medians, is held where it stands and never moved. The first row's
+    // stands right under the line of words over the plot, where a label over it would read as one caption with it, and
+    // over the first of low rows it reaches into that line.
+    /** @type {typeof row} */
+    const raised = []
     for (const written of layout.values) {
-      if (written.classes !== (across ? 'chart-value chart-value-across' : 'chart-value')) continue
       const long = span(written.text)
+      if (/chart-value-(median|missing)/.test(written.classes)) {
+        const [x, y] = [share(written.x), share(written.y)]
+        const [before, after] = written.classes.includes('chart-value-end') ? [long, 0] : /chart-value-(start|across)/.test(written.classes) ? [0, long + 1] : [long / 2, long / 2]
+        if (!across) hold(x, y - 0.08, x, y + 0.08, before, after)
+        else if (y < Math.min(layout.free, 0.16)) {
+          const [near, gap] = y < 0.05 ? [false, 0.4] : [true, 0]
+          raised.push({ x, from: -before - gap, to: after + gap, since: 0, until: Infinity, high: 0, near })
+        }
+        continue
+      }
+      if (written.classes !== (across ? 'chart-value chart-value-across' : 'chart-value')) continue
       const [x, y] = [share(written.x), share(written.y)]
       const figure = (/** @type {number} */ x, /** @type {number} */ y) => (across ? hold(x, y - 0.08, x, y + 0.08, 0, long + 1) : hold(x, y - tall, x, y - 0.04, long / 2 + 0.4, long / 2 + 0.4))
       figure(x, y)
@@ -1307,8 +1331,8 @@ export function chartLayout(config = {}) {
     keys.sort((a, b) => b.until - a.until)
     // What stands over the plot: a place across it, and its reach in em from there. Each is in the first line
     // from a plot `since` wide `until` one that wide, and a line higher from one `rise` wide, or any, until one
-    // `high` wide.
-    /** @type {{ x: number, from: number, to: number, since: number, until: number, rise?: number, high: number }[]} */
+    // `high` wide. What is `near` stands under the first line and not in it.
+    /** @type {{ x: number, from: number, to: number, since: number, until: number, rise?: number, high: number, near?: boolean }[]} */
     const row = []
     /** The width of plot, in em, from which two in one line there are apart: none where they never meet. */
     const apart = (/** @type {{ x: number, from: number, to: number }} */ a, /** @type {{ x: number, from: number, to: number }} */ b) => {
@@ -1316,6 +1340,7 @@ export function chartLayout(config = {}) {
       const [low, high] = a.x < b.x ? [a, b] : [b, a]
       return Math.max(0, (low.to - high.from) / (high.x - low.x))
     }
+    row.push(...raised)
     // A value over a tall bar reaches into the first line there.
     if (!across) for (const value of stood) if (value.y - value.moved - tall < -clear) row.push({ x: value.x, from: -value.long / 2 - 0.4, to: value.long / 2 + 0.4, since: 0, until: Infinity, high: 0 })
 
@@ -1325,22 +1350,36 @@ export function chartLayout(config = {}) {
       // It begins at the line, or ends at it where that side has room in the narrowest plot and the other has not.
       // A band's label begins at its near edge or ends at its far one.
       const long = span(each.reference.label) + 0.4
-      const sides = [{ x: each.place, from: 0, to: long, start: true, fits: long / Math.max(1 - each.place, 0.0001) }, { x: each.far, from: -long, to: 0, start: false, fits: long / Math.max(each.far, 0.0001) }].filter((side) => side.fits <= plot)
+      const sides = [{ x: each.place, from: 0, to: long, start: true, fits: long / Math.max(1 - each.place, 0.0001) }, { x: each.far, from: -long, to: 0, start: false, fits: (long - hang) / Math.max(each.far, 0.0001) }].filter((side) => side.fits <= plot || (side.start && raised.length))
       if (!sides.length) return null
+      // Over a strip plot's first median the side after the line is open to a label of any length, since one written in
+      // the plot would stand on that median: where the label is too long for the side, the stylesheet, told how far the
+      // plot's end is, moves it back to end there.
+      const end = { x: 1, from: 0.4 - long, to: 0 }
+      /** The width of plot from which a label on one side is clear of another, or of a figure under it. */
+      const clears = (/** @type {typeof sides[number]} */ side, /** @type {typeof row[number]} */ other) => {
+        const width = Math.max(apart(side, other), side.fits > plot ? Math.min(side.fits, apart(end, other)) : 0)
+        // Letters are counted about a fifth wider than most faces draw them. In one line that keeps a gap. A figure under
+        // the line needs none: where only the count has the label over it, no line of room is made for that.
+        return other.near && width <= plot * 1.2 ? 0 : width
+      }
       // Where a value, a key or another label stands in its way it is a line higher, until the plot is wide
       // enough for them to be apart, or the other has left the first line. A line higher it must be clear of the
       // labels that are a line higher too. It takes the side that holds it clear of those in the narrowest plot,
       // and of two that do, the one it comes down first on.
       const [side, until] = sides.map((side) => {
-        const until = Math.max(0, ...line.map((other) => (apart(side, other) > other.since ? Math.min(apart(side, other), other.until) : 0)))
+        const until = Math.max(0, ...line.map((other) => (clears(side, other) > other.since ? Math.min(clears(side, other), other.until) : 0)))
         const meets = Math.max(0, ...line.map((other) => {
-          const meets = Math.min(until, other.high, apart(side, other))
+          const meets = Math.min(until, other.high, clears(side, other))
           return meets > (other.rise ?? 0) ? meets : 0
         }))
         return /** @type {const} */ ([side, until, meets])
-      }).sort((a, b) => Math.max(a[0].fits, a[2], least) - Math.max(b[0].fits, b[2], least) || Math.max(a[1], least) - Math.max(b[1], least))[0]
-      line.push({ x: side.x, from: side.from, to: side.to, since: until > least ? until : 0, until: Infinity, high: until > least ? until : 0 })
-      return { side, until }
+      }).sort((a, b) => (raised.length ? Math.max(a[2], least) - Math.max(b[2], least) || Math.max(a[1], least) - Math.max(b[1], least) : 0) || Math.max(a[0].fits, a[2], least) - Math.max(b[0].fits, b[2], least) || Math.max(a[1], least) - Math.max(b[1], least))[0]
+      const since = until > least ? until : 0
+      line.push({ x: side.x, from: side.from, to: side.to, since, until: Infinity, high: since })
+      if (side.fits <= plot) return { side, until }
+      line.push({ ...end, since, until: side.fits, high: Math.min(since, side.fits) })
+      return { side, until, rule: round(1 - side.x, 4) }
     }
     // The width at which each such label comes down to the first line, were no key over the plot.
     const alone = [...row]
@@ -1426,8 +1465,9 @@ export function chartLayout(config = {}) {
       if (each.level) continue
       // A line down the plot crosses every row of it, so its label stands over the plot, at the line's top end.
       const at = over(each, row)
-      if (at) out.values.push({ text: reference.label, classes: `chart-note${at.side.start ? ' chart-note-start' : ''} chart-note-over${at.until > least ? ' chart-note-high' : ''}`, x: percent(at.side.x), y: '0%', ...(at.until > least && Number.isFinite(at.until) ? { until: up(at.until) } : null) })
-      // A label too long for either side is written beside the line, within the plot, on the side with more room.
+      if (at) out.values.push({ text: reference.label, classes: `chart-note${at.side.start ? ' chart-note-start' : ''} chart-note-over${at.until > least ? ' chart-note-high' : ''}`, x: percent(at.side.x), y: '0%', ...(at.rule === undefined ? null : { rule: at.rule }), ...(at.until > least && Number.isFinite(at.until) ? { until: up(at.until) } : null) })
+      // A label too long for either side is written beside the line, within the plot, on the side with more room. Over
+      // the medians of a strip plot none is.
       else out.values.push({ text: reference.label, classes: `chart-note${place < 0.5 ? ' chart-note-start' : ''} chart-note-under`, x: percent(place), y: '0%' })
     }
     for (const each of placed) {
@@ -1439,7 +1479,7 @@ export function chartLayout(config = {}) {
     }
   }
 
-  form({ type, config, layout, all, shown, format, dim, tickFormat, legend, valueAxis, nameAxis, references, against, noted, time, scale, logScale, moment, curve, segments, runs, pen, sector, circle, round, percent, clamp, real, width, brief, add, span, numbers })
+  form({ type, config, layout, all, shown, format, dim, tickFormat, legend, valueAxis, nameAxis, references, against, noted, time, scale, logScale, moment, curve, segments, runs, pen, sector, circle, round, percent, clamp, real, width, brief, cut, add, span, numbers })
 
   // Values over columns stand side by side as the names under them do, but at the heights of their bars. Two that are
   // near one height and closer than they are wide would be written over each other: from the plot that parts the
@@ -1465,9 +1505,12 @@ export function chartLayout(config = {}) {
     || !!series.children?.some((child) => real(child?.value))
   if (!shown.some(holds) || !layout.points.some((point) => point.marks.length)) {
     const centered = !layout.stretch
-    layout.grid = centered ? [] : [layout.grid.find((line) => line.base) ?? { x1: '0', y1: '100%', x2: '100%', y2: '100%', base: true }]
+    // The two halves of a pyramid stand on a line each.
+    const halves = layout.grid.filter((line) => line.base && line.side)
+    layout.grid = centered ? [] : halves.length ? halves : [layout.grid.find((line) => line.base) ?? { x1: '0', y1: '100%', x2: '100%', y2: '100%', base: true }]
     layout.paths = centered ? [{ kind: 'web', classes: 'chart-web', d: circle(50) }] : []
-    layout.ticks = layout.ticks.filter((tick) => named.has(tick))
+    // So do the names that stand in the plot, between a pyramid's halves or over their rows, and the room they take.
+    layout.ticks = layout.ticks.filter((tick) => named.has(tick) || /chart-tick-(between|over)/.test(tick.classes))
     layout.points = []
     layout.values = []
     // A reference stands on a scale, and a scale of nothing is not written: it goes with the figures.
@@ -1477,6 +1520,7 @@ export function chartLayout(config = {}) {
     layout.scale = null
     layout.gutter = 0
     layout.tail = 0
+    layout.free = 0
     const hiding = hiddenNames.size > 0 && chartLayout({ ...config, hidden: [] }).points.length > 0
     layout.empty = hiding ? '' : config.empty ?? 'No data'
   }
@@ -1527,16 +1571,16 @@ function plotMarkup(layout) {
     const style = [mark.tone === undefined ? '' : `--chart-tone: ${mark.tone}%`, mark.size === undefined ? '' : `--chart-dot: ${mark.size}px`].filter(Boolean).join('; ') || undefined
     if (mark.kind === 'bar') return element('rect', { class: classes, x: mark.x, y: mark.y, width: mark.width, height: mark.height, style, ...named(mark) })
     if (mark.kind === 'dot') return element('circle', { class: classes, cx: mark.cx, cy: mark.cy, r: mark.r, style, ...named(mark) })
-    if (mark.kind === 'line') return element('line', { class: classes, x1: mark.x1, y1: mark.y1, x2: mark.x2, y2: mark.y2, ...named(mark) })
+    if (mark.kind === 'line') return element('line', { class: classes, x1: mark.x1, y1: mark.y1, x2: mark.x2, y2: mark.y2, style, ...named(mark) })
     return element('path', { class: classes, d: mark.d, 'stroke-width': mark.stroke, pathLength: mark.kind === 'arc' ? 1 : undefined, style, ...named(mark) })
   }
   const points = layout.points.map((point) => {
     const hit = !point.hit ? '' : 'd' in point.hit ? element('path', { class: 'chart-hit', d: point.hit.d }) : 'r' in point.hit ? element('circle', { class: 'chart-hit', cx: point.hit.cx, cy: point.hit.cy, r: point.hit.r }) : element('rect', { class: 'chart-hit', x: point.hit.x, y: point.hit.y, width: point.hit.width, height: point.hit.height })
     const cursor = point.cursor ? element('line', { class: 'chart-cursor', ...point.cursor }) : ''
     const place = `--chart-x: ${point.x}; --chart-y: ${point.y}; --chart-reach: ${point.reach}; --chart-index: ${point.index}`
-    return element('g', { class: 'chart-point', role: 'listitem', 'aria-label': point.text, 'aria-current': point.current ? 'true' : undefined, 'data-label': point.label, 'data-series': point.series, 'data-child': point.child, style: place }, hit + cursor + point.marks.map(mark).join(''))
+    return element('g', { class: 'chart-point', role: 'listitem', 'aria-label': point.text, 'aria-current': point.current ? 'true' : undefined, 'data-label': point.label, 'data-series': point.series, 'data-child': point.child, 'data-also': point.also?.join(' '), style: place }, hit + cursor + point.marks.map(mark).join(''))
   }).join('')
-  const grid = layout.grid.map((line) => element('line', { class: line.base ? 'chart-grid chart-grid-base' : 'chart-grid', x1: line.x1, y1: line.y1, x2: line.x2, y2: line.y2 })).join('')
+  const grid = layout.grid.map((line) => element('line', { class: `chart-grid${line.base ? ' chart-grid-base' : ''}${line.side ? ` chart-grid-${line.side}` : ''}`, x1: line.x1, y1: line.y1, x2: line.x2, y2: line.y2 })).join('')
   const tick = (/** @type {ChartLayout['ticks'][number]} */ tick) => element('text', { class: tick.classes, x: tick.x, y: tick.y, style: tickStyle(tick) }, escape(tick.text))
   const ticks = layout.ticks.filter((each) => !each.over).map(tick).join('')
   // A figure among the marks stands over them, under what is written on them.
@@ -1563,7 +1607,7 @@ function bodyMarkup(layout) {
 /** @param {ChartLayout} layout */
 function legendMarkup(layout) {
   return layout.legend.map((key) => {
-    const entry = element('span', { class: key.mark }, '') + escape(key.name) + (key.value === undefined ? '' : element('span', { class: 'chart-key-value' }, escape(key.value)))
+    const entry = element('span', { class: key.mark, style: key.tone === undefined ? undefined : `--chart-tone: ${key.tone}%` }, '') + escape(key.name) + (key.value === undefined ? '' : element('span', { class: 'chart-key-value' }, escape(key.value)))
     const classes = classed('chart-key', key.category)
     return layout.toggle ? element('label', { class: classes }, element('input', { type: 'checkbox', class: 'chart-key-input', value: key.name, checked: !key.hidden }) + entry) : element('li', { class: classes }, entry)
   }).join('')
@@ -1593,7 +1637,7 @@ function legendElement(layout) {
  */
 export function chartMarkup(chart) {
   const layout = 'points' in chart && 'paths' in chart ? /** @type {ChartLayout} */ (chart) : chartLayout(/** @type {ChartConfig} */ (chart))
-  return element('div', { class: 'chart-body', style: `--chart-gutter: ${layout.gutter}; --chart-tail: ${layout.tail}` }, bodyMarkup(layout)) + legendElement(layout)
+  return element('div', { class: 'chart-body', style: `--chart-gutter: ${layout.gutter}; --chart-tail: ${layout.tail}${layout.middle ? `; --chart-middle: ${layout.middle}` : ''}${layout.free ? `; --chart-free: ${layout.free}` : ''}` }, bodyMarkup(layout)) + legendElement(layout)
 }
 
 /**
@@ -1605,11 +1649,11 @@ export function chartMarkup(chart) {
 
 /**
  * @typedef {object} ChartSelectDetail What `chartselect` says: the point chosen. Once it is let go, `values` is empty and the rest are null.
- * @property {number | null} index Its index, counted as `current` is: a label's place along the scale, a slice's or a ring's place among the series as given, a dot's or a cell's place in the data. It does not move when the legend hides another series.
+ * @property {number | null} index Its index, counted as `current` is: a label's place along the scale, a slice's or a ring's place among the series as given, a dot's or a cell's place in the data, a strip plot's reading counted through every series. It does not move when the legend hides another series.
  * @property {string | null} label Its name as the readout's title says it: a step's label, a box's or a line's series. Empty where the readout has no title: a slice, a ring, a stage, a unit of a waffle, a tile, a dot with no label.
  * @property {string | null} name What the point is called, whatever its form: its label where it has one, and otherwise the name of the series or the part it is, `Chrome` for a slice, `iOS` for a slice of a sunburst's outer ring.
  * @property {number | null} series The index, in the series as given, hidden ones counted, of the one series the point belongs to. Null for a step of a scale, which holds a value of every series.
- * @property {number | null} child In a sunburst, the index of the part's child the point is, among its children as given; null for any other point.
+ * @property {number | null} child In a sunburst, the index of the part's child the point is, among its children as given. In a strip plot, that of the reading in its series' `values` or `children`, the first of them where several share the value. Null for any other point.
  * @property {{ name: string, value: string }[]} values What the readout says of the point: each series, or figure, by name with its value as it is written.
  */
 
@@ -1674,9 +1718,11 @@ export function chartCore(root, options = {}) {
     const index = /** @type {SVGElement} */ (point).style.getPropertyValue('--chart-index')
     return index === '' ? points().indexOf(/** @type {SVGElement} */ (point)) : Number(index)
   }
+  /** Whether an index is a point's: its own, or one of those it says besides, as a strip plot's readings of one value do. @param {Element} point @param {number | null} index */
+  const answers = (point, index) => index !== null && (indexOf(point) === index || (point.getAttribute('data-also')?.split(' ').includes(String(index)) ?? false))
   /** The point the focus is on, also where the chart stands in a shadow root, whose document names only the host. */
   const focusedPoint = () => pointOf(/** @type {Document | ShadowRoot} */ (root.getRootNode()).activeElement ?? null)
-  const chosen = () => (selected === null ? undefined : points().find((point) => indexOf(point) === selected))
+  const chosen = () => points().find((point) => answers(point, selected))
 
   /**
    * One point is a stop in the tab order: the one last visited, or the first, and of those the first that is not
@@ -1702,14 +1748,13 @@ export function chartCore(root, options = {}) {
     if (plot && points().length) keep(plot, 'role', 'listbox')
     for (const point of points()) {
       keep(point, 'role', 'option')
-      keep(point, 'aria-selected', String(indexOf(point) === selected))
+      keep(point, 'aria-selected', String(answers(point, selected)))
     }
   }
 
   /** Choose a point, or let it go when it is the one chosen, and say so. @param {Element} point */
   function pick(point) {
-    const index = indexOf(point)
-    selected = selected === index ? null : index
+    selected = answers(point, selected) ? null : indexOf(point)
     mark()
     rove(point)
     const marks = selected === null ? [] : [...point.querySelectorAll('[data-name]')]
@@ -1739,6 +1784,10 @@ export function chartCore(root, options = {}) {
     const index = place ? indexOf(place) : null
     body.style.setProperty('--chart-gutter', String(layout.gutter))
     body.style.setProperty('--chart-tail', String(layout.tail))
+    if (layout.middle) body.style.setProperty('--chart-middle', String(layout.middle))
+    else body.style.removeProperty('--chart-middle')
+    if (layout.free) body.style.setProperty('--chart-free', String(layout.free))
+    else body.style.removeProperty('--chart-free')
     writing = true
     body.innerHTML = bodyMarkup(layout)
     writing = false
@@ -1793,7 +1842,10 @@ export function chartCore(root, options = {}) {
         // The row takes its series' color with it: a category's, or the muted ink of a quiet one.
         const category = [...mark.classList].find((name) => name.startsWith('category-') || name === 'chart-series-quiet')
         const row = part('p', category ? `chart-tip-row ${category}` : 'chart-tip-row')
-        row.append(part('span', 'chart-tip-key'), part('span', 'chart-tip-name', mark.getAttribute('data-name') ?? ''), part('span', 'chart-tip-value', mark.getAttribute('data-value') ?? ''))
+        // Where the parts of one bar are steps of a color, the row's key is a block of the step its part is drawn in.
+        const stepped = mark.classList.contains('chart-bar-part')
+        if (stepped) row.style.setProperty('--chart-tone', /** @type {SVGElement} */ (mark).style.getPropertyValue('--chart-tone') || '100%')
+        row.append(part('span', stepped ? 'chart-tip-key chart-tip-key-part' : 'chart-tip-key'), part('span', 'chart-tip-name', mark.getAttribute('data-name') ?? ''), part('span', 'chart-tip-value', mark.getAttribute('data-value') ?? ''))
         return row
       })
       const label = point.getAttribute('data-label')
@@ -1836,7 +1888,7 @@ export function chartCore(root, options = {}) {
   /** Open the readout at a point from outside, or close it: nothing is said, and the focus stays where it is. @param {number | null} index */
   function read(index) {
     // With no point to open it at, the readout goes back to the point that has the focus, as it does when the pointer leaves.
-    const point = (Number.isInteger(index) ? points().find((each) => indexOf(each) === index) : undefined) ?? focusedPoint()
+    const point = points().find((each) => answers(each, index)) ?? focusedPoint()
     if (point) show(point)
     else hide()
     said = open()
@@ -1907,12 +1959,25 @@ export function chartCore(root, options = {}) {
     const column = (/** @type {Element} */ each) => Number(/** @type {SVGElement} */ (each).style.getPropertyValue('--chart-x'))
     // In a grid of cells, a heatmap's, up and down go to the cell above or below in the same column, as in a table.
     const grid = (event.key === 'ArrowDown' || event.key === 'ArrowUp') && !!point.querySelector('.chart-cell')
+    // In a strip plot a row holds dozens of readings: two of the arrows run along it, by value, and the other two go to
+    // the reading nearest in value in the row beside it. Stood up, a row is a column and its values rise.
+    const tick = point.querySelector('.chart-reading')
+    const upright = !!tick && !tick.classList.contains('chart-reading-across')
+    const [ahead, back, after, before] = upright ? ['ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft'] : ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp']
+    const beside = (/** @type {SVGElement[]} */ rest) => {
+      const row = rest.find((each) => each.getAttribute('data-series') !== point.getAttribute('data-series'))?.getAttribute('data-series')
+      const place = (/** @type {SVGElement} */ each) => Number(each.style.getPropertyValue(upright ? '--chart-y' : '--chart-x'))
+      const away = (/** @type {SVGElement} */ each) => Math.abs(place(each) - place(all[index]))
+      return rest.filter((each) => each.getAttribute('data-series') === row).sort((a, b) => away(a) - away(b))[0]
+    }
     const next = grid ? (event.key === 'ArrowDown' ? all.slice(index + 1) : all.slice(0, index).reverse()).find((each) => column(each) === column(point))
-      : event.key === 'ArrowRight' || event.key === 'ArrowDown' ? all[index + 1]
-        : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? all[index - 1]
-          : event.key === 'Home' ? all[0]
-            : event.key === 'End' ? all[all.length - 1]
-              : null
+      : tick && event.key === after ? beside(all.slice(index + 1))
+        : tick && event.key === before ? beside(all.slice(0, index).reverse())
+          : event.key === ahead || event.key === after ? all[index + 1]
+            : event.key === back || event.key === before ? all[index - 1]
+              : event.key === 'Home' ? all[0]
+                : event.key === 'End' ? all[all.length - 1]
+                  : null
     if (event.key === 'Escape' && tip() && !/** @type {HTMLElement} */ (tip()).hidden) {
       event.preventDefault()
       hide()
@@ -2074,7 +2139,7 @@ export function chartRows(config = {}) {
       return { moments, name: (index) => (real(moments[index]) ? say(moments[index]) : '') }
     },
     when: (time) => (real(time) ? { value: new Date(time).toISOString(), text: '' } : { value: null, text: '' }),
-    matrix: () => matrix(data),
+    matrix: (own) => matrix(own ? { ...data, series: /** @type {ChartData['series']} */ (own) } : data),
     tickFormat: (ticks, own) => own ?? figures(config.locale, ticks),
     scale,
     moment,

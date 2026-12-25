@@ -1,0 +1,144 @@
+---
+title: "公开个人主页"
+description: "社区中的一位成员：此人是谁、做过和写过什么、如何关注，以及本人看到的页面是什么样。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+公开个人主页说明社区中的某位成员是谁，并提供关注的方式，两者都在首屏。此人的作品紧随其后、以大图呈现，因为作品正是关注的理由。页面使用[页面框架](/pages/page)。
+
+<PagePreview name="default" title="公开个人主页" example="profile" caption="按“Follow”（关注），观察关注者人数，然后再按一次。用图片上的书签收藏一件作品。切换到手机视图，作品两两排列。" />
+
+## 实现方式 \{#how-it-is-built\}
+
+- **封面铺满到两侧边缘。** 它是一个普通的 `<img>`，是 `<main>` 的第一个子元素，规定的是宽高比而非高度：从 48rem 起为 `9 / 2`，以下为 `5 / 2`，用 `object-cover` 裁切。它需要 `h-auto`，否则用来预留空间的 `height` 属性会压过宽高比。
+- **[头像](/components/avatar)跨在封面下缘上。** 半个尺寸的负外边距把它上提，即 `calc(var(--avatar-size) / -2)`，一圈页面自身颜色的 `outline` 把它从图片中分离出来。尺寸为 `clamp(6rem, 11cqi, 8rem)`，按页面宽度计算。
+- **姓名就是标题**，用 `heading-display`，下面是一行本人自己的话。之后的一排是数字和“Followed by Kenta and Seo-yeon”（Kenta 和 Seo-yeon 关注了此人）：读者认识的两个人，比一个大数字更有说服力。
+- **只有一个深色按钮。** “Follow”在按下之前是 `btn-primary`，之后变为带对勾和“Following”（已关注）字样的普通按钮。旁边的“Message”（发消息）和收纳分享与举报的菜单保持低调。三者在源码中排在姓名之后，从 32rem 起由网格放到头像所在行的末端：`(grid-area:1_/_2)`。
+- **作品是一个由本人编排的网格。** 五张无框[卡片](/components/card)（`card card-bare`），排在四列上。第一张跨两列两行，图片用 `grow(1)` 占满剩余高度，使其图注与相邻作品的图注在同一条线上结束。[Bento 布局](/components/bento)能做出同样的效果，但在手机上会变成单列；这么小的图片两列排更易看清。
+- **文字作品是一个用细线分隔的列表**，旁边是个人资料。每篇有标题和一句话。如果每篇配图，会与作品抢注意力。两栏是同一组行的 `subgrid`，因此“Writing”（文章）和字号较小的“About Misaki”（关于 Misaki）落在同一基线上，各自的第一条细线也连成一线。
+
+## 自己的主页 \{#own\}
+
+本人看到的就是他人所见的页面，只是空缺处有标明。原来“Follow”的位置换成“Edit profile”（编辑资料）。封面、一句简介、所在地和第一件作品，都在它们将要显示的位置请用户填写，因此开始填充页面无需单独的表单。空封面是一条低矮的横带，按钮在末端，这样不会把首要内容往下挤：作品区有自己的[空状态](/components/empty)，首屏上唯一的深色按钮在那里。没有内容的区段不会向其他人显示，页面会说明这一点。没有照片时用姓名首字母代替。
+
+<PagePreview name="own" title="注册第一天的个人主页" height={800} tabletHeight={900} phoneHeight={780} html={`<div class="page bg-surface-base fg-text-body text-sm">
+  <a class="skip" href="#own-main">Skip to your profile</a>
+  <header class="navbar" style="--navbar-padding-x: max(1.5rem, calc(50% - 32.5rem))">
+    <a class="navbar-brand" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.8333C2 4.6333 2.1333 4.4712 2.3667 4.3667L7.5333 2.0424Q8 1.8333 8.4667 2.0424L13.6333 4.3667C13.8667 4.4712 14 4.6333 14 4.8333C14 5.0333 13.8667 5.1955 13.6333 5.3L8.4667 7.6242Q8 7.8333 7.5333 7.6242L2.3667 5.3C2.1333 5.1955 2 5.0333 2 4.8333Z"/><path d="M2 8C2 8.2 2.1333 8.3621 2.3667 8.4667L7.5333 10.7909Q8 11 8.4667 10.7909L13.6333 8.4667C13.8667 8.3621 14 8.2 14 8"/><path d="M2 11.1667C2 11.3667 2.1333 11.5288 2.3667 11.6333L7.5333 13.9576Q8 14.1667 8.4667 13.9576L13.6333 11.6333C13.8667 11.5288 14 11.3667 14 11.1667"/></svg>Folio</a>
+    <nav class="navbar-nav" aria-label="Main">
+      <a class="navbar-link" href="#">Explore</a>
+      <a class="navbar-link" href="#">People</a>
+      <a class="navbar-link" href="#">Journal</a>
+    </nav>
+    <div class="navbar-end">
+      <a class="btn btn-quiet btn-square btn-sm btn-pill" href="#" aria-label="Your profile" aria-current="page"><span class="avatar avatar-sm" aria-hidden="true">YL</span></a>
+      <a class="btn btn-sm" href="#">Add a work</a>
+      <button type="button" class="btn btn-quiet btn-square btn-sm navbar-toggle" popovertarget="own-menu" aria-label="Open the menu"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5L13 5.5"/><path d="M3 10.5L13 10.5"/></svg></button>
+      <div class="menu menu-end" id="own-menu" popover>
+        <a class="menu-item" href="#">Explore</a>
+        <a class="menu-item" href="#">People</a>
+        <a class="menu-item" href="#">Journal</a>
+      </div>
+    </div>
+  </header>
+  <main class="container-inline grow(1) w-full" id="own-main" tabindex="-1">
+    <div class="flex items-end justify-end (min-height:max(7.5rem,12.5cqi)) pb-md bg-surface-tray (padding-inline:max(1.5rem,calc(50%_-_32.5rem)))">
+      <a class="btn btn-sm" href="#"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.8759 2.1667H3A1.4999 1.4999 0 0 0 1.5 3.6667V12.3334A1.4999 1.4999 0 0 0 3 13.8334H13A1.4999 1.4999 0 0 0 14.5 12.3334V4.5H13.75V5.25A1.2536 1.2536 0 0 1 13.5 6.0004V10.1262L10.5036 7.1298Q10.29 6.9162 9.9881 6.925Q9.6862 6.9338 9.4854 7.1596L4.4421 12.8334H3A0.5 0.5 0 0 1 2.5 12.3334V3.6667A0.5 0.5 0 0 1 3 3.1667H9.2527A1.2494 1.2494 0 0 1 9.8759 2.1667ZM4.1 5.6667A0.9 0.9 0 0 0 5.8827 5.8423A0.9 0.9 0 0 0 4.1685 5.3223A0.9002 0.9002 0 0 0 4.1 5.6667ZM13.5 11.5404L10.0214 8.0618L5.78 12.8334H13A0.5 0.5 0 0 0 13.5 12.3334V11.5404Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M10.5 3.25L14.5 3.25"/><path d="M12.5 1.25L12.5 5.25"/></svg>Add a cover</a>
+    </div>
+    <header class="container-inline px-lg">
+      <div class="grid gap-lg max-w(1040) mx-auto (grid-template-columns:minmax(0,1fr)_auto)@container(--lg)">
+        <span class="avatar bg-surface-raised (margin-top:calc(var(--avatar-size)_/_-2)) (outline:4px_solid_var(--color-surface-base))" style="--avatar-size: clamp(6rem, 11cqi, 8rem)" aria-hidden="true">YL</span>
+        <div class="flex flex-col gap-md (grid-column:1_/_-1)">
+          <h1 class="heading heading-display">Yi-ching Lin</h1>
+          <p class="lead lead-lg max-w(640)"><a class="link" href="#">Add a line about what you make</a></p>
+          <p class="m(0) flex gap-md"><a class="link link-quiet" href="#"><strong class="font-medium fg-text-strong">0</strong> followers</a><a class="link link-quiet" href="#"><strong class="font-medium fg-text-strong">1</strong> following</a></p>
+        </div>
+        <div class="flex items-center gap-xs self-end@container(--lg) (grid-area:1_/_2)@container(--lg)">
+          <a class="btn grow(1)" href="#">See it as others do</a>
+          <a class="btn grow(1)" href="#">Edit profile</a>
+        </div>
+      </div>
+    </header>
+    <section class="container-inline px-lg pt-3xl" aria-labelledby="own-works-title">
+      <div class="flex flex-col gap-lg max-w(1040) mx-auto">
+        <h2 class="heading heading-xl" id="own-works-title">Works</h2>
+        <div class="well">
+          <div class="empty">
+            <h3 class="empty-title">Your first work goes here</h3>
+            <p class="empty-description">One picture is enough to start. You decide who sees it before it is published.</p>
+            <div class="empty-actions"><a class="btn btn-primary" href="#">Add a work</a></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="container-inline px-lg py-3xl">
+      <div class="grid gap-2xl max-w(1040) mx-auto (grid-template-columns:minmax(0,1fr)_21rem)@container(--4xl) (grid-template-rows:auto_1fr)@container(--4xl) col-gap-3xl@container(--4xl) row-gap-md@container(--4xl)">
+        <section class="grid gap-md (grid-row:span_2)@container(--4xl) (grid-template-rows:subgrid)@container(--4xl)" aria-labelledby="own-wrote-title">
+          <h2 class="heading heading-xl (align-self:last_baseline)" id="own-wrote-title">Writing</h2>
+          <div class="flex flex-col gap-xs">
+            <p class="m(0) text-md leading-md max-w(480)">Nothing yet, and only you see this section until there is.</p>
+            <a class="link w-fit" href="#">Write a first piece</a>
+          </div>
+        </section>
+        <aside class="grid gap-md content-start (grid-row:span_2)@container(--4xl) (grid-template-rows:subgrid)@container(--4xl)" aria-labelledby="own-about-title">
+          <h2 class="heading heading-sm (align-self:last_baseline)" id="own-about-title">About you</h2>
+          <dl class="data-list data-list-ruled">
+            <div class="data-list-item">
+              <dt class="data-list-term">Lives in</dt>
+              <dd class="data-list-value"><a class="link" href="#">Add a place</a></dd>
+            </div>
+            <div class="data-list-item">
+              <dt class="data-list-term">Work</dt>
+              <dd class="data-list-value"><a class="link" href="#">Add what you do</a></dd>
+            </div>
+            <div class="data-list-item">
+              <dt class="data-list-term">Joined</dt>
+              <dd class="data-list-value">December 2026</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </div>
+  </main>
+  <footer class="container-inline px-lg py-xl bt(1) bt-solid b-line-hair fg-text-muted">
+    <div class="flex flex-wrap items-center justify-between gap-md max-w(1040) mx-auto">
+      <p class="m(0)">© 2026 Folio. Works belong to their makers.</p>
+      <nav class="flex flex-wrap gap-lg row-gap-xs" aria-label="Folio">
+        <a class="link link-quiet" href="#">About</a>
+        <a class="link link-quiet" href="#">Licenses</a>
+        <a class="link link-quiet" href="#">Privacy</a>
+      </nav>
+    </div>
+  </footer>
+</div>`} />
+
+## 在手机上 \{#phone\}
+
+操作按钮单独成行，排在姓名、简介和关注者之后，“Follow”占据剩余宽度。第一件作品跨两列，其余两两排列。文章排在个人资料之前。顶部栏保留读者自己的头像和“Add a work”（添加作品），其链接收进[菜单](/components/menu)。
+
+## 对区块做了哪些修改 \{#changes\}
+
+- **[文章列表](/blocks/article-list)** 区块提供文章部分的结构。这里都是同一作者的文章，因此省去姓名和头像。
+- **[团队](/blocks/team)** 区块把一个人呈现为众多卡片中的一张。个人主页就是这张卡片拥有自己的页面；请让两者相互链接。
+
+## 哪些操作需要脚本 \{#script\}
+
+没有脚本时页面内容完整可读。模块切换“Follow”和书签状态，把对应计数增减一，并播报一次变化。请把变更发送到服务器，传输期间保持新状态。如果请求被拒绝，恢复按钮和数字，并在状态行中说明原因。未登录的读者会被引到[登录](/blocks/sign-in)页面，登录后回到这位成员的主页。
+
+## 无障碍 \{#accessibility\}
+
+- “Follow”按钮在名称中说明状态，先是“Follow Misaki Sato”（关注 Misaki Sato），然后是“Following Misaki Sato”（已关注 Misaki Sato），因此不带 `aria-pressed`。书签的名称保持不变，如“Save Dusk folds”（收藏 Dusk folds），并带 `aria-pressed`。
+- 地标包括页眉、`<main>` 和页脚。在 `<main>` 中，作品、文章和个人资料是以各自标题命名的区域，个人资料是文章旁边的 `<aside>`，不在文章内部。此人的姓名是 `<h1>`。
+- 宽页面上，操作按钮显示在姓名上方，朗读顺序却在姓名之后，因此读者听到按钮前已经知道关注的是谁。
+- 封面和肖像为 `alt=""`：前者只传达气氛，后者就在姓名旁。作品图片带描述，因为图片本身就是内容。
+- 图片上的按钮层级高于卡片链接，因此点按它绝不会打开作品。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['avatar', 'card', 'button', 'data-list', 'empty', 'link', 'menu', 'bento', 'heading']} />
+
+<ComponentLinks kind="blocks" slugs={['team', 'article-list', 'share', 'activity-feed']} />
+
+<ComponentLinks kind="pages" slugs={['article', 'settings', 'landing']} />

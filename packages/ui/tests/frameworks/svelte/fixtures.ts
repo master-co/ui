@@ -1,5 +1,6 @@
 import type { Component } from 'svelte'
 import Avatar from '../../../frameworks/svelte/Avatar.svelte'
+import BarcodeExample from './BarcodeExample.svelte'
 import Calendar from '../../../frameworks/svelte/Calendar.svelte'
 import Cascader from '../../../frameworks/svelte/Cascader.svelte'
 import Chart from '../../../frameworks/svelte/Chart.svelte'
@@ -40,6 +41,7 @@ import KanbanExample from './KanbanExample.svelte'
 import LogExample from './LogExample.svelte'
 import MenuExample from './MenuExample.svelte'
 import PanelExample from './PanelExample.svelte'
+import HoldExample from './HoldExample.svelte'
 import PopoverExample from './PopoverExample.svelte'
 import SortableExample from './SortableExample.svelte'
 import SplitterExample from './SplitterExample.svelte'
@@ -55,6 +57,7 @@ import TranscriptExample from './TranscriptExample.svelte'
  */
 export const fixtures = {
   'avatar': Avatar,
+  'barcode': BarcodeExample,
   'calendar': Calendar,
   'carousel': CarouselExample,
   'cascader': Cascader,
@@ -81,6 +84,7 @@ export const fixtures = {
   'log': LogExample,
   'menu': MenuExample,
   'gradient': Gradient,
+  'hold': HoldExample,
   'otp': Otp,
   'schedule': Schedule,
   'panel': PanelExample,

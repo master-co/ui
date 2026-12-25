@@ -1,0 +1,84 @@
+---
+title: "审计日志"
+description: "谁对什么做了什么、从哪里、在何时，记在一份任何人都改不了的列表里：可按人员和类型筛选，每条记录展开后能看到变更前后的内容。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+没人会出于兴趣打开审计日志。一定是有人提了问题：谁给这个人开的权限、那个密钥有没有被人看过、夜里发生了什么。读者要回答问题，还要拿得出证据。这张[表格](/components/table)里的每条记录都是一句话，说明谁做了什么、从哪里、在何时，展开后能看到之前和之后分别是什么样。要跟进团队的日常动向，用[动态记录](/blocks/activity-feed)；要检查自己的设备，看[登录会话](/blocks/sessions)。
+
+<PagePreview name="default" title="审计日志" example="audit-log" caption="选择“From a new place”（来自新地点），然后展开剩下的两条记录：凌晨 03:17 从里斯本登录，两分钟后创建了一个永不过期的密钥。下载得到的正是当前显示的这些记录。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **记录是一句话，不是一个代码。** “Changed the role of Ji-hoon Park”（更改了 Ji-hoon Park 的角色），提问的人自己就能看懂。程序识别它用的编号在展开的记录和文件里。
+- **异常之处会标明。** 某人第一次从某地操作时，记录带一个警告色相的[徽标](/components/badge)。这是表格里唯一的颜色，另有专门的筛选项把这类记录汇总起来。
+- **之前和之后写在同一行**，旧值用弱化墨色，新值用高强调墨色。可以同时展开多条记录，因为来龙去脉往往要两条对照着读。
+- **密钥内容绝不写在这里。** 显示一次密钥会记一条，写明它暴露了多长时间，但不记它的值。记下密钥值的日志，会成为下一个泄露它的地方。
+- **两个筛选项对应提问时会点到的两样东西**：人和类型。有可清除的内容时才出现“Clear”（清除）。超过这八天的时间范围用[日期筛选](/blocks/date-filter)来选。
+- **问题写在答案下方。** “2 entries from a new place since 18 Dec 2026”（2026 年 12 月 18 日以来有 2 条来自新地点的记录）说明查的是什么，可以连同文件一起贴进回复。旁边注明时间所用的时区，因为台北的 03:17 在里斯本还是前一天晚上。
+- **唯一的操作是下载。** 按钮上写着将下载多少条。这里没有任何编辑或删除功能。
+- **“Nobody can edit it”（任何人都无法编辑）这个承诺只有服务器能兑现。** 确实做到了，才把标题下这行字写上：记录只增不改，任何角色（包括所有者）都不能修改或删除，并且保留期限与所写一致。
+- **空间较窄时，各列并入那句话里**：姓名和时间移到它下面，新地点直接写出地名。其他地点在展开的记录里。
+
+## 某一个人的一天 \{#person\}
+
+如果问题只针对一个人，专门留一列写姓名就浪费了，这时更重要的是操作的先后顺序。这个人的记录沿一条[时间线](/components/timeline)向下排列，最新的在最上面，需要留意的会做标记。
+
+<PagePreview name="person" title="某一个人的一天" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={368} tabletHeight={368} phoneHeight={408} html={`<section class="card container-inline max-w(480) mx-auto" aria-labelledby="person-title">
+  <header class="card-header">
+    <div class="flex items-center gap-sm">
+      <span class="avatar"><img class="avatar-image" src="/demo/people/haruto-takahashi.webp" alt="" width="256" height="256"></span>
+      <div class="flex flex-col min-w(0)">
+        <h2 class="card-title" id="person-title">Haruto Takahashi</h2>
+        <p class="card-description">Friday 25 December 2026, in Taipei time</p>
+      </div>
+    </div>
+  </header>
+  <div class="card-body">
+    <ol class="timeline">
+      <li class="timeline-item">
+        <span class="timeline-marker timeline-marker-warning"></span>
+        <div class="timeline-body">
+          <p class="timeline-title">Created the API key “Backup”</p>
+          <p class="timeline-description">It can create and promote deployments, and never expires.</p>
+          <time class="timeline-time" datetime="2026-12-25T03:19+08:00">03:19</time>
+        </div>
+      </li>
+      <li class="timeline-item">
+        <span class="timeline-marker timeline-marker-warning"></span>
+        <div class="timeline-body">
+          <p class="timeline-title">Signed in from Lisbon, a new place</p>
+          <p class="timeline-description">With a password, in Firefox on Windows. The day before it was Chrome on macOS, in Taipei.</p>
+          <time class="timeline-time" datetime="2026-12-25T03:17+08:00">03:17</time>
+        </div>
+      </li>
+    </ol>
+  </div>
+  <footer class="card-footer">
+    <button type="button" class="btn">Ask Haruto</button>
+    <button type="button" class="btn btn-primary btn-danger">Revoke the key</button>
+  </footer>
+</section>`} />
+
+询问和撤销放在这里提供，而不放在只负责记录的日志里。撤销密钥会成为日志中的下一条记录。
+
+## 哪些操作需要脚本 \{#script\}
+
+`main.js` 负责筛选页面中已有的行、展开记录和生成文件。文件里每个时间都带时区，会被电子表格当作公式执行的值按文本保存。记录超过几百条时，筛选条件应放进地址栏，如 `?who=misaki-sato&kind=flags`，由服务器返回一页数据。
+
+## 无障碍 \{#accessibility\}
+
+- “做了什么”这一格是行标题，也是一个带 `aria-expanded` 的按钮。用指针时整行都可点击，按 <kbd class="kbd">Tab</kbd> 时每行只停一次。
+- 展开的记录中，两个值在视觉上靠墨色区分；屏幕阅读器则会在它们前面分别读出“Before”（之前）和“After”（之后）。
+- 表格下方那句话设置了 `role="status"`，因此更改筛选条件后能听到结果。
+- 清除筛选后，焦点回到第一个筛选项。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['table', 'select', 'chip', 'badge', 'data-list', 'timeline', 'empty', 'avatar']} />
+
+<ComponentLinks kind="blocks" slugs={['activity-feed', 'sessions', 'table-view', 'date-filter']} />

@@ -65,7 +65,7 @@ Calling `chart()` on that element with no series works the chart as it is writte
 
 ### Only the forms a page draws \{#forms-only\}
 
-`chart.js` has every form: about 16 kB minified and gzipped. A page that draws one or two can carry those alone. `chart-core.js` is the chart with no form of its own, about 6 kB, and each form is a module that `chartForms()` takes: lines, areas and bars together add about 2 kB, since they share a scale, and every other form under 1 kB.
+`chart.js` has every form: about 36 kB minified and gzipped. A page that draws one or two can carry those alone. `chart-core.js` is the chart with no form of its own, about 16 kB, and each form is a module that `chartForms()` takes: lines, areas and bars together add about 3 kB, since they share a scale, and every other form under 2 kB.
 
 ```js name=app.js
 import { chartCore, chartForms } from '@master/ui/behaviors/chart-core.js'
@@ -83,9 +83,10 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | `chart-rings.js`, `chart-radar.js`, `chart-sunburst.js` | `rings`, `radar`, `sunburst` |
 | `chart-waterfall.js`, `chart-range.js` | `waterfall`; `range`, `dumbbell` |
 | `chart-bullet.js`, `chart-pareto.js` | `bullet`, `pareto` |
+| `chart-pyramid.js`, `chart-diverging.js` | `pyramid`, `diverging` |
 | `chart-slope.js`, `chart-bump.js` | `slope`, `bump` |
 | `chart-marimekko.js`, `chart-funnel.js`, `chart-waffle.js`, `chart-treemap.js` | `marimekko`, `funnel`, `waffle`, `treemap` |
-| `chart-histogram.js`, `chart-box.js`, `chart-heatmap.js` | `histogram`, `box`, `heatmap` |
+| `chart-histogram.js`, `chart-box.js`, `chart-strip.js`, `chart-heatmap.js` | `histogram`, `box`, `strip`, `heatmap` |
 
 A type no form draws throws an error that names what to import, so a missing form is found at once.
 
@@ -106,6 +107,7 @@ Each form has a page of its own, with its examples and the options that matter t
 | [Dumbbell chart](/charts/dumbbell) | `dumbbell` | Two values of each thing joined by a stem, so the gap between them is the mark. |
 | [Bullet chart](/charts/bullet) | `bullet` | Each measure against its own target, over bands of how good it is. |
 | [Pareto chart](/charts/pareto) | `pareto` | The causes of one count from the largest, and the running share they make. |
+| [Population pyramid](/charts/pyramid) | `pyramid` | Two groups back to back on the same steps, with the names between them. |
 | [Pie chart](/charts/pie) | `pie` | What one whole is made of, as slices of a circle. |
 | [Donut chart](/charts/donut) | `donut` | The parts of a whole around one figure that stands in the middle. |
 | [Rings](/charts/rings) | `rings` | A few readings, each filling a ring of its own toward its whole. |
@@ -114,8 +116,10 @@ Each form has a page of its own, with its examples and the options that matter t
 | [Waffle chart](/charts/waffle) | `waffle` | A hundred cells, each one percent of the whole, or one cell to so many of what is counted. |
 | [Treemap](/charts/treemap) | `treemap` | Many parts of a whole as tiles, each as large as its share. |
 | [Sunburst chart](/charts/sunburst) | `sunburst` | A whole, its parts and the parts of each part, in two rings. |
+| [Diverging bar chart](/charts/diverging) | `diverging` | Answers from one end to the other, laid on their middle, so each row leans the way it was answered. |
 | [Histogram](/charts/histogram) | `histogram` | How readings are spread: bins between round numbers, each as tall as its count. |
 | [Box plot](/charts/box) | `box` | The spread of several groups in five figures each: a box, its median and its whiskers. |
+| [Strip plot](/charts/strip) | `strip` | Every reading of a few groups as a tick on one scale, with the median marked. |
 | [Heatmap](/charts/heatmap) | `heatmap` | A pattern across two scales: cells as dark as their values. |
 | [Scatter plot](/charts/scatter) | `scatter` | Two measures against each other, one dot to a thing. |
 
@@ -172,11 +176,11 @@ A chart that opens what it shows lets the reader choose a point: a month of reve
 
 | `detail` | What it does |
 | --- | --- |
-| `index` | The point's place, counted as `current` is: a label's place along the scale, a slice's or a ring's place among the series as given, a dot's or a cell's place in the data. Hiding a series in the legend does not move it |
+| `index` | The point's place, counted as `current` is: a label's place along the scale, a slice's or a ring's place among the series as given, a dot's or a cell's place in the data, a strip plot's reading counted through every series. Hiding a series in the legend does not move it |
 | `label` | The readout's title: a step's label, or the series of a box or of a slope's line. Empty where the readout has none: a slice, a ring, a stage, a tile, a dot with no label |
 | `name` | What the point is called, whatever its form: its label, or the name of the series or the part it is |
 | `series` | The index, in `series` as given, of the one series the point belongs to; `null` for a step of a scale, which holds a value of every series |
-| `child` | In a sunburst, the index of the slice among its part's `children`; `null` for any other point |
+| `child` | In a sunburst, the index of the slice among its part's `children`, and in a strip plot of the reading among its series'; `null` for any other point |
 | `values` | What the readout says: a `name` and a `value` for each row, the value as it is written |
 
 Once the point is let go, `values` is empty and the rest are `null`. `values` holds text: read the numbers from your own data, by `index` or by `series`.
@@ -265,18 +269,19 @@ The figures of a scale that runs across, under a scatter, a histogram or bars th
 | `times`, `timeZone` | none, the reader's | [When each point is](#time), in place of `labels`: a `Date`, a timestamp or a date string to each, so the points stand where their moments fall; and the IANA zone the chart tells them in, which decides where a day begins and what a moment is called |
 | `series` | `[]` | Each with a `name` and what its form reads: `values`, a `value`, `points`, `ranges` or `children`; optionally a `category`, a `type`, `low` and `high`, a ring's `max`, a bullet's `target` and `bands`, `quiet` for [a series that is context](#quiet), and a `partial` and a `format` of its own |
 | `stacked` | `false` | Bars, or areas, stand on each other; `'percent'` makes every stack a whole, and `'stream'` centers stacked areas on a middle line |
-| `horizontal` | `false` | Bars, ranges, dumbbells, boxes and a waterfall's steps run across; a bullet chart runs across unless it is `false` |
+| `horizontal` | `false` | Bars, ranges, dumbbells, boxes and a waterfall's steps run across; a bullet chart and a strip plot run across unless it is `false`, and a pyramid and a diverging chart always do |
 | `mark` | `'bar'` | `'lollipop'` draws a bar as a stem with a dot at its end |
 | `curve` | `'smooth'` | `smooth`, `linear` or `step` |
 | `min`, `max`, `ticks` | fit, `4` | The ends of the scale and about how many steps mark it; `xMin`, `xMax` and `xTicks` for a scatter's scale across |
 | `scale` | `'linear'` | `'log'` marks the scale in [powers of ten](#log); `xScale` for a scatter's scale across, which also takes `'time'` |
-| `axis` | `true` | Whether the scale's figures are written; `false` keeps the hairlines alone, for a small chart in a tile |
-| `format`, `tickFormat` | the locale's | How a value and a tick are written; `xFormat` for a scatter's scale across |
-| `dots`, `values` | `false` | Mark every point of a line; write every bar's value, or every [heatmap cell's](/charts/heatmap#values) |
+| `axis` | `true` | Whether the scale's figures are written; `false` keeps the hairlines alone, for a small chart in a tile, and in a pyramid with `values` leaves both out |
+| `format`, `tickFormat` | the locale's | How a value and a tick are written; `xFormat` for a scatter's scale across. A diverging chart gives `tickFormat` the distance from zero in percent |
+| `dots`, `values` | `false` | Mark every point of a line; write every bar's value, every [heatmap cell's](/charts/heatmap#values), a diverging chart's shares where they fit, or a strip plot's medians |
 | `current` | none | The index of the point marked `aria-current` |
 | `highlight` | none | The name of a series, or a list of them, [in front](#highlight): the others step back and keep their colors and places |
 | `partial` | none | The index of a period still running, in a line, an area or a bar chart: its bars are hatched, the line into it is dashed and its name says so. A series' own `partial` holds for that series alone, and `partial: false` on a series keeps it whole |
 | `midpoint` | none | A heatmap's value that means neither high nor low: cells over it take one color and those under it another, [each as dark as it is far from it](/charts/heatmap#midpoint) |
+| `neutral` | `'split'` | Where the middle answer of a diverging chart stands: on zero, half to each side, or `'apart'` in [a column of its own](/charts/diverging#neutral) |
 | `select`, `selected` | `false`, none | [A point can be chosen](#select) with a press, Enter or Space, and the index of the one chosen to begin with |
 | `legend`, `toggle` | with two series, `true` | Whether a legend is written, and whether its entries are checkboxes; a heatmap's legend is [its scale](#scale-legend) |
 | `legendLabel` | `'Series'` | The legend's accessible name; `'Scale'` for a heatmap's |
@@ -285,12 +290,12 @@ The figures of a scale that runs across, under a scatter, a histogram or bars th
 | `hole`, `center` | `.7`, none | A donut's hole, and what stands in the middle of a donut, rings or a sunburst: a `value` and a `label`. A `value` that is a function takes the sum of the values shown and returns the figure, so a total follows the legend |
 | `total`, `subtotals`, `good` | none, none, `'up'` | A waterfall's closing bar, its name; the indices of [the labels that are subtotals](/charts/waterfall#subtotals); and `'down'` where a step up is the worse |
 | `share` | `'first'` | What a funnel's stage writes after its value: its share of the first stage, `'previous'` for the stage before, or `false` |
-| `change` | `false` | A dumbbell and a slope write each row's or line's change from its first value to its last: `true`, or a function that writes it |
+| `change` | `false` | A dumbbell and a slope write each row's or line's change from its first value to its last, and a pyramid says how much more the larger side of a row holds: `true`, or a function that writes it |
 | `grades` | none | A bullet chart's names for its bands, from the first: [the grade](/charts/bullet#bands) each value falls in |
 | `unit` | none | A waffle's cell stands for that many of what is counted, in place of one percent |
 | `bins` | from the count | About how many bins a histogram sorts its readings into |
 | `ascending` | `false` | In a bump chart, the lowest value ranks first |
-| `words` | English | The words the chart writes: a box plot's five figures, `min`, `q1`, `median`, `q3` and `max`, `partial`, what follows the name of a period still running, `Dec (so far)`, or that whole name when it holds `{label}`: `'{label}（至今）'`; `above`, `below` and `within`, where a value stands against a [reference](#references); `missing`, what a heatmap's cell with no reading says, `No data`; `value`, `target`, `grade`, `change`, `cumulative` and `conversion`, the names the readout and the table give a bullet's, a dumbbell's, a slope's, a Pareto chart's and a funnel's rows; and the headings of [the table](#table) |
+| `words` | English | The words the chart writes: a box plot's five figures, `min`, `q1`, `median`, `q3` and `max`, `partial`, what follows the name of a period still running, `Dec (so far)`, or that whole name when it holds `{label}`: `'{label}（至今）'`; `above`, `below` and `within`, where a value stands against a [reference](#references); `missing`, what a heatmap's cell and a strip plot's series with no reading say, `No data`; `value`, `target`, `grade`, `change`, `cumulative` and `conversion`, the names the readout and the table give a bullet's, a dumbbell's, a slope's, a pyramid's, a Pareto chart's and a funnel's rows; `reading` and `count`, what a strip plot's readout calls a reading with no name and how many share its value; and the headings of [the table](#table) |
 | `hidden` | `[]` | The names of the series left out |
 | `locale` | `'en-US'` | A BCP 47 tag for the numbers |
 | `draw` | none | Takes over the writing: called with the hidden names, for a renderer that writes the chart itself |
@@ -430,12 +435,12 @@ Under bars `times` only names the bars, which stand evenly apart: a bar is a per
 
 ## Reference lines \{#references\}
 
-A value is read against another: a target, a limit, a budget, the day an incident began. `references` draws those on the plot of a line, an area or a bar chart, a histogram and a scatter. Each is a `label` and one place on the plot.
+A value is read against another: a target, a limit, a budget, the day an incident began. `references` draws those on the plot of a line, an area or a bar chart, a histogram, a strip plot and a scatter. Each is a `label` and one place on the plot.
 
 | Field | What it does |
 | --- | --- |
 | `label` | What it is, written beside it: "Target 50". Required: a line nothing names is not drawn |
-| `value` | A line across the plot at this value of the scale, or down it where the bars run across |
+| `value` | A line across the plot at this value of the scale, or down it where the bars or a strip plot's rows run across |
 | `from`, `to` | A band of the scale between two values: a normal range |
 | `at` | A line down the plot at a label, given by its name or its index: when a release went out. In a histogram and a scatter, a value of the scale across: a median |
 | `tone` | `success`, `warning` or `danger` inks the line, where the label's words say that status |
@@ -781,7 +786,7 @@ Each form gives the rows that suit it:
 
 | Form | A row is | Its columns |
 | --- | --- | --- |
-| Line, area, bar, radar, slope, bump, marimekko, dumbbell | A label, or a moment under `times` | One to each series, and its `low` and `high` beside a series that has a band |
+| Line, area, bar, radar, slope, bump, marimekko, dumbbell, pyramid, diverging | A label, or a moment under `times` | One to each series, and its `low` and `high` beside a series that has a band |
 | Pie, donut, waffle, treemap | A part | Its value and its share of the whole |
 | Funnel | A stage | Its value and its share of the first stage, or of the stage before with `share: 'previous'` |
 | Rings | A ring | Its value and its `max` |
@@ -790,9 +795,11 @@ Each form gives the rows that suit it:
 | Scatter | A dot | Its series, its name if any dot has one, x, y, and its size if any dot has one |
 | Histogram | A bin | Where it begins, where it ends and its count |
 | Box plot | A series | The five figures of its box and how many readings lie beyond the whiskers |
+| Strip plot | A reading | Its series, its name if any reading has one, and its value |
 | Waterfall | A step | Its change and the running total after it; a subtotal and the closing bar have the total alone |
 | Range | A label | Where each series' span begins and ends |
 | Dumbbell with `change` | A label | One to each series, and the change from the first to the last |
+| Pyramid with `change` | A label | One to each side, and the difference between them |
 | Bullet | A measure | Its value, its target and, with `grades`, its grade |
 | Pareto | A cause, from the largest | Its count, its share and the running share; causes with no count follow |
 
@@ -813,7 +820,7 @@ A chart with nothing to draw, one that is on its way and one that failed to load
 
 ### Nothing to show \{#nothing\}
 
-With no series, or no value in any of them, the chart draws no scale: a scale from 0 to 1 over nothing reads as data. It keeps the line it stands on, the baseline or the rim of a pie, and the names along it where it has them, since the period is known though its values are not. In the middle it says so in words: `empty`, `No data` by default. Say what is missing, as an [empty state](/components/empty) does: "No requests in this period".
+With no series, or no value in any of them, the chart draws no scale: a scale from 0 to 1 over nothing reads as data. It keeps the line it stands on, the baseline or the rim of a pie, and the names along it where it has them, since the period is known though its values are not. Names that stand in the plot itself, those of a pyramid's steps and the statements of a diverging chart, give way to the words. In the middle it says so: `empty`, `No data` by default. Say what is missing, as an [empty state](/components/empty) does: "No requests in this period".
 
 <ComponentPreview name="empty" height={332} narrowHeight={609} title="Nothing to show" bodyClass="p-lg" behaviors html={`<div class="auto-grid auto-grid-fit max-w(640) mx-auto" style="--auto-grid-min: 12.5rem">
   <div class="card">

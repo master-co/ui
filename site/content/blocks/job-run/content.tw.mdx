@@ -1,0 +1,68 @@
+---
+title: "工作執行"
+description: "管線的一次執行，依階段和工作列出：什麼通過、什麼失敗、什麼因此根本沒開始、各花多久，失敗的工作可以重跑。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+收到訊息說某次部署沒有上線時，使用者打開的就是工作執行頁面。他們想知道是什麼擋住了、因此哪些事沒發生，以及要不要再試一次。各階段依執行順序排列，每個工作是[清單](/components/list)中的一列，失敗的工作已經在下方展開，以[追蹤記錄](/components/trace)顯示它的步驟。
+
+<PagePreview name="default" title="工作執行" example="job-run" touchHeight={{ desktop: 728, tablet: 856, phone: 1192 }} caption="打開任一工作查看步驟。重跑瀏覽器測試：已通過的部分保留，其餘會自動接著跑，途中可以停止。時鐘速度是實際的八倍。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **第一句話就回答整個頁面**：哪個工作失敗、沒有任何東西上線，以及網站目前仍在提供什麼。只需要知道訪客是否受影響的人，讀到這裡就可以停了。
+- **階段是欄，並加上編號。** 同一欄的工作同時執行，一欄要等前一欄通過才開始。中等寬度排兩欄，手機上排一欄，這時仍靠編號看出先後。
+- **只有失敗有顏色。** 通過的工作只有淡淡的勾號，沒開始的工作是空心圓和「Not run」（未執行）字樣。紅色標記是頁面上唯一突出的東西，因為那就是該看的地方。
+- **每列末端是耗時**，使用等寬數字，視線沿邊緣往下掃就能找出慢的工作。
+- **工作在原處展開。** 選中的列從凹槽中浮起成一張小面板，步驟顯示在各階段下方。失敗的步驟用測試印出的那幾行說明原因，而不是整份[日誌](/blocks/log-viewer)。
+- **沒開始的工作說明在等什麼。** 別的工作顯示時間的地方，它寫「Waits for browser tests」（等待瀏覽器測試），沒有人會去找一個不存在的錯誤。
+- **主要按鈕寫明要重跑哪個工作。** 已通過的不會跑第二次。執行中，按鈕的位置換成「Stop」（停止）；全部通過後，換成前往網站的連結。
+
+## 時間花在哪裡 \{#time\}
+
+全部通過、卻還是跑太久時，會產生另一個問題。以同一個時間尺度畫成[甘特圖](/components/gantt)，就能看出哪些工作同時進行，以及大家都在等哪一個。
+
+<PagePreview name="time" title="時間花在哪裡" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={448} tabletHeight={448} phoneHeight={640} html={`<section class="card container-inline max-w(760) mx-auto" aria-labelledby="run-time-title">
+  <header class="card-header">
+    <h2 class="card-title" id="run-time-title">Browser tests take 1 min 4 s of 2 min 27 s</h2>
+    <p class="card-description">Deployment of 4f021c8, <time datetime="2026-12-25T11:40">today at 11:40</time>. Lint and types already run beside the unit tests.</p>
+  </header>
+  <div class="card-body">
+    <ol class="gantt" style="--gantt-from: 0; --gantt-to: 5" aria-label="Jobs, by when they ran">
+      <li class="gantt-row gantt-scale" aria-hidden="true"><ol class="gantt-ticks"><li>0 s</li><li>30 s</li><li>1 min</li><li>1:30</li><li>2 min</li></ol></li>
+      <li class="gantt-row" style="--from: 0; --to: .3"><span class="gantt-label">Lint <span class="text-xs fg-text-muted font-regular">9 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:00 to 0:09</span></span></li>
+      <li class="gantt-row" style="--from: 0; --to: .233"><span class="gantt-label">Types <span class="text-xs fg-text-muted font-regular">7 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:00 to 0:07</span></span></li>
+      <li class="gantt-row" style="--from: 0; --to: .6"><span class="gantt-label">Unit tests <span class="text-xs fg-text-muted font-regular">18 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:00 to 0:18</span></span></li>
+      <li class="gantt-row" style="--from: .6; --to: 2.2"><span class="gantt-label">Build <span class="text-xs fg-text-muted font-regular">48 s</span></span><span class="gantt-bar"><span class="sr-only">from 0:18 to 1:06</span></span></li>
+      <li class="gantt-row" aria-current="true" style="--from: 2.2; --to: 4.333"><span class="gantt-label">Browser tests <span class="text-xs fg-text-muted font-regular">1 min 4 s</span></span><span class="gantt-bar"><span class="sr-only">from 1:06 to 2:10</span></span></li>
+      <li class="gantt-row" style="--from: 2.2; --to: 3.233"><span class="gantt-label">Accessibility <span class="text-xs fg-text-muted font-regular">31 s</span></span><span class="gantt-bar"><span class="sr-only">from 1:06 to 1:37</span></span></li>
+      <li class="gantt-row" style="--from: 4.333; --to: 4.8"><span class="gantt-label">Send to regions <span class="text-xs fg-text-muted font-regular">14 s</span></span><span class="gantt-bar"><span class="sr-only">from 2:10 to 2:24</span></span></li>
+      <li class="gantt-row" style="--from: 4.8; --to: 4.9"><span class="gantt-label">Switch atlas.dev <span class="text-xs fg-text-muted font-regular">3 s</span></span><span class="gantt-bar"><span class="sr-only">from 2:24 to 2:27</span></span></li>
+    </ol>
+  </div>
+</section>`} />
+
+標題就是結論，它所指的長條用墨色標出。每個工作的耗時寫在名稱旁，因為多數長條太短放不下；起訖時間則提供給螢幕閱讀器。
+
+## 哪些功能需要腳本 \{#script\}
+
+這次執行和失敗工作的步驟是伺服器寫出的標記。`main.js` 開啟工作、重新啟動執行，並畫出回報的內容。執行進行中，步驟區會跟著正在執行的工作，直到讀者打開另一個工作：之後畫面就停在讀者正在看的地方。
+
+## 無障礙 \{#accessibility\}
+
+- 階段是有序清單，因此編號對螢幕閱讀器隱藏，由它自己計數。每個階段有標題和工作清單，因此會先聽到「Test, 2 items」（Test，2 個項目），再聽到各個工作。
+- 每列先說狀態再說時間，例如「Browser tests, Failed, 1 min 4 s」（瀏覽器測試，失敗，1 分 4 秒）。標記本身隱藏，沒有任何狀態只靠顏色表達。
+- 展開中的工作帶 `aria-current`，該列用 `aria-controls` 指明它填入內容的區域。
+- 啟動和停止時，焦點移到取代原按鈕位置的按鈕。每個工作開始、停止和結束時，由一個 `role="status"` 播報完成了幾個工作；秒數不播報。
+
+## 相關內容 \{#related\}
+
+如果清單中每一列都在等前一列，就不需要分階段：那是[追蹤記錄](/components/trace)。由人執行的步驟用[步驟](/components/steps)，發生過的事件及其時間用[時間軸](/components/timeline)。工作印出的文字行在[日誌檢視器](/blocks/log-viewer)中閱讀。
+
+<ComponentLinks slugs={['list', 'trace', 'gantt', 'badge', 'code', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['log-viewer', 'change-review', 'webhooks']} />

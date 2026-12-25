@@ -1,0 +1,79 @@
+---
+title: "即將推出"
+description: "上線前的一個簡潔畫面：即將推出什麼、一個用來接收上線通知的欄位，以及一張值得一看的照片。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+上線前的頁面只有一個畫面、一位讀者：某個點了連結進來的人，不開口邀請就不會再回來。它用一句話說明即將推出什麼，收一個電子郵件地址，並給對方一點可看的東西。它建立在[頁面](/pages/page)框架上，填滿視窗，不需捲動。
+
+<PagePreview name="default" title="即將推出" example="coming-soon" caption="欄位留空按「Tell me」（通知我），再填入地址按一次：回覆會取代欄位的位置，並提供更正的方式。" />
+
+## 建構方式 \{#how-it-is-built\}
+
+- **高度由 `page` 決定。** 它至少是 `100dvh`，也就是手機實際的視窗。頁首和頁尾維持自身高度，`<main>` 以 `grow(1)` 占滿其餘空間，並以 `justify-end` 把文字放到底部。視窗矮到放不下時，頁面會捲動，不會裁掉任何內容。框架同時是 `container-inline`，讓三個區域共用同一個左右留白：24px，隨視窗變寬增為 32px 和 48px。
+- **照片墊在所有內容下方**，在 `relative` 框架中以 `absolute inset(0)` 鋪滿，用 `object-cover` 裁切。頁首、`<main>` 和頁尾也是 `relative`，因此依原始碼順序疊在照片上。照片以 `(scale:-1|1):dir(ltr)` 左右翻轉，讓明亮的邊緣橫過空白的一側，文字落在暗的一側。從右到左閱讀的頁面，文字放在另一側，照片就照原樣顯示。
+- **照片在文字開始的地方淡出。** `<img>` 上的 `mask-image` 讓頁面本身的表面透出來。從 56rem 起，淡出範圍由起始邊延伸到 48rem，大約就是文字到達的地方，明亮的邊緣則一路完整保留到視窗邊緣。它和文字一樣用 rem 計量，因此不論視窗大小都蓋得住文字。
+- **整個區域在兩種主題下都是深色。** 框架上的 `(color-scheme:dark)` 讓其下所有 token 解析為深色值，因此欄位、按鈕和墨色都是元件庫原本的樣子，不必為這一頁寫任何顏色。決定頁面明暗的是照片，不是讀者的設定。
+- **一句話，一個欄位。** `<h1>` 說的是這東西是什麼，而不是宣稱它很新。標籤說明這個電子郵件地址的用途，提示文字說明多久會用一次。按鈕是畫面上唯一明亮的表面。
+- **不寫日期**，因為還不知道。倒數到一個會改期的日子，等於公開失信。日期確定後，再用文字寫在標題上方。
+
+## 文字旁的照片 \{#beside\}
+
+如果推出的東西拍得出來，就拍給人看，頁面沿用讀者的主題。從 48rem 起，頁面分成兩半，照片占第二半，從邊緣到邊緣填滿。小於這個寬度時，照片排在最前面，占用文字剩下的高度，`minmax(14rem,1fr)_auto`。裁切位置要依主體挑選：`(object-position:85%_50%)` 讓印花抱枕留在較窄的那一半裡。這一版沒有可加入的名單，所以按鈕改為撰寫電子郵件，不需要腳本，也不需要任何服務。
+
+<PagePreview name="beside" title="文字旁的照片" height={800} tabletHeight={900} phoneHeight={780} html={`<div class="page bg-surface-base fg-text-body text-sm">
+  <main class="container-inline grow(1) w-full flex">
+    <div class="grid w-full (grid-template-rows:minmax(14rem,1fr)_auto) (grid-template-rows:none)@container(--3xl) grid-cols(2)@container(--3xl)">
+      <div class="relative (order:2)@container(--3xl)">
+        <img class="absolute inset(0) w-full h-full object-cover (object-position:85%_50%)" src="/demo/scenes/interior-linen-armchair-3x2.webp" alt="A bentwood armchair with a printed cushion beside a window, in soft light" width="2000" height="1333" fetchpriority="high">
+      </div>
+      <div class="flex flex-col justify-between gap-2xl p-lg p-xl@container(--3xl)">
+        <p class="m(0) text-md font-medium fg-text-strong">Cairn</p>
+        <div class="flex flex-col gap-lg">
+          <div class="flex flex-col gap-md">
+            <p class="eyebrow">Coming soon to Kyoto</p>
+            <h1 class="heading heading-display">The paint is still wet.</h1>
+            <p class="lead lead-lg max-w(480)">Our second shop has two rooms, one long table and everything we make, to pick up and turn over before you buy it.</p>
+          </div>
+          <div class="flex flex-wrap gap-xs">
+            <a class="btn btn-primary btn-lg" href="mailto:kyoto@cairn.example?subject=The%20Kyoto%20shop">Write to the shop</a>
+            <a class="btn btn-lg" href="#">Visit us online</a>
+          </div>
+        </div>
+        <p class="m(0) fg-text-muted">Until then we are on Dihua Street, Taipei, every day but Monday.</p>
+      </div>
+    </div>
+  </main>
+</div>`} />
+
+## 在手機上 \{#phone\}
+
+文字仍放在底部，拇指所在的位置。照片在其上方 23rem 處結束，並由下往上淡出，因此明亮的邊緣橫過空白的上半部，到標題處就消失了。標題會自行降到 40px。在 390 × 780 的螢幕上，所有內容都在第一個畫面。鍵盤開啟時，瀏覽器會捲到欄位。
+
+## 區塊中做了哪些變更 \{#changes\}
+
+- **[主視覺](/blocks/hero)** 提供標題和那句話，靠起始側排列。它的兩個操作合成一個欄位。
+- **欄位就是[文章](/pages/article)底部的訂閱區塊**，使用大尺寸。
+- **[候補名單](/blocks/waitlist)** 給人一個排隊順位，放在還有其他內容可看的網站上。這一頁則用在除了即將上線之外、還沒有其他內容可看的時候。
+
+## 哪些功能需要腳本 \{#script\}
+
+只有送出後的回覆需要。電子郵件地址由瀏覽器檢查，模組則擋下瀏覽器的提示泡泡，讓頁面自己的錯誤訊息看得到。通過檢查的地址會讓表單換成一句話，說明接下來會怎麼使用它。地址請保存在你自己的服務中。如果法律要求先取得確認，就寄出確認信，並同步修改提示文字和那句話：承諾只寄一封信的提示，之後就不能寄兩封。如果地址保存失敗，保留表單原狀，並在欄位下方說明。
+
+## 無障礙 \{#accessibility\}
+
+- 「Skip to the form」（跳到表單）是第一個停駐點。目前它略過的只有一個電子郵件連結，不過頁面在上線前可能會加上選單。
+- 地標包括頁首、`<main>` 和頁尾，全頁一個 `<h1>`。
+- 文字後方的照片用 `alt=""`。文字旁的照片則有描述，因為它呈現的是店裡賣的東西。
+- 換用其他照片時，請在每一種寬度和兩種閱讀方向下，用文字可能壓到的最亮部分檢查對比。對比太低時，讓淡出更晚開始。
+- 回覆取代表單時會取得焦點，因此只朗讀一次，下一個停駐點是「Use another address」（改用其他地址）。錯誤顯示期間，`aria-describedby` 中以錯誤取代提示文字。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['heading', 'input', 'button', 'link', 'countdown']} />
+
+<ComponentLinks kind="blocks" slugs={['waitlist', 'hero', 'video-hero', 'cta']} />
+
+<ComponentLinks kind="pages" slugs={['centered', 'landing', 'error']} />

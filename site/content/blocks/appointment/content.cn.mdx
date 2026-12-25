@@ -1,0 +1,67 @@
+---
+title: "预约时段"
+description: "先选日期，再选一个空闲时间，全部按访客自己的时区显示，并在预约前用一句话说清楚。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+预约时段区块用于让外部的人约内部某个人半小时：先选日期，再选一个还空着的时间，然后确认。所有时间都按访客自己的时钟显示，按钮前面用一句话说明即将预约的内容。如果只需要选日期、不涉及时间，用[日历](/components/calendar)就够了；团队已经排定的安排则用[日程视图](/blocks/schedule-view)。
+
+<PagePreview name="default" title="预约时段" example="appointment" caption="选择日期和时间，切换时区，然后预约。第一天的最后一个时段会在你选中它时被别人订走。页面不会发送任何数据。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **先说和谁、谈什么、谈多久，再问什么时候。** [头像](/components/avatar)、姓名、主题，再加两项信息：30 分钟、视频通话。访客常常是从邮件点进来的，得先认出这是哪一场预约。
+- **时区先自动识别，再明确显示。** 浏览器给出访客所在地，[下拉选择框](/components/select)写出时区名称，以及它在当前所示日期的偏移量。更换时区时，日期和时间随之换算，已选的时间保持不变：它仍是同一个时刻。
+- **不开放的日子点不了。** 周末、节假日、过去的日子和已约满的日子在日期网格中是 `disabled` 状态，因此凡是能按的日子，里面一定有时间可选。
+- **只列出空闲时间**，即放在[胶囊标签](/components/chip)里的原生单选按钮，分在“Morning”（上午）和“Afternoon”（下午）两组下。置灰的时间看一眼跳过即可。空闲时段的数量写在日期旁边。
+- **所选内容是一句话。** “Tuesday 29 December, 10:30 to 11:00”（12 月 29 日星期二，10:30 至 11:00）下面注明时区，和按钮处在同一行。换一天会清除已选时间，这句话会要求重新选一个。
+- **只有一个字段。** 发送邀请需要邮箱地址，除此之外什么都不问。
+
+## 预约完成 \{#booked\}
+
+预约完成后的同一块面板，也是邀请里的链接打开的页面。日期就是标题。“Add to calendar”（添加到日历）是一个带 `download` 的链接，指向 `.ics` 文件。“Reschedule”（改期）回到选日期的界面，原来的通话时间仍然保留：只有订下新时间后才会放弃旧时间，点“Keep the old time”（保留原时间）即可返回。
+
+<PagePreview name="booked" title="预约完成" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={344} tabletHeight={344} phoneHeight={392} html={`<section class="container-inline max-w(480) mx-auto" aria-labelledby="booked-title">
+  <div class="sheet flex flex-col gap-lg p-lg">
+    <header class="flex items-center gap-md">
+      <span class="avatar avatar-xl"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt="" width="256" height="256"></span>
+      <div class="flex flex-col gap-3xs min-w(0)">
+        <p class="m(0) fg-text-muted">Booked with Po-han Chen</p>
+        <h2 class="heading" id="booked-title" tabindex="-1">Tuesday 29 December</h2>
+        <p class="m(0) fg-text-strong">10:30 to 11:00, Taipei time</p>
+      </div>
+    </header>
+    <dl class="data-list">
+      <div class="data-list-item"><dt class="data-list-term">Where</dt><dd class="data-list-value">Video call, with the link in the invitation</dd></div>
+      <div class="data-list-item"><dt class="data-list-term">Invitation</dt><dd class="data-list-value">Sent to meiling@lumen.example</dd></div>
+    </dl>
+    <div class="flex flex-wrap gap-xs">
+      <a class="btn btn-primary" download="atlas-call.ics" href="data:text/calendar;charset=utf-8,BEGIN%3AVCALENDAR%0D%0AVERSION%3A2.0%0D%0APRODID%3A-%2F%2FAtlas%2F%2FBooking%2F%2FEN%0D%0ABEGIN%3AVEVENT%0D%0AUID%3Acall-4821%40atlas.dev%0D%0ASEQUENCE%3A0%0D%0ADTSTAMP%3A20261225T020000Z%0D%0ADTSTART%3A20261229T023000Z%0D%0ADTEND%3A20261229T030000Z%0D%0ASUMMARY%3APlan%20your%20move%20to%20Atlas%0D%0AEND%3AVEVENT%0D%0AEND%3AVCALENDAR%0D%0A"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10.5" rx="1"/><path d="M2.5 6.5L13.5 6.5"/><path d="M5.5 2L5.5 4.5"/><path d="M10.5 2L10.5 4.5"/><path d="M6.75 10L9.25 10"/><path d="M8 8.75L8 11.25"/></svg>Add to calendar</a>
+      <a class="btn" href="#">Reschedule</a>
+    </div>
+  </div>
+</section>`} />
+
+## 哪些操作需要脚本 \{#script\}
+
+`openings.js` 是 Po-han 一周的可约时间，这类时间在[工作时间](/blocks/working-hours)中设置；它们以带时区偏移的时刻给出，绝不只给钟点。`main.js` 用 `Intl.DateTimeFormat` 把它们按访客的时钟写出来。
+
+访客浏览期间，某个时间可能被别人订走。表单提交到服务器后要再核对一次。如果时间已经没了，示例会在原本显示那句话的位置说明情况，保持当天展开，并把这个时间从列表中去掉。在日历文件里，改期的通话沿用原来的 `UID`，并递增 `SEQUENCE`，这样日历条目是被移动，而不是多出一条。
+
+## 无障碍 \{#accessibility\}
+
+- 月历是用方向键操作的 ARIA 网格，每个日期的名称是完整日期。所有时间组成一个单选组，上午和下午各放在一个 fieldset 中。
+- 日期标题为这组时间命名；空闲数量是一个 polite 实时区域，因此在日历中换一天能听到变化。
+- 那句话设置了 `role="status"`：选定时间后读出完整的选择，而不只是钟点。
+- 缺少时间或邮箱地址时，由浏览器自带的验证指出来。
+- 预约之后，以及保留原时间之后，焦点移到日期标题上。点“Reschedule”则把焦点放到日历中的那一天。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['calendar', 'chip', 'select', 'input', 'avatar', 'data-list', 'button', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['working-hours', 'schedule-view', 'contact']} />

@@ -1,0 +1,160 @@
+---
+title: "購物車"
+description: "顧客即將付款的內容：可改數量並即時更新金額的品項、可復原的移除與優惠碼，另有抽屜式購物車和空購物車。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+購物車是顧客在還能隨意改變心意時，確認自己要付什麼的地方。它適用於還能更動的東西：已付款的訂單是[訂單確認](/blocks/order-confirmation)，單一方案則直接進[結帳](/pages/checkout)。
+
+<PagePreview name="default" title="購物車" example="cart" caption="改一下數量、移除一個品項再放回來，然後試試優惠碼 AUTUMN10：總額會變成訂單確認上的那個數字。任何資料都不會離開本頁。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **每個品項是[清單](/components/list)的一列**：圖片、名稱與規格，下方以 `list-meta` 放數量，末端是金額。
+- **規格裡帶著單價**：「Large · $46.00 each」（大號 · 每件 $46.00）解釋了列尾的 $92.00。
+- **數量是有上下限的數字步進器。** `min` 為 1，所以往下減永遠不會把品項減到零。`max` 是庫存量，達到上限的品項會說明：「the last 12」（最後 12 件）。
+- **移除可以反悔。** 品項原處會換成附「Undo」（復原）的一列，直到下一個品項被移除。
+- **金額的算法與訂單確認一致**。運費和稅在這裡就已列出，下一頁的總額不會再增加。
+- **優惠碼收在自己的一列後面**，因為一個空欄位等於告訴沒有優惠碼的人，別人付得比較少。套用後，它是一個可以拿掉的[膠囊標籤](/components/chip)。
+- **區塊寬度 56rem 以上排兩欄**，長長的購物車捲動時，金額小計仍停留在視線內。寬度不足時，小計接在品項之後。
+
+商品售完時，保留那一列，在規格的位置說明狀況，將它從金額中扣除，只留下「Remove」（移除）一個控制項。
+
+## 哪些功能需要腳本 \{#script\}
+
+`main.js` 掛上[數字步進器](/components/stepper)行為，並依每個品項的 `data-price` 計算金額：折扣從商品金額扣除，稅依折扣後的金額計算。手動輸入超過庫存的數量，會在離開欄位時調回庫存量。沒有腳本時，把各品項包在表單裡並加一個「Update the cart」（更新購物車）按鈕：每個欄位本來就有 `name`。
+
+## 放在抽屜裡 \{#drawer\}
+
+按下「Add to cart」（加入購物車）後，顧客想確認有加進去，然後繼續逛。[抽屜](/components/dialog#drawer)把品項和小計顯示在原本頁面之上。它是用來看的：「View cart」（查看購物車）才帶人到可以修改的地方。
+
+<PagePreview name="drawer" title="放在抽屜裡" bodyClass="p(0) bg-surface-base fg-text-body text-sm" height={608} tabletHeight={560} phoneHeight={560} caption="關閉抽屜，再按頁首的購物袋，它就會覆蓋在頁面上打開。" html={`<div class="container-inline">
+  <header class="navbar" style="--navbar-padding-x: max(1.5rem, calc(50% - 32.5rem))">
+    <a class="navbar-brand" href="#">Cairn</a>
+    <nav class="navbar-nav" aria-label="Main">
+      <a class="navbar-link" href="#" aria-current="page">Table</a>
+      <a class="navbar-link" href="#">Living</a>
+      <a class="navbar-link" href="#">Walls</a>
+    </nav>
+    <div class="navbar-end">
+      <button type="button" class="btn btn-quiet btn-sm" commandfor="cart-drawer" command="show-modal" aria-label="Open the cart, 4 items"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.0799 5.3333L11.9201 5.3333A1 1 0 0 1 12.9172 6.41L12.4043 13.0767A1 1 0 0 1 11.4073 14L4.5927 14A1 1 0 0 1 3.5957 13.0767L3.0828 6.41A1 1 0 0 1 4.0799 5.3333Z"/><path d="M5.6667 6.6667V4.3333A2.3333 2.3333 0 0 1 10.3333 4.3333V6.6667"/></svg><span class="badge badge-ink badge-pill" aria-hidden="true">4</span></button>
+    </div>
+  </header>
+  <section class="flex flex-col gap-lg px-lg py-xl max-w(1088) mx-auto" aria-labelledby="cart-shelf-title">
+    <h2 class="heading heading-2xl" id="cart-shelf-title">For the table</h2>
+    <figure class="figure"><img class="figure-media" style="--figure-ratio: 5 / 2" src="/demo/scenes/kitchen-oak-table-16x9.webp" alt="A round oak table set for one in a kitchen" width="2000" height="1125"></figure>
+  </section>
+  <dialog class="dialog dialog-drawer (top:0) (z-index:20)" id="cart-drawer" open aria-labelledby="cart-drawer-title" closedby="any">
+    <header class="dialog-header">
+      <h2 class="dialog-title" id="cart-drawer-title">Your cart</h2>
+      <p class="dialog-description">4 items</p>
+    </header>
+    <div class="dialog-body">
+      <ul class="list" style="--list-thumbnail-size: 4rem; --list-rule-width: 0px" aria-label="Items in your cart">
+        <li class="list-row">
+          <img class="list-media list-thumbnail" src="/demo/scenes/still-stoneware-bottle-4x3.webp" alt="" width="2000" height="1500" decoding="async">
+          <div class="list-body">
+            <p class="list-title">Stoneware carafe set</p>
+            <p class="list-description">Speckled white, two cups</p>
+          </div>
+          <data class="list-end fg-text-strong" value="68.00">$68.00</data>
+        </li>
+        <li class="list-row">
+          <img class="list-media list-thumbnail" src="/demo/scenes/dining-bowls-oak-4x3.webp" alt="" width="2000" height="1500" decoding="async">
+          <div class="list-body">
+            <p class="list-title">Oak serving bowl</p>
+            <p class="list-description">Large · 2 at $46.00</p>
+          </div>
+          <data class="list-end fg-text-strong" value="92.00">$92.00</data>
+        </li>
+        <li class="list-row">
+          <img class="list-media list-thumbnail" src="/demo/scenes/still-ceramic-linen-4x3.webp" alt="" width="2000" height="1500" decoding="async">
+          <div class="list-body">
+            <p class="list-title">Ceramic napkin rings</p>
+            <p class="list-description">Sand · Set of four</p>
+          </div>
+          <data class="list-end fg-text-strong" value="24.00">$24.00</data>
+        </li>
+      </ul>
+    </div>
+    <div class="flex flex-col gap-2xs px-lg pt-md bt(1) bt-solid b-line-hair">
+      <p class="flex items-baseline justify-between gap-md m(0) fg-text-strong"><span class="font-medium">Subtotal</span><data class="text-lg (font-variant-numeric:tabular-nums)" value="184.00">$184.00</data></p>
+      <p class="m(0) text-xs fg-text-muted">Shipping and tax are worked out in the cart.</p>
+    </div>
+    <footer class="dialog-footer">
+      <a class="btn grow(1)" href="#">View cart</a>
+      <a class="btn btn-primary grow(1)" href="#">Go to checkout</a>
+    </footer>
+    <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="cart-drawer" command="close" aria-label="Close the cart"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+  </dialog>
+</div>`} />
+
+`open`、`(top:0)` 和 `(z-index:20)` 是預覽專用：讓抽屜不需按壓就顯示，且不帶遮罩。放進實際頁面時請拿掉，由購物袋以 `show-modal` 開啟，並由你的腳本在「Add to cart」之後開啟。
+
+## 空購物車 \{#empty\}
+
+說明購物車是空的，一行就夠。真正有幫助的是下面的內容：顧客先前看過的商品。
+
+<PagePreview name="empty" title="空購物車" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={560} tabletHeight={480} phoneHeight={736} html={`<section class="container-inline flex flex-col gap-2xl max-w(1040) mx-auto" aria-labelledby="cart-empty-title">
+  <header class="flex flex-col items-start gap-md">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-lg" id="cart-empty-title">Your cart is empty</h2>
+      <p class="m(0) fg-text-muted">A cart is kept for 30 days, on every device you are signed in to.</p>
+    </div>
+    <a class="btn btn-primary" href="#">See what is new</a>
+  </header>
+  <section class="flex flex-col gap-md" aria-labelledby="cart-seen-title">
+    <h3 class="heading heading-sm" id="cart-seen-title">You were looking at</h3>
+    <ul class="auto-grid" style="--auto-grid-min: max(8.75rem, 22%)" aria-labelledby="cart-seen-title">
+      <li class="card card-bare" style="--card-media-ratio: 1">
+        <img class="card-media" src="/demo/scenes/wallpaper-dawn-silk-4x3.webp" alt="Folds of ivory linen" width="2000" height="1500" decoding="async">
+        <header class="card-header">
+          <h4 class="card-title"><a class="card-link" href="#">Washed linen throw</a></h4>
+          <p class="card-description">$54, was $72</p>
+        </header>
+      </li>
+      <li class="card card-bare" style="--card-media-ratio: 1">
+        <img class="card-media" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt="A wooden armchair with a printed cushion by a window" width="2000" height="1500" decoding="async">
+        <header class="card-header">
+          <h4 class="card-title"><a class="card-link" href="#">Bentwood armchair</a></h4>
+          <p class="card-description">$390, 2 left</p>
+        </header>
+      </li>
+      <li class="card card-bare" style="--card-media-ratio: 1">
+        <img class="card-media" src="/demo/scenes/kitchen-oak-table-4x3.webp" alt="A round oak table set for one in a kitchen" width="2000" height="1500" decoding="async">
+        <header class="card-header">
+          <h4 class="card-title"><a class="card-link" href="#">Round oak dining table</a></h4>
+          <p class="card-description">$1,240</p>
+        </header>
+      </li>
+      <li class="card card-bare" style="--card-media-ratio: 1">
+        <img class="card-media" src="/demo/scenes/interior-sunlit-wall-4x3.webp" alt="A painted wall in sunlight" width="2000" height="1500" decoding="async">
+        <header class="card-header">
+          <h4 class="card-title"><a class="card-link" href="#">Limewash paint, 2.5 L</a></h4>
+          <p class="card-description">$38, chalk</p>
+        </header>
+      </li>
+    </ul>
+  </section>
+</section>`} />
+
+## 無障礙 \{#accessibility\}
+
+- 各品項是一個名為「Items in your cart」（購物車中的商品）的清單，每個名稱都是標題，螢幕閱讀器可以逐項移動。
+- 每個控制項都帶上商品名稱：「Quantity of Oak serving bowl」（Oak serving bowl 的數量）、「Remove Oak serving bowl」（移除 Oak serving bowl）。購物袋讀作「Open the cart, 4 items」（打開購物車，4 件商品），因為單獨一個徽章只是沒有單位的數字。
+- 每次變更在確定後只播報一次：「Oak serving bowl, $138.00. Total $253.50.」（Oak serving bowl，$138.00。總計 $253.50。）
+- 按下「Remove」後焦點移到「Undo」，按下「Undo」後回到該品項。
+- 被拒絕的優惠碼是該欄位的錯誤，列在欄位的 `aria-describedby` 裡，焦點留在欄位上。
+- 由購物袋開啟時，抽屜是強制回應的 `<dialog>`：按 Escape、在外面按一下或按它的按鈕都能關閉，焦點回到購物袋。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['list', 'stepper', 'surface', 'accordion', 'chip', 'dialog', 'navbar', 'badge', 'card', 'auto-grid', 'empty', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['delivery-options', 'offers', 'bundle', 'order-confirmation', 'product-list']} />
+
+<ComponentLinks kind="pages" slugs={['checkout']} />

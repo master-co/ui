@@ -1,5 +1,6 @@
 import { useRef, type ComponentType } from 'react'
 import { Avatar } from '../../../frameworks/react/avatar.tsx'
+import { Barcode, type BarcodeProps } from '../../../frameworks/react/barcode.tsx'
 import { Calendar } from '../../../frameworks/react/calendar.tsx'
 import { Carousel, type CarouselProps } from '../../../frameworks/react/carousel.tsx'
 import { Cascader } from '../../../frameworks/react/cascader.tsx'
@@ -17,6 +18,7 @@ import { Cropper, type CropperProps } from '../../../frameworks/react/cropper.ts
 import { Dialog } from '../../../frameworks/react/dialog.tsx'
 import { Field } from '../../../frameworks/react/field.tsx'
 import { Gantt } from '../../../frameworks/react/gantt.tsx'
+import { Hold, type HoldProps } from '../../../frameworks/react/hold.tsx'
 import { Kanban, type KanbanProps } from '../../../frameworks/react/kanban.tsx'
 import { Listbox, type ListboxProps } from '../../../frameworks/react/listbox.tsx'
 import { Log, type LogProps } from '../../../frameworks/react/log.tsx'
@@ -244,6 +246,10 @@ function DialogSheetExample(props: DialogProps) {
   )
 }
 
+function HoldExample(props: Omit<HoldProps, 'children' | 'again'> & { again?: string }) {
+  return <Hold again="Press again to delete" {...props}>Hold to delete</Hold>
+}
+
 function PopoverExample(props: PopoverProps) {
   return (
     <Popover trigger={attributes => <button type="button" className="btn" {...attributes}>Share</button>} {...props}>
@@ -267,6 +273,11 @@ function TooltipExample() {
 
 function FieldExample(props: Omit<FieldProps, 'children'>) {
   return <Field {...props}>{control => <input className="input" type="email" {...control} />}</Field>
+}
+
+/** A parcel's code, with its number in groups where the page writes it so. */
+function BarcodeExample({ characters, ...props }: Omit<BarcodeProps, 'children'> & { characters?: string }) {
+  return <Barcode {...props}>{characters}</Barcode>
 }
 
 /** A ticket's code: its mark in the middle, and the veil it wears once it has expired. */
@@ -294,6 +305,7 @@ function TranscriptExample(props: Omit<TranscriptProps, 'media'>) {
 
 export const fixtures = {
   'avatar': Avatar,
+  'barcode': BarcodeExample,
   'calendar': Calendar,
   'carousel': CarouselExample,
   'cascader': Cascader,
@@ -320,6 +332,7 @@ export const fixtures = {
   'log': LogExample,
   'menu': MenuExample,
   'gradient': Gradient,
+  'hold': HoldExample,
   'otp': Otp,
   'schedule': Schedule,
   'panel': PanelExample,

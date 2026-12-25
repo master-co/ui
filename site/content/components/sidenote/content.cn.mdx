@@ -1,0 +1,68 @@
+---
+title: "旁注"
+description: "紧挨着所在句子的补充说明：有页边空间时排在页边，没有时展开在所在行下方。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+旁注是句子里可有可无的内容：一处细节、一个定义、一点疑问。在宽版文章的正文中，它排在页边，与引出它的小序号齐平，读者瞥一眼就能看完。没有页边空间时，序号是一个按钮，注释在所在行下方展开。两种情况用的是同一份标记，都不需要脚本。
+
+<PagePreview name="default" height={496} tabletHeight={496} phoneHeight={688} title="旁注" bodyClass="p(0) bg-surface-base" caption="选择手机或平板视图：注释会离开页边，改为点按序号展开。" html={`<article class="breakout py-2xl fg-text-body text-md leading-lg">
+  <h1 class="heading heading-xl">The four-day answer</h1>
+  <p>Support tickets at Northwind used to wait four days for a first answer.<span class="sidenote" style="--sidenote-number: 1"><button class="sidenote-mark" type="button" id="mark-1" popovertarget="note-1"><span class="sr-only">Note 1</span></button><span class="popover sidenote-body" id="note-1" role="note" aria-labelledby="mark-1" popover>Until a person wrote back. Automatic replies are left out.</span></span> The team tried more people first, and the wait grew: every new colleague needed the time of an old one.<span class="sidenote" style="--sidenote-number: 2"><button class="sidenote-mark" type="button" id="mark-2" popovertarget="note-2"><span class="sr-only">Note 2</span></button><span class="popover sidenote-body" id="note-2" role="note" aria-labelledby="mark-2" popover>Three people joined between March and May.</span></span> By June the queue was longer than in January.</p>
+  <p>What helped was smaller. Each morning one person reads every new ticket, answers what takes less than five minutes and gives the rest to whoever knows the matter. The wait fell to six hours within a month.<span class="sidenote" style="--sidenote-number: 3"><button class="sidenote-mark" type="button" id="mark-3" popovertarget="note-3"><span class="sr-only">Note 3</span></button><span class="popover sidenote-body" id="note-3" role="note" aria-labelledby="mark-3" popover>The median. One ticket in twenty still takes more than two days.</span></span></p>
+  <p>Nobody was hired for it and no tool was bought. The morning reader changes every week, so the whole team has seen what customers ask for, and the questions that come back most often have become pages in the help center.</p>
+</article>`} />
+
+## 在页边 \{#margin\}
+
+这里的页边指[出栏布局](/components/breakout)的页边，出栏布局就是长页面的正文栏。从 72rem 的宽度起，40rem 的正文栏（出栏布局自身的默认栏宽）旁边就有足够的空间，文章正文中的注释会放在那里。注释脱离文档流：它不会撑高所在段落；两个标记离得很近时，第二条注释从第一条下方开始。此时序号不再是按钮，因为已经没有什么需要展开。
+
+- **文字样式设在出栏布局上。** 只有不带类名的段落或列表中的注释才会进入页边。如果它位于带类名的元素内，例如[引用块](/components/quote)、卡片、[滚动区域](/components/scroll-area)或应用了工具类的段落，它仍是按钮，在所在行下方展开，因为这些元素中有很多会影响内部内容的定位或将其裁掉。
+- **保持栏宽。** 正文栏越宽，旁边剩下的空间越少。`--breakout-measure` 为 48rem 时，注释宽度为 9rem；再宽就基本没有页边可言了。
+- **给宽的子元素留出空间。** `breakout-wide` 或 `breakout-full` 子元素占用的是同一块页边。不要在紧挨着它们的前一个段落中放注释，或者让注释比该段落矮。
+- **最后一条注释止于文章末尾。** 如果它比标记下方剩余的高度长，就会上移，直到刚好在文章末尾结束。只有在上一条注释留下的空间不够时，它才会超出末尾。
+
+注释的定位使用 CSS 锚点定位。在不支持它的浏览器中，任何宽度下注释都在所在行下方展开。
+
+## 在行下方 \{#line\}
+
+在其他任何地方，例如卡片、对话框或窄页面中，注释是一个[弹出层](/components/popover)。点按序号，它在该行下方展开；按 Escape 关闭，焦点留在序号上；点按外部也会关闭。
+
+<ComponentPreview name="line" height={152} title="在行下方" background="plain" bodyClass="flex justify-center p-lg" caption="点按序号。" html={`<p class="m(0) max-w(480) (line-height:1.75)">Invoices are sent on the first working day of the month.<span class="sidenote" style="--sidenote-number: 1"><button class="sidenote-mark" type="button" id="billing-mark" popovertarget="billing-1"><span class="sr-only">Note 1</span></button><span class="popover sidenote-body" id="billing-1" role="note" aria-labelledby="billing-mark" popover>The working days of the country your workspace is billed in.</span></span> A change of plan shows on the next one.</p>`} />
+
+## 编写旁注 \{#writing\}
+
+把标记直接放在词语或句号之后，中间不留空格：两者连在一起，标记就不会出现在行首。在注释上用 `--sidenote-number` 写明编号，标记和注释文字都会显示它。在按钮内部的文字里再写一遍，例如“Note 1”（注 1），这段文字用 `sr-only` 隐藏，作为按钮的名称。给注释文字加上 `role="note"`，并用 `aria-labelledby` 指向标记，让注释也使用这个名称。一个页面上的注释从 1 开始编号。
+
+注释中的所有内容都属于某个段落，因此可以包含文字、链接和强调，但不能有列表或标题。两三句话就够了。需要写得更长的内容应单独成节，每位读者都需要知道的内容则应写进正文。
+
+[引用标记](/components/citation)看起来相似，作用却不同：它说明某个说法出自哪里，并通向那里。一个页面可以同时使用两者；引用标记是胶囊形，旁注只是一个数字，因此能够区分开。
+
+## 无障碍 \{#accessibility\}
+
+在标记代码中，注释文字紧跟在它的标记之后。注释排在页边时，屏幕阅读器就在段落中的这个位置读出它，是一条名为“Note 1”的注释。注释在行下方时，标记是一个同名按钮，带有展开或收起状态；画出来的序号本身不会被读出。纸面上无法展开任何东西，因此打印时每条注释都放在括号里，印在所在句子中。
+
+## 类名 \{#classes\}
+
+<ContractTable name="sidenote" />
+
+## 自定义属性 \{#custom-properties\}
+
+<ContractTable name="sidenote" show="properties" />
+
+## 键盘操作 \{#keyboard\}
+
+<ContractTable name="sidenote" show="keyboard" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['citation', 'popover', 'breakout', 'quote']} />
+
+## 源码 \{#source\}
+
+<ComponentSource name="sidenote" />

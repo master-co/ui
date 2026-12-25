@@ -1,0 +1,81 @@
+---
+title: "반복 규칙"
+description: "얼마나 자주, 무슨 요일에, 언제까지 반복하는지를 문장으로 다시 말해 주고 다음 날짜들을 함께 보여 줍니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+반복 규칙은 보고서, 백업, 회의 같은 일이 얼마나 자주 일어나는지 정합니다. 컨트롤 네 개로 수천 가지 규칙을 만들 수 있지만, 컨트롤만 보고 규칙을 되읽을 수 있는 사람은 드뭅니다. 그래서 이 블록은 규칙을 문장으로 말하고 그 아래에 다음 날짜 다섯 개를 두며, 누를 때마다 둘 다 바뀝니다.
+
+<PagePreview name="default" title="반복 규칙" example="recurrence" caption="격주로 바꾸거나, 목요일을 빼거나, 특정 날짜에 끝나게 하거나, 주를 월로 바꿔 보세요. 문장과 날짜가 따라 바뀝니다." />
+
+블록은 복사해 사용하는 마크업입니다. 페이지의 텍스트 색상과 크기를 따르며, 미리보기에서는 body에 `fg-text-body text-sm` 클래스를 설정합니다. 각 블록은 크기 컨테이너이므로 넓은 페이지, 사이드바 너비의 공간, 대화 상자 어디서든 자체 너비에 맞춰 배치가 바뀝니다.
+
+## 구성 요소 \{#anatomy\}
+
+- **[시트](/components/surface#sheet) 하나의 두 부분입니다.** 규칙은 값을 바꾸는 솟은 면에 있습니다. 그 결과는 누를 것이 없는 [오목한 영역](/components/surface#well)에 놓입니다. 공간이 좁으면 오목한 영역이 필드 아래로 갑니다.
+- **문장이 시트에서 가장 큽니다.** “Every second week on Monday and Thursday, until 28 March 2027.”(격주 월요일과 목요일, 2027년 3월 28일까지.) 사용자가 확인하는 것이 이 문장입니다.
+- **얼마나 남았는지와 함께 날짜 다섯 개를 보여 줍니다.** 문장은 잘못 읽을 수 있어도 날짜는 그럴 수 없습니다. “격주”가 어느 주에 시작하는지도 날짜가 확정해 줍니다.
+- **Every(주기)는 [스테퍼](/components/stepper)와 [셀렉트](/components/select)입니다.** 숫자 하나와 낱말 하나이며, 숫자가 복수면 낱말도 복수형이 됩니다.
+- **On(반복 요일)은 단위에 따라 바뀝니다.** 주 단위는 네이티브 체크박스인 [칩](/components/chip)으로 요일을 묻습니다. 월 단위는 28일인지 마지막 월요일인지 한 가지만 물으며, 두 답 모두 시작 날짜에서 나옵니다.
+- **Ends(종료)는 한 줄을 유지합니다.** 기본값은 Never(종료 안 함)이며, 날짜나 횟수를 고르면 해당 필드가 낱말 옆에 나타나므로 아래 것들이 움직이지 않습니다. 끝이 충분히 멀면 마지막 날짜도 계산해 줍니다.
+- **실행할 수 없는 규칙은** 문장 자리에 이유를 말하고 날짜는 사라집니다. 요일이 없는 주간 반복, 시작보다 앞선 종료가 그렇습니다.
+
+## 폼에서 사용하기 \{#in-a-form\}
+
+대부분의 반복은 다섯 가지 중 하나입니다. 반복이 여러 필드 중 하나라면, 이미 고른 날짜에 맞춰 적은 그 다섯 가지를 제공하고 힌트에 다음 날짜들을 알려 주세요. 나머지 경우를 위해, 이 블록 전체를 [대화 상자](/components/dialog)로 여는 선택지를 마지막에 추가하세요.
+
+<PagePreview name="in-a-form" title="폼에서 사용하기" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={328} tabletHeight={328} phoneHeight={328} html={`<section class="container-inline max-w(440) mx-auto" aria-labelledby="repeat-form-title">
+  <form class="sheet flex flex-col gap-lg p-lg" id="repeat-form">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="repeat-form-title">Maintenance window</h2>
+      <p class="m(0) fg-text-muted"><time datetime="2027-01-07T02:00+08:00">Thursday 7 January 2027, 02:00</time> to 02:30</p>
+    </header>
+    <div class="field">
+      <label for="repeat-form-rule">Repeats</label>
+      <select class="select" id="repeat-form-rule" name="rule" aria-describedby="repeat-form-next">
+        <option class="select-option" value="" data-next="It happens once.">Does not repeat</option>
+        <option class="select-option" value="weekday" data-next="Then Friday 8 and Monday 11 January.">Every weekday</option>
+        <option class="select-option" value="week" data-next="Then 14 and 21 January.">Every week on Thursday</option>
+        <option class="select-option" value="month" data-next="Then 4 February and 4 March." selected>Every month on the first Thursday</option>
+        <option class="select-option" value="year" data-next="Then 7 January 2028 and 2029.">Every year on 7 January</option>
+      </select>
+      <span class="field-hint" id="repeat-form-next" role="status">Then 4 February and 4 March.</span>
+    </div>
+    <div class="flex justify-end gap-xs">
+      <a class="btn" href="#">Cancel</a>
+      <button type="submit" class="btn btn-primary">Schedule it</button>
+    </div>
+  </form>
+</section>
+<script>
+var repeatRule = document.getElementById('repeat-form-rule')
+var repeatNext = document.getElementById('repeat-form-next')
+repeatRule.addEventListener('change', function () {
+  repeatNext.textContent = repeatRule.selectedOptions[0].dataset.next
+})
+document.getElementById('repeat-form').addEventListener('submit', function (event) {
+  event.preventDefault()
+  repeatNext.textContent = 'Scheduled. ' + repeatRule.selectedOptions[0].dataset.next
+})
+</script>`} />
+
+## 스크립트가 필요한 동작 \{#script\}
+
+`rule.js`는 계산을 페이지와 분리합니다. `dates()`는 규칙에 해당하는 날짜를 나열하고 `words()`는 규칙을 글로 쓰므로, 서버나 테스트도 같은 두 함수를 쓸 수 있습니다. `main.js`는 필드를 읽고 결과를 그립니다.
+
+날짜가 아니라 규칙을 저장하고, 기준이 되는 시계 시각과 시간대를 함께 저장하세요. 틀리기 쉬운 규칙이 네 가지 있으며, 예제는 각각을 정해 둡니다. 격주는 시작하는 주부터 셉니다. 31일이 없는 달은 마지막 날을 쓰고, 평년의 2월 29일도 마찬가지입니다. 다섯 번째 월요일은 마지막 월요일로 처리합니다.
+
+## 접근성 \{#accessibility\}
+
+- 각 그룹은 질문을 legend로 둔 `<fieldset>`이며, 요일 체크박스의 이름은 “Monday”(월요일)처럼 전체를 씁니다.
+- 문장은 `role="status"`이므로, 바꾸면 규칙 전체를 다시 읽어 줍니다. 날짜는 “Next”(다음)라는 이름의 목록이며 매번 알리지 않습니다.
+- 규칙을 막는 필드에는 `aria-invalid`를 지정하고, Save schedule(일정 저장)은 그 필드로 포커스를 옮깁니다.
+- 스테퍼의 버튼은 탭 순서에서 뺍니다. 필드가 숫자 입력이므로 화살표 키로 값을 올리고 내립니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['stepper', 'select', 'chip', 'radio', 'input', 'list', 'surface', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['working-hours', 'appointment', 'schedule-view']} />

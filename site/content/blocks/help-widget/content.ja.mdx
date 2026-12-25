@@ -1,0 +1,70 @@
+---
+title: "ヘルプウィジェット"
+description: "画面の隅のヘルプボタンから開くパネルです。ドキュメントの検索、今の画面に関する記事、対応できる担当者、問い合わせの手段を備えます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+ヘルプウィジェットは、作業の途中で行き詰まった人に応えます。見ているページの隅に重ねて開き、まずそのページに関する記事を提示し、書き込んでもらう前に、担当者がいるかどうかを伝えます。パネルは[ポップオーバー](/components/popover)で、背後のページを操作している間も開いたままです。
+
+このパネルは顧客側の画面です。送られた内容をチームが読んで返信する場所は[サポートの会話](/blocks/support-conversation)で、ページ全体を使うチャットは[メッセージング](/blocks/messaging)です。
+
+<PagePreview name="default" title="ヘルプウィジェット" example="help-widget" caption="記事を開き、「build」を検索してから、どの記事にもない言葉を検索してみてください。どちらからでも会話を始められます。パネルが自動で開くのは、この例だけです。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **今の画面を把握しています。** 何も入力していないうちから、ドメインに関する 3 つの記事を一覧に出します。多くの人は、そのどれかを求めて来ます。
+- **記事は別のタブではなくパネル内で開き、** 対象のページを見ながら手順を読めます。戻るボタンを押すと、記事を開いた行に戻ります。
+- **ページを押してもパネルは閉じません。** `popover="manual"` にしています。手順 3 を読みながら手順 2 を実行できることこそが狙いです。閉じるには、閉じるボタン、「Help」（ヘルプ）ボタン、<kbd>Esc</kbd> を使います。
+- **担当者は名前で示します。** 2 人分の[アバター](/components/avatar)、「Misaki and Po-han are here」（Misaki と Po-han が対応中です）、返信にかかる通常の時間を表示します。緑の点では、これだけのことは伝わりません。
+- **主要な操作は 1 つで、** どの画面でも下端に「Start a conversation」（会話を始める）を置きます。会話を始めた後は、同じボタンがその会話に戻ります。
+- **見つからない検索も行き止まりではありません。** 見つからなかったことを伝え、入力した内容はチームへの質問の書き出しになります。
+- **送信後は、次に何が起こるかを伝えます。** 返信はここにもメールにも届くので、画面の前で待つ必要はありません。
+- **パネルの高さは一定なので、** 一覧から記事に切り替わっても、下端のボタンは同じ位置にあります。ここにあるどの記事も収まる高さで、より長い記事はスクロールします。
+- **スマートフォンでは、** `popover-sheet-small` により、画面幅いっぱいの下端のボトムシートになります。
+
+## 担当者がいないとき \{#away\}
+
+チームの対応時間外は、誰も返事をしない会話は、窓口がないことよりも悪い結果になります。この画面はパネル内の会話に代わって表示し、担当者がいつ戻るかを曜日と時刻で伝えて、メッセージを受け付けます。メールアドレスは入力済みで、修正できます。
+
+<PagePreview name="away" title="担当者がいないとき" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={472} tabletHeight={472} phoneHeight={472} html={`<section class="sheet container-inline max-w(384) mx-auto" aria-labelledby="help-widget-away-title">
+  <div class="flex flex-col gap-md p-md">
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="help-widget-away-title">Leave a message</h2>
+      <p class="m(0)">Nobody is here right now. The team is back on <time datetime="2026-12-28T09:00" class="fg-text-strong">Monday, 28 December at 09:00</time>.</p>
+    </div>
+    <form class="flex flex-col gap-md" action="#help-widget-away-title">
+      <label class="field">
+        What are you trying to do?
+        <textarea class="input input-auto" name="message" rows="4" style="--input-rows: 4" required></textarea>
+      </label>
+      <label class="field">
+        Email for the answer
+        <input class="input" type="email" name="email" value="yiching@atlaslabs.dev" autocomplete="email" required>
+      </label>
+      <button class="btn btn-primary">Send message</button>
+    </form>
+    <p class="m(0) text-xs fg-text-muted">Is a project down? <a class="link" href="#help-widget-away-title">Report an outage</a>, at any hour.</p>
+  </div>
+</section>`} />
+
+## スクリプトが必要な処理 \{#script\}
+
+ボタンは `popovertarget` を使い、スクリプトなしでパネルを開閉します。`main.js` は `articles.js` の記事を検索し、画面を切り替え、フォーカスを移します。最後の `panel.showPopover()` は、ここで見られるように例を開くための呼び出しです。自動で開くパネルは利用者の目当てを覆ってしまうので、実際には省いてください。検索は自分のドキュメントに、一覧は利用者が見ている画面に、メッセージはサポートツールにつないでください。
+
+## アクセシビリティ \{#accessibility\}
+
+- パネルは、タイトルを名前とする `role="dialog"` で、タイトルは画面に合わせて変わります。モーダルではないので、ページは操作できるままです。
+- ボタンで開くと、フォーカスは検索欄に移ります。ただしタッチ画面ではキーボードが出てしまうため、移しません。<kbd>Esc</kbd> は、パネル内からでもボタン上からでもパネルを閉じます。検索欄に入力があれば先にそれを消し、閉じた後はフォーカスがボタンに戻ります。
+- 記事を開くと、フォーカスは記事のタイトルに移ります。戻ると、元の行に移ります。
+- 検索結果は `role="status"`、会話は `role="log"` なので、新しい返信は読み上げられます。
+- <kbd>Enter</kbd> で送信し、<kbd>Shift</kbd> <kbd>Enter</kbd> で改行します。ただし、入力メソッドで変換中の場合は送信しません。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['popover', 'list', 'input', 'avatar', 'message', 'composer', 'bullets']} />
+
+<ComponentLinks kind="blocks" slugs={['support-conversation', 'ai-chat', 'messaging', 'question-answers']} />

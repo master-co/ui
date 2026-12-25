@@ -1,0 +1,65 @@
+---
+title: "バージョン履歴"
+description: "文書のバージョンを日付と人ごとに並べます。選んだバージョンは、追加と取り消し線で現在の版との違いを示し、元に戻せる形で復元できます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+文書のバージョン一覧を開くのは、ある文が記憶と違うときです。いつ、誰が変えたのかを知りたく、場合によっては元に戻したいと考えています。そこで、バージョンは単独のページとしてではなく、現在の版と突き合わせて表示します。[変更箇所の表示](/components/revision)と同じように、その後に加わった言葉には下線を、なくなった言葉には取り消し線を引きます。誰かの承認を待つ変更は、[変更のレビュー](/blocks/change-review)です。
+
+<PagePreview name="default" title="バージョン履歴" example="version-history" caption="バージョンを選ぶか、矢印で古い版にさかのぼって、その後の変更を読んでみてください。1 つを復元してから、元に戻してみてください。どちらの操作でも、一覧からは何も失われません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **本文がページの主役で、一覧はその横に置きます。** 変更は、文書を読むときと同じ文字サイズで、前後の文とともに、その場所で読みます。
+- **見出しは、どのバージョンか、どれくらい離れているかを示します。** 「3 words added and 3 struck since」（以後、3 語を追加し 3 語を削除）があれば、本文を読む前に、小さな修正なのか別の文章なのかがわかります。
+- **バージョンは日付の下に、人の名前を先頭にして並べます。** 人が覚えているのは、誰が、だいたいいつ変えたかです。行末にはそのバージョンで追加・削除した語数を示すので、段落を書き直した版はすぐ見つかります。
+- **2 つの矢印で時間をたどります。** 目当ての文になるまでさかのぼるほうが、一覧から選ぶより速く、スマートフォンでも本文の位置は動きません。
+- **復元は、過去に巻き戻すことではありません。** 古い本文を新しいバージョンとして上に重ねるので、置き換えられた版は一覧に残り、その後に書いたものもすべて残ります。ボタンは両者に違いがある場合にだけ現れ、事前の確認は要りません。見出しの下の行が何が起きたかを伝え、そこに「Undo」（元に戻す）を置きます。
+- **言い回しが置き換わった場合は、** 1 語ずつではなく、ひとまとまりで取り消し線を引き、ひとまとまりで書きます。2 つの変更に挟まれた同じ言葉は普通のインク色のままにし、変わった単語に続くピリオドも同様にします。目の拠り所になるからです。
+
+バージョンが 1 つしかない文書に一覧は要りません。代わりに、まだ何も変更されていないことを伝えます。
+
+## 2 人が同時に書いた場合 \{#conflict\}
+
+同じ印は、もっと手前の場面でも役立ちます。書いている最中に別の人が保存した場合、2 人目はどちらかを選ぶ前に、両方の変更を確認する必要があります。
+
+<PagePreview name="conflict" title="2 人が同時に書いた場合" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={376} tabletHeight={376} phoneHeight={416} html={`<form class="card container-inline max-w(520) mx-auto" aria-labelledby="conflict-title">
+  <header class="card-header">
+    <h2 class="card-title" id="conflict-title">Misaki changed this paragraph too</h2>
+    <p class="card-description">It was saved two minutes ago, while you were writing. Your other changes fit with Misaki’s.</p>
+  </header>
+  <div class="card-body">
+    <fieldset class="fieldset">
+      <legend class="sr-only">Which one to keep</legend>
+      <label class="choice"><span class="choice-body"><span class="choice-title">Yours</span><span class="choice-description">We answer within <del class="del">three</del> <ins class="ins">one</ins> working <del class="del">days</del> <ins class="ins">day</ins>.</span></span><input type="radio" class="radio" name="keep" value="mine" checked></label>
+      <label class="choice"><span class="choice-body"><span class="choice-title">Misaki’s</span><span class="choice-description">We answer within <del class="del">three</del> <ins class="ins">two</ins> working days.</span></span><input type="radio" class="radio" name="keep" value="theirs"></label>
+    </fieldset>
+  </div>
+  <footer class="card-footer">
+    <button type="button" class="btn">Keep writing</button>
+    <button type="submit" class="btn btn-primary">Save this one</button>
+  </footer>
+</form>`} />
+
+尋ねるのは、2 人がどちらも変更した段落だけです。どちらを保存しても、もう一方はバージョンとして一覧に残ります。
+
+## スクリプトが必要な処理 \{#script\}
+
+`diff.js` は、2 つの文章に共通する語を、ライブラリを使わず 60 行ほどで見つけます。`main.js` は結果を描き、バージョンの間を移動し、復元します。最初に開いているバージョンは、サーバーが同じ関数で書き出したマークアップなので、スクリプトの実行前から読めます。
+
+## アクセシビリティ \{#accessibility\}
+
+- 変更箇所はネイティブの `ins` 要素と `del` 要素です。すべてのスクリーンリーダーがこれらを読み上げるわけではないので、追加と削除の語数を本文の上に言葉で示し、別のバージョンを開いたときは `role="status"` でも伝えます。一覧の「+2 −2」は、「2 words added, 2 struck」（2 語追加、2 語削除）と読み上げます。
+- 下線と取り消し線があるので、2 つの色相がなくても違いが伝わります。
+- 一覧は名前を持つ `nav` で、日ごとに順序付きリストがあります。開いているバージョンには `aria-current` を指定します。
+- 最初か最後のバージョンでは、移動先のない矢印に `aria-disabled` を指定し、フォーカスは保ちます。バージョンを復元した後は「Undo」に、「Undo」の後は最初に押したボタンにフォーカスが移ります。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['revision', 'list', 'avatar', 'button', 'choice', 'compare', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['change-review', 'audit-log', 'comments']} />

@@ -1,0 +1,56 @@
+---
+title: "商品頁面"
+description: "一件待售商品：照片、始終看得到的購買區、商品詳情、配送與退貨，以及買家的評價。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+讀商品頁面的是心裡已經想著某樣東西、想確認清楚的顧客：長什麼樣子、多少錢、還有沒有貨、何時送到，以及別人怎麼說。照片回答第一個問題。回答接下來三個問題的購買區，在顧客尋找其餘答案時一直看得到。它建立在[頁面](/pages/page)框架上，屬於[商品列表](/blocks/product-list)那家商店。
+
+<PagePreview name="default" title="商品頁面" example="product" caption="選「Six cups」（六個杯子），它已售完；再回到「Two」（兩個），把五組全部加入購物車。放大打開一張照片，用方向鍵切換。選擇「手機」後捲動：按鈕離開畫面後，附價格的橫條會跟著商品詳情出現。" />
+
+## 建構方式 \{#how-it-is-built\}
+
+- **兩欄中的三個區域。** 原始碼依序是照片、購買區和詳情。從 42rem 起，網格為 `minmax(0,1fr)_19rem`，列為 `auto_1fr`：照片和詳情占第一欄，購買區跨第二欄的兩列。從 56rem 起，購買區寬 23rem。平板的寬度足以分兩欄，若只用一欄，照片會把價格推出第一個畫面。
+- **購買區停留不動**，以 `sticky top(80)` 一直固定到詳情結束，條件是視窗高度至少 44rem。更矮的視窗（例如橫放的手機）上，固定的購買區會讓按鈕碰不到，因此改為隨頁面捲動。它沒有表面：靠位置和周圍的留白就夠了，照片旁唯一的深色元素是按鈕。
+- **照片是一個[輪播](/components/carousel)**，縮圖是連到各張投影片的連結，同一批照片也放在[燈箱](/components/lightbox)裡。兩邊各自打開到對方目前那張照片。
+- **選項決定其餘內容。** 兩個、四個或六個杯子，價格、庫存和最大數量各不相同。庫存以數字寫在數量下方，也就是顧客做決定的地方，而不是做成警告。購物車中已有的數量會扣掉，例如「3 more in stock」（庫存還有 3 組）；全部加入後，按鈕停用，同一行說明原因。
+- **詳情直接攤開給人讀，不用展開。** 產地、尺寸與保養、配送與退貨都寫在頁面上。折疊面板會藏起「Not for the dishwasher」（不可放入洗碗機）那一行，而少看這一行的人，會把水瓶退回來。
+- **評價以一句話開場**，「4.3 out of 5, from seven people」（滿分 5 分得 4.3 分，共七人評價），下面是[占比分布](/components/breakdown)。列出三則評價，其中一則是最差的，附商店回覆。只顯示五星的頁面沒人相信。
+- **最後的推薦商品架**是[自動網格](/components/auto-grid)中的四個 `card card-bare`：各一張照片、名稱和價格。
+
+## 已售完 \{#sold-out\}
+
+六杯組已售完。選項仍留在列中，價格保留，數量和按鈕換成一個欄位：到貨時要寄通知的地址。它自成一張表單，因此「Add to cart」（加入購物車）永遠不會檢查這個地址，按 Enter 送出的也是正確的那張。如果整件商品全部售完，就直接以這張表單開場，並保留頁面。
+
+## 在手機上 \{#phone\}
+
+三個區域依原始碼順序堆疊，因此價格和按鈕緊接在照片之後。購買區不再固定：單欄時它會蓋住自己所屬的詳情。改由[黏附底欄](/components/sticky-foot)收在詳情底部，內含選項、價格，以及同一張表單的第二個按鈕，`form="product-buy"`。購買區離開畫面前，它帶有 `inert` 且不顯示，因此兩個深色按鈕不會同時出現。按下後，它說明購物車裡有幾組；已售完的組合，它的按鈕則是前往地址欄位的連結。它最後停在評價區的分隔線上，之後整個畫面都留給評價。
+
+## 區塊中做了哪些變更 \{#changes\}
+
+- 商品列表的[單一商品](/blocks/product-list#product)版本提供照片和購買區。本頁的購買區另有第三個選項、供已售完組合使用的第二張表單、扣除購物車數量的庫存、固定位置，以及手機上的橫條。
+- **[商品列表](/blocks/product-list)** 提供商店、商品和價格，[推薦商品](/blocks/recommendations)提供底部的商品架。這裡的卡片拿掉面板和按鈕：它們只通往各商品頁面，不在這裡販售。
+- **[商品評價](/blocks/reviews)** 沿用相同的數字。排序、篩選和撰寫評價，屬於「Read all 7 reviews」（閱讀全部 7 則評價）開啟的頁面。
+
+## 哪些功能需要腳本 \{#script\}
+
+沒有腳本時，照片可以捲動，每個連結也都能用。模組掛載輪播和[數字步進器](/components/stepper)的行為、計算價格、在兩張表單之間切換、累計加入的數量，並在購買區離開畫面時顯示橫條。在實際商店中，按鈕送出到購物車，標頭的數字由購物車回傳。等待期間，在按鈕上設定 `aria-busy="true"`。如果最後一組在這段時間被買走，就在按鈕下方說明，並顯示新的庫存。
+
+## 無障礙 \{#accessibility\}
+
+- 地標包括頁首、`<main>` 及其中各自有名稱的區段，以及頁尾。導覽分別名為 Main、Breadcrumb、Choose a picture 和 Help。商品名稱是 `<h1>`。
+- 原價讀作「Was $85, now $68」（原價 $85，現價 $68），每個評分讀作一張圖片，例如「Rated 4.3 out of 5」（評分 4.3，滿分 5）。
+- 一個 `role="status"` 負責說出顧客無法從別處聽到的資訊：剛選選項的價格和庫存、是否售完、按下後的組數和總額，以及通知要寄到哪個地址。後兩項也寫在按鈕下方那一行。在手機橫條上按下時，也在同一處回應。
+- 數量空白或地址有誤時，在該欄位下方說明，欄位取得焦點。錯誤顯示期間，`aria-describedby` 中以錯誤取代提示文字。
+- 全部都已在購物車時，按鈕帶 `aria-disabled="true"` 而非 `disabled`，因此按下時取得的焦點不會丟失，原因也讀得到。
+- 燈箱是原生對話框：按 Escape 關閉，焦點回到開啟它的按鈕。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['carousel', 'lightbox', 'price', 'rating', 'segmented', 'stepper', 'sticky-foot', 'data-list', 'breakdown', 'card', 'auto-grid']} />
+
+<ComponentLinks kind="blocks" slugs={['product-list', 'reviews', 'recommendations', 'order-confirmation']} />
+
+<ComponentLinks kind="pages" slugs={['checkout', 'results', 'landing']} />

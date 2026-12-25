@@ -1,0 +1,138 @@
+---
+title: "帶狀散點圖"
+description: "在同一個刻度上，以短線呈現幾組資料的每一筆觀測值，並標出中位數。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+帶狀散點圖把幾組資料的每一筆觀測值畫成同一刻度上的一道短線，並在各組的中位數處畫一條線。每筆觀測值都留在繪圖區上，摘要會掩蓋的現象因此看得見：兩個群聚、一段空白、一筆遠離其他值的觀測。
+
+<ComponentPreview name="strip" height={368} narrowHeight={392} title="帶狀散點圖" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Build time</h3>
+    <p class="card-description">The last 24 builds on each runner, in seconds, with the median marked</p>
+  </div>
+  <figure class="chart" id="builds" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('builds'), {
+    type: 'strip',
+    values: true,
+    label: 'Build time of the last 24 builds on each runner, in seconds',
+    series: [
+      { name: 'Linux', values: [61, 63, 64, 66, 67, 68, 70, 71, 72, 74, 75, 78, 130, 132, 134, 137, 138, 140, 141, 143, 146, 148, 151, 156] },
+      { name: 'macOS', values: [98, 104, 109, 111, 114, 116, 117, 119, 120, 122, 123, 124, 126, 127, 129, 130, 132, 134, 137, 139, 143, 148, 155, 171] },
+      { name: 'Windows', values: [121, 126, 131, 134, 138, 141, 143, 145, 148, 150, 152, 153, 155, 157, 160, 163, 166, 170, 174, 179, 185, 192, 204, 238] }
+    ]
+  })
+})
+</script>`} />
+
+在 Linux 上，一半的建置用到了暖快取，另一半沒有。中位數是 104 秒，沒有任何一次 Linux 建置花了這個時間；同一批觀測值畫成[盒鬚圖](/charts/box)，只會得到一個橫跨空白地帶的寬盒體。帶狀散點圖則呈現出兩個群聚，中間什麼都沒有。
+
+每個資料序列占一列，`values` 是未經處理的觀測值，順序不拘。刻度範圍依觀測值調整，不必從零開始，因為短線代表的是刻度上的位置，而不是長度。`values: true` 會把各中位數寫在該中位數線的上方，要嘛每一列都寫，要嘛都不寫：每一列需要約 2.25rem 的 `--chart-height`。設定 `horizontal: false` 時，各組直立排列，中位數寫在線的後方，這時各組需要的是寬度：三位數的數字約需 5.5rem 的繪圖區寬度。圖表比這更窄時，不寫任何中位數，繪圖區保有原本的空間。沒有觀測值的資料序列仍保有自己那一列，並在其中顯示「No data」（無資料）。
+
+## 有名稱的觀測值 \{#names\}
+
+一筆觀測值常常對應一個具體事物：一個端點、一個人、一家店。以 `children` 提供觀測值，每筆帶有 `name` 和 `value`，數值提示就會指出指標停在哪一個上面。[參考線](/components/chart#references)會畫出貫穿所有列的上限，每筆觀測值也會說明自己位於它的哪一側。
+
+<ComponentPreview name="names" height={392} narrowHeight={408} title="有名稱的觀測值" bodyClass="p-lg" behaviors html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Response time by team</h3>
+    <p class="card-description">Typical time of each endpoint this week, with each team's median marked</p>
+  </div>
+  <figure class="chart" id="endpoints" style="--chart-height: 12rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('endpoints'), {
+    type: 'strip',
+    values: true,
+    label: 'Typical response time of each endpoint this week by team, in milliseconds',
+    format: function (value) { return value + ' ms' },
+    tickFormat: String,
+    references: [{ value: 300, label: 'Limit 300 ms', tone: 'danger' }],
+    series: [
+      { name: 'Payments', children: [{ name: 'Checkout', value: 412 }, { name: 'Refunds', value: 286 }, { name: 'Invoices', value: 240 }, { name: 'Payouts', value: 198 }, { name: 'Cards', value: 176 }, { name: 'Receipts', value: 122 }] },
+      { name: 'Search', children: [{ name: 'Suggest', value: 38 }, { name: 'Results', value: 164 }, { name: 'Filters', value: 92 }, { name: 'Facets', value: 104 }, { name: 'Recent', value: 51 }, { name: 'Export', value: 348 }] },
+      { name: 'Accounts', children: [{ name: 'Sign-in', value: 96 }, { name: 'Profile', value: 71 }, { name: 'Avatar', value: 58 }, { name: 'Sessions', value: 83 }, { name: 'Invites', value: 134 }, { name: 'Devices', value: 77 }] }
+    ]
+  })
+})
+</script>`} />
+
+有兩個端點超過上限，一個在 Payments（付款），一個在 Search（搜尋）。以中位數來看，Search 快得多，是 98 ms 對 219 ms，卻仍有 348 ms 的 Export（匯出）。如果每筆紀錄各自帶有所屬團隊，要先分組成資料序列：
+
+```js name=app.js
+import { chart } from '@master/ui/behaviors/chart.js'
+
+const endpoints = [
+  { team: 'Search', path: 'Export', median: 348 },
+  { team: 'Payments', path: 'Checkout', median: 412 },
+  // …
+]
+const teams = Object.groupBy(endpoints, (endpoint) => endpoint.team)
+
+chart(document.querySelector('.chart'), {
+  type: 'strip',
+  label: 'Median response time of each endpoint this week by team, in milliseconds',
+  references: [{ value: 300, label: 'Limit 300 ms', tone: 'danger' }],
+  series: Object.entries(teams).map(([name, list]) => ({
+    name,
+    children: list.map((endpoint) => ({ name: endpoint.path, value: endpoint.median })),
+  })),
+})
+```
+
+選擇觀測值的方式和所有圖表形式相同：設定 [`select`](/components/chart#select) 後，按一下即可選擇。事件中的 `series` 是列，`child` 是觀測值在該列中的位置，因此 Export 是 `series[1].children[5]`。`index` 依提供的順序，跨所有資料序列連續計數，`current` 和 `point` 用的就是它。
+
+## 大量與相同的觀測值 \{#many\}
+
+孤立的短線以完整的顏色畫出，鄰近的短線越靠近，顏色就越淡，因此觀測值密集之處會疊加變深，而不是糊成一片，遠離其他值的那一筆也絕不會是淡的那一個。在寬卡片中，每列約 50 筆以內還分得出來，手機上大約是一半；超過之後，短線只會形成一片紋理，[直方圖](/charts/histogram)或盒鬚圖能傳達得更多。
+
+數值相同的觀測值共用一道短線。這時數值提示會逐一列出名稱，沒有名稱時則說明筆數。四捨五入到少數幾級的數值，例如一到五分的評分，會彼此重疊，適合改用[長條圖](/charts/bar)。
+
+## 用哪種圖表呈現分布 \{#choose\}
+
+| 觀測值的情況 | 使用 |
+| --- | --- |
+| 少數幾組、每組約 50 筆以內（手機上為一半），且觀測值是有名稱的事物 | 帶狀散點圖 |
+| 好幾組、每組觀測值很多，要比較中間值和分布範圍 | [盒鬚圖](/charts/box) |
+| 一組大量觀測值，要看它呈現的形狀 | [直方圖](/charts/histogram) |
+| 每個事物的兩項指標 | [散佈圖](/charts/scatter) |
+
+帶狀散點圖不會把圓點並排堆放，也不會在上面描曲線。短線在刻度上的位置，就是它傳達的全部。
+
+## 無障礙 \{#accessibility\}
+
+- 每筆觀測值是一個清單項目，帶有組別、名稱和數值，例如「Search: Export 348 ms, above Limit 300 ms」。繪圖區本身的名稱會在 `label` 之後說出每一組的中位數。
+- 左右方向鍵沿著一列移動，從最小的觀測值到最大的，再到下一列。上下方向鍵移到相鄰的列，停在數值最接近的觀測值上。設定 `horizontal: false` 時，這兩組按鍵的作用互換，向上是移到較大的觀測值。
+- 指標和手指會選中該列最近的觀測值，因此即使短線只有 1.5px 寬，只要沒有和其他短線擠在一起，就不必瞄得很準。短線密集時，手指無法在其中挑選：方向鍵則能走到每一筆。
+- 如果每個數字都重要，請在圖表旁用[表格](/components/chart#table)列出觀測值，一筆一列。在手機上，這也是取得全部數值的方法。
+- 沒有觀測值的組別，會和各組中位數一起列在繪圖區的名稱中：「Search No data」。
+
+[使用圖表](/guide/charts#accessibility)說明所有圖表形式共通的事項。
+
+## 選項 \{#options\}
+
+| 選項 | 預設 | 作用 |
+| --- | --- | --- |
+| `label` | 無 | 說明圖表呈現的內容與單位，作為繪圖區的無障礙名稱 |
+| `series` | `[]` | 各個組別：每組有 `name`，以及未經處理的觀測值 `values`，或各帶 `name` 和 `value` 的 `children` |
+| `values` | `false` | 在中位數線旁寫出中位數，條件是每一組都有足夠空間：每一列約需 2.25rem 高度；直立排列時，三位數的數字每組約需 5.5rem 寬度 |
+| `references` | 無 | 由頁面命名的數值：上限、目標或帶狀區域 |
+| `horizontal` | `true` | 各列橫向排列；`false` 改為直立排列，名稱放在繪圖區下方 |
+| `min`, `max`, `ticks` | 依資料調整、`4` | 刻度的兩端與大致的刻度數量 |
+| `format`, `tickFormat` | 依語系 | 數值與刻度標籤的顯示格式 |
+| `current` | 無 | 標有 `aria-current` 的觀測值索引，跨所有資料序列連續計數 |
+| `words` | 英文 | `reading`、`median` 和 `count` 為數值提示中的各列命名，`missing` 則用於沒有觀測值的組別 |
+
+所有圖表形式共用數值顯示、鍵盤操作、圖例、配色與刻度設定。完整的選項、CSS 類別和自訂屬性請參閱 [圖表](/components/chart)。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['box', 'histogram', 'scatter', 'dumbbell']} />
+
+<ComponentLinks slugs={['table']} />

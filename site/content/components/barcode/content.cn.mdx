@@ -1,0 +1,117 @@
+---
+title: "条形码"
+description: "供扫描设备读取的值：两种主题下都是浅色底板上的深色条，字符标在下方。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+import FrameworkSource from '~/site/components/FrameworkSource.astro'
+
+条形码是供扫描设备读取的简短数值：包裹单号、会员卡号、资产标签。它按 Code 128 绘制，两种主题下都是浅色底板上的深色条，因为扫描设备要在浅底上找深色。字符标在条的下方，供扫描失败时需要手动输入的人使用。
+
+<ComponentPreview name="default" height={208} title="条形码" background="plain" bodyClass="flex items-center justify-center p-lg" behaviors html={`<div class="barcode" data-value="ATL20487719">
+  <svg class="barcode-code" role="img" aria-label="Barcode of parcel ATL20487719"></svg>
+  <span>ATL20487719</span>
+</div>`} />
+
+## 绘制条码 \{#drawing\}
+
+把值写进 `data-value` 并挂上行为脚本：脚本对这个值编码，向图形中写入一条路径。修改这个属性，条码会重新绘制。
+
+<ComponentPreview name="value" height={312} title="换一个值" background="plain" bodyClass="flex flex-col items-center justify-center gap-lg p-lg" behaviors html={`<div class="barcode" id="tag" data-value="DESK-07">
+  <svg class="barcode-code" role="img" aria-label="Barcode of the tag"></svg>
+  <span id="tag-text">DESK-07</span>
+</div>
+<div class="field w-full max-w(264)">
+  <label for="tag-value">Tag</label>
+  <input class="input" id="tag-value" value="DESK-07" maxlength="16" pattern="[ -~]+" required autocomplete="off" spellcheck="false" aria-describedby="tag-error">
+  <p class="field-error" id="tag-error">Enter letters, figures or signs without accents.</p>
+</div>
+<script>
+  document.getElementById('tag-value').addEventListener('input', function (event) {
+    if (!event.target.validity.valid) return
+    document.getElementById('tag').dataset.value = event.target.value
+    document.getElementById('tag-text').textContent = event.target.value
+  })
+</script>`} />
+
+也可以改由服务器或构建过程用 `barcodeLayout()` 绘制。它不读取任何元素，以数据形式返回 `viewBox` 和路径，页面因此不需要脚本。
+
+```js
+import { barcodeLayout } from '@master/ui/behaviors/barcode.js'
+
+const { viewBox, d } = barcodeLayout('ATL20487719')
+const drawing = `<svg class="barcode-code" viewBox="${viewBox}" preserveAspectRatio="none"
+  role="img" aria-label="Barcode of parcel ATL20487719"><path d="${d}"/></svg>`
+```
+
+Code 128 可以表示 ASCII 中的字母、数字和符号。其他字符都写不进去：`barcodeLayout()` 会抛出指明该字符的 `RangeError`，行为脚本则报告这个错误，并让图形保持原样。只支持普通数值：条码不带 GS1-128 标签开头的 FNC1 标记。
+
+## 宽度 \{#width\}
+
+值越长，条码越宽。`--barcode-module` 是最窄那根条的宽度，为 2px，图形高度是它的四十倍。相邻的两位数字共用一个符号，因此十二位数字比 `DESK-07` 这七个字符还窄，而最后一个值里的两个连字符让它多占了 88px。
+
+| 值 | 字符数 | 2px 时 | 最小宽度 |
+| --- | --- | --- | --- |
+| `204877` | 6 位数字 | 176px | 110px |
+| `204877190042` | 12 位数字 | 242px | 152px |
+| `DESK-07` | 7 | 264px | 165px |
+| `ATL20487719` | 11 | 286px | 179px |
+| `ATL-2048-7719` | 13 | 374px | 234px |
+
+让模块宽度保持整数像素，这样每根条在任何屏幕上都是应有的宽度。空间放不下整个值时，各条会一起变窄，高度保持不变。“最小宽度”是一个值所需的空间，按每个模块 1.25px 计算：再小的话，一个 CSS 像素只对应一个物理像素的屏幕就无法把各条分辨开来。这时请减少字符，或改用[二维码](/components/qr)。
+
+两端的浅色留白是条码的一部分。它位于图形内部，因此放在底板旁边的任何东西都侵入不了它。
+
+激光扫描枪能读印刷出来的条码，却很少能读屏幕上的。如果会员卡显示在手机上，前台需要配备带摄像头的扫描设备。
+
+## 票券上的条码 \{#ticket\}
+
+[票券](/components/ticket)的存根就是闸口扫描的部分。深色票券上的底板依然是浅色，底板上的号码就是工作人员要手动输入的内容。
+
+<ComponentPreview name="ticket" height={424} mediumHeight={424} narrowHeight={464} title="票券上的条码" behaviors bodyClass="flex items-center justify-center p-lg" html={`<article class="ticket w-full max-w(360)">
+  <div class="ticket-body">
+    <p class="eyebrow">Parcel for Atlas Labs</p>
+    <p class="heading heading-lg mt-2xs">Locker 12, door C</p>
+    <dl class="data-list mt-md">
+      <div class="data-list-item"><dt class="data-list-term">Arrived</dt><dd class="data-list-value">Fri 25 Dec, 09:40</dd></div>
+      <div class="data-list-item"><dt class="data-list-term">Held until</dt><dd class="data-list-value">Mon 4 Jan</dd></div>
+    </dl>
+  </div>
+  <div class="ticket-stub flex justify-center">
+    <div class="barcode" data-value="204877190042">
+      <svg class="barcode-code" role="img" aria-label="Barcode that opens the locker"></svg>
+      <span>2048 7719 0042</span>
+    </div>
+  </div>
+</article>`} />
+
+## 无障碍 \{#accessibility\}
+
+- 图形是一张图像：`role="img"`，并用 `aria-label` 说明它的用途，例如“Barcode that opens the locker”（用于开启储物柜的条形码）。
+- 字符是条下方的文本，因此可以朗读、选取和输入。绝不要省掉它们：扫描设备读不出来的情况，比人看不清的情况多。
+- 开启强制颜色时，底板和条保留原有颜色，因为用系统颜色画出的条码可能扫不出来。此时底板会增加一圈轮廓。
+
+## React、Svelte 和 Vue \{#frameworks\}
+
+`barcode` 组件在渲染时根据 `barcodeLayout()` 写出底板和图形，因此服务器发出的首个 HTML 中就带有条码，无需挂载行为脚本。`value` 是条码包含的内容，`label` 是图像的名称。条下方的字符就是这个值；如果号码分组后更好读，可以用子元素代替。用 `npx master-ui add barcode` 把它复制到项目中；组件的构建和使用方式见 [React、Svelte 和 Vue](/guide/frameworks)。
+
+<FrameworkSource name="barcode" />
+
+## 类名 \{#classes\}
+
+<ContractTable name="barcode" />
+
+## 自定义属性 \{#custom-properties\}
+
+<ContractTable name="barcode" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['qr', 'ticket', 'copy', 'flip']} />
+
+## 源码 \{#source\}
+
+<ComponentSource name="barcode" />

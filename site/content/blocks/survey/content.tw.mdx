@@ -1,0 +1,83 @@
+---
+title: "問卷"
+description: "多個敘述用同一個量表作答：選項文字只在欄位上方出現一次，在手機上則放在每個答案下方。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+問卷用同一個量表詢問多個敘述，量表只需學一次，每題按一下就回答完。量表的文字在各欄上方寫一次；空間窄時移到[單選按鈕](/components/radio)下方，每個敘述各有自己的量表。
+
+<PagePreview name="default" title="問卷" example="survey" caption="四題答三題後送出：漏掉的那題會指出來，並取得焦點。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在頁面、面板還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **每個敘述是一個 `<fieldset>` 和它的單選按鈕。** 敘述是 `<legend>`，因此螢幕閱讀器先讀一次敘述，再讀各個答案的文字。方向鍵沿量表移動，<kbd>Tab</kbd> 到下一個敘述，答案由瀏覽器保存。
+- **它不是表格。** 表格是按列和欄來讀的；這是剛好共用同一組答案的四個問題。做成單選按鈕群組，欄消失時名稱仍然保留。
+- **欄頭是給眼睛看的。** 它設為 `aria-hidden`，因為每個單選按鈕在自己的 `<label>` 中都有同樣的文字：欄頭存在時用 `sr-only@container(--2xl)` 在視覺上隱藏，欄頭消失時顯示出來。使用者選中的文字變成深墨色。
+- **一套格線，寫在每一列上。** 敘述占剩餘寬度，每個答案占 5rem，不用表格就能讓欄對齊。區塊寬度不到 42rem 時，同一列變成五個等寬欄，敘述在上方。`<legend>` 加上浮動，才能像一般的 grid 項目那樣排版。
+- **整格都是點擊目標。** 標籤填滿所在的欄，高度至少 44px，因此凹槽之間的空隙也點得到。
+- **漏答在原處指出。** 每個單選按鈕都設 `required`。漏了某題就送出時，焦點移到該題，它的 [`field-error`](/components/input) 在 legend 中寫著「Not answered yet」（尚未回答），螢幕閱讀器會連同敘述一起讀出。回答後這段字就消失。
+- **讓還沒答的題目最顯眼。** 已回答的敘述退為內文墨色，還沒答的因此突出，按鈕旁的計數則說明已經答了幾題。
+- **不預選任何答案。** 從中間開始的量表，得到的答案也會落在中間。
+
+維持單一量表，最多七個敘述；更長的清單分成數頁。兩端的意思完整寫出，兩側的級數要相同。
+
+## 保留退路 \{#not-sure\}
+
+有些敘述不是人人都適用。「Not sure」（不確定）這類答案不是量表上的一級，因此和量表分開：寬版面中隔一條細線，窄版面中放在量表下方獨立一行。給它空值，以免有人把它算成中間值。
+
+<PagePreview name="not-sure" title="保留退路" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={352} tabletHeight={352} phoneHeight={608} html={`<section class="container-inline flex flex-col gap-lg max-w(760) mx-auto" aria-labelledby="survey-often-title">
+  <header class="flex flex-col gap-xs">
+    <h2 class="heading heading-lg" id="survey-often-title">How often does your team do this?</h2>
+    <p class="m(0) fg-text-muted">Choose “Not sure” where someone else would know.</p>
+  </header>
+  <div>
+    <div class="hidden grid@container(--2xl) items-end (grid-template-columns:minmax(0,1fr)_repeat(4,4.5rem)_5.5rem) pb-sm text-xs text-center fg-text-muted" aria-hidden="true">
+      <span></span><span class="px-3xs">Never</span><span class="px-3xs">Monthly</span><span class="px-3xs">Weekly</span><span class="px-3xs">Daily</span><span class="px-3xs">Not sure</span>
+    </div>
+    <fieldset class="fieldset field grid items-start items-center@container(--2xl) gap(0) grid-cols(4) (grid-template-columns:minmax(0,1fr)_repeat(4,4.5rem)_5.5rem)@container(--2xl) pt-md pb-xs py(0)@container(--2xl) bt(1) bt-solid b-line-hair fg-text-body:has(:checked)">
+      <legend class="(float:left) (grid-column:1/-1) (grid-column:auto)@container(--2xl) p(0) pb-sm pb(0)@container(--2xl) pxe-lg@container(--2xl) leading-md">Open a preview before approving a change</legend>
+      <label class="flex flex-col items-center justify-center@container(--2xl) gap-xs min-h(44) min-h(56)@container(--2xl) px-3xs text-xs text-center (font-weight:400) fg-text-muted fg-text-strong:has(:checked) (cursor:pointer)"><input type="radio" class="radio" name="review" value="0"><span class="sr-only@container(--2xl)">Never</span></label>
+      <label class="flex flex-col items-center justify-center@container(--2xl) gap-xs min-h(44) min-h(56)@container(--2xl) px-3xs text-xs text-center (font-weight:400) fg-text-muted fg-text-strong:has(:checked) (cursor:pointer)"><input type="radio" class="radio" name="review" value="1"><span class="sr-only@container(--2xl)">Monthly</span></label>
+      <label class="flex flex-col items-center justify-center@container(--2xl) gap-xs min-h(44) min-h(56)@container(--2xl) px-3xs text-xs text-center (font-weight:400) fg-text-muted fg-text-strong:has(:checked) (cursor:pointer)"><input type="radio" class="radio" name="review" value="2" checked><span class="sr-only@container(--2xl)">Weekly</span></label>
+      <label class="flex flex-col items-center justify-center@container(--2xl) gap-xs min-h(44) min-h(56)@container(--2xl) px-3xs text-xs text-center (font-weight:400) fg-text-muted fg-text-strong:has(:checked) (cursor:pointer)"><input type="radio" class="radio" name="review" value="3"><span class="sr-only@container(--2xl)">Daily</span></label>
+      <label class="flex items-center justify-center@container(--2xl) gap-xs min-h(44) (grid-column:1/-1) (grid-column:auto)@container(--2xl) min-h(56)@container(--2xl) text-xs (font-weight:400) fg-text-muted fg-text-strong:has(:checked) (cursor:pointer) bxs(1)@container(--2xl) bxs-solid@container(--2xl) b-line-hair"><input type="radio" class="radio" name="review" value=""><span class="sr-only@container(--2xl)">Not sure</span></label>
+    </fieldset>
+    <fieldset class="fieldset field grid items-start items-center@container(--2xl) gap(0) grid-cols(4) (grid-template-columns:minmax(0,1fr)_repeat(4,4.5rem)_5.5rem)@container(--2xl) pt-md pb-xs py(0)@container(--2xl) bt(1) bt-solid b-line-hair fg-text-body:has(:checked)">
+      <legend class="(float:left) (grid-column:1/-1) (grid-column:auto)@container(--2xl) p(0) pb-sm pb(0)@container(--2xl) pxe-lg@container(--2xl) leading-md">Roll a deployment back</legend>
+      <label class="flex flex-col items-center justify-center@container(--2xl) gap-xs min-h(44) min-h(56)@container(--2xl) px-3xs text-xs text-center (font-weight:400) fg-text-muted fg-text-strong:has(:checked) (cursor:pointer)"><input type="radio" class="radio" name="rollback" value="0"><span class="sr-only@container(--2xl)">Never</span></label>
+      <label class="flex flex-col items-center justify-center@container(--2xl) gap-xs min-h(44) min-h(56)@container(--2xl) px-3xs text-xs text-center (font-weight:400) fg-text-muted fg-text-strong:has(:checked) (cursor:pointer)"><input type="radio" class="radio" name="rollback" value="1"><span class="sr-only@container(--2xl)">Monthly</span></label>
+      <label class="flex flex-col items-center justify-center@container(--2xl) gap-xs min-h(44) min-h(56)@container(--2xl) px-3xs text-xs text-center (font-weight:400) fg-text-muted fg-text-strong:has(:checked) (cursor:pointer)"><input type="radio" class="radio" name="rollback" value="2"><span class="sr-only@container(--2xl)">Weekly</span></label>
+      <label class="flex flex-col items-center justify-center@container(--2xl) gap-xs min-h(44) min-h(56)@container(--2xl) px-3xs text-xs text-center (font-weight:400) fg-text-muted fg-text-strong:has(:checked) (cursor:pointer)"><input type="radio" class="radio" name="rollback" value="3"><span class="sr-only@container(--2xl)">Daily</span></label>
+      <label class="flex items-center justify-center@container(--2xl) gap-xs min-h(44) (grid-column:1/-1) (grid-column:auto)@container(--2xl) min-h(56)@container(--2xl) text-xs (font-weight:400) fg-text-muted fg-text-strong:has(:checked) (cursor:pointer) bxs(1)@container(--2xl) bxs-solid@container(--2xl) b-line-hair"><input type="radio" class="radio" name="rollback" value="" checked><span class="sr-only@container(--2xl)">Not sure</span></label>
+    </fieldset>
+    <fieldset class="fieldset field grid items-start items-center@container(--2xl) gap(0) grid-cols(4) (grid-template-columns:minmax(0,1fr)_repeat(4,4.5rem)_5.5rem)@container(--2xl) pt-md pb-xs py(0)@container(--2xl) bt(1) bt-solid b-line-hair fg-text-body:has(:checked)">
+      <legend class="(float:left) (grid-column:1/-1) (grid-column:auto)@container(--2xl) p(0) pb-sm pb(0)@container(--2xl) pxe-lg@container(--2xl) leading-md">Read a build log</legend>
+      <label class="flex flex-col items-center justify-center@container(--2xl) gap-xs min-h(44) min-h(56)@container(--2xl) px-3xs text-xs text-center (font-weight:400) fg-text-muted fg-text-strong:has(:checked) (cursor:pointer)"><input type="radio" class="radio" name="logs" value="0"><span class="sr-only@container(--2xl)">Never</span></label>
+      <label class="flex flex-col items-center justify-center@container(--2xl) gap-xs min-h(44) min-h(56)@container(--2xl) px-3xs text-xs text-center (font-weight:400) fg-text-muted fg-text-strong:has(:checked) (cursor:pointer)"><input type="radio" class="radio" name="logs" value="1" checked><span class="sr-only@container(--2xl)">Monthly</span></label>
+      <label class="flex flex-col items-center justify-center@container(--2xl) gap-xs min-h(44) min-h(56)@container(--2xl) px-3xs text-xs text-center (font-weight:400) fg-text-muted fg-text-strong:has(:checked) (cursor:pointer)"><input type="radio" class="radio" name="logs" value="2"><span class="sr-only@container(--2xl)">Weekly</span></label>
+      <label class="flex flex-col items-center justify-center@container(--2xl) gap-xs min-h(44) min-h(56)@container(--2xl) px-3xs text-xs text-center (font-weight:400) fg-text-muted fg-text-strong:has(:checked) (cursor:pointer)"><input type="radio" class="radio" name="logs" value="3"><span class="sr-only@container(--2xl)">Daily</span></label>
+      <label class="flex items-center justify-center@container(--2xl) gap-xs min-h(44) (grid-column:1/-1) (grid-column:auto)@container(--2xl) min-h(56)@container(--2xl) text-xs (font-weight:400) fg-text-muted fg-text-strong:has(:checked) (cursor:pointer) bxs(1)@container(--2xl) bxs-solid@container(--2xl) b-line-hair"><input type="radio" class="radio" name="logs" value=""><span class="sr-only@container(--2xl)">Not sure</span></label>
+    </fieldset>
+  </div>
+</section>`} />
+
+## 何時改用其他做法 \{#when\}
+
+一個用 0 到 10 回答的問題，用[量尺](/components/scale)。會顯示其他人怎麼回答的問題是[投票調查](/components/poll)。答案類型各不相同時，就用一般表單欄位依序排列。
+
+## 無障礙 \{#accessibility\}
+
+- 區段以它的 `<h2>` 命名。每個 `<fieldset>` 是以敘述命名的群組，每個單選按鈕以自己的文字命名。
+- 計數是一個 `<output>`，變化時會播報。
+- 送出後，焦點移到說明答案已收到的標題，「Change an answer」（修改答案）可讓表單回到送出時的樣子。
+- 錯誤以危險色文字呈現，旁邊凹槽的邊框同時變色，因此絕不只靠色彩傳達。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['radio', 'input', 'scale', 'poll', 'heading', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['choice-cards', 'contact']} />

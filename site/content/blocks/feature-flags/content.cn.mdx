@@ -1,0 +1,73 @@
+---
+title: "功能开关"
+description: "按环境管理项目的功能开关：每个在哪里开启、多少访客能用到、最后是谁改的，以及正式上线前的一次确认。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+功能开关把“部署了什么”和“访客看到什么”分开。来这个页面的人，可能是要给测试人员打开某个功能，可能是在它经受住考验后扩大范围，也可能是在出事的那天赶紧把它关掉。它是一张[表格](/components/table)，每个环境一个[开关](/components/switch)，其中会影响到访客的那一列，行为与其他列不同。同事能做什么属于[权限](/blocks/permissions)，用户给自己选什么属于[设置](/blocks/notification-settings)，两者都不是功能开关。
+
+<PagePreview name="default" title="功能开关" example="feature-flags" caption="预览和预发布环境的改动立即生效。在生产环境打开 prices-fallback，它会问先给多少访客使用；点按某个比例即可扩大范围；关闭任何一个都不会询问。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **名称就是代码里的名称**，用等宽字体，因为大家搜的就是它。下面一行说明访客会察觉到什么变化，给所有不读代码的人看。
+- **一个环境一个开关，按改动推进的顺序排列。** 横着读一行就知道某个功能走到了哪一步：预览已开，预发布已开，生产环境还没有。
+- **只有生产环境会询问，而且只在打开时。** 问题会说明即将有谁看到它，默认从最小比例开始，按钮写明要做什么：“Turn on for 5%”（对 5% 开启）。回答之前开关保持关闭。如果该功能在预发布环境是关着的，问题里也会提到；关掉后重新打开的功能，又从最小比例开始。
+- **关闭从不询问。** 发版出问题时伸手去按的就是这个开关，这时弹对话框，耽误的正是最要紧的那一分钟。
+- **放量比例放在开关旁边，是一个按钮。** 它打开一个带滑块的[弹出层](/components/popover)，比例同时用人数和百分比表示。按下按钮之前什么都不会变。功能关闭时，这个位置写着“Off”（关闭），这样在生产环境里分辨开和关就不必靠滑块停在哪一侧。
+- **行末是最后修改人**，方便找人问。你一改动，这里就变成你。
+- **空间较窄时一次只显示一个环境。** 手机上一行放三个开关，就是三次按错的机会。用列表上方的分段控件选择环境，默认是生产环境。
+
+还没有任何功能开关的项目，在表格位置说明如何接入第一个；对所有人开启了好几个月的开关，在表格下方点名：它的代码可以删了。
+
+## 能放心扩大范围吗 \{#rollout\}
+
+放量比例只有对盯着效果看的人才有用。在某个功能开关的详情页旁，或在发给开启者的消息里，要问的只有一个问题：用上它的人有没有受到损害？
+
+<PagePreview name="rollout" title="能放心扩大范围吗" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={352} tabletHeight={352} phoneHeight={392} html={`<section class="card container-inline max-w(560) mx-auto" aria-labelledby="rollout-title">
+  <header class="card-header">
+    <h2 class="card-title" id="rollout-title">passkey-signup shows no harm so far</h2>
+    <span class="card-action"><span class="badge">On for 5%</span></span>
+    <p class="card-description">Seven days, 8,680 visits with it and 164,920 without.</p>
+  </header>
+  <div class="card-body">
+    <table class="table table-compact" aria-labelledby="rollout-title" style="--table-padding-x: 0px">
+      <thead>
+        <tr class="table-row"><th class="table-heading" scope="col">Of all visits</th><th class="table-heading table-numeric" scope="col">With it</th><th class="table-heading table-numeric" scope="col">Without</th></tr>
+      </thead>
+      <tbody>
+        <tr class="table-row"><th class="table-cell" scope="row">Saw an error</th><td class="table-cell table-numeric fg-text-strong">0.12%</td><td class="table-cell table-numeric">0.12%</td></tr>
+        <tr class="table-row"><th class="table-cell" scope="row">Began to sign up</th><td class="table-cell table-numeric fg-text-strong">4.2%</td><td class="table-cell table-numeric">4.1%</td></tr>
+        <tr class="table-row"><th class="table-cell" scope="row">Finished signing up</th><td class="table-cell table-numeric fg-text-strong">3.3%</td><td class="table-cell table-numeric">2.9%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <footer class="card-footer">
+    <button type="button" class="btn">Turn off</button>
+    <button type="button" class="btn btn-primary">Widen to 25%</button>
+  </footer>
+</section>`} />
+
+两组数据并排放置，标题只说数据能支持的结论：8,680 次访问中有 10 个错误，说明没有迹象表明它有害，而不能说明有什么变好了。如果用上该功能的人遇到错误的更多，标题会如实写出，“Turn off”（关闭）会成为主按钮。
+
+## 哪些操作需要脚本 \{#script\}
+
+`main.js` 让生产环境的开关在问题得到回答前保持原状，让滑块下方的数字保持准确，并在窄空间里只显示一个环境。对话框、弹出层、开关和滑块都是浏览器原生的。
+
+## 无障碍 \{#accessibility\}
+
+- 每个开关以功能名和环境命名，如“region-pricing in production”（生产环境中的 region-pricing），脱离所在行也能明白。
+- 弹出层是一个以功能名命名的 `dialog`，如“Share of visitors with region-pricing”（能用到 region-pricing 的访客比例）。
+- 确认问题是一个 `alertdialog`。打开时焦点在“Keep it off”（保持关闭）上，<kbd class="kbd">Esc</kbd> 的效果相同，之后焦点回到开关。
+- 放量比例用原生范围滑块：方向键每次移动 5，<kbd class="kbd">Enter</kbd> 保存。屏幕阅读器读出百分比。
+- 每次改动由一个 `role="status"` 播报一次，包括功能名、环境和比例。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['table', 'switch', 'dialog', 'popover', 'slider', 'choice', 'segmented', 'avatar']} />
+
+<ComponentLinks kind="blocks" slugs={['variables', 'audit-log', 'permissions']} />

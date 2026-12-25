@@ -1,0 +1,66 @@
+---
+title: "通行密钥"
+description: "账户的通行密钥列表，写明每个存放在哪里、上次何时使用；可添加、重命名和移除。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+通行密钥区块列出除密码之外进入账户的途径。通行密钥的难处在于它看不见：人们记不清哪台设备上存着哪一个，结果删错。因此每一行写明通行密钥存放在哪里、上次何时使用，并带有主人自己起的名字。
+
+<PagePreview name="default" title="通行密钥" example="passkeys" caption="这里不会调用任何设备，由脚本代为扮演：添加的第一个通行密钥片刻后确认成功，第二个会被拒绝，就像用户取消了一样。按名称可以修改。把它们全部移除，看看最后一个会提示什么。" />
+
+区块提供可直接复制的标记，沿用页面的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会根据自身宽度重排，无论放在宽页面、侧边栏大小的空间还是对话框中。
+
+## 区块组成 \{#anatomy\}
+
+- **第一行说明通行密钥对读者有什么用。** 人脸、指纹或 PIN 码；不谈密码学。
+- **每行三行文字，顺序固定。** 名称、保存位置，然后是添加时间和上次使用时间。“On your Apple devices”（在你的 Apple 设备上）和“on that computer only”（仅在那台电脑上）的区别，决定了丢了笔记本电脑意味着什么。
+- **名称在哪里读就在哪里改。** [行内编辑](/components/editable)的名称无需对话框。新添加的通行密钥出现时，名称字段已打开且文字已选中，因为没人会事后专门回来起名。
+- **唯一的主按钮会等待设备响应。** 系统自带的提示窗打开期间，按钮显示[加载指示器](/components/spinner)，列表上方有一行说明该看哪里。用户取消时，它说明没有添加任何内容，且不使用错误色。
+- **在这里移除并不会从设备上删除。** Atlas 不再接受它，但设备的钥匙串仍会继续提供它，因此[对话框](/components/dialog)写明了到哪里去删除。
+- **移除最后一个时多一句说明。** 因为密码仍然可用，所以允许移除，对话框也会这样说明。对于没有密码的账户，最后一个通行密钥绝不能移除：去掉它的移除按钮，并在该行写明需要先设置什么。
+
+## 添加第一个之前 \{#empty\}
+
+[空状态](/components/empty)有空间解释原因，因此只有这个界面会向读者推荐通行密钥。
+
+<PagePreview name="empty" title="添加第一个之前" height={328} phoneHeight={352} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="sheet container-inline max-w(720) mx-auto" aria-labelledby="passkeys-none">
+  <div class="empty">
+    <span class="icon-frame empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.9167 11.6667V9.1667A7.0833 7.0833 0 0 1 17.0833 9.1667V10.8333"/><path d="M5.8333 15.8333C5.4167 14.1667 5.4167 11.6667 5.4167 9.1667A4.5833 4.5833 0 0 1 14.5833 9.1667C14.5833 12.0833 15 14.1667 16.6667 15.8333"/><path d="M8.75 17.5C7.9167 15 7.9167 11.6667 7.9167 9.1667A2.0833 2.0833 0 0 1 12.0833 9.1667C12.0833 12.5 12.0833 15 13.75 17.5"/></svg></span>
+    <h2 class="empty-title" id="passkeys-none">Sign in without a password</h2>
+    <p class="empty-description">A passkey opens with your face, your finger or the PIN of your device, and a false sign-in page cannot take it.</p>
+    <div class="empty-actions"><a class="btn btn-primary" href="#passkeys-none">Add a passkey</a></div>
+  </div>
+</section>`} />
+
+## 调用真实设备 \{#webauthn\}
+
+把脚本中的 `create` 换成你自己的实现：向服务器请求选项，向设备请求通行密钥，再让服务器保存。`post` 是你自己的请求函数，返回 JSON：
+
+```js name=passkeys.js
+mount(root, {
+  async create() {
+    const options = PublicKeyCredential.parseCreationOptionsFromJSON(await post('/passkeys/options'))
+    const credential = await navigator.credentials.create({ publicKey: options })
+    return post('/passkeys', credential.toJSON()) // { id, name, where, home }
+  }
+})
+```
+
+- **存放位置由服务器给出**，依据是 AAGUID，即创建它的钥匙串的标识。这个标识可能缺失或不实，因此只用于生成这几个词，别无他用。
+- **移除后通知钥匙串。** `PublicKeyCredential.signalAllAcceptedCredentials()` 让钥匙串丢弃你不再接受的凭据。并非所有浏览器都支持它，也并非所有钥匙串都会理会，因此对话框里的那句话要保留。
+
+## 无障碍 \{#accessibility\}
+
+- 区块是一个以其 `<h2>` 命名的 `<section>`，通行密钥是一个列表，因此会先读出数量。
+- 名称是一个按钮，读作“Office PC, rename”（Office PC，重命名）。Enter 保存新名称，Escape 恢复原名称，焦点回到按钮上。
+- 对屏幕阅读器而言，每个“Remove”（移除）末尾都带上所属通行密钥的名称。
+- 发生了什么，由列表上方一行所有人都看得到的 `role="status"` 说明。
+- 移除后焦点移到下一行的按钮上，移除最后一个后移到“Add a passkey”（添加通行密钥）。对话框打开时焦点在“Keep it”（保留）上。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['list', 'editable', 'surface', 'icon-frame', 'button', 'spinner', 'dialog', 'empty']} />
+
+<ComponentLinks kind="blocks" slugs={['two-factor', 'sessions', 'sign-in', 'api-keys']} />

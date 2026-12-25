@@ -1,0 +1,81 @@
+---
+title: "重複規則"
+description: "某件事多久發生一次、在哪幾天、到何時為止，用一句話複述出來，並列出接下來的日期。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+重複規則設定某件事多久發生一次：報表、備份、會議。四個控制項能組出上千種規則，很少人能光看控制項就讀懂某一條。所以區塊用一句話說出來，下方列出接下來的五個日期，每按一下兩者都跟著更新。
+
+<PagePreview name="default" title="重複規則" example="recurrence" caption="改成每兩週一次、拿掉星期四、指定結束日期，或把週改成月。句子和日期會跟著變。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，無論放在寬大的頁面、側邊欄大小的空間，還是對話框裡，都會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **一張[面板](/components/surface#sheet)的兩半。** 規則在浮起的那一面，是修改的地方。結果放在[凹槽](/components/surface#well)裡，裡面沒有任何可按的東西。空間窄時，凹槽排在欄位下方。
+- **那句話是面板上最大的文字。**「Every second week on Monday and Thursday, until 28 March 2027.」（每兩週的星期一和星期四，直到 2027 年 3 月 28 日。）讀者核對的就是它。
+- **五個日期，附上距今多久。** 句子可能被讀錯，日期不會：它們確定了「每兩週」是從哪一週起算。
+- **「Every」（每）是一個[數字步進器](/components/stepper)加一個[下拉選單](/components/select)**，一個數字配一個詞，數字是複數時詞也用複數。
+- **「On」（於）隨單位改變。** 選週時詢問星期幾，用原生核取方塊做成的[膠囊標籤](/components/chip)。選月時只問一件事：每月 28 日，或最後一個星期一，兩個答案都由起始日期推得。
+- **「Ends」（結束）維持在一列。** 預設是「Never」（永不）；選日期或次數時，對應欄位出現在該詞旁邊，下方內容不會移動。結束條件夠遠時，也會算出最後一次的日期。
+- **無法執行的規則，在句子的位置說明原因**，日期同時消失：選了週卻沒選任何一天，或結束日早於開始日。
+
+## 在表單中 \{#in-a-form\}
+
+大多數重複設定不外乎五種。如果重複只是眾多欄位中的一個，就提供這五種選項，依已選的日期寫出文字，並在提示中列出接下來的日期。最後加一個選項，在[對話框](/components/dialog)中開啟整個區塊，處理其他情況。
+
+<PagePreview name="in-a-form" title="在表單中" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={328} tabletHeight={328} phoneHeight={328} html={`<section class="container-inline max-w(440) mx-auto" aria-labelledby="repeat-form-title">
+  <form class="sheet flex flex-col gap-lg p-lg" id="repeat-form">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="repeat-form-title">Maintenance window</h2>
+      <p class="m(0) fg-text-muted"><time datetime="2027-01-07T02:00+08:00">Thursday 7 January 2027, 02:00</time> to 02:30</p>
+    </header>
+    <div class="field">
+      <label for="repeat-form-rule">Repeats</label>
+      <select class="select" id="repeat-form-rule" name="rule" aria-describedby="repeat-form-next">
+        <option class="select-option" value="" data-next="It happens once.">Does not repeat</option>
+        <option class="select-option" value="weekday" data-next="Then Friday 8 and Monday 11 January.">Every weekday</option>
+        <option class="select-option" value="week" data-next="Then 14 and 21 January.">Every week on Thursday</option>
+        <option class="select-option" value="month" data-next="Then 4 February and 4 March." selected>Every month on the first Thursday</option>
+        <option class="select-option" value="year" data-next="Then 7 January 2028 and 2029.">Every year on 7 January</option>
+      </select>
+      <span class="field-hint" id="repeat-form-next" role="status">Then 4 February and 4 March.</span>
+    </div>
+    <div class="flex justify-end gap-xs">
+      <a class="btn" href="#">Cancel</a>
+      <button type="submit" class="btn btn-primary">Schedule it</button>
+    </div>
+  </form>
+</section>
+<script>
+var repeatRule = document.getElementById('repeat-form-rule')
+var repeatNext = document.getElementById('repeat-form-next')
+repeatRule.addEventListener('change', function () {
+  repeatNext.textContent = repeatRule.selectedOptions[0].dataset.next
+})
+document.getElementById('repeat-form').addEventListener('submit', function (event) {
+  event.preventDefault()
+  repeatNext.textContent = 'Scheduled. ' + repeatRule.selectedOptions[0].dataset.next
+})
+</script>`} />
+
+## 哪些功能需要腳本 \{#script\}
+
+`rule.js` 把計算和頁面分開：`dates()` 列出規則涵蓋的日子，`words()` 把規則寫成文字，伺服器或測試可以用同樣這兩個函式。`main.js` 讀取欄位並畫出結果。
+
+儲存規則而不是日期，連同時鐘時間和所依據的時區。有四種情況很容易做錯，範例都處理了。「每兩週」從起始那一週起算。沒有 31 日的月份用最後一天，平年的 2 月 29 日也是如此。第五個星期一視為最後一個。
+
+## 無障礙 \{#accessibility\}
+
+- 每一組是一個 `<fieldset>`，以問題作為 legend，每一天的核取方塊以全名命名，例如「Monday」（星期一）。
+- 那句話是一個 `role="status"`，因此任何修改都會讀回整條規則。日期是名為「Next」（接下來）的清單，不會每次播報。
+- 導致規則無法執行的欄位帶 `aria-invalid`，按「Save schedule」（儲存排程）時焦點移到那裡。
+- 步進器的按鈕不在 Tab 順序中：它的欄位是數字輸入欄位，用方向鍵即可增減。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['stepper', 'select', 'chip', 'radio', 'input', 'list', 'surface', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['working-hours', 'appointment', 'schedule-view']} />

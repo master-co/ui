@@ -1,0 +1,95 @@
+/*
+ * Clock: the time of day as a small round face, for a few places read side by side.
+ * It is the face alone, drawn from the hour and the minute it is given, --clock-hour from 0 to 23 and --clock-minute
+ * from 0 to 59; the time in figures, the place and the day are words beside it, in the page's own markup, with a
+ * <time> that says the same. The hour hand stands between its hours as the minutes pass.
+ * Day and night are the face's own and are worked out from the hour, so the face can never disagree with its hands:
+ * pearl from 6 to 18, dark for the rest. A face is a picture of the sky over a place, not of the page's scheme, so
+ * day is light and night is dark in both themes, from the tokens that are the same in both.
+ * One size, --clock-size, and every part is a share of it: the hour hand 28% long, the minute hand 39%, and a ring of
+ * ticks at the edge, the four quarters longer and firmer. Up to 2.5rem the quarters stand alone, since eight more
+ * would be dust. No line is thinner than a pixel. Nothing turns by itself: a script writes the two numbers once a minute, and a hand
+ * that jumps by six degrees needs no motion.
+ */
+@layer components.ui {
+  .clock {
+    --clock-size: 4rem;
+    --clock-hour: 0;
+    --clock-minute: 0;
+    /* 1 from 18 to 6 and 0 in between: a step made of two clamps, for browsers that cannot ask a number's range. */
+    --clock-night: calc(clamp(0, var(--clock-hour) - 17, 1) + clamp(0, 6 - var(--clock-hour), 1));
+    --clock-face: color-mix(in oklab, var(--color-surface-media) calc(var(--clock-night) * 100%), var(--color-surface-scan));
+    --clock-ink: color-mix(in oklab, var(--color-on-image) calc(var(--clock-night) * 100%), var(--color-on-scan));
+    position: relative;
+    isolation: isolate;
+    display: inline-block;
+    flex: none;
+    box-sizing: border-box;
+    width: var(--clock-size);
+    height: var(--clock-size);
+    border-radius: 999px;
+    corner-shape: round;
+    /*
+     * The ticks are strips straight through the middle, two for the quarters and four for the hours between, each with
+     * a soft edge, since a slanted one is a staircase without it. The face's own color lies over them with a ring left
+     * open, a narrower one for the hours.
+     */
+    --clock-quarter: max(1.25px, var(--clock-size) * .024);
+    --clock-tick: clamp(0px, (var(--clock-size) - 2.5rem) * 99, max(1px, var(--clock-size) * .018));
+    --clock-quarters: transparent calc(50% - var(--clock-quarter) * .75), color-mix(in oklab, var(--clock-ink) 72%, var(--clock-face)) calc(50% - var(--clock-quarter) * .25) calc(50% + var(--clock-quarter) * .25), transparent calc(50% + var(--clock-quarter) * .75);
+    --clock-ticks: transparent calc(50% - var(--clock-tick) * .75), color-mix(in oklab, var(--clock-ink) 38%, var(--clock-face)) calc(50% - var(--clock-tick) * .25) calc(50% + var(--clock-tick) * .25), transparent calc(50% + var(--clock-tick) * .75);
+    --clock-rim: transparent calc(91% - .35px), var(--clock-face) calc(91% + .35px);
+    background:
+      radial-gradient(closest-side, var(--clock-face) calc(78% - .35px), transparent calc(78% + .35px), var(--clock-rim)),
+      linear-gradient(90deg, var(--clock-quarters)),
+      linear-gradient(var(--clock-quarters)),
+      radial-gradient(closest-side, var(--clock-face) calc(81% - .35px), transparent calc(81% + .35px), var(--clock-rim)),
+      linear-gradient(30deg, var(--clock-ticks)),
+      linear-gradient(60deg, var(--clock-ticks)),
+      linear-gradient(120deg, var(--clock-ticks)),
+      linear-gradient(150deg, var(--clock-ticks))
+      var(--clock-face);
+    /* A firm edge: at the size of a row's mark the pearl would be lost on a white page. */
+    box-shadow: 0 0 0 var(--contour-width) var(--color-line-strong);
+    vertical-align: middle;
+    /* The face is what a printed page would leave out. */
+    print-color-adjust: exact;
+
+    /* The hands: round bars that turn about the middle, the hour's shorter and heavier. */
+    &::before, &::after {
+      content: '';
+      position: absolute;
+      bottom: calc(50% - var(--clock-hand) / 2);
+      left: calc(50% - var(--clock-hand) / 2);
+      width: var(--clock-hand);
+      border-radius: 999px;
+      background: var(--clock-ink);
+      /* About the middle of its own round end, so the two hands turn on one point whatever their widths. */
+      transform-origin: 50% calc(100% - var(--clock-hand) / 2);
+      print-color-adjust: exact;
+    }
+
+    &::before {
+      --clock-hand: max(1.75px, var(--clock-size) * .05);
+      height: 28%;
+      rotate: calc((var(--clock-hour) + var(--clock-minute) / 60) * 30deg);
+    }
+
+    &::after {
+      --clock-hand: max(1.25px, var(--clock-size) * .03);
+      height: 39%;
+      rotate: calc(var(--clock-minute) * 6deg);
+    }
+
+    /* The pearl and the dark stay: system colors would turn day into night in a dark theme. A contour finds the edge. */
+    @media (forced-colors: active) {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+      forced-color-adjust: none;
+    }
+  }
+
+  .clock[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+}

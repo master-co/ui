@@ -1,0 +1,81 @@
+---
+title: "繰り返しルール"
+description: "何かがどのくらいの頻度で、何曜日に、いつまで起こるかを設定し、次の日付を添えた 1 つの文で示します。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+繰り返しルールは、レポート、バックアップ、会議などがどのくらいの頻度で起こるかを設定します。4 つのコントロールから何千通りものルールができ、コントロールを見てルールを読み取れる人はあまりいません。そこでこのブロックは、ルールを 1 つの文で示し、その下に次の 5 回の日付を添えます。どちらも操作のたびに変わります。
+
+<PagePreview name="default" title="繰り返しルール" example="recurrence" caption="2 週間ごとにする、木曜日を外す、終了日を指定する、週を月に変えるなど、試してみてください。文と日付が追従します。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **1 枚の[シート](/components/surface#sheet)を 2 つに分けます。** ルールは、変更を行う浮き上がった面に置きます。その結果は[くぼみ](/components/surface#well)に示し、そこに押すものはありません。狭い場所では、くぼみは入力項目の下に移ります。
+- **文がいちばん大きな要素です。** 「Every second week on Monday and Thursday, until 28 March 2027.」（2027 年 3 月 28 日まで、2 週間ごとの月曜日と木曜日）。利用者が確認するのはこの文です。
+- **5 回の日付と、それぞれがどれくらい先かを示します。** 文は読み違えることがありますが、日付は読み違えません。「2 週間ごと」がどの週から始まるのかも、日付で確定します。
+- **「Every」（間隔）は[ステッパー](/components/stepper)と[セレクト](/components/select)、** つまり数 1 つと単位 1 語です。英語では、数に合わせて単位が複数形になります。
+- **「On」（実行日）は単位に応じて変わります。** 週なら曜日を尋ね、ネイティブのチェックボックスを[チップ](/components/chip)にします。月なら尋ねるのは 1 つ、28 日か最終月曜日かです。どちらの選択肢も開始日から導きます。
+- **「Ends」（終了）は 1 行に保ちます。** 既定は「Never」（なし）です。日付か回数を選ぶと、その語の横に入力欄が現れるので、下の要素は動きません。終了がかなり先でも、最後の日付を計算します。
+- **実行できないルールは、理由を示します。** 曜日が 1 つもない週や、開始より前の終了日などです。理由は文の位置に表示し、日付の一覧は消えます。
+
+## フォームでの使用 \{#in-a-form\}
+
+繰り返しの多くは、5 つのパターンのどれかです。繰り返しがフォームの中の 1 項目にすぎない場合は、選んだ日に合わせて書いたその 5 つを選択肢にし、ヒントで次の日付を示します。それ以外は、このブロック全体を[ダイアログ](/components/dialog)で開く選択肢を最後に加えます。
+
+<PagePreview name="in-a-form" title="フォームでの使用" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={328} tabletHeight={328} phoneHeight={328} html={`<section class="container-inline max-w(440) mx-auto" aria-labelledby="repeat-form-title">
+  <form class="sheet flex flex-col gap-lg p-lg" id="repeat-form">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="repeat-form-title">Maintenance window</h2>
+      <p class="m(0) fg-text-muted"><time datetime="2027-01-07T02:00+08:00">Thursday 7 January 2027, 02:00</time> to 02:30</p>
+    </header>
+    <div class="field">
+      <label for="repeat-form-rule">Repeats</label>
+      <select class="select" id="repeat-form-rule" name="rule" aria-describedby="repeat-form-next">
+        <option class="select-option" value="" data-next="It happens once.">Does not repeat</option>
+        <option class="select-option" value="weekday" data-next="Then Friday 8 and Monday 11 January.">Every weekday</option>
+        <option class="select-option" value="week" data-next="Then 14 and 21 January.">Every week on Thursday</option>
+        <option class="select-option" value="month" data-next="Then 4 February and 4 March." selected>Every month on the first Thursday</option>
+        <option class="select-option" value="year" data-next="Then 7 January 2028 and 2029.">Every year on 7 January</option>
+      </select>
+      <span class="field-hint" id="repeat-form-next" role="status">Then 4 February and 4 March.</span>
+    </div>
+    <div class="flex justify-end gap-xs">
+      <a class="btn" href="#">Cancel</a>
+      <button type="submit" class="btn btn-primary">Schedule it</button>
+    </div>
+  </form>
+</section>
+<script>
+var repeatRule = document.getElementById('repeat-form-rule')
+var repeatNext = document.getElementById('repeat-form-next')
+repeatRule.addEventListener('change', function () {
+  repeatNext.textContent = repeatRule.selectedOptions[0].dataset.next
+})
+document.getElementById('repeat-form').addEventListener('submit', function (event) {
+  event.preventDefault()
+  repeatNext.textContent = 'Scheduled. ' + repeatRule.selectedOptions[0].dataset.next
+})
+</script>`} />
+
+## スクリプトが必要な処理 \{#script\}
+
+`rule.js` は、日付の計算をページから分離します。`dates()` はルールに当たる日を列挙し、`words()` はルールを文にするので、サーバーやテストでも同じ 2 つを使えます。`main.js` は入力欄を読み取り、結果を描きます。
+
+日付ではなくルールを、時刻とその基準となるタイムゾーンとともに保存してください。間違えやすいルールが 4 つあり、このサンプルはそれぞれを決めています。2 週間ごとは、開始した週から数えます。31 日がない月は月の末日を使い、平年の 2 月 29 日も同様です。第 5 月曜日は、最終月曜日とします。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各グループは、問いを legend にした `<fieldset>` です。各曜日のチェックボックスには、「Monday」（月曜日）のように省略しない名前を付けます。
+- 文は `role="status"` なので、変更するとルール全体が読み上げられます。日付は「Next」（次回）という名前のリストで、毎回は読み上げません。
+- ルールの成立を妨げる入力欄には `aria-invalid` を指定し、「Save schedule」（スケジュールを保存）を押すとそこにフォーカスが移ります。
+- ステッパーのボタンはタブ順に含めません。入力欄は数値の input で、矢印キーで増減できます。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['stepper', 'select', 'chip', 'radio', 'input', 'list', 'surface', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['working-hours', 'appointment', 'schedule-view']} />

@@ -1,0 +1,72 @@
+---
+title: "注文履歴"
+description: "過去の注文を画像と名前から探せるようにし、それぞれの状態と合計、その注文でまだできる操作（追跡、返品、再購入）だけを示します。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+人が過去の注文を開くのは、そのうちの 1 件を探すためで、注文番号は覚えていません。覚えているのは照明です。そのため、どの注文も中身を小さな画像と名前で示し、番号は最後に置きます。追跡、返品、再購入など、その注文でまだできる操作は末尾に置きます。
+
+<PagePreview name="default" title="注文履歴" example="order-history" caption="注文をもう一度購入したり、以前の注文を表示したりしてみてください。何も送信されません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+1 件の注文を探して何かをするためのものです。企業の購買のように金額を比較、並べ替え、集計する場合は[テーブル](/components/table)を使います。1 件の注文の書面は[請求書](/blocks/invoice)です。
+
+## 構成 \{#anatomy\}
+
+- **注文のタイトルは状態と日付です。** 「Arrives tomorrow, 26 December」（明日 12 月 26 日に到着）、「Delivered on 22 October」（10 月 22 日に配達済み）のようにします。利用者が最初に確かめる情報で、変化するのはここだけです。
+- **次に中身を画像と言葉で示します。** 56 ピクセルでは、照明のある部屋はただの部屋にしか見えないため、各画像は品物そのものに切り抜きます。画像は最大 3 枚で、9 点の注文なら 2 枚と「+7」を表示します。
+- **注文日と番号は控えめに表示します。** 番号は注文へのリンクで、メールに記載された番号を手がかりにする人のためのものです。
+- **合計は 1 列に揃え、** 等幅数字で示すため、金額の大きい注文は数字の幅で見分けられます。
+- **ボタンがあるのは、実行できる操作だけです。** 配送中の注文は追跡できます。2 週間前の注文は返品でき、行に期限を示します。期限を過ぎるとボタンはなくなり、代わりに無効のボタンを置くこともしません。
+- **「Buy again」（もう一度購入）は、追加できなかったものを伝えます。** その後売り切れた照明は、カートに入った品とともに行内で名前を挙げ、価格が変わった場合もそれを伝えます。ボタンは「Added」（追加済み）に変わり、もう一度押しても何も起こりません。テーブルを 2 台買うつもりの人はいないからです。すべて売り切れている場合はボタンを出さず、行でそう伝えます。
+- **注文は細い罫線で区切り、** カードもバッジも使いません。スマートフォンでは合計が画像の横に置かれ、ボタンは行の全幅を使います。
+- **以前の注文は、求められたら表示し、** 表示済みの注文の下に加えます。何ページ分にもなる場合は、年の一覧よりも、品物の名前で検索する欄が役立ちます。
+
+## スクリプトが必要な処理 \{#script\}
+
+`main.js` は行内で「Buy again」（もう一度購入）に応答し、以前の注文を表示します。スクリプトがない場合、「Buy again」はカートに移る送信ボタンに、「Show 2 older orders」（以前の注文 2 件を表示）は次のページへのリンクにできます。
+
+## アカウントなしで注文を探す \{#guest\}
+
+ゲストとして購入した人には一覧がなく、番号が記載されたメールがあるだけです。2 つのフィールドで注文を探し、組み合わせが違う場合の回答では両方に触れます。どちらが違うかを伝えると、誰がここで買い物をしているかを他人に教えることになるからです。
+
+<PagePreview name="guest" title="アカウントなしで注文を探す" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={440} tabletHeight={440} phoneHeight={440} html={`<section class="container-inline" aria-labelledby="orders-find-title">
+  <form class="flex flex-col gap-lg max-w(400) mx-auto" action="#">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-lg" id="orders-find-title">Find your order</h2>
+      <p class="m(0) fg-text-muted (text-wrap:pretty)">Both are in the email we sent when you ordered.</p>
+    </header>
+    <div class="flex flex-col gap-md">
+      <div class="field">
+        <label for="orders-number">Order number</label>
+        <input class="input" id="orders-number" name="number" value="CRN-2612-48271" required autocapitalize="characters" spellcheck="false" aria-invalid="true" aria-describedby="orders-error">
+      </div>
+      <div class="field">
+        <label for="orders-email">Email</label>
+        <input class="input" id="orders-email" type="email" name="email" value="yiching@atlaslabs.dev" required autocomplete="email" aria-invalid="true" aria-describedby="orders-error">
+        <span class="field-error" id="orders-error">We found no order with this number and this address. The last digits are easy to swap.</span>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-lg w-full">Find it</button>
+    <p class="m(0) text-center"><a class="link" href="#">Send me a list of my orders instead</a></p>
+  </form>
+</section>`} />
+
+プレビューは、見つからなかった後の状態です。入力した内容はフィールドに残り、ボタンの下のリンクは、メールをなくした人が先へ進む手段になります。
+
+## アクセシビリティ \{#accessibility\}
+
+- 注文はリストで、それぞれが状態を示す見出しなので、スクリーンリーダーで注文から注文へ移動できます。
+- 画像は読み上げから隠します。横に品物の名前があるためです。
+- 「Buy again」（もう一度購入）、「Return」（返品）、「Track」（追跡）は多くの行にあるため、それぞれ注文日を含む名前を付けます。
+- 「Buy again」の結果は行内に書き、`role="status"` の行が一度だけ読み上げます。ボタンはフォーカスを保ったまま `aria-disabled` にします。`disabled` にするとフォーカスが失われます。
+- 以前の注文を表示すると、そのボタンはなくなり、フォーカスは表示した最初の注文の見出しに移ります。キー操作の場合はブラウザーがそこにフォーカスリングを描きますが、クリックの場合は描きません。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['figure', 'heading', 'link', 'input', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['order-tracking', 'return-request', 'order-confirmation', 'invoice']} />

@@ -1,0 +1,85 @@
+---
+title: "在庫状況"
+description: "先に切れそうなものから示します。現在のペースでの残り日数、発注済みの内容、発注数を提案する再発注を備えます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+在庫ブロックは、発注担当者のやることリストです。カラフェが 9 個あるのは十分かもしれず、危機かもしれません。どれだけ売れ、納品に何日かかるかで決まります。そのため行は残数順ではなく在庫が切れる日の順に並べ、それぞれに対応を示します。間に合う発注の最終日か、すでに入荷予定になっているものです。
+
+<PagePreview name="default" title="在庫状況" example="stock-levels" caption="「Reorder」（再発注）を押すと、ダイアログが数量を提案し、行に到着日が表示されます。どこにも何も送信されません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、広いページでも、サイドバーほどの幅でも、ダイアログ内でも、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **タイトルは今日対応すべき件数を示します。** 1 つの商品が発注品の届く前に切れそうで、入荷予定もありません。発注すると、タイトルは発注が必要な商品はないと伝えます。
+- **日数を示してから日付を添えます。** 「Lasts 3 days, until 28 Dec」（あと 3 日分、12 月 28 日まで）は、手元の在庫を直近 4 週間の 1 日あたりの販売数で割ったものです。元になる 2 つの数値は商品名の下に置きます。
+- **助言は納期を差し引いて求めます。** 発注から納品まで 12 日かかるため、1 月 8 日までもつボウルは 12 月 27 日までに発注しなければなりません。「Order today」（今日発注）は、その日をすでに過ぎたことを意味します。カラフェは 12 月 28 日になくなり、発注しても次の入荷は 1 月 6 日です。ダイアログはこの 9 日間の欠品を伝え、危険を示すインク色にするのはこの助言だけです。
+- **入荷予定があれば、ボタンの代わりに示します。** 照明は売り切れていますが、対応することは何もありません。1 月 4 日に 24 個届きます。
+- **プライマリーボタンは 1 つです。** どの行も発注できますが、濃い色のボタンは今日が期限のものだけです。
+- **[ダイアログ](/components/dialog)が計算を済ませています。** 到着日から 30 日分となる数量を箱単位で提案し、ほかの数量にした場合は何日もつかを示し、ボタンにも数量を表示します。到着日に棚に残っている分も計算に入れます。ナプキンリングは 48 個残るため、追加は 72 個で足ります。[ステッパー](/components/stepper)は 1 箱ずつ増減します。
+
+スマートフォンでは、各行に画像、商品名、在庫がもつ日数、助言、ボタンを残します。
+
+### スクリプトが読み取る内容 \{#script\}
+
+行、日付、タイトルはサーバーが書き出します。`main.js` はダイアログを開き、行の 4 つの属性から発注内容を計算します。手元の在庫数の `data-left`、1 日の販売数の `data-rate`、1 箱の入数の `data-carton`、単価の `data-cost` です。冒頭の 3 つの定数を変更してください。発注から納品までの日数の `LEAD`、1 回の発注でまかなう日数の `COVER`、そして在庫を数えたサーバーの日付と一致させる `TODAY` です。プレビューが「Ordered」（発注済み）と表示する箇所では、先に発注を送り、受け付けられた場合にだけ行を変更します。
+
+各行は、広い行用と狭い行用の 2 通りの文言を持ち、表示されるのはどちらか一方です。両方の助言に `data-stock-next` を指定するため、発注すると両方が変わります。
+
+## 入荷予定 \{#coming\}
+
+納品物を開梱する担当者の問いは別で、何がいつ入るかです。すでに届いたものを最初に置き、ボタンを付けます。遅延は新しい日付と[バッジ](/components/badge)の 2 つで伝えます。誰かが顧客に以前の日付を約束しているかもしれないからです。
+
+<PagePreview name="coming" title="入荷予定" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={344} tabletHeight={344} phoneHeight={344} html={`<section class="card max-w(560) mx-auto" aria-labelledby="coming-title">
+  <header class="card-header">
+    <h2 class="card-title" id="coming-title">On the way</h2>
+    <p class="card-description">1 delivery is here, 2 are coming</p>
+  </header>
+  <ul class="list list-wrap" aria-labelledby="coming-title">
+    <li class="list-row">
+      <img class="list-media list-thumbnail" src="/demo/scenes/interior-linen-armchair-4x3.webp" alt="" width="40" height="40">
+      <div class="list-body">
+        <h3 class="list-title">8 × Bentwood armchair</h3>
+        <p class="list-description">Arrived today at 9:20</p>
+      </div>
+      <span class="list-end self-center"><a class="btn btn-sm" href="#count">Count in</a></span>
+    </li>
+    <li class="list-row">
+      <img class="list-media list-thumbnail" src="/demo/scenes/wallpaper-dawn-silk-4x3.webp" alt="" width="40" height="40">
+      <div class="list-body">
+        <h3 class="list-title">60 × Washed linen throw</h3>
+        <p class="list-description">Tuesday 29 December</p>
+      </div>
+      <span class="list-end">In 4 days</span>
+    </li>
+    <li class="list-row">
+      <img class="list-media list-thumbnail" src="/demo/scenes/interior-desk-window-4x3.webp" alt="" width="40" height="40">
+      <div class="list-body">
+        <h3 class="list-title">24 × Pleated table lamp</h3>
+        <p class="list-description">Now 4 January, 5 days late</p>
+      </div>
+      <span class="list-end"><span class="badge badge-warning badge-dot">Late</span></span>
+    </li>
+  </ul>
+</section>`} />
+
+季節商品や、先週キャンペーンの対象だった商品は、ペースが実態とずれます。商品のページで利用者が 1 日の販売数を変更できるようにし、手動で設定した行には印を付けます。不足しそうなものがなければ、一覧は残し、「Nothing to order before 6 January」（1 月 6 日まで発注は不要）のようにタイトルで伝えます。
+
+## アクセシビリティ \{#accessibility\}
+
+- 行はリストで、各商品名はリンクを持つ `<h3>` です。どのボタンも「Reorder Oak serving bowl」（Oak serving bowl を再発注）のように、発注する商品を示します。
+- ダイアログは数量欄にフォーカスして開き、Escape キーで閉じると、フォーカスはボタンに戻ります。発注後はそのボタンがなくなるため、フォーカスは商品名に移ります。
+- `role="status"` が発注数と到着日を伝えます。開いたダイアログの背後のページは読み上げられないため、ダイアログ内に置いた 2 つ目の同様の領域が、発注を受け付けられなかった理由を伝えます。
+- 発注できない数量はフィールドで拒否し、状況に合った文言を示します。「Whole cartons of 6 only」（6 個入りの箱単位のみ）、「960 at most in one order」（1 回の発注は 960 個まで）、「Order at least 6」（6 個以上で発注）です。正しい数量になるまで、合計とボタンの数値は表示しません。
+- 画像の `alt` は空にします。横にある名前が同じことを伝えるためです。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['dialog', 'stepper', 'button', 'list', 'badge', 'surface', 'input']} />
+
+<ComponentLinks kind="blocks" slugs={['product-list', 'table-view', 'needs-attention']} />
+
+<ComponentLinks kind="pages" slugs={['dashboard']} />

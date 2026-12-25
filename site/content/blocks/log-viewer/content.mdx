@@ -1,0 +1,72 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A log viewer is where someone goes when a build has failed and they need to know why. It says how the build ended in a sentence, opens on the first error, and gives them a way to the next one, to the words they are looking for and to a line they can paste into a message. The lines are a [code](/components/code) block that scrolls as a [scroll area](/components/scroll-area).
+
+<PagePreview name="default" title="Log viewer" example="log-viewer" caption="Step through the errors, search for “prices”, or press a line, move from it with the arrow keys and copy it. “Build again” plays a second build that the log follows until you scroll up." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width: in a wide page, a sidebar's worth of room or a dialog.
+
+## What is in it \{#anatomy\}
+
+- **The answer comes before the log.** A [badge](/components/badge) says Failed, and the line under the title says after how long and for what reason. Many readers need nothing else.
+- **It opens on the first error.** That line is the current one: `code-line-highlight` gives it a tint and a rule at its start, and the log is scrolled so the lines that led to it are in view above it. A log that opens at its top or its end makes everyone look for the same line.
+- **Only what is wrong carries a word.** A warning and an error have a small badge in their tone. An ordinary line has none, so three errors are seen among thirty lines at a glance.
+- **Find and step stand together.** The two buttons step through the errors, through the warnings while only those show, and through the matches while something is typed in the search. The words beside them say which it is: “Error 1 of 3”, “Match 2 of 6”. <kbd class="kbd">Enter</kbd> in the search steps on and <kbd class="kbd">Shift</kbd> <kbd class="kbd">Enter</kbd> steps back.
+- **A filter never renumbers.** The [segmented](/components/segmented) control shows every line, the warnings or the errors, with their counts. A line keeps its number and its time, so “line 23” is the same line for whoever reads it next.
+- **The foot is about one line.** It names the current line and its time and [copies](/components/copy) it with both. With no line picked, or while a filter hides it, the foot counts the lines on show and the same button copies those.
+- **Lines wrap, and can stop wrapping.** Wrapped text is easier to read; a stack trace or a table is easier to scan unwrapped. Wrap is a [switch](/components/switch), since a button that is pressed looks much like one that is not, and an unwrapped log scrolls sideways inside its own region.
+
+## While a build runs \{#follow\}
+
+“Build again” starts another build and the log fills as it goes. The [follow](/components/scroll-area#follow) behavior keeps the end in view, and lets go the moment the reader scrolls up to look at something: the Follow switch at the foot goes off by itself, and turning it on goes back to the end. The button that started the build becomes “Stop build” for as long as there is something to stop, and the badge, the sentence and the counts are written as the build ends.
+
+A search or a level with nothing in it says so in the place of the lines and offers to show them all again.
+
+## The error alone \{#excerpt\}
+
+On the page of a deployment, or in a message about it, nobody reads thirty lines. What they need is the error with the lines that name the file, whether anything went out, and a link to the whole log at that line.
+
+<PagePreview name="excerpt" title="The error alone" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={304} tabletHeight={304} phoneHeight={368} html={`<section class="card container-inline max-w(640) mx-auto" aria-labelledby="log-excerpt-title">
+  <header class="card-header">
+    <h2 class="card-title" id="log-excerpt-title">Marketing site was not deployed</h2>
+    <span class="card-action"><span class="badge badge-dot badge-danger">Failed</span></span>
+    <p class="card-description">Commit b71e04d by Kenta Nakamura, <time datetime="2026-12-25T14:02">today at 14:02</time>. atlas.dev still serves 4f021c8.</p>
+  </header>
+  <div class="card-body">
+    <pre class="code-block whitespace-pre-wrap wrap-anywhere" role="group" aria-label="Lines 24 to 26 of the log"><span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))">/pricing was not prerendered: loadPrices() has no prices to show</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  at loadPrices (src/lib/prices.ts:18:27)</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  at src/pages/pricing.astro:6:16</span></pre>
+  </div>
+  <footer class="card-footer">
+    <a class="btn" href="#">Open the log at line 24</a>
+    <button type="button" class="btn btn-primary">Build again</button>
+  </footer>
+</section>`} />
+
+## In a narrow room \{#phone\}
+
+The number stays at the start of each line, because the foot speaks of it and because it tells a new line from one that goes on. A warning and an error put their word and their time on a line of their own, over what happened, so the words have the whole width. The time of an ordinary line leaves, and the foot says it for the line that is picked.
+
+An address is one long word, and left alone it would drop to the next line and leave “GET” by itself. It may break after a slash instead, with a `<wbr>` there. A line that is indented goes on under its own indent.
+
+## What needs a script \{#script\}
+
+The lines are markup a server writes, and they read in full without a script. `main.js` steps, searches, filters and copies; `run.js` stands in for the stream of the second build. A line that does not fit the search leaves the document rather than being hidden, and comes back as it was.
+
+Every line is in the page, which serves a log of a few thousand. For a longer one let the server search it, and send the part around the line that was found.
+
+## Accessibility \{#accessibility\}
+
+- The log is a `role="log"` with a name and `tabindex="0"`, so it takes the keys. With a line picked, <kbd class="kbd">↑</kbd> and <kbd class="kbd">↓</kbd> move from it to any other, to be copied without a pointer. <kbd class="kbd">Esc</kbd> lets go of it, and the arrows scroll again. It has `aria-live="off"`: a build writes hundreds of lines, and reading each of them out would be noise.
+- What a step finds is said once in a `role="status"`: the place, the line and its words. So are the number of matches, once the typing rests, and the start and the end of a build.
+- The level is a word in the line, and the tone only repeats it. The current line has `aria-current="true"`.
+- The two buttons are named for what they do at the moment, “Next error” or “Next match”, and are disabled when there is none.
+
+## Related \{#related\}
+
+A few lines that never change are a [code](/components/code) block. The jobs a build is made of, with the time each took, are a [job run](/blocks/job-run), and what an assistant did, step by step, is an [agent run](/blocks/agent-run).
+
+<ComponentLinks slugs={['code', 'scroll-area', 'segmented', 'input', 'mark', 'copy', 'switch', 'badge', 'empty', 'card']} />
+
+<ComponentLinks kind="blocks" slugs={['job-run', 'agent-run', 'audit-log', 'activity-feed']} />
