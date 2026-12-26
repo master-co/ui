@@ -193,6 +193,7 @@ export const charts = [
   { slug: 'heatmap', name: 'Heatmap', category: 'Distribution', description: 'A pattern across two scales: cells as dark as their values.' },
   { slug: 'strip', name: 'Strip plot', category: 'Distribution', description: 'Every reading of a few groups as a tick on one scale, with the median marked.' },
   { slug: 'scatter', name: 'Scatter plot', category: 'Relationship', description: 'Two measures against each other, one dot to a thing.' },
+  { slug: 'sankey', name: 'Sankey diagram', category: 'Relationship', description: 'Where a flow goes from stage to stage, each band as tall as what it carries.' },
 ] as const
 
 export const pages = [

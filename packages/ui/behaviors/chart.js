@@ -3,7 +3,8 @@
  *
  * This is `chart-core.js` with every form taken: lines, areas and bars, a scatter, a pie and a donut, rings, a
  * radar, a waterfall, ranges and dumbbells, a slope, a bump, a marimekko, a histogram, a box plot, a strip plot,
- * a heatmap, a funnel, a waffle, a treemap, a sunburst, a bullet, a Pareto chart, a pyramid and diverging bars.
+ * a heatmap, a funnel, a waffle, a treemap, a sunburst, a bullet, a Pareto chart, a pyramid, diverging bars and a
+ * Sankey diagram.
  * `chart()` writes a chart into an element with the class `chart` and works it; `chartLayout()` returns the drawing
  * as data and `chartMarkup()` as markup, for a server.
  * `chartRows()` gives a chart's data as the rows of a table and `chartCsv()` as comma-separated values, and
@@ -41,8 +42,9 @@ import { chartPareto } from './chart-pareto.js'
 import { chartPyramid } from './chart-pyramid.js'
 import { chartDiverging } from './chart-diverging.js'
 import { chartStrip } from './chart-strip.js'
+import { chartSankey } from './chart-sankey.js'
 
-chartForms(chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto, chartPyramid, chartDiverging, chartStrip)
+chartForms(chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto, chartPyramid, chartDiverging, chartStrip, chartSankey)
 
 /** @typedef {import('./chart-core.js').ChartType} ChartType */
 /** @typedef {import('./chart-core.js').ChartSeries} ChartSeries */

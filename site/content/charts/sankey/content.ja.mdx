@@ -1,0 +1,114 @@
+---
+title: "サンキー図"
+description: "流れが段階から段階へどう進むかを、流量に応じた太さの帯で示します。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+サンキー図は、流れがどこへ向かうかを示します。どの段階がどの段階につながり、その間をどれだけの量が通るかがわかります。各段階は、そこにある量に応じた高さの棒で、各帯は、運ぶ量に応じた太さで描きます。そのため、段階に入ってきたものが出ていくことも、そこで止まることも、目で確かめられます。段階の名前と値は、棒の上に表示します。
+
+<ComponentPreview name="sankey" height={444} narrowHeight={464} title="サンキー図" bodyClass="p-lg" behaviors html={`<div class="card max-w(640) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">How people sign up</h3>
+    <p class="card-description">4,000 visits this month, by where they came from</p>
+  </div>
+  <figure class="chart" id="arrivals" style="--chart-height: 18rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('arrivals'), {
+    type: 'sankey',
+    label: 'Visits this month: from where they came to whether they signed up',
+    series: [
+      { name: 'Search', children: [{ name: 'Docs', value: 1100 }, { name: 'Pricing', value: 700 }] },
+      { name: 'Direct', children: [{ name: 'Docs', value: 300 }, { name: 'Pricing', value: 900 }] },
+      { name: 'Social', children: [{ name: 'Docs', value: 750 }, { name: 'Pricing', value: 250 }] },
+      { name: 'Docs', children: [{ name: 'Signed up', value: 520 }, { name: 'Left', value: 1630 }] },
+      { name: 'Pricing', children: [{ name: 'Signed up', value: 740 }, { name: 'Left', value: 1110 }] },
+      { name: 'Signed up', category: 'blue' }
+    ]
+  })
+})
+</script>`} />
+
+4,000 件の訪問のうち、1,260 件が登録に至りました。料金ページへの訪問はドキュメントより少ないものの、登録に至った数は多く、ドキュメントの 2,150 件中 520 件に対して、1,850 件中 740 件です。これを見せるのがサンキー図の役割です。同じ 10 個の数値を表にしただけでは、足し算は読む人に委ねられてしまいます。
+
+各系列が 1 つの段階を表し、`children` でそこからの流れの行き先を指定します。帯が到達する段階の `name` と、その `value` です。何も出ていかない段階には、独自の系列は必要ありません。系列がなくても描かれます。系列を用意するのは、ここでの「Signed up」（登録済み）のように、`category` や `value` を指定するときだけです。段階の値は、入ってくる量の合計と出ていく量の合計のうち、大きいほうです。
+
+## 複数の列と、1 つの経路に付ける色 \{#path\}
+
+各段階は、そこへつながる段階のうち最も後ろにあるものの、次の列に置かれます。そのため、位置を指定する必要はありません。列を飛び越える帯は、その列に専用の通り道を持ち、段階の後ろを通ることはありません。最初の列の段階は指定した順に、ほかの段階は帯の交差が最も少なくなる順に並びます。
+
+段階に `category` を指定するまで、グラフはインク色で描かれます。帯は出発する段階のカテゴリーを使い、そこに指定がなければ、到達する段階のカテゴリーを使います。そのため、1 つのカテゴリーが 1 つの経路をたどります。ページが伝えたいのは、たいていその経路です。ここでは、収益のうち手元に残る分です。
+
+<ComponentPreview name="path" height={444} narrowHeight={444} title="収益の行き先" bodyClass="p-lg" behaviors html={`<div class="card max-w(800) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Where the revenue goes</h3>
+    <p class="card-description">$1.0M in the third quarter</p>
+  </div>
+  <div class="scroll-area scroll-area-inline">
+    <figure class="chart min-w(600)" id="revenue" style="--chart-height: 18rem"></figure>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('revenue'), {
+    type: 'sankey',
+    label: 'Revenue in the third quarter, from its sources to what is left, in thousands of dollars',
+    format: function (value) { return '$' + value.toLocaleString('en-US') + 'K' },
+    series: [
+      { name: 'Plans', children: [{ name: 'Revenue', value: 720 }] },
+      { name: 'Usage', children: [{ name: 'Revenue', value: 280 }] },
+      { name: 'Revenue', children: [{ name: 'Gross profit', value: 740 }, { name: 'Hosting', value: 170 }, { name: 'Support', value: 90 }] },
+      { name: 'Gross profit', children: [{ name: 'Profit', value: 210 }, { name: 'Research', value: 300 }, { name: 'Sales', value: 230 }] },
+      { name: 'Profit', category: 'teal' }
+    ]
+  })
+})
+</script>`} />
+
+すべての段階にカテゴリーを指定するのは、チームや地域のように、プロダクトですでに色分けしている場合だけにします。どの段階にも色相があると、帯が交差するところで色が混ざり、読む人がたどるべき経路は、数ある経路の 1 つになってしまいます。
+
+## 収まる段階の数 \{#room\}
+
+- **高さ。** 名前は棒の上の 1 行に表示し、グラフは 1 行ごとに高さの 10 分の 1 を確保します。段階が 5 つを超える列があると、1 行分はそれより低くなります。`--chart-height` には、段階が最も多い列に合わせて、段階 1 つにつき約 4rem を指定してください。14rem なら 3 つ、20rem なら 5 つです。行が低すぎて文字が収まらない場合、名前は表示されません。
+- **幅。** 名前と値は、隣り合う列の間に両方が収まるだけの距離がある場合に表示されます。それより狭いプロットでは、まずすべての値が一斉に省かれ、次に長い名前が単語の区切りで切り詰められます。スマートフォンには 3 列が収まります。4 列以上の場合は、上の例のように、figure 要素を[スクロール領域](/components/scroll-area)に入れ、`min-w()` で最小幅を保ってください。矢印キーで段階に移動すると、その段階が見える位置までスクロールします。
+- **数。** 段階が約 10、帯が約 20 を超えると、線を目で追えなくなります。小さいものを「Other」（その他）にまとめるか、段階を 1 つずつ取り上げてその流れを示してください。
+
+比率だけが重要な場合は、`values: false` を指定すると名前だけが残ります。
+
+## 逆戻りする流れ \{#loops\}
+
+図は、最初の列から最後の列へ一方向に進みます。料金ページからドキュメントに戻る人のように、前の段階に戻る帯は、図の中に置く場所がないため省かれます。その場合も、`chartRows()` は[表](/components/chart#table)の 1 行として返します。戻る流れが重要な場合は、「Docs again」（再びドキュメント）のような独立した段階にするか、2 つの方向を 2 つのグラフに分けて示します。
+
+## サンキー図、ファネルチャート、積み上げ棒グラフの使い分け \{#choosing\}
+
+サンキー図は、分かれたり合流したりする流れについて、何がどこへ行ったかを知りたいときに使います。ただ細くなっていくだけの 1 つの流れには、[ファネルチャート](/charts/funnel)を使います。より小さな場所で、各段階の割合を伝えられます。1 つの数値が段階を踏んで別の数値になる場合は、[ウォーターフォールグラフ](/charts/waterfall)を使います。複数の合計の内訳を比べるには、[積み上げ棒グラフ](/charts/bar#stacked)が適しています。1 本のベースラインに揃うため互いに見比べられますが、高さの異なる位置にある帯ではそれができません。
+
+## アクセシビリティ \{#accessibility\}
+
+- 各段階は、「Pricing: 1,850」のように名前と値を伝えるリスト項目で、その後に、そこから出ていく帯が続きます。帯は「Pricing to Signed up: 740 (40%)」のように、出発する段階に対する割合も伝えます。そのため、図全体を、段階を追って言葉で読み取れます。
+- 矢印キーは、段階、続いてその帯の順に移動します。段階を読んでいる間は、その段階に入る帯と出ていく帯がすべて濃く描かれ、値表示に一覧で示されます。フォーカスのある帯には輪郭が描かれます。
+- 色だけで伝えることはありません。名前は段階の上にあり、カテゴリーは、帯がどの段階に属するかを繰り返しているだけです。
+- `words.flow` は、帯の呼び方をページの言語で指定します。既定は `'{from} to {to}'` です。
+
+すべての形式に共通する事項は[チャートの活用](/guide/charts#accessibility)にまとめています。
+
+## オプション \{#options\}
+
+| オプション | 既定 | 説明 |
+| --- | --- | --- |
+| `label` | なし | グラフが示す内容と単位を表す、プロットのアクセシブルな名前 |
+| `series` | `[]` | 段階。それぞれに `name` と `children` を指定します。`children` には、帯が到達する段階の `name` とその `value` を指定します。`category` と、帯が示すより多くの量が段階にある場合の `value` は任意です |
+| `format` | ロケールに準拠 | 値の表示形式 |
+| `values` | `true` | 各段階の名前の後に値を表示するかどうか |
+| `highlight` | なし | 段階の名前、またはそのリスト。その段階につながっていない帯は控えめになります |
+| `words` | 英語 | `flow` は帯の呼び方です。`'{from} to {to}'` |
+| `select`, `selected` | `false`, なし | 押す操作、Enter、Space で段階や帯を選択できるようにするかどうかと、最初に選択しておくもののインデックス。どれが選択されたかは `chartselect` が伝えます。`series` は、選択された段階、または選択された帯が出発する段階の、リストの中での位置で、`child` は、その段階の `children` の中での帯の位置です。ほかの段階から名前で参照されているだけの段階には、どちらもありません |
+
+`--chart-node` は段階の棒の幅で、既定は 6px です。値表示、キー操作、色などはすべての形式で共通です。すべてのオプション、クラス、カスタムプロパティとあわせて[チャート](/components/chart)に記載しています。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['funnel', 'waterfall', 'bar', 'marimekko']} />

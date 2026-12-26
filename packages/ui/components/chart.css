@@ -85,6 +85,7 @@
     --chart-dot: 4px;
     --chart-bar-radius: .25rem;
     --chart-gap: 2px;
+    --chart-node: 6px;
     /* The surface the chart stands on, which a card or a sheet publishes: gaps and the rings around dots are cut from it. */
     --chart-surface: var(--surface-color, var(--color-surface-base));
     display: grid;
@@ -269,6 +270,11 @@
       margin-top: 0;
     }
 
+    /* A Sankey diagram keeps the line over each stage within the plot, and room for half of a bar beside and under it. */
+    &:has(.chart-node) {
+      margin: 0 calc(var(--chart-node) / 2) calc(var(--chart-node) / 2);
+    }
+
     /* A reference's label over the plot needs that line too, whichever way the bars run, and two where it stands a line higher. */
     &:has(.chart-note-over), &:has(.chart-note-key) {
       margin-top: 1rem;
@@ -361,7 +367,7 @@
           fill: var(--chart-bar-faded, color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface)));
         }
 
-        .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier, .chart-target {
+        .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-flow, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier, .chart-target {
           opacity: .32;
         }
       }
@@ -373,7 +379,7 @@
           fill: var(--chart-bar-faded, color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface)));
         }
 
-        .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier, .chart-target {
+        .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-flow, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier, .chart-target {
           opacity: .32;
         }
       }
@@ -405,7 +411,7 @@
         fill: var(--chart-bar-faded, color-mix(in oklab, var(--chart-bar-color) var(--chart-bar-back, 30%), var(--chart-surface)));
       }
 
-      .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier, .chart-target {
+      .chart-slice, .chart-arc, .chart-line, .chart-knot, .chart-unit, .chart-stage, .chart-flow, .chart-box, .chart-stem, .chart-whisker, .chart-dot-outlier, .chart-target {
         opacity: .32;
       }
     }
@@ -830,7 +836,7 @@
         stroke: var(--color-focus);
       }
 
-      .chart-slice, .chart-track, .chart-stage {
+      .chart-slice, .chart-track, .chart-stage, .chart-flow:not(.chart-flow-joined) {
         stroke: var(--color-focus);
         stroke-width: 2px;
       }
@@ -882,7 +888,7 @@
       }
 
       &:focus-visible {
-        .chart-hit, .chart-slice, .chart-track, .chart-stage, .chart-cell, .chart-unit, .chart-tile {
+        .chart-hit, .chart-slice, .chart-track, .chart-stage, .chart-flow:not(.chart-flow-joined), .chart-cell, .chart-unit, .chart-tile {
           stroke: Highlight;
         }
 
@@ -1182,7 +1188,7 @@
    * A line's dot that waits for its point, chart-dot-quiet, stays hidden until then.
    */
   .chart-series-dim {
-    &:is(.chart-line, .chart-area, .chart-band, .chart-dot:not(.chart-dot-quiet), .chart-knot, .chart-slice, .chart-shape, .chart-whisker, .chart-key-mark) {
+    &:is(.chart-line, .chart-area, .chart-band, .chart-dot:not(.chart-dot-quiet), .chart-knot, .chart-slice, .chart-shape, .chart-flow, .chart-whisker, .chart-key-mark) {
       opacity: .32;
     }
 
@@ -1320,6 +1326,38 @@
 
       @supports (width: 1cqi) {
         clip-path: inset(-.5em clamp(-.5em, max(var(--chart-need, 0) * 1em - .5px - 100cqi, 2.875rem - var(--chart-tall, 1) * var(--chart-height)) * 999, 200vw) -.5em -.5em);
+      }
+    }
+
+    /*
+     * Over a stage of a Sankey diagram, on the line the drawing keeps for it: its name and its value. It begins at
+     * the bar of the first step, ends at that of the last and stands over the middle of the others. It is written
+     * between two widths of plot, --chart-need and --chart-until, as a name under the plot is, and where the line,
+     * --chart-tall of the plot's height, is as tall as a line of words. A band may pass behind its ends: a halo of
+     * the surface keeps it out of the words.
+     */
+    &.chart-value-stage {
+      fill: var(--color-text-body);
+      stroke: var(--chart-surface);
+      stroke-width: 3px;
+      stroke-linejoin: round;
+      paint-order: stroke;
+      transform: translate(0, calc(var(--chart-node) / -2 - .3125rem));
+      translate: none;
+      clip-path: inset(-.5em clamp(-.5em, max(var(--chart-need, 0) * 1em - 20rem, 20rem - var(--chart-until, 9999) * 1em, 1.125rem - var(--chart-tall, 1) * var(--chart-height)) * 999, 200vw) -.5em -.5em);
+
+      @supports (width: 1cqi) {
+        clip-path: inset(-.5em clamp(-.5em, max(var(--chart-need, 0) * 1em - .5px - 100cqi, 100cqi - var(--chart-until, 9999) * 1em + .5px, 1.125rem - var(--chart-tall, 1) * var(--chart-height)) * 999, 200vw) -.5em -.5em);
+      }
+
+      &.chart-value-first {
+        text-anchor: start;
+        transform: translate(calc(var(--chart-node) / -2), calc(var(--chart-node) / -2 - .3125rem));
+      }
+
+      &.chart-value-last {
+        text-anchor: end;
+        transform: translate(calc(var(--chart-node) / 2), calc(var(--chart-node) / -2 - .3125rem));
       }
     }
 
@@ -1960,6 +1998,74 @@
 
     @media (prefers-reduced-motion: reduce) {
       transition: none;
+    }
+  }
+
+  /*
+   * A Sankey diagram. A stage is a bar with round ends, a line over every band, and a band between two stages is a
+   * wash of its color that lets the band it crosses show through. Under the pointer or with
+   * the focus a band deepens. A stage carries its own bands a second time, chart-flow-joined: they are drawn while
+   * the stage is read, over the ones that step back, so what comes in and goes out of it is followed to its ends.
+   */
+  .chart-flow {
+    fill: color-mix(in oklab, var(--category-mark, color-mix(in oklab, var(--chart-color) 62%, transparent)) var(--chart-tone, 22%), transparent);
+    stroke: transparent;
+    stroke-width: 0;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    transition: opacity 480ms var(--easing-glide) calc(min(var(--chart-index, 0), 12) * 40ms);
+
+    @starting-style {
+      opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+
+    &.chart-flow-joined {
+      --chart-tone: 44%;
+      visibility: hidden;
+      pointer-events: none;
+      transition: none;
+    }
+
+    /* A wash is an author's color: here a band is a step of the system's text, darker where two cross. */
+    @media (forced-colors: active) {
+      fill: color-mix(in oklab, CanvasText 26%, transparent);
+    }
+  }
+
+  .chart-node {
+    stroke: var(--category-mark, var(--chart-color));
+    stroke-width: var(--chart-node);
+    stroke-linecap: round;
+    pointer-events: none;
+
+    @media (forced-colors: active) {
+      stroke: CanvasText;
+    }
+  }
+
+  @media (hover: hover) {
+    .chart-point:hover {
+      .chart-flow {
+        --chart-tone: 44%;
+      }
+
+      .chart-flow-joined {
+        visibility: visible;
+      }
+    }
+  }
+
+  .chart-point:is(:focus, [aria-selected='true']), .chart-body:has(.chart-tip:not([hidden])) .chart-point[tabindex='0'] {
+    .chart-flow {
+      --chart-tone: 44%;
+    }
+
+    .chart-flow-joined {
+      visibility: visible;
     }
   }
 

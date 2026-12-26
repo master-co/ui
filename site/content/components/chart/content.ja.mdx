@@ -69,7 +69,7 @@ const html = `<figure class="chart">${chartMarkup({ type: 'bar', label, labels, 
 
 ### ページで使う形式だけを読み込む \{#forms-only\}
 
-`chart.js` はすべての形式を含み、ミニファイとgzip圧縮後で約36 kBです。使う形式が1つか2つなら、その形式だけを読み込めます。`chart-core.js` は描画形式を含まない約16 kBの本体です。各形式はモジュールとして `chartForms()` に渡します。折れ線グラフ、面グラフ、棒グラフはスケールを共有するため、合わせて約3 kBです。ほかの形式はそれぞれ2 kB未満です。
+`chart.js` はすべての形式を含み、ミニファイとgzip圧縮後で約39 kBです。使う形式が1つか2つなら、その形式だけを読み込めます。`chart-core.js` は描画形式を含まない約16 kBの本体です。各形式はモジュールとして `chartForms()` に渡します。折れ線グラフ、面グラフ、棒グラフはスケールを共有するため、合わせて約3 kBです。サンキー図も同じく約3 kBで、ほかの形式はそれぞれ大きくても約2 kBです。
 
 ```js name=app.js
 import { chartCore, chartForms } from '@master/ui/behaviors/chart-core.js'
@@ -91,6 +91,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | `chart-slope.js`, `chart-bump.js` | `slope`, `bump` |
 | `chart-marimekko.js`, `chart-funnel.js`, `chart-waffle.js`, `chart-treemap.js` | `marimekko`, `funnel`, `waffle`, `treemap` |
 | `chart-histogram.js`, `chart-box.js`, `chart-strip.js`, `chart-heatmap.js` | `histogram`, `box`, `strip`, `heatmap` |
+| `chart-sankey.js` | `sankey` |
 
 対応する形式が未登録のタイプを指定すると、インポートすべきモジュール名がエラーに表示されるため、不足にすぐ気付けます。
 
@@ -126,6 +127,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | [ストリッププロット](/charts/strip) | `strip` | 少数のグループのすべての観測値を1つのスケール上の短い線で示し、中央値に印を付けます。 |
 | [ヒートマップチャート](/charts/heatmap) | `heatmap` | 2つのスケールにまたがるパターンを、値に応じたセルの濃淡で示します。 |
 | [散布図](/charts/scatter) | `scatter` | 各項目を1つの点として、2つの指標の関係を示します。 |
+| [サンキー図](/charts/sankey) | `sankey` | 流れが段階から段階へどう進むかを、流量に応じた太さの帯で示します。 |
 
 折れ線、面、棒は共通のスケールを使うため、1つのチャートに混在させられます。たとえば系列に個別の `type` を指定すると、棒グラフに折れ線を重ねられます。
 
@@ -184,7 +186,7 @@ addEventListener('DOMContentLoaded', function () {
 | `label` | 値表示のタイトル。スケール上の位置のラベル、または箱やスロープグラフの線の系列です。表示欄にタイトルがない場合、つまり扇形、リング、ファネルの段階、タイル、ラベルのない点では空になります |
 | `name` | 形式にかかわらず、そのデータ点の呼び名。ラベル、またはそのデータ点にあたる系列や部分の名前です |
 | `series` | データ点が属する系列の、指定した `series` の中でのインデックス。すべての系列の値を持つスケール上の位置では `null` です |
-| `child` | サンバーストチャートで、その部分の `children` の中での扇形のインデックス、ストリッププロットではその系列の中での観測値のインデックス。ほかのデータ点では `null` です |
+| `child` | サンバーストチャートで、その部分の `children` の中での扇形のインデックス、サンキー図ではその段階の `children` の中での帯のインデックス、ストリッププロットではその系列の中での観測値のインデックス。ほかのデータ点では `null` です |
 | `values` | 値表示に示す内容。行ごとの `name` と `value` で、値は表示されているとおりの文字列です |
 
 選択が解除されると、`values` は空になり、ほかはすべて `null` になります。`values` が保持するのはテキストなので、数値は `index` や `series` を使って自身のデータから読み取ってください。
@@ -280,7 +282,7 @@ revenue.selected = 5
 | `scale` | `'linear'` | `'log'` はスケールを[10の累乗](#log)で目盛ります。散布図の横方向のスケールには `xScale` を使い、こちらは `'time'` も指定できます |
 | `axis` | `true` | 目盛り値を表示するかどうか。タイル内の小さなチャートでは、`false` で細い補助線だけを残せます。`values` を指定した人口ピラミッドでは、数値と補助線の両方がなくなります |
 | `format`, `tickFormat` | ロケールに従う | 値と目盛り値の表示形式。散布図の横方向には `xFormat` を使います。分岐棒グラフでは、`tickFormat` にゼロからの距離がパーセントで渡されます |
-| `dots`, `values` | `false` | 折れ線の各データ点に点を描くか、各棒や[ヒートマップの各セル](/charts/heatmap#values)に値を表示するか、分岐棒グラフの収まる区分に割合を、またはストリッププロットに中央値を表示するかを指定します |
+| `dots`, `values` | `false` | 折れ線の各データ点に点を描くか、各棒や[ヒートマップの各セル](/charts/heatmap#values)に値を表示するか、分岐棒グラフの収まる区分に割合を、またはストリッププロットに中央値を表示するかを指定します。サンキー図は、`false` を指定しない限り、段階の値を表示します |
 | `current` | なし | `aria-current` を付けるデータ点のインデックス |
 | `highlight` | なし | [前面に出す](#highlight)系列の名前、またはその配列。ほかの系列は色と位置を保ったまま控えめになります |
 | `partial` | なし | 折れ線グラフ、面グラフ、棒グラフで、集計中の期間のインデックス。その棒には斜線を引き、そこへ向かう線を破線にし、名前にもそのことを示します。系列に指定した `partial` はその系列だけに適用され、系列に `partial: false` を指定すると、その系列は集計中として扱われません |
@@ -299,7 +301,7 @@ revenue.selected = 5
 | `unit` | なし | ワッフルチャートの1セルが表す、数える対象の数。1%の代わりに使います |
 | `bins` | データ件数から算出 | ヒストグラムで測定値を分ける階級数の目安 |
 | `ascending` | `false` | 順位推移グラフで最小値を1位にします |
-| `words` | 英語 | チャートが書き出す文言。箱ひげ図の5つの統計量 `min`、`q1`、`median`、`q3`、`max`。`partial` は集計中の期間の名前に続ける語（`Dec (so far)`）で、`{label}` を含む場合はその名前全体になります（`'{label}（至今）'`）。`above`、`below`、`within` は[参照線](#references)に対する値の位置、`missing` はヒートマップで測定値のないセルと、ストリッププロットで観測値のない系列が示す語（`No data`）です。`value`、`target`、`grade`、`change`、`cumulative`、`conversion` は、値表示と表がブレットグラフ、ダンベルチャート、スロープグラフ、人口ピラミッド、パレート図、ファネルチャートの行に付ける名前です。`reading` と `count` は、ストリッププロットの値表示で、名前のない観測値の呼び方と、同じ値の観測値の件数を表す語です。[表](#table)の見出しも含みます |
+| `words` | 英語 | チャートが書き出す文言。箱ひげ図の5つの統計量 `min`、`q1`、`median`、`q3`、`max`。`partial` は集計中の期間の名前に続ける語（`Dec (so far)`）で、`{label}` を含む場合はその名前全体になります（`'{label}（至今）'`）。`above`、`below`、`within` は[参照線](#references)に対する値の位置、`missing` はヒートマップで測定値のないセルと、ストリッププロットで観測値のない系列が示す語（`No data`）です。`value`、`target`、`grade`、`change`、`cumulative`、`conversion` は、値表示と表がブレットグラフ、ダンベルチャート、スロープグラフ、人口ピラミッド、パレート図、ファネルチャートの行に付ける名前です。`reading` と `count` は、ストリッププロットの値表示で、名前のない観測値の呼び方と、同じ値の観測値の件数を表す語です。`flow` はサンキー図の帯の呼び方（`{from} to {to}`）です。[表](#table)の見出しも含みます |
 | `hidden` | `[]` | 非表示にする系列の名前 |
 | `locale` | `'en-US'` | 数値の書式に使うBCP 47タグ |
 | `draw` | なし | 独自のレンダラーにチャートの出力を任せるためのコールバック。非表示の系列名が渡されます |
@@ -795,6 +797,7 @@ addEventListener('DOMContentLoaded', function () {
 | ファネル | 段階 | 値と、最初の段階に対する割合。`share: 'previous'` では直前の段階に対する割合 |
 | リング | リング | 値とその `max` |
 | サンバースト | 最も外側の部分。経路で名前を付けます（「Compute / Functions」） | 値と、全体に対する割合 |
+| サンキー | 帯 | 出発する段階、到達する段階、値、出発する段階に対する割合 |
 | ヒートマップ | プロットと同じく系列 | ラベルごとに1列。`null` の測定値は空のセルになります |
 | 散布図 | 点 | 系列、名前（いずれかの点が名前を持つ場合）、x、y、サイズ（いずれかの点がサイズを持つ場合） |
 | ヒストグラム | 階級 | 始まり、終わり、度数 |

@@ -923,6 +923,56 @@ test('chartLayout: a treemap\'s tiles share the plot by their values, the larges
   assert.equal(layout.points[0].marks[0].category, undefined, 'tiles are a wash of ink unless a series names a category')
 })
 
+test('chartLayout: a Sankey diagram stands each stage a step after those that lead to it', () => {
+  const flow = (name: string, ...to: [string, number][]) => ({ name, children: to.map(([name, value]) => ({ name, value })) })
+  const visits = { type: 'sankey' as const, label: 'Visits', series: [flow('Search', ['Docs', 60], ['Pricing', 40]), flow('Direct', ['Pricing', 100]), flow('Docs', ['Signed up', 20], ['Left', 40]), flow('Pricing', ['Signed up', 70], ['Left', 70]), { name: 'Signed up', category: 'blue' }] }
+  const layout = chartLayout(visits)
+  assert.deepEqual(layout.points.map(point => [point.index, point.series, point.child, point.text]), [
+    [0, 0, undefined, 'Search: 100'], [1, 0, 0, 'Search to Docs: 60 (60%)'], [2, 0, 1, 'Search to Pricing: 40 (40%)'],
+    [3, 1, undefined, 'Direct: 100'], [4, 1, 0, 'Direct to Pricing: 100 (100%)'],
+    [5, 2, undefined, 'Docs: 60'], [6, 2, 0, 'Docs to Signed up: 20 (33%)'], [7, 2, 1, 'Docs to Left: 40 (67%)'],
+    [8, 3, undefined, 'Pricing: 140'], [9, 3, 0, 'Pricing to Signed up: 70 (50%)'], [10, 3, 1, 'Pricing to Left: 70 (50%)'],
+    [11, 4, undefined, 'Signed up: 90'], [12, undefined, undefined, 'Left: 110'],
+  ], 'a stage is counted and then its bands, and an end with no series after all of them')
+  const stage = (from: typeof layout, name: string) => from.points.find(point => point.label.startsWith(`${name}: `))!
+  assert.deepEqual(['Search', 'Direct', 'Docs', 'Pricing', 'Signed up', 'Left'].map(name => stage(layout, name).x), [0, 0, 0.5, 0.5, 1, 1])
+  // One unit is as tall everywhere, and nothing leaves the plot.
+  const bars = layout.rules.map(rule => [parseFloat(rule.y1), parseFloat(rule.y2)])
+  assert.ok(bars.every(([from, to]) => from >= 0 && to <= 100.001 && to > from))
+  assert.ok(Math.abs((bars[0][1] - bars[0][0]) / 100 - (bars[3][1] - bars[3][0]) / 140) < 0.001)
+  assert.deepEqual(layout.rules.map(rule => rule.classes), ['chart-node', 'chart-node', 'chart-node', 'chart-node', 'chart-node category-blue', 'chart-node'])
+  // A band takes the category of the stage it leaves, or of the one it reaches where that has none.
+  assert.deepEqual(layout.points.filter(point => point.child !== undefined).map(point => point.marks[0].category), [undefined, undefined, undefined, 'blue', undefined, 'blue', undefined])
+  // A stage's readout lists every band that reaches it or leaves it.
+  assert.deepEqual(stage(layout, 'Pricing').marks.filter(mark => mark.name).map(mark => [mark.name, mark.value]), [['Search to Pricing', '40'], ['Direct to Pricing', '100'], ['Pricing to Signed up', '70'], ['Pricing to Left', '70']])
+  assert.equal(chartLayout({ ...visits, words: { flow: '{from}から{to}へ' } }).points[1].text, 'SearchからDocsへ: 60 (60%)')
+  // Names are written over the stages, with their values where two steps are far enough apart for both.
+  const written = layout.values.filter(value => value.y === layout.rules[0].y1)
+  assert.deepEqual(written.map(value => [value.text, value.classes, value.x]), [
+    ['Search', 'chart-value chart-value-stage chart-value-first', '0%'], ['Search  100', 'chart-value chart-value-stage chart-value-first', '0%'],
+    ['Docs', 'chart-value chart-value-stage', '50%'], ['Docs  60', 'chart-value chart-value-stage', '50%'],
+    ['Left', 'chart-value chart-value-stage chart-value-last', '100%'], ['Left  110', 'chart-value chart-value-stage chart-value-last', '100%'],
+  ])
+  assert.equal(written[0].until, written[1].need, 'one takes the place of the other at one width')
+  assert.ok(chartLayout({ ...visits, values: false }).values.every(value => !/\d/.test(value.text)))
+  assert.deepEqual(chartLayout({ ...visits, highlight: 'Docs' }).points.filter(point => point.child !== undefined).map(point => point.marks[0].classes.includes('chart-series-dim')), [false, true, true, false, false, true, true])
+
+  // A band over a step has a lane there, clear of the stage it passes; one that leads back is left to the table.
+  const skipping = chartLayout({ type: 'sankey', series: [flow('A', ['B', 20], ['C', 20]), flow('B', ['C', 15], ['A', 5], ['B', 1])] })
+  assert.deepEqual(skipping.points.map(point => point.text), ['A: 40', 'A to B: 20 (50%)', 'A to C: 20 (50%)', 'B: 20', 'B to C: 15 (75%)', 'C: 35'])
+  const over = skipping.points[2]
+  const b = skipping.rules[1]
+  assert.equal(over.marks[0].d!.match(/C/g)!.length, 4, 'two steps along one edge and two back along the other')
+  assert.ok(over.y > parseFloat(b.y2) / 100 || over.y < parseFloat(b.y1) / 100)
+  assert.deepEqual(chartRows({ type: 'sankey', series: [flow('A', ['B', 20]), flow('B', ['A', 5])] }).rows.map(row => row.map(cell => cell.text)), [['A', 'B', '20', '100%'], ['B', 'A', '5', '25%']])
+  // The order of the later steps is the one that crosses least: given the wrong way round, the ends change places.
+  const ordered = chartLayout({ type: 'sankey', series: [flow('A', ['Y', 10]), flow('B', ['X', 10]), { name: 'X' }, { name: 'Y' }] })
+  assert.ok(stage(ordered, 'Y').y < stage(ordered, 'X').y)
+  // What a hidden stage held is not drawn, and a stage that says it holds more than its bands is as tall as it says.
+  assert.deepEqual(chartLayout({ ...visits, hidden: ['Pricing'] }).points.map(point => point.index), [0, 1, 5, 6, 7, 11, 12])
+  assert.equal(chartLayout({ type: 'sankey', series: [{ ...flow('A', ['B', 20]), value: 50 }] }).points[0].text, 'A: 50')
+})
+
 test('chartLayout: a sunburst\'s children share their part\'s sweep', () => {
   const layout = chartLayout({ type: 'sunburst', series: [{ name: 'Mobile', children: [{ name: 'iOS', value: 30 }, { name: 'Android', value: 20 }] }, { name: 'Desktop', value: 50 }] })
   assert.deepEqual(layout.points.map(point => point.text), ['Mobile: 50 (50%)', 'Mobile, iOS: 30 (30%)', 'Mobile, Android: 20 (20%)', 'Desktop: 50 (50%)'])
@@ -1074,7 +1124,7 @@ test('chartLayout: with unit a waffle\'s cell is that many of what is counted', 
 })
 
 test('chartLayout: nothing to draw is still a layout, in every form', () => {
-  const types = ['line', 'area', 'bar', 'scatter', 'pie', 'donut', 'rings', 'radar', 'waterfall', 'range', 'dumbbell', 'slope', 'bump', 'marimekko', 'histogram', 'box', 'heatmap', 'funnel', 'waffle', 'treemap', 'sunburst', 'bullet', 'pareto', 'pyramid', 'diverging', 'strip'] as const
+  const types = ['line', 'area', 'bar', 'scatter', 'pie', 'donut', 'rings', 'radar', 'waterfall', 'range', 'dumbbell', 'slope', 'bump', 'marimekko', 'histogram', 'box', 'heatmap', 'funnel', 'waffle', 'treemap', 'sunburst', 'bullet', 'pareto', 'pyramid', 'diverging', 'strip', 'sankey'] as const
   assert.deepEqual([...chartForms()].sort(), [...types].sort(), 'chart.js has every form')
   for (const type of types) {
     for (const config of [{ type }, { type, labels: ['a'], series: [{ name: 'A' }] }, { type, series: [{ name: 'A', values: [], value: 0, points: [], ranges: [], children: [] }] }]) {
@@ -1177,6 +1227,7 @@ test('chartMarkup: every chart satisfies the contract, and words are escaped', (
       { type: 'waffle', label: 'Browsers', series: [{ name: 'Chrome', value: 6 }, { name: 'Safari', value: 4 }] },
       { type: 'treemap', label: 'Bundle', series: [{ name: 'react-dom', value: 6, category: 'blue' }, { name: 'editor', value: 4 }] },
       { type: 'sunburst', label: 'Devices', series: [{ name: 'Mobile', children: [{ name: 'iOS', value: 3 }, { name: 'Android', value: 2 }] }, { name: 'Desktop', value: 5 }] },
+      { type: 'sankey', label: 'Visits', highlight: 'Docs', series: [{ name: 'Search', children: [{ name: 'Docs', value: 6 }, { name: 'Pricing', value: 4 }] }, { name: 'Docs', category: 'blue', children: [{ name: 'Left', value: 5 }] }] },
       { type: 'bullet', label: 'Revenue', values: true, grades: ['Poor', 'Fair', 'Good'], series: [{ name: 'North', value: 270, target: 250, bands: [150, 225, 300] }, { name: 'South', target: 200, bands: [150, 225, 300], quiet: true }] },
       { type: 'bullet', label: 'Revenue', horizontal: false, series: [{ name: 'North', value: -20, target: 250, bands: [150, 300] }] },
       { type: 'pyramid', label: 'Residents', values: true, change: true, labels: ['65+', '18–64', '0–17'], series: [{ name: 'Women', values: [30, 80, 20] }, { name: 'Men', values: [20, 80, 25] }] },
@@ -1926,6 +1977,12 @@ test('chartRows: each form gives the rows that suit it', () => {
     [['Compute / Edge', 'Compute / Edge'], [18, '18'], [0.3, '30%']],
     [['Storage', 'Storage'], [12, '12'], [0.2, '20%']],
   ])
+  // A flow: a row to a band, with its share of the stage it leaves; a stage that only says what it holds is a row too.
+  assert.deepEqual(table({ type: 'sankey', series: [{ name: 'Search', children: [{ name: 'Docs', value: 60 }, { name: 'Pricing', value: 20 }] }, { name: 'Direct', value: 5 }] }), { caption: '', columns: ['From', 'To', 'Value#', 'Share#'], rows: [
+    [['Search', 'Search'], ['Docs', 'Docs'], [60, '60'], [0.75, '75%']],
+    [['Search', 'Search'], ['Pricing', 'Pricing'], [20, '20'], [0.25, '25%']],
+    [['Direct', 'Direct'], [null, ''], [5, '5'], [null, '']],
+  ] })
   // A heatmap's rows are its rows; a reading nobody took is an empty cell, never a zero.
   assert.deepEqual(table({ type: 'heatmap', labels: ['09', '12'], series: [{ name: 'Mon', values: [0, 10] }, { name: 'Tue', values: [null, 5] }] }), { caption: '', columns: ['Series', '09#', '12#'], rows: [[['Mon', 'Mon'], [0, '0'], [10, '10']], [['Tue', 'Tue'], [null, ''], [5, '5']]] })
   // A box plot: the five figures the box draws, named as words names them, and the count of readings beyond the whiskers.
@@ -1954,7 +2011,7 @@ test('chartRows: each form gives the rows that suit it', () => {
   assert.deepEqual(timed.columns, ['Series', 'Name', 'X', 'Y#', 'Size#'])
   assert.deepEqual(timed.rows[0].map(cell => cell[0]), ['API', 'v2.1', '2026-03-01T00:00:00.000Z', 2, 3])
   // Every form the library has gives a table, and each row is as long as the headings.
-  for (const type of ['line', 'area', 'bar', 'scatter', 'pie', 'donut', 'rings', 'radar', 'waterfall', 'range', 'dumbbell', 'slope', 'bump', 'marimekko', 'histogram', 'box', 'heatmap', 'funnel', 'waffle', 'treemap', 'sunburst', 'bullet', 'pareto', 'pyramid', 'diverging', 'strip'] as const) {
+  for (const type of ['line', 'area', 'bar', 'scatter', 'pie', 'donut', 'rings', 'radar', 'waterfall', 'range', 'dumbbell', 'slope', 'bump', 'marimekko', 'histogram', 'box', 'heatmap', 'funnel', 'waffle', 'treemap', 'sunburst', 'bullet', 'pareto', 'pyramid', 'diverging', 'strip', 'sankey'] as const) {
     const all = chartRows({ type, labels: ['a', 'b'], series: [{ name: 'One', value: 3, values: [1, 2], ranges: [[1, 2], [2, 3]], points: [{ x: 1, y: 2 }] }, { name: 'Two', value: 5, values: [2, 1], ranges: [[1, 2], [2, 3]], points: [{ x: 2, y: 1 }] }] })
     assert.ok(all.rows.length > 0, type)
     assert.ok(all.rows.every(row => row.length === all.columns.length), type)

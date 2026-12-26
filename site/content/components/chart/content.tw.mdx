@@ -70,7 +70,7 @@ const html = `<figure class="chart">${chartMarkup({ type: 'bar', label, labels, 
 
 ### 只載入頁面使用的圖表形式 \{#forms-only\}
 
-`chart.js` 包含所有形式，壓縮程式碼並以 gzip 壓縮後約為 36 kB。若頁面只繪製一兩種圖表，可以只載入需要的形式。`chart-core.js` 約為 16 kB，本身未包含任何圖表形式。各形式各有模組，可傳給 `chartForms()`。折線圖、面積圖和長條圖共用刻度，三者合計增加約 3 kB，其餘形式各增加不到 2 kB。
+`chart.js` 包含所有形式，壓縮程式碼並以 gzip 壓縮後約為 39 kB。若頁面只繪製一兩種圖表，可以只載入需要的形式。`chart-core.js` 約為 16 kB，本身未包含任何圖表形式。各形式各有模組，可傳給 `chartForms()`。折線圖、面積圖和長條圖共用刻度，三者合計增加約 3 kB；桑基圖單獨就增加差不多的大小，其餘形式各增加至多約 2 kB。
 
 ```js name=app.js
 import { chartCore, chartForms } from '@master/ui/behaviors/chart-core.js'
@@ -92,6 +92,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | `chart-slope.js`, `chart-bump.js` | `slope`, `bump` |
 | `chart-marimekko.js`, `chart-funnel.js`, `chart-waffle.js`, `chart-treemap.js` | `marimekko`, `funnel`, `waffle`, `treemap` |
 | `chart-histogram.js`, `chart-box.js`, `chart-strip.js`, `chart-heatmap.js` | `histogram`, `box`, `strip`, `heatmap` |
+| `chart-sankey.js` | `sankey` |
 
 若指定了尚未載入的圖表類型，就會立即擲出錯誤，指出應匯入的模組。
 
@@ -127,6 +128,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | [帶狀散點圖](/charts/strip) | `strip` | 幾組資料的每一筆觀測值都是同一刻度上的一道短線，並標出中位數。 |
 | [熱圖圖表](/charts/heatmap) | `heatmap` | 在兩個維度上呈現資料模式，以格子的色深表示數值。 |
 | [散佈圖](/charts/scatter) | `scatter` | 比較兩項指標之間的關係，每個項目以一個點表示。 |
+| [桑基圖](/charts/sankey) | `sankey` | 呈現流量在各階段之間的去向，流帶的高度就是它承載的數量。 |
 
 折線圖、面積圖和長條圖可以共用刻度並放在同一張圖表中。為資料序列指定自己的 `type`，就會按指定形式繪製，例如在長條上疊加折線。
 
@@ -185,7 +187,7 @@ addEventListener('DOMContentLoaded', function () {
 | `label` | 數值提示的標題：刻度上某個位置的標籤，或盒體、斜率圖線條所屬的資料序列。數值提示沒有標題時為空字串：扇形、圓環、階段、區塊，以及沒有標籤的圓點 |
 | `name` | 資料點的名稱，無論是哪種圖表形式：它的標籤，或它本身所代表的資料序列或部分的名稱 |
 | `series` | 資料點所屬的那一個資料序列在所給 `series` 中的索引；刻度上的位置包含每個資料序列的數值，因此為 `null` |
-| `child` | 在旭日圖中，扇形在所屬部分的 `children` 中的索引；在帶狀散點圖中，則是觀測值在所屬資料序列中的索引；其他資料點皆為 `null` |
+| `child` | 在旭日圖中，扇形在所屬部分的 `children` 中的索引；在桑基圖中，流帶在所屬階段的 `children` 中的索引；在帶狀散點圖中，則是觀測值在所屬資料序列中的索引；其他資料點皆為 `null` |
 | `values` | 數值提示所說的內容：每一列各有一個 `name` 和一個 `value`，數值為寫出來的文字 |
 
 取消選擇後，`values` 為空，其餘皆為 `null`。`values` 存放的是文字：請依 `index` 或 `series` 從你自己的資料中讀取數字。
@@ -281,7 +283,7 @@ revenue.selected = 5
 | `scale` | `'linear'` | `'log'` 以 [10 的次方](#log)標示刻度。散佈圖的橫軸刻度使用 `xScale`，它也接受 `'time'` |
 | `axis` | `true` | 是否顯示刻度數字。用於區塊內的小圖表時，可設為 `false` 以只保留極細線；在人口金字塔中搭配 `values` 時，`false` 則連刻度數字和細線都省去 |
 | `format`, `tickFormat` | 依語言標籤 | 數值與刻度的顯示格式。散佈圖的橫軸刻度使用 `xFormat`。分歧長條圖傳給 `tickFormat` 的是以百分比表示、與零的距離 |
-| `dots`, `values` | `false` | 標示折線上的每個資料點；顯示各長條、各[熱圖格子](/charts/heatmap#values)的數值、分歧長條圖中放得下的占比，或帶狀散點圖的中位數 |
+| `dots`, `values` | `false` | 標示折線上的每個資料點；顯示各長條、各[熱圖格子](/charts/heatmap#values)的數值、分歧長條圖中放得下的占比，或帶狀散點圖的中位數。桑基圖會寫出各階段的數值，除非此項為 `false` |
 | `current` | 無 | 標有 `aria-current` 的資料點索引 |
 | `highlight` | 無 | 一個資料序列的名稱或名稱清單，讓它們[凸顯在前方](#highlight)：其他資料序列退到後方，但保留各自的色彩和位置 |
 | `partial` | 無 | 折線圖、面積圖或長條圖中仍在進行中的期間索引：該期間的長條加上斜線紋，通往它的線段為虛線，名稱也會註明。資料序列自己的 `partial` 只適用於該資料序列；在資料序列上設定 `partial: false`，則讓它保持完整 |
@@ -300,7 +302,7 @@ revenue.selected = 5
 | `unit` | 無 | 華夫格圖的每一格代表這麼多個計數對象，而不是 1% |
 | `bins` | 依資料筆數 | 直方圖將讀值分成的約略組數 |
 | `ascending` | `false` | 在排名變化圖中，數值最低者排第一 |
-| `words` | 英文 | 圖表寫出的文字：盒鬚圖五個統計量的名稱 `min`、`q1`、`median`、`q3` 和 `max`；`partial`，也就是接在仍在進行中期間名稱後面的文字（如 `Dec (so far)`），其中含有 `{label}` 時，則是整個名稱的寫法：`'{label}（至今）'`；`above`、`below` 和 `within`，說明數值相對於[參考線](#references)的位置；`missing`，熱圖中沒有讀值的格子和帶狀散點圖中沒有觀測值的資料序列所顯示的文字 `No data`；`value`、`target`、`grade`、`change`、`cumulative` 和 `conversion`，數值提示與表格為子彈圖、啞鈴圖、斜率圖、人口金字塔、柏拉圖和漏斗圖各列所取的名稱；`reading` 和 `count`，帶狀散點圖的數值提示如何稱呼沒有名稱的觀測值，以及有幾筆數值相同；以及[表格](#table)的標題 |
+| `words` | 英文 | 圖表寫出的文字：盒鬚圖五個統計量的名稱 `min`、`q1`、`median`、`q3` 和 `max`；`partial`，也就是接在仍在進行中期間名稱後面的文字（如 `Dec (so far)`），其中含有 `{label}` 時，則是整個名稱的寫法：`'{label}（至今）'`；`above`、`below` 和 `within`，說明數值相對於[參考線](#references)的位置；`missing`，熱圖中沒有讀值的格子和帶狀散點圖中沒有觀測值的資料序列所顯示的文字 `No data`；`value`、`target`、`grade`、`change`、`cumulative` 和 `conversion`，數值提示與表格為子彈圖、啞鈴圖、斜率圖、人口金字塔、柏拉圖和漏斗圖各列所取的名稱；`reading` 和 `count`，帶狀散點圖的數值提示如何稱呼沒有名稱的觀測值，以及有幾筆數值相同；`flow`，桑基圖中流帶的命名方式，`{from} to {to}`；以及[表格](#table)的標題 |
 | `hidden` | `[]` | 隱藏的資料序列名稱 |
 | `locale` | `'en-US'` | 用於數字格式的 BCP 47 語言標籤 |
 | `draw` | 無 | 由自行繪製圖表的渲染器接手，呼叫時會傳入隱藏的資料序列名稱 |
@@ -796,6 +798,7 @@ addEventListener('DOMContentLoaded', function () {
 | 漏斗圖 | 一個階段 | 它的數值和占第一階段的比例；使用 `share: 'previous'` 時為占前一階段的比例 |
 | 多環圖 | 一個環 | 它的數值和 `max` |
 | 旭日圖 | 一個最外層的部分，以其路徑命名：「Compute / Functions」 | 它的數值和占整體的比例 |
+| 桑基圖 | 一條流帶 | 它離開的階段、抵達的階段、數值，以及占所離開階段的比例 |
 | 熱圖 | 一個資料序列，和繪圖區中相同 | 每個標籤一欄；為 `null` 的讀值是空白儲存格 |
 | 散佈圖 | 一個圓點 | 它的資料序列、名稱（若有任何圓點有名稱）、x、y，以及大小（若有任何圓點有大小） |
 | 直方圖 | 一個組距 | 它的起點、終點和筆數 |

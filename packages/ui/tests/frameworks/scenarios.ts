@@ -2710,6 +2710,15 @@ export const scenarios: Record<string, Scenario> = {
     assert.deepEqual(points().map(point => [point.getAttribute('data-series'), point.getAttribute('data-child')]), [['0', null], ['0', '0'], ['0', '1'], ['1', null]])
     await driver.act(() => sunburst.unmount())
 
+    // A Sankey diagram's stage holds its own bands a second time, and its bar is a line over all of them.
+    const sankey = await driver.mount('chart', { type: 'sankey', label: 'Visits', series: [{ name: 'Search', children: [{ name: 'Docs', value: 60 }, { name: 'Pricing', value: 40 }] }, { name: 'Docs', category: 'blue', children: [{ name: 'Left', value: 60 }] }] })
+    conforms(page)
+    assert.deepEqual(points().map(point => point.getAttribute('aria-label')), ['Search: 100', 'Search to Docs: 60 (60%)', 'Search to Pricing: 40 (40%)', 'Docs: 60', 'Docs to Left: 60 (100%)', 'Pricing: 40', 'Left: 60'])
+    assert.deepEqual(inPoints('path.chart-flow-joined'), [2, 0, 0, 2, 0, 1, 1])
+    assert.equal(page.all('line.chart-node').length, 4)
+    assert.equal(page.all('line.chart-node.category-blue').length, 1)
+    await driver.act(() => sankey.unmount())
+
     // A reference is a dashed line over the marks with its label beside it, and the plot's name says it.
     const target = await driver.mount('chart', { type: 'bar', label: 'Deployments per day', labels: ['Mon', 'Tue', 'Wed'], series: [{ name: 'Deployments', values: [42, 58, 36] }], references: [{ value: 50, label: 'Target 50', tone: 'success' }, { from: 10, to: 20, label: 'Quiet' }, { at: 'Wed', label: 'Freeze' }] })
     conforms(page)

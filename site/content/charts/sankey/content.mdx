@@ -1,0 +1,109 @@
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+A Sankey diagram shows where a flow goes: which stage leads to which, and how much passes between them. Each stage is a bar as tall as what it holds, and each band is as tall as what it carries, so what comes into a stage is seen to leave it, and what stops there is seen to stop. A stage says its name and its value over its bar.
+
+<ComponentPreview name="sankey" height={444} narrowHeight={464} title="Sankey diagram" bodyClass="p-lg" behaviors html={`<div class="card max-w(640) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">How people sign up</h3>
+    <p class="card-description">4,000 visits this month, by where they came from</p>
+  </div>
+  <figure class="chart" id="arrivals" style="--chart-height: 18rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('arrivals'), {
+    type: 'sankey',
+    label: 'Visits this month: from where they came to whether they signed up',
+    series: [
+      { name: 'Search', children: [{ name: 'Docs', value: 1100 }, { name: 'Pricing', value: 700 }] },
+      { name: 'Direct', children: [{ name: 'Docs', value: 300 }, { name: 'Pricing', value: 900 }] },
+      { name: 'Social', children: [{ name: 'Docs', value: 750 }, { name: 'Pricing', value: 250 }] },
+      { name: 'Docs', children: [{ name: 'Signed up', value: 520 }, { name: 'Left', value: 1630 }] },
+      { name: 'Pricing', children: [{ name: 'Signed up', value: 740 }, { name: 'Left', value: 1110 }] },
+      { name: 'Signed up', category: 'blue' }
+    ]
+  })
+})
+</script>`} />
+
+Of 4,000 visits, 1,260 ended in a sign-up. Fewer people reached the prices than the documentation, and more of them signed up: 740 of 1,850 against 520 of 2,150. That is what the diagram is for, since a table of the same ten figures leaves the reader to add them up.
+
+Each series is a stage, and its `children` are where the flow goes from there: the `name` of the stage a band reaches, and its `value`. A stage that nothing leaves needs no series of its own. It is drawn all the same, and you give it one only for a `category` or a `value`, as "Signed up" is given one here. A stage's value is the sum of what reaches it or of what leaves it, whichever is more.
+
+## Several steps, and color for one path \{#path\}
+
+A stage stands one step after the last of the stages that lead to it, so nobody has to say where. A band that skips a step has a lane of its own there and never runs behind a stage. The first stages stand in the order you give them, and the others in the order that lets the bands cross least.
+
+The chart is ink until a stage has a `category`. A band takes the category of the stage it leaves, and where that has none, of the stage it reaches. So one category follows one path, which is mostly what the page is about: here, what is left of the revenue.
+
+<ComponentPreview name="path" height={444} narrowHeight={444} title="Where the revenue goes" bodyClass="p-lg" behaviors html={`<div class="card max-w(800) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Where the revenue goes</h3>
+    <p class="card-description">$1.0M in the third quarter</p>
+  </div>
+  <div class="scroll-area scroll-area-inline">
+    <figure class="chart min-w(600)" id="revenue" style="--chart-height: 18rem"></figure>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('revenue'), {
+    type: 'sankey',
+    label: 'Revenue in the third quarter, from its sources to what is left, in thousands of dollars',
+    format: function (value) { return '$' + value.toLocaleString('en-US') + 'K' },
+    series: [
+      { name: 'Plans', children: [{ name: 'Revenue', value: 720 }] },
+      { name: 'Usage', children: [{ name: 'Revenue', value: 280 }] },
+      { name: 'Revenue', children: [{ name: 'Gross profit', value: 740 }, { name: 'Hosting', value: 170 }, { name: 'Support', value: 90 }] },
+      { name: 'Gross profit', children: [{ name: 'Profit', value: 210 }, { name: 'Research', value: 300 }, { name: 'Sales', value: 230 }] },
+      { name: 'Profit', category: 'teal' }
+    ]
+  })
+})
+</script>`} />
+
+Give each stage a category only where the product already colors those things, such as teams or regions. With a hue to every stage the bands mix where they cross, and the path the reader should follow is one of many.
+
+## How many stages fit \{#room\}
+
+- **Height.** A name stands on a line over its bar, and the chart keeps a tenth of its height for each line, less once a step has more than five stages. Give `--chart-height` about 4rem for each stage of the fullest step: at 14rem, three; at 20rem, five. Where the lines are too low for words, no name is written.
+- **Width.** Names and values are written where two steps are far enough apart for both. In a narrower plot the values give way first, all of them together, and then long names are cut after a word. Three steps fit a phone. For four or more, let the figure keep a `min-w()` within a [scroll area](/components/scroll-area), as above; the arrow keys bring the stage they reach into view.
+- **Count.** Past about ten stages and twenty bands the lines are not followed. Join the small ones under "Other", or show the flow of one stage at a time.
+
+`values: false` leaves the names alone, where only the proportions matter.
+
+## Flows that go back \{#loops\}
+
+The drawing goes one way, from the first step to the last. A band that would lead back to a stage before it, such as people who return to the documentation from the prices, has no place in it and is left out; `chartRows()` still gives it as a row of the [table](/components/chart#table). If the way back matters, name it as a stage of its own, "Docs again", or show the two directions as two charts.
+
+## Sankey, funnel or stacked bars \{#choosing\}
+
+A Sankey diagram is for a flow that splits and joins, where the reader asks what went where. For one flow that only thins, draw a [funnel](/charts/funnel): it says each stage's share in less room. For one figure that becomes another by steps, draw a [waterfall](/charts/waterfall). To compare the parts of several totals, [stacked bars](/charts/bar#stacked) stand on one baseline and are held against each other, which bands at different heights are not.
+
+## Accessibility \{#accessibility\}
+
+- Each stage is a list item that says its name and its value, "Pricing: 1,850", and is followed by the bands that leave it: "Pricing to Signed up: 740 (40%)", with the share of the stage it leaves. So the whole diagram is read in words, one step after another.
+- The arrow keys walk a stage and then its bands. While a stage is read, every band that reaches it or leaves it is drawn darker and the readout lists them; a band is outlined when it has the focus.
+- Nothing is said by color alone. The names stand on the stages, and a category only repeats which stage a band belongs to.
+- `words.flow` names a band in the page's language: `'{from} to {to}'` by default.
+
+[Working with charts](/guide/charts#accessibility) has what every form shares.
+
+## Options \{#options\}
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `label` | none | What the chart shows and in what unit: the plot's accessible name |
+| `series` | `[]` | The stages, each with a `name` and `children`: the `name` of the stage a band reaches and its `value`. Optionally a `category`, and a `value` where a stage holds more than its bands say |
+| `format` | the locale's | How a value is written |
+| `values` | `true` | Whether each stage's value is written after its name |
+| `highlight` | none | The name of a stage, or a list: the bands that do not touch it step back |
+| `words` | English | `flow`, how a band is named: `'{from} to {to}'` |
+| `select`, `selected` | `false`, none | A stage or a band can be chosen with a press, Enter or Space, and the index of the one chosen to begin with. `chartselect` says which: `series` is the index in `series` of the stage, or of the stage a band leaves, and `child` is the band's index among that stage's `children`. A stage that is only named by another has neither |
+
+`--chart-node` is the width of a stage's bar, 6px by default. The readout, the keys, the colors and the rest are the same in every form: [Chart](/components/chart) holds them, with every option, class and custom property.
+
+## Related \{#related\}
+
+<ComponentLinks kind="charts" slugs={['funnel', 'waterfall', 'bar', 'marimekko']} />

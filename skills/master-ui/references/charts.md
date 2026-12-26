@@ -20,6 +20,7 @@ Start from what the reader has to see. When a figure says it, do not draw it.
 | What totals are made of, over time or across groups | `chart` with `stacked: true`, on bars or areas; `type: 'marimekko'` when the groups differ in size |
 | What one whole is made of | `chart` with `type: 'donut'` or `'pie'` for five parts at most, `'waffle'` to the percent, `'treemap'` for many parts, `'sunburst'` for two levels; along one bar, `breakdown` |
 | How much of a flow reaches each stage | `chart` with `type: 'funnel'` |
+| Where a flow that splits and joins goes | `chart` with `type: 'sankey'`, for about ten stages at most |
 | Which way the answers to several questions lean, from disagree to agree | `chart` with `type: 'diverging'` |
 | A few readings, each with a whole of its own | `chart` with `type: 'rings'` |
 | Two or three things on five to eight shared measures | `chart` with `type: 'radar'` |
@@ -32,7 +33,7 @@ Start from what the reader has to see. When a figure says it, do not draw it.
 | A pattern across many small values, with no scales | `heatmap` |
 | Exact numbers compared in columns | `table` |
 
-One scale to a chart: two measures of different size are two charts, never a scale on each side. A Pareto chart draws its bars as shares of the total on the same scale as its running share, and says the counts in the readout and the table. Thousands of points, a zoom, a brush, streaming values, a map, a network, a candlestick, a Sankey diagram or a violin need a charting engine, not this component.
+One scale to a chart: two measures of different size are two charts, never a scale on each side. A Pareto chart draws its bars as shares of the total on the same scale as its running share, and says the counts in the readout and the table. Thousands of points, a zoom, a brush, streaming values, a map, a network, a candlestick or a violin need a charting engine, not this component.
 
 ## Write one
 
@@ -77,6 +78,7 @@ Calling `chart()` again on the same element replaces the chart, and the function
 | `histogram`, `box` | `name` and `values`, the raw readings; the chart bins or sums them. In a box plot each series is a group |
 | `pie`, `donut`, `rings`, `funnel`, `waffle`, `treemap` | `name` and one `value`; a ring may give its own `max`; a funnel's series are its stages in order |
 | `sunburst` | `name` and `children`, each `{ name, value }` |
+| `sankey` | the stages: `name` and `children`, each `{ name, value }`, where `name` is the stage the flow goes on to; a stage nothing leaves needs no series |
 | `scatter` | `name` and `points`, each `{ x, y }` with an optional `size` and `label` |
 
 - `label` is required in practice: it is the plot's accessible name. Write a sentence that says what is measured and in what unit.
@@ -97,7 +99,7 @@ Calling `chart()` again on the same element replaces the chart, and the function
 - When a color follows a thing across the product, name the series' `category` (`{ name: 'Tokyo', category: 'blue', … }`), so it matches that thing's `badge-category` or `chip-category`.
 - More than eight series repeat the order: fold the rest into "Other" or draw a second chart.
 - A status color (`success`, `warning`, `danger`) never stands for a series. Say a status in words beside the chart. A waterfall alone draws its steps up and down in the status inks, with the sign written beside each value.
-- A heatmap, a funnel, a box plot, a histogram, a strip plot, a treemap, a bullet and a Pareto chart are one ink in steps: do not give their series a palette. A diverging chart takes its two colors by itself, orange for the first answers and blue for the last; a `category` on the first and the last series names others. A treemap's tile takes a `category` only where the product already colors that part.
+- A heatmap, a funnel, a box plot, a histogram, a strip plot, a treemap, a bullet and a Pareto chart are one ink in steps: do not give their series a palette. A Sankey diagram is ink too: give one stage a `category` to pick out one path. A diverging chart takes its two colors by itself, orange for the first answers and blue for the last; a `category` on the first and the last series names others. A treemap's tile takes a `category` only where the product already colors that part.
 
 ## What must stay true
 

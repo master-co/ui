@@ -70,7 +70,7 @@ const html = `<figure class="chart">${chartMarkup({ type: 'bar', label, labels, 
 
 ### 필요한 차트 형태만 불러오기 \{#forms-only\}
 
-`chart.js`에는 모든 형태가 들어 있으며, 축소 후 gzip으로 압축하면 약 36 kB입니다. 한두 가지 형태만 그리는 페이지에서는 필요한 형태만 불러올 수 있습니다. `chart-core.js`에는 차트의 기본 기능만 들어 있으며 크기는 약 16 kB입니다. 각 형태는 `chartForms()`에 전달하는 모듈입니다. 꺾은선, 영역, 막대 차트는 같은 눈금 체계를 공유하므로 한 모듈에서 함께 제공하며, 이 모듈을 추가하면 약 3 kB가 늘어납니다. 나머지 형태는 각각 2 kB 미만입니다.
+`chart.js`에는 모든 형태가 들어 있으며, 축소 후 gzip으로 압축하면 약 39 kB입니다. 한두 가지 형태만 그리는 페이지에서는 필요한 형태만 불러올 수 있습니다. `chart-core.js`에는 차트의 기본 기능만 들어 있으며 크기는 약 16 kB입니다. 각 형태는 `chartForms()`에 전달하는 모듈입니다. 꺾은선, 영역, 막대 차트는 같은 눈금 체계를 공유하므로 한 모듈에서 함께 제공하며, 이 모듈을 추가하면 약 3 kB가 늘어납니다. 생키 다이어그램도 그만큼 늘어나고, 나머지 형태는 각각 최대 2 kB 정도입니다.
 
 ```js name=app.js
 import { chartCore, chartForms } from '@master/ui/behaviors/chart-core.js'
@@ -92,6 +92,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | `chart-slope.js`, `chart-bump.js` | `slope`, `bump` |
 | `chart-marimekko.js`, `chart-funnel.js`, `chart-waffle.js`, `chart-treemap.js` | `marimekko`, `funnel`, `waffle`, `treemap` |
 | `chart-histogram.js`, `chart-box.js`, `chart-strip.js`, `chart-heatmap.js` | `histogram`, `box`, `strip`, `heatmap` |
+| `chart-sankey.js` | `sankey` |
 
 등록된 모듈에서 지원하지 않는 유형을 지정하면 가져와야 할 모듈을 알려 주는 오류가 발생해 누락을 바로 확인할 수 있습니다.
 
@@ -127,6 +128,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | [스트립 플롯](/charts/strip) | `strip` | 몇 개 그룹의 모든 관측값을 하나의 눈금 위에 짧은 선으로 그리고 중앙값을 표시합니다. |
 | [히트맵](/charts/heatmap) | `heatmap` | 두 축에 걸친 패턴을 각 셀의 값에 따른 색 농도로 보여 줍니다. |
 | [산점도](/charts/scatter) | `scatter` | 항목 하나를 점 하나로 표시해 두 측정값의 관계를 보여 줍니다. |
+| [생키 다이어그램](/charts/sankey) | `sankey` | 흐름이 어느 단계에서 어느 단계로 가는지 보여 주며, 각 띠는 흘러가는 양만큼 두껍습니다. |
 
 꺾은선, 영역, 막대는 같은 눈금 체계를 사용하므로 한 차트에 함께 그릴 수 있습니다. 계열에 별도의 `type`을 지정하면 그 형태로 그립니다. 예를 들어 막대 위에 꺾은선을 겹칠 수 있습니다.
 
@@ -185,7 +187,7 @@ addEventListener('DOMContentLoaded', function () {
 | `label` | 값 표시의 제목입니다. 눈금 한 칸의 레이블, 또는 상자나 기울기 차트 선의 계열입니다. 조각, 링, 퍼널의 단계, 타일, 레이블이 없는 점처럼 값 표시에 제목이 없으면 비어 있습니다. |
 | `name` | 형태와 관계없이 데이터 점을 부르는 이름입니다. 레이블, 또는 데이터 점에 해당하는 계열이나 부분의 이름입니다. |
 | `series` | 데이터 점이 속한 계열 하나의 인덱스로, 지정한 `series` 순서를 기준으로 합니다. 모든 계열의 값을 담는 눈금 한 칸에서는 `null`입니다. |
-| `child` | 선버스트 차트에서는 해당 부분의 `children` 중 조각의 인덱스이고, 스트립 플롯에서는 해당 계열의 관측값 중 그 관측값의 인덱스입니다. 다른 데이터 점에서는 `null`입니다. |
+| `child` | 선버스트 차트에서는 해당 부분의 `children` 중 조각의 인덱스, 생키 다이어그램에서는 해당 단계의 `children` 중 띠의 인덱스이고, 스트립 플롯에서는 해당 계열의 관측값 중 그 관측값의 인덱스입니다. 다른 데이터 점에서는 `null`입니다. |
 | `values` | 값 표시가 알리는 내용입니다. 행마다 `name`과, 표기된 그대로의 `value`가 있습니다. |
 
 선택이 해제되면 `values`는 비고 나머지는 `null`이 됩니다. `values`는 텍스트를 담으므로, 숫자는 `index`나 `series`를 기준으로 자체 데이터에서 읽으세요.
@@ -281,7 +283,7 @@ revenue.selected = 5
 | `scale` | `'linear'` | `'log'`는 눈금을 [10의 거듭제곱](#log)으로 표시합니다. 산점도의 가로 눈금에는 `xScale`을 쓰며, 여기에는 `'time'`도 지정할 수 있습니다. |
 | `axis` | `true` | 눈금값 표시 여부입니다. 타일 안의 작은 차트에서 `false`를 지정하면 가는 안내선만 남습니다. `values`를 지정한 인구 피라미드에서는 둘 다 빠집니다. |
 | `format`, `tickFormat` | 로캘 기본 형식 | 값과 눈금값의 표시 형식입니다. 산점도의 가로축에는 `xFormat`을 사용합니다. 발산형 차트는 `tickFormat`에 0에서 떨어진 거리를 백분율로 전달합니다. |
-| `dots`, `values` | `false` | 선의 모든 데이터 점에 점을 표시하고, 모든 막대 또는 모든 [히트맵 셀](/charts/heatmap#values)의 값, 발산형 차트에서 공간이 되는 조각의 비중, 스트립 플롯의 중앙값을 씁니다. |
+| `dots`, `values` | `false` | 선의 모든 데이터 점에 점을 표시하고, 모든 막대 또는 모든 [히트맵 셀](/charts/heatmap#values)의 값, 발산형 차트에서 공간이 되는 조각의 비중, 스트립 플롯의 중앙값을 씁니다. 생키 다이어그램은 `false`로 지정하지 않는 한 단계의 값을 씁니다. |
 | `current` | 없음 | `aria-current`가 지정된 데이터 점의 인덱스 |
 | `highlight` | 없음 | [앞으로 내세울](#highlight) 계열의 이름 또는 이름 목록입니다. 나머지 계열은 색과 위치를 유지한 채 뒤로 물러납니다. |
 | `partial` | 없음 | 꺾은선, 영역, 막대 차트에서 아직 진행 중인 기간의 인덱스입니다. 해당 막대에는 빗금을 치고, 그 지점으로 이어지는 선은 점선으로 그리며, 이름에 그 사실을 표시합니다. 계열 자체의 `partial`은 그 계열에만 적용되며, 계열에 `partial: false`를 지정하면 그 계열은 온전하게 그립니다. |
@@ -300,7 +302,7 @@ revenue.selected = 5
 | `unit` | 없음 | 와플 차트의 칸 하나가 1% 대신 나타내는, 세는 대상의 개수입니다. |
 | `bins` | 측정값 개수에 따라 결정 | 히스토그램에서 측정값을 나눌 대략적인 구간 수 |
 | `ascending` | `false` | 순위 변화 차트에서 가장 작은 값을 1위로 표시합니다. |
-| `words` | 영어 | 차트가 표시하는 문구입니다. 상자 수염 그림의 요약값 다섯 개인 `min`, `q1`, `median`, `q3`, `max`, 그리고 `partial`을 지정합니다. `partial`은 `Dec (so far)`처럼 아직 진행 중인 기간의 이름 뒤에 붙는 말이며, `'{label}（至今）'`처럼 `{label}`을 포함하면 그 이름 전체가 됩니다. [참조선](#references)에 대한 값의 위치를 나타내는 `above`, `below`, `within`, 측정값이 없는 히트맵 셀과 관측값이 없는 스트립 플롯 계열이 알리는 `missing`(`No data`), 값 표시와 표가 불릿, 덤벨, 기울기, 인구 피라미드, 파레토, 퍼널 차트의 행에 붙이는 이름인 `value`, `target`, `grade`, `change`, `cumulative`, `conversion`, 스트립 플롯의 값 표시에서 이름 없는 관측값을 부르는 `reading`과 같은 값을 가진 관측값이 몇 개인지 알리는 `count`, 그리고 [표](#table)의 제목도 지정합니다. |
+| `words` | 영어 | 차트가 표시하는 문구입니다. 상자 수염 그림의 요약값 다섯 개인 `min`, `q1`, `median`, `q3`, `max`, 그리고 `partial`을 지정합니다. `partial`은 `Dec (so far)`처럼 아직 진행 중인 기간의 이름 뒤에 붙는 말이며, `'{label}（至今）'`처럼 `{label}`을 포함하면 그 이름 전체가 됩니다. [참조선](#references)에 대한 값의 위치를 나타내는 `above`, `below`, `within`, 측정값이 없는 히트맵 셀과 관측값이 없는 스트립 플롯 계열이 알리는 `missing`(`No data`), 값 표시와 표가 불릿, 덤벨, 기울기, 인구 피라미드, 파레토, 퍼널 차트의 행에 붙이는 이름인 `value`, `target`, `grade`, `change`, `cumulative`, `conversion`, 스트립 플롯의 값 표시에서 이름 없는 관측값을 부르는 `reading`과 같은 값을 가진 관측값이 몇 개인지 알리는 `count`, 생키 다이어그램의 띠에 이름을 붙이는 형식인 `flow`(`{from} to {to}`), 그리고 [표](#table)의 제목도 지정합니다. |
 | `hidden` | `[]` | 숨긴 계열의 이름 |
 | `locale` | `'en-US'` | 숫자 형식에 사용할 BCP 47 태그 |
 | `draw` | 없음 | 차트를 직접 그리는 렌더러에 넘기는 함수입니다. 숨긴 계열의 이름을 인수로 받아 마크업 생성을 맡습니다. |
@@ -796,6 +798,7 @@ addEventListener('DOMContentLoaded', function () {
 | 퍼널 | 단계 | 값과 첫 단계 대비 비율, `share: 'previous'`이면 이전 단계 대비 비율 |
 | 링 | 링 | 값과 그 `max` |
 | 선버스트 | 경로로 이름을 붙인 가장 바깥 부분: “Compute / Functions” | 값과 전체 대비 비율 |
+| 생키 | 띠 | 띠가 나가는 단계, 띠가 닿는 단계, 값, 나가는 단계 대비 비율 |
 | 히트맵 | 플롯에서와 같은 계열 | 레이블마다 하나. `null`인 측정값은 빈 셀 |
 | 산점도 | 점 | 계열, 이름이 있는 점이 하나라도 있으면 이름, x, y, 크기가 있는 점이 하나라도 있으면 크기 |
 | 히스토그램 | 구간 | 시작, 끝, 개수 |

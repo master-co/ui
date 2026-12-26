@@ -1,0 +1,114 @@
+---
+title: "桑基图"
+description: "展示流量在节点之间的去向，流带有多粗，承载的量就有多大。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+桑基图展示流量去了哪里：哪个节点通向哪个节点，两者之间流过多少。每个节点是一根竖条，高度对应它的总量；每条流带的粗细对应它所承载的量。因此，流入一个节点的量从哪里流出、又有多少停在那里，都看得见。节点的名称和数值写在竖条上方。
+
+<ComponentPreview name="sankey" height={444} narrowHeight={464} title="桑基图" bodyClass="p-lg" behaviors html={`<div class="card max-w(640) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">How people sign up</h3>
+    <p class="card-description">4,000 visits this month, by where they came from</p>
+  </div>
+  <figure class="chart" id="arrivals" style="--chart-height: 18rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('arrivals'), {
+    type: 'sankey',
+    label: 'Visits this month: from where they came to whether they signed up',
+    series: [
+      { name: 'Search', children: [{ name: 'Docs', value: 1100 }, { name: 'Pricing', value: 700 }] },
+      { name: 'Direct', children: [{ name: 'Docs', value: 300 }, { name: 'Pricing', value: 900 }] },
+      { name: 'Social', children: [{ name: 'Docs', value: 750 }, { name: 'Pricing', value: 250 }] },
+      { name: 'Docs', children: [{ name: 'Signed up', value: 520 }, { name: 'Left', value: 1630 }] },
+      { name: 'Pricing', children: [{ name: 'Signed up', value: 740 }, { name: 'Left', value: 1110 }] },
+      { name: 'Signed up', category: 'blue' }
+    ]
+  })
+})
+</script>`} />
+
+4,000 次访问中，有 1,260 次最终完成了注册。到达价格页的人比到达文档的少，注册的却更多：前者是 1,850 人中的 740 人，后者是 2,150 人中的 520 人。桑基图的用处就在这里，因为把同样的十个数字放进表格，就得由读者自己去加总。
+
+每个数据系列对应一个节点，它的 `children` 说明流量从这里去往何处：`name` 是流带到达的节点的名称，`value` 是流带的数值。没有流出的节点不需要单独的数据系列，图中同样会画出它；只有要为它指定 `category` 或 `value` 时才需要，这里的“Signed up”（已注册）就是如此。节点的数值取流入总和与流出总和中较大的一个。
+
+## 多列节点与单条路径的颜色 \{#path\}
+
+每个节点都排在通向它的节点之后：以其中最靠后的为准，再往后一列，因此无需指定位置。跨过某一列的流带，在那一列有自己的通道，绝不会从节点后面穿过。第一列的节点按你给出的顺序排列，其他节点则按流带交叉最少的顺序排列。
+
+在节点设置 `category` 之前，整张图都使用墨色。流带采用它离开的节点的分类色；如果那个节点没有设置，则采用它到达的节点的分类色。因此，一种分类色会沿着一条路径延伸，而这条路径往往正是页面要讲的内容：在这里，就是收入最后还剩多少。
+
+<ComponentPreview name="path" height={444} narrowHeight={444} title="收入的去向" bodyClass="p-lg" behaviors html={`<div class="card max-w(800) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Where the revenue goes</h3>
+    <p class="card-description">$1.0M in the third quarter</p>
+  </div>
+  <div class="scroll-area scroll-area-inline">
+    <figure class="chart min-w(600)" id="revenue" style="--chart-height: 18rem"></figure>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('revenue'), {
+    type: 'sankey',
+    label: 'Revenue in the third quarter, from its sources to what is left, in thousands of dollars',
+    format: function (value) { return '$' + value.toLocaleString('en-US') + 'K' },
+    series: [
+      { name: 'Plans', children: [{ name: 'Revenue', value: 720 }] },
+      { name: 'Usage', children: [{ name: 'Revenue', value: 280 }] },
+      { name: 'Revenue', children: [{ name: 'Gross profit', value: 740 }, { name: 'Hosting', value: 170 }, { name: 'Support', value: 90 }] },
+      { name: 'Gross profit', children: [{ name: 'Profit', value: 210 }, { name: 'Research', value: 300 }, { name: 'Sales', value: 230 }] },
+      { name: 'Profit', category: 'teal' }
+    ]
+  })
+})
+</script>`} />
+
+只有当产品已经为这些对象固定配色时，例如团队或地区，才给每个节点都设置分类色。如果每个节点一种色相，流带的颜色会在交叉处混在一起，读者该跟随的那条路径，也只是众多路径中的一条。
+
+## 能容纳多少节点 \{#room\}
+
+- **高度。** 名称写在竖条上方，单独占一行，图表为每一行保留自身高度的十分之一；某一列超过五个节点时，每行保留的高度会更少。设置 `--chart-height` 时，按节点最多的那一列，每个节点约留 4rem：14rem 可放三个，20rem 可放五个。行高容不下文字时，不写出任何名称。
+- **宽度。** 相邻两列的间距足够容纳名称和数值时，两者都会写出。绘图区较窄时，数值先隐去，而且是全部一起隐去；再窄时，较长的名称会在某个单词之后截断。手机上放得下三列。四列及以上时，像上例那样，让图表在[滚动区域](/components/scroll-area)中保持一个 `min-w()`；用方向键移动时，到达的节点会滚动到可见范围内。
+- **数量。** 超过约十个节点、二十条流带，线条的走向就很难看清了。把较小的合并为“Other”（其他），或者一次只展示一个节点的流向。
+
+只关心比例时，设置 `values: false`，就只写出名称。
+
+## 回流 \{#loops\}
+
+图形只朝一个方向绘制，从第一列到最后一列。会折回前面某个节点的流带，例如看完价格又回到文档的人，在图中没有位置，因此不画出来；`chartRows()` 仍会把它作为[表格](/components/chart#table)中的一行给出。如果回流很重要，就把它命名为一个单独的节点，例如“Docs again”（再看文档），或者用两张图分别展示两个方向。
+
+## 桑基图、漏斗图还是堆叠柱状图 \{#choosing\}
+
+桑基图适合既有分流又有汇合的流量，读者要问的是什么去了哪里。如果只有一股流量，而且只会逐渐变少，用[漏斗图](/charts/funnel)：它用更少的空间说明各阶段的比例。如果是一个数值逐步变成另一个数值，用[瀑布图](/charts/waterfall)。要比较几个总量的各个部分，用[堆叠柱状图](/charts/bar#stacked)：柱子立在同一条基线上，可以相互对照，高低不一的流带则做不到。
+
+## 无障碍 \{#accessibility\}
+
+- 每个节点都是一个列表项，会说出自己的名称和数值，如“Pricing: 1,850”；后面跟着从它流出的各条流带，如“Pricing to Signed up: 740 (40%)”，其中的百分比是占它所离开的节点的比例。因此，整张图都可以用文字逐列读完。
+- 方向键先经过一个节点，再经过它的各条流带。读到某个节点时，所有到达或离开它的流带都会加深，数值提示也会列出它们；流带获得焦点时会绘制轮廓。
+- 没有任何信息只靠颜色表达。名称写在节点上，分类色只是重复说明流带属于哪个节点。
+- `words.flow` 用页面的语言为流带命名，默认为 `'{from} to {to}'`。
+
+[使用图表](/guide/charts#accessibility)介绍了所有图表形式共有的无障碍要点。
+
+## 选项 \{#options\}
+
+| 选项 | 默认值 | 作用 |
+| --- | --- | --- |
+| `label` | 无 | 说明图表展示的内容及其单位，用作绘图区的无障碍名称 |
+| `series` | `[]` | 各个节点，每个包含 `name` 和 `children`：流带所到达节点的 `name`，以及流带的 `value`。还可指定 `category`；节点的总量大于各条流带之和时，可指定 `value` |
+| `format` | 由区域设置决定 | 数值的显示格式 |
+| `values` | `true` | 是否在节点名称后写出它的数值 |
+| `highlight` | 无 | 一个节点的名称或名称列表：与之不相连的流带会淡化 |
+| `words` | 英语 | `flow`，即流带的命名方式：`'{from} to {to}'` |
+| `select`, `selected` | `false`，无 | 是否可以通过点按、Enter 或 Space 选中节点或流带，以及初始选中项的索引。`chartselect` 会说明选中的是哪一个：`series` 是该节点在列表中的位置，选中流带时则是它所离开的节点的位置；`child` 是流带在该节点的 `children` 中的位置。仅由其他节点提到名称的节点，两者都没有 |
+
+`--chart-node` 是节点竖条的宽度，默认为 6px。所有图表类型共用相同的数值提示、键盘操作、配色等机制。[图表](/components/chart)组件文档介绍了这些机制，以及全部选项、类名和自定义属性。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['funnel', 'waterfall', 'bar', 'marimekko']} />

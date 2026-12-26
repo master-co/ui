@@ -1,0 +1,114 @@
+---
+title: "桑基圖"
+description: "呈現流量在各階段之間的去向，流帶的高度就是它承載的數量。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+
+桑基圖呈現流量的去向：哪個階段通往哪個階段，以及兩者之間通過多少。每個階段是一根長條，高度等於它容納的數量；每條流帶的高度，則等於它承載的數量。因此流進一個階段的量，看得到它從哪裡離開；停在那裡的，也看得出它停在那裡。階段的名稱和數值寫在長條上方。
+
+<ComponentPreview name="sankey" height={444} narrowHeight={464} title="桑基圖" bodyClass="p-lg" behaviors html={`<div class="card max-w(640) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">How people sign up</h3>
+    <p class="card-description">4,000 visits this month, by where they came from</p>
+  </div>
+  <figure class="chart" id="arrivals" style="--chart-height: 18rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('arrivals'), {
+    type: 'sankey',
+    label: 'Visits this month: from where they came to whether they signed up',
+    series: [
+      { name: 'Search', children: [{ name: 'Docs', value: 1100 }, { name: 'Pricing', value: 700 }] },
+      { name: 'Direct', children: [{ name: 'Docs', value: 300 }, { name: 'Pricing', value: 900 }] },
+      { name: 'Social', children: [{ name: 'Docs', value: 750 }, { name: 'Pricing', value: 250 }] },
+      { name: 'Docs', children: [{ name: 'Signed up', value: 520 }, { name: 'Left', value: 1630 }] },
+      { name: 'Pricing', children: [{ name: 'Signed up', value: 740 }, { name: 'Left', value: 1110 }] },
+      { name: 'Signed up', category: 'blue' }
+    ]
+  })
+})
+</script>`} />
+
+4,000 次造訪中，有 1,260 次最後完成註冊。走到定價頁的人比走到文件的人少，註冊的卻更多：1,850 人中有 740 人，相較於 2,150 人中的 520 人。這正是這種圖的用途：同樣的十個數字若列成表格，就得由讀者自己加總。
+
+每個資料序列代表一個階段，`children` 是流量從那裡前往的地方：流帶抵達的階段的 `name`，以及流帶的 `value`。沒有流量離開的階段不需要自己的資料序列，一樣會畫出來；只有要指定 `category` 或 `value` 時才需要提供，例如這裡的「Signed up」（已註冊）。階段的數值是流入總和與流出總和中較大的那一個。
+
+## 多個步驟，用色彩標出一條路徑 \{#path\}
+
+每個階段都排在所有通往它的階段之後，緊接最後一個的下一步，因此不必由你指定位置。跨過某一步的流帶，在那一步有自己的通道，絕不會從階段後方穿過。最前面的階段依你提供的順序排列，其他階段則依讓流帶交叉最少的順序排列。
+
+在任何階段指定 `category` 之前，圖表都只用墨色。流帶採用它離開的階段的分類色；該階段沒有時，則採用它抵達的階段的分類色。因此一個分類色就會沿著一條路徑延伸，而那通常正是頁面要談的事：在這裡，是營收最後剩下多少。
+
+<ComponentPreview name="path" height={444} narrowHeight={444} title="營收去了哪裡" bodyClass="p-lg" behaviors html={`<div class="card max-w(800) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Where the revenue goes</h3>
+    <p class="card-description">$1.0M in the third quarter</p>
+  </div>
+  <div class="scroll-area scroll-area-inline">
+    <figure class="chart min-w(600)" id="revenue" style="--chart-height: 18rem"></figure>
+  </div>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('revenue'), {
+    type: 'sankey',
+    label: 'Revenue in the third quarter, from its sources to what is left, in thousands of dollars',
+    format: function (value) { return '$' + value.toLocaleString('en-US') + 'K' },
+    series: [
+      { name: 'Plans', children: [{ name: 'Revenue', value: 720 }] },
+      { name: 'Usage', children: [{ name: 'Revenue', value: 280 }] },
+      { name: 'Revenue', children: [{ name: 'Gross profit', value: 740 }, { name: 'Hosting', value: 170 }, { name: 'Support', value: 90 }] },
+      { name: 'Gross profit', children: [{ name: 'Profit', value: 210 }, { name: 'Research', value: 300 }, { name: 'Sales', value: 230 }] },
+      { name: 'Profit', category: 'teal' }
+    ]
+  })
+})
+</script>`} />
+
+只有在產品原本就為這些項目指定顏色時（例如團隊或地區），才為每個階段指定分類色。如果每個階段各有一種色相，流帶交叉處的顏色會混在一起，讀者該追蹤的那條路徑，也只是眾多路徑中的一條。
+
+## 放得下多少階段 \{#room\}
+
+- **高度。** 名稱寫在長條上方的一行，圖表為每一行保留十分之一的高度；某一步超過五個階段時，保留的比例會更小。請以階段最多的那一步為準，為其中每個階段讓 `--chart-height` 有約 4rem：14rem 可放三個，20rem 可放五個。這一行的高度容不下文字時，就不寫出任何名稱。
+- **寬度。** 兩個步驟之間的距離容得下名稱和數值時，兩者都會寫出。繪圖區較窄時，數值先一起讓位，接著長名稱會在單字之後截短。手機上放得下三個步驟。四個以上時，請像上方範例一樣，讓圖表在[捲動區域](/components/scroll-area)中保有 `min-w()`；方向鍵會把移到的階段捲進畫面。
+- **數量。** 超過大約十個階段、二十條流帶，就沒有人能循著看了。請把較小的併入「Other」（其他），或一次只呈現一個階段的流向。
+
+只有比例重要時，`values: false` 會只留下名稱。
+
+## 往回走的流量 \{#loops\}
+
+圖只朝一個方向畫，從第一步到最後一步。會通回先前階段的流帶，例如看完定價又回到文件的人，在圖中沒有位置，因此不會畫出；`chartRows()` 仍會把它列為[表格](/components/chart#table)中的一列。如果往回走的部分很重要，就把它命名為獨立的階段，例如「Docs again」（再看文件），或把兩個方向畫成兩張圖表。
+
+## 桑基圖、漏斗圖或堆疊長條圖 \{#choosing\}
+
+桑基圖適合會分流又匯合的流量，讀者想問的是什麼去了哪裡。如果只有一個逐漸變少的流程，請畫[漏斗圖](/charts/funnel)：它用較少的空間說明每個階段的占比。如果是一個數字逐步增減成另一個數字，請畫[瀑布圖](/charts/waterfall)。要比較幾個總量的組成時，[堆疊長條圖](/charts/bar#stacked)立在同一條基準線上，可以互相對照，高低不一的流帶則做不到。
+
+## 無障礙 \{#accessibility\}
+
+- 每個階段都是一個清單項目，說出它的名稱和數值，例如「Pricing: 1,850」，接著是從它離開的流帶，例如「Pricing to Signed up: 740 (40%)」，其中的比例以它離開的階段為準。因此整張圖都能以文字讀出，一步接著一步。
+- 方向鍵會先走到一個階段，再走過它的流帶。讀到一個階段時，所有抵達或離開它的流帶都會畫得更深，並逐一列在數值提示中；流帶取得焦點時會畫出外框。
+- 沒有任何資訊只靠色彩傳達。名稱寫在階段上，分類色只是重複說明流帶屬於哪個階段。
+- `words.flow` 以頁面的語言為流帶命名，預設為 `'{from} to {to}'`。
+
+[使用圖表](/guide/charts#accessibility)說明所有圖表形式共通的事項。
+
+## 選項 \{#options\}
+
+| 選項 | 預設 | 作用 |
+| --- | --- | --- |
+| `label` | 無 | 說明圖表呈現的內容和單位，作為繪圖區的無障礙名稱 |
+| `series` | `[]` | 各個階段，每個都有 `name` 和 `children`：流帶抵達的階段的 `name`，以及流帶的 `value`。可另設 `category`；階段容納的數量多於流帶所示時，可另設 `value` |
+| `format` | 依語系 | 數值的顯示格式 |
+| `values` | `true` | 是否在名稱後寫出每個階段的數值 |
+| `highlight` | 無 | 一個階段的名稱或名稱清單：沒有與它相連的流帶會退到後方 |
+| `words` | 英文 | `flow`，流帶的命名方式：`'{from} to {to}'` |
+| `select`, `selected` | `false`、無 | 是否能以點按、Enter 或 Space 選擇階段或流帶，以及一開始選擇的索引。`chartselect` 會說明選了哪一個：`series` 是該階段在清單中的位置，選的是流帶時，則是它離開的階段的位置；`child` 是流帶在該階段 `children` 中的位置。只由其他階段提到名稱的階段，兩者都沒有 |
+
+`--chart-node` 是階段長條的寬度，預設為 6px。數值提示、鍵盤操作、色彩和其他部分，在每種圖表形式中都相同：完整的選項、CSS 類別和自訂屬性，請參閱[圖表](/components/chart)。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks kind="charts" slugs={['funnel', 'waterfall', 'bar', 'marimekko']} />

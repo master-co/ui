@@ -84,6 +84,14 @@ const columns: ChartConfig[] = [
   { type: 'bar', label: 'Requests', labels: months, values: true, series: [{ name: 'Requests', values: [1204, 1498, 1306, 1409, 1622, 1301, 1799, 1204, 1498, 1306, 1409, 1622] }] },
   { type: 'bar', label: 'Orders', labels: week.slice(0, 4), values: true, series: [{ name: 'Orders', values: [42, 44, 43, 41] }] },
 ]
+/** Flows from stage to stage: three steps of short names, four with values in dollars, long names, and a band over a step. */
+const flow = (name: string, ...to: [string, number][]) => ({ name, children: to.map(([name, value]) => ({ name, value })) })
+const sankeys: ChartConfig[] = [
+  { type: 'sankey', label: 'Visits', series: [flow('Search', ['Docs', 1100], ['Pricing', 700]), flow('Direct', ['Docs', 300], ['Pricing', 900]), flow('Social', ['Docs', 750], ['Pricing', 250]), flow('Docs', ['Signed up', 520], ['Left', 1630]), flow('Pricing', ['Signed up', 740], ['Left', 1110])] },
+  { type: 'sankey', label: 'Revenue', format: value => `$${value}K`, series: [flow('Plans', ['Revenue', 720]), flow('Usage', ['Revenue', 280]), flow('Revenue', ['Gross profit', 740], ['Hosting', 170], ['Support', 90]), flow('Gross profit', ['Profit', 210], ['Research', 300], ['Sales', 230])] },
+  { type: 'sankey', label: 'Trials', series: [flow('Organic search results', ['Documentation home', 300], ['Pricing and plans', 90]), flow('Referral programme partners', ['Documentation home', 40], ['Pricing and plans', 120]), flow('Documentation home', ['Started a free trial', 140], ['Closed the window', 200]), flow('Pricing and plans', ['Started a free trial', 150], ['Closed the window', 60])] },
+  { type: 'sankey', label: 'Builds', series: [flow('Queued', ['Built', 40], ['Cached', 30], ['Failed', 4]), flow('Built', ['Cached', 25], ['Shipped', 15]), flow('Cached', ['Shipped', 55])] },
+]
 const figure = (config: ChartConfig, attributes = '') => `<div class="card"><div class="card-body"><figure class="chart" ${attributes}>${chartMarkup(config)}</figure></div></div>`
 
 export async function verifyChartGeometry(browser: Browser, css: string, { scheme = 'light', direction = 'ltr', forcedColors = false }: { scheme?: 'light' | 'dark', direction?: 'ltr' | 'rtl', forcedColors?: boolean } = {}) {
@@ -107,10 +115,22 @@ export async function verifyChartGeometry(browser: Browser, css: string, { schem
       ${answers.map(count => figure({ type: 'diverging', label: 'Answers', values: true, labels: ['Search', 'Billing'], series: Array.from({ length: count }, (_, index) => ({ name: `Answer ${index + 1}`, values: [10 + index, 20 - index] })) }, 'data-answers')).join('')}
       ${figure(aside, 'data-aside style="--chart-height:12rem"')}
       ${strips.map((config, index) => figure(config, `data-strip="${index}" style="--chart-height:12rem"`)).join('')}
+      ${sankeys.map((config, index) => figure(config, `data-sankey="${index}" style="--chart-height:18rem"`)).join('')}
       ${references.map((config, index) => figure(config, `data-reference="${index}"`)).join('')}
     </main></body></html>`)
     await page.addStyleTag({ content: css })
     await page.evaluate(() => document.fonts.ready)
+    // Firefox's box around a shape or a word takes in its stroke, the one nobody sees on a hit area and the halo of a
+    // name too. The boxes read here are the ones the other engines give: a shape's own, and the run of a word's letters.
+    await page.evaluate(() => {
+      for (const kind of [SVGGeometryElement, SVGTextContentElement]) kind.prototype.getBoundingClientRect = function (this: SVGGraphicsElement) {
+        const matrix = this.getScreenCTM(), count = this instanceof SVGTextContentElement ? this.getNumberOfChars() : 0
+        const cells = count ? [0, count - 1].map(at => (this as SVGTextContentElement).getExtentOfChar(at)) : [this.getBBox()]
+        const corners = matrix ? cells.flatMap(({ x, y, width, height }) => [[x, y], [x + width, y], [x, y + height], [x + width, y + height]]).map(([left, top]) => new DOMPoint(left, top).matrixTransform(matrix)) : [new DOMPoint()]
+        const left = Math.min(...corners.map(point => point.x)), top = Math.min(...corners.map(point => point.y))
+        return new DOMRect(left, top, Math.max(...corners.map(point => point.x)) - left, Math.max(...corners.map(point => point.y)) - top)
+      }
+    })
 
     // At 408px the medians of a strip plot that stands up have just begun to be written.
     for (const width of [320, 360, 375, 408, 560, 708, 768, 1280]) {
@@ -184,6 +204,27 @@ export async function verifyChartGeometry(browser: Browser, css: string, { schem
         for (const [at, value] of boxes['.chart-value-across'].entries()) assert.ok(value.left >= Math.max(...boxes['.chart-bar:not(.chart-bar-down)'].filter(bar => bar.top < value.bottom && bar.bottom > value.top).map(bar => bar.right)), `${where}: value ${at} stands after its bar`)
       }
 
+      // The names over a flow's stages meet no other name and no stage's bar, one form of each at a time, and stay
+      // inside the chart. Their values are written with all of them or with none, and a wide plot writes them all.
+      const stages = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-sankey]')].map((chart) => {
+        const read = { box(element: Element) { const { left, right, top, bottom } = element.getBoundingClientRect(); return { left, right, top, bottom, text: element.textContent ?? '', place: `${element.getAttribute('x')} ${element.getAttribute('y')}` } } }
+        const { left, right } = chart.getBoundingClientRect()
+        return { left, right, names: [...chart.querySelectorAll('.chart-value-stage')].filter(name => parseFloat(getComputedStyle(name).clipPath.split(' ')[1] ?? '0') <= 0).map(read.box), bars: [...chart.querySelectorAll('.chart-node')].map(read.box) }
+      }))
+      for (const [index, { left, right, names, bars }] of stages.entries()) {
+        const where = `flow ${index}, ${width}px ${direction}`
+        assert.equal(new Set(names.map(name => name.place)).size, names.length, `${where}: ${names.map(name => name.text).join(', ')}`)
+        if (width >= 560 || !index && width >= 360) assert.equal(names.length, bars.length, `${where}: every stage is named`)
+        const valued = names.filter(name => /\d/.test(name.text)).length
+        assert.ok([0, bars.length].includes(valued), `${where}: ${valued} of ${bars.length} values are written`)
+        if (width === 1280) assert.equal(valued, bars.length, `${where}: a wide plot writes every value`)
+        for (const [at, name] of names.entries()) {
+          assert.ok(name.left >= left - 0.5 && name.right <= right + 0.5, `${where}: "${name.text}" stays inside the chart`)
+          for (const other of names.slice(at + 1)) assert.ok(name.right + 2 <= other.left || name.left >= other.right + 2 || name.bottom <= other.top + 3 || name.top >= other.bottom - 3, `${where}: "${name.text}" and "${other.text}" meet`)
+          for (const bar of bars) assert.ok(name.right <= bar.left - 1 || name.left >= bar.right + 1 || name.bottom <= bar.top + 1 || name.top >= bar.bottom - 1, `${where}: "${name.text}" stands on a bar`)
+        }
+      }
+
       // Both sides of a pyramid and every answer of a row stand in one order on the plot and in the legend, whichever
       // way the page reads.
       const order = await page.evaluate(() => [...document.querySelectorAll('[data-pyramid], [data-sides], [data-statements]')].map((chart) => {
@@ -234,9 +275,11 @@ export async function verifyChartGeometry(browser: Browser, css: string, { schem
         if (index === 5) assert.deepEqual(under, ['Linux', 'macOS', 'Windows'], `${where}: every group is named`)
         for (const [at, one] of figures.entries()) {
           assert.ok(one.left >= chart.left - 1 && one.right <= chart.right + 1, `${where}: "${one.text}" stays inside the chart`)
-          for (const other of [...figures.slice(at + 1), ...labels]) assert.ok(one.right <= other.left + 1 || one.left >= other.right - 1 || one.bottom <= other.top + 3 || one.top >= other.bottom - 3, `${where}: "${one.text}" and "${other.text}" stand apart`)
-          // In a plot under 14em wide, less than a phone's card gives, a letter of the label may stand over the figure.
-          const near = plot.right - plot.left < 14 * 11.5 ? 11.5 : 1
+          // The room over and under the letters of a line may overlap: Firefox's line is a pixel taller at each end.
+          for (const other of [...figures.slice(at + 1), ...labels]) assert.ok(one.right <= other.left + 1 || one.left >= other.right - 1 || one.bottom <= other.top + 4 || one.top >= other.bottom - 4, `${where}: "${one.text}" and "${other.text}" stand apart`)
+          // In a plot under 14em wide, less than a phone's card gives, a letter of the label may stand over the figure. In
+          // Firefox a word's box is 4px wider than its letters, and the label moves back from the plot's end by the box.
+          const near = plot.right - plot.left < 14 * 11.5 ? 13 : 1
           if (rowed) for (const label of labels) assert.ok(one.right <= label.left + near || one.left >= label.right - near || one.top - label.bottom >= 5, `${where}: "${label.text}" reads as one with "${one.text}" under it, ${(one.top - label.bottom).toFixed(1)}px apart`)
           if (rowed) for (const line of lines) assert.ok(one.right <= line.left + 1 || one.left >= line.right - 1, `${where}: no line runs through "${one.text}"`)
         }

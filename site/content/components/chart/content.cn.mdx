@@ -71,7 +71,7 @@ const html = `<figure class="chart">${chartMarkup({ type: 'bar', label, labels, 
 
 ### 只加载页面用到的图表形式 \{#forms-only\}
 
-`chart.js` 包含所有图表形式，压缩并经 gzip 打包后约为 36 kB。如果页面只绘制一两种图表，可以只加载所需形式。`chart-core.js` 是不含任何图表形式的核心模块，约为 16 kB。每种图表形式都是可传给 `chartForms()` 的模块。折线图、面积图和柱状图共用标尺，合计增加约 3 kB，其余图表形式各不到 2 kB。
+`chart.js` 包含所有图表形式，压缩并经 gzip 打包后约为 39 kB。如果页面只绘制一两种图表，可以只加载所需形式。`chart-core.js` 是不含任何图表形式的核心模块，约为 16 kB。每种图表形式都是可传给 `chartForms()` 的模块。折线图、面积图和柱状图共用标尺，合计增加约 3 kB；桑基图单独也约为 3 kB；其余图表形式各自最多约 2 kB。
 
 ```js name=app.js
 import { chartCore, chartForms } from '@master/ui/behaviors/chart-core.js'
@@ -93,6 +93,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | `chart-slope.js`, `chart-bump.js` | `slope`, `bump` |
 | `chart-marimekko.js`, `chart-funnel.js`, `chart-waffle.js`, `chart-treemap.js` | `marimekko`, `funnel`, `waffle`, `treemap` |
 | `chart-histogram.js`, `chart-box.js`, `chart-strip.js`, `chart-heatmap.js` | `histogram`, `box`, `strip`, `heatmap` |
+| `chart-sankey.js` | `sankey` |
 
 如果指定的类型没有对应的绘制模块，错误信息会指出需要导入哪个模块，便于立即发现缺失项。
 
@@ -128,6 +129,7 @@ chartCore(document.querySelector('.chart'), { type: 'line', label, labels, serie
 | [条带散点图](/charts/strip) | `strip` | 几组数据的每个观测值都在同一刻度上画成一条短线，并标出中位数。 |
 | [热力图](/charts/heatmap) | `heatmap` | 展示两个维度上的数据规律，用单元格颜色深浅表示数值大小。 |
 | [散点图](/charts/scatter) | `scatter` | 用两个指标分别确定点的位置，每个点代表一个对象。 |
+| [桑基图](/charts/sankey) | `sankey` | 展示流量在节点之间的去向，流带有多粗，承载的量就有多大。 |
 
 折线、面积和柱子共用同一个标尺，可以绘制在同一张图表中。为数据系列单独设置 `type`，即可按该类型绘制，例如在柱子上叠加折线。
 
@@ -186,7 +188,7 @@ addEventListener('DOMContentLoaded', function () {
 | `label` | 数值提示的标题：刻度位置的标签，或箱体、斜率图连线所属的数据系列。数值提示没有标题时为空，例如扇区、圆环、漏斗阶段、矩形块或没有标签的圆点 |
 | `name` | 数据点的名称，无论哪种图表形式：它的标签，或它本身所代表的数据系列或组成部分的名称 |
 | `series` | 数据点所属的那个数据系列在所给 `series` 中的索引；刻度位置包含每个数据系列的数值，因此为 `null` |
-| `child` | 在旭日图中，扇区在其所属组成部分的 `children` 中的索引；在条带散点图中，观测值在其所属数据系列的观测值中的索引；其他数据点为 `null` |
+| `child` | 在旭日图中，扇区在其所属组成部分的 `children` 中的索引；在桑基图中，流带在其所离开节点的 `children` 中的索引；在条带散点图中，观测值在其所属数据系列的观测值中的索引；其他数据点为 `null` |
 | `values` | 数值提示的内容：每行一个 `name` 和一个 `value`，数值按显示时的写法给出 |
 
 取消选中后，`values` 为空，其余字段均为 `null`。`values` 保存的是文本：请按 `index` 或 `series` 从你自己的数据中读取数字。
@@ -282,7 +284,7 @@ revenue.selected = 5
 | `scale` | `'linear'` | `'log'` 按 [10 的幂](#log)标记刻度；散点图的横轴使用 `xScale`，它还接受 `'time'` |
 | `axis` | `true` | 是否显示刻度数字。设为 `false` 时只保留细线，适合卡片中的小图表；在启用了 `values` 的人口金字塔中，两者都会去掉 |
 | `format`, `tickFormat` | 由语言区域设置决定 | 数据值和刻度数字的显示格式，散点图的横轴使用 `xFormat`。发散条形图传给 `tickFormat` 的是距零点的百分比 |
-| `dots`, `values` | `false` | 分别用于标出折线上的每个点，以及显示每根柱子的数值、每个[热力图单元格](/charts/heatmap#values)的数值、发散条形图中放得下的各项占比，或条带散点图的中位数 |
+| `dots`, `values` | `false` | 分别用于标出折线上的每个点，以及显示每根柱子的数值、每个[热力图单元格](/charts/heatmap#values)的数值、发散条形图中放得下的各项占比，或条带散点图的中位数。桑基图会写出各节点的数值，除非将 `values` 设为 `false` |
 | `current` | 无 | 标记为 `aria-current` 的数据点索引 |
 | `highlight` | 无 | 一个数据系列的名称或名称列表，用于[突出显示](#highlight)这些系列：其余系列淡化，但保留各自的颜色和位置 |
 | `partial` | 无 | 折线图、面积图或柱状图中尚未结束的时段的索引：该时段的柱子以斜线填充，通往它的线段为虚线，其名称也会注明。数据系列自己的 `partial` 只对该系列生效，在数据系列上设置 `partial: false` 则让它保持完整 |
@@ -301,7 +303,7 @@ revenue.selected = 5
 | `unit` | 无 | 华夫格图的每个方格代表若干个计数对象，而不是 1% |
 | `bins` | 根据数据数量确定 | 直方图用来划分观测值的大致区间数 |
 | `ascending` | `false` | 在排名变化图中让最低值排第一 |
-| `words` | 英语 | 图表输出的文字：箱线图五个统计量的名称 `min`、`q1`、`median`、`q3` 和 `max`；`partial`，即尚未结束的时段名称后附加的文字，如 `Dec (so far)`，其中包含 `{label}` 时，则是完整的名称：`'{label}（至今）'`；`above`、`below` 和 `within`，即数值相对于[参考线](#references)的位置；`missing`，即热力图中没有读数的单元格和条带散点图中没有读数的数据系列显示的文字 `No data`；`value`、`target`、`grade`、`change`、`cumulative` 和 `conversion`，即数值提示和表格为子弹图、哑铃图、斜率图、人口金字塔、帕累托图和漏斗图各行所起的名称；`reading` 和 `count`，即条带散点图的数值提示对无名观测值的称呼，以及对取相同数值的观测值个数的称呼；以及[表格](#table)的列标题 |
+| `words` | 英语 | 图表输出的文字：箱线图五个统计量的名称 `min`、`q1`、`median`、`q3` 和 `max`；`partial`，即尚未结束的时段名称后附加的文字，如 `Dec (so far)`，其中包含 `{label}` 时，则是完整的名称：`'{label}（至今）'`；`above`、`below` 和 `within`，即数值相对于[参考线](#references)的位置；`missing`，即热力图中没有读数的单元格和条带散点图中没有读数的数据系列显示的文字 `No data`；`value`、`target`、`grade`、`change`、`cumulative` 和 `conversion`，即数值提示和表格为子弹图、哑铃图、斜率图、人口金字塔、帕累托图和漏斗图各行所起的名称；`reading` 和 `count`，即条带散点图的数值提示对无名观测值的称呼，以及对取相同数值的观测值个数的称呼；`flow`，即桑基图中流带的命名方式 `{from} to {to}`；以及[表格](#table)的列标题 |
 | `hidden` | `[]` | 隐藏的数据系列名称 |
 | `locale` | `'en-US'` | 用于数字格式化的 BCP 47 语言标签 |
 | `draw` | 无 | 由渲染器接管图表生成时使用的回调，调用时传入隐藏的数据系列名称 |
@@ -797,6 +799,7 @@ addEventListener('DOMContentLoaded', function () {
 | 漏斗图 | 一个阶段 | 它的数值及其占第一阶段的比例；设置 `share: 'previous'` 时为占上一阶段的比例 |
 | 多环进度图 | 一个圆环 | 它的数值及其 `max` |
 | 旭日图 | 最外层的一个组成部分，以路径命名：“Compute / Functions” | 它的数值及其占整体的比例 |
+| 桑基图 | 一条流带 | 它离开的节点、它到达的节点、它的数值，以及占所离开节点的比例 |
 | 热力图 | 一个数据系列，与绘图区中相同 | 每个标签一列；为 `null` 的读数是空单元格 |
 | 散点图 | 一个圆点 | 所属数据系列；有任一圆点带名称时为它的名称；x、y；有任一圆点带大小时为它的大小 |
 | 直方图 | 一个区间 | 起点、终点及其计数 |
