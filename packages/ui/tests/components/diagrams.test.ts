@@ -92,7 +92,8 @@ test('a flow in a column runs its line past every split, into the last branch wh
       await luminance(page, [[at.innerX, at.clear + 30]]),
       await luminance(page, [[at.x + 6, at.top + 4]]),
     ]
-    const drawn = (value: number) => Math.abs(value - ground) > 60
+    // In forced colors the ink is the system's highlight, which on a Mac is a pale blue.
+    const drawn = (value: number) => Math.abs(value - ground) > (options.forced ? 30 : 60)
     assert.ok(outer.every(drawn), `the line past the split has a gap (${JSON.stringify(options)})`)
     assert.ok(inner.every(drawn), `the line of the split inside a branch has a gap (${JSON.stringify(options)})`)
     assert.ok(!drawn(after), `the line of a split that nothing follows runs on (${JSON.stringify(options)})`)
@@ -147,8 +148,11 @@ test('the rail of a flow has no gap at any width', async () => {
         return { from: middle('a') + 8, to: middle('c') - 8, top: box('split').top - 14, foot: box('split').bottom - 1 }
       })
       for (const y of [at.top, at.foot]) {
-        const [ground, ...row] = await luminance(page, [[at.from, y - 6], ...across(y + .25, at.from, at.to)])
-        assert.ok(row.every(value => ground - value > 20), `a gap in the rail at ${width}px, ${scale}x`)
+        // Between two pixels of the screen WebKit takes the one and Chromium the other: one row is whole, whichever it is.
+        const rows = [-1, 0, 1].map(row => across(y + .25 + row / scale, at.from, at.to))
+        const [ground, ...values] = await luminance(page, [[at.from, y - 6], ...rows.flat()])
+        const { length } = rows[0]
+        assert.ok(rows.some((_, row) => values.slice(row * length, (row + 1) * length).every(value => ground - value > 20)), `a gap in the rail at ${width}px, ${scale}x`)
       }
     }
     await page.close()
