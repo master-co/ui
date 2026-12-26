@@ -350,7 +350,8 @@ const read = (page: Page) => page.evaluate(() => [...document.querySelectorAll('
 
 test('a sidenote stands in the margin from the text, and stays a button inside anything that places or cuts it off', { skip: engine === 'firefox' && 'needs anchor positioning' }, async () => {
   notes = 0
-  const page = await show(`<article class="breakout"><p>${sentence}${note('One.')} ${sentence}${note('Two.')}</p>
+  // Two sentences between the first two marks: a line apart, the second note would stand under the first, not at its mark.
+  const page = await show(`<article class="breakout"><p>${sentence}${note('One.')} ${sentence} ${sentence}${note('Two.')}</p>
     <blockquote class="quote"><p class="quote-text">Quoted.${note('Three.')}</p></blockquote>
     <div class="scroll-area scroll-area-inline"><table class="table"><tbody><tr><td>Cell${note('Four.')}</td></tr></tbody></table></div>
     <div class="sheet">On a sheet.${note('Five.')}</div>
