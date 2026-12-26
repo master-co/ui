@@ -1,0 +1,78 @@
+Accounts and billing are the pages between a person's first sign-up and the day they leave: signing in, the settings, a trial, a payment, a payment that fails, and the way out. This guide puts the Master UI pages and blocks for them in that order, as HTML and CSS to copy, some with a script. The library signs nobody in and charges no card. An identity service, a payment provider and your server do that, and the pages show the result.
+
+## The pages, in order \{#pages\}
+
+A product with accounts and paid plans needs a page or a block for each of these moments.
+
+| What the member does | Start from | What it settles |
+| --- | --- | --- |
+| Reads the prices | [Pricing page](/pages/pricing) | It says what a whole team would pay, by the month or by the year |
+| Signs up, signs in, gets back in | [Sign in](/blocks/sign-in), [password reset](/blocks/password-reset), each [centered](/pages/centered) on a page | A refused sign-in does not say whether the email or the password was wrong |
+| Agrees to the rules | [Terms](/pages/terms) | Each section has a short version, and a change is shown in the text before it takes effect |
+| Takes the first steps | [Onboarding](/pages/onboarding), then a [setup guide](/blocks/setup-guide) | One question to a screen, and all of it can be skipped |
+| Protects the account | [Two-factor authentication](/blocks/two-factor), [passkeys](/blocks/passkeys), [linked accounts](/blocks/linked-accounts), [active sessions](/blocks/sessions) | Recovery codes come before the end of the setup, and the last way in stays |
+| Sets it up | [Settings](/pages/settings), [profile](/blocks/profile-form), [preferences](/blocks/preferences), [notification settings](/blocks/notification-settings) | The profile waits for Save. Preferences and notifications are kept as they are changed |
+| Brings in a team | [Members](/blocks/members), [invitation](/blocks/invitation) | The dialog says what one more person costs, and opening the link does not yet join anybody |
+| Tries a paid plan | [Trial](/blocks/trial) | The title is the day it ends, and a label says which plan comes if nobody does anything |
+| Pays | [Checkout](/pages/checkout) | The button says the amount, and the card fields belong to the payment provider |
+| Looks up what is charged | [Billing](/pages/billing), [billing details](/blocks/billing-details), [invoice](/blocks/invoice) | One sentence says how much, on which day and to what |
+| Changes the plan | [Change plan](/blocks/change-plan) | The amount due today is a sum the reader can follow. Going down says what stops, and when |
+| Has a payment refused | [Past due](/blocks/past-due) | It begins with what still works and until when. The bank's reason decides what the button does |
+| Stops paying | [Cancel plan](/blocks/cancel-plan) | Three dates say what happens, and it can be taken back until the last day |
+| Wants fewer emails | [Email preferences](/blocks/email-preferences) | One press stops every list, without signing in |
+| Leaves | [Delete account](/blocks/delete-account) | Thirty days to come back, a copy of the data, and a new owner for the workspace |
+
+## What has to agree \{#agree\}
+
+Each of these pages can be right alone and wrong beside the next. Decide each point once and keep it on the server.
+
+- **What a stranger may learn.** A refused sign-in, a reset request and an expired invitation say the same whether or not the address has an account. Hold the sign-up to that rule too: "This address is taken" gives away what the others keep to themselves.
+- **The amount.** Add up seats, price, credit and tax on the server: a sum made in the browser [can differ by a cent](/blocks/change-plan#anatomy) from the one that is charged. Say with every figure whether tax is in it.
+- **The day.** Write the end of a trial, a renewal and the erasing of an account as a date, the same on the page and in the email. A trial ends at the end of the day in the reader's own time zone.
+- **What is left afterwards.** The end of a trial, a smaller plan, an unpaid invoice and a cancellation all take something away. Write one rule for what stays, how long the rest is kept and how paying brings it back.
+- **Who may do it.** Paying, and closing the workspace, belong to some roles, and the others are affected all the same. [A member sees](/blocks/past-due#member) the day on which something stops, without the amount or the reason.
+- **The last way in.** Removing a password or a linked account can shut a person out, and so can requiring single sign-on. Count on the server what is left, and refuse to remove the last.
+
+## What you add \{#yours\}
+
+The pages ask and show, and your application decides, charges and remembers. Plan for these:
+
+- **An identity service**: passwords, links and codes by email, passkeys, accounts at other providers, and sessions that can be listed and ended.
+- **A payment provider**: hosted card fields, and events when a payment succeeds, is refused or has to be confirmed with the bank.
+- **A key for every payment**, called an idempotency key, so that a second press cannot charge twice.
+- **Jobs that run on a day**: renewals and further attempts, the end of a trial, the erasing of an account, and the email before each of them.
+- **Rules that repeat what the page checks**: the role, the last way in, and the password or a passkey once more before an account is linked or deleted.
+- **Two headers in your emails**, for the [Unsubscribe button](/blocks/email-preferences#server) of a mail app.
+- **Advice from a lawyer or an accountant**: which tax applies, how long invoices are kept, and what has to be said before a trial turns into a paid plan.
+
+## Build it in this order \{#order\}
+
+Start with one way in, one plan and one way out.
+
+1. **Getting in**: sign up, confirm the address, sign in and reset the password.
+2. **One plan**: the checkout, the billing page and an invoice for each payment.
+3. **The way out**: cancel plan and delete account, in the same release as the first payment.
+4. **The refused payment**: past due, its events and its emails, before the first renewal comes.
+5. **Choices**: a trial, a second plan with change plan, and members with their invitations.
+
+Two-factor authentication, passkeys and linked accounts can follow. [Single sign-on](/blocks/single-sign-on) and an [IP allowlist](/blocks/ip-allowlist) can wait until a company asks for them, [app authorization](/blocks/authorize) until other applications connect to yours, and a [referral](/blocks/referral) until people stay long enough to tell a friend.
+
+## Before you publish it \{#check\}
+
+People read these pages most closely when something has gone wrong, so test the refusals first.
+
+- **Every sign-in that fails**: a wrong password, too many attempts, a provider that sends nobody back, a reset link that has expired, an invitation for another address.
+- **Every reply of the bank**, with your provider's test cards, at the checkout, at a change of plan and at a renewal. No reply at all is one of them.
+- **The days around each date.** Set the clock to the last day of a trial and to the day after it, in two time zones.
+- **The other roles.** Open billing as a member who may not pay, and try to leave as the only owner.
+- **Two windows.** Take away a way in from each until one is left. The server has to refuse the last, whatever an old page still offers.
+- **A password manager, a keyboard and a phone.** Fill in the password, paste the code, and finish every page without a pointer.
+- **The markup.** Run `npx master-ui check` once; [Contracts](/guide/contracts#diagnostics) explains its findings. It does not test a payment.
+
+## Related \{#related\}
+
+- [Online store](/guide/online-store): things that are sent, bought by a guest.
+- [Dashboards and reports](/guide/dashboards): figures, limits and the rows behind them.
+- [Marketing site](/guide/marketing-site): the pages before the sign-up, from the first look to the price.
+- [Working with AI](/guide/ai#start-from-markup): print the markup of any page or block above from the command line.
+- All [account blocks](/blocks#account-blocks) and [application pages](/pages#application-pages).

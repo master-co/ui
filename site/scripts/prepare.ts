@@ -15,7 +15,7 @@ import { searchTerms } from '../utils/names.ts'
 
 /** Sidebar category order; unknown categories follow alphabetically. */
 const categoryOrder = [
-  'Getting started', 'Customizing', 'Building', 'Reference', 'Overview',
+  'Getting started', 'Customizing', 'Building', 'What to build', 'Reference', 'Overview',
   // Components: parts with a material, a state or a platform behavior, and the layouts that arrange them in a room.
   'Materials', 'Layouts', 'Structure', 'Actions', 'Inputs', 'Choices', 'Navigation', 'Overlays', 'Feedback', 'Data display', 'Media', 'Content', 'Typography',
   // Charts: the forms of the chart, by what a reader has to see.
