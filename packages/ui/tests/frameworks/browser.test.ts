@@ -1476,6 +1476,70 @@ test(`${engine}: a sortable item is carried at its own size, and the box a table
   } finally { await page.close() }
 })
 
+test(`${engine}: a sortable item let go before its move has finished gliding keeps its picture to the end`, async (t) => {
+  const css = await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8')
+  const names = ['Alpha', 'Bravo', 'Charlie', 'Delta']
+  const grip = (name: string) => `<button type="button" class="sortable-handle" aria-pressed="false" aria-label="Move ${name}"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="4" r="1" fill="currentColor"/><circle cx="10" cy="12" r="1" fill="currentColor"/></svg></button>`
+  const status = '<p class="sortable-status" role="status"></p>'
+  // Each item holds a part with a z-index of its own, over a link that covers the item. Chromium crashed the page when
+  // that part left its item for the list's stacking context in the middle of a transition scoped to the list.
+  const lists = {
+    'linked cards': `<div class="sortable" style="display:grid;gap:16px;width:360px;--sortable-inset:0px">${names.map(name => `<article class="card sortable-item" data-value="${name}"><div class="card-header"><h2 class="card-title"><a class="card-link" href="#${name}">${name}</a></h2><div class="card-action">${grip(name)}</div></div></article>`).join('')}</div>${status}`,
+    'linked rows in a popover': `<div class="popover" popover><ul class="list sortable" style="width:320px">${names.map(name => `<li class="list-row sortable-item" data-value="${name}"><span class="list-body"><a class="list-link list-title" href="#${name}">${name}</a></span><span class="list-end">${grip(name)}</span></li>`).join('')}</ul>${status}</div>`,
+  }
+  for (const [title, markup] of Object.entries(lists)) await t.test(title, async () => {
+    const page = await browser.newPage({ viewport: { width: 800, height: 700 } })
+    let crashed = false
+    page.on('crash', () => { crashed = true })
+    try {
+      const url = new URL(`sortable-let-go-${title.replaceAll(' ', '-')}`, origin).href
+      // The glide is long enough for every key below to land inside it, however slow the machine is.
+      await page.route(url, route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><html><head><style>${css}
+        ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 1.5s }</style></head><body style="margin:40px">${markup}</body></html>` }))
+      await page.goto(url)
+      const order = await page.evaluateHandle(async path => {
+        document.querySelector<HTMLElement>('[popover]')?.showPopover()
+        const { sortable } = await import(path)
+        return sortable(document.querySelector('.sortable'))
+      }, `/@fs${fileURLToPath(new URL('../../behaviors/sortable.js', import.meta.url))}`)
+      const glides = await page.evaluate(() => CSS.supports('view-transition-name', 'match-element') && 'startViewTransition' in document)
+      const now = (value: string, message: string) => until(() => order.evaluate(controller => controller.value.map(each => each[0]).join('')), each => each === value, message)
+      const drawn = () => page.evaluate(async () => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        return {
+          busy: document.querySelector('.sortable')!.getAttribute('aria-busy') === 'true',
+          pressed: document.querySelectorAll('.sortable-handle[aria-pressed="true"]').length,
+          named: [...document.querySelectorAll('.sortable-item')].filter(item => getComputedStyle(item).getPropertyValue('view-transition-name') === 'match-element').length,
+        }
+      })
+      const bravo = page.locator('[data-value="Bravo"] .sortable-handle')
+      const said = (value: string) => until(() => page.locator('.sortable-status').textContent(), each => each === value, 'the status says so')
+
+      await bravo.focus()
+      await page.keyboard.press('Space')
+      await page.keyboard.press('ArrowDown')
+      await now('ACBD', 'the arrow moves the item')
+      await page.keyboard.press('Space')
+      assert.deepEqual(await drawn(), { busy: glides, pressed: 0, named: glides ? 4 : 0 }, 'let go mid-glide, every item keeps its name')
+      assert.equal(await bravo.evaluate(handle => handle === document.activeElement), true, 'the handle keeps focus')
+      await said('Bravo, dropped at position 3 of 4.')
+
+      // The next move cuts the first one's glide short, and is let go inside its own.
+      await page.keyboard.press('Space')
+      await page.keyboard.press('ArrowUp')
+      await now('ABCD', 'the next move does not wait for the glide')
+      await page.keyboard.press('ArrowUp')
+      await now('BACD', 'nor does the one after it')
+      await page.keyboard.press('Space')
+      assert.deepEqual(await drawn(), { busy: glides, pressed: 0, named: glides ? 4 : 0 }, 'the move that was cut short does not end the one that runs')
+      assert.equal(await bravo.evaluate(handle => handle === document.activeElement), true, 'the handle still has focus')
+      await said('Bravo, dropped at position 1 of 4.')
+      await until(drawn, value => !value.busy && value.named === 0, 'the glide ends and the names go with it')
+      assert.equal(crashed, false)
+    } finally { await page.close() }
+  })
+})
+
 test(`${engine}: an editable schedule keeps the cursor its press made: a resize for the end, a hand for the body`, async () => {
   const css = await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8')
   const page = await browser.newPage({ viewport: { width: 1000, height: 800 } })
