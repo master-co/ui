@@ -298,7 +298,9 @@ test(`${engine}: delayed preview hydration preserves SSR dimensions and native s
     const tray = page.locator('[data-component-preview="several"]')
     await tray.scrollIntoViewIfNeeded()
     await requestSeen
-    await settle(page)
+    // Not settle(): WebKit's fonts are ready once the page has loaded, and on a slow machine the held script keeps it
+    // from loading, so each would wait for the other.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     const frame = tray.locator('iframe')
     assert.equal(await frame.getAttribute('data-ready'), 'false', 'The measured frame has not hydrated')
     const initial = await box(frame)
@@ -307,6 +309,7 @@ test(`${engine}: delayed preview hydration preserves SSR dimensions and native s
     await choice.press('Space')
     release()
     await page.waitForFunction(() => document.querySelector('[data-component-preview="several"] iframe')?.getAttribute('data-ready') === 'true')
+    await settle(page)
     near((await box(frame)).height, initial.height, 'Hydration keeps SSR height')
     near((await box(frame)).width, initial.width, 'Hydration keeps SSR width')
     assert.equal(await tray.frameLocator('iframe').getByLabel('Vue', { exact: false }).isChecked(), true)
