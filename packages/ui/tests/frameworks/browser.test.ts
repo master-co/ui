@@ -2308,6 +2308,33 @@ test('a table\'s main link covers its row and says it is current, an addon of in
   } finally { await page.close() }
 })
 
+test('Safari still finds a list where its markers draw nothing', { skip: engine !== 'webkit' && 'only WebKit takes a list without markers away' }, async () => {
+  const page = await browser.newPage({ viewport: { width: 600, height: 600 } })
+  try {
+    const words = (name: string) => `<span class="list-body"><span class="list-title">${name}</span><span class="list-description">Joined in May</span></span>`
+    await page.setContent(`<style>${await readFile(new URL('../../dist/standalone.css', import.meta.url), 'utf8')}</style>
+      <ul class="list" id="rows"><li class="list-row">${words('Misaki')}</li><li class="list-row">${words('Yi-ching')}</li></ul>
+      <ul class="list list-interactive" id="links"><li><a class="list-row" href="#a">${words('Misaki')}</a></li><li><button class="list-row" type="button">${words('Yi-ching')}</button></li></ul>
+      <ul style="list-style: none; display: flex" id="bare"><li style="display: flex">Misaki</li></ul>`)
+    // The role WebKit itself works out, which Playwright's own role queries do not ask for.
+    const session = (page as any)._connection.toImpl(page).delegate._session
+    const role = async (selector: string) => {
+      const { root } = await session.send('DOM.getDocument')
+      const { nodeId } = await session.send('DOM.querySelector', { nodeId: root.nodeId, selector })
+      return (await session.send('DOM.getAccessibilityPropertiesForNode', { nodeId })).properties.role
+    }
+    assert.equal(await role('#rows'), 'list', 'rows that are the items')
+    assert.equal(await role('#links'), 'list', 'rows that are links and buttons in the items')
+    // The stand-in takes no room: the words start where the row does, and the row is as tall as its words.
+    const row = await page.locator('#rows .list-row').first().evaluate((element) => {
+      const { left, height } = element.getBoundingClientRect(), body = element.querySelector('.list-body')!.getBoundingClientRect(), { paddingTop, paddingBottom } = getComputedStyle(element)
+      return { start: body.left - left, extra: height - body.height - parseFloat(paddingTop) - parseFloat(paddingBottom) }
+    })
+    assert.ok(Math.abs(row.start) < .5 && Math.abs(row.extra) < .5, JSON.stringify(row))
+    if (await role('#bare') === 'list') console.log('WebKit no longer takes a list without markers away: the stand-ins in list.css can go')
+  } finally { await page.close() }
+})
+
 test('a plain list\'s main link answers on its hairlines, a row with no body keeps its hairline, tabs fade where more wait, and a narrow card keeps its description wide', async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 800 }, hasTouch: false })
   try {
