@@ -21,7 +21,8 @@ const categoryOrder = [
   // Charts: the forms of the chart, by what a reader has to see.
   'Change over time', 'Comparison', 'Parts of a whole', 'Distribution', 'Relationship',
   // Blocks: one stretch of a page with a purpose.
-  'Marketing blocks', 'Content blocks', 'Commerce blocks', 'Application blocks', 'Dashboard blocks', 'Account blocks', 'Conversation blocks',
+  'Marketing blocks', 'Content blocks', 'Commerce blocks', 'Application blocks', 'Data blocks', 'Scheduling blocks', 'Dashboard blocks',
+  'Developer blocks', 'Account blocks', 'Billing blocks', 'Conversation blocks', 'AI blocks',
   // Pages: a whole screen, where its regions go and what scrolls.
   'Site pages', 'Application pages'
 ]
