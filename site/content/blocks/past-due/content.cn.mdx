@@ -1,0 +1,105 @@
+---
+title: "付款逾期"
+description: "补上一笔失败的订阅付款：用平实的话写明银行给出的原因，历次扣款和最后期限排在一条线上，并可就地换卡、重试或改从银行账户扣款。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+付款逾期区块用于续订时扣款失败的订阅，而此前几个月一切正常。这时没有人在结账：打开它的人有一个仍在运行的工作区、一封让人担心的邮件，和一个日期，过了那天就会有东西停掉。区块说明银行为什么拒绝、已经试过什么、接下来哪天会发生什么，并让人就地付款。另有两处涉及同一主题。[支付方式](/blocks/payment-methods)管理银行卡，并在某张卡[即将过期](/blocks/payment-methods#expired)时提醒。[结账页](/pages/checkout#declined)展示购买过程中银行卡被拒的情形。而这个区块从续订已经失败开始。
+
+<PagePreview name="default" title="付款逾期" example="past-due" caption="再试一次 Visa 卡：银行又拒绝了，换了一个原因，按钮也随原因变化。银行账户需要三个工作日。不会有任何扣款。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+## 区块组成 \{#anatomy\}
+
+- **先说仍然正常的部分。** “Nothing has stopped, and nothing will before Friday 15 January”（什么都没有停，1 月 15 日星期五之前也不会停）回答了第一个问题。金额排在它后面，因为没有人会一边担心网站是不是打不开了，一边去看金额。
+- **来龙去脉就是一行日期。** 两次被拒、今天、下一次尝试和最后期限，排在一条横向[时间线](/components/timeline#horizontal)上。在手机上，它是一个从上往下读的列表。
+- **将要发生的事，在发生之前就写出来。** “We try the Visa once more, by ourselves”（我们会自动再试一次这张 Visa 卡）告诉用户可以等一等。最后期限那一项写明什么会下线、什么保留、怎样恢复。
+- **原因用平常人说的话来写。** 写“There was not enough money behind the Visa”（Visa 卡里的钱不够），而不是 `insufficient_funds` 或“Your payment could not be processed”（无法处理你的付款）。
+- **按钮由原因决定。** 因余额不足被拒之后，它是“Try the Visa again”（再试一次 Visa 卡）。银行需要持卡人本人确认时，它是“Confirm it with the bank”（向银行确认）。让人把同一件事再试第三遍，对谁都没有帮助。
+- **每种付款方式都写明选它会怎样。** 这些[选项卡片](/components/choice)包括已绑定的方式，外加一种尚未绑定的。从银行账户扣款需要三个工作日，能赶在最后期限之前到账。
+- **每次得到答复后，这一行日期都会重写。** 今天那一项变为红色、蓝色或绿色，文字同时改写，后面的日子也随之变化。一月的费用付清后，最后期限消失，下一次扣款取而代之。
+- **读到它的人未必是付款的人。** 底部有一个用来发送[账单](/blocks/invoice)的链接，还有一句话说明工作区的其他人能看到什么。
+
+## 再次被拒时 \{#reasons\}
+
+银行返回的是代码。代码有几十种，对页面来说分成四类就够了：
+
+| 银行的意思 | 页面怎么说 | 按钮做什么 |
+| --- | --- | --- |
+| 余额不足 | There is still not enough money behind it.（卡里的钱仍然不够。） | 再试一次 |
+| 需要持卡人确认 | The bank wants to hear from you that this payment is yours.（银行需要你确认这笔付款是你本人的。） | 打开银行自己的页面 |
+| 银行卡已过期 | The Visa has expired, so it takes another card.（Visa 卡已过期，需要换一张卡。） | 转到另一张卡 |
+| 被拒且没有说明原因 | The bank gave no reason. Ask the bank, or pay another way.（银行没有给出原因。请询问银行，或换一种方式付款。） | 再试一次 |
+
+如果代码表示银行卡已挂失或被盗，不要显示出来。只说银行没有给出原因：屏幕前的人未必是持卡人。
+
+如果完全没有收到答复，款项可能已经付出。这时区块会说明可能已经付款，并请用户先查看账单再重试。对同一张账单的每次尝试都带上同一个幂等键，这样按两次也绝不会重复扣款。
+
+`mount(root, { pay, confirm })` 接收这两个调用。`pay` 接收用户选择的方式，返回用什么付的款；如果不是当天到账，还会返回到账日期。`pay` 被拒绝时带有一个 `reason`：`funds`、`confirm`、`expired` 或 `refused`。`confirm` 打开银行自己的页面，返回的内容与 `pay` 相同。
+
+## 成员看到的内容 \{#member\}
+
+成员不能付款，但仍然需要知道可能有东西会停掉。他们看到的是日期、这对自己的工作意味着什么，以及唯一能做的一件事：提醒能付款的人。
+
+<PagePreview name="member" title="其他人看到的内容" height={328} tabletHeight={328} phoneHeight={416} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="sheet container-inline max-w(600) mx-auto (overflow-wrap:break-word)" aria-labelledby="past-due-member-title">
+  <div class="flex flex-col gap-md p-lg">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="past-due-member-title">Atlas Labs has a bill to pay by Friday 15&nbsp;January</h2>
+      <p class="m(0) (text-wrap:pretty)">Until then nothing changes for you. If it is still open that day, Storefront stays online, the other eleven projects go offline, and you cannot deploy until it is paid.</p>
+    </header>
+    <ul class="list list-wrap" aria-label="Who can pay it">
+      <li class="list-row">
+        <span class="avatar list-media"><img class="avatar-image" src="/demo/people/yiching-lin.webp" alt="" width="256" height="256"></span>
+        <div class="list-body">
+          <h3 class="list-title">Yi-ching Lin</h3>
+          <p class="list-description">Owner, and can pay it</p>
+        </div>
+        <span class="list-end"><button type="button" class="btn btn-sm" id="past-due-member-remind">Remind them</button></span>
+      </li>
+    </ul>
+    <p class="m(0)" role="status" id="past-due-member-told">They have known since Friday, and Po-han reminded them this morning.</p>
+    <p class="m(0) text-xs fg-text-muted">The amount and the reason are for Yi-ching alone.</p>
+  </div>
+</section>
+<script>
+{
+  const remind = document.getElementById('past-due-member-remind')
+  remind.addEventListener('click', function () {
+    if (remind.getAttribute('aria-disabled') === 'true') return
+    remind.setAttribute('aria-disabled', 'true')
+    remind.textContent = 'Reminded'
+    document.getElementById('past-due-member-told').textContent = 'You reminded them just now. You can do so again tomorrow.'
+  })
+}
+</script>`} />
+
+- **不写金额，也不写原因。** 同事的卡里钱不够，与别人无关；日期则与每个人有关。
+- **点名说明谁能付款**，以及对方是否已经知道。如果今天早上已经有人提醒过，下一个人就不必再提醒。
+- **每个人每天只能提醒一次。** 按钮留在原位，显示“Reminded”（已提醒），因此没有人会为了保险连按五次。
+
+## 中间这段日子 \{#days\}
+
+- 选合理的日子重试：隔几天之后、星期五、每月一号。不要在凌晨三点，也不要每天都试，因为卡组织会统计被拒的次数。
+- 每次都发邮件，写明原因、下一个日期，并附上通向这个区块的链接。
+- 最后期限过后，把所有内容再保留一段时间。在这里，下线的项目会保留，付款后恢复原样。
+- 钱一到账，就在所有打开着的页面上撤下这个区块。
+
+## 无障碍 \{#accessibility\}
+
+- 区块是一个以其 `<h2>` 命名的 `<section>`。各个日期是由 `<time>` 元素组成的有序列表，每种状态都在彩色圆点旁用文字说明。
+- 所选方式会怎样，由按钮旁边的一行文字说明。它从一开始就留出两行的高度，因此内容变化时什么都不会移动。
+- 被拒由同一行中的 `role="alert"` 说明。焦点留在按钮上，而按钮的名称此时就是下一步。
+- 向银行询问期间，按钮带有 `aria-busy` 并保持焦点，各个选项则被禁用。
+- 付款之后，焦点移到标题上，标题说明一月的费用已付清。
+- 成员的提醒有什么结果，由一个 `role="status"` 说明。此后按钮带有 `aria-disabled`，因此仍然可以聚焦和读出。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['timeline', 'choice', 'radio', 'price', 'surface', 'list', 'avatar', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['payment-methods', 'billing-summary', 'billing-details', 'invoice', 'cancel-plan', 'trial']} />
+
+<ComponentLinks kind="pages" slugs={['checkout', 'billing']} />

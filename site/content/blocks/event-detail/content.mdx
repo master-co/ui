@@ -1,0 +1,54 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+Event details are what opens when somebody presses an event in a calendar. One look has to settle three things: whether it is still on, whether I have answered, and how to join. Joining becomes the main button ten minutes before the start. The calendar around it is a [schedule view](/blocks/schedule-view) or a [calendar page](/pages/calendar), and what is left of today is an [agenda](/blocks/agenda). Somebody from outside who picks a time of yours needs an [appointment](/blocks/appointment) block.
+
+<PagePreview name="default" title="Event detail" example="event-detail" caption="Open Catch up with Misaki: it moved after a yes, and it is at the same time as another event. Answer, propose another time, then take it back. Say no to Preview region in Seoul and the clash is gone from both. The clock stands at 11:22, and nothing is sent." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **The first line says whether it is on.** A [badge](/components/badge) reads "Starts in 8 minutes", "On now", "It is over", "Moved", "Not answered" or "Canceled". Only what has changed or waits for an answer has a hue, and the word says it without the hue.
+- **The time is on the reader's clock.** The host's clock follows on a line of its own, and only when it differs: 14:30 to 15:00, which is 15:30 to 16:00 in Tokyo.
+- **Joining waits for its moment.** Until ten minutes before the start, Join the call is a plain [button](/components/button) for those who want to look in early. Then it turns to ink, the one primary button of the block, unless the answer is no.
+- **A move takes the yes back.** The old time stays, struck through, above the new one. No answer is chosen, and the question says why it is asked again. A yes to 14:00 says nothing about 14:30.
+- **A clash is named with its own answer.** "Same time as Preview region in Seoul, 14:45 to 15:30. You said yes to that one." The name opens the other event. A no to either one settles both, and the line goes.
+- **The answers are counted, then listed.** "2 yes, 1 maybe, 1 no answer" stands over the people, each with a face, an answer and the note they left. The reader is in the same [list](/components/list), so an answer is seen where the others will see it.
+- **An answer is one press.** Yes, Maybe and No are radios in a [segmented](/components/segmented) control, sent when they are chosen and changed the same way.
+- **Another time is chosen, not typed.** Propose another time offers a few moments when everyone who said yes is free, as [chips](/components/chip). Asking counts as a maybe, the event stays where it is until the host answers, and Take it back brings the earlier answer back.
+- **A canceled event keeps its place.** In the schedule of the day its title is struck through, and in the details its time. A line says who canceled it and when, and there is nothing to answer.
+
+## In a popover, for one day of a series \{#popover\}
+
+The same event in the [popover](/components/popover) of its place in the calendar, with what fits: the people as faces and a count, the answer, and a link to all the details. On a phone the popover is a sheet at the foot of the screen.
+
+An event that repeats raises one more question, and it comes after the answer instead of before it. No is for the day that is open, 1 January, and the line says that the other Fridays stay at yes. One more press gives the same answer to every Friday. Nobody has to choose between "this one" and "all" before they can say no.
+
+<PagePreview name="popover" title="Event of a series" example="event-detail-popover" caption="It opens by itself here, to be seen. Say no, read the line, then say no to every Friday. Escape closes it, and Weekly planning opens it again." />
+
+The rule behind a series, how often it happens and until when, is set with a [repeat rule](/blocks/recurrence).
+
+## What needs a script \{#script\}
+
+- `mount(root, { events, zone, now, send })` starts the first example. `events` are the events of the day, as `events.js` has them. `zone` is the reader's time zone, `Intl.DateTimeFormat().resolvedOptions().timeZone` in a browser. `now` returns the present moment. `send(event, { answer, note, time })` rejects when the answer did not arrive, and everything goes back to how it was.
+- `mount(root, { open, send })` starts the second. `open: false` leaves the popover to its button, and `send({ answer, all })` says whether the answer is for the whole series.
+- Every time is stored as a moment, `2026-12-25T14:30+08:00`, with the time zone of its host beside it. `Intl.DateTimeFormat` writes it for each clock, so summer time is right on both.
+- The badge and the Join button are worked out from the clock again every fifteen seconds.
+- Work out the free times on the server. The page is not told what fills the other people's calendars.
+- The hours of the day are markup here. In a product they are drawn by the [schedule](/components/schedule) and its behavior, and an event opens this block.
+
+## Accessibility \{#accessibility\}
+
+- The event is an `<article>` named by its title, and its parts have headings: who is coming, and the question.
+- The open event has `aria-current="true"` in the schedule of the day. Beside the schedule, focus stays on the event that was pressed. Where the event takes the place of the schedule, focus goes to its title, and the button back returns it to the event.
+- An event in the schedule says its title, then "Moved", "Canceled" or "No" where one is true, then its times. Struck text is an `<s>`, which most screen readers do not announce, so the words are always there as well.
+- The answers are native radios named by the question, moved with the arrow keys. What came of an answer is said once in a `role="status"` line.
+- A time to propose is `required`, so Send without one says so at the chips. Send, Cancel and Take it back each leave focus on a control that is still there.
+- The popover is a `role="dialog"` named by its title. Escape closes it and focus returns to the event.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['schedule', 'badge', 'button', 'segmented', 'chip', 'list', 'avatar', 'popover', 'input', 'link']} />
+
+<ComponentLinks kind="blocks" slugs={['schedule-view', 'agenda', 'appointment', 'recurrence', 'meeting-poll']} />

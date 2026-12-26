@@ -1,0 +1,72 @@
+---
+title: "修改訂單"
+description: "已經付款、還沒打包的訂單：可以修改數量、規格或地址，帳單只列出差額，退回卡片或從卡片扣款。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+修改訂單用在付款到打包之間的那幾個小時，這時有人發現一個碗就夠了，或包裹會寄到錯的地方。訂單已經付款，因此唯一重要的金額是差額。付款之前，同樣的修改應該在[購物車](/blocks/cart)進行。包裹寄出之後有[訂單追蹤](/blocks/order-tracking)，送達之後則有[退貨申請](/blocks/return-request)。
+
+<PagePreview name="default" title="修改訂單" example="edit-order" touchHeight={{ desktop: 816, tablet: 816, phone: 1360 }} caption="拿掉一件商品、加入毯子，或按碗的加號，讓訂單恢復原樣。選擇四個杯子並確認：會有人搶先買走那一組。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，會依自身寬度重新排列。
+
+只要訂單還能修改，就在[訂單紀錄](/blocks/order-history)和[訂單確認](/blocks/order-confirmation)中，於訂單旁放一個「Change」（修改）按鈕，帶顧客到這裡。
+
+## 組成 \{#anatomy\}
+
+- **差額就是帳單。** [票券](/components/ticket)寫著「You get back $48.30」（退回 $48.30）或「You pay $25.20 more」（補付 $25.20），接著列出它的組成，稅金也在內。原本的總額和新的總額寫在存根上，供想核對的人查看。
+- **截止時間是某一天的某個時刻**，寫在標題下方那行。「48 小時內」得從一個沒有人記得的時間算起。到了最後一小時，那一行會倒數分鐘。
+- **每一項都在原處修改**：規格用[下拉選單](/components/select)，數量用[數字步進器](/components/stepper)，地址在清單下方。已付的金額加上刪除線，留在新的金額旁邊。
+- **拿掉的商品留在原位**，顏色變淡，並附上「Put it back」（放回）。清單的順序不變，手滑的代價只是多按一下。
+- **可以加入一件商品，而且是顧客自己收藏的那一件。** 這個頁面是用來把訂單改對的。放上一排推薦商品，就會讓它變成第二間商店。
+- **按鈕寫出它會做什麼**：「Change the order」（修改訂單）、「Pay $25.20 more」（補付 $25.20）或「Cancel the order」（取消訂單）。有任何不同時它才會出現，而在按下之前，什麼都不會發生。
+- **什麼都不剩的訂單，就等於取消**，而且票券會比按鈕更早說明。運費也會一起退回。還沒有任何修改時，頁面上會有「Cancel the whole order」（取消整筆訂單），按一下就拿掉所有商品，再和其他修改一樣等待確認。
+- **「Undo everything」（全部復原）會回到付款時的訂單**，地址也一樣。
+
+區塊寬度 42rem 以上時，票券放在第二欄；螢幕高度放得下它時，它會保持可見。寬度不足時，它接在清單之後，因此螢幕底部會有一條橫列顯示金額，直到票券進入畫面。這條橫列通往帳單，而確認的按鈕只在帳單那裡。
+
+## 有人搶先一步 \{#taken\}
+
+只要一件商品，就可能讓整次修改失敗：讀者還在選擇時，最後一組已經賣掉了。這時商品會回到付款時的規格，賣完的規格不能再選，票券則寫出新的金額。其他修改也不會儲存，因為讀者先前同意的是另一個金額。
+
+<PagePreview name="taken" title="最後一組賣掉了" example="edit-order-taken" touchHeight={{ desktop: 816, tablet: 816, phone: 1456 }} caption="四個杯子的規格已經不能選。另一項修改還在，可以確認，也可以復原。" />
+
+## 來不及修改 \{#late\}
+
+包裹會在事先寫明的時刻打包，就算有人還開著頁面也一樣。這時表單會換成一份清單，列出沒有改成的項目，每一列都說明現在還能怎麼做：可以退回一個碗，也可以單獨訂購毯子。票券則說明沒有任何款項進出。
+
+<PagePreview name="late" title="來不及修改" example="edit-order-late" caption="沒有改成的項目，以及每一項還能怎麼處理。" />
+
+有人打開舊連結時，也請送出這樣的頁面。沒有項目可以列出時，只要標題和票券就夠了。
+
+## 哪些功能需要腳本 \{#script\}
+
+`main.js` 計算差額，在確認之前保留修改中的訂單，並留意時間。已經付款的內容寫在標記裡：每一列的 `data-price` 和 `data-ordered`、帶有 `selected` 的規格和地址，以及根元素上的 `data-left`，也就是距離包裹打包還有幾秒。秒數由伺服器計算，因此手機的時鐘不準也沒有影響。欄位中的數字，一開始就可以和已付款的不同，就像上方的預覽那樣。
+
+`mount(root, { save })` 接受一個選項：
+
+- 按下按鈕時，`save` 會收到 `{ lines, address, difference }`：每一列的 `key`、`count` 和 `size`，以及以分為單位的差額。promise 完成之後，頁面才會改變。
+- 它以 `{ gone: 'four' }` reject 時，表示那個規格已經售完，頁面會以新的金額再問一次。沒有規格的商品，則用該列的 `key` 達到同樣的效果。
+- 它以 `{ closed: true }` reject 時，表示包裹正在打包，頁面會顯示沒有改成的項目。
+- 發生其他任何錯誤時，一切都維持填寫時的樣子，並有一行文字說明沒有任何款項進出。
+
+沒有傳入這個選項時，範例會自行回應：除了四個杯子的那一組，其他全都接受。在實際的商店中，伺服器會重新計算差額，並與收到的差額比對。兩者不同時，就再問一次，而且不扣款。銀行要求持卡人確認付款時，請讓這個步驟在 promise 完成之前進行。
+
+## 無障礙 \{#accessibility\}
+
+- 每次修改都由一行 `role="status"` 說明，並說出金額的結果：「Ceramic napkin rings, taken out. Now you get back $25.20.」（Ceramic napkin rings 已拿掉。現在退回 $25.20。）
+- 在數量欄位按 <kbd>Enter</kbd>，只會確定數字。在大多數表單中，它會按下最後的按鈕，而這裡的那個按鈕會動用款項。
+- 焦點絕不會隨著它所在的元素一起消失。按下「Take out」（拿掉）之後，焦點在「Put it back」上；再按下它，焦點就在商品名稱上；確認之後，則在已經改變的標題上。讀者操作到一半時間就到了，焦點也會在標題上。
+- 等待商店回應時，按鈕保有焦點，並帶有 `aria-busy="true"`。清單則是 `inert`，因此訂單不會在回應途中改變。
+- 某一組售完時，會以 `role="alert"` 連同新的金額一起播報。
+- 舊的金額放在 `<s>` 裡，前面有隱藏的「Was」（原本），因為劃過數字的線不會讀出來。
+- 時間限制是真實的，因此無法延長。它從一開始就寫明，剩下十分鐘和兩分鐘時各會再說一次。
+- 在觸控螢幕上，下拉選單和數字步進器的高度是 44px。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['ticket', 'stepper', 'select', 'price', 'alert', 'surface', 'button', 'figure']} />
+
+<ComponentLinks kind="blocks" slugs={['order-history', 'order-tracking', 'return-request', 'cart', 'line-items', 'variant-picker']} />

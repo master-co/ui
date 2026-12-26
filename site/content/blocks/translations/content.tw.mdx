@@ -1,0 +1,100 @@
+---
+title: "翻譯管理"
+description: "一個頁面在多種語言中的文字，原文和譯文並排：原文改了什麼會標示出來，每條字串都可以編輯，或確認仍然正確。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+翻譯管理頁面用來撰寫產品在其他語言中的文字，一邊是原文，另一邊是譯文。第一次寫好，只是容易的那一半。之後英文改了，日文卻還說著原來的話，而寫英文的人都看不出來。因此頁面一打開，就停在過時的字串，並像[修訂](/components/revision)那樣標出其中改了什麼。同一段文字的舊版本是[版本紀錄](/blocks/version-history)，等待別人同意的變更則是[變更審查](/blocks/change-review)。
+
+<PagePreview name="default" title="翻譯管理" example="translations" caption="表示某條字串仍然正確，或寫一條新的再儲存：下一條會自動打開。把缺少的 {count} 放回去，把按鈕的標籤縮短到放得下，再切換到另一種語言。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **過時的字串會顯示英文改了什麼。** 就在原來的句子裡，刪掉的字加上刪除線，新的字加上底線。譯者讀到的是哪裡不同，而不是同一句話的兩個版本。
+- **「Still right」（仍然正確）也是一種答案。** 英文的「Cancelled」改成「Canceled」，日文不需要跟著改。沒有這個按鈕，大家就會輸入一個空格，只為了讓警告消失。
+- **會找出已經改掉的數字。** 英文現在寫的是 30 天，欄位下方那一行則說明譯文仍然寫著 14。這是最容易忽略的變更，也是代價最高的變更。
+- **儲存一條字串，就會打開下一條待處理的。** 兩種答案都會在那一列留下「Undo」（復原），完成的字串也留在原處，直到讀者切換到另一種語言或另一份清單。輸入後還沒儲存的文字同樣會保留，那一列也會註明。
+- **每種語言都說明還剩多少。** 圓環和數字算的是待處理的字串，不管原因是還沒翻譯、已經過時、漏掉變數，還是標籤太長。如果計算已翻譯文字的百分比，日文看起來就快要完成了。
+- **由產品填入的內容不會遺漏。** `{count}` 和 `{date}` 這類變數，在文字中會另外標示。漏掉變數的譯文無法儲存，並有一個按鈕把它放進文字游標所在的位置。只有專門用於單一數字的複數形式可以省略變數，例如「one day left」（還剩一天）。英文沒有的變數也不接受。欄位下方是整條字串的範例，日期會依那種語言的寫法呈現。
+- **標籤放在它的按鈕裡顯示**，寬度和產品中一樣，兩種語言都有。上方那一行說明文字超出多少像素。它還是可以儲存，但會繼續留在清單上。
+- **別人正在寫的字串，就留給那個人。** 那個人的文字游標和姓名會顯示在字串中，沒有可以輸入的欄位，前往下一條時也會略過它。
+
+## 一條字串的所有語言 \{#line\}
+
+為產品加入新字串的人，需要把頁面反過來看：一條字串，下方是每一種語言。複數形式也會出現在這裡。數量的每種形式都需要一個句子，而每種語言有幾種形式並不相同：日文和中文有一種，英文和德文有兩種，波蘭文有三種。
+
+<PagePreview name="line" title="一條字串的所有語言" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={564} tabletHeight={564} phoneHeight={892} touchHeight={{ desktop: 600, tablet: 600, phone: 928 }} html={`<form class="sheet container-inline w-full max-w(720) mx-auto" aria-labelledby="translations-line-title">
+  <header class="flex flex-col gap-3xs (overflow-wrap:anywhere) px-md px-lg@container(--2xl) pt-md pb-xs">
+    <h2 class="heading" id="translations-line-title">Deployments today</h2>
+    <p class="m(0) fg-text-muted">Beside the title of the Deployments page. Only Polish is missing.</p>
+  </header>
+  <ul class="grid (grid-template-columns:minmax(0,1fr)) (overflow-wrap:anywhere) m(0) p-2xs p-xs@container(--2xl) (list-style:none)" aria-label="Languages">
+    <li class="grid (gap:.25rem_1rem) (grid-template-columns:minmax(0,1fr)) (grid-template-columns:7rem_minmax(0,1fr))@container(--2xl) px-sm px-md@container(--2xl) py-sm">
+      <h3 class="m(0) text-sm font-regular" lang="en">English</h3>
+      <dl class="grid gap-2xs m(0)">
+        <div class="grid items-baseline (gap:.125rem_1rem) (grid-template-columns:minmax(0,1fr)) (grid-template-columns:8rem_minmax(0,1fr))@container(--md)"><dt class="text-xs fg-text-muted">For 1</dt><dd class="m(0) fg-text-strong" lang="en"><code class="code">{count}</code> deployment today</dd></div>
+        <div class="grid items-baseline (gap:.125rem_1rem) (grid-template-columns:minmax(0,1fr)) (grid-template-columns:8rem_minmax(0,1fr))@container(--md)"><dt class="text-xs fg-text-muted">For any other number</dt><dd class="m(0) fg-text-strong" lang="en"><code class="code">{count}</code> deployments today</dd></div>
+      </dl>
+    </li>
+    <li class="grid (gap:.25rem_1rem) (grid-template-columns:minmax(0,1fr)) (grid-template-columns:7rem_minmax(0,1fr))@container(--2xl) px-sm px-md@container(--2xl) py-sm">
+      <h3 class="m(0) text-sm font-regular" lang="ja">日本語</h3>
+      <dl class="grid gap-2xs m(0)">
+        <div class="grid items-baseline (gap:.125rem_1rem) (grid-template-columns:minmax(0,1fr)) (grid-template-columns:8rem_minmax(0,1fr))@container(--md)"><dt class="text-xs fg-text-muted">For any number</dt><dd class="m(0) fg-text-strong" lang="ja">今日のデプロイ：<code class="code">{count}</code>件</dd></div>
+      </dl>
+    </li>
+    <li class="grid (gap:.25rem_1rem) (grid-template-columns:minmax(0,1fr)) (grid-template-columns:7rem_minmax(0,1fr))@container(--2xl) px-sm px-md@container(--2xl) py-sm">
+      <h3 class="m(0) text-sm font-regular" lang="zh-Hant">繁體中文</h3>
+      <dl class="grid gap-2xs m(0)">
+        <div class="grid items-baseline (gap:.125rem_1rem) (grid-template-columns:minmax(0,1fr)) (grid-template-columns:8rem_minmax(0,1fr))@container(--md)"><dt class="text-xs fg-text-muted">For any number</dt><dd class="m(0) fg-text-strong" lang="zh-Hant">今天部署了 <code class="code">{count}</code> 次</dd></div>
+      </dl>
+    </li>
+    <li class="grid (gap:.25rem_1rem) (grid-template-columns:minmax(0,1fr)) (grid-template-columns:7rem_minmax(0,1fr))@container(--2xl) px-sm px-md@container(--2xl) py-sm">
+      <h3 class="m(0) text-sm font-regular" lang="de">Deutsch</h3>
+      <dl class="grid gap-2xs m(0)">
+        <div class="grid items-baseline (gap:.125rem_1rem) (grid-template-columns:minmax(0,1fr)) (grid-template-columns:8rem_minmax(0,1fr))@container(--md)"><dt class="text-xs fg-text-muted">For 1</dt><dd class="m(0) fg-text-strong" lang="de"><code class="code">{count}</code> Deployment heute</dd></div>
+        <div class="grid items-baseline (gap:.125rem_1rem) (grid-template-columns:minmax(0,1fr)) (grid-template-columns:8rem_minmax(0,1fr))@container(--md)"><dt class="text-xs fg-text-muted">For any other number</dt><dd class="m(0) fg-text-strong" lang="de"><code class="code">{count}</code> Deployments heute</dd></div>
+      </dl>
+    </li>
+    <li class="card gap(0) (--card-padding:.75rem) (--card-padding:1rem)@container(--2xl)">
+      <div class="grid items-start (gap:.5rem_1rem) (grid-template-columns:minmax(0,1fr)) (grid-template-columns:7rem_minmax(0,1fr))@container(width>=36rem)">
+        <h3 class="m(0) flex items-center min-h(32)@container(width>=36rem) text-sm font-regular" lang="pl">Polski</h3>
+        <div class="grid gap-xs">
+          <div class="grid items-center (gap:.125rem_1rem) (grid-template-columns:minmax(0,1fr)) (grid-template-columns:8rem_minmax(0,1fr))@container(--md)"><label class="text-xs fg-text-muted" for="translations-line-one">For 1</label><input class="input input-sm (--input-height:2.75rem)@media(pointer:coarse) w-full" id="translations-line-one" lang="pl" autocomplete="off" required></div>
+          <div class="grid items-center (gap:.125rem_1rem) (grid-template-columns:minmax(0,1fr)) (grid-template-columns:8rem_minmax(0,1fr))@container(--md)"><label class="text-xs fg-text-muted" for="translations-line-few">For 2 to 4, 22 to 24 …</label><input class="input input-sm (--input-height:2.75rem)@media(pointer:coarse) w-full" id="translations-line-few" lang="pl" autocomplete="off" required></div>
+          <div class="grid items-center (gap:.125rem_1rem) (grid-template-columns:minmax(0,1fr)) (grid-template-columns:8rem_minmax(0,1fr))@container(--md)"><label class="text-xs fg-text-muted" for="translations-line-many">For 5 to 21, 25 to 31 …</label><input class="input input-sm (--input-height:2.75rem)@media(pointer:coarse) w-full" id="translations-line-many" lang="pl" autocomplete="off" required></div>
+          <div class="flex flex-wrap items-center justify-between gap-sm pt-2xs"><span class="text-xs fg-text-muted">Polish has three forms.</span><button class="btn btn-sm btn-primary">Save</button></div>
+        </div>
+      </div>
+    </li>
+  </ul>
+</form>`} />
+
+每個欄位都以適用的數字命名。文法本身的名稱是「few」和「many」，會讓譯者還得去查表。這些數字來自瀏覽器：範例的 `lines.js` 中，`forms()` 會向 `Intl.PluralRules` 詢問每個數字使用哪種形式，任何語言都適用。
+
+## 哪些功能需要腳本 \{#script\}
+
+`main.js` 負責打開字串、保留輸入的內容，並前往下一條。`lines.js` 找出譯文缺少什麼，`deployments.js` 存放文字，變更則由[版本紀錄](/blocks/version-history)的 `diff.js` 找出。`mount(root, { page, place })` 接受一個頁面的文字，格式和 `deployments.js` 相同，以及開始的位置：一個 `language` 和一個 `line`，兩者都是 id。它會回傳停止範例的函式。
+
+不會送出任何資料。應用程式在 `keep` 的最後儲存字串，並在伺服器上再次檢查變數和複數形式，因為譯文也可能以檔案送來。兩個人同時儲存同一條字串時，請先顯示兩個句子，再讓人選擇其中一個，做法和[兩人同時編輯](/blocks/version-history#conflict)相同。
+
+標籤是在一個看不見的真實按鈕中測量的，使用讀者自己的字型。資料中的寬度，必須就是產品給它的寬度。
+
+## 無障礙 \{#accessibility\}
+
+- 所有語言組成一個 `role="tablist"`。每種語言都用自己的文字書寫，並帶有 `lang`，名稱則說明還剩多少條字串。
+- 每條譯文也都有 `lang`，它的欄位也是。螢幕閱讀器會換用對應的語音，日文和中文寫法不同的字，也會使用正確的字型。
+- <kbd class="kbd">Ctrl</kbd> 或 <kbd class="kbd">⌘</kbd> 加上 <kbd class="kbd">Enter</kbd> 會儲存字串，沒有輸入任何內容時，則表示它仍然正確。單獨按 <kbd class="kbd">Enter</kbd> 是換行。
+- 儲存一條字串之後，焦點在下一條的欄位中。在觸控螢幕上，焦點則在英文句子上，鍵盤才不會蓋住改過的地方。處理完最後一條之後，焦點在「Undo」上。
+- 譯文漏掉內容時，欄位會加上 `aria-invalid`，並由錯誤訊息說明。
+- `role="status"` 說明儲存了什麼、那種語言還剩多少條字串，以及下一條是哪一條。
+- 別人的文字游標對螢幕閱讀器隱藏；那一列末端的徽章會說明有人正在寫這條字串。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['revision', 'tabs', 'input', 'card', 'code', 'presence', 'progress', 'badge']} />
+
+<ComponentLinks kind="blocks" slugs={['version-history', 'change-review', 'preferences', 'variables']} />

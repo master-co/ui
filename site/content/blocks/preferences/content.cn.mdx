@@ -1,0 +1,98 @@
+---
+title: "偏好设置"
+description: "一个人自己的外观、语言、时区，以及日期、时间和数字格式，配一个预览：每做一次选择，就把同一个时刻和同一笔金额重写一遍。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+偏好设置决定产品在某一个人面前的外观和书写方式：浅色还是深色、用什么语言、哪个时区，以及日期、时间、数字和一周怎么写。旁边有一个窗口，里面是一个时刻和一笔金额，每次选择都会把两者重写一遍。别人怎么看到这个人，属于[个人资料](/blocks/profile-form)；什么可以打扰到这个人，属于[通知设置](/blocks/notification-settings)。
+
+<PagePreview name="default" title="偏好设置" example="preferences" caption="选择“Dark”（深色）、另一种语言或一座遥远的城市，看看窗口。换成新语言后，换回去的按钮用原来的语言书写。不会保存任何内容。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+## 区块组成 \{#anatomy\}
+
+- **一个时刻和一笔金额，每次选择都重写一遍。** [窗口](/components/window)里始终是同一次部署和同一份报价单。从台北换到洛杉矶，14:05 变成 22:05，标出的日子从星期五移到星期四。用一句话解释时区，不可能这么快让人明白。
+- **选项直接写成结果的样子。** 日期列表里写的是“25 December 2026”“25/12/2026”和“2026-12-25”。没有人需要知道 `DD/MM/YYYY` 代表什么；日子选的是 25 号，因此不会被当成月份。
+- **深色只在窗口里展示。** 脚本在窗口上设置 `color-scheme`，组件库的每种颜色都会随之响应。周围的页面保持原样，直到产品应用这个选择。
+- **时区旁写明那里现在几点。** [组合框](/components/combobox)中的每座城市也是如此。人们核对时区时看的是墙上的钟，而不是与格林尼治相差多少。
+- **设备的时间不同时，它会提议改用设备的时间**，但绝不自行更改。出门在外的人，可能仍想使用团队的时间。
+- **每种语言都用自己的名称。** 无论页面是什么语言，要找“Deutsch”的人都能找到它。
+- **换了语言之后，换回去的按钮用原来的语言书写。** 误选了 한국어 的人看不懂韩语页面。“Back to English (UK)”（返回英式英语）一直留在字段下方，直到页面关闭。
+- **每项选择当场保存。** 每一项都相互独立，立即显示效果，按一下就能改回，因此保存按钮只会多出一件可能忘记的事。如果字段相互依赖，例如[个人资料](/blocks/profile-form)，或者生效之前需要检查一遍，请使用[保存栏](/blocks/save-bar)。
+- **一项选择只改变一件事。** 换了语言，数字和时间的写法保持不变。很多人用英语界面，却写 12.600,00。
+
+如果某项选择没有保存成功，控件会还原，标题下的那一行会说明。
+
+## 设备时间与设置不同时 \{#travel\}
+
+同样的提议，放在设置之外，面向在另一个时区打开产品的人。它写出两个时间，让读者选一个。两个按钮分量相同，因为在家用着一台时间设错的笔记本电脑的人，和要在东京待一个月的人，看到的是同一张卡片。每个时区只问一次，没有得到回答绝不更改设置：截止时间一夜之间移动了一小时，比看到一个需要换算的时间更糟。
+
+<PagePreview name="travel" title="设备时间与设置不同时" height={384} tabletHeight={384} phoneHeight={400} bodyClass="p-lg bg-surface-base fg-text-body text-sm" caption="先选其中一个，再选另一个。" html={`<section class="sheet container-inline p-md p-lg@container(--xs) (max-width:30rem) mx-auto" aria-labelledby="prefs-travel-title">
+  <div class="flex flex-col gap-md">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-lg" id="prefs-travel-title">Your clock is on Tokyo time</h2>
+      <p class="m(0) (min-height:2lh) (text-wrap:pretty)" role="status" id="prefs-travel-says">Atlas writes Taipei time, as you chose. Which of the two do you want to read?</p>
+    </header>
+    <div class="grid grid-cols(1) grid-cols(2)@container(--3xs) gap-md">
+      <div class="flex flex-col gap-sm">
+        <div class="stat">
+          <p class="stat-label">Taipei, your setting</p>
+          <p class="stat-value"><time datetime="2026-12-25T14:05+08:00">14:05</time></p>
+        </div>
+        <button type="button" class="btn" data-zone="Taipei">Keep Taipei</button>
+      </div>
+      <div class="flex flex-col gap-sm">
+        <div class="stat">
+          <p class="stat-label">Tokyo, this device</p>
+          <p class="stat-value"><time datetime="2026-12-25T15:05+09:00">15:05</time></p>
+        </div>
+        <button type="button" class="btn" data-zone="Tokyo">Use Tokyo</button>
+      </div>
+    </div>
+    <p class="m(0) pt-md bt(1) bt-solid b-line-hair fg-text-muted (text-wrap:pretty)">Only what you read changes. Scheduled jobs and quiet hours stay at the hour they were set for, in Taipei.</p>
+  </div>
+</section>
+<script>
+for (const button of document.querySelectorAll('[data-zone]')) button.addEventListener('click', () => {
+  for (const other of document.querySelectorAll('[data-zone]')) other.setAttribute('aria-pressed', String(other === button))
+  document.getElementById('prefs-travel-says').textContent = button.dataset.zone === 'Tokyo'
+    ? 'Atlas writes Tokyo time from now on. It asks again when this device is back on Taipei time.'
+    : 'Atlas goes on writing Taipei time. It will not ask about Tokyo again on this journey.'
+})
+</script>`} />
+
+## 保存什么、由谁读取 \{#script\}
+
+保存选择本身，而不是由它得出的文字。这样，邮件、PDF 和页面就会以同样的方式书写同一个时刻；浏览器改进格式时，你的格式也随之改进。
+
+| 选择 | 保存的内容 | 由谁读取 |
+| --- | --- | --- |
+| 外观 | `light`、`dark` 或不保存 | `<html>` 上的 `color-scheme`，由服务器写入，避免页面闪烁 |
+| 语言 | `en-GB`，即一个语言标签 | `<html>` 上的 `lang`，以及每个 `Intl` 格式化器 |
+| 时区 | `Asia/Taipei`，绝不用 `GMT+8` 这样的偏移量：在欧洲大部分地区，偏移量有半年是错的 | `Intl.DateTimeFormat` 中的 `timeZone` |
+| 日期 | `long`、`short` 或 `iso` | 同一处的 `year`、`month` 和 `day`，月份写成文字或数字 |
+| 时间 | `h23` 或 `h12` | 同一处的 `hourCycle` |
+| 数字 | 一个使用所需分隔符的语言区域 | `formatToParts()`，它给出要填入的分隔符 |
+| 一周的第一天 | `0` 到 `6`，从星期日算起 | [日历](/components/calendar)的 `weekStart` |
+
+首次访问时，全部取自浏览器：`navigator.languages`，以及 `Intl.DateTimeFormat().resolvedOptions()` 中的时区。此后以用户自己的选择为先。
+
+`mount(root, { moment, amount, device, now, save })` 接收窗口显示的内容、设备的时区、一个时钟，以及保存单项选择的调用。`zones.js` 以城市列出浏览器认识的每个时区。它还包含与其他城市时间相同的大城市，这样输入“Osaka”（大阪）就能找到东京；请补上你的读者所在的城市。
+
+## 无障碍 \{#accessibility\}
+
+- 区块是一个以其 `<h2>` 命名的 `<section>`，窗口是一个名为“What it looks like”（看起来的样子）的 `<aside>`。
+- 每次选择都由标题下的 `role="status"` 用一句话说明，供看不到窗口的人了解：“Saved. Every time you read is Tokyo time.”（已保存。你看到的所有时间都是东京时间。）
+- 有两三个答案的分组是单选按钮组，<kbd class="kbd">Tab</kbd> 在每组只停一次，方向键移动选择。
+- 时区是一个组合框：输入城市，按 <kbd class="kbd">Enter</kbd> 选定。如果输入的不是城市，焦点离开时会恢复为原来选定的城市。
+- 各语言的名称、换回原语言的按钮和窗口都带有各自的 `lang`，因此屏幕阅读器会为它们切换语音。
+- 按“Use it”（使用该时区）或换回原语言的按钮之后，焦点移到它们所更改的字段，因为刚才按下的按钮已经不在了。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['window', 'segmented', 'select', 'combobox', 'input', 'stat', 'badge', 'surface', 'texture']} />
+
+<ComponentLinks kind="blocks" slugs={['profile-form', 'notification-settings', 'save-bar', 'working-hours', 'account-menu', 'email-preferences']} />

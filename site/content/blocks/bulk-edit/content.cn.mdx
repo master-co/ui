@@ -1,0 +1,103 @@
+---
+title: "批量编辑"
+description: "一次编辑多条记录的表单：列出现有的值和对应条数，只更改你动过的字段，并说明有多少条记录会改变。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+批量编辑是一个表单，用来一次更改在列表中选好的多条记录。它从这些记录现有的内容出发：要么是它们共有的一个值，要么是几个不同的值，并写明每个值有几条。选择记录，以及归档、删除之类的快捷操作，属于[表格视图](/blocks/table-view)；需要读者选定新值时，才用这个区块。只改一条记录时，用普通的[表单](/components/form)。
+
+<PagePreview name="default" title="批量编辑" example="bulk-edit" touchHeight={{ desktop: 752, tablet: 832, phone: 1152 }} caption="已经选好了新的负责人。把“Beta”旁边的复选框按三次，添加一个标签，然后更改这些客户。其中一个会被拒绝。任何内容都不会离开本预览。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+## 区块组成 \{#anatomy\}
+
+- **现有的值画成一根条形，排在控件之前。** 四个客户归 Kenta，两个归 Yi-ching，两个归 Po-han。条形不分段，说明这些记录的值相同。空白的字段或“Mixed”（混合）一词，恰恰漏掉了读者在更改之前需要知道的那件事。
+- **没动过的字段，在每条记录中都保持原样。** 每个控件一开始都是“Leave as it is”（保持不变），墨色较淡；只有选过的内容才会发送。空白字段从来不表示“把它清空”。
+- **清空字段是一个单独的选择。** “Nobody”（无人负责）和“No region”（无区域）是列表中的选项，因此不会有人因为一时疏忽而清空八个客户的字段。
+- **每次选择都说明会带来什么。** 一选好负责人，旁边就出现“6 change, 2 have it already”（6 个会改变，2 个原本就是）。什么都不会改变的选择，也会如实说明。
+- **在真正更改之前，用一句话说全。** “All 8 customers change: owner in 6, tags in 3.”（8 个客户都会改变：6 个改负责人，3 个改标签。）这个数字只计算确实会变得不同的记录，按钮上重复同一个数字。
+- **不能更改的，在顶部写出名字。** Harbor Supply 也被选中了，但它已锁定。它从一开始就不计入任何数字，并附上原因，而不是等做完之后才报错。
+- **一条被拒，不影响其余。** 你保存的那一刻，可能正有人在编辑某个客户。其他客户照样更改，表单底部说明哪一个没有改、为什么，并可以单独重试。
+- **提供撤销，而不是事先确认。** 撤销会让每条记录恢复原来的值，四个客户还给 Kenta，两个还给 Po-han，靠手工谁也恢复不了。先前的选择也一并回来，可以接着修正。
+- **条形显示结果。** 更改之后，条形按记录当前的值重新绘制，因此负责人一栏是长长的一段，外加被拒的那个客户的一小段。
+
+## 混合状态的复选框和标签 \{#mixed\}
+
+复选框可以表示是、否，也可以用短横线表示各条记录不一致。它缺的是回到短横线的办法：浏览器会把短横线变成对勾，此后就只剩两种状态。在这里，每按一次就前进一步：先是全部，再是全无，然后回到“Leave as it is”，复选框旁边的文字说明当前处于哪一步。所有记录都一致时，只有两步。
+
+标签从不整组替换。如果一个字段里写着“Beta, Case study”，它会把这两个标签写到每个客户上，并去掉没有显示出来的标签。因此每个标签都有自己的复选框，给没有它的客户加上，或从已有它的客户上去掉；没人动过的标签留在原处。新标签在这些标签下方输入。如果它已经存在，不论大小写是否一致，都改为勾选它自己的复选框。
+
+## 部分记录被拒绝时 \{#refused\}
+
+记录有几百条时，一句话写不下那些名字，完成时读者也可能已经在别的页面上。这时结果单独成为一张卡片：多少条改了、改成了什么，哪些没改、为什么，以及最晚到什么时候可以撤销。
+
+<PagePreview name="refused" title="部分记录被拒绝时" height={456} tabletHeight={456} phoneHeight={512} bodyClass="p-lg bg-surface-base fg-text-body text-sm" caption="本预览中的按钮不会打开任何页面。" html={`<section class="sheet container-inline max-w(560) mx-auto" aria-labelledby="bulk-edit-result-title">
+  <header class="flex flex-col gap-2xs px-lg px-md@container(width<12rem) pt-md pb-sm">
+    <h2 class="heading heading-sm" id="bulk-edit-result-title">211 of 214 customers changed</h2>
+    <p class="m(0) (text-wrap:balance)">Their owner is Yi-ching Lin now, and they have the tag Handover. Finished at 14:32.</p>
+  </header>
+  <div class="px-lg px-md@container(width<12rem) pb-xs">
+    <h3 class="heading heading-xs pt-xs pb-3xs">3 stay as they were</h3>
+    <ul class="list list-wrap" aria-label="Customers that did not change">
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#harbor-supply">Harbor Supply</a></p>
+          <p class="list-description">Misaki has locked it until its payment arrives.</p>
+        </div>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#linden-clinic">Linden Clinic</a></p>
+          <p class="list-description">Kenta was editing it at that moment.</p>
+        </div>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#bramble">Bramble Books</a></p>
+          <p class="list-description">It was merged into another customer in the meantime.</p>
+        </div>
+      </li>
+    </ul>
+  </div>
+  <footer class="flex flex-wrap items-center justify-between gap-md px-lg px-md@container(width<12rem) py-md bt(1) bt-solid b-line-hair">
+    <p class="m(0) fg-text-muted (flex:1_1_12rem)">You can undo it until tomorrow at 14:32.</p>
+    <div class="flex flex-wrap gap-xs grow(1) grow(0)@container(--lg)">
+      <button type="button" class="btn grow(1)">Undo</button>
+      <button type="button" class="btn btn-primary grow(1)">Edit these 3</button>
+    </div>
+  </footer>
+</section>`} />
+
+许多记录因同一个原因被拒时，原因只写一次并附上数量，如“18 are locked”（18 个已锁定），具体名字收进[折叠面板](/components/accordion)。
+
+## 哪些操作需要脚本 \{#script\}
+
+`edit.js` 与页面无关。`values(records, key)` 统计记录现有的值，`changed(record, change)` 给出一条记录更改后的样子，`effect(records, change)` 说明有多少条会变得不同，包括总数和各字段的数量。那句话、按钮和字段旁边的说明都从这里读取，因此不会互相矛盾。
+
+一次更改只包含选过的内容，标签与其他字段分开存放：
+
+```js
+{ owner: 'yiching', tags: { Beta: true, Asia: false } }
+```
+
+- `mount(root, { records, change, send, restore })` 启动示例。`send(names, change)` 返回它拒绝的记录，每条都附带原因；`restore(records)` 放回这些记录原来的值。`send` 调用失败时，底部说明什么都没有更改，各项选择仍然保留。
+- 只发送要更改的内容，而不是整条记录。这样，别人在此期间保存的其他内容会原样保留。
+- 如果选中的是符合筛选条件的全部记录，而不只是一页，浏览器手里就没有这些记录。让服务器统计各个值，并把筛选条件发给它，而不是发一份名单。
+- 短横线是脚本设置的属性（property），不是标记中的属性（attribute），因此标记里写不出来。表单如果要在脚本运行之前就能使用，就为值不一致的“是/否”字段提供三个[单选按钮](/components/radio)：“Leave as it is”“On”（开）和“Off”（关）。
+
+## 无障碍 \{#accessibility\}
+
+- 表单以其 `<h2>` 命名，每个控件以所在字段的名称命名。选择会带来什么，通过 `aria-describedby` 关联到控件，因此会随控件一起读出。
+- 每根条形都是一个列表。屏幕阅读器读作“Kenta 4, Yi-ching 2, Po-han 2”，没有任何信息要靠分辨深浅才能得到。
+- 带短横线的复选框会读作“混合”或“部分选中”。旁边的文字随每次按下而变化，因为单说“已选中”并不能表明它指的是全部 8 个。
+- 底部那句话设置了 `role="status"`，因此变化时会读出。按钮上写着同样的数字。
+- 更改正在发送时，各字段为 `inert`，按钮带有 `aria-busy="true"` 并保持焦点。随后焦点移到“Undo”（撤销），撤销之后再回到按钮。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['breakdown', 'checkbox', 'select', 'meter', 'tags', 'form', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['table-view', 'saved-views', 'import-mapping', 'save-bar', 'merge-records', 'tasks']} />

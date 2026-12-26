@@ -1,0 +1,103 @@
+---
+title: "일괄 편집"
+description: "여러 레코드를 한 번에 수정하는 폼입니다. 지금 들어 있는 값을 개수와 함께 보여 주고, 손댄 필드만 바꾸며, 레코드가 몇 개 바뀌는지 알려 줍니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+일괄 편집은 목록에서 선택한 여러 레코드를 한 번에 바꾸는 폼입니다. 레코드에 지금 들어 있는 값에서 시작합니다. 모두 같다면 그 값 하나를, 서로 다르다면 각각의 값과 개수를 보여 줍니다. 선택하는 일, 그리고 보관이나 삭제 같은 빠른 작업은 [테이블 뷰](/blocks/table-view)가 맡습니다. 사용자가 새 값을 골라야 할 때 이 블록을 사용하세요. 레코드가 하나라면 평범한 [폼](/components/form)을 사용하세요.
+
+<PagePreview name="default" title="일괄 편집" example="bulk-edit" touchHeight={{ desktop: 752, tablet: 832, phone: 1152 }} caption="새 담당자를 골라 둔 상태입니다. Beta 옆의 체크박스를 세 번 누르고, 태그를 하나 추가한 다음, 고객 정보를 변경해 보세요. 그중 한 곳은 거부됩니다. 이 미리보기 밖으로 전송되는 것은 없습니다." />
+
+블록은 복사해 사용하는 마크업입니다. 페이지의 텍스트 색상과 크기를 따르며, 미리보기에서는 body에 `fg-text-body text-sm` 클래스를 설정합니다. 각 블록은 크기 컨테이너이므로 자체 너비에 맞춰 배치가 바뀝니다.
+
+## 구성 요소 \{#anatomy\}
+
+- **지금 값은 막대로 보여 주며, 컨트롤보다 앞에 놓입니다.** 고객 네 곳은 Kenta, 두 곳은 Yi-ching, 두 곳은 Po-han이 담당합니다. 막대가 한 조각이면 모두 같은 값입니다. 빈 필드나 “Mixed”(혼합)라는 낱말로는 바꾸기 전에 꼭 알아야 할 그 한 가지가 빠집니다.
+- **건드리지 않은 필드는 모든 레코드에서 그대로 남습니다.** 컨트롤은 모두 더 흐린 잉크색의 “Leave as it is”(그대로 두기)에서 시작하고, 고른 것만 전송합니다. 빈 필드가 “비우라”는 뜻이 되는 일은 절대 없습니다.
+- **필드를 비우는 것은 별도의 선택지입니다.** “Nobody”(담당자 없음)와 “No region”(지역 없음)이 목록에 있으므로, 무언가를 놓친 탓에 고객 여덟 곳의 값을 비우는 일은 없습니다.
+- **선택마다 어떤 결과가 되는지 말합니다.** 담당자를 고르는 즉시 옆에 “6 change, 2 have it already”(6곳 변경, 2곳은 이미 같음)가 나타납니다. 아무것도 바꾸지 않는 선택도 그렇다고 말합니다.
+- **실제로 바꾸기 전에 한 문장이 전부 말합니다.** “All 8 customers change: owner in 6, tags in 3.”(고객 8곳이 모두 바뀜. 담당자 6곳, 태그 3곳.) 숫자는 실제로 달라질 레코드만 세며, 버튼에도 같은 숫자가 있습니다.
+- **바꿀 수 없는 것은 맨 위에서 이름을 밝힙니다.** Harbor Supply도 선택했지만 잠겨 있습니다. 작업이 끝난 뒤에 오류로 나타나는 것이 아니라, 처음부터 이유와 함께 모든 개수에서 빠져 있습니다.
+- **하나가 거부되어도 나머지는 그대로 바뀝니다.** 저장하는 순간에 누군가 고객 하나를 편집하고 있을 수 있습니다. 나머지는 바뀌고, 폼의 아래쪽 영역이 어느 곳이 왜 바뀌지 않았는지 말하며, 그곳만 다시 시도할 수 있습니다.
+- **확인을 받는 대신 실행 취소할 수 있게 합니다.** Undo(실행 취소)는 레코드마다 전에 있던 값을 돌려줍니다. 고객 네 곳에는 Kenta를, 두 곳에는 Po-han을 되돌리는 일이라 손으로는 누구도 복구할 수 없습니다. 고른 것도 함께 돌아와 고칠 수 있습니다.
+- **막대가 결과를 보여 줍니다.** 변경한 뒤에는 지금의 레코드로 막대를 다시 그리므로, 담당자는 긴 조각 하나와 거부된 고객을 나타내는 짧은 조각 하나가 됩니다.
+
+## 값이 섞인 체크박스와 태그 \{#mixed\}
+
+체크박스는 예와 아니요를 말할 수 있고, 가로줄로 레코드마다 값이 다르다는 것도 말할 수 있습니다. 없는 것은 가로줄로 돌아가는 길입니다. 브라우저는 가로줄을 체크 표시로 바꾸고, 그때부터 상태는 둘뿐입니다. 여기서는 누를 때마다 한 단계씩 넘어갑니다. 모두 적용, 모두 해제, 그리고 다시 “Leave as it is”이며, 체크박스 옆의 말이 지금 어느 단계인지 알려 줍니다. 모든 레코드의 값이 같으면 단계는 둘뿐입니다.
+
+태그는 절대 통째로 교체하지 않습니다. “Beta, Case study”가 든 필드라면 모든 고객에게 그 둘을 적고, 보여 주지 않은 태그는 없애 버릴 것입니다. 그래서 태그마다 체크박스가 따로 있어, 그 태그가 없는 고객에게 붙이거나 있는 고객에게서 뗍니다. 아무도 건드리지 않은 태그는 있던 곳에 그대로 있습니다. 새 태그는 그 아래에 입력합니다. 대소문자가 달라도 이미 있는 태그라면, 새로 만드는 대신 그 태그의 체크박스를 체크합니다.
+
+## 일부가 거부되었을 때 \{#refused\}
+
+레코드가 수백 개라면 이름을 한 문장에 다 담을 수 없고, 작업이 끝났을 때 사용자는 다른 페이지에 있을 수도 있습니다. 그래서 결과를 별도의 카드에 담습니다. 몇 개가 무엇으로 바뀌었는지, 무엇이 왜 바뀌지 않았는지, 언제까지 실행 취소할 수 있는지 알려 줍니다.
+
+<PagePreview name="refused" title="일부가 거부되었을 때" height={456} tabletHeight={456} phoneHeight={512} bodyClass="p-lg bg-surface-base fg-text-body text-sm" caption="이 미리보기의 버튼은 어디로도 이어지지 않습니다." html={`<section class="sheet container-inline max-w(560) mx-auto" aria-labelledby="bulk-edit-result-title">
+  <header class="flex flex-col gap-2xs px-lg px-md@container(width<12rem) pt-md pb-sm">
+    <h2 class="heading heading-sm" id="bulk-edit-result-title">211 of 214 customers changed</h2>
+    <p class="m(0) (text-wrap:balance)">Their owner is Yi-ching Lin now, and they have the tag Handover. Finished at 14:32.</p>
+  </header>
+  <div class="px-lg px-md@container(width<12rem) pb-xs">
+    <h3 class="heading heading-xs pt-xs pb-3xs">3 stay as they were</h3>
+    <ul class="list list-wrap" aria-label="Customers that did not change">
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#harbor-supply">Harbor Supply</a></p>
+          <p class="list-description">Misaki has locked it until its payment arrives.</p>
+        </div>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#linden-clinic">Linden Clinic</a></p>
+          <p class="list-description">Kenta was editing it at that moment.</p>
+        </div>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#bramble">Bramble Books</a></p>
+          <p class="list-description">It was merged into another customer in the meantime.</p>
+        </div>
+      </li>
+    </ul>
+  </div>
+  <footer class="flex flex-wrap items-center justify-between gap-md px-lg px-md@container(width<12rem) py-md bt(1) bt-solid b-line-hair">
+    <p class="m(0) fg-text-muted (flex:1_1_12rem)">You can undo it until tomorrow at 14:32.</p>
+    <div class="flex flex-wrap gap-xs grow(1) grow(0)@container(--lg)">
+      <button type="button" class="btn grow(1)">Undo</button>
+      <button type="button" class="btn btn-primary grow(1)">Edit these 3</button>
+    </div>
+  </footer>
+</section>`} />
+
+여러 레코드가 한 가지 이유로 거부되었다면 “18 are locked”(18곳이 잠겨 있음)처럼 이유와 개수를 한 번만 적고, 이름은 [아코디언](/components/accordion) 안에 넣으세요.
+
+## 스크립트가 필요한 동작 \{#script\}
+
+`edit.js`는 페이지를 전혀 모릅니다. `values(records, key)`는 레코드에 있는 값을 세고, `changed(record, change)`는 바뀐 뒤의 레코드를 반환하며, `effect(records, change)`는 전체와 필드별로 몇 개가 달라지는지 알려 줍니다. 문장, 버튼, 필드 옆의 줄이 모두 여기서 값을 읽으므로 서로 어긋날 수 없습니다.
+
+변경에는 고른 것만 담고, 태그는 나머지와 따로 둡니다.
+
+```js
+{ owner: 'yiching', tags: { Beta: true, Asia: false } }
+```
+
+- `mount(root, { records, change, send, restore })`가 예제를 시작합니다. `send(names, change)`는 거부한 레코드를 각각의 이유와 함께 돌려주고, `restore(records)`는 전에 있던 값을 되돌립니다. `send`가 reject하면 아래쪽 영역이 아무것도 바뀌지 않았다고 알리고, 고른 것은 남습니다.
+- 레코드 전체가 아니라 바꿀 것만 보내세요. 그래야 그사이 다른 사람이 저장한 것이 그대로 남습니다.
+- 한 페이지가 아니라 필터에 맞는 전부를 선택했다면 브라우저에는 그 레코드가 없습니다. 값은 서버가 세게 하고, 이름 목록 대신 필터를 보내세요.
+- 가로줄은 HTML 속성이 아니라 요소의 프로퍼티이므로 마크업에 적을 수 없습니다. 스크립트가 실행되기 전에도 작동해야 하는 폼이라면, 값이 섞인 예·아니요 항목에 [라디오 버튼](/components/radio) 세 개를 두세요. Leave as it is(그대로 두기), On(켬), Off(끔)입니다.
+
+## 접근성 \{#accessibility\}
+
+- 폼의 이름은 `<h2>`이고, 각 컨트롤의 이름은 필드의 이름입니다. 선택의 결과는 `aria-describedby`로 컨트롤에 연결되어 함께 읽힙니다.
+- 막대는 저마다 목록입니다. 스크린 리더는 “Kenta 4, Yi-ching 2, Po-han 2”라고 읽으며, 음영을 구별해야만 알 수 있는 것은 없습니다.
+- 가로줄이 있는 체크박스는 혼합 또는 부분 선택으로 읽힙니다. 옆의 말은 누를 때마다 바뀝니다. “checked”(선택됨)만으로는 8곳 모두라는 뜻이 전해지지 않기 때문입니다.
+- 아래쪽의 문장은 `role="status"`이므로 바뀌면 읽힙니다. 버튼도 같은 숫자를 말합니다.
+- 변경을 보내는 동안 필드는 `inert`이고, 버튼은 `aria-busy="true"`가 되어 포커스를 유지합니다. 그다음 포커스는 Undo로 가고, 실행 취소한 뒤에는 버튼으로 돌아갑니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['breakdown', 'checkbox', 'select', 'meter', 'tags', 'form', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['table-view', 'saved-views', 'import-mapping', 'save-bar', 'merge-records', 'tasks']} />

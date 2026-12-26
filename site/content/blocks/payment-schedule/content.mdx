@@ -1,0 +1,82 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A payment schedule splits one total into installments: a deposit, a payment at a milestone and the balance at the end. Use it while the terms are being written, on a quote or a contract. It shows one thing at all times, that the parts add up to the total, or by how much they do not. The document they belong to is an [invoice](/blocks/invoice). An amount that comes again every month is a [recurrence](/blocks/recurrence).
+
+<PagePreview name="default" title="Payment schedule" example="payment-schedule" touchHeight={{ desktop: 624, tablet: 624, phone: 848 }} caption="Change the deposit to 20%. The block says what is left and offers it to the final payment. Then choose another split. Nothing is saved." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **The whole is a bar.** A [breakdown](/components/breakdown) draws each payment as wide as its share. What has not been placed is an empty stretch of it, with its amount.
+- **The sum stands under its columns.** “Together” adds up the shares and the amounts, so the total over the form and the total under it can be held against each other.
+- **Changing one part does not change another.** Moving the rest around while someone types takes away numbers they had agreed on. The block says “$1,260.00 still to place.” and offers one button, which names the payment it would go to.
+- **Too much is said the same way**, “$5,040.00 more than the quote.”, and the same button takes it off again.
+- **Share and amount are both written in.** Some people agree on 30%, others on $4,000.00. Writing one writes the other, and the amount is the one that counts.
+- **What does not divide goes to the last payment, and the block says so.** A third of $1,000.00 is $333.33 twice and then $333.34. A payment that is a cent off without a word looks like a mistake.
+- **The usual splits are one press** on a [segmented](/components/segmented) control. None is chosen once a part has been written by hand, because then it is no longer that split.
+- **Each payment has a condition, not only a date**: when the quote is accepted, when the storefront is live, 30 days after that. The work decides when it is due.
+
+Save is never disabled. Pressed too early, it goes to what is in the way. Three parts are enough for most work. For more, repeat the row and its part of the bar: the script counts what is there.
+
+## As the customer reads it \{#customer\}
+
+Some weeks later the customer opens the same schedule from the other side and asks one thing: do I have to pay now? The heading answers it. Then the payments stand as [steps](/components/steps): the paid one with its day and receipt, the next with what it waits for, how you will hear of it and how long you have, and the last one quiet.
+
+<PagePreview name="customer" title="As the customer reads it" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={456} tabletHeight={456} phoneHeight={520} caption="The receipt is a link to a page this preview does not have." html={`<section class="sheet container-inline flex flex-col gap-xl p-lg p-xl@container(--xl) max-w(600) mx-auto" aria-labelledby="payments-title">
+  <header class="flex flex-col gap-3xs">
+    <p class="m(0) fg-text-muted">Storefront migration, quote Q-2026-0057</p>
+    <h2 class="heading" id="payments-title">Nothing to pay right now</h2>
+    <p class="m(0)">The next payment is $5,040.00, when your storefront is live.</p>
+  </header>
+  <ul class="breakdown" style="--breakdown-height: .75rem" aria-label="The $12,600.00 of the quote">
+    <li class="breakdown-item" style="--value: 3780"><span class="breakdown-label">Paid <span class="breakdown-value">$3,780.00</span></span></li>
+    <li class="breakdown-item breakdown-rest" style="--value: 8820"><span class="breakdown-label">Still to come <span class="breakdown-value">$8,820.00</span></span></li>
+  </ul>
+  <ol class="steps steps-vertical" aria-label="Payments">
+    <li class="steps-item">
+      <span class="steps-body grow(1)">
+        <span class="steps-title flex justify-between gap-md"><span>Deposit</span><span class="(font-variant-numeric:tabular-nums)">$3,780.00</span></span>
+        <span class="steps-description">Paid on <time datetime="2027-01-06">6 January 2027</time>. <a class="link" href="#">Receipt</a></span>
+      </span>
+    </li>
+    <li class="steps-item" aria-current="step">
+      <span class="steps-body grow(1)">
+        <span class="steps-title flex justify-between gap-md"><span>Middle payment</span><span class="(font-variant-numeric:tabular-nums)">$5,040.00</span></span>
+        <span class="steps-description">When the storefront is live, planned for <time datetime="2027-02-26">Friday 26 February</time>. We write to you that day, and you have 14 days to pay.</span>
+      </span>
+    </li>
+    <li class="steps-item">
+      <span class="steps-body grow(1)">
+        <span class="steps-title flex justify-between gap-md"><span>Final payment</span><span class="(font-variant-numeric:tabular-nums)">$3,780.00</span></span>
+        <span class="steps-description">30 days after that, about <time datetime="2027-03-28">28 March</time>.</span>
+      </span>
+    </li>
+  </ol>
+</section>`} />
+
+When a payment is due, the heading says “$5,040.00 to pay by 12 March” and the button to pay stands under it. A date that depends on the work is “planned for” or “about”, so it is not read as a promise.
+
+## What needs a script \{#script\}
+
+`split.js` has the arithmetic, in whole cents and hundredths of a percent, and nothing of the page. The server that writes the invoices can use the same module. `main.js` keeps one number for each payment and draws the fields, the bar and the sentence from it.
+
+Store the amounts, not the shares: a share is a way to write an amount, and 33.33% of a total is not a third of it. If the quote changes after the schedule was made, show the schedule again with what is left to place. Do not spread the difference by yourself.
+
+The schedule the customer reads has no script.
+
+## Accessibility \{#accessibility\}
+
+- Every field names its payment and its unit, as in “Share of the deposit, in percent”, since the % and the $ beside it are hidden from a screen reader.
+- What is left or too much is a sentence. The bar is a list with each share in words and adds nothing to it.
+- When a value is left, a `role="status"` says the new amount and whether the parts add up. It is quiet while someone types.
+- A value that is not a number keeps its place and is marked `aria-invalid` with the reason under it. The sums stay on the last one that was right.
+- After the button that places the rest, the focus is in the amount it went to. Save moves the focus to the field that is wrong, or to that button.
+- In the customer’s schedule the next payment has `aria-current="step"`, and “Paid on” is written out, not left to the mark.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['breakdown', 'segmented', 'input', 'select', 'steps', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['line-items', 'send-document', 'invoice', 'approval']} />

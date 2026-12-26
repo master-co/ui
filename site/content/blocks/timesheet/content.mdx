@@ -1,0 +1,59 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A timesheet is where somebody writes the hours they worked, by project and by day, and sends the week in for approval. It is filled in quickly and often late, so it is typed into like a spreadsheet, and it says in words what is still missing. For the hours at which one person can be reached, use [working hours](/blocks/working-hours); for amounts with a price, [line items](/blocks/line-items); for the one who decides, [approval](/blocks/approval).
+
+<PagePreview name="default" title="Timesheet" example="timesheet" touchHeight={{ desktop: 736, tablet: 736, phone: 968 }} caption="Press a zero under Friday and type 1:30, then an arrow key or Enter. Or leave Friday empty and copy it from last week. Wednesday is over ten hours and asks why. Nothing is sent." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **The headline is what is missing.** "7.5 hours missing" is the reason to open the page, and the line under it names the days: "Thursday has 6 of 8 hours, and Friday has none yet." Both follow every number. The extra hours of a long day count for the week, which is why it is 7.5 here and not 10.
+- **It moves like a sheet.** The arrow keys go from number to number, typing replaces the one under the focus, Enter goes down, Tab goes on, and Delete empties. Each number is an [editable](/components/editable).
+- **Hours are written the way each person writes them.** `1.5`, `1:30` and `90m` are the same, and all of them are shown as 1.5. What two decimals cannot say exactly is shown in minutes, so an hour and twenty minutes is 1:20 and not 1.33.
+- **Totals stand at both ends**: each project at the end of its line, each day at the foot of its column, and the week where the two meet. A day that is short or too long says so under its total.
+- **A long day asks for a reason before the week is sent**, in a field that is there only while a day is over ten hours. The one who approves would ask for it anyway.
+- **A closed project keeps its hours and takes no more.** Its line says when it was closed, and the days after that hold a dash and cannot be written in.
+- **Last week fills only the days that are empty.** The button names what it will do, "Copy Friday from last week". What was closed since is left out, and the line at the foot says so, with an undo.
+- **A wrong number stays where it was typed.** The reason stands in the line that shows how hours are written, so the table does not move, and the totals keep the last number that was right.
+
+A narrow container shows one day at a time. The seven days become a row of buttons, each with its total and a dot while something is wrong with it, so the foot of the table is still seen as a whole.
+
+A short week can be sent. Somebody may have had an afternoon off, and a sheet that refuses to go gets invented hours. The one who approves reads the same headline.
+
+## A week that was sent back \{#sent-back\}
+
+The note stands under the line it is about, and its number has a mark. Whoever opens the week sees at once which of the numbers is in question, and the rest stays as it was.
+
+<PagePreview name="sent-back" title="A week that was sent back" example="timesheet-sent-back" touchHeight={{ desktop: 680, tablet: 680, phone: 888 }} caption="Change the 2 on Thursday, or write an answer and leave it. Send the week again without either and it says what is missing." />
+
+There are two good replies to a note: another number, or a sentence that explains the one that is there. Either is enough. The note says what was changed, "changed from 2 to 4 hours", so the second look takes a moment.
+
+## What needs a script \{#script\}
+
+`hours.js` reads and writes hours, adds them up and puts the week in words. It has no part in the page, so a server can use the same module. `main.js` moves the focus, draws the totals and keeps what can be undone.
+
+- `mount(root, { days, today, projects, hours, last, expected, limit, note, save })` starts it.
+- `days` are the seven dates from Monday on, and `today` is the one a narrow container opens with, unless a note points to another.
+- `projects` have an `id`, a `name` and, once they are closed, the last day that takes hours. `hours` holds seven numbers for each project, and `last` the same for the week before.
+- `expected` is how much each day should have, and `limit` how much it may have without a reason.
+- `note` names the project, the day and the minutes that are in question. Its words stand in the markup.
+- `save` receives the hours, the reason and the answer. When it throws, the week stays open and says that nothing was sent.
+
+All of it is counted in whole minutes. Save each number as it is changed too, in a draft of its own, so that a closed tab costs nothing, and check on the server that a project was open on that day.
+
+## Accessibility \{#accessibility\}
+
+- It is a [table](/components/table) with the days as column headers and the projects as row headers. Each number is a button named by its day, its project and what it holds.
+- The arrow keys are an addition. Every number is reached with Tab, and Enter opens it.
+- While a number is typed, any arrow key leaves it. In one that was opened with Enter or a press, the left and right arrows move the caret.
+- Escape puts the old number back. Control or Command with Z takes back the last change while the focus is on a number.
+- After a change a `role="status"` says the total of the day and what is missing from the week, once.
+- A wrong number is `aria-invalid` and described by the reason. Sending the week returns to it.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['table', 'editable', 'segmented', 'input', 'menu', 'badge', 'avatar', 'heading', 'surface', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['approval', 'line-items', 'time-off', 'shifts', 'working-hours']} />

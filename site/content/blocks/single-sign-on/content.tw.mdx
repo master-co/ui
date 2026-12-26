@@ -1,0 +1,139 @@
+---
+title: "單一登入"
+description: "為工作區設定 SAML 或 OpenID Connect：先交換網址，用自己的帳戶測試，看清楚傳回了什麼，然後才對所有人強制使用。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+單一登入讓一家公司的人用工作帳戶打開產品。工作區的擁有者就在這個區塊設定它，可以使用 SAML 或 OpenID Connect，並依照唯一不會把任何人鎖在門外的順序進行：先和身分識別提供者交換網址，再用自己的帳戶測試，最後才強制使用。要讓一個人用其他地方的帳戶登入，請用[已連結的帳戶](/blocks/linked-accounts)。要證明網域屬於公司，請用[網域驗證](/blocks/domain-verification)，它要在這之前完成。
+
+<PagePreview name="default" title="單一登入" example="single-sign-on" caption="傳回的電子郵件不對。為它選擇另一個欄位，再看看最後一步。接著打開第一步，選擇 OpenID Connect，傳回的內容就會作廢。不會詢問任何提供者，也不會把任何人鎖在門外。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **還不能做的事，位置比較低。** 三個步驟共用一個[托盤](/components/surface#tray)。前兩步是面板，最後一步平放在托盤裡，有一個鎖，沒有按鈕。測試結果正確時，它會升起成為面板，按鈕也才會出現。
+- **測試會顯示傳回了什麼。** 綠色勾號只能說明有東西傳回。這裡則照提供者送來的樣子，列出電子郵件地址、姓名和群組，因此知道自己地址的人，一眼就看得出 `skim` 不對。
+- **欄位有誤時，在看到它的地方就能改正。** 每個值都有一個[下拉選單](/components/select)，列出提供者使用的名稱。選擇另一個名稱，就會重新讀取同一份回應，不必再去提供者那裡一趟。
+- **「This is you」（這就是你）是必要條件。** 讀者自己的地址傳回之前，最後一步都不會打開。用同事的帳戶測試，只能證明同事進得去，不能證明擁有者也進得去。姓名或群組有誤時，它同樣不會打開，步驟中的句子會說明是哪一項。
+- **修改網址之後，測試結果就作廢。** 第一步隨時可以修改，但修改之後，傳回的值會消失，最後一步也會再次關閉。測試過的是什麼，強制使用的就是什麼。
+- **最後一步說明誰用什麼方式登入。** 前兩列加起來，就是區塊頂端的 212 人。地址不在公司網域的人，在公司的提供者那裡沒有帳戶，因此由擁有者在這裡決定他們怎麼登入。
+- **擁有者保留第二條路。** 提供者故障的那天，如果沒有人能用其他方式進來，就沒有人能關閉單一登入。
+- **按鈕寫出人數**，也在同一個位置收回：先是「Require for 209 people」（對 209 人強制使用），之後是「Stop requiring it」（停止強制使用）。強制使用期間，按鈕上方的所有選擇都會鎖定。
+
+## 提供者拒絕時 \{#refused\}
+
+有時候傳回的只有一則訊息，而且是寫給開發提供者軟體的人看的。請用一句話說明哪裡不對，把不一致的兩個值上下排列，並用[醒目標記](/components/mark)標出差異。訊息本身放在它們下方，因為客服會需要它。
+
+<PagePreview name="refused" title="提供者拒絕時" height={400} tabletHeight={400} phoneHeight={544} behaviors bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="sheet container-inline max-w(640) mx-auto" aria-labelledby="sso-refused-title">
+  <div class="flex flex-col gap-lg wrap-anywhere p-md p-lg@container(--lg)">
+    <header class="flex items-start gap-md">
+      <span class="icon-frame icon-frame-xs icon-frame-danger hidden@container(--max-3xs)" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6" transform="rotate(180 8 8)"/><circle cx="8" cy="5" r="0.5" fill="currentColor" stroke="none" transform="rotate(180 8 8)"/><path d="M8 8L8 11" transform="rotate(180 8 8)"/></svg></span>
+      <div class="flex flex-col gap(1) min-w(0)">
+        <h2 class="heading heading-sm" id="sso-refused-title">Your provider refused the test</h2>
+        <p class="m(0) (text-wrap:pretty)">It knows Atlas by another entity ID. The two must be the same, down to the last slash.</p>
+      </div>
+    </header>
+    <dl class="data-list data-list-ruled">
+      <div class="data-list-item">
+        <dt class="data-list-term">Atlas is</dt>
+        <dd class="data-list-value"><span class="flex items-center justify-between gap-2xs min-h(32)"><code class="code min-w(0)" id="sso-refused-right">https://atlas.dev/sso/<wbr>northwind</code><button type="button" class="btn btn-quiet btn-square btn-sm copy" commandfor="sso-refused-right" command="--copy" aria-label="Copy the right entity ID"><svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg><svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg></button><output class="copy-status"></output></span></dd>
+      </div>
+      <div class="data-list-item">
+        <dt class="data-list-term">Your provider has</dt>
+        <dd class="data-list-value"><span class="flex items-center min-h(32)"><code class="code min-w(0)">https://atlas.dev/sso/<wbr>northwind<mark class="mark">/</mark></code></span></dd>
+      </div>
+    </dl>
+    <p class="m(0) fg-text-strong (text-wrap:pretty)">At login.northwind.example, open the application you made for Atlas, take the slash off the end of its entity ID, and test again.</p>
+    <div class="flex flex-wrap items-center justify-between gap-md row-gap-sm">
+      <p class="m(0) text-xs fg-text-muted grow(1) basis(200) min-w(0)">Its own words were “audience mismatch”, <span class="inline-block">reference 8f2c-41, at 14:20.</span></p>
+      <button type="button" class="btn btn-primary grow(1)@container(--max-sm)">Test again</button>
+    </div>
+  </div>
+</section>`} />
+
+常見的原因有五個：entity ID、回覆網址、已經停用的憑證、差了幾分鐘的時鐘，以及提供者沒有允許使用這個應用程式的帳戶。請說明是哪一個，以及要在哪裡修改。如果是其他原因，就照原樣顯示訊息。
+
+## 強制使用之後 \{#required\}
+
+設定完成之後，這個頁面一年才會看一次，而且通常很匆忙：憑證要到期了。這是另一個工作區，時間是將近一年後。最先寫的是日期，接著是那天會發生什麼，然後是該找誰。下方仍是設定時的那三列，現在寫的則是後來的情況。
+
+<PagePreview name="required" title="強制使用之後" height={576} tabletHeight={576} phoneHeight={808} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="container-inline max-w(720) mx-auto" aria-labelledby="sso-on-title">
+  <div class="flex flex-col gap-lg wrap-anywhere">
+    <header class="flex flex-col gap-2xs">
+      <div class="flex flex-wrap items-center gap-xs">
+        <h2 class="heading heading-lg" id="sso-on-title">Single sign-on</h2>
+        <span class="badge badge-dot badge-success">Required</span>
+      </div>
+      <p class="m(0) fg-text-muted (text-wrap:pretty)">The 64 people of Lumen open Atlas through login.lumen.example, <span class="inline-block">since <time datetime="2026-01-12">12&nbsp;January</time>.</span></p>
+    </header>
+    <div class="alert alert-warning">
+      <svg class="icon alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3L5.9994 1.9755A0.5 0.5 0 0 0 5.0054 1.9266L5 2V3H3.5A1.4999 1.4999 0 0 0 2 4.5V13A1.4999 1.4999 0 0 0 3.5 14.5H8.4985A4.2954 4.2954 0 0 1 7.6761 13.5H3.5A0.5002 0.5002 0 0 1 3 13V7H13V7.4237Q13.5448 7.6554 14 8.0233V4.5A1.4999 1.4999 0 0 0 12.5 3H11L10.9994 1.9755A0.5 0.5 0 0 0 10.0054 1.9266L10 2V3H6ZM10 4.5V4H6L5.9994 4.5245A0.5 0.5 0 0 1 5.0054 4.5734L5 4.5V4H3.5A0.5002 0.5002 0 0 0 3 4.5V6H13V4.5A0.5002 0.5002 0 0 0 12.5 4H11L10.9994 4.5245A0.5 0.5 0 0 1 10.0054 4.5734L10 4.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><circle cx="11.3333" cy="11.3333" r="3"/><path d="M11.3333 10L11.3333 11.2263A0.2 0.2 0 0 0 11.4224 11.3927L12.3333 12"/></svg>
+      <div class="alert-body min-w(0)">
+        <p class="alert-title">The certificate ends in 21&nbsp;days, on <time datetime="2027-01-15">Friday 15&nbsp;January</time></p>
+        <p class="alert-description">After that, nobody can sign in with a work account. Ask whoever runs login.lumen.example to publish the next certificate beside this one. Atlas takes both until the old one ends.</p>
+        <div class="flex flex-wrap gap-xs pt-sm">
+          <button type="button" class="btn btn-sm">Look for a new one</button>
+          <a class="btn btn-sm" href="mailto:it@lumen.example?subject=The%20certificate%20for%20Atlas%20ends%20on%2015%20January">Write to them</a>
+        </div>
+      </div>
+    </div>
+    <ul class="sheet list list-wrap px-md px-lg@container(--xl) py-2xs" aria-labelledby="sso-on-title">
+      <li class="list-row">
+        <div class="list-body">
+          <h3 class="list-title">62 people at lumen.example</h3>
+          <p class="list-description">58 of them signed in this week. One was refused on <time datetime="2026-12-23">Wednesday</time>: Haruto Takahashi, whose work account is new and has no address yet.</p>
+        </div>
+        <span class="list-end">Work account only</span>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <h3 class="list-title">2 people with another address</h3>
+          <p class="list-description">Kenta Nakamura and Ji-hoon Park, with a password and a second step</p>
+        </div>
+        <span class="list-end"><button type="button" class="btn btn-quiet btn-sm btn-hang-end">Change<span class="sr-only"> how the 2 people sign in</span></button></span>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <h3 class="list-title">The 2 owners, on a day the provider is down</h3>
+          <p class="list-description">Misaki Sato and Mei-ling Wang, with a passkey. Last tried on <time datetime="2026-10-06">6&nbsp;October</time>.</p>
+        </div>
+        <span class="list-end"><button type="button" class="btn btn-quiet btn-sm btn-hang-end">Try it<span class="sr-only"> now: sign in as an owner with a passkey</span></button></span>
+      </li>
+    </ul>
+    <div class="flex justify-end">
+      <button type="button" class="btn btn-quiet btn-hang-end">Stop requiring it</button>
+    </div>
+  </div>
+</section>`} />
+
+- **趁還來得及處理時提出警告**：60 天前，接著 21 天前，最後一週則每天都要，並同時寫信給擁有者。沒有人會為了看看有沒有東西快到期，而打開這個頁面。
+- **第二條路附有日期。** 從十月起就沒有人試過的通行金鑰，可能在一支已經賣掉的手機上。
+- **每次拒絕都寫出姓名。** 星期三有一個人進不來，就代表客服會接到一通電話。請在電話打來之前，就寫出是誰、為什麼。
+
+## 伺服器要遵守的規則 \{#server\}
+
+- 自上次修改之後還沒有測試過的設定，無論頁面送來什麼，都不能強制使用。
+- 只接受經過簽署、指定給這個工作區、最多幾分鐘前產生，而且以前沒有收過的回應。請從經過簽署的部分讀取地址。
+- 只有已驗證網域的地址，才信任提供者的說法。否則，某個工作區的擁有者就能以任何人的身分登入。
+- 開始強制使用時，不要動現有的工作階段。要不要結束它們是另一個決定，請在[登入中的裝置](/blocks/sessions)裡進行。
+- 有人離開公司時，提供者那裡的帳戶會移除，但這裡的工作階段可能還會持續好幾天。每次更新工作階段時，都請再次詢問提供者。
+
+`mount(root, { address, sent, read, test, require, release })` 接收讀者自己的 `address`、上次測試傳回的 `sent`（或 `null`），以及四個呼叫。網址修改後，由 `read` 回應；`test` 會回應傳回的欄位；`require` 和 `release` 則開始和停止強制使用。任何一個 reject 時，什麼都沒有改變，頁面也會說明這一點。
+
+## 無障礙 \{#accessibility\}
+
+- 區塊是一個 `<section>`，以它的 `<h2>` 命名。步驟是一份有序清單，每一步都有一個 `<h3>`。
+- 第一步是原生的 `<details>`，沒有腳本也能打開。它的標題和下方的摘要放在 `<hgroup>` 中。
+- 傳回的內容是一個表格，因此讀到每個值時，都會連同它的列和欄一起讀出。每個下拉選單都有名稱，例如「Email is read from」（電子郵件讀取自），值下方的句子則是它的說明。
+- 有誤的值會用文字說明，並加上 `aria-invalid`；紅色絕不單獨傳達任何訊息。
+- 每次選擇之後，`role="status"` 會讀出新的值，最後一步打開時也會說明。焦點留在下拉選單上。
+- 處理期間，按鈕帶有 `aria-busy="true"`，保有焦點，再按一次也不會有任何作用。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['surface', 'accordion', 'table', 'select', 'list', 'icon-frame', 'segmented', 'copy', 'input', 'data-list', 'mark', 'alert', 'badge', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['domain-verification', 'linked-accounts', 'two-factor', 'members', 'permissions', 'audit-log']} />

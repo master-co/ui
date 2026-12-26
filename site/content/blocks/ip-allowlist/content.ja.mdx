@@ -1,0 +1,87 @@
+---
+title: "IP 許可リスト"
+description: "ワークスペースへの接続元を、ネットワークで制限します。範囲ごとに名前を付け、今週来た人のうち、誰が拒否されるかを見て、自分を締め出さずに有効にします。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+IP 許可リストは、誰がログインしているかにかかわらず、どのネットワークからワークスペースを開けるかを決めます。危険は、このブロック自体にあります。範囲を 1 つ間違えるだけで、入力した本人が締め出されるからです。そのため、利用者が今いる場所から始め、リストが実際に誰かを拒否する前に、今週来た人たちがどうなるかを示します。スクリプトを実行する場所ではなく、スクリプトにできることを制限するには、スコープを絞った [API キー](/blocks/api-keys)を渡します。端末を 1 台ログアウトさせるには、[アクティブなセッション](/blocks/sessions)を使います。
+
+<PagePreview name="default" title="IP 許可リスト" example="ip-allowlist" caption="自分が今いるネットワークの「Taipei office」を削除し、変化する 3 か所を見てください。続けて、198.51.100.0/24 や、間違いのあるアドレスを入力してみてください。何も保存されず、誰も拒否されません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **利用者自身のアドレスを、いちばん上に置きます。** タイトルと同じ大きさで示し、その横に、このアドレスを許可しているネットワークを添えます。自分のアドレスを知っている人はほとんどいませんが、ここではすべてがそれで決まります。どのネットワークにも含まれなくなると、[バッジ](/components/badge)がそのことを伝え、このアドレスだけをリストに加えるボタンが現れます。
+- **リストは、試験運用から始まります。** 試験運用中は誰も拒否されず、来た人をリストと照らし合わせるだけです。リストを変えるたびに、結果が 2 列目にすぐ現れます。見込みではなく、実際のアクセスで確かめられます。
+- **拒否されることになる人を、先頭に置きます。** 2 人のうち 1 人はソウルの自宅で働いていて、リストに 1 行加える必要があります。もう 1 人は午前 3 時にリスボンからログインした人で、リストが必要な理由そのものです。ブロックには 2 人の区別がつかないため、場所と時刻を示し、どちらにも「Let in」（許可）を用意します。
+- **範囲には名前があります。** `198.51.100.128/25` では、1 年後には何のことかわかりませんが、「Old VPN」（以前の VPN）ならわかります。その下に、追加した人と最後に使われた日を示します。なくしてよい範囲は、それで見つかります。
+- **削除したネットワークは、元の場所に残ります。** それで誰が締め出されるかを伝え、「Remove」（削除）の代わりに「Undo」（元に戻す）を置きます。先に確認を求めることはしません。リストを保存するまで、何も効力を持たないからです。
+- **自分を締め出すこともできますが、そのことをはっきり伝えます。** 今日は自宅で働いていて、オフィスだけを許可したい人には、それが正しい設定です。[チェックボックス](/components/checkbox)の文は本人の言葉として書き、サーバーは 10 分の猶予を与えます。その間に、リストにあるネットワークからのアクセスがなければ、リストは試験運用に戻ります。
+- **下部の文は、まず利用者自身について、次にほかの人について伝えます。** 「You stay in. 2 of the 6 who came would be turned away.」（あなたは引き続き入れます。来た 6 人のうち 2 人は拒否されます。）変更のたびに書き換え、対応するボタンの横に置きます。
+
+## 範囲に含まれるもの \{#ranges\}
+
+`203.0.113.0/24` を貼り付ける人のほとんどは、それを誰かから受け取っています。入力している間、フィールドの下の行が、まずそれが何かを、最初と最後のアドレス、そしてその数で伝えます。次に、それで何が起こるかを伝えます。誰を許可し、どの範囲を含むかです。この行は、次のような場合に答えます。
+
+- **数字の打ち間違い。** 「300 is too high. Each number goes from 0 to 255.」（300 は大きすぎます。それぞれの数字は 0 から 255 までです。）伝えるのは、フィールドを離れたときです。途中まで入力したアドレスは、まだ間違いではないからです。
+- **範囲の中のアドレス。** `198.51.100.9/24` のような場合です。範囲は `198.51.100.0/24` と読み取り、行に「For 198.51.100.9 alone, leave out the /24.」（198.51.100.9 だけなら、/24 を省いてください。）と加えます。
+- **別の範囲に含まれる範囲。** 「Taipei office covers this already.」（すでに Taipei office に含まれています。）追加はしません。追加すると、後で削除した人が、実際には何も変わっていないのに、これで誰かを締め出したと思い込んでしまうからです。
+- **別の範囲を含む範囲。** これは追加し、何を含むかを行に名前で示します。小さいほうの範囲は、誰かが削除するまで残ります。
+- **建物の中のアドレス。** `10.0.0.7` のような場合です。サーバーからは見えないアドレスなので、行には、サーバーから見えるほうのアドレスを示します。
+- **IPv6。** グループの区切りで終わる範囲は、「Every address that begins with 2001:db8:4a:」（2001:db8:4a: で始まるすべてのアドレス）のように、先頭の部分で伝えます。アドレスの数は、この例では 25 桁にもなり、誰の役にも立ちません。
+
+## 拒否された人に見える画面 \{#turned-away\}
+
+拒否された人は、何も間違ったことをしていません。エラーページを見せると、自分のアカウントに問題がないかを探し始めてしまいます。ワークスペースがここからは開かないこと、どのアドレスが見えたか、誰が変更できるかを伝えます。アドレスは依頼と一緒に送られるため、誰も読み上げる必要はありません。
+
+<PagePreview name="turned-away" title="拒否された人に見える画面" height={504} tabletHeight={504} phoneHeight={616} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="container-inline max-w(440) mx-auto" aria-labelledby="ip-turned-title">
+  <div class="sheet p-lg flex flex-col gap-lg">
+    <span class="icon-frame" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17.9167C7.5 15.4167 4.1667 12.0833 4.1667 8.3333A5.8333 5.8333 0 0 1 15.8333 8.3333C15.8333 12.0833 12.5 15.4167 10 17.9167Z"/><circle cx="10" cy="8.3333" r="2.25"/></svg></span>
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading" id="ip-turned-title">Atlas Labs does not open from here</h2>
+      <p class="m(0) fg-text-muted (text-wrap:pretty)">It opens only from the networks on its list, and yours is not one of them. Nothing is wrong with your account.</p>
+    </div>
+    <dl class="data-list">
+      <div class="data-list-item"><dt class="data-list-term">You are at</dt><dd class="data-list-value (font-variant-numeric:tabular-nums)">198.51.100.41</dd></div>
+      <div class="data-list-item"><dt class="data-list-term">Signed in as</dt><dd class="data-list-value">Seo-yeon Kim</dd></div>
+      <div class="data-list-item"><dt class="data-list-term">Who decides</dt><dd class="data-list-value">Yi-ching Lin, owner</dd></div>
+    </dl>
+    <div class="flex flex-col gap-sm">
+      <button type="button" class="btn btn-primary">Ask to be let in</button>
+      <p class="m(0) text-xs fg-text-muted (text-wrap:pretty)">Your name and this address go with it. Your other workspaces open as before.</p>
+    </div>
+  </div>
+</section>`} />
+
+表示するのは、ログインの前ではなく後です。部外者にとっては、オーナーの名前も、リストがあるという事実も、すでに手がかりになるからです。
+
+## サーバー側の処理 \{#server\}
+
+`mount(root)` は、サンプルを止めてページを元に戻す関数を返します。受け取るオプションは 3 つです。
+
+- `address` は、サーバーから見た利用者のアドレスです。ページだけでは調べられません。プロキシの後ろにある場合は、自社のプロキシが書き込むヘッダーから取得し、ブラウザーが送れるヘッダーからは決して取得しないでください。
+- `on` は、ページを開いた時点でリストが有効かどうかを示します。
+- `save({ on, networks, back })` は、リストを保存します。`networks` は、それぞれの `name` と `range` を持ちます。`back` は、リストが試験運用に戻るまでの分数か、0 です。何も変わらなかった場合は reject し、下部の文がそのことを伝えます。
+
+隣にある `ranges.js` は、入力された内容を読み取り、範囲を比べます。ページがなくても動くため、サーバーでも同じファイルを使えます。サーバーでも範囲を読み取り直し、利用者が引き続き入れるかどうかを、もう一度確かめてください。ページを開いてから保存するまでの間に、ノートパソコンのネットワークが変わることがあります。
+
+行は、アクセスごとではなく、1 人に 1 行にします。複数の場所から来た人については、拒否されることになる場所を示します。この例では Haruto がそうで、ほとんどの日は台北のオフィスにもいます。リストを変更するたびに、変更前と変更後の範囲を[監査ログ](/blocks/audit-log)に記録します。
+
+## アクセシビリティ \{#accessibility\}
+
+- ブロックは、`<h2>` を名前とする `<section>` です。ネットワークとアクセスは、それぞれ `<h3>` のあるセクションで、中身は本物のリストです。どの行にも `<h4>` があります。
+- 「Remove」と「Let in」には、`sr-only` の末尾として行の名前を含めます。「Remove Tokyo office」（Tokyo office を削除）、「Let in Seo-yeon Kim」（Seo-yeon Kim を許可）のようになります。
+- 変更は、`role="status"` の行が一度だけ伝えます。まず何をしたかを、続けて下部の文を読み上げます。範囲に何が含まれるかを伝えるのは、キーを押すたびではなく、フィールドを離れたときです。
+- 2 つのフィールドは、どちらも `aria-describedby` でその下の行を参照します。間違っているフィールドには `aria-invalid="true"` を付け、フォーカスを移します。
+- フォーカスは、押したボタンに残ります。「Let this address in」（このアドレスを許可）は、役目を終えるとなくなるため、フォーカスはアドレスに移ります。
+- 狭いページでは、ネットワークがアクセスの上に来ます。「Let in」を押して上に行が増えると、その高さの分だけページがスクロールするため、ボタンは指の下に留まります。
+- 赤い色だけに頼ることはありません。「Would be turned away」（拒否されます）と「Not on the list」（リストにありません）が、言葉で伝えます。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['surface', 'list', 'badge', 'button', 'input', 'checkbox', 'avatar', 'icon-frame', 'heading', 'data-list', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['api-keys', 'sessions', 'audit-log', 'single-sign-on', 'two-factor', 'webhooks']} />

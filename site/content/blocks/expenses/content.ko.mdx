@@ -1,0 +1,113 @@
+---
+title: "경비 청구"
+description: "영수증에서 시작하는 경비 청구입니다. 금액을 표시한 영수증 사진, 거기서 읽어 확인을 기다리는 내용, 다른 통화의 환율, 한도, 돌려받는 합계를 보여 줍니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+경비 청구는 업무에 쓴 자기 돈을 돌려받는 방법이며, 경비 환급 신청이라고도 합니다. 영수증은 이미 사진으로 찍어 두었으므로, 이 블록은 빈 폼으로 시작하지 않습니다. 영수증마다 거기서 읽은 내용을 옆에 놓고 맞는지 묻습니다. 청구를 결정하는 사람에게는 [결재](/blocks/approval)가 필요합니다. 손으로 적는 행은 [품목 편집](/blocks/line-items)으로 다루고, 아무도 읽을 필요가 없는 파일은 [파일 업로드](/blocks/file-upload)에 맡기세요.
+
+<PagePreview name="default" title="경비 청구" example="expenses" caption="이유를 적지 않고 That is right(맞습니다)를 누른 다음, 한도만 청구해 보세요. 금액을 고쳤다가 읽은 값으로 되돌려 보세요. 다음 영수증은 두 번 청구한 것이 아닌지 묻습니다. 전송되는 것은 없으며, 추가한 사진은 페이지를 벗어나지 않습니다." />
+
+블록은 복사해 사용하는 마크업입니다. 페이지의 텍스트 색상과 크기를 따르며, 미리보기에서는 body에 `fg-text-body text-sm` 클래스를 설정합니다. 각 블록은 크기 컨테이너이므로 자체 너비에 맞춰 배치가 바뀝니다.
+
+## 구성 요소 \{#anatomy\}
+
+- **사진이 먼저 오고, 그 위에 금액이 표시되어 있습니다.** 영수증은 [티켓](/components/ticket)이고 합계는 잉크색으로 채운 [강조 표시](/components/mark)이므로, 눈이 종이의 숫자에서 필드의 숫자로 옮겨 갑니다. “Day”(날짜) 필드에 포커스가 있는 동안에는 합계 대신 날짜가 잉크색으로 채워집니다.
+- **읽은 내용은 제안입니다.** 제목은 “Is this right?”(이 내용이 맞나요?)라고 묻고, 영수증은 누군가 맞다고 답한 뒤에야 합계에 들어갑니다. 값을 고치면 제목 아래의 줄이 원래 무엇으로 읽었는지 말하고, 버튼 하나로 그 값을 되돌릴 수 있습니다.
+- **청구는 결론부터 보여 줍니다.** 1월 8일 금요일에 $170.39를 받는다는 것과, 아직 들어가지 않은 영수증이 몇 장인지입니다. 맞다고 답할 때마다 금액이 늘어납니다.
+- **다른 통화에는 환율과 그 환율의 날짜가 따라옵니다.** “$120.00 at ₩1,450 to the dollar, the rate of 10 December.”($120.00, 1달러에 ₩1,450, 12월 10일 환율)처럼 씁니다. 일요일의 영수증에는 그 전 금요일의 환율을 적용하며, 줄에 적힌 날짜로 그것을 알 수 있습니다.
+- **한도는 넘은 자리에서 계산해 보여 줍니다.** 얼마를 넘었는지, 식사 한 번에 한 사람당 얼마까지 쓸 수 있는지, 세 사람이면 얼마가 되는지 말합니다. 그다음 길은 두 가지입니다. 결정하는 사람에게 이유를 적거나, “Claim $105.00 only”($105.00만 청구)를 누릅니다.
+- **같은 영수증이 두 번 있으면 묻습니다.** 사흘 안에 같은 통화로 같은 금액이 또 있으면 중복일 수도 있고, 하룻밤 더 묵은 것일 수도 있습니다. 블록은 상대 영수증이 무엇인지 말하고, 누르면 그것을 엽니다. 그리고 지금 보는 영수증을 빼거나 둘 다 둘 수 있게 합니다.
+- **영수증이 없어도 되지만, 정해진 금액까지입니다.** $25.00까지는 한 줄 적으면 됩니다. 그보다 많으면 영수증을 요구하거나, 영수증이 없는 이유를 묻습니다.
+- **뺀 영수증은 행을 남기며**, 금액 자리에 Undo(실행 취소)가 놓입니다. 다른 행은 제자리에 있습니다.
+- **다음에 할 일이 주요 버튼입니다.** 답을 기다리는 영수증이 있으면 “That is right”, 중복일 수 있는 영수증이면 “Take this one out”(이 영수증 빼기), 모든 영수증을 살펴본 뒤에는 “Send to Po-han”(Po-han에게 보내기)입니다.
+
+공간이 56rem보다 좁으면 청구와 열린 영수증이 번갈아 나오며, “All receipts”(모든 영수증)를 누르면 돌아갑니다. 여기서는 영수증 자체를 마크업으로 그렸습니다. 제품에서는 사진입니다. `alt`에 가게, 날짜, 합계를 적은 `<img>`를 쓰고, 글자를 찾은 자리 위에 표시를 겹쳐 놓습니다. 사진을 [이동 및 확대](/components/pan-zoom)로 감싸면 작은 글씨도 읽을 수 있습니다.
+
+## 승인 결과 \{#agreed\}
+
+답을 받은 뒤의 같은 청구입니다. 합계와 받는 날은 맨 위의 제자리에 있고, 차액은 한 번만 말하며, 이유는 행보다 앞에 놓입니다. 금액이 깎인 영수증에만 금액이 두 개 있고 이유를 말하는 줄이 붙으므로, 열을 비교하지 않아도 찾을 수 있습니다.
+
+<PagePreview name="agreed" title="승인 결과" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={744} tabletHeight={744} phoneHeight={792} html={`<section class="container-inline max-w(560) mx-auto" aria-labelledby="expenses-agreed-title">
+  <div class="sheet flex flex-col gap-lg p-md p-lg@container(--xs) p-xl@container(--md)">
+    <header class="flex flex-col gap-3xs">
+      <p class="flex flex-wrap items-center gap-xs m(0) fg-text-muted">Expense claim <span class="badge badge-sm badge-success">Agreed</span></p>
+      <h2 class="heading" id="expenses-agreed-title">Seoul, 10 and 11&nbsp;December</h2>
+    </header>
+    <div class="stat">
+      <p class="stat-label">You get back</p>
+      <p class="stat-value">$275.39</p>
+      <p class="stat-description">On <time datetime="2027-01-08">Friday 8&nbsp;January</time>, to your account ending 0926. It is $15.00 less than you claimed.</p>
+    </div>
+    <figure class="quote">
+      <blockquote class="quote-body"><p class="quote-text">The limit is the same when we invite customers. Ask me before the next dinner, and I can raise it.</p></blockquote>
+      <figcaption class="quote-source">
+        <span class="avatar avatar-sm"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt="" width="24" height="24"></span>
+        <span><span class="quote-name">Po-han Chen</span>on <time datetime="2026-12-28">Monday 28&nbsp;December</time></span>
+      </figcaption>
+    </figure>
+    <div class="scroll-area scroll-area-inline mx(-16)" role="region" aria-label="Receipts and what they bring back" tabindex="0">
+      <table class="table table-baseline table-compact w-full (--table-padding-x:1rem)">
+        <caption class="sr-only">What each receipt brings back</caption>
+        <thead>
+          <tr class="table-row"><th class="table-heading" scope="col">Receipt</th><th class="table-heading table-numeric" scope="col">You get back</th></tr>
+        </thead>
+        <tbody>
+          <tr class="table-row">
+            <th class="table-cell table-primary" scope="row">Taxi to the airport</th>
+            <td class="table-cell table-numeric fg-text-strong">$39.06</td>
+          </tr>
+          <tr class="table-row">
+            <th class="table-cell table-primary" scope="row">Airport train</th>
+            <td class="table-cell table-numeric fg-text-strong">$7.59</td>
+          </tr>
+          <tr class="table-row">
+            <th class="table-cell table-primary" scope="row">Dinner with Seo-yeon and Ji-hoon<span class="block font-regular fg-text-muted">Up to the limit for 3 people</span></th>
+            <td class="table-cell table-numeric fg-text-strong"><span class="sr-only">Claimed </span><s class="fg-text-muted">$120.00</s><span class="sr-only">, agreed to</span> $105.00</td>
+          </tr>
+          <tr class="table-row">
+            <th class="table-cell table-primary" scope="row">Hotel, one night</th>
+            <td class="table-cell table-numeric fg-text-strong">$112.00</td>
+          </tr>
+          <tr class="table-row">
+            <th class="table-cell table-primary" scope="row">Airport bus</th>
+            <td class="table-cell table-numeric fg-text-strong">$11.74</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr class="table-row"><th class="table-cell table-primary text-end" scope="row">Total</th><td class="table-cell table-primary table-numeric">$275.39</td></tr>
+        </tfoot>
+      </table>
+    </div>
+    <div class="flex flex-wrap justify-end gap-xs"><a class="btn" href="#">Write to Po-han</a></div>
+  </div>
+</section>`} />
+
+청구 전체를 돌려보낼 때도 같은 형태로 만드세요. 이유를 맨 앞에 두고, 청구로 가는 버튼을 놓습니다. 그곳에는 모든 영수증이 그대로 남아 있습니다.
+
+## 스크립트가 필요한 동작 \{#script\}
+
+`claim.js`는 금액을 읽고, 환산하고, 한도를 넘었거나 두 번 청구한 것을 찾습니다. 페이지와는 얽혀 있지 않으므로 서버도 같은 모듈을 써서 같은 합계를 얻을 수 있습니다. `receipts.js`에는 예제의 영수증과 환율이 있습니다. `main.js`는 그것을 그리고 답을 받습니다.
+
+- `mount(root, { receipts, rates, today, send })`는 예제를 시작하고, 예제를 멈추는 함수를 반환합니다. `receipts`는 읽은 그대로의 영수증이고, `rates`는 날마다 1달러가 얼마였는지이며, `today`는 고를 수 있는 마지막 날입니다. `send(receipts, cents)`는 청구가 전달되지 않으면 reject하며, 그러면 청구는 다시 초안이 됩니다.
+- 금액은 그 통화의 가장 작은 단위로 센 정수입니다. ₩174,000은 `174000`이고 $112.00은 `11200`입니다. 영수증마다 한 번만, 센트 단위로 반올림합니다.
+- 서버에서는 서버가 보관하는 환율로 합계를 다시 계산하세요. 환율은 청구와 함께 저장해야, 3월에 누가 열어 보더라도 금액이 같습니다.
+- 사진을 읽는 것은 여러분의 서비스입니다. 아무것도 찾지 못하면 필드는 비어 있고, 제목은 “What does it say?”(뭐라고 적혀 있나요?)라고 묻습니다. 직접 사진을 추가하면 이 상태를 볼 수 있습니다.
+
+## 접근성 \{#accessibility\}
+
+- 사진은 이름이 있는 이미지 하나입니다. “Receipt of Maple Table, 10 Dec 2026, TOTAL KRW 174,000”(Maple Table 영수증, 2026년 12월 10일, 합계 174,000원)처럼 이름을 지정합니다. 읽은 내용은 그 옆의 일반 필드에 있습니다.
+- 열린 영수증은 목록에서 `aria-current="true"`를 가집니다. 목록이 영수증 옆에 그대로 보일 때는 포커스가 누른 행에 남습니다.
+- 맞다고 답하면 다음 영수증이 열리고, 포커스는 그 영수증의 질문으로 갑니다. 질문은 영수증의 이름과 함께 읽힙니다. 마지막 영수증 뒤에는 보내기 버튼으로 갑니다.
+- 영수증을 빼면 포커스는 Undo에 놓입니다.
+- 빠진 것이 있는데 “That is right”를 누르면, 답이 필요한 첫 필드로 갑니다. 그 필드는 `aria-invalid`가 되고, 메시지가 무엇을 적어야 하는지 말합니다.
+- 행은 아직 할 일이 무엇인지 “To check: over the limit”(확인 필요: 한도 초과)처럼 글로 말합니다. 앞의 동그라미는 그것을 되풀이할 뿐입니다.
+- `role="status"`는 답의 결과, 새 합계, 남은 영수증의 수를 한 번 알립니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['ticket', 'mark', 'list', 'stat', 'input', 'select', 'badge', 'button', 'empty', 'figure', 'table', 'quote', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['line-items', 'file-upload', 'approval', 'invoice']} />

@@ -1,0 +1,72 @@
+---
+title: "修改订单"
+description: "已付款、还没打包的订单：可以改数量、规格或地址，账单上只列差额，退回银行卡，或从卡中补扣。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+修改订单用于付款之后、打包之前的几个小时，这时有人发现一只碗就够了，或者包裹的地址填错了。订单已经付款，所以唯一重要的金额是差额。付款之前，同样的改动在[购物车](/blocks/cart)里做。包裹寄出之后用[订单跟踪](/blocks/order-tracking)，送到之后用[退货申请](/blocks/return-request)。
+
+<PagePreview name="default" title="修改订单" example="edit-order" touchHeight={{ desktop: 816, tablet: 816, phone: 1360 }} caption="取出一件东西，加上盖毯，或者按下碗的加号，让订单恢复原样。选择四只杯子并确认：那一套会被别人抢先买走。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+只要订单还能改，就在[订单记录](/blocks/order-history)和[订单确认](/blocks/order-confirmation)中的订单旁边放一个“Change”（修改）按钮，通向这里。
+
+## 区块组成 \{#anatomy\}
+
+- **差额就是账单。** [票券](/components/ticket)写着“You get back $48.30”（退回 $48.30）或“You pay $25.20 more”（补付 $25.20），接着列出它的构成，税费也在内。原总额和新总额写在存根上，供想核对的人查看。
+- **截止时间写明哪一天、几点**，就在标题下方那一行。“Within 48 hours”（48 小时内）得从一个没人记得的时刻算起。到了最后一小时，这一行按分钟倒数。
+- **每样东西都在原处修改**：规格用[下拉选择框](/components/select)，数量用[数字步进器](/components/stepper)，地址在列表下方。已付的金额留在新金额旁边，加上删除线。
+- **取出的东西留在原位**，颜色变淡，带有“Put it back”（放回）。列表的顺序不变，按错了也只要再按一下。
+- **只能加一样东西，而且是购物者收藏过的。** 这个页面是用来把订单改对的。再放一排推荐商品，就把它变成了第二家店。
+- **按钮写明它会做什么**：“Change the order”（修改订单）、“Pay $25.20 more”（补付 $25.20）或“Cancel the order”（取消订单）。订单有了变化它才出现，按下之前什么都不会发生。
+- **一件东西都不剩的订单就会取消**，票券先于按钮说明这一点。运费也会退回。还没有任何改动时，页面上有“Cancel the whole order”（取消整个订单），按一下就取出所有东西，之后和其他改动一样需要确认。
+- **“Undo everything”（全部撤销）回到付款时的订单**，地址也一起恢复。
+
+区块宽度达到 42rem 时，票券位于第二栏，只要屏幕高度放得下就始终可见。更窄时它排在列表之后，因此屏幕底部有一条栏显示金额，直到票券进入视野为止。这条栏通向账单，确认按钮只在账单那里。
+
+## 被别人抢先 \{#taken\}
+
+一样东西就能让整次修改失败：读者还在选择时，最后一套已经卖掉。这一套恢复为付款时的规格，卖完的规格不能再选，票券上是新的金额。其余改动也不会保存，因为读者答应的是另一个金额。
+
+<PagePreview name="taken" title="最后一套已售出" example="edit-order-taken" touchHeight={{ desktop: 816, tablet: 816, phone: 1456 }} caption="四只杯子的规格不能再选。另一处改动还在，可以确认，也可以撤销。" />
+
+## 已过截止时间 \{#late\}
+
+到了写明的那个时刻，包裹就会打包，即使有人正开着这个页面也一样。这时表单换成一份清单，列出没有改成的内容，每一行说明现在还能怎么办：一只碗可以退回，盖毯可以单独下单。票券说明没有任何款项变动。
+
+<PagePreview name="late" title="已过截止时间" example="edit-order-late" caption="哪些没有改成，以及每一项现在还能怎么办。" />
+
+有人点开旧链接时，也发送这样的页面。没有内容可列时，有标题和票券就够了。
+
+## 哪些操作需要脚本 \{#script\}
+
+`main.js` 计算差额，在确认之前保留改动而不提交，并留意时间。付款时的内容写在标记里：每一行的 `data-price` 和 `data-ordered`，带 `selected` 的规格和地址，以及根元素上的 `data-left`，也就是距离打包还有多少秒。秒数由服务器计算，因此手机的时钟不准也没有影响。各字段里的数字一开始就可以与付款时不同，上面的预览就是这样。
+
+`mount(root, { save })` 接收一个选项：
+
+- 按下按钮时，`save` 收到 `{ lines, address, difference }`：每一行有 `key`、`count` 和 `size`，差额以美分为单位。Promise 兑现后，页面才会改变。
+- 它被拒绝并带有 `{ gone: 'four' }` 时，表示这个规格已售罄，页面用新的金额再问一次。没有规格的东西，用那一行的 `key` 来表示。
+- 它被拒绝并带有 `{ closed: true }` 时，表示包裹正在打包，页面显示哪些内容没有改成。
+- 遇到其他错误时，填写的内容全部保留，并有一行文字说明没有任何款项变动。
+
+不传入这个选项时，示例自己作答：除了四只杯子的那一套，其他都接受。在实际的商店中，服务器重新计算差额，并与收到的差额比较。两者不同时，就再问一次，不扣款。银行要求持卡人确认付款时，让这一步在 Promise 兑现之前完成。
+
+## 无障碍 \{#accessibility\}
+
+- 每次改动都由一行 `role="status"` 连同结果金额一起读出：“Ceramic napkin rings, taken out. Now you get back $25.20.”（陶瓷餐巾环，已取出。现在退回 $25.20。）
+- 在数量字段中按 <kbd>Enter</kbd>，只会确定这个数字。在大多数表单里，它会按下末尾的按钮，而这里的那个按钮会动到钱。
+- 焦点不会随着它所在的元素一起消失。按下“Take out”（取出）后，焦点在“Put it back”上；按下“Put it back”后，焦点在那件东西的名称上；确认之后，焦点在已经改写的标题上。如果操作到一半时间到了，焦点也在标题上。
+- 等待商店答复期间，按钮保留焦点，并带有 `aria-busy="true"`。列表是 `inert`，因此订单不会在答复途中改变。
+- 某一套售罄时，由 `role="alert"` 连同新的金额一起播报。
+- 旧金额放在 `<s>` 中，前面有隐藏的“Was”（原为），因为数字上的删除线不会被读出。
+- 时间限制是真实存在的，因此无法延长。它从一开始就写明，剩十分钟和剩两分钟时各再说一次。
+- 在触摸屏上，下拉选择框和数字步进器高 44px。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['ticket', 'stepper', 'select', 'price', 'alert', 'surface', 'button', 'figure']} />
+
+<ComponentLinks kind="blocks" slugs={['order-history', 'order-tracking', 'return-request', 'cart', 'line-items', 'variant-picker']} />

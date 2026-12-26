@@ -1,0 +1,61 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+An address book keeps the delivery and billing addresses of a shopper between orders. Two selects say where parcels go and where bills go, and the addresses stand under them as they would on a letter, each to edit or to remove. Choosing one of them for the order at hand is the work of the [delivery options](/blocks/delivery-options), and the cards that pay are kept in the [payment methods](/blocks/payment-methods).
+
+<PagePreview name="default" title="Address book" example="address-book" caption="Remove Home, where a parcel is due tomorrow, and take it back. Then add an address and change its country. Nothing is kept." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **Each default is one question, asked once.** "Parcels go to" and "Bills go to" are two [selects](/components/select) over the addresses. A "Make default" button on every card would say the same thing in as many places as there are addresses, and could not say which of the two it means.
+- **Both questions have an answer that needs no address.** "Ask me at the checkout" and "The same place as the parcel" are real choices, and they are what is left when a default is removed.
+- **So the default can be removed.** No other address takes its place, because a parcel sent to an address that nobody chose is worse than one more question at the checkout. A payment method is different: it is charged while nobody is looking, so [its default stays](/blocks/payment-methods) until another one is there.
+- **What is on its way keeps its address.** The card says that a parcel is due tomorrow. Every change that could make somebody wonder says it again: after another choice, after an edit and after a removal.
+- **A removed address keeps its place** and its button, which becomes Undo. Nothing moves, and the choices it held come back with it, unless they have had another answer since. It is gone when the page is next opened.
+- **An address reads as it is written there.** The postal code ends the line in Taipei, stands before the city in Berlin and has a line of its own in London. The country closes the address, for the post office that sends it off.
+- **Tokyo is for bills only**, and says so. Cairn delivers in Taiwan, so the select for parcels leaves that address out, and the list of countries in the form is in two groups for the same reason.
+- **The empty place is where the next address goes.** A [tray](/components/surface#tray) with the button in it follows the last card.
+
+If the server refuses a change, everything goes back to what it was and the line under the title says so. In the [dialog](/components/dialog), what was written stays in the fields.
+
+## A form that follows the country \{#country\}
+
+The same form as in the dialog, on a page of its own and with an address in Japan. There the postal code comes first and the block after the ward. Choose another country and the fields change their order, their names and what counts as a right code. What was typed stays where it was. The label beside them writes the address as it will stand on the envelope, and names what is still missing.
+
+<PagePreview name="abroad" title="A form that follows the country" example="address-book-form" caption="Choose Germany, then the United Kingdom. Save with the code from Tokyo, and the field says what it expects." />
+
+One form for the whole world asks a person in Taipei for a state, and turns away a postcode with letters in it. A single box for the address does neither, but then nothing can be checked and a driver gets what was typed. Where the address belongs to a company and an invoice needs its tax ID too, take the [billing details](/blocks/billing-details).
+
+## The countries and the script \{#script\}
+
+`form.js` holds one entry for each country: the parts in the order people give them, with their label, their pattern, their error and their name for autofill, and the lines of the address as templates. A country more is an entry more.
+
+```js
+DE: {
+  name: 'Germany',
+  parts: { street, postal, city },
+  lines: ['{street}', '{postal} {city}']
+}
+```
+
+- `address-level1` is the widest area a country writes: the city in Taiwan, the prefecture in Japan, the state in the United States. The script sets each field's `autocomplete` along with its label, so a browser puts the right part in it.
+- Keep the parts and the country, and never only the finished lines. A carrier asks for the postal code by itself.
+- An order copies the address when it is placed. It must not point to the address book, or an edit would rewrite where last year's parcel went.
+
+`mount(root, { choose, save, remove, restore })` takes the four calls to the server. Each may reject. What is on its way comes from the markup: the card with `data-parcel` is the one a parcel is due at.
+
+## Accessibility \{#accessibility\}
+
+- The addresses are a list named by the title. Each has an `<h3>` and an `<address>`, and its buttons are named for it: "Edit Home", "Remove Home", "Undo removing Home".
+- What a choice, an edit or a removal did is said once, by the `role="status"` under the title.
+- The focus stays on the button that was pressed when it becomes Undo. After an edit the dialog gives it back to "Edit", and after an addition it goes to the new card.
+- When the country changes, the focus stays on the select. The fields after it are in the order they are seen, and the ones a country does not write are `disabled` as well as hidden.
+- A wrong or an empty field is held back by the browser. Its `field-error` says what a right one looks like, and `aria-describedby` ties the two.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['select', 'dialog', 'input', 'surface', 'texture', 'badge', 'button', 'checkbox']} />
+
+<ComponentLinks kind="blocks" slugs={['delivery-options', 'payment-methods', 'order-history', 'order-tracking', 'billing-details', 'profile-form']} />

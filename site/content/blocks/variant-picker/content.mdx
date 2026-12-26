@@ -1,0 +1,75 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A variant picker is the part of a product page where a shopper chooses the options of a product, here a color and a size, when not every pair is made and not every pair is in stock. Use it where one option depends on the other. A product with a single option, or none, needs only the buy box of a [product page](/pages/product), and a shelf of products to compare is a [product list](/blocks/product-list).
+
+<PagePreview name="default" title="Variant picker" example="variant-picker" caption="Choose Ivory and King, then Stone: King is not made in Stone, so the size moves and the line under it says why. Graphite brings King back. A size that is sold out can still be chosen. Nothing is bought." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **Sold out, not made and low stock are three drawings, not one gray box.** The [table below](#states) sets them side by side. Each says its fact in words inside the option, so nobody has to press it to find out.
+- **A color is never disabled.** The colors are [swatches](/components/swatch), and all of them stay open whatever size is chosen, so a shopper cannot get stuck in a corner of the options.
+- **The size moves and says so.** Where the size asked for is not made in the new color, the nearest one that is made is chosen, and a line says "King is not made in Stone, so this is Queen." Of two that are as near, the larger wins, since a cover that is too large still covers. The size asked for is remembered: the next color that has it brings it back.
+- **The chosen values are written beside the legends**, "Color Stone" and "Size Double". A swatch has no visible name of its own, and a color on a screen is a guess without one.
+- **Each size carries its own price.** The sizes are [choice cards](/components/choice) with a radio, the name, what there is of it, and the price at the end. The price under the name and the picture follow the choice.
+- **The button says what it will do.** "Add to cart" becomes "Notify me when it is back" on a size that is sold out, and the line under it says where the one email goes. Either press can be taken back with Undo in the same line.
+- **A number is given only when it changes something.** With three or fewer left the option says "2 left" in amber. Above that it says "In stock".
+- **The size chart opens beside the size legend.** It is a [dialog](/components/dialog) with a real [table](/components/table), and the row of the chosen size is marked, so a shopper compares from where they stand. On a phone it is a sheet.
+- **Nothing below the sizes moves.** The line that says what a size fits is the one that explains a change of size, so the button stays under the thumb.
+
+## Sold out, not made and low stock \{#states\}
+
+| What is true | What the option shows | Can it be chosen | What the button says |
+| --- | --- | --- | --- |
+| In stock | "In stock" and the price | Yes | Add to cart |
+| Low, three or fewer | "2 left" in amber and the price | Yes | Add to cart, until the last one is in the cart |
+| Sold out | "Sold out until 18 January" and a bell where the price stands | Yes | Notify me when it is back |
+| Not made | "Not made in Stone", sunk and in disabled ink, with no price | No, the radio is `disabled` | It is never the chosen one |
+
+If nobody knows when a size comes back, write "Sold out" without a date. Do not write "Not available" for either of the last two: a shopper waits for one of them and should stop waiting for the other.
+
+## A long list in a narrow room \{#drawer\}
+
+Eight lengths do not fit as cards in a drawer that a shelf opens. Here the longer list is a [select](/components/select), and each of its options says the price and what there is of it under the length. The closed select shows only the length, so what there is of it stands beside the label. The colors stay swatches, since there are three and a color is chosen by looking.
+
+<PagePreview name="drawer" title="A drawer with a select" example="variant-picker-drawer" caption="Open the list of lengths, or close the drawer and open it from another color. 300 cm is made in Ivory only, and is sold out." />
+
+Each card's Quick add opens the same drawer in its own color. Take this form for a quick add, a side column or a cart line that is being changed. On the product's own page, with room for them, up to six or so sizes are better as cards: a select hides what is sold out until it is opened. On a phone the drawer is a sheet.
+
+`open`, `(inset-block:0)` and `(z-index:20)` on the dialog are the preview's: they show the drawer without a press and without its scrim. Leave them out of a page, where `showModal()` opens it.
+
+## What needs a script \{#script\}
+
+Without a script the color, the size and the button are a form that a server can answer, and what the server rendered is true for the color it rendered.
+
+`main.js` holds a table of variants as a shop would have it, one row for each pair that is made: `sku`, `color`, `size`, `price` in cents, `stock`, and `back` when there is none. A pair that has no row is not made. Everything on the page is worked out from the table and the two chosen values, so no state is kept twice. `mount(root, { variants })` takes another table, and `describe` writes an option that is not a choice card, as the drawer's select does.
+
+Two things a shop adds. Put the choice in the address with `history.replaceState()`, such as `?color=stone&size=queen`, so a link and a reload open the same variant. And load the other colors' pictures when the pointer reaches their swatch, so a change of color does not flash.
+
+## What the server checks again \{#server\}
+
+The table in the page is as old as the page. When the form arrives, and again at payment, the server checks:
+
+- **That the pair exists.** Read the `sku` from the color and the size on the server; do not take one from the page.
+- **What it costs now.** The price in the page is only shown. If it changed, say the old and the new one before anything is paid.
+- **How many are left**, less what is already in this cart. If the last one went, answer with the picker in its sold out state and the same choice, not with an error page.
+- **Where the email goes**, and that this shopper is not already on the list.
+
+## Accessibility \{#accessibility\}
+
+- Color and size are each a radio group named by its legend, and one stop for <kbd>Tab</kbd>: the arrow keys move the choice and pass over a size that is not made. Its reason is written in the option, where it is read in order.
+- Each swatch is named by its color. Each size is read as one name: "Queen, 2 left, $158". Amber is never the only sign.
+- After every change one `role="status"` line says it whole: "Stone, Queen. King is not made in Stone, so this is Queen. $158. 2 left." The focus stays on the option that was pressed.
+- When the last one is in the cart the button is `aria-disabled`, not `disabled`, so it keeps the focus, and the line under it says why. After Undo the focus goes back to the button.
+- The picture's `alt` changes with the picture.
+- The size chart is a modal `<dialog>`: Escape, a press outside it or its button closes it, and the focus returns to "Size chart". The marked row is `aria-current="true"` and carries the word "Chosen".
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['swatch', 'choice', 'select', 'segmented', 'dialog', 'table', 'price', 'figure', 'card', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['product-list', 'stock-levels', 'cart', 'bundle', 'choice-cards']} />
+
+<ComponentLinks kind="pages" slugs={['product']} />

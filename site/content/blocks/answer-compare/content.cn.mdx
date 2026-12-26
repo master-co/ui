@@ -1,0 +1,106 @@
+---
+title: "回答对比"
+description: "同一个问题，两个 AI 回答并排：选择之前不显示模型名称，标出不同之处，得分写明领先是否可能只是偶然。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+回答对比把两个 AI 对同一个问题的回答并排显示，问哪一个更好。团队在更换助手的模型或提示词之前使用它，用的是人们真正问过的问题。每个模型擅长什么，写在[模型选择器](/blocks/model-picker)中；读者对收到的回答有什么看法，属于[回答反馈](/blocks/answer-feedback)。比较两张图片，用[图片对比](/components/compare)组件。
+
+<PagePreview name="default" title="回答对比" example="answer-compare" caption="选出更好的回答，看看是谁写的。第二个问题缺少一个回答，第三个问题有两个很长的回答：滚动阅读，或者选择“手机”，读到一半时在两者之间切换。第三个问题之后，示例从头开始。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+## 区块组成 \{#anatomy\}
+
+- **先选择，再显示名称。** 知道某个回答来自更大的模型，往往就会觉得它更好。在此之前，名称根本不在页面中：服务器保存选择之后才会发来。
+- **两边都说的内容只说一次。** 相同的开头放在两个回答上方，用[展开区域](/components/expand)收成一行。剩下要读的，就是它们从哪里开始不同。
+- **不同的词带有[文本高亮](/components/mark)。** “Any number of days”（任意天数）与“from 1 to 90”（1 到 90），正是起决定作用的那种差别，也很容易一眼带过。
+- **对应的部分并排。** 两个回答用 `subgrid` 共用同一个网格的各行，因此第 2 步与第 2 步齐平。它们在同一个页面上，一起滚动，按钮在[粘性底栏](/components/sticky-foot)上始终可见。
+- **在手机上，它们处在同一个位置。** [分段控件](/components/segmented)固定在顶部，一次显示其中一个。每一行都与较长的那部分等高，因此换到另一个回答时什么都不会移动，视线停在哪里，就在哪里看出差别。
+- **“No difference”（没有差别）与其他选择一样。** 如果它经常出现，说明便宜的模型就够用。三个按钮中没有一个是主按钮。
+- **耗时和费用事后才说**，与名称在同一句话中：“It took 5 s and 3¢, against 2 s and 1¢ for Atlas 2 Fast.”（它用了 5 秒和 3 美分，Atlas 2 Fast 用了 2 秒和 1 美分。）如果事先就说，人们评判的就会是它们，而不是回答。
+- **失败的回答不算输。** 没有可以选择的对象，因此这个问题要么重新提问，要么跳过。失败的次数要单独统计，因为它说明的是模型的另一个方面。
+- **选错了可以不计入，但不能重选。** 名称已经显示在页面上，再选一次就不再是盲选了。
+
+## 十一个问题之后 \{#score\}
+
+得分有自己的页面。如果放在问题旁边，它会告诉人们谁领先，人们就会照着它来评判。
+
+<PagePreview name="score" title="十一个问题之后" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={512} tabletHeight={600} phoneHeight={1104} html={`<section class="container-inline max-w(960) mx-auto" aria-labelledby="score-title">
+  <div class="grid gap-xl gap-2xl@container(--3xl) grid-cols(1) grid-cols(2)@container(--2xl)">
+    <div class="flex flex-col items-start gap-lg">
+      <header class="flex flex-col gap-2xs">
+        <p class="eyebrow">11 of 50 questions</p>
+        <h2 class="heading heading-xl" id="score-title">Atlas 2 is ahead, 6 to 3</h2>
+      </header>
+      <ul class="breakdown w-full">
+        <li class="breakdown-item" style="--value:6"><span class="breakdown-label">Atlas 2 <span class="breakdown-value">6</span></span></li>
+        <li class="breakdown-item" style="--value:3"><span class="breakdown-label">Atlas 2 Fast <span class="breakdown-value">3</span></span></li>
+        <li class="breakdown-item breakdown-rest" style="--value:2"><span class="breakdown-label">No difference <span class="breakdown-value">2</span></span></li>
+      </ul>
+      <div class="flex flex-col gap-2xs leading-md">
+        <h3 class="heading heading-sm">This can still be chance</h3>
+        <p class="m(0)">Even between two equally good models, one is ahead by 3 or more after 9 choices about half the time. If Atlas 2 goes on winning two out of three, chance becomes unlikely after about 42 choices.</p>
+      </div>
+      <dl class="data-list w-full">
+        <div class="data-list-item"><dt class="data-list-term">Atlas 2</dt><dd class="data-list-value">About 5 s and 3¢ an answer, $37.20 a month</dd></div>
+        <div class="data-list-item"><dt class="data-list-term">Atlas 2 Fast</dt><dd class="data-list-value">About 2 s and 1¢ an answer, $12.40 a month</dd></div>
+      </dl>
+      <p class="m(0) fg-text-muted">A month is 1,240 answers, as many as last month.</p>
+      <button type="button" class="btn btn-primary">Go on with question 12</button>
+    </div>
+    <div class="sheet self-start py-xs">
+      <div class="scroll-area scroll-area-inline" tabindex="0" role="region" aria-label="Questions and the better answers"><table class="table table-compact">
+        <caption class="sr-only">Which answer was better, the last question first</caption>
+        <thead><tr class="table-row"><th class="table-heading" scope="col">Question</th><th class="table-heading" scope="col">Better</th></tr></thead>
+        <tbody>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">Can two projects use one domain?</th><td class="table-cell"><span class="fg-text-strong font-medium">Atlas 2</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">How do I share a preview with a customer?</th><td class="table-cell"><span class="fg-text-strong font-medium">Atlas 2</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">Where do I find an old invoice?</th><td class="table-cell"><span class="fg-text-strong">Atlas 2 Fast</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">How do I rotate an API key?</th><td class="table-cell"><span class="fg-text-strong font-medium">Atlas 2</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">Why is my build slower than yesterday?</th><td class="table-cell"><span class="fg-text-strong font-medium">Atlas 2</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">Can I pay by bank transfer?</th><td class="table-cell"><span class="fg-text-strong">Atlas 2 Fast</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">How do I cancel Pro?</th><td class="table-cell"><span class="fg-text-muted (white-space:nowrap)">No difference</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">What counts as a build minute?</th><td class="table-cell"><span class="fg-text-strong font-medium">Atlas 2</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">How do I go back to the deployment before?</th><td class="table-cell"><span class="fg-text-strong">Atlas 2 Fast</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">Why is my domain not verified?</th><td class="table-cell"><span class="fg-text-strong font-medium">Atlas 2</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">How do I add a teammate?</th><td class="table-cell"><span class="fg-text-muted (white-space:nowrap)">No difference</span></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</section>`} />
+
+- **标题就是得分，接下来就说它有多大分量。** 六比三看起来已经分出胜负。只有九次选择时，其实还没有，页面会说明到什么时候才算。
+- **“No difference”在条形中，不在得分中。** 它画成[占比分布](/components/breakdown)中空着的那一段。
+- **更好的那个要多花多少，按一个月的金额写出。** 六比三值不值得多花 $24.80，才是要决定的问题，任何得分都回答不了。
+- **列表说明的是在哪里，而不只是多少次。** 两个以“Why”（为什么）开头的问题，都是 Atlas 2 胜出。也许可以只在这类问题上使用它。
+
+要算出领先到什么程度才不只是运气，先去掉“No difference”，再问：抛一枚均匀的硬币，不论偏向哪一面，出现同样悬殊或更悬殊的结果有多常见。9 次中 6 次，每 100 回会遇到 51 回；42 次中 28 次，每 100 回只有 4 回。通常以少于 5 回为界。在第一个问题之前就决定一共问多少个，不要一看到满意的领先就停下。
+
+## 比较两个提示词，而不是两个模型 \{#prompts\}
+
+变的只有名称：“Prompt of 18 December”（12 月 18 日的提示词）对“Prompt of today”（今天的提示词）。两边使用同一个模型，否则说不清赢的是什么。在[助手设置](/blocks/assistant-settings)中，一个问题会按新旧两份指示各回答一次，那只是看一眼，不是测试。
+
+## 哪些操作需要脚本 \{#script\}
+
+- `mount(root, { choose, leave, again })` 启动示例。`choose({ question, better })` 保存 `a`、`b` 或 `same`，并返回两个回答各是谁写的：`{ a: { name, time, cost }, b: { name, time, cost } }`。
+- `leave({ question, out })` 把一个问题移出统计，或放回去。`again({ question, answer })` 重新请求缺少的那个回答，得到它的各个段落。三者中任何一个返回被拒绝的 Promise 时，页面会说明，并且什么都不计入。
+- 每个问题中，哪个模型在哪一边，由服务器抛硬币决定。否则，习惯选第一个的人就会白送分数给某个模型。
+- 两个回答都完成之后，再一起发送。先出现的就是快的那个，这样一来等于有了名称。
+- 标出的内容随回答一起送来。逐词比较几乎会把所有内容都标出来，因此要找的是只有一边提到，或者两边互相矛盾的事实：数字、名称、步骤的顺序。
+
+## 无障碍 \{#accessibility\}
+
+- 每个问题是一个以其标题命名的 `<article>`，两个回答是名为“Answer A”（回答 A）和“Answer B”（回答 B）的区域。不管版面上怎样并排，它们都是一个接一个完整读出。
+- 在手机上没有显示的那个回答是 `visibility: hidden`，因此既不会读出，也不会通过 <kbd>Tab</kbd> 到达。
+- 三个按钮是一组，名为“Which answer is better?”（哪个回答更好？）。选择之后，焦点在“Next question”（下一个问题）上，选择的结果由一行 `role="status"` 说出。按“Next question”会把焦点移到问题上。
+- “Better”（更好）是[徽标](/components/badge)中的文字，底部的那句话写出选中的是哪个模型。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['expand', 'mark', 'segmented', 'surface', 'sticky-foot', 'button', 'badge', 'code', 'breakdown', 'data-list', 'table', 'scroll-area']} />
+
+<ComponentLinks kind="blocks" slugs={['model-picker', 'assistant-settings', 'answer-feedback', 'ai-chat', 'product-compare', 'change-review']} />

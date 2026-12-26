@@ -1,0 +1,51 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+Line items are the rows of a quote, an invoice or an order: what it is, how much of it, at what price. This block is the editor for them, for whoever writes the document. The customer reads the finished one, which is an [invoice](/blocks/invoice). Records that are only looked up, sorted and filtered belong in a [table view](/blocks/table-view), and rows that arrive in a file start with [import mapping](/blocks/import-mapping).
+
+<PagePreview name="default" title="Line items" example="line-items" touchHeight={{ desktop: 616, tablet: 616, phone: 784 }} caption="Press a quantity and type another. Tab goes to the next value, Enter to the line under it, and Enter in the last line adds one. The menu at the end of a line holds the discount and the tax." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **At rest it reads as the finished document.** Each value is an [editable](/components/editable) text, not a field in a box, so the writer sees what the customer will see. A value shows that it can be changed under the pointer and with the focus.
+- **The keyboard goes where a spreadsheet’s does.** Typing on a value replaces it. Tab opens the next value, also from one line to the next. Enter goes down the column, and in the last line it adds a line and opens its name.
+- **An empty line leaves without a word.** One Enter too many is not a mistake, so nobody is asked to delete what it left. It goes when the focus does.
+- **Quantity is typed with its unit**, “16 hours” or “12 months”, as it is said and as it is printed. A list of units would ask a question on every line.
+- **Most lines have no discount and the usual tax**, so neither has a column. Both are in the [menu](/components/menu) at the end of the line. Once a line has a discount it stands under the name with the sum it was taken from, and it goes away when it is emptied.
+- **A wrong value stays where it was typed**, with the reason under it: “Write the price in dollars and cents, such as 125.00.” The total keeps the last value that was right, so it never jumps and never reads “NaN”.
+- **Money is counted in whole cents**, and each tax rate is worked out once, on the sum of its lines. Rounding on every line adds up to another tax than the one on the invoice. A second rate gets a line of its own among the totals.
+- **Removing a line leaves a row that can bring it back**, in the same place, with its undo under the focus. There is no dialog.
+- **The grip is a button.** Drag it, or press Space on it and use the arrow keys. It is the [sortable](/components/sortable) list’s own.
+
+In a narrow room a line becomes a small stack: the name, then “16 hours × $125.00” with the amount at the end. It is the same markup and all of it can still be edited. On a touch screen each value, the grip and the menu are 44px tall.
+
+## A new quote \{#new\}
+
+An empty table is a poor start. A new document has its first line open, and under it what was quoted before, to this customer or by this team, at the price it had then. Adding one opens its quantity, since that is the part that differs.
+
+<PagePreview name="new" title="A new quote" example="line-items-new" touchHeight={{ desktop: 584, tablet: 584, phone: 696 }} caption="Write a name in the first line, or add a line from an earlier quote and say how many." />
+
+Offer no more than three or four, the ones used most. For a price list, put a [combobox](/components/combobox) in the name.
+
+## What needs a script \{#script\}
+
+`lines.js` reads and writes the values and adds them up. It has no part in the page, so a server can use the same module and arrive at the same total. `main.js` opens and closes the values, adds, removes and sorts the lines, and writes the sums while something is typed.
+
+Save each line when it is left, and let the server’s sum replace yours if the two ever differ. Keep the unit as it was typed and the number apart from it. Round once for each tax rate, or as your tax office asks: some want it for each line, and then `sums` is the only thing to change.
+
+## Accessibility \{#accessibility\}
+
+- Each value is a button that opens a field. Its name has the column and the line in it, so “Price, Plan and audit, $125.00” is heard without the heading above.
+- Escape puts the old value back and returns to its button. Enter does not leave a value that is wrong: the field is `aria-invalid`, described by its reason, and keeps the focus.
+- After a change a `role="status"` says the amount of the line and the total once, not at each key.
+- After a line is removed the focus is on Undo. Undo returns the line and puts the focus back in it.
+- Sorting says where the line is while it is carried, and Escape puts it back.
+- The column headings are for the eye. In a narrow room they go, and the names of the values stay.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['editable', 'sortable', 'table', 'menu', 'input', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['payment-schedule', 'send-document', 'invoice', 'table-view']} />

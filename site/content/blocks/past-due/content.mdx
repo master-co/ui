@@ -1,0 +1,100 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A past due block is for a subscription payment that failed at renewal, after everything had worked for months. Nobody is at a checkout: the person who opens it has a workspace that still runs, a letter that worries them, and a date after which something stops. It says why the bank refused, what has been tried, what happens next and on which day, and it lets them pay in place. Two neighbors share the subject. [Payment methods](/blocks/payment-methods) manages the cards, and warns that one [is about to expire](/blocks/payment-methods#expired). The [checkout](/pages/checkout#declined) shows a card that is refused while somebody buys. This block begins when a renewal has already failed.
+
+<PagePreview name="default" title="Past due" example="past-due" caption="Try the Visa again: the bank refuses it once more, for another reason, and the button changes with the reason. The bank account takes three working days. Nothing is charged." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **It begins with what still works.** "Nothing has stopped, and nothing will before Friday 15 January" is the answer to the first question. The amount comes after it, since nobody reads an amount while they wonder whether their site is down.
+- **The whole story is one line of dates.** Two refusals, today, the next try and the last day stand on a horizontal [timeline](/components/timeline#horizontal). It reads as a list from top to bottom on a phone.
+- **What will happen is written before it happens.** "We try the Visa once more, by ourselves" tells people that they may wait. The last day says what goes offline, what stays, and how it comes back.
+- **The reason is in the words of a person.** "There was not enough money behind the Visa", and not `insufficient_funds` or "Your payment could not be processed".
+- **The reason decides the button.** After a refusal for lack of money it is "Try the Visa again". When the bank wants to hear from the owner of the card, it is "Confirm it with the bank". Asking somebody to try the same thing a third time helps no one.
+- **Every way to pay says what to expect of it.** The [choices](/components/choice) are what is on file and one that is not. A debit from the bank account needs three working days, and arrives before the last day.
+- **The line is written again after each answer.** Today turns red, blue or green with its words, and the days after it change with it. Once January is paid, the last day is gone and the next charge has taken its place.
+- **The person who reads it may not be the one who pays.** At the foot stands a link that sends the [invoice](/blocks/invoice), and a sentence about what the others in the workspace can see.
+
+## When it is refused again \{#reasons\}
+
+A bank answers with a code. There are dozens, and four kinds are enough for a page:
+
+| What the bank means | What the page says | What the button does |
+| --- | --- | --- |
+| Not enough money | There is still not enough money behind it. | Tries again |
+| The owner has to confirm | The bank wants to hear from you that this payment is yours. | Opens the bank's own page |
+| The card has expired | The Visa has expired, so it takes another card. | Goes on to another card |
+| Refused without a reason | The bank gave no reason. Ask the bank, or pay another way. | Tries again |
+
+Do not show a code that means the card is lost or stolen. Say that the bank gave no reason: the person at the screen may not be its owner.
+
+When no answer comes back at all, the payment may have gone through. The block then says that it may have been paid, and asks them to look at the invoices before they try again. Send one key with every attempt at the same invoice, an idempotency key, so that two presses can never charge it twice.
+
+`mount(root, { pay, confirm })` takes the two calls. `pay` receives the way they chose and answers with what paid, and with the day the money arrives when that is not today. It rejects with a `reason`: `funds`, `confirm`, `expired` or `refused`. `confirm` opens the bank's own page and answers like `pay`.
+
+## What a member sees \{#member\}
+
+A member cannot pay, and has still to know that something may stop. They get the date and what it means for their own work, and one thing to do: remind the person who can.
+
+<PagePreview name="member" title="What the others see" height={328} tabletHeight={328} phoneHeight={416} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="sheet container-inline max-w(600) mx-auto (overflow-wrap:break-word)" aria-labelledby="past-due-member-title">
+  <div class="flex flex-col gap-md p-lg">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="past-due-member-title">Atlas Labs has a bill to pay by Friday 15&nbsp;January</h2>
+      <p class="m(0) (text-wrap:pretty)">Until then nothing changes for you. If it is still open that day, Storefront stays online, the other eleven projects go offline, and you cannot deploy until it is paid.</p>
+    </header>
+    <ul class="list list-wrap" aria-label="Who can pay it">
+      <li class="list-row">
+        <span class="avatar list-media"><img class="avatar-image" src="/demo/people/yiching-lin.webp" alt="" width="256" height="256"></span>
+        <div class="list-body">
+          <h3 class="list-title">Yi-ching Lin</h3>
+          <p class="list-description">Owner, and can pay it</p>
+        </div>
+        <span class="list-end"><button type="button" class="btn btn-sm" id="past-due-member-remind">Remind them</button></span>
+      </li>
+    </ul>
+    <p class="m(0)" role="status" id="past-due-member-told">They have known since Friday, and Po-han reminded them this morning.</p>
+    <p class="m(0) text-xs fg-text-muted">The amount and the reason are for Yi-ching alone.</p>
+  </div>
+</section>
+<script>
+{
+  const remind = document.getElementById('past-due-member-remind')
+  remind.addEventListener('click', function () {
+    if (remind.getAttribute('aria-disabled') === 'true') return
+    remind.setAttribute('aria-disabled', 'true')
+    remind.textContent = 'Reminded'
+    document.getElementById('past-due-member-told').textContent = 'You reminded them just now. You can do so again tomorrow.'
+  })
+}
+</script>`} />
+
+- **No amount and no reason.** That a colleague's card had too little money behind it is nobody else's business. The date is.
+- **It says who can pay, by name,** and whether they know. If somebody reminded them this morning, the next person can leave it at that.
+- **One reminder a day from each person.** The button keeps its place and says "Reminded", so nobody presses it five times to be sure.
+
+## The days in between \{#days\}
+
+- Try again on days that make sense: after a few days, on a Friday, on the first of the month. Not at three in the morning, and not every day, since the card networks count refusals.
+- Write each time, with the reason, the next date and a link to this block.
+- Keep everything for a while after the last day. Here the projects that go offline are kept, and paying brings them back as they were.
+- Take the block away as soon as the money is there, on every open page.
+
+## Accessibility \{#accessibility\}
+
+- The block is a `<section>` named by its `<h2>`. The dates are an ordered list of `<time>` elements, and every state is said in words beside its colored dot.
+- What the chosen way does is a line next to the button. It takes room for two lines from the start, so nothing moves when it changes.
+- A refusal is said by a `role="alert"` in that same line. The focus stays on the button, whose name is now the next step.
+- While the bank is asked, the button is `aria-busy` and keeps the focus, and the choices are disabled.
+- After a payment the focus goes to the title, which says that January is paid.
+- What the member's reminder did is said by a `role="status"`. The button is then `aria-disabled`, so it can still be reached and read.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['timeline', 'choice', 'radio', 'price', 'surface', 'list', 'avatar', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['payment-methods', 'billing-summary', 'billing-details', 'invoice', 'cancel-plan', 'trial']} />
+
+<ComponentLinks kind="pages" slugs={['checkout', 'billing']} />

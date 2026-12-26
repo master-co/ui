@@ -1,0 +1,59 @@
+---
+title: "事件詳細資料"
+description: "從行事曆打開的事件：是否照常舉行、換算成你的時間是幾點、誰會參加，以及你的回覆。改過時間的事件會重新詢問，時間衝突則寫出是哪個事件。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+事件詳細資料，是在行事曆中按下事件後打開的內容。看一眼就要確定三件事：它是否照常舉行、我回覆了沒有，以及如何加入。開始前十分鐘起，加入會成為主要按鈕。周圍的行事曆是[日程檢視](/blocks/schedule-view)或[行事曆頁面](/pages/calendar)，今天剩下的安排則是[今日行程](/blocks/agenda)。讓外部的人從你的空檔中挑時間，需要的是[預約時段](/blocks/appointment)區塊。
+
+<PagePreview name="default" title="事件詳細資料" example="event-detail" caption="打開「Catch up with Misaki」：它在你回覆「Yes」之後改了時間，而且和另一個事件同時。回覆它、提議另一個時間，再收回。對「Preview region in Seoul」回覆「No」，兩邊的時間衝突就都消失。時鐘停在 11:22，不會送出任何資料。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **第一行說明它是否照常舉行。** [徽章](/components/badge)寫著「Starts in 8 minutes」（8 分鐘後開始）、「On now」（進行中）、「It is over」（已結束）、「Moved」（已改時間）、「Not answered」（尚未回覆）或「Canceled」（已取消）。只有發生改變的，或等待回覆的，才帶有色相；就算沒有色相，文字本身也說得清楚。
+- **時間依讀者的時鐘顯示。** 主辦人的時間接在後面，自成一行，而且只在兩者不同時才出現：14:30 到 15:00，在東京是 15:30 到 16:00。
+- **加入按鈕會等待適當的時刻。** 離開始還有十分鐘以上時，「Join the call」（加入通話）是一般的[按鈕](/components/button)，留給想提早進去看看的人。之後它變成墨色，成為區塊中唯一的主要按鈕，除非回覆是「No」。
+- **改了時間，原本的「Yes」就不算數。** 舊的時間留著，加上刪除線，放在新的時間上方。不會預選任何回覆，問題也會說明為什麼要再問一次。答應了 14:00，並不代表 14:30 也可以。
+- **時間衝突時，寫出是哪個事件，以及你對它的回覆。** 「Same time as Preview region in Seoul, 14:45 to 15:30. You said yes to that one.」（與 Preview region in Seoul 同時，14:45 到 15:30。你對它回覆了會參加。）按名稱會打開另一個事件。對其中任何一個回覆「No」，兩邊就都解決，這一行也跟著消失。
+- **回覆先計數，再逐一列出。** 「2 yes, 1 maybe, 1 no answer」（2 人會參加、1 人可能參加、1 人未回覆）放在參加者上方，每個人都有頭像、回覆和留下的備註。讀者也在同一份[清單](/components/list)裡，因此看到自己回覆的地方，就是別人會看到它的地方。
+- **回覆只要按一下。** 「Yes」（會）、「Maybe」（可能）和「No」（不會）是[分段控制項](/components/segmented)中的單選按鈕，選了就送出，要改也是同樣的方式。
+- **另一個時間用選的，不用輸入。** 「Propose another time」（提議另一個時間）以[膠囊標籤](/components/chip)列出幾個時段，都是回覆「Yes」的人全部有空的時候。提議算作「Maybe」；主辦人回覆之前，事件維持原本的時間；「Take it back」（收回）則恢復先前的回覆。
+- **取消的事件保留它的位置。** 在當天的日程中，加上刪除線的是標題；在詳細資料中，則是時間。有一行說明是誰取消的、在什麼時候，而且沒有東西需要回覆。
+
+## 放在彈出面板裡：重複事件中的一天 \{#popover\}
+
+同一個事件，放進行事曆中它所在位置的[彈出面板](/components/popover)，只留下放得下的內容：以頭像和人數呈現的參加者、回覆，以及通往完整詳細資料的連結。在手機上，彈出面板會變成螢幕底部的面板。
+
+重複的事件會多出一個問題，它排在回覆之後，而不是之前。「No」只針對打開的那一天，也就是 1 月 1 日，那一行會說明其他星期五仍然是「Yes」。再按一下，就能對每個星期五給出同樣的回覆。沒有人需要先在「只有這一次」和「全部」之間選擇，才能說不。
+
+<PagePreview name="popover" title="重複的事件" example="event-detail-popover" caption="為了方便查看，它在這裡會自己打開。回覆「No」，讀一讀那一行，再對每個星期五都回覆「No」。按 Escape 會關閉它，按「Weekly planning」則再次打開。" />
+
+重複事件背後的規則，也就是多久發生一次、到何時為止，用[重複規則](/blocks/recurrence)設定。
+
+## 哪些功能需要腳本 \{#script\}
+
+- `mount(root, { events, zone, now, send })` 啟動第一個範例。`events` 是當天的事件，格式與 `events.js` 相同。`zone` 是讀者的時區，在瀏覽器中是 `Intl.DateTimeFormat().resolvedOptions().timeZone`。`now` 傳回目前的時刻。回覆沒有送達時，`send(event, { answer, note, time })` 會 reject，一切恢復原狀。
+- `mount(root, { open, send })` 啟動第二個。`open: false` 讓彈出面板等按鈕來打開，`send({ answer, all })` 則說明回覆是否適用於整個系列。
+- 每個時間都存成一個時刻，例如 `2026-12-25T14:30+08:00`，旁邊附上主辦人的時區。`Intl.DateTimeFormat` 再依各自的時鐘寫出來，因此兩邊的日光節約時間都正確。
+- 徽章和加入按鈕每十五秒依時鐘重新計算一次。
+- 請在伺服器上計算大家有空的時間。頁面不會得知其他人的行事曆上有哪些安排。
+- 這裡一天中的各個小時是寫好的標記。在產品中，它們由[日程表](/components/schedule)及其行為繪製，按下事件則打開這個區塊。
+
+## 無障礙 \{#accessibility\}
+
+- 事件是以標題命名的 `<article>`，其中各部分也都有標題：誰會參加，以及那個問題。
+- 在當天的日程中，打開的事件帶有 `aria-current="true"`。事件顯示在日程旁邊時，焦點留在按下的事件上。事件取代日程的位置時，焦點移到它的標題，返回按鈕則把焦點帶回日程中的那個事件。
+- 日程中的事件先說標題，再說「Moved」、「Canceled」或「No」（如果其中一項成立），最後說時間。加上刪除線的文字是 `<s>`，多數螢幕閱讀器不會播報它，因此一律也用文字寫明。
+- 回覆是以問題命名的原生單選按鈕，用方向鍵移動。回覆的結果由一行 `role="status"` 說一次。
+- 提議的時間是 `required`，因此沒選時間就按「Send」（送出）時，會在膠囊標籤那裡說明。「Send」、「Cancel」（取消）和「Take it back」都會把焦點留在仍然存在的控制項上。
+- 彈出面板是以標題命名的 `role="dialog"`。按 Escape 會關閉它，焦點回到事件。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['schedule', 'badge', 'button', 'segmented', 'chip', 'list', 'avatar', 'popover', 'input', 'link']} />
+
+<ComponentLinks kind="blocks" slugs={['schedule-view', 'agenda', 'appointment', 'recurrence', 'meeting-poll']} />

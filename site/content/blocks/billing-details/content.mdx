@@ -1,0 +1,87 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+Billing details say who the invoices are made out to: a company or a person, a billing address, a tax ID, a reference of their own and the people who get a copy. An invoice that is made out to the wrong name is no use to an accountant, so the head of the next one is drawn beside the form and changes as one types. For what is charged and when, use the [billing summary](/blocks/billing-summary); for the cards it is charged to, [payment methods](/blocks/payment-methods); for the whole invoice, the [invoice](/blocks/invoice). Put it on the [billing page](/pages/billing), under the first two.
+
+<PagePreview name="default" title="Billing details" example="billing-details" caption="Change the country to Germany and back. Type the tax ID 12345670, which belongs to somebody else, or 12345674, which has a mistake in it. Nothing leaves this preview." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **The next invoice is the answer to "what will it say".** It stands on a [tray](/components/surface#tray) with a dotted [texture](/components/texture) and runs off its foot, so it reads as a sheet of paper and not as a second form. It has a real number, a real date and the first line of the bill.
+- **What has changed is marked on the invoice.** A [mark](/components/mark) lies behind every line that differs from what is saved, and goes when it is saved. A wrong district is easier to see there than in a row of fields.
+- **It says from which invoice on.** The note under the title, the line at the foot and the message after saving all name it. The twelve that were sent stay as they are: a sent invoice is corrected with a new one, never rewritten.
+- **The country decides the fields.** Taiwan starts at the street and ends with the postal code. Japan goes the other way, from the postal code down to the block and the floor, as in the [address book](/blocks/address-book). Germany has no field for a state. The labels, the order, the lines on the invoice and the tax ID change together, and a part that is still missing is named on the invoice in muted ink. What was written for one country is still there after a look at another.
+- **"A person" has no tax ID.** The [segmented control](/components/segmented) takes that field away and asks for a full name. A country whose tax ID does not belong on an invoice has no such field either.
+- **The reference is theirs, not yours.** A purchase order or a cost center is what their accountant files it under. It may be left out, and the field says so.
+- **The invoices go to addresses, not to members.** An accountant needs no seat to get a copy. The field is a [tags input](/components/tags): a comma, a space or Enter ends an address, and one that was typed and not ended is taken when the form is saved.
+- **On a phone the invoice stands between the fields and the buttons**: write, check, save. From 56rem of room it has a column of its own and stays in view.
+
+## Four answers about a tax ID \{#tax-id\}
+
+Two different things can be wrong with a tax ID, and only one of them can be known in the browser.
+
+<PagePreview name="tax-id" title="Four answers about a tax ID" height={160} tabletHeight={288} phoneHeight={536} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<div class="container-inline max-w(960) mx-auto"><form class="grid grid-cols(1) grid-cols(2)@container(--lg) grid-cols(4)@container(--4xl) gap-md row-gap-lg items-start">
+  <div class="field">
+    <label for="billing-tax-mistyped">Tax ID</label>
+    <input class="input" id="billing-tax-mistyped" autocomplete="off" spellcheck="false" value="12345674" aria-invalid="true" aria-describedby="billing-tax-mistyped-said">
+    <span class="field-error" id="billing-tax-mistyped-said">Look for a typing mistake. These digits do not fit together.</span>
+  </div>
+  <div class="field">
+    <label for="billing-tax-other">Tax ID</label>
+    <input class="input" id="billing-tax-other" autocomplete="off" spellcheck="false" value="12345670" aria-describedby="billing-tax-other-said">
+    <span class="field-hint" id="billing-tax-other-said"><span id="billing-tax-other-name">Registered to Harbor Supply Co.,&nbsp;Ltd.</span> <button type="button" class="link" id="billing-tax-other-take">Use that name</button></span>
+  </div>
+  <div class="field">
+    <label for="billing-tax-nobody">Tax ID</label>
+    <input class="input" id="billing-tax-nobody" autocomplete="off" spellcheck="false" value="12345665" aria-describedby="billing-tax-nobody-said">
+    <span class="field-hint" id="billing-tax-nobody-said">Nobody is registered under this number. You can save it, and correct it later.</span>
+  </div>
+  <div class="field">
+    <label for="billing-tax-silent">Tax ID</label>
+    <input class="input" id="billing-tax-silent" autocomplete="off" spellcheck="false" value="12345675" aria-describedby="billing-tax-silent-said">
+    <span class="field-hint" id="billing-tax-silent-said">The register does not answer. Save it, and we ask again tonight.</span>
+  </div>
+</form></div>
+<script>
+document.getElementById('billing-tax-other-take').addEventListener('click', function () {
+  document.getElementById('billing-tax-other-name').textContent = 'Registered to Harbor Supply Co.,\\u00a0Ltd., as the invoice now says.'
+  this.remove()
+  document.getElementById('billing-tax-other').focus()
+})
+</script>`} />
+
+- **It has a mistake in it.** The length and the check digit tell, without asking anyone. The field says so when it is left, not at every key, and this is the only one of the four that keeps the form from being saved.
+- **It belongs to somebody else.** The register knows the name. It is said, and one press takes it over, since an old name on the form is as likely as a wrong number.
+- **Nobody is registered under it.** A company that was founded last week may not be in the register yet. It is said, and it can be saved.
+- **The register does not answer.** The number is kept, and your server asks again later. Nobody should have to come back for it.
+
+A register may also confirm a number and keep the name to itself, as the German one does. The field then says that the number exists, and no more than that.
+
+## Checking the number \{#checking\}
+
+The script tests what arithmetic can: eight digits for Taiwan, thirteen for Japan, `DE` and nine for Germany, and in each the digit that checks the others. Spaces, dots and small letters are tidied when the field is left. The rest is your server's to say.
+
+`mount(root, { check, save })` takes the two calls. `check` receives the country and the number, and answers `{ name }`, an empty object when the register gives no name, or nothing when there is no such number. When it rejects, the register did not answer. `save` receives everything the form holds, and rejects when it was not kept.
+
+- Test the number on the server as well, and keep the day and the answer of the check. Your own books may have to show both.
+- The tax on the invoice follows from the country and the tax ID. Work it out on the server when the invoice is written, and show it in the [billing summary](/blocks/billing-summary), not here.
+- The four countries are a sample. Add yours to the `countries` object: its fields in their order, the pattern of its postal code, the line they make, and the rule of its tax ID when it has one.
+
+## Accessibility \{#accessibility\}
+
+- The block is a `<section>` named by its `<h2>`, and the invoice is an `<aside>` named by its `<h3>`. It is not a live region: it repeats what was typed a moment before.
+- Every field has a `<label>` that changes with the country, and an `autocomplete` for the billing address, so a browser can fill it in.
+- The answer of the register is said in a `role="status"` under its field. The line at the foot is another, and speaks when it changes from saved to not saved and back.
+- When something is missing, saving moves the focus to the first field that is wrong. Its message is tied to it with `aria-describedby`.
+- "Use that name" moves the focus to the name it has changed. After a save or a discard it goes to the first field.
+- The mark on the invoice is a `<mark>`, so the change is not told by the wash alone, and in forced colors it takes the system's own mark.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['form', 'input', 'select', 'segmented', 'tags', 'mark', 'surface', 'texture', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['billing-summary', 'payment-methods', 'past-due', 'invoice', 'profile-form']} />
+
+<ComponentLinks kind="pages" slugs={['billing', 'settings']} />

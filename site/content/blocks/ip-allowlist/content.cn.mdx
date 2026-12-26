@@ -1,0 +1,87 @@
+---
+title: "IP 允许列表"
+description: "决定从哪些网络可以打开工作区：给每个网段起名，看看本周来过的人里谁会被拦下，再启用列表，而不会把自己挡在外面。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+IP 允许列表规定从哪些网络可以打开工作区，不管登录的是谁。危险就在区块本身：一个写错的网段，会把输入它的人挡在外面。所以它从读者所在的位置开始，在真正拦下任何人之前，先显示这份列表会怎样影响本周来过的人。要限制脚本能做什么，而不是在哪里运行，给它一个权限范围更小的 [API 密钥](/blocks/api-keys)。要让某一台设备退出登录，用[登录会话](/blocks/sessions)。
+
+<PagePreview name="default" title="IP 允许列表" example="ip-allowlist" caption="移除“Taipei office”（台北办公室），也就是你所在的网络，看看哪三处会变化。然后输入 198.51.100.0/24，或者一个写错的地址。不会保存任何内容，也不会拦下任何人。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+## 区块组成 \{#anatomy\}
+
+- **读者自己的地址排在最上面**，字号与标题相同，旁边写着放行它的网络。很少有人知道自己的地址，而这里的一切都取决于它。不再有网络包含它时，[徽标](/components/badge)会说明这一点，并有一个按钮把这一个地址加入列表。
+- **列表从试运行开始。** 试运行期间不会拦下任何人，只是把来过的人与列表对照。对列表的每次改动，都立即反映在第二栏中，依据的是真实的访问，而不是一句承诺。
+- **会被拦下的人排在最前。** 两个人中，一个在首尔的家里办公，需要在列表中加一行。另一个在凌晨三点从里斯本登录，正是需要这份列表的理由。区块分不清这两种人，因此写出地点和时间，并为两者都提供“Let in”（放行）。
+- **网段有名称。** 一年之后，`198.51.100.128/25` 什么也说明不了，“Old VPN”（旧 VPN）却可以。名称下面写着是谁添加的、上次什么时候用过，由此可以看出哪个网段能去掉。
+- **移除的网络留在原位**，写明会把谁挡在外面，“Remove”（移除）的位置换成“Undo”（撤销）。移除前不会先问一遍，因为在列表保存之前，什么都不会生效。
+- **可以把自己挡在外面，但会写明。** 今天在家办公、只想放行办公室的人，这样做是对的。[复选框](/components/checkbox)用第一人称写明这一点，服务器给出十分钟：这期间如果没有从列表中的网络访问过，列表就回到试运行。
+- **底部是一句话，先说读者，再说其他人。** “You stay in. 2 of the 6 who came would be turned away.”（你仍能进入。来过的 6 个中，有 2 个会被拦下。）每次改动之后它都会重写，就在它所对应的按钮旁边。
+
+## 一个网段包含什么 \{#ranges\}
+
+粘贴 `203.0.113.0/24` 的人，大多是从别人那里拿到它的。输入时，字段下面那一行先说明它是什么，从第一个地址到最后一个地址，一共多少个；再说明它有什么作用，放行哪些人，包含哪些已有的网段。它能应对以下情况。
+
+- **数字输错了。** “300 is too high. Each number goes from 0 to 255.”（300 太大了。每个数字的范围是 0 到 255。）离开字段时才会提示，因为只输入一半的地址还不算错误。
+- **网段中的某个地址**，`198.51.100.9/24`。这个网段按 `198.51.100.0/24` 读取，那一行还会补充：“For 198.51.100.9 alone, leave out the /24.”（只要 198.51.100.9 的话，就去掉 /24。）
+- **在另一个网段之内的网段。** “Taipei office covers this already.”（Taipei office 已经包含它。）它不会被添加，否则以后移除它的人会以为已经把谁挡在外面，其实什么都没有改变。
+- **包含另一个网段的网段**会被添加，那一行写明它包含了哪些。较小的那个保留，直到有人移除它为止。
+- **大楼内部网络的地址**，例如 `10.0.0.7`。服务器永远看不到它，因此那一行给出服务器实际看到的地址。
+- **IPv6。** 在两组数字之间结束的网段，用其中地址的开头来说明：“Every address that begins with 2001:db8:4a:”（所有以 2001:db8:4a: 开头的地址）。地址的数量在这个例子中长达 25 位，对谁都没有帮助。
+
+## 其他人看到什么 \{#turned-away\}
+
+被拦下的人没有做错任何事，而一个错误页面会让他们去自己的账户里找毛病。要说明从这里打不开这个工作区、看到的是哪个地址，以及谁可以更改。申请中带有地址，因此谁都不用把它念出来。
+
+<PagePreview name="turned-away" title="其他人看到什么" height={504} tabletHeight={504} phoneHeight={616} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="container-inline max-w(440) mx-auto" aria-labelledby="ip-turned-title">
+  <div class="sheet p-lg flex flex-col gap-lg">
+    <span class="icon-frame" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17.9167C7.5 15.4167 4.1667 12.0833 4.1667 8.3333A5.8333 5.8333 0 0 1 15.8333 8.3333C15.8333 12.0833 12.5 15.4167 10 17.9167Z"/><circle cx="10" cy="8.3333" r="2.25"/></svg></span>
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading" id="ip-turned-title">Atlas Labs does not open from here</h2>
+      <p class="m(0) fg-text-muted (text-wrap:pretty)">It opens only from the networks on its list, and yours is not one of them. Nothing is wrong with your account.</p>
+    </div>
+    <dl class="data-list">
+      <div class="data-list-item"><dt class="data-list-term">You are at</dt><dd class="data-list-value (font-variant-numeric:tabular-nums)">198.51.100.41</dd></div>
+      <div class="data-list-item"><dt class="data-list-term">Signed in as</dt><dd class="data-list-value">Seo-yeon Kim</dd></div>
+      <div class="data-list-item"><dt class="data-list-term">Who decides</dt><dd class="data-list-value">Yi-ching Lin, owner</dd></div>
+    </dl>
+    <div class="flex flex-col gap-sm">
+      <button type="button" class="btn btn-primary">Ask to be let in</button>
+      <p class="m(0) text-xs fg-text-muted (text-wrap:pretty)">Your name and this address go with it. Your other workspaces open as before.</p>
+    </div>
+  </div>
+</section>`} />
+
+在登录之后才显示它，不要在登录之前。对陌生人来说，所有者的姓名，以及存在这样一份列表，就已经是一种答复。
+
+## 在你的服务器上 \{#server\}
+
+`mount(root)` 返回一个函数，用来停止示例并把页面恢复原样。它接收三个选项。
+
+- `address` 是服务器看到的读者地址。页面自己无法得知。使用代理时，从你自己的代理写入的请求头中读取，绝不要从浏览器可能发送的请求头中读取。
+- `on` 表示页面打开时列表是否生效。
+- `save({ on, networks, back })` 保存列表。`networks` 中的每一项有 `name` 和 `range`，`back` 是多少分钟后列表回到试运行，或者为 0。没有改动任何内容时，它返回被拒绝的 Promise，底部的那句话会说明。
+
+旁边的 `ranges.js` 读取输入的内容并比较网段，不需要页面，因此服务器可以使用同一个文件。在服务器上重新读取网段，并再次确认读者仍能进入：从打开页面到保存，笔记本电脑可能已经换了网络。
+
+每个人只留一行，而不是每次访问一行。某个人从多个地方来过时，显示会被拦下的那一处；Haruto 就是这种情况，多数日子也在台北办公室。把列表的每次改动写入[审计日志](/blocks/audit-log)，连同改动前后的网段。
+
+## 无障碍 \{#accessibility\}
+
+- 区块是一个以其 `<h2>` 命名的 `<section>`。网络和访问各是一个带 `<h3>` 的区段，各有一个真正的列表，每一行有一个 `<h4>`。
+- “Remove”和“Let in”的末尾用 `sr-only` 文字带上所在行的名称：“Remove Tokyo office”（移除 Tokyo office）、“Let in Seo-yeon Kim”（放行 Seo-yeon Kim）。
+- 每次改动由一行 `role="status"` 说一次：先说做了什么，再说底部的那句话。网段包含什么，在离开字段时才说，而不是每按一个键就说。
+- 两个字段都用 `aria-describedby` 指向下面的那一行。有误的字段带有 `aria-invalid="true"`，并获得焦点。
+- 焦点留在按下的按钮上。“Let this address in”（放行这个地址）完成任务后就会消失，焦点移到地址上。
+- 在窄页面上，网络排在访问上方。“Let in”在上面增加一行时，页面按这一行的高度滚动，因此按钮仍在手指下面。
+- 红色从不单独出现：“Would be turned away”（会被拦下）和“Not on the list”（不在列表中）用文字说明同样的意思。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['surface', 'list', 'badge', 'button', 'input', 'checkbox', 'avatar', 'icon-frame', 'heading', 'data-list', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['api-keys', 'sessions', 'audit-log', 'single-sign-on', 'two-factor', 'webhooks']} />

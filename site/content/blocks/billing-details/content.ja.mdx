@@ -1,0 +1,92 @@
+---
+title: "請求先情報"
+description: "請求書を誰宛てに発行するかを決めます。会社か個人か、国に応じてフィールドが変わる住所、登録簿と照合する税番号を入力し、その横に次の請求書の上部を表示します。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+請求先情報は、請求書を誰宛てに発行するかを決めます。会社か個人か、請求先住所、税番号、顧客自身の参照番号、そして控えを受け取る人です。宛名を間違えた請求書は、経理担当者には使えません。そのため、次の請求書の上部をフォームの横に描き、入力に合わせて書き換えます。何がいつ請求されるかを示すには[請求の概要](/blocks/billing-summary)、請求に使うカードには[支払い方法](/blocks/payment-methods)、請求書の全体には[請求書](/blocks/invoice)を使います。[請求](/pages/billing)ページでは、最初の 2 つの下に置きます。
+
+<PagePreview name="default" title="請求先情報" example="billing-details" caption="国を「Germany」（ドイツ）に変え、元に戻してみてください。税番号に、別の会社のものである 12345670 や、誤りのある 12345674 を入力してみてください。このプレビューから何かが送信されることはありません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **「何と書かれるのか」には、次の請求書が答えます。** 点の[テクスチャ](/components/texture)を敷いた[トレイ](/components/surface#tray)に置き、トレイの下端で途切れさせるので、2 つ目のフォームではなく 1 枚の紙として読めます。番号も日付も本物で、明細の 1 行目も載っています。
+- **変更した箇所は、請求書の上で示します。** 保存済みの内容と異なる行には[マーク](/components/mark)が付き、保存すると消えます。地区の間違いは、並んだフィールドの中よりも、ここで見るほうが気づきやすくなります。
+- **どの請求書から適用されるかを伝えます。** タイトルの下の注記、下端の行、保存後のメッセージのすべてで、その請求書を挙げます。送付済みの 12 通はそのままです。送付した請求書は新しい請求書で訂正するもので、書き換えることは決してありません。
+- **フィールドは、国によって決まります。** 台湾は通りと番地から始まり、郵便番号で終わります。日本は[アドレス帳](/blocks/address-book)と同じく逆の順で、郵便番号から番地、階へと進みます。ドイツには州のフィールドがありません。ラベル、順序、請求書の各行、税番号は一緒に変わり、まだ足りない部分は、請求書の上に控えめな文字色でその名前を示します。ある国のために入力した内容は、別の国を見て戻ってきても残っています。
+- **「A person」（個人）には税番号がありません。** [セグメントコントロール](/components/segmented)で個人を選ぶとそのフィールドがなくなり、会社名の代わりに氏名を尋ねます。税番号を請求書に載せない国にも、このフィールドはありません。
+- **参照番号は、発行する側ではなく顧客のものです。** 発注書番号やコストセンターなど、顧客の経理担当者が請求書を整理するときに使うものです。省略でき、フィールドにもそう書いてあります。
+- **請求書は、メンバーではなくメールアドレスに送ります。** 経理担当者が控えを受け取るのに、席は要りません。フィールドは[タグ入力](/components/tags)で、カンマ、スペース、Enter のどれかでアドレスを 1 つ確定します。入力したまま確定していないアドレスも、フォームを保存するときに取り込みます。
+- **スマートフォンでは、請求書をフィールドとボタンの間に置きます。** 書いて、確かめて、保存する順です。幅が 56rem 以上あれば専用の列になり、画面内に残ります。
+
+## 税番号への 4 つの答え \{#tax-id\}
+
+税番号に起こりうる問題は 2 種類あり、そのうちブラウザーでわかるのは 1 つだけです。
+
+<PagePreview name="tax-id" title="税番号への 4 つの答え" height={160} tabletHeight={288} phoneHeight={536} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<div class="container-inline max-w(960) mx-auto"><form class="grid grid-cols(1) grid-cols(2)@container(--lg) grid-cols(4)@container(--4xl) gap-md row-gap-lg items-start">
+  <div class="field">
+    <label for="billing-tax-mistyped">Tax ID</label>
+    <input class="input" id="billing-tax-mistyped" autocomplete="off" spellcheck="false" value="12345674" aria-invalid="true" aria-describedby="billing-tax-mistyped-said">
+    <span class="field-error" id="billing-tax-mistyped-said">Look for a typing mistake. These digits do not fit together.</span>
+  </div>
+  <div class="field">
+    <label for="billing-tax-other">Tax ID</label>
+    <input class="input" id="billing-tax-other" autocomplete="off" spellcheck="false" value="12345670" aria-describedby="billing-tax-other-said">
+    <span class="field-hint" id="billing-tax-other-said"><span id="billing-tax-other-name">Registered to Harbor Supply Co.,&nbsp;Ltd.</span> <button type="button" class="link" id="billing-tax-other-take">Use that name</button></span>
+  </div>
+  <div class="field">
+    <label for="billing-tax-nobody">Tax ID</label>
+    <input class="input" id="billing-tax-nobody" autocomplete="off" spellcheck="false" value="12345665" aria-describedby="billing-tax-nobody-said">
+    <span class="field-hint" id="billing-tax-nobody-said">Nobody is registered under this number. You can save it, and correct it later.</span>
+  </div>
+  <div class="field">
+    <label for="billing-tax-silent">Tax ID</label>
+    <input class="input" id="billing-tax-silent" autocomplete="off" spellcheck="false" value="12345675" aria-describedby="billing-tax-silent-said">
+    <span class="field-hint" id="billing-tax-silent-said">The register does not answer. Save it, and we ask again tonight.</span>
+  </div>
+</form></div>
+<script>
+document.getElementById('billing-tax-other-take').addEventListener('click', function () {
+  document.getElementById('billing-tax-other-name').textContent = 'Registered to Harbor Supply Co.,\\u00a0Ltd., as the invoice now says.'
+  this.remove()
+  document.getElementById('billing-tax-other').focus()
+})
+</script>`} />
+
+- **入力に誤りがある。** 桁数とチェックデジットから、どこにも問い合わせずにわかります。フィールドは、キーを押すたびにではなく、離れたときにそのことを伝えます。4 つのうち、フォームの保存を止めるのはこれだけです。
+- **別の会社のものである。** 登録簿は、その番号の名前を把握しています。名前を示し、1 回押すだけで取り込めるようにします。番号の間違いと同じくらい、フォームの名前が古いこともあり得るからです。
+- **その番号では誰も登録されていない。** 先週設立したばかりの会社は、まだ登録簿に載っていないことがあります。そのことを伝えたうえで、保存できるようにします。
+- **登録簿が応答しない。** 番号は保存し、サーバーが後でもう一度問い合わせます。そのために利用者が戻ってくる必要はありません。
+
+ドイツの登録簿のように、番号の存在は確認しても、名前は明かさないものもあります。その場合、フィールドは番号が存在することだけを伝え、それ以上のことは書きません。
+
+## 番号を確かめる \{#checking\}
+
+スクリプトが調べるのは、計算でわかることです。桁数は、台湾が 8 桁、日本が 13 桁、ドイツが `DE` と 9 桁で、どれにもほかの桁を検算するチェックデジットがあります。スペース、ピリオド、小文字は、フィールドを離れたときに整えます。残りは、サーバーが答えることです。
+
+`mount(root, { check, save })` には、2 つの呼び出しを渡します。`check` は国と番号を受け取り、`{ name }` を返します。登録簿が名前を明かさない場合は空のオブジェクトを返し、該当する番号がない場合は何も返しません。reject は、登録簿が応答しなかったことを意味します。`save` はフォームの内容をすべて受け取り、保存されなかった場合に reject します。
+
+- 番号はサーバーでも検証し、確認した日とその結果を保存します。自社の帳簿で、両方を示す必要があるかもしれません。
+- 請求書の税額は、国と税番号から決まります。請求書を作成するときにサーバーで計算し、ここではなく[請求の概要](/blocks/billing-summary)に表示します。
+- 4 か国は見本です。必要な国を `countries` オブジェクトに加えてください。順に並べたフィールド、郵便番号のパターン、それらで作る行、そして税番号がある国ではその規則を書きます。
+
+## アクセシビリティ \{#accessibility\}
+
+- ブロックは `<h2>` を名前とする `<section>` で、請求書は `<h3>` を名前とする `<aside>` です。請求書はライブリージョンではありません。直前に入力した内容を繰り返しているだけだからです。
+- どのフィールドにも、国に応じて変わる `<label>` と、請求先住所用の `autocomplete` があるため、ブラウザーが自動入力できます。
+- 登録簿の答えは、フィールドの下の `role="status"` が伝えます。下端の行も `role="status"` で、保存済みと未保存が切り替わったときに読み上げられます。
+- 足りないものがあるときに保存しようとすると、誤りのある最初のフィールドにフォーカスが移ります。メッセージは `aria-describedby` でフィールドに結び付けています。
+- 「Use that name」（この名前を使う）を押すと、変更された名前のフィールドにフォーカスが移ります。保存または破棄の後は、最初のフィールドに移ります。
+- 請求書の印は `<mark>` なので、変更を伝えるのは淡い背景色だけではありません。強制カラーモードでは、システム自身のマークの色になります。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['form', 'input', 'select', 'segmented', 'tags', 'mark', 'surface', 'texture', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['billing-summary', 'payment-methods', 'past-due', 'invoice', 'profile-form']} />
+
+<ComponentLinks kind="pages" slugs={['billing', 'settings']} />

@@ -1,0 +1,103 @@
+---
+title: "상품 카탈로그"
+description: "상점의 카테고리 페이지입니다. 개수가 서로 맞물려 바뀌는 패싯 필터, 적용된 조건을 보여 주는 칩, 휴대폰의 드로어, 더 보기 버튼, 그리고 같은 필터와 같은 자리로 돌아오는 길이 있습니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+상품 카탈로그는 카테고리 페이지나 상품 목록 페이지라고도 하며, 한 카테고리의 상품을 보여 주고 그 옆에 패싯 필터를 둡니다. 어떤 종류를 원하는지는 알지만 아직 무엇을 살지 정하지 못한 구매자를 위한 페이지로, 이들은 진열대를 좁히러 옵니다. 검색어를 입력하고 답을 기대하는 사람에게는 검색이 첫 번째 컨트롤인 [검색 결과](/pages/results) 페이지를 사용하세요. 상품이 여덟 개뿐인 진열대에는 필터가 필요 없으며, 이때는 [상품 목록](/blocks/product-list)이 맞습니다. 이 페이지는 [페이지](/pages/page) 프레임 위에 구성하고, 링크는 [상품 페이지](/pages/product)로 이어집니다.
+
+<PagePreview name="default" title="상품 카탈로그" example="catalog" caption="Oak를 체크해 다른 개수가 따라 바뀌는 것을 보고, Oak tray를 열었다가 돌아와 보세요. 모두 지운 다음 같은 버튼을 다시 눌러 실행 취소해 보세요. 최고 가격을 20으로 정하고 Linen을 체크하면 남는 상품이 없습니다. 휴대폰을 선택하고 Filters를 눌러 보세요." />
+
+## 구성 방식 \{#how-it-is-built\}
+
+- **모든 값에 개수가 있고, 개수는 서로 맞물려 바뀝니다.** Gray 옆의 숫자는 다른 모든 그룹의 필터를 통과한 회색 상품의 수입니다. 같은 그룹에서 체크한 것은 계산에 넣지 않습니다. 한 그룹 안에서는 어느 값이든 하나만 맞으면 되기 때문입니다. Oak를 켜도 Linen은 여전히 3이며, 체크하면 그만큼 늘어난다는 뜻입니다.
+- **해당하는 상품이 없는 값도 제자리에 있습니다.** 0으로 표시되고 `disabled`가 됩니다. 아예 없애면 포인터 아래에서 목록이 튀고, 구매자는 갈색 접시가 원래 있기는 했는지 의아해할 것입니다. 켜져 있거나 포커스가 있는 값은 언제든 누를 수 있습니다.
+- **적용된 조건은 진열대 위에 있습니다.** 상품 수 옆에 하나씩 뗄 수 있는 [칩](/components/chip)으로 놓입니다. “Clear all”(모두 지우기)은 아무것도 묻지 않습니다. 대신 그 자리에서 “Undo”(실행 취소)로 바뀌어 다음 변경 전까지 남아 있습니다.
+- **가격은 슬라이더로 대강, 입력란 두 개로 정확하게 고릅니다.** [범위 슬라이더](/components/range) 위의 막대는 상품이 어느 가격대에 몰려 있는지 보여 줍니다. 눈금이 바뀌지 않으므로 손잡이의 위치도 늘 같은 뜻입니다. 빈 입력란은 제한이 없다는 뜻입니다. 순서를 바꿔 입력한 숫자는 바로잡고, 눈금의 끝을 넘는 숫자는 지웁니다.
+- **카드는 [상품 목록](/blocks/product-list)의 카드이며**, 별점, 가격, 버튼의 자리도 같습니다. 카탈로그에만 있는 것은 두 가지입니다. 네 가지 색상으로 나오는 냅킨은 필터에서 고른 색상으로 보이고, 품절된 상품은 “In stock only”(재고 있는 상품만)를 켜기 전까지 “Notify me”(재입고 알림) 버튼과 함께 진열대에 남습니다.
+- **56rem부터는 필터가 늘 보입니다.** 상단 바 아래에 `sticky`로 고정된 열이며, 창이 낮으면 열 안에서 스크롤됩니다. 고를 때마다 진열대가 바로 바뀌고 첫 상품이 다시 보이도록 올라갑니다. 그때도 열의 위치는 그대로이므로, 누른 체크박스는 여전히 포인터 아래에 있습니다.
+- **진열대는 스크립트보다 먼저 페이지에 있습니다.** 처음 열두 개의 상품과 그 수, 모든 개수가 마크업입니다. 그래서 스크립트를 불러오는 동안에도 읽고 살 수 있으며, 검색 엔진도 그 하나하나를 모두 봅니다.
+
+## 휴대폰의 필터 \{#phone\}
+
+폼은 하나입니다. 메인 영역이 56rem보다 좁으면 폼이 [드로어](/components/dialog#drawer)인 `dialog dialog-drawer` 안으로 옮겨 가고, 드로어를 여는 버튼에는 적용된 필터 수가 표시됩니다. 스크립트에는 기준 너비가 없습니다. 스타일시트가 그 버튼을 표시하는지 물어볼 뿐입니다. Filters와 Sort가 있는 바는 진열대가 스크롤되는 동안 헤더 아래에 머뭅니다.
+
+**고르는 즉시 적용되고, 닫아도 그대로 유지됩니다.** 드로어의 제목 아래에 그렇게 적혀 있습니다. 맨 아래의 버튼, 닫기 버튼, <kbd>Esc</kbd>, 바깥 누르기까지 어떻게 나가든 결과가 같으므로, 엄지손가락이 미끄러져 고른 조건 여섯 개를 잃는 일은 없습니다. 되돌리려면 진열대 위의 칩을 떼거나 “Clear all”(모두 지우기)과 그 “Undo”(실행 취소)를 쓰면 됩니다.
+
+맨 아래의 버튼은 누르기 전에 결과부터 말합니다. “Show 6 products”(상품 6개 보기)처럼 쓰고, 남은 상품이 없으면 “See what to loosen”(어떤 조건을 풀지 보기)이 됩니다.
+
+## 남은 상품이 없을 때 \{#none\}
+
+“No results”(결과 없음)만으로는 막다른 길입니다. 어느 필터가 가로막는지 페이지는 알고 있으므로, 필터마다 버튼을 하나씩 두고 풀면 돌아올 상품 수를 적어 많은 순서로 보여 줍니다. 풀어서 도움이 되는 그룹만 제안합니다. 그룹 하나를 풀어도 부족하면, 버튼 하나로 모두 해제합니다.
+
+<PagePreview name="none" title="맞는 상품 없음" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={336} tabletHeight={336} phoneHeight={408} html={`<section class="flex flex-col gap-md max-w(832) mx-auto" aria-labelledby="catalog-none-count">
+  <div class="flex flex-wrap items-center col-gap-md row-gap-xs">
+    <h2 class="heading heading-sm" id="catalog-none-count">0 of 18 products</h2>
+    <div class="flex flex-wrap items-center gap-xs" role="group" aria-label="Filters that are on">
+      <span class="chip"><span class="chip-label">Up to $20</span><button type="button" class="chip-remove" aria-label="Remove Up to $20"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button></span>
+      <span class="chip"><span class="chip-label">Linen</span><button type="button" class="chip-remove" aria-label="Remove Linen"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button></span>
+      <button type="button" class="btn btn-quiet btn-xs">Clear all</button>
+    </div>
+  </div>
+  <div class="empty py-xl">
+    <div class="icon-frame empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg></div>
+    <h3 class="empty-title">No product fits both filters</h3>
+    <p class="empty-description">Loosen one to bring products back.</p>
+    <div class="empty-actions">
+      <button type="button" class="btn btn-sm"><span>Any price</span><span class="fg-text-muted">3 products</span></button>
+      <button type="button" class="btn btn-sm"><span>Any material</span><span class="fg-text-muted">1 product</span></button>
+    </div>
+  </div>
+</section>`} />
+
+## 무한 스크롤 대신 더 보기 \{#more\}
+
+진열대 아래에는 지금까지 본 수인 “12 of 18 products”(상품 18개 중 12개)와, 누르면 무엇이 나오는지 말하는 “Show 6 more”(6개 더 보기) 버튼이 있습니다. 포커스는 새로 나온 첫 상품으로 가므로, 키보드 사용자도 진열대가 이어진 곳에서 이어 갑니다. 끝없는 진열대에는 닿을 끝이 없습니다. 배송 조건이 있는 푸터는 계속 달아나고, 얼마나 남았는지 아무도 모르며, 보던 자리로 돌아올 수도 없습니다. 이 페이지는 대신 진열대의 길이를 `shown=18`처럼 주소에 담고, 필터가 바뀌면 다시 열두 개부터 시작합니다.
+
+## 상품을 보고 돌아오는 길 \{#way-back\}
+
+구매자는 상품 다섯 개를 열고 다섯 번 돌아옵니다. 그때마다 필터도, 진열대의 길이도, 보던 자리도 떠날 때와 같아야 합니다. 여기에는 세 가지가 필요합니다.
+
+**주소가 필터를 담습니다.** 모든 컨트롤이 한 폼에 속한, 이름이 있는 필드이므로 쿼리가 곧 폼입니다.
+
+```js
+const form = document.querySelector('#catalog-form')
+
+form.addEventListener('change', () => {
+  const address = new URL(location.href)
+  address.search = new URLSearchParams([...new FormData(form)].filter(([, value]) => value))
+  history.replaceState(history.state, '', address)
+})
+```
+
+히스토리에 새 항목을 추가하지 않고 현재 항목을 바꿉니다. 그래서 뒤로 가기를 누르면 체크한 단계를 하나하나 거치지 않고 진열대를 떠납니다. 주소를 복사해 보내면 다른 사람에게도 같은 진열대가 열립니다.
+
+**서버가 주소에 답합니다.** `?stock=in&shown=18`을 요청하면 “In stock only”(재고 있는 상품만) 하나만 켜지고 개수가 계산된 채로, 해당하는 상품 열다섯 개가 모두 HTML에 담겨 돌아옵니다. 스크립트가 나중에 채우는 진열대는 브라우저가 보던 자리를 찾을 때 너무 짧아서 그곳까지 스크롤할 수 없습니다.
+
+**브라우저가 자리를 기억합니다.** 대개는 페이지 전체를 아직 가지고 있어서 떠날 때 모습 그대로 다시 보여 줍니다. 그렇지 않으면 주소를 불러와 보던 곳으로 스크롤합니다. `history.scrollRestoration`은 건드리지 말고, `Cache-Control: no-store`를 보내지 말고, `unload`를 수신하지 말고, 사진마다 불러오기 전에 자리를 잡아 두세요. 폼의 `autocomplete="off"`는 주소에 없는 체크박스를 브라우저가 체크하지 못하게 합니다.
+
+미리보기에는 자체 주소도, 뒤에 이어질 상품 페이지도 없습니다. 그래서 예제는 쿼리를 스스로 보관하고, 상품 페이지 대신 나오는 화면에 그 쿼리를 보여 주며, 돌아올 때는 오직 그 쿼리에서 폼을 읽습니다. 주소가 있는 페이지에서는 같은 스크립트가 쿼리를 주소에 씁니다.
+
+## 스크립트가 필요한 동작 \{#script\}
+
+스크립트가 없으면 페이지는 서버에 요청하는 폼입니다. 필터는 진열대 옆에, 휴대폰에서는 진열대 위에 놓이고 제출 버튼이 딸려 있으며, “Show 6 more”(6개 더 보기)는 이름이 `shown`인 제출 버튼입니다. 슬라이더와 Filters 버튼은 아무 일도 하지 못하므로 표시하지 않습니다.
+
+예제는 상품 정보를 카드의 `data-price`, `data-color`, `data-material`, `data-serves`에서 읽고, 서버의 다음 응답을 대신할 마지막 여섯 개를 `<template>`에 담아 둡니다. 실제 카테고리는 첫 페이지보다 크므로 개수도 상품과 함께 서버에서 와야 합니다. 같은 쿼리로 요청하고, 더 새로운 요청을 보낸 뒤에 도착한 이전 응답은 버리며, 기다리는 동안에는 진열대를 그대로 두세요.
+
+## 접근성 \{#accessibility\}
+
+- 랜드마크는 헤더, `<main>`, 푸터입니다. 폼의 이름은 “Filters”(필터)이고, 그 안의 각 그룹은 `<legend>`가 있는 `<fieldset>`입니다. 개수는 “Oak 2”처럼 체크박스 레이블의 일부입니다.
+- 변경은 멈춘 지 3분의 1초 뒤에 한 번만 알립니다. “2 of 18 products.”(상품 18개 중 2개.)처럼 읽힙니다. 끌던 손잡이는 멈춘 뒤에 읽힙니다. 모달 대화 상자 뒤에 있는 것은 읽히지 않으므로 드로어에는 자체 상태 줄이 있습니다.
+- 포커스를 잃는 일은 없습니다. 칩을 떼면 다음 칩으로, 마지막 칩이었다면 진열대의 제목인 상품 수로 갑니다. “Clear all”(모두 지우기)과 “Undo”(실행 취소)는 포커스를 유지하는 하나의 버튼입니다.
+- 두 손잡이는 이름이 “Lowest price”(최저 가격)와 “Highest price”(최고 가격)인 네이티브 슬라이더로, 값을 달러로 읽어 주며 서로를 넘어가지 않습니다. 그 위의 막대는 `aria-hidden`이고, 같은 값을 입력란에 직접 쓸 수도 있습니다.
+- `<h1>`이 하나, 상품 수를 담은 `<h2>`가 하나, 상품마다 `<h3>`이 하나 있습니다. 카드 전체가 링크의 클릭 영역이고, 그 안의 버튼은 따로 누를 수 있습니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['card', 'price', 'rating', 'swatch', 'chip', 'range', 'checkbox', 'switch', 'input', 'select', 'auto-grid', 'dialog', 'empty', 'badge', 'breadcrumb', 'navbar']} />
+
+<ComponentLinks kind="blocks" slugs={['product-list', 'filter-bar', 'product-compare', 'wishlist', 'cart']} />
+
+<ComponentLinks kind="pages" slugs={['product', 'results', 'shop-checkout', 'page']} />

@@ -1,0 +1,119 @@
+---
+title: "アシスタントの設定"
+description: "AI アシスタントの振る舞いを、ワークスペースごとに決めます。話し方、毎回伝えること、してよいこと、費用の上限です。保存する前に、1 つの質問に、今の設定と新しい設定で答えます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+アシスタントの設定は、ワークスペースの全員に対して AI アシスタントがどう振る舞うかを決めます。名前と話し方、毎回伝えること、してよいこと、使ってよい金額です。フォームを見ても、そこに書いた 1 文が回答をどう変えるかはわかりません。そのため、フォームの横に質問を 1 つ置き、何かを保存する前に、2 通りに答えます。アシスタントが読んでよいものは[ナレッジソース](/blocks/knowledge-sources)で選びます。1 人の利用者について知っていることは、[アシスタントの記憶](/blocks/assistant-memory)です。
+
+<PagePreview name="default" title="アシスタントの設定" example="assistant-settings" caption="変更が 1 つ、すでに加えてあります。別の話し方やモデルを試すか、顧客へのメールを自動で送れるようにしてみてください。続けて、毎回伝えることに「roll back without asking」（確認せずにロールバックする）と書いてみてください。このページの裏にモデルはなく、回答は用意した文の組み合わせです。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **1 つの質問に、2 通りに答えます。** 1 つは今の設定で、もう 1 つはまだ保存していない変更を加えた設定です。新しい文には[マーク](/components/mark)を付けるので、設定の効果を、推測ではなく読んで確かめられます。
+- **回答が変わらないときは、そのことを伝えます。** 「What you changed does not matter here」（変更した内容は、ここでは影響しません）も、1 つの結果です。影響のある質問を尋ねるボタンを添えます。
+- **試しの質問では、何も実行しません。** 回答は、アシスタントが何をするか、「はい」を待つかどうかを伝えます。メールは送られず、何も購入しません。
+- **してよいことは、3 段階です。** 「By itself」（自動で行う）、「Asks first」（先に尋ねる）、「Never」（行わない）です。それぞれのツールの下の行が、選ぶとどうなるかを伝えます。たとえば、メールを送る前に誰が読むかです。
+- **お金とメールは、ほかと区別します。** 費用のかかるツールには、価格を示します。自動で購入したり、顧客に書いたりできるようにすると、その下の行は濃いインク色に変わり、誰にも確認しないこと、誰も読んでいないことを伝えます。
+- **ルールで禁じられた選択肢も、一覧に残します。** 無効にし、名前に理由を含めます。「By itself, against a rule」（自動で行う、ルール違反）のようになります。
+- **モデルの価格は、1 回答ではなく 1 か月で示します。** 「November would have cost $310.00 instead of $37.20」（11 月の費用は $37.20 ではなく $310.00 になっていたはずです）は、実際に返した回答の数から計算します。
+- **上限は、回答の数で伝えます。** 今月の残りの金額を 1 回答の価格で割った数で、上で選んだモデルに合わせて変わります。
+- **保存するまで、何も有効になりません。** [下部](/components/sticky-foot)に、変わった項目の名前を示します。「Discard」（破棄）は、元に戻せます。スマートフォンでは、回答まで下りるリンクもここにあります。
+
+## ルールに反する指示 \{#rule\}
+
+指示は自由に書けるため、いつか誰かが、ワークスペースで認めていないことを書きます。ページはその文を見つけて引用し、どのルールが優先されるかを伝えます。そのまま保存することもできます。どちらにしてもルールは守られるからです。ツールは引き続き先に尋ね、試しの質問への回答でも同じです。
+
+<PagePreview name="rule" title="ルールに反する指示" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={400} tabletHeight={400} phoneHeight={440} html={`<section class="container-inline max-w(560) mx-auto" aria-labelledby="against-title">
+  <div class="flex flex-col gap-lg">
+    <h2 class="heading heading-sm" id="against-title">What the assistant is told</h2>
+    <div class="flex flex-col gap-sm">
+      <div class="field">
+        <label for="against-told">Told every time</label>
+        <textarea class="input input-auto (--input-rows:2)" id="against-told" aria-describedby="against-words">Give the command when there is one. When checkout is broken, roll back without asking.</textarea>
+      </div>
+      <div class="well flex flex-col items-start gap-sm p-md">
+        <p class="m(0)" id="against-words"><span class="font-medium fg-text-strong">“When checkout is broken, roll back without asking”</span> will not be followed. A rule of Atlas Labs comes first: a person says yes before a live site changes.</p>
+        <button type="button" class="btn btn-sm">Take it out</button>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-md row-gap-xs">
+      <div class="flex flex-col gap-3xs (flex:1_1_11rem)">
+        <label class="font-medium fg-text-strong" for="against-live">Roll back a live site</label>
+        <p class="m(0) fg-text-muted" id="against-live-note">A person says yes every time.</p>
+      </div>
+      <select class="select select-sm (width:7.5rem) shrink(0)" id="against-live" aria-describedby="against-live-note"><option class="select-option" disabled>By itself, against a rule</option><option class="select-option" selected>Asks first</option><option class="select-option">Never</option></select>
+    </div>
+  </div>
+</section>`} />
+
+指示は依頼であり、モデルが見落とすこともあります。決して起きてはならないことは、ツールがしてよいことのほうで決めてください。そこなら、サーバーが拒否します。
+
+## 1 か月分を使い切ったとき \{#limit\}
+
+上限が $30.00 の場合の、12 月 30 日（水）の様子を、2 つの側から示します。Kenta には、アシスタントがいつ戻るか、誰がそれを変えられるか、質問は失われないことを伝えます。ワークスペースのオーナーである Yi-ching には、今月の分が何に使われたか、上限を上げると何ができるかを示します。
+
+<PagePreview name="limit" title="1 か月分を使い切ったとき" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={336} tabletHeight={400} phoneHeight={696} html={`<div class="container-inline max-w(960) mx-auto">
+  <div class="grid gap-xl gap-2xl@container(--3xl) items-start grid-cols(1) (grid-template-columns:minmax(0,1fr)_minmax(0,1fr))@container(--2xl)">
+    <section class="flex flex-col gap-md" aria-labelledby="limit-heard">
+      <header class="flex items-center gap-sm">
+        <span class="avatar avatar-sm"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="24" height="24"></span>
+        <h2 class="heading heading-sm" id="limit-heard">Kenta Nakamura asks</h2>
+      </header>
+      <ol class="flex flex-col gap-md m(0) p(0) (list-style:none)">
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">Kenta: </span>Which previews can go?</div>
+        </li>
+        <li class="flex flex-col items-start gap-sm leading-md">
+          <p class="m(0) fg-text-strong"><span class="sr-only">Assistant: </span>I cannot answer this before Friday, 1 January. The limit for December is used up.</p>
+          <p class="m(0)">Yi-ching Lin can raise it. Your question is kept, and I answer it as soon as I can.</p>
+          <button type="button" class="btn btn-sm">Ask Yi-ching</button>
+        </li>
+      </ol>
+    </section>
+    <section class="sheet flex flex-col gap-md p-lg" aria-labelledby="limit-owner">
+      <div class="flex flex-col gap-2xs">
+        <h2 class="heading heading-sm" id="limit-owner">The assistant has stopped until Friday</h2>
+        <p class="m(0)">The limit of $30.00 for December was reached today at 10:20. Two questions are waiting.</p>
+      </div>
+      <dl class="data-list">
+        <div class="data-list-item"><dt class="data-list-term">December</dt><dd class="data-list-value">1,000 answers at 3¢</dd></div>
+        <div class="data-list-item"><dt class="data-list-term">With $10.00 more</dt><dd class="data-list-value">About 333 answers</dd></div>
+      </dl>
+      <div class="flex flex-wrap gap-xs">
+        <button type="button" class="btn btn-primary">Raise it to $40.00</button>
+        <button type="button" class="btn">Wait until Friday</button>
+      </div>
+    </section>
+  </div>
+</div>`} />
+
+- **使い切る前に知らせます。** 80% でメールを送れば、決めるまでに数日あります。数値に専用のページがある場合は、[使用量の上限](/blocks/usage-limits)を使います。
+- **アシスタントが止まるのは、回答と回答の間です。** 回答の途中では決して止まりません。最後の回答は、上限を数セント超えることがあります。
+
+## スクリプトが必要な処理 \{#script\}
+
+- `mount(root, { saved, answer, check, save })` で始まります。`saved` は、使用中の設定のうち、フォームと違うものを持ちます。
+- `answer({ question, settings })` は、`{ words, command, ends, meta }` を返します。アシスタントそのものを動かしますが、何かを変更するツールはすべて、呼び出しを報告するだけのものに置き換えてください。一度返した回答は保持するため、前の選択に戻しても費用はかかりません。
+- `check(told)` は、ルールに反する文を返すか、何も返しません。`save(settings)` は、設定を保存します。呼び出しのどれかが reject した場合、ページはそのことを伝え、フォームは入力したまま残ります。
+- 入力している間は、600 ミリ秒の間が空くと、質問をもう一度尋ねます。一覧から選んだときは、すぐに尋ねます。
+- 実際のモデルでは、何も変えなくても 2 つの回答は違います。言い回しが変わっただけなら、「ほぼ同じ」と伝えてください。
+- 誰が、いつ、何を変えたかを残します。「先週はもっと親しみやすかった」という疑問には、[バージョン履歴](/blocks/version-history)が答えます。
+
+## アクセシビリティ \{#accessibility\}
+
+- それぞれのセレクトは、ツールの名前をラベルとし、その下の行を説明とします。そのため、選択肢と一緒に、結果も読み上げられます。
+- 2 つの回答は、「Assistant, as it is now」（今のアシスタント）と「Assistant, with your change」（変更後のアシスタント）という名前の article です。書いている間、その領域は `aria-busy` になります。
+- まだ保存していないこと、保存したこと、破棄したことは、`role="status"` が伝えます。従われない指示も同じです。
+- 保存した後、フォーカスはそのことを伝える行に、「Discard」の後は「Undo」（元に戻す）に、「Undo」の後は「Discard」にあります。受け付けられないフィールドは、フォーカスを受け取り、理由を伝えます。
+- 「See the answer」（回答を見る）は、試しの質問の見出しへのリンクで、フォーカスも一緒に移ります。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['input', 'select', 'segmented', 'surface', 'mark', 'code', 'sticky-foot', 'button', 'shimmer', 'message', 'data-list']} />
+
+<ComponentLinks kind="blocks" slugs={['agent-approval', 'model-picker', 'permissions', 'knowledge-sources', 'assistant-memory', 'prompt-library', 'save-bar', 'answer-compare', 'usage-limits']} />

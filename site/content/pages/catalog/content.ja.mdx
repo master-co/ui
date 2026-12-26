@@ -1,0 +1,103 @@
+---
+title: "カタログ"
+description: "ショップのカテゴリーページです。ファセットの絞り込み条件は、件数が互いに連動します。適用中の条件を示すチップ、スマートフォン用のドロワー、続きを表示するボタンも備え、戻ったときも、同じ条件と同じ位置から続けられます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+カタログは、1 つのカテゴリーの商品を、項目ごとの絞り込み条件（ファセット）とともに示すページです。カテゴリーページや商品一覧ページとも呼ばれます。ほしいものの種類は決まっていて、どれにするかはまだ決まっていない買い物客が、棚を絞り込みに来るときに使います。語句を入力して答えを待つ場合は、検索が最初のコントロールになる[検索結果](/pages/results)を使います。商品が 8 点の棚なら絞り込みは要らず、[商品一覧](/blocks/product-list)で足ります。[ページ](/pages/page)のフレームを土台とし、リンクは[商品ページ](/pages/product)につながります。
+
+<PagePreview name="default" title="カタログ" example="catalog" caption="Oak にチェックを入れてほかの件数が連動するのを確かめ、Oak tray を開いて戻ってきてください。「Clear all」（すべて解除）を押し、同じボタンをもう一度押すと元に戻ります。最高価格を 20 にして Linen にチェックを入れると、何も残りません。「スマートフォン」を選んで「Filters」（絞り込み）も押してみてください。" />
+
+## 構成 \{#how-it-is-built\}
+
+- **どの値にも件数を添え、件数は互いに連動します。** Gray の横の数は、ほかのすべてのグループの条件を満たす灰色の商品がいくつあるかを示します。同じグループのチェックは計算に入れません。グループの中では、どれか 1 つの値に当てはまればよいからです。Oak にチェックを入れても Linen は 3 のままで、それが Linen を選んだときに加わる数です。
+- **該当する商品のない値も、その場所に残します。** 0 と示し、`disabled` にします。取り除くと、一覧がポインターの下で動き、買い物客は茶色の皿がそもそもあったのかどうかわからなくなります。チェックの入っている値とフォーカスのある値は、いつでも押せます。
+- **適用中の条件は棚の上に示します。** 商品数の横に、1 つずつ外せる[チップ](/components/chip)として並べます。「Clear all」は確認を求めません。その場で「Undo」（元に戻す）に替わり、次に何かを変えるまでそのままです。
+- **価格には、大まかに選ぶスライダーと、正確に入力する 2 つのフィールドがあります。** [範囲スライダー](/components/range)の上の棒は、商品がどの価格帯にあるかを示します。目盛りは決して変わらないため、つまみの位置の意味も変わりません。空のフィールドは制限なしです。最低と最高を逆に入力した場合は入れ替え、目盛りの端を超える値は取り除きます。
+- **カードは[商品一覧](/blocks/product-list)のものです。** 評価、価格、ボタンも同じ位置にあります。カタログに独自の点は 2 つです。4 色あるナプキンは、絞り込みで選ばれた色で表示します。売り切れの商品は「Notify me」（入荷を通知）を付けて棚に残し、「In stock only」（在庫ありのみ）を選んだときに外します。
+- **56rem 以上では、絞り込み条件が見えたままになります。** バーの下で `sticky` にした列に置き、高さの低いウィンドウでは列だけがスクロールします。選ぶたびに棚がすぐに変わり、最初の商品が見える位置に戻ります。そこでも列は同じ高さにあるため、押したチェックボックスはポインターの下にとどまります。
+- **棚は、スクリプトより先にページにあります。** 最初の 12 点、商品数、すべての件数はマークアップなので、スクリプトの読み込み中でもページを読んで買い物ができ、検索エンジンにもそのすべてが見えます。
+
+## スマートフォンでの絞り込み \{#phone\}
+
+フォームは 1 つだけです。メイン領域が 56rem 未満になると、フォームは[ドロワー](/components/dialog#drawer)（`dialog dialog-drawer`）に移り、それを開くボタンに適用中の条件の数を示します。スクリプトはしきい値を持たず、スタイルシートがそのボタンを表示しているかどうかを調べます。「Filters」と「Sort」（並べ替え）のバーは、棚をスクロールしている間もヘッダーの下にとどまります。
+
+**選択はその場で適用され、閉じても残ります。** ドロワーのタイトルの下にもそう書いてあります。下部のボタン、閉じるボタン、<kbd>Esc</kbd>、外側のクリックやタップのどれで閉じても行き着く先は同じなので、親指が滑って 6 つの選択を失うことはありません。取り消すには、棚の上のチップか、「Clear all」とその「Undo」を使います。
+
+下部のボタンは、「Show 6 products」（6 点の商品を表示）のように、押す前に結果を伝えます。何も残っていないときは「See what to loosen」（緩められる条件を見る）になります。
+
+## 該当する商品がないとき \{#none\}
+
+「No results」（結果なし）は行き止まりです。ページにはどの条件が妨げになっているかがわかるため、条件ごとにボタンを用意し、外すと戻ってくる商品の数を添えて、多い順に並べます。示すのは、外して効果のあるグループだけです。1 つのグループを緩めるだけでは足りない場合は、ボタンを 1 つにして、すべてを外します。
+
+<PagePreview name="none" title="該当する商品なし" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={336} tabletHeight={336} phoneHeight={408} html={`<section class="flex flex-col gap-md max-w(832) mx-auto" aria-labelledby="catalog-none-count">
+  <div class="flex flex-wrap items-center col-gap-md row-gap-xs">
+    <h2 class="heading heading-sm" id="catalog-none-count">0 of 18 products</h2>
+    <div class="flex flex-wrap items-center gap-xs" role="group" aria-label="Filters that are on">
+      <span class="chip"><span class="chip-label">Up to $20</span><button type="button" class="chip-remove" aria-label="Remove Up to $20"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button></span>
+      <span class="chip"><span class="chip-label">Linen</span><button type="button" class="chip-remove" aria-label="Remove Linen"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button></span>
+      <button type="button" class="btn btn-quiet btn-xs">Clear all</button>
+    </div>
+  </div>
+  <div class="empty py-xl">
+    <div class="icon-frame empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg></div>
+    <h3 class="empty-title">No product fits both filters</h3>
+    <p class="empty-description">Loosen one to bring products back.</p>
+    <div class="empty-actions">
+      <button type="button" class="btn btn-sm"><span>Any price</span><span class="fg-text-muted">3 products</span></button>
+      <button type="button" class="btn btn-sm"><span>Any material</span><span class="fg-text-muted">1 product</span></button>
+    </div>
+  </div>
+</section>`} />
+
+## 無限スクロールではなく、続きを表示する \{#more\}
+
+棚の下には、ここまでに見た数の「12 of 18 products」（18 点中 12 点）と、何が加わるかを示すボタン「Show 6 more」（さらに 6 点を表示）を置きます。フォーカスは加わった商品の先頭に移るため、キーボードでも、棚が続くところからそのまま続けられます。無限に続く棚には、たどり着ける終わりがありません。配送条件を載せたフッターは読もうとする人から逃げていき、あとどれだけあるかは誰にもわからず、見ていた場所にも戻れません。ここでは代わりに、棚の長さを `shown=18` としてアドレスに持たせ、絞り込みを変えると 12 点からやり直します。
+
+## 商品ページから戻る \{#way-back\}
+
+買い物客は 5 つの商品を開き、5 回戻ってきます。そのたびに、絞り込み条件も、棚の長さも、見ていた位置も、元のままであるべきです。それには 3 つのことが必要です。
+
+**アドレスが絞り込み条件を持ちます。** どのコントロールも 1 つのフォームの名前付きフィールドなので、クエリはフォームそのものです。
+
+```js
+const form = document.querySelector('#catalog-form')
+
+form.addEventListener('change', () => {
+  const address = new URL(location.href)
+  address.search = new URLSearchParams([...new FormData(form)].filter(([, value]) => value))
+  history.replaceState(history.state, '', address)
+})
+```
+
+履歴の項目は増やさずに置き換えるため、「戻る」は棚から離れる操作になり、チェックを 1 つずつさかのぼることはありません。アドレスをコピーして渡せば、ほかの人にも同じ棚が開きます。
+
+**サーバーがアドレスに応答します。** `?stock=in&shown=18` に対しては、「In stock only」をオンにし、件数を計算し、該当する 15 点の商品をすべて含めた HTML を返します。スクリプトが後から埋める棚は、ブラウザーが元の位置を探すときにはまだ短すぎて、そこまでスクロールできません。
+
+**位置はブラウザーが覚えています。** たいていの場合、ブラウザーはページ全体をまだ持っていて、離れたときのまま再び表示します。持っていない場合は、アドレスを読み込み、読んでいた位置までスクロールします。`history.scrollRestoration` には手を付けず、`Cache-Control: no-store` は送らず、`unload` のリスナーは登録せず、どの画像にも読み込む前から場所を確保してください。フォームに `autocomplete="off"` を指定すると、アドレスにない項目にブラウザーがチェックを入れるのを防げます。
+
+プレビューには自身のアドレスがなく、その先の商品ページもありません。ここではサンプルがクエリを自分で保持し、代わりの画面にそれを表示し、戻ってきたときは、そのクエリだけをもとにフォームを復元します。アドレスのあるページでは、同じスクリプトがクエリをアドレスに書き込みます。
+
+## スクリプトが必要な処理 \{#script\}
+
+スクリプトがない場合、ページはサーバーに問い合わせるフォームになります。絞り込み条件は、送信するボタンとともに、棚の横に、スマートフォンでは棚の上に置かれます。「Show 6 more」は、`shown` という名前の送信ボタンです。スライダーと「Filters」ボタンは、どちらも何の働きもしないため、表示されません。
+
+サンプルは、どんな商品かをカードの `data-price`、`data-color`、`data-material`、`data-serves` から読み取り、サーバーの次の応答の代わりに、最後の 6 点を `<template>` に入れています。実際のカテゴリーは最初のページより大きいため、件数は商品とともにサーバーから受け取ります。同じクエリで問い合わせ、新しい問い合わせの後に届いた古い応答は捨て、待っている間は棚をそのままにしておいてください。
+
+## アクセシビリティ \{#accessibility\}
+
+- ランドマークは、ヘッダー、`<main>`、フッターです。フォームの名前は「Filters」で、その中の各グループは `<legend>` を持つ `<fieldset>` です。件数は「Oak 2」のように、チェックボックスのラベルに含めます。
+- 変更は、操作が落ち着いてから 3 分の 1 秒後に一度だけ、「2 of 18 products.」（18 点中 2 点の商品。）のように伝えます。ドラッグ中のつまみは、止まったときに読み上げられます。モーダルダイアログの背後にあるものは読み上げられないため、ドロワーには専用のステータスの行があります。
+- フォーカスが失われることはありません。チップを外すと次のチップに、最後のチップを外すと、棚の見出しである商品数に移ります。「Clear all」と「Undo」は同じ 1 つのボタンなので、フォーカスはそこに残ります。
+- 2 つのつまみは「Lowest price」（最低価格）と「Highest price」（最高価格）という名前のネイティブスライダーで、値をドルで伝え、互いを越えることはありません。上の棒は `aria-hidden` で、同じ選択は数値の入力でも行えます。
+- `<h1>` は 1 つ、商品数が `<h2>`、各商品が `<h3>` です。カード全体がリンクの操作対象になり、中のボタンは独立した操作対象です。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['card', 'price', 'rating', 'swatch', 'chip', 'range', 'checkbox', 'switch', 'input', 'select', 'auto-grid', 'dialog', 'empty', 'badge', 'breadcrumb', 'navbar']} />
+
+<ComponentLinks kind="blocks" slugs={['product-list', 'filter-bar', 'product-compare', 'wishlist', 'cart']} />
+
+<ComponentLinks kind="pages" slugs={['product', 'results', 'shop-checkout', 'page']} />

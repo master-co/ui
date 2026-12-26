@@ -1,0 +1,107 @@
+---
+title: "알람 규칙"
+description: "당직자를 위한 알람 규칙입니다. 무엇을 측정하고, 임계값이 얼마이고, 얼마 동안 넘으면 누구를 호출하는지 정합니다. 작성하는 동안 지난 14일의 기록으로 시험하므로, 너무 자주 울리는 규칙이 먼저 드러납니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+알람 규칙은 측정값을 지켜보다가 임계값을 넘으면 사람을 호출합니다. 그것이 한 달에 한 번일지 일주일에 마흔 번일지는 규칙만 봐서는 아무도 알 수 없습니다. 그래서 이 블록은 규칙을 작성하는 동안 지난 14일의 기록에 적용해 보고, 몇 번 울렸을지 말해 줍니다. 배포 실패처럼 이벤트에 반응하는 규칙은 [자동화 규칙](/blocks/automation)입니다. 누가 어떤 소식을 어디로 받는지는 각자 [알림 설정](/blocks/notification-settings)에서 정합니다.
+
+<PagePreview name="default" title="알람 규칙" example="alert-rule" caption="“At night only over 5%”(밤에는 5%를 넘을 때만)를 누른 다음, 임계값을 0.5와 9로 바꿔 보며 차트 위의 줄을 읽어 보세요. 잠시 뒤에 다시 울리게 하면 장애 하나가 두 번으로 세어집니다. 점을 가리키면 언제 울렸을지 보입니다." />
+
+블록은 복사해 사용하는 마크업입니다. 페이지의 텍스트 색상과 크기를 따르며, 미리보기에서는 body에 `fg-text-body text-sm` 클래스를 설정합니다. 각 블록은 크기 컨테이너이므로 자체 너비에 맞춰 배치가 바뀝니다.
+
+## 구성 요소 \{#anatomy\}
+
+- **결과가 페이지에서 가장 큽니다.** “It would have rung 5 times in 14 days”(14일 동안 5번 울렸을 것입니다)는 키를 누를 때마다 새로 적힙니다. 그 위의 규칙이 질문이고, 이것이 결정의 근거가 되는 답입니다.
+- **규칙은 실제로 일어난 일을 찾아내야 합니다.** 횟수 아래 줄은 이 기간에 사람들이 신고한 장애를 밝히고, 장애가 시작된 지 몇 분 뒤에 규칙이 울리는지 말합니다. 임계값을 높이고 기다리는 시간을 늘리면 호출은 줄지만 늦어지며, 그 양면이 모두 화면에 있습니다.
+- **이유는 차트가 보여 줍니다.** [차트](/components/chart)는 세 시간마다 가장 높은 수치를 흐린 잉크색으로, 임계값을 이름이 붙은 점선으로 그리고, 규칙이 울렸을 곳마다 진한 잉크색 점을 찍습니다. 임계값이 0.5%이면 무엇을 읽기도 전에 플롯이 점으로 가득합니다.
+- **변경은 가장 도움이 되는 것 하나만 제안합니다.** 차트 아래의 문장이 무엇이 문제인지 말하고, 그 버튼이 위의 필드를 바로잡습니다. 장애를 놓쳤을 규칙에는 더 낮은 임계값을, 일곱 번 넘게 울리는 규칙에는 더 높은 임계값을, 같은 문제로 두 번 울리는 규칙에는 30분의 쉬는 시간을, 짧은 급등으로 누군가를 깨웠을 규칙에는 밤에만 쓰는 임계값을 제안합니다.
+- **한 번 울리면 한동안 다시 울리지 않습니다.** 문제는 사라졌다가 돌아오기도 합니다. 수치가 마지막 줄에 적힌 시간 동안 임계값 아래에 머물 때까지 규칙은 조용히 있으므로, 장애 하나에 호출도 한 번입니다.
+- **밤에는 따로 임계값을 둘 수 있습니다.** 낮이라면 울렸을 급등에도 사람들은 계속 잘 수 있고, 가장 심각한 것은 여전히 사람을 깨웁니다. 밤의 임계값도 차트에 선으로 그려집니다.
+- **담당자의 이름이 있고, 담당자가 없는 날도 나옵니다.** “Whoever is on call”(당직자)은 내일까지 Kenta Nakamura입니다. 12월 31일 목요일에는 당직자가 없으므로, 블록은 대신 누구를 호출하는지 말하고, 사용자는 페이지를 떠나지 않고 그날을 맡을 수 있습니다.
+- **켜기 전에는 아무것도 울리지 않습니다.** 켠 뒤에 바꾼 것은 초안이며, 새 규칙을 저장할 때까지 기존 규칙이 실행됩니다. “Try it on me”(나에게 시험해 보기)는 누른 사람에게만 알람을 한 번 보냅니다.
+
+규칙의 줄들은 자동화 규칙에서처럼 낱말을 바꿀 수 있는 한 문장입니다. 무엇을 측정할지 바꾸면 거기에 맞는 임계값이 함께 들어옵니다. 2%와 400 ms는 서로 아무 관련이 없기 때문입니다.
+
+## 실행 중인 규칙 \{#rules\}
+
+3월에 알맞던 규칙도 12월에는 소음일 수 있습니다. 그래서 규칙 목록의 행마다 두 수치가 있습니다. 이번 달에 규칙이 몇 번 울렸는지, 그중 사람이 필요했던 것은 몇 번인지입니다. 두 번째 수치는 호출을 받은 사람이 문제가 끝났을 때 한 번 눌러 답한 것입니다.
+
+<PagePreview name="rules" title="알람 규칙 목록" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={448} tabletHeight={448} phoneHeight={648} html={`<section class="sheet container-inline max-w(760) mx-auto" aria-labelledby="alert-rules-title">
+  <header class="flex flex-wrap items-start justify-between gap-md px-md px-lg@container(--md) pt-lg pb-sm">
+    <div class="flex flex-col gap-3xs min-w(0) (flex:1_1_12rem)">
+      <h2 class="heading heading-sm" id="alert-rules-title">Alert rules</h2>
+      <p class="m(0) fg-text-muted">They rang 25 times in December. Twice somebody was needed.</p>
+    </div>
+    <a class="btn btn-sm shrink(0)" href="#new-alert">New rule</a>
+  </header>
+  <div class="scroll-area scroll-area-inline mx-md mx-lg@container(--md) mb-xs">
+    <table class="table" aria-labelledby="alert-rules-title">
+      <thead>
+        <tr class="table-row">
+          <th class="table-heading pxs(0)" scope="col">Rule</th>
+          <th class="table-heading table-numeric pxs(8)@container(--max-sm)" scope="col">Rang</th>
+          <th class="table-heading table-numeric pxs(8)@container(--max-sm)" scope="col">Needed</th>
+          <th class="table-heading table-numeric pxs(8)@container(--max-sm) pxe(0)" scope="col">On</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="table-row">
+          <th class="table-cell table-primary pxs(0) text-start" scope="row"><a class="link link-quiet" href="#alert-1">Response time in Washington, D.C.</a><span class="block font-regular fg-text-muted">Over 180 ms for 5&nbsp;minutes</span></th>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">21</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">0</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm) pxe(0)"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Response time in Washington, D.C." checked></td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary pxs(0) text-start" scope="row"><a class="link link-quiet" href="#alert-2">Wait for a build in Tokyo</a><span class="block font-regular fg-text-muted">Over 3 minutes for 5&nbsp;minutes</span></th>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">3</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">1</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm) pxe(0)"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Wait for a build in Tokyo" checked></td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary pxs(0) text-start" scope="row"><a class="link link-quiet" href="#alert-3">Failed requests in Frankfurt</a><span class="block font-regular fg-text-muted">Over 5% for 5&nbsp;minutes</span></th>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">1</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">1</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm) pxe(0)"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Failed requests in Frankfurt" checked></td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary pxs(0) text-start" scope="row"><a class="link link-quiet" href="#alert-4">Failed requests in Singapore</a><span class="block font-regular fg-text-muted">Turned off by <span class="whitespace-nowrap">Po-han Chen</span> on 2&nbsp;December</span></th>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">0</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">0</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm) pxe(0)"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Failed requests in Singapore"></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>`} />
+
+가장 많이 울린 규칙이 맨 위에 놓입니다. 꺼진 규칙은 누가 언제 껐는지 말합니다. 그러지 않으면 알람이 조용한 것을 좋은 소식으로 여기게 됩니다.
+
+## 스크립트가 필요한 동작 \{#script\}
+
+`main.js`의 `mount(root)`는 블록을 시작하고, 블록을 멈추고 원래대로 되돌리는 함수를 반환합니다. 옵션은 없습니다. 예제는 모듈 세 개로 되어 있습니다.
+
+- **`rule.js`는 규칙을 시험합니다.** `rings(rule)`은 규칙이 울렸을 모든 시점을, `advice(rule)`은 제안할 변경 하나를 반환합니다. 둘 다 페이지를 건드리지 않으므로, 규칙을 실행하는 서버도 규칙을 시험할 때 쓴 모듈을 그대로 쓸 수 있습니다.
+- **`measurements.js`는 서버를 대신합니다.** 네 지역의 세 가지 측정 항목에 대해 14일 동안의 수치를 5분마다 하나씩 담고 있습니다. 애플리케이션은 측정 항목과 지역마다 수치를 한 번만 요청하고, 바꿀 때마다 브라우저에서 시험합니다.
+- **`main.js`는 컨트롤을 읽고 결과를 적습니다.** `chartMarkup()`으로 차트를 만들고 페이지에서 달라진 부분만 바꾸므로, 키를 누를 때마다 선이 처음부터 다시 그려지지 않고 값 표시도 열린 채로 있습니다.
+
+5분 동안의 수치는 그 5분이 끝나야 알 수 있습니다. 09:12에 시작된 장애에 규칙이 8분 뒤에 울리는 것은 그 때문입니다. 처음부터 끝까지 임계값을 넘은 첫 5분은 09:20에 끝났습니다.
+
+## 접근성 \{#accessibility\}
+
+- 블록은 제목으로 이름을 붙인 `<form>`이며, 규칙 전체를 한 문장으로 적은 설명이 딸려 있습니다. 이 문장은 바꿀 때마다 새로 적힙니다.
+- When(언제), Then(그러면), At night(밤에는), Again(다시)은 이름이 있는 그룹이고, 컨트롤마다 “Limit at night, in %”(밤의 임계값, % 단위) 같은 이름이 따로 있습니다. 컨트롤을 둘러싼 말은 레이블이 아니기 때문입니다.
+- 바꾼 뒤에는 `role="status"`가 횟수와 차트 아래의 문장을 알립니다. 숫자를 입력하는 동안에는 키를 누를 때마다 페이지가 바뀌지만, 필드를 벗어날 때까지 아무것도 안내하지 않습니다.
+- 차트는 <kbd class="kbd">Tab</kbd>이 한 번 멈추는 곳이며, 방향키로 데이터 점 사이를 옮겨 갑니다. “Thu 17 Dec, 09:00 to 12:00: Rings 09:20, Highest in three hours 8.4%”(12월 17일 목요일 09:00~12:00, 09:20에 울림, 세 시간 중 최고 8.4%)처럼 읽힙니다. 횟수와 장애는 차트 위에 글로 있습니다.
+- 제안을 받아들이면 포커스가 방금 바뀐 필드로 갑니다. 숫자 필드에서 <kbd class="kbd">Enter</kbd>를 눌러도 규칙이 켜지지는 않습니다.
+- 임계값이 빠져 있으면 규칙을 켤 때 `aria-invalid`로 표시하고 포커스를 옮기며, 횟수 아래 줄이 무엇이 필요한지 말합니다.
+
+## 관련 항목 \{#related\}
+
+알람이 알린 일은 [장애 대응](/blocks/incident)에서 처리하고, 그동안 고객이 읽는 것은 [상태 페이지](/pages/status)입니다.
+
+<ComponentLinks slugs={['chart', 'select', 'input', 'list', 'avatar', 'table', 'switch', 'scroll-area', 'button', 'surface', 'heading']} />
+
+<ComponentLinks kind="blocks" slugs={['incident', 'automation', 'condition-groups', 'notification-settings', 'webhooks']} />

@@ -1,0 +1,58 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A form builder makes a form out of questions: what is asked, which kind of answer it takes, in which order, and who sees it. Here the form is edited where it stands. The question that is open turns into fields in its own place, and the others stay as they will be read. Filling in a form that exists is a [survey](/blocks/survey), or, over several steps, a [multi-step form](/pages/multi-step). A rule with several conditions is [condition groups](/blocks/condition-groups).
+
+<PagePreview name="default" title="Form builder" example="form-builder" touchHeight={{ desktop: 1000, tablet: 1044, phone: 1176 }} caption="Press a question to open it. Choose “A cup” on the phone, and the question about the bowl goes away. Then take out the answer “A bowl”, and change the last question to a date." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **One question is open, and it is the form itself.** It is a [card](/components/card) raised from the sheet, and its settings are inside it. There is no panel of settings beside the form, so the eye has one place to look and a phone gets the same editor as a wide window.
+- **The words stay in place when they become fields.** The wells of the open question reach 8px out of the column, so its words keep the edge and the line they had, and what follows moves down to make room. When a question above closes, the page scrolls by the difference where it can. Every other question shows its real control, which is `inert`.
+- **The kind stands above what it changes.** Another kind changes the rows under the [select](/components/select) and never the place of the select. What a kind does not use is kept, so a choice that was a date for a moment still has its answers.
+- **A rule is one choice.** A question is shown always, or only if one earlier question has one answer. The select holds every such answer under its question, and the words before it make the sentence. The rule is written over the question when it is closed.
+- **A rule that cannot be met says so at once.** Moving a question before the one it depends on, or taking out that answer, leaves a line at the question: nobody would see it. Publishing leads there.
+- **The phone shows the draft and can be filled in.** The [device](/components/device) turns to the question that is open, and its answers decide what appears. In a narrow room it takes the place of the form, behind “Edit” and “Preview”.
+- **Published or draft is said in words.** The first line says what people see and how many changes they do not see yet. There is no button to save, because a draft is kept with every change.
+- **Everything can be undone.** Undo and Redo go through the changes one by one, and typing in one field counts as one. What is taken out also leaves an Undo in its place, unless it is an answer with nothing written in it.
+
+## When answers are already in \{#answers\}
+
+A form that people have answered can still be changed. What the block has to say is what becomes of their answers.
+
+- **A question that is taken out** leaves the form, and its answers stay in the results. The line in its place says how many there are.
+- **A question of another kind** keeps its answers when they still make sense: a choice can become several choices, and anything but a file can become text. A number does not fit a date, so those answers stay in the results under the question as it was, and the new one starts without any. The note under the question says which of the two it is, with the way back.
+- **An answer whose words are changed** is still the same answer, because the rules and the results know it by its id. One that is taken out stays with whoever chose it.
+
+None of this reaches the people who fill in the form before it is published.
+
+## A form that nobody has seen \{#new\}
+
+A new form is a draft, and the first line says that nobody can see it. The kinds of question stand open in the empty form, so the first question is one press away. Once there is one, they move into the menu of “Add a question”.
+
+<PagePreview name="new" title="A new form" example="form-builder-new" caption="Choose “One choice”, write the question, and publish it while its answer is still empty." />
+
+What is missing is said only when somebody tries to publish. An empty field in a draft is work that is not finished yet, and no mistake.
+
+## What needs a script \{#script\}
+
+`form.js` knows the form as data: the kinds, the rules, what a question lacks, how many changes lie between two forms, and which answers still fit. It has no part in the page, so a server can check a form with it before it is published. `workshop.js` holds the form of the example.
+
+`main.js` writes the form into the page after every change and leaves alone what already stands right, so the caret stays where it is. The questions are one [sortable](/components/sortable) list, and the answers of the open question are another. Save the draft at the end of `commit` and of `step`, which undoes and redoes, and send it in `publish`.
+
+## Accessibility \{#accessibility\}
+
+- The questions are an ordered list, and each closed one is a heading with a button in it that opens the question. The focus goes to its words, and <kbd class="kbd">Escape</kbd> closes it and returns to the button.
+- <kbd class="kbd">Space</kbd> on a grip picks a question or an answer up, the arrow keys carry it, and <kbd class="kbd">Escape</kbd> puts it back.
+- <kbd class="kbd">Enter</kbd> in an answer adds the next one, and <kbd class="kbd">Backspace</kbd> in an empty one takes it out.
+- <kbd class="kbd">Ctrl</kbd> or <kbd class="kbd">⌘</kbd> with <kbd class="kbd">Z</kbd> undoes the last change. Inside a field it is the browser's own undo.
+- Taking something out moves the focus to its Undo, or from an empty choice to the one next to it, and a `role="status"` says what became of the answers.
+- The controls of closed questions are `inert`, so the Tab key passes the form as a list of questions and not of empty fields. The preview is a form of its own, named “Preview”.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['card', 'sortable', 'input', 'select', 'device', 'segmented', 'menu', 'switch', 'scale']} />
+
+<ComponentLinks kind="blocks" slugs={['survey', 'condition-groups', 'save-bar', 'automation', 'form-responses']} />

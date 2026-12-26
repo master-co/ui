@@ -1,0 +1,103 @@
+---
+title: "商品目录页"
+description: "商店的商品分类页：分面筛选的数量互相联动，在手机上收进抽屉；已选条件做成胶囊标签，按钮加载更多，从商品返回时，筛选条件和浏览位置都保持原样。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+商品目录页也叫商品分类页或商品列表页，展示某一分类的商品，旁边是分面筛选。购物者知道想买哪类东西、却还没想好买哪一件时，适合用它：他们来这里，就是要从一整排货架里缩小范围。如果他们输入了关键词，等着看答案，就用[搜索结果页](/pages/results)，那里的第一个控件是搜索框。只有八件商品的货架不需要筛选，用[商品列表](/blocks/product-list)即可。它建立在[页面框架](/pages/page)之上，其中的链接通往[商品页面](/pages/product)。
+
+<PagePreview name="default" title="商品目录页" example="catalog" caption="勾选“Oak”（橡木），看其他选项的数量随之变化，然后打开“Oak tray”（橡木托盘）再返回。按“Clear all”（全部清除），再按一次同一个按钮即可撤销。把最高价设为 20，再勾选“Linen”（亚麻），就什么都不剩了。选择“手机”，再按“Filters”（筛选）。" />
+
+## 实现方式 \{#how-it-is-built\}
+
+- **每个选项都带有数量，各组的数量互相联动。** “Gray”（灰色）旁的数字，是通过其他各组筛选的灰色商品有多少件。本组内的勾选不计算在内，因为同一组中满足任意一项即可：选中“Oak”时，“Linen”仍显示 3，那正是勾选它会增加的件数。
+- **没有对应商品的选项留在原处。** 它显示 0，并设为 `disabled`。如果把它拿掉，列表就会在指针下方跳动，购物者也会疑惑，到底有没有过棕色的盘子。已选中或拥有焦点的选项，始终可以按。
+- **已选的条件显示在货架上方**，位于商品数量旁边，是可以逐个取下的[胶囊标签](/components/chip)。“Clear all”不会追问，按下后就地变成“Undo”（撤销），直到下一次改动。
+- **价格用滑块粗选，用两个字段精确填写。** [范围滑块](/components/range)上方的柱形显示商品分布在哪些价位，刻度始终不变，因此手柄所在的位置始终代表同样的价格。字段留空表示不限。最低价和最高价填反时会自动对调，超出刻度上限的数字则不采用。
+- **卡片与[商品列表](/blocks/product-list)中的相同**，评分、价格和按钮的位置也都一样。目录页特有的有两点：有四种颜色的餐巾，会以筛选的那种颜色展示；售罄的商品仍留在货架上，带有“Notify me”（到货通知），直到打开“In stock only”（仅看有货）才移除。
+- **主区域达到 56rem 时，筛选条件始终可见**，放在导航栏下方设为 `sticky` 的一列中，窗口较矮时这一列自行滚动。每次选择都会立即改变货架，并让最前面的商品回到视野中。此时这一列仍停在同样的高度，因此刚按下的复选框还在指针下方。
+- **脚本运行之前，货架就已经在页面中。** 前十二件商品、商品总数和每个选项的数量都是标记，因此脚本还在加载时，就可以阅读页面并购物，搜索引擎也能看到其中的每一项。
+
+## 在手机上筛选 \{#phone\}
+
+表单只有一份。主区域窄于 56rem 时，它移入[抽屉](/components/dialog#drawer)，即 `dialog dialog-drawer`，打开抽屉的按钮上显示已选条件的数量。脚本中没有任何阈值：它只看样式表是否显示了那个按钮。货架滚动时，带有“Filters”和“Sort”（排序）的那一栏停留在页眉下方。
+
+**选择立即生效，关闭后依然保留。** 抽屉的标题下方写明了这一点。底部按钮、叉号、<kbd>Esc</kbd> 和点击外部，无论怎样离开，结果都一样，因此没人会因为拇指一滑就丢掉六个选择。想取消某个条件，就用货架上方的胶囊标签，或者“Clear all”和随后的“Undo”。
+
+底部按钮在按下之前就写明结果：“Show 6 products”（显示 6 件商品）。一件都不剩时，它写“See what to loosen”（看看可以放宽什么）。
+
+## 没有符合条件的商品时 \{#none\}
+
+“没有结果”是一条死路。页面知道是哪个筛选条件挡住了商品，因此把这些条件逐个列为按钮，写明放宽后能找回多少件，多的排在前面。只列出确实有帮助的组。如果只放宽一组还不够，就只给一个按钮，取消全部条件。
+
+<PagePreview name="none" title="没有符合条件的商品" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={336} tabletHeight={336} phoneHeight={408} html={`<section class="flex flex-col gap-md max-w(832) mx-auto" aria-labelledby="catalog-none-count">
+  <div class="flex flex-wrap items-center col-gap-md row-gap-xs">
+    <h2 class="heading heading-sm" id="catalog-none-count">0 of 18 products</h2>
+    <div class="flex flex-wrap items-center gap-xs" role="group" aria-label="Filters that are on">
+      <span class="chip"><span class="chip-label">Up to $20</span><button type="button" class="chip-remove" aria-label="Remove Up to $20"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button></span>
+      <span class="chip"><span class="chip-label">Linen</span><button type="button" class="chip-remove" aria-label="Remove Linen"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button></span>
+      <button type="button" class="btn btn-quiet btn-xs">Clear all</button>
+    </div>
+  </div>
+  <div class="empty py-xl">
+    <div class="icon-frame empty-media" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.75"/><path d="M12.8159 12.8159L17.5 17.5"/></svg></div>
+    <h3 class="empty-title">No product fits both filters</h3>
+    <p class="empty-description">Loosen one to bring products back.</p>
+    <div class="empty-actions">
+      <button type="button" class="btn btn-sm"><span>Any price</span><span class="fg-text-muted">3 products</span></button>
+      <button type="button" class="btn btn-sm"><span>Any material</span><span class="fg-text-muted">1 product</span></button>
+    </div>
+  </div>
+</section>`} />
+
+## 加载更多，而不是无限滚动 \{#more\}
+
+货架下方写着已经看到的数量，“12 of 18 products”（18 件商品中的 12 件），还有一个写明会带来什么的按钮，“Show 6 more”（再显示 6 件）。焦点移到新增商品中的第一件，因此货架从哪里接上，键盘操作就从哪里继续。无限滚动的货架没有尽头：写着配送条款的页脚总在躲着读者，没人知道还剩多少，离开后也回不到原来的位置。这里则把货架的长度写进地址，即 `shown=18`；筛选条件一变，又从十二件开始。
+
+## 从商品返回 \{#way-back\}
+
+购物者打开五件商品，就会返回五次。每次返回，筛选条件、货架长度和浏览位置都应该和离开时一样。这需要做到三点。
+
+**地址保存筛选条件。** 每个控件都是同一个表单中带名称的字段，因此查询字符串就是表单的内容：
+
+```js
+const form = document.querySelector('#catalog-form')
+
+form.addEventListener('change', () => {
+  const address = new URL(location.href)
+  address.search = new URLSearchParams([...new FormData(form)].filter(([, value]) => value))
+  history.replaceState(history.state, '', address)
+})
+```
+
+它替换历史记录中的当前条目，不新增条目，因此“后退”会离开货架，而不是把每一次勾选倒着走一遍。把地址复制给别人，打开的也是同一个货架。
+
+**服务器根据地址响应。** 请求 `?stock=in&shown=18`，返回的 HTML 中“In stock only”已打开，各项数量已算好，符合条件的十五件商品也全部在内。如果货架由脚本稍后填充，浏览器寻找原来的位置时，页面还太短，滚动不到那里。
+
+**浏览器记住位置。** 多数情况下，它还保留着整个页面，会按离开时的样子重新显示。如果没有保留，它会加载这个地址，并滚动到读者之前所在的位置。不要改动 `history.scrollRestoration`，不要发送 `Cache-Control: no-store`，不要监听 `unload`，并在每张图片加载之前就为它留好空间。表单上的 `autocomplete="off"` 可以防止浏览器勾选地址中没有写明的复选框。
+
+预览没有自己的地址，背后也没有商品页面。因此，这里由示例自己保存查询字符串，用一个替代页面把它显示出来；返回时，表单只根据这个查询字符串恢复，不读取其他任何内容。在有地址的页面上，同一个脚本会把它写入地址。
+
+## 哪些操作需要脚本 \{#script\}
+
+没有脚本时，页面是一个向服务器查询的表单。筛选条件位于货架旁边，在手机上则位于货架上方，并带有一个提交按钮；“Show 6 more”是一个名为 `shown` 的提交按钮。滑块和“Filters”按钮不显示，因为这时它们都不起作用。
+
+示例从卡片上的 `data-price`、`data-color`、`data-material` 和 `data-serves` 读取商品信息，并把最后六件放在一个 `<template>` 中，代替服务器的下一次响应。实际的分类不会只有第一页这么多商品，因此各项数量要由服务器连同商品一起返回。用同样的查询字符串发出请求；响应到达时如果已经发出了更新的请求，就丢弃它；等待期间，让货架保持原样。
+
+## 无障碍 \{#accessibility\}
+
+- 地标包括页眉、`<main>` 和页脚。表单名为“Filters”，其中每一组都是带 `<legend>` 的 `<fieldset>`。数量是复选框标签的一部分，如“Oak 2”。
+- 每次改动都在稳定下来三分之一秒后播报一次：“2 of 18 products.”（18 件商品中的 2 件。）拖动手柄时，停下来才播报。抽屉有自己的状态行，因为模态对话框后面的内容不会被读出。
+- 焦点从不丢失。取下一个胶囊标签后，焦点移到下一个；取下最后一个后，移到商品数量上，那也是货架的标题。“Clear all”和“Undo”是同一个按钮，焦点一直留在上面。
+- 两个手柄是名为“Lowest price”（最低价）和“Highest price”（最高价）的原生滑块，会以美元读出数值，并且不会互相越过。上方的柱形设为 `aria-hidden`，同样的选择也可以输入数字来完成。
+- 一个 `<h1>`，一个写有商品数量的 `<h2>`，每件商品一个 `<h3>`。整张卡片都是其链接的点击目标，其中的按钮则有自己的点击目标。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['card', 'price', 'rating', 'swatch', 'chip', 'range', 'checkbox', 'switch', 'input', 'select', 'auto-grid', 'dialog', 'empty', 'badge', 'breadcrumb', 'navbar']} />
+
+<ComponentLinks kind="blocks" slugs={['product-list', 'filter-bar', 'product-compare', 'wishlist', 'cart']} />
+
+<ComponentLinks kind="pages" slugs={['product', 'results', 'shop-checkout', 'page']} />

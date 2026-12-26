@@ -1,0 +1,93 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+Preferences are the settings for how a product looks and writes for one person: light or dark, the language, the time zone, and how a date, a time, a number and a week are written. Beside them stands one window that holds a moment and an amount, and every choice writes both again. How others see this person belongs to the [profile](/blocks/profile-form), and what may reach them to the [notification settings](/blocks/notification-settings).
+
+<PagePreview name="default" title="Preferences" example="preferences" caption="Choose Dark, another language or a city far away, and watch the window. After a new language, the way back is written in the old one. Nothing is kept." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **One moment and one amount, written again at every choice.** The [window](/components/window) always shows the same deployment and the same quote. From Taipei to Los Angeles, 14:05 becomes 22:05 and the marked day moves from Friday to Thursday. A sentence about time zones could not say that as fast.
+- **An option is its own result.** The list of dates says "25 December 2026", "25/12/2026" and "2026-12-25". Nobody has to know what `DD/MM/YYYY` stands for, and the day is the 25th, so it cannot be taken for a month.
+- **Dark is shown on the window alone.** The script sets `color-scheme` on it, and each color of the library answers to that. The page around it stays as it is until the product applies the choice.
+- **The time zone says what time it is there.** So does each city in the [combobox](/components/combobox). People check a zone by the clock on the wall and not by its distance from Greenwich.
+- **It offers the time of the device**, when that is another one, and changes nothing by itself. Somebody on a journey may want to stay on the time of their team.
+- **Each language has its own name.** "Deutsch" is found by the people who look for it, whatever language the page is in.
+- **The way back from a language is in the one that was left.** Whoever chose 한국어 by mistake cannot read a Korean page. "Back to English (UK)" stands under the field until the page is closed.
+- **Every choice is saved as it is made.** Each stands alone, shows what it did at once and comes back with one press, so a Save button would only be something to forget. Where fields depend on one another, as in a [profile](/blocks/profile-form), or need a review before they count, take a [save bar](/blocks/save-bar).
+- **One choice changes one thing.** A new language leaves the numbers and the clock as they are. Plenty of people read a product in English and write 12.600,00.
+
+If a choice was not kept, the control goes back and the line under the title says so.
+
+## On another clock than the settings \{#travel\}
+
+The same offer, outside the settings, for somebody who opened the product in another time zone. It says both times and lets the reader pick one. The two buttons weigh the same, since a person at home on a wrongly set laptop and a person in Tokyo for a month see the same card. Ask once for each time zone, and never change the setting without an answer: a deadline that moves by an hour overnight is worse than a clock that has to be converted.
+
+<PagePreview name="travel" title="On another clock than the settings" height={384} tabletHeight={384} phoneHeight={400} bodyClass="p-lg bg-surface-base fg-text-body text-sm" caption="Take one of the two, then the other." html={`<section class="sheet container-inline p-md p-lg@container(--xs) (max-width:30rem) mx-auto" aria-labelledby="prefs-travel-title">
+  <div class="flex flex-col gap-md">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-lg" id="prefs-travel-title">Your clock is on Tokyo time</h2>
+      <p class="m(0) (min-height:2lh) (text-wrap:pretty)" role="status" id="prefs-travel-says">Atlas writes Taipei time, as you chose. Which of the two do you want to read?</p>
+    </header>
+    <div class="grid grid-cols(1) grid-cols(2)@container(--3xs) gap-md">
+      <div class="flex flex-col gap-sm">
+        <div class="stat">
+          <p class="stat-label">Taipei, your setting</p>
+          <p class="stat-value"><time datetime="2026-12-25T14:05+08:00">14:05</time></p>
+        </div>
+        <button type="button" class="btn" data-zone="Taipei">Keep Taipei</button>
+      </div>
+      <div class="flex flex-col gap-sm">
+        <div class="stat">
+          <p class="stat-label">Tokyo, this device</p>
+          <p class="stat-value"><time datetime="2026-12-25T15:05+09:00">15:05</time></p>
+        </div>
+        <button type="button" class="btn" data-zone="Tokyo">Use Tokyo</button>
+      </div>
+    </div>
+    <p class="m(0) pt-md bt(1) bt-solid b-line-hair fg-text-muted (text-wrap:pretty)">Only what you read changes. Scheduled jobs and quiet hours stay at the hour they were set for, in Taipei.</p>
+  </div>
+</section>
+<script>
+for (const button of document.querySelectorAll('[data-zone]')) button.addEventListener('click', () => {
+  for (const other of document.querySelectorAll('[data-zone]')) other.setAttribute('aria-pressed', String(other === button))
+  document.getElementById('prefs-travel-says').textContent = button.dataset.zone === 'Tokyo'
+    ? 'Atlas writes Tokyo time from now on. It asks again when this device is back on Taipei time.'
+    : 'Atlas goes on writing Taipei time. It will not ask about Tokyo again on this journey.'
+})
+</script>`} />
+
+## What to keep and who reads it \{#script\}
+
+Keep the choice and not the text that came of it. Then an email, a PDF and a page write the same moment the same way, and a browser that improves its formats improves yours.
+
+| Choice | What is kept | Who reads it |
+| --- | --- | --- |
+| Appearance | `light`, `dark` or nothing | `color-scheme` on `<html>`, written by the server so that a page does not flash |
+| Language | `en-GB`, a language tag | `lang` on `<html>`, and every `Intl` formatter |
+| Time zone | `Asia/Taipei`, never an offset such as `GMT+8`: in most of Europe an offset is wrong for half the year | `timeZone` in `Intl.DateTimeFormat` |
+| Dates | `long`, `short` or `iso` | `year`, `month` and `day` in the same, with the month as a word or as a figure |
+| Times | `h23` or `h12` | `hourCycle` in the same |
+| Numbers | A locale whose marks are wanted | `formatToParts()`, which gives the marks to put in |
+| First day of the week | `0` to `6`, from Sunday | `weekStart` of the [calendar](/components/calendar) |
+
+On the first visit, take all of it from the browser: `navigator.languages`, and the time zone in `Intl.DateTimeFormat().resolvedOptions()`. From then on what the person chose comes first.
+
+`mount(root, { moment, amount, device, now, save })` takes what the window shows, the zone of the device, a clock and the call that keeps one choice. `zones.js` lists every zone that the browser knows by its city. It also holds the large cities that share another one's time, so that "Osaka" finds Tokyo; add those of your readers.
+
+## Accessibility \{#accessibility\}
+
+- The block is a `<section>` named by its `<h2>`, and the window is an `<aside>` named "What it looks like".
+- Every choice is said in a sentence by the `role="status"` under the title, for whoever cannot see the window: "Saved. Every time you read is Tokyo time."
+- The groups with two or three answers are radio groups, one stop for <kbd class="kbd">Tab</kbd> each, and the arrow keys move the choice.
+- The time zone is a combobox: type a city, <kbd class="kbd">Enter</kbd> takes it. Words that are no city give way to the one that was chosen when the focus leaves.
+- The names of the languages, the way back and the window each carry their own `lang`, so a screen reader changes its voice for them.
+- After "Use it" and after the way back the focus goes to the field they changed, because the button that was pressed is gone.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['window', 'segmented', 'select', 'combobox', 'input', 'stat', 'badge', 'surface', 'texture']} />
+
+<ComponentLinks kind="blocks" slugs={['profile-form', 'notification-settings', 'save-bar', 'working-hours', 'account-menu', 'email-preferences']} />

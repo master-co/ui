@@ -1,0 +1,59 @@
+---
+title: "日程详情"
+description: "从日历中打开的一个日程：是否照常进行，在你的时区是几点，谁会来，你怎样答复。改了时间会重新询问，时间冲突会写明是哪一个。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+日程详情是在日历中按下某个日程时打开的内容。看一眼就要弄清三件事：它是否照常进行，我是否已经答复，以及怎样加入。开始前十分钟，加入按钮成为主按钮。它外面的日历是[日程视图](/blocks/schedule-view)或[日历页](/pages/calendar)，今天剩下的安排则是[今日日程](/blocks/agenda)。外部人员要从你的时间里挑一个，用[预约时段](/blocks/appointment)区块。
+
+<PagePreview name="default" title="日程详情" example="event-detail" caption="打开“Catch up with Misaki”（与 Misaki 碰头）：它在你答应之后改了时间，又与另一个日程冲突。给出答复，提议其他时间，然后撤回。对“Preview region in Seoul”（首尔预览区域）回答“No”（不参加），两边的冲突就都消失。时钟停在 11:22，任何内容都不会发送。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+## 区块组成 \{#anatomy\}
+
+- **第一行说明它是否照常进行。** [徽标](/components/badge)写着“Starts in 8 minutes”（8 分钟后开始）、“On now”（正在进行）、“It is over”（已结束）、“Moved”（已改时间）、“Not answered”（未答复）或“Canceled”（已取消）。只有发生了变化或等待答复的状态才带色相，去掉色相，文字也说得清楚。
+- **时间按读者自己的时钟显示。** 组织者那边的时间另起一行，而且只有两地时间不一样时才显示：14:30 至 15:00，在东京是 15:30 至 16:00。
+- **加入按钮等待它的时机。** 离开始还有十分钟以上时，“Join the call”（加入通话）是一个普通[按钮](/components/button)，供想提前进去看看的人使用。之后它变为墨色，成为区块中唯一的主按钮，除非答复是不参加。
+- **改时间会收回先前的“Yes”（参加）。** 旧时间加上删除线，保留在新时间上方。没有选中任何答复，问题会说明为什么再次询问。答应了 14:00，并不代表答应 14:30。
+- **时间冲突会写明是哪一个，以及你对它的答复。** “Same time as Preview region in Seoul, 14:45 to 15:30. You said yes to that one.”（与 Preview region in Seoul 同时，14:45 至 15:30。那一个你已答复参加。）按下名称，就会打开那个日程。对其中任何一个回答“No”（不参加），两边都解决了，这一行随之消失。
+- **答复先汇总，再逐一列出。** “2 yes, 1 maybe, 1 no answer”（2 人参加，1 人待定，1 人未答复）写在人员上方，每个人都有头像、答复和留下的备注。读者自己也在同一个[列表](/components/list)中，因此自己的答复显示在哪里，别人就会在哪里看到。
+- **答复只需按一下。** “Yes”“Maybe”（待定）和“No”是[分段控件](/components/segmented)中的单选按钮，选中就发送，更改时也一样。
+- **其他时间靠选择，不用输入。** “Propose another time”（提议其他时间）用[胶囊标签](/components/chip)给出几个时间，凡是答应参加的人在这些时间都有空。提议算作“Maybe”，组织者答复之前，日程保持原来的时间；“Take it back”（撤回）会恢复先前的答复。
+- **已取消的日程保留原位。** 在当天的安排中，它的标题带删除线；在详情中，带删除线的是时间。一行文字说明是谁取消的、什么时候取消的，也没有什么需要答复。
+
+## 在弹出层中处理重复日程的某一天 \{#popover\}
+
+同样的日程，在日历中它所在位置的[弹出层](/components/popover)里打开，只保留放得下的内容：头像加人数、答复，以及通往全部详情的链接。在手机上，弹出层是屏幕底部的面板。
+
+重复日程会多出一个问题，它出现在答复之后，而不是之前。“No”只针对打开的那一天，即 1 月 1 日，下面一行说明其他周五仍然参加。再按一下，就对每个周五给出同样的答复。没有人需要先在“仅此一次”和“全部”之间做选择，才能回答“No”。
+
+<PagePreview name="popover" title="重复日程中的一次" example="event-detail-popover" caption="为了展示，它在这里自动打开。回答“No”，读一读下面那行字，再对每个周五回答“No”。按 Escape 关闭它，按“Weekly planning”（每周规划）再次打开。" />
+
+重复日程背后的规则，即多久发生一次、到什么时候为止，用[重复规则](/blocks/recurrence)设定。
+
+## 哪些操作需要脚本 \{#script\}
+
+- `mount(root, { events, zone, now, send })` 启动第一个示例。`events` 是当天的日程，格式见 `events.js`。`zone` 是读者的时区，在浏览器中为 `Intl.DateTimeFormat().resolvedOptions().timeZone`。`now` 返回当前时刻。如果答复没有送达，`send(event, { answer, note, time })` 就会失败，一切恢复原样。
+- `mount(root, { open, send })` 启动第二个示例。`open: false` 让弹出层由它的按钮打开，`send({ answer, all })` 说明答复是否针对整个重复日程。
+- 每个时间都保存为一个时刻，如 `2026-12-25T14:30+08:00`，旁边附上组织者的时区。`Intl.DateTimeFormat` 按各自的时钟把它写出来，因此两边的夏令时都不会出错。
+- 徽标和加入按钮每十五秒根据时钟重新计算一次。
+- 空闲时间要在服务器上计算。页面不会得知其他人的日历里排了什么。
+- 当天的各个小时在这里是标记。在产品中，它们由[日程表](/components/schedule)及其行为脚本绘制，按下日程就打开这个区块。
+
+## 无障碍 \{#accessibility\}
+
+- 日程是一个以其标题命名的 `<article>`，各部分都有自己的标题：谁会来，以及那个问题。
+- 在当天的安排中，打开的日程带有 `aria-current="true"`。详情显示在当天安排旁边时，焦点留在按下的日程上。详情占据当天安排的位置时，焦点移到日程标题，返回按钮再把焦点带回该日程。
+- 当天安排中的每个日程先读出标题，再在适用时读出“Moved”“Canceled”或“No”，最后读出时间。带删除线的文字是 `<s>`，大多数屏幕阅读器不会播报删除线，因此始终另有文字说明。
+- 各个答复是以问题命名的原生单选按钮，用方向键移动。答复的结果在一行 `role="status"` 中说明一次。
+- 提议的时间设为 `required`，因此没有选择就按“Send”（发送）时，会在胶囊标签处提示。按下“Send”“Cancel”（取消）或“Take it back”之后，焦点都落在仍然存在的控件上。
+- 弹出层是以其标题命名的 `role="dialog"`。按 Escape 关闭它，焦点回到日程。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['schedule', 'badge', 'button', 'segmented', 'chip', 'list', 'avatar', 'popover', 'input', 'link']} />
+
+<ComponentLinks kind="blocks" slugs={['schedule-view', 'agenda', 'appointment', 'recurrence', 'meeting-poll']} />

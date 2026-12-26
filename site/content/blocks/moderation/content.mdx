@@ -1,0 +1,76 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+Content moderation is the work behind the button “Report”: somebody reads what was reported and decides whether it may stay. This block is the queue of those reports, one at a time, with the post in the middle of what it was written into, the rule it may break, and the words that both sides get before they are sent. The button itself stands under a [comment](/blocks/comments) or an [answer](/blocks/question-answers). A list of everything that waits for somebody is a [needs attention](/blocks/needs-attention) block, and a request for money or a contract is an [approval](/blocks/approval).
+
+<PagePreview name="default" title="Moderation" example="moderation" caption="Show the picture, choose with 1, 2 or 3, and read what Bence will get. Decide, and take it back with Undo. The third report is one that its reporters see in two ways, and the fourth can end in a block that Kenta has to agree to." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **One report at a time.** A list invites people to decide from the first line. Here the next report comes when this one is decided, and “Later” puts it at the end of the queue.
+- **The post stands where it was written**, under the title of its page, between what came before it and what was answered. An insult reads differently when the other person has laughed about it.
+- **What was reported can be hard to look at, or private, so it is covered until somebody asks for it.** A picture is blurred, a comment gives way to a line that says what to expect, and of an answer with a phone number only the number is covered. It can be covered again.
+- **Each reason is a rule, in words**, with how many people gave it and what one of them wrote. Where reporters do not agree, the page says so and gives both rules their count.
+- **There is an answer between yes and no.** Hiding the picture, the number or the comment until it is rewritten keeps what was good in a post, so a small fault does not cost the whole of it.
+- **The words go out with the decision, so they are read first.** The letter to the author names what was done, the rule and the way to object, and it can be changed. Beside it is what the people who reported it get. If the post stays, its author is not told that it was reported.
+- **The button says what happens**, “Hide the picture and tell them”. For a minute nobody is told, and Undo brings the report back with its choice and its letter.
+- **A pause is offered, once it is due, in one quiet line.** It counts what was uncovered in the last hour. It does not close anything by itself, and it says who sees new reports in the meantime.
+
+## An appeal \{#appeal\}
+
+A decision that cannot be questioned is a bad one sooner or later. When an author objects, the report comes back with their words under the post, and it goes to somebody who has not decided about it. That person sees who removed it and when, and chooses between two answers.
+
+<PagePreview name="appeal" title="An appeal" example="moderation-appeal" />
+
+If the post goes back, it stands where it was and with its old date, and the letter says sorry for the days it was gone. If it stays removed, the letter says that this was the last look.
+
+## Two people for a block \{#second\}
+
+A post that was removed can be put back. Blocking an account takes away everything somebody has written, so it needs a second person. Until that person answers, the posts are hidden and nobody has been told.
+
+<PagePreview name="second" title="Two people for a block" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={464} tabletHeight={464} phoneHeight={672} html={`<section class="sheet container-inline w-full max-w(640) mx-auto (overflow:clip)" aria-labelledby="moderation-second-title">
+  <header class="flex flex-col gap-3xs px-md px-lg@container(--2xl) pt-md pb-sm">
+    <h2 class="heading" id="moderation-second-title">Yi-ching Lin asks you to agree</h2>
+    <p class="m(0) fg-text-muted">To block an account takes two people. Yi-ching decided at 9:50, and you are the second.</p>
+  </header>
+  <div class="px-2xs px-xs@container(--2xl) pb-sm">
+    <div class="card gap(8) (--card-padding:.75rem) (--card-padding:1rem)@container(--2xl)">
+      <div class="flex flex-wrap items-baseline justify-between (gap:.125rem_1rem) text-xs fg-text-muted"><p class="m(0)"><span class="font-medium fg-text-strong">quickship-42</span>, 25 December</p><p class="m(0)">Here since today, 7 posts, none removed</p></div>
+      <p class="m(0) text-md leading-md fg-text-strong (overflow-wrap:anywhere)">Do not pay for this. The same for life, $9, only today: quickship.example</p>
+      <p class="m(0) fg-text-muted">The same words stand under 7 questions, and 7 people reported them for <span class="fg-text-body">Rule 5: No selling</span>.</p>
+    </div>
+  </div>
+  <div class="flex flex-col gap-2xs px-md px-lg@container(--2xl) pb-md">
+    <h3 class="heading heading-xs">quickship-42 is told, if you agree</h3>
+    <p class="m(0) (max-width:60ch) (text-wrap:pretty)">Hello, this account is blocked, and its posts are removed. They were offers, the same under seven questions, and rule 5 asks to leave offers out. If you see it differently, answer this message, and somebody who has not decided about it will look again.</p>
+  </div>
+  <footer class="flex flex-wrap items-center justify-end gap-xs px-md px-lg@container(--2xl) py-md bt(1) bt-solid b-line-hair">
+    <p class="m(0) (flex-basis:100%) text-xs fg-text-muted">The posts are hidden until you answer. Tomorrow at 9:50 the question goes to Misaki.</p>
+    <button type="button" class="btn grow(1)@container(--max-md)">Only remove the posts</button>
+    <button type="button" class="btn btn-primary grow(1)@container(--max-md)">Block the account</button>
+  </footer>
+</section>`} />
+
+The second person gets the case and not only the question: the post, how many people reported it, the rule and the letter. Their other answer is the milder decision, so “no” does not leave the posts up. A question that nobody answers goes to the next person after a day.
+
+## What needs a script \{#script\}
+
+`main.js` turns the queue, covers and uncovers, writes the letters and holds a decision for a minute. `reports.js` has the rules and the reports with every letter, so a team can read and change them in one place. `mount(root, { queue, report })` takes a queue in that shape and the id of the report to start with, and returns the function that stops it.
+
+Nothing is sent. An application sends the decision at the end of `decide`, and the server waits the minute, since a page can be closed. Do not put into the page what is covered: send a small blurred copy of a picture and a line about the words, and fetch the rest when somebody asks to see it. That also gives an honest count for the pause.
+
+## Accessibility \{#accessibility\}
+
+- <kbd class="kbd">1</kbd>, <kbd class="kbd">2</kbd> and <kbd class="kbd">3</kbd> choose while the focus is in the block and not in the letter. The choices are radios in a `fieldset`, so the arrow keys move between them, and <kbd class="kbd">Enter</kbd> sends the decision. In the letter it is <kbd class="kbd">Ctrl</kbd> or <kbd class="kbd">⌘</kbd> with <kbd class="kbd">Enter</kbd>.
+- What is covered is covered for a screen reader too. The picture is named “A picture that is covered”, the words are not in the page, and the button says what it shows.
+- After a decision the focus is on the title of the next report, and after Undo on the choice that was made. After the last report it is on the line that says none are waiting.
+- A `role="status"` says what was decided and which report comes next.
+- The letter is a field with a label that names who gets it. When there is no letter it is `disabled`, and its placeholder says why.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['choice', 'card', 'input', 'kbd', 'mark', 'badge', 'surface', 'radio']} />
+
+<ComponentLinks kind="blocks" slugs={['question-answers', 'comments', 'needs-attention', 'approval']} />

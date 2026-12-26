@@ -1,0 +1,66 @@
+---
+title: "地址簿"
+description: "购物者保存的各个地址：包裹寄到哪里、账单寄到哪里各选一处，表单随国家或地区变化，移除地址时说明在途订单会怎样。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+地址簿在两次下单之间保存购物者的收货地址和账单地址。两个下拉选择框决定包裹寄到哪里、账单寄到哪里，各个地址列在下方，写法与信封上一样，每一个都可以编辑或移除。为眼前这笔订单选择其中一个，由[配送方式](/blocks/delivery-options)负责；用来付款的银行卡保存在[支付方式](/blocks/payment-methods)中。
+
+<PagePreview name="default" title="地址簿" example="address-book" caption="移除明天有包裹要送达的“Home”，再撤销。然后添加一个地址，并更换它的国家或地区。不会保存任何内容。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+## 区块组成 \{#anatomy\}
+
+- **每个默认地址是一个问题，只问一次。** “Parcels go to”（包裹寄到）和“Bills go to”（账单寄到）是两个列出各地址的[下拉选择框](/components/select)。如果每张卡片上都放一个“Make default”（设为默认）按钮，有多少个地址，同一件事就要说多少遍，还说不清指的是两者中的哪一个。
+- **两个问题都有一个不需要地址的答案。** “Ask me at the checkout”（结账时再问我）和“The same place as the parcel”（与包裹相同）都是真正的选项，默认地址被移除后，就落到它们上面。
+- **因此默认地址可以移除。** 不会有别的地址顶替它，因为把包裹寄到一个没人选过的地址，比结账时多问一句更糟。支付方式则不同：扣款时没有人在旁边看着，因此[它的默认方式会保留](/blocks/payment-methods)，直到有另一个接替。
+- **已经在途的包裹仍按原地址送达。** 卡片上写着明天有一个包裹送达。凡是可能让人疑惑的改动，之后都会再说一遍：另选之后、编辑之后和移除之后。
+- **移除的地址留在原位**，按钮也在，只是变成“Undo”（撤销）。什么都不会移动，它原本占据的默认选择也随它一起恢复，除非在此期间已经另选了答案。下次打开页面时，它才消失。
+- **地址按当地的写法书写。** 邮政编码在台北写在行末，在柏林写在城市之前，在伦敦单独占一行。国家或地区写在地址的最后，供寄出它的邮局查看。
+- **东京的地址只用于账单**，并写明了这一点。Cairn 的配送范围是台湾，因此包裹的下拉选择框不列出这个地址，表单中的国家和地区列表也出于同样的原因分成两组。
+- **空位就是下一个地址的位置。** 最后一张卡片后面是一个带按钮的[托盘](/components/surface#tray)。
+
+如果服务器拒绝某项改动，一切恢复原样，标题下的那一行会说明。在[对话框](/components/dialog)中，已填写的内容保留在字段里。
+
+## 随国家或地区变化的表单 \{#country\}
+
+这是与对话框中相同的表单，单独成页，填的是一个日本地址。在那里，邮政编码排在最前，街区排在区之后。换一个国家或地区，字段的顺序、名称以及怎样才算正确的邮政编码都会变化，已输入的内容则留在原处。旁边的地址标签按信封上的样子写出地址，并点明还缺什么。
+
+<PagePreview name="abroad" title="随国家或地区变化的表单" example="address-book-form" caption="先选择德国，再选择英国。带着东京的邮政编码保存，字段会说明它需要什么。" />
+
+全世界共用一张表单，会向台北的人追问州名，又把带字母的邮政编码拒之门外。只用一个地址框，这两个问题都没有，但什么都无法检查，配送员拿到的就是原样输入的文字。如果地址属于一家公司，而账单还需要它的税号，使用[开票信息](/blocks/billing-details)。
+
+## 国家和地区的数据与脚本 \{#script\}
+
+`form.js` 为每个国家或地区保存一个条目：按人们填写的顺序排列的各个部分，附带标签、格式、错误提示和自动填写所用的名称，以及以模板形式写出的地址各行。多一个国家或地区，就多一个条目。
+
+```js
+DE: {
+  name: 'Germany',
+  parts: { street, postal, city },
+  lines: ['{street}', '{postal} {city}']
+}
+```
+
+- `address-level1` 是一个国家或地区书写的最大区域：在台湾是市，在日本是都道府县，在美国是州。脚本设置每个字段的标签时，也一并设置它的 `autocomplete`，因此浏览器会把正确的部分填进去。
+- 保存各个部分以及国家或地区，绝不能只保存拼好的几行。承运商会单独要求提供邮政编码。
+- 下单时，订单会复制一份地址。它绝不能指向地址簿，否则一次编辑就会改写去年包裹的去向。
+
+`mount(root, { choose, save, remove, restore })` 接收对服务器的四个调用。每个调用都可能被拒绝。哪些包裹在途由标记给出：带有 `data-parcel` 的卡片，就是有包裹要送达的地址。
+
+## 无障碍 \{#accessibility\}
+
+- 各个地址是一个以标题命名的列表。每个地址都有一个 `<h3>` 和一个 `<address>`，按钮也带上它的名称：“Edit Home”（编辑 Home）、“Remove Home”（移除 Home）、“Undo removing Home”（撤销移除 Home）。
+- 选择、编辑或移除的结果，由标题下的 `role="status"` 说一次。
+- 按下的按钮变成“Undo”时，焦点留在它上面。编辑之后，对话框把焦点交还给“Edit”（编辑）；添加之后，焦点移到新卡片。
+- 更换国家或地区时，焦点留在下拉选择框上。它后面的字段按看到的顺序排列，所选国家或地区用不到的字段不仅隐藏，还设为 `disabled`。
+- 有误或留空的字段由浏览器拦下。它的 `field-error` 说明正确的写法，两者由 `aria-describedby` 关联。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['select', 'dialog', 'input', 'surface', 'texture', 'badge', 'button', 'checkbox']} />
+
+<ComponentLinks kind="blocks" slugs={['delivery-options', 'payment-methods', 'order-history', 'order-tracking', 'billing-details', 'profile-form']} />

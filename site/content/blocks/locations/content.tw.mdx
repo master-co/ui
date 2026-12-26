@@ -1,0 +1,76 @@
+---
+title: "門市據點"
+description: "不需要地圖的門市據點列表：現在哪一家有營業、營業到幾點、怎麼去，包含假日和深夜。需要時，最近的一家會排到最前面。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+門市據點區塊也稱為 store locator，它列出公司的門市或辦公室：現在哪一家有營業、營業到幾點、在哪裡，以及怎麼去。它適合大家會親自上門，而且有兩個到大約十二個據點可以選擇的情況。如果大家是寫信或打電話，請使用[聯絡我們](/blocks/contact)。要設定一個人的時段，則使用[工作時段](/blocks/working-hours)。
+
+<PagePreview name="default" title="門市據點" example="locations" caption="選擇「Taipei Main Station」（台北車站）：最近的門市再 38 分鐘開門，清單上方的句子則指出一家正在營業的。「Nearest to me」（離我最近）會向瀏覽器詢問你的位置，不會送出任何內容。時鐘停在台灣時間 12 月 25 日星期五 11:22。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **「Open until 21:00」（營業到 21:00）是每個據點最大的一行。** 名稱以小字放在它上方。在街上一手提著袋子的人，想知道的是要不要去，以及幾點之前要到。最後一小時，這一行會倒數：「Open 40 more minutes」（再營業 40 分鐘），開門前的一小時也是如此。
+- **營業中是深墨色，未營業是淡色墨色。** 文字說的是同一件事，因此沒有綠色圓點需要解釋。
+- **第一個據點最大，無論它是哪一個。** 四個據點都是同一個 `<ol>` 中相同的標記。第一個橫跨三欄，`grid-col-span(3):first-child@container(--2xl)`，而每個項目都是尺寸容器，因此圖片和文字會依分到的空間排列。移到最前面的門市就會變大。
+- **按下按鈕時，頁面才會詢問你在哪裡。** 按鈕旁邊是有七個車站的[下拉選單](/components/select)，給寧可不說的人，也給正在規劃明天的人。
+- **最近的據點可能未營業。** 這時清單上方的句子會接著說：「Yongkang Street, 2.3 km away, is open now.」（永康街，距離 2.3 公里，現在營業中。）它只會指出 20 公里以內的其他據點。
+- **怎麼去，用文字說明。** 「Five minutes on foot from Dongmen Station, exit 5」（東門站 5 號出口步行五分鐘），在雨中也讀得到、記得住。「Directions」（路線）則交給大家手機裡已經有的地圖，因此區塊不載入地圖。
+- **地址用兩種文字書寫。** 一種給讀者，另一種給計程車司機，也用來對照街角的路牌。兩種相同時，請省略第二種。
+- **不一樣的日子會寫出日期。** 12 月 31 日營業到 01:00，1 月 1 日公休，都寫在一週營業時間的下方。今天適用的那一行是深墨色，過去的日期則會消失。
+- **搬遷的門市會說明這一點。** 台中有一個[徽章](/components/badge)「New address」（新地址），以及它離開的街道名稱。兩者都請保留，直到大家不再走到舊的門口為止。
+
+空間窄時，例如在手機上，只有第一個據點保留圖片，因此第二個地址會更早出現。
+
+## 假日，午夜過後 \{#holiday\}
+
+現在是 1 月 1 日的 00:20。這一天所有據點都公休，卻有一家仍在營業，因為它在跨年夜營業到 01:00。這也是區塊較短的形式：一份[清單](/components/list)，列出名稱、街道和營業時間，適合聯絡頁面，或據點超過十二個的情況。每一列都通往那家門市的頁面。
+
+<PagePreview name="night" title="跨年夜" example="locations-night" caption="同一個腳本，用在不同的標記上。12 月 31 日的營業時間，到 01:00 為止都是深墨色。" />
+
+- **過了午夜的營業時間，屬於開始營業的那一天。** 12 月 31 日的「11:00 to 01:00」（11:00 到 01:00），在 1 月 1 日的 00:20 仍然成立，公休日則要等到關門才算數。
+- **午夜之後，每個人說的「明天」不是同一天。** 從午夜到五點，區塊會寫出星期幾：「Opens Saturday at 12:00」（星期六 12:00 開門）。白天則寫「Opens tomorrow」（明天開門）。
+- **未營業的據點會說明何時開門，而不只是說未營業。** 工坊公休兩天，每週日也公休，因此它寫的是星期一。
+
+## 營業時間和腳本 \{#script\}
+
+營業時間只寫一次，就寫在標記中，放在大家讀到的文字旁邊：
+
+```html
+<dl>
+  <div data-open="Mo-Su 11:00-21:00"><dt>Every day</dt><dd>11:00 to 21:00</dd></div>
+  <div data-open="11:00-01:00" data-date="2026-12-31"><dt>Thu 31 Dec</dt><dd>11:00 to 01:00</dd></div>
+  <div data-open="" data-date="2027-01-01"><dt>Fri 1 Jan</dt><dd>Closed</dd></div>
+</dl>
+```
+
+- `data-open` 接受日子和時段。中間的休息以逗號表示，`Mo-Fr 11:00-14:00,17:00-22:00`，其他日子則接在分號後面。搭配 `data-date` 時，它存放那個日期的時段，公休日則留空。兩個日期之間加上斜線，就是一段範圍。
+- `data-zone` 放在根元素或單一據點上，是據點時鐘的時區，例如 `Asia/Taipei`。在東京或紐約的讀者，看得出門市當地是否營業，清單上方的那一行則說明當地幾點。
+- `data-at` 是據點的緯度和經度。距離以直線計算，用來排序是對的，但比走路的路程短。
+
+`mount(root, { now, locate })` 啟動它。`now` 回傳目前的時刻；在這些預覽中它是靜止的，因此請給它 `() => new Date()`。`locate` 以讀者的 `[latitude, longitude]` resolve，無法取得位置時則 reject。省略它時，會詢問瀏覽器，這在以 HTTPS 提供的頁面上才有作用。
+
+沒有腳本時，大字的那一行會說明據點在哪一天公休，例如「Closed on Mondays」（每週一公休），或寫著「Open every day」（每天營業），營業時間和地址都在，按鈕和下拉選單則維持停用。
+
+請以和這份標記相同的來源，在結構化資料中用 `openingHoursSpecification` 為搜尋引擎寫出同樣的營業時間。兩者不同時，就會有人站在關著的門前。
+
+## 無障礙 \{#accessibility\}
+
+- 區塊是以它的 `<h2>` 命名的 `<section>`。在大的形式中，每個據點都是以它的 `<h3>` 命名的 `<article>`，而且名稱會先於狀態讀出。
+- 說明最近據點的句子是 `role="status"`，因此順序改變時會說出來。各據點的狀態則不是：它們隨時鐘改變，會打斷讀者。
+- 「Nearest to me」是帶有 `aria-pressed` 的切換按鈕。再按一次，就會恢復原本的順序。據點移動時，焦點留在原處。
+- 瀏覽器拒絕時，同一個句子會說明這一點，並指向車站，也就是按 <kbd>Tab</kbd> 會到達的下一個停駐點。
+- 「Directions」的名稱包含它的據點，因為一共有四個。電話號碼是 `tel:` 連結，讀出來就是號碼。
+- 中文地址有自己的 `lang`，因此會由懂中文的語音讀出。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['heading', 'figure', 'button', 'select', 'badge', 'link', 'list', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['contact', 'working-hours', 'delivery-options', 'footer']} />
+
+<ComponentLinks kind="pages" slugs={['about', 'catalog']} />

@@ -1,0 +1,107 @@
+---
+title: "告警规则"
+description: "给值班人员的告警规则：测量什么，阈值多少，持续多久，呼叫谁。边写边用近 14 天数据试跑，响得太频繁的规则会先被发现。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+告警规则盯着一个测量值，超过阈值时就呼叫某个人。光看规则本身，没有人说得出这意味着一个月呼叫一次，还是一周四十次。因此这个区块在编写规则的同时，用最近十四天的数据试跑它，并写明它会响多少次。由事件触发的规则，例如部署失败时执行的，是[自动化规则](/blocks/automation)。一个人在哪里收到哪些消息，由本人在[通知设置](/blocks/notification-settings)中决定。
+
+<PagePreview name="default" title="告警规则" example="alert-rule" caption="按“At night only over 5%”（夜间只在超过 5% 时），再把阈值设为 0.5 和 9，读一读图表上方的文字。把再次响起的条件改为“a moment”（片刻），同一次故障就会算两次。指向一个圆点，看看它会在什么时候响。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+## 区块组成 \{#anatomy\}
+
+- **结果是页面上最大的内容。** “It would have rung 5 times in 14 days”（14 天里会响 5 次），每按一个键都会重新写出。上面的规则是问题，这是人们据以决定的答案。
+- **规则必须能发现真正发生过的事。** 次数下面的一行，写出这些天里有人报告过的故障，以及规则会在它开始几分钟后响。阈值越高、等待越久，呼叫就越少，也越晚，这两方面都显示在屏幕上。
+- **图表说明原因。** [图表](/components/chart)用弱化墨色画出每三小时的最高值，用带名称的虚线画出阈值，规则会响的地方各有一个最深墨色的圆点。阈值为 0.5% 时，还没开始读，就能看到图上满是圆点。
+- **只提供一项改动，也就是最有帮助的那一项。** 图表下方有一句话说明哪里不对，它的按钮直接改好上面的字段：故障会被漏掉时，降低阈值；响超过七次时，提高阈值；同一个问题响了两次时，静默 30 分钟；有人会因为短暂的峰值被叫醒时，给夜间单独设一个阈值。
+- **再次响起之前先静默。** 问题会消失，也会再来。数值要在阈值以下保持最后一行写明的时间，规则才会再响，因此一次故障就是一次呼叫。
+- **夜间可以有自己的阈值。** 白天会响的峰值，到了夜里不会打扰睡眠，最严重的仍会把人叫醒。它的线也画在图表上。
+- **写明呼叫的是谁，也写明哪一天没有人。** “Whoever is on call”（当前值班的人）到明天为止是 Kenta Nakamura。12 月 31 日星期四没有人值班，因此区块写明那天会改为呼叫谁，读者也可以当场接下这一天。
+- **启用之前，什么都不会响。** 启用之后，改动先是草稿，保存新规则之前一直按旧规则运行。“Try it on me”（用我试一次）只向读者本人发送一次告警。
+
+规则的各行连成一句话，其中的词可以更改，与自动化规则一样。更改测量的内容，会带来适合它的阈值，因为 2% 和 400 ms 毫不相干。
+
+## 正在运行的规则 \{#rules\}
+
+三月份合适的规则，到十二月可能已经成了噪声。因此规则列表的每一行有两个数字：这个月响了多少次，其中多少次真的需要有人处理。后一个数字，由被呼叫的人在问题结束后按一下来回答。
+
+<PagePreview name="rules" title="告警规则列表" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={448} tabletHeight={448} phoneHeight={648} html={`<section class="sheet container-inline max-w(760) mx-auto" aria-labelledby="alert-rules-title">
+  <header class="flex flex-wrap items-start justify-between gap-md px-md px-lg@container(--md) pt-lg pb-sm">
+    <div class="flex flex-col gap-3xs min-w(0) (flex:1_1_12rem)">
+      <h2 class="heading heading-sm" id="alert-rules-title">Alert rules</h2>
+      <p class="m(0) fg-text-muted">They rang 25 times in December. Twice somebody was needed.</p>
+    </div>
+    <a class="btn btn-sm shrink(0)" href="#new-alert">New rule</a>
+  </header>
+  <div class="scroll-area scroll-area-inline mx-md mx-lg@container(--md) mb-xs">
+    <table class="table" aria-labelledby="alert-rules-title">
+      <thead>
+        <tr class="table-row">
+          <th class="table-heading pxs(0)" scope="col">Rule</th>
+          <th class="table-heading table-numeric pxs(8)@container(--max-sm)" scope="col">Rang</th>
+          <th class="table-heading table-numeric pxs(8)@container(--max-sm)" scope="col">Needed</th>
+          <th class="table-heading table-numeric pxs(8)@container(--max-sm) pxe(0)" scope="col">On</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="table-row">
+          <th class="table-cell table-primary pxs(0) text-start" scope="row"><a class="link link-quiet" href="#alert-1">Response time in Washington, D.C.</a><span class="block font-regular fg-text-muted">Over 180 ms for 5&nbsp;minutes</span></th>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">21</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">0</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm) pxe(0)"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Response time in Washington, D.C." checked></td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary pxs(0) text-start" scope="row"><a class="link link-quiet" href="#alert-2">Wait for a build in Tokyo</a><span class="block font-regular fg-text-muted">Over 3 minutes for 5&nbsp;minutes</span></th>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">3</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">1</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm) pxe(0)"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Wait for a build in Tokyo" checked></td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary pxs(0) text-start" scope="row"><a class="link link-quiet" href="#alert-3">Failed requests in Frankfurt</a><span class="block font-regular fg-text-muted">Over 5% for 5&nbsp;minutes</span></th>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">1</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">1</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm) pxe(0)"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Failed requests in Frankfurt" checked></td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary pxs(0) text-start" scope="row"><a class="link link-quiet" href="#alert-4">Failed requests in Singapore</a><span class="block font-regular fg-text-muted">Turned off by <span class="whitespace-nowrap">Po-han Chen</span> on 2&nbsp;December</span></th>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">0</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">0</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm) pxe(0)"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Failed requests in Singapore"></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>`} />
+
+响得最多的规则排在最前。关闭的规则写明是谁、在什么时候关闭的，否则安静的告警会被当成好消息。
+
+## 哪些操作需要脚本 \{#script\}
+
+`main.js` 中的 `mount(root)` 启动这个区块，并返回一个函数，用来停止它并恢复原状。它不接收选项。示例由三个模块组成：
+
+- **`rule.js` 试跑规则。** `rings(rule)` 返回它会响的每个时刻，`advice(rule)` 返回要提供的那一项改动。两者都与页面无关，因此运行规则的服务器可以使用试跑时的同一个模块。
+- **`measurements.js` 代替服务器。** 它存有四个地区、三项测量在十四天里的数值，每五分钟一个。应用对每项测量和每个地区只请求一次，之后的每次改动都在浏览器中试跑。
+- **`main.js` 读取控件，写出结果。** 它用 `chartMarkup()` 写出图表，只改动页面上有变化的部分，因此折线不会每按一个键就重新画一遍，数值提示也保持打开。
+
+一个数值要到它那五分钟结束时才知道。因此 09:12 开始的故障，规则在八分钟后才响：第一个从头到尾都超过阈值的五分钟，在 09:20 结束。
+
+## 无障碍 \{#accessibility\}
+
+- 区块是一个 `<form>`，以标题命名，并由整条规则写成的一句话来描述。每次改动后，这句话都会重新写出。
+- “When”（当）、“Then”（就）、“At night”（夜间）和“Again”（再次）是有名称的组，每个控件也有自己的名称，例如“Limit at night, in %”（夜间阈值，单位 %），因为它周围的文字并不是它的标签。
+- 改动之后，`role="status"` 会说出次数和图表下方的那句话。输入数字时，每按一个键页面都会变化，但离开字段之前不会读出任何内容。
+- 图表对 <kbd class="kbd">Tab</kbd> 来说是一个停靠点，方向键逐点移动：“Thu 17 Dec, 09:00 to 12:00: Rings 09:20, Highest in three hours 8.4%”（12 月 17 日星期四，09:00 到 12:00：09:20 响，三小时内最高 8.4%）。次数和故障在它上方以文字写出。
+- 接受提供的改动后，焦点移到被它更改的字段。在数字中按 <kbd class="kbd">Enter</kbd> 不会启用规则。
+- 启用规则时如果缺少阈值，那个字段会标为 `aria-invalid` 并获得焦点，次数下面的一行写明它需要什么。
+
+## 相关内容 \{#related\}
+
+告警所指的问题，用[事故响应](/blocks/incident)来处理；客户在这期间读到的，是[状态页](/pages/status)。
+
+<ComponentLinks slugs={['chart', 'select', 'input', 'list', 'avatar', 'table', 'switch', 'scroll-area', 'button', 'surface', 'heading']} />
+
+<ComponentLinks kind="blocks" slugs={['incident', 'automation', 'condition-groups', 'notification-settings', 'webhooks']} />

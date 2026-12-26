@@ -1,0 +1,105 @@
+---
+title: "支払いの失敗"
+description: "サブスクリプションの支払いの失敗を、その場で解決します。銀行が拒否した理由は、わかりやすい言葉で伝えます。これまでの試行と最終日を 1 本の線に並べ、別のカード、再試行、口座引き落としを選べるようにします。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+支払いの失敗のブロックは、何か月も問題なく続いてきたサブスクリプションの支払いが、更新時に失敗したときに使います。購入の手続きをしている人はいません。開くのは、ワークスペースはまだ動いているものの、心配になるメールを受け取り、ある日を過ぎると何かが止まると知らされた人です。このブロックは、銀行が拒否した理由、これまでに試したこと、次に何がいつ起こるかを伝え、その場で支払えるようにします。同じ話題を扱うものは、ほかに 2 つあります。[支払い方法](/blocks/payment-methods)はカードを管理し、[期限切れが近い](/blocks/payment-methods#expired)カードがあれば警告します。[チェックアウト](/pages/checkout#declined)は、購入の途中で拒否されたカードを扱います。このブロックは、更新の支払いがすでに失敗したところから始まります。
+
+<PagePreview name="default" title="支払いの失敗" example="past-due" caption="Visa でもう一度支払ってみてください。銀行は別の理由でまた拒否し、ボタンもその理由に合わせて変わります。銀行口座からの支払いには 3 営業日かかります。実際の請求は行われません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **まだ動いているものから伝えます。** 「Nothing has stopped, and nothing will before Friday 15 January」（何も止まっていません。1 月 15 日（金）になるまでは何も止まりません）が、最初の疑問への答えです。金額はその後に置きます。サイトが落ちているのではと心配している間は、誰も金額を読まないからです。
+- **経緯はすべて、日付を並べた 1 本の線で示します。** 2 回の拒否、今日、次の試行、最終日を、横向きの[タイムライン](/components/timeline#horizontal)に並べます。スマートフォンでは、上から下へ読むリストになります。
+- **これから起こることは、起こる前に書きます。** 「We try the Visa once more, by ourselves」（こちらで Visa をもう一度試します）とあれば、待っていてもよいことがわかります。最終日には、何がオフラインになり、何が残り、どうすれば元に戻るかを書きます。
+- **理由は、人が話す言葉で伝えます。** 「There was not enough money behind the Visa」（Visa の残高が足りませんでした）と書き、`insufficient_funds` や「Your payment could not be processed」（お支払いを処理できませんでした）とは書きません。
+- **ボタンは、理由によって決まります。** 残高不足で拒否された後は「Try the Visa again」（Visa をもう一度試す）です。銀行がカードの持ち主に確認を求めているときは「Confirm it with the bank」（銀行で確認する）です。同じことを 3 回目も試すように頼んでも、誰の助けにもなりません。
+- **どの支払い方法にも、選んだ場合の見通しを添えます。** [選択肢](/components/choice)は、登録済みのものと、まだ登録していないもの 1 つです。銀行口座からの引き落としには 3 営業日かかりますが、最終日より前に入金されます。
+- **線は、回答のたびに書き直します。** 今日の点は言葉とともに赤、青、緑のいずれかに変わり、その後の日付も一緒に変わります。1 月分の支払いが済むと最終日は消え、代わりに次の請求が入ります。
+- **読む人が、支払う人とは限りません。** 下端に、[請求書](/blocks/invoice)を送るリンクと、ワークスペースのほかのメンバーに何が見えるかを伝える文を置きます。
+
+## 再び拒否されたとき \{#reasons\}
+
+銀行はコードで答えます。コードは何十種類もありますが、ページに必要なのは 4 種類です。
+
+| 銀行の回答の意味 | ページの文言 | ボタンの動作 |
+| --- | --- | --- |
+| 残高が足りない | There is still not enough money behind it.（残高がまだ足りません。） | もう一度試す |
+| カードの持ち主の確認が必要 | The bank wants to hear from you that this payment is yours.（ご本人の支払いかどうか、銀行が確認を求めています。） | 銀行自身のページを開く |
+| カードの期限が切れている | The Visa has expired, so it takes another card.（Visa の期限が切れているため、別のカードが必要です。） | 別のカードに進む |
+| 理由を示さずに拒否された | The bank gave no reason. Ask the bank, or pay another way.（銀行は理由を示しませんでした。銀行に問い合わせるか、別の方法でお支払いください。） | もう一度試す |
+
+カードの紛失や盗難を意味するコードは表示しないでください。銀行は理由を示さなかった、と伝えます。画面の前にいる人が、カードの持ち主とは限らないからです。
+
+応答がまったく返ってこないときは、支払いが済んでいる可能性があります。その場合、ブロックは支払い済みかもしれないことを伝え、もう一度試す前に請求書を確認するよう求めます。同じ請求書に対する試行には、毎回同じキー（べき等キー）を付けて送ります。そうすれば、2 回押しても二重に請求されることはありません。
+
+`mount(root, { pay, confirm })` には、2 つの呼び出しを渡します。`pay` は選ばれた方法を受け取り、何で支払ったかと、入金が当日でない場合は入金される日を返します。失敗した場合は、`funds`、`confirm`、`expired`、`refused` のいずれかの `reason` を付けて reject します。`confirm` は銀行自身のページを開き、`pay` と同じ形で答えを返します。
+
+## メンバーに見える内容 \{#member\}
+
+メンバーは支払えませんが、何かが止まるかもしれないことは知っておく必要があります。伝えるのは、日付と、それが自分の仕事にどう影響するかです。できることも 1 つだけ用意します。支払える人へのリマインドです。
+
+<PagePreview name="member" title="ほかのメンバーに見える内容" height={328} tabletHeight={328} phoneHeight={416} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="sheet container-inline max-w(600) mx-auto (overflow-wrap:break-word)" aria-labelledby="past-due-member-title">
+  <div class="flex flex-col gap-md p-lg">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="past-due-member-title">Atlas Labs has a bill to pay by Friday 15&nbsp;January</h2>
+      <p class="m(0) (text-wrap:pretty)">Until then nothing changes for you. If it is still open that day, Storefront stays online, the other eleven projects go offline, and you cannot deploy until it is paid.</p>
+    </header>
+    <ul class="list list-wrap" aria-label="Who can pay it">
+      <li class="list-row">
+        <span class="avatar list-media"><img class="avatar-image" src="/demo/people/yiching-lin.webp" alt="" width="256" height="256"></span>
+        <div class="list-body">
+          <h3 class="list-title">Yi-ching Lin</h3>
+          <p class="list-description">Owner, and can pay it</p>
+        </div>
+        <span class="list-end"><button type="button" class="btn btn-sm" id="past-due-member-remind">Remind them</button></span>
+      </li>
+    </ul>
+    <p class="m(0)" role="status" id="past-due-member-told">They have known since Friday, and Po-han reminded them this morning.</p>
+    <p class="m(0) text-xs fg-text-muted">The amount and the reason are for Yi-ching alone.</p>
+  </div>
+</section>
+<script>
+{
+  const remind = document.getElementById('past-due-member-remind')
+  remind.addEventListener('click', function () {
+    if (remind.getAttribute('aria-disabled') === 'true') return
+    remind.setAttribute('aria-disabled', 'true')
+    remind.textContent = 'Reminded'
+    document.getElementById('past-due-member-told').textContent = 'You reminded them just now. You can do so again tomorrow.'
+  })
+}
+</script>`} />
+
+- **金額も理由も示しません。** 同僚のカードの残高が足りなかったことは、ほかの誰にも関係がありません。関係があるのは日付です。
+- **誰が支払えるかを名前で示し、** その人がすでに知っているかどうかも伝えます。今朝誰かがリマインドしていれば、次の人は何もしなくて済みます。
+- **リマインドは、1 人につき 1 日 1 回です。** ボタンは同じ位置に残って「Reminded」（リマインド済み）と表示されるので、念のために 5 回も押す人はいません。
+
+## 最終日までの間 \{#days\}
+
+- 再試行は、意味のある日に行います。数日後、金曜日、月の初日などです。午前 3 時には行わず、毎日も行いません。カードネットワークは拒否の回数を数えているからです。
+- そのたびに、理由、次の日付、このブロックへのリンクを添えて連絡します。
+- 最終日を過ぎても、しばらくはすべてを保管します。この例では、オフラインになったプロジェクトも保管され、支払えば元の状態に戻ります。
+- 入金されたら、開いているすべてのページからすぐにブロックを取り除きます。
+
+## アクセシビリティ \{#accessibility\}
+
+- ブロックは `<h2>` を名前とする `<section>` です。日付は `<time>` 要素の順序付きリストで、どの状態も、色の付いた点の横に言葉で書きます。
+- 選んだ方法で何が起こるかは、ボタンの隣の行が伝えます。最初から 2 行分の高さを確保しているので、内容が変わっても何も動きません。
+- 拒否は、その同じ行の `role="alert"` が伝えます。フォーカスはボタンに残り、ボタンの名前は次にすることに変わっています。
+- 銀行に問い合わせている間、ボタンは `aria-busy` になってフォーカスを保ち、選択肢は無効になります。
+- 支払いの後は、1 月分の支払いが済んだことを伝えるタイトルにフォーカスが移ります。
+- メンバーが送ったリマインドの結果は、`role="status"` が伝えます。その後のボタンは `aria-disabled` なので、引き続きフォーカスを移して読み取れます。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['timeline', 'choice', 'radio', 'price', 'surface', 'list', 'avatar', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['payment-methods', 'billing-summary', 'billing-details', 'invoice', 'cancel-plan', 'trial']} />
+
+<ComponentLinks kind="pages" slugs={['checkout', 'billing']} />

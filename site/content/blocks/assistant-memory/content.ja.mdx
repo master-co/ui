@@ -1,0 +1,104 @@
+---
+title: "アシスタントの記憶"
+description: "AI アシスタントが、利用者やワークスペースについて、覚えていることを示します。どれも普通の文で、直すことも、忘れさせることもできます。出どころと、最後に使った日、決して残さないものも伝えます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+アシスタントの記憶は、AI アシスタントが自分について何を残しているかを読み、直すためのページです。1 つ 1 つを文にするのは、文なら確かめられるからです。「You work from Tokyo」（東京で働いています）は、正しいか、正しくないかのどちらかです。アシスタントが答えるときに調べるものは[ナレッジソース](/blocks/knowledge-sources)、一度書いて繰り返し使う文章は[プロンプトライブラリ](/blocks/prompt-library)で扱います。
+
+<PagePreview name="default" title="アシスタントの記憶" example="assistant-memory" caption="Yi-ching は台北で働いているため、最初の文は間違いです。直してみてください。別の文を忘れさせて、何が変わるかも読んでみてください。文にカード番号を入力したり、「Remember」（記憶する）をオフにしたりもできます。何も送信されません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **記憶はすべて、「you」か「your」を含む文です。** 「場所：東京」のようなフィールドはありません。アシスタントが読むのは、ページにあるその文です。そのため、言葉を直せば、アシスタントの理解も直ります。
+- **文は、その場で直します。** [インライン編集](/components/editable)なので、押して、入力し、<kbd>Enter</kbd> を押します。その後は、文の下の行が、前は何と書いてあったかを伝えます。
+- **推測は、「はい」を待ちます。** アシスタントが自分で導いた文は一覧の先頭に置き、その下に「Is this right?」（合っていますか？）という問いと、推測のもとになったことを添えます。誰かが答えるまで、その文は使われません。
+- **ほかの文の下には、事実を 2 つ示します。** どこから来たかと、最後にいつ使ったかです。「said it」（本人の発言）は、その会話へのリンクです。何か月も使われていない文は、最初に忘れさせてよいものです。
+- **「Forget」（忘れる）は、何が変わるかを伝えます。** 「It will no longer put the command first」（コマンドを先に示さなくなります）のような結果こそ、決める手がかりになるからです。行は元の場所に残り、同じボタンが「Undo」（元に戻す）に変わるので、先に確認を求める必要はありません。「Forget all」（すべて忘れる）は、一覧全体に同じことをします。
+- **ワークスペースで共有する文は、別の一覧にします。** 名前で、誰が文を加えたかを示します。忘れさせると、5 人全員に影響することを伝えます。変更できないメンバーにはボタンを出さず、`editable-preview` に `disabled` を設定してください。
+- **スイッチは、両方を止めます。** 使うことと、加えることです。文は控えめな色で残り、直すことも、忘れさせることもできます。
+- **「Never kept」（決して残さないもの）は、証拠のある約束です。** 4 つの種類を並べ、その下の行が、いつ、どの種類を除いたかを伝えます。内容そのものは書きません。直した文にこの種類のものが含まれている場合も、保存しません。
+
+## 会話の中で \{#conversation\}
+
+人がこのページに来るのは、何かが間違っているときです。普段、記憶に出会うのは会話の中なので、記憶はそこでも姿を見せる必要があります。同じ質問を、2 回尋ねた例です。
+
+<PagePreview name="conversation" title="記憶がある場合とない場合" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={440} tabletHeight={496} phoneHeight={944} html={`<section class="container-inline max-w(960) mx-auto" aria-labelledby="memory-talk-title">
+  <h2 class="sr-only" id="memory-talk-title">The same question, with memory and without</h2>
+  <div class="grid gap-lg grid-cols(2)@container(--2xl)">
+    <section class="card" aria-labelledby="memory-talk-usual">
+      <header class="card-header">
+        <h3 class="card-title" id="memory-talk-usual">A usual conversation</h3>
+        <p class="card-description">It uses what it remembers, and says so.</p>
+      </header>
+      <div class="card-body"><ol class="flex flex-col m(0) p(0) (list-style:none)" role="list">
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>Find a time on Monday for a call with Wren Radio.</div>
+        </li>
+        <li class="flex flex-col gap-xs mt-md mb-lg leading-md">
+          <p class="m(0) fg-text-strong"><span class="sr-only">Assistant: </span>Monday 28 December at 9:30 or 10:30. There is room in the afternoon too.</p>
+          <p class="m(0) flex items-start gap-xs fg-text-muted"><svg class="icon mt(3)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6667 2L11.3333 2A1 1 0 0 1 12.3333 3L12.3333 12.2104A1 1 0 0 1 10.8092 13.0621L8.5241 11.6558A1 1 0 0 0 7.4759 11.6558L5.1908 13.0621A1 1 0 0 1 3.6667 12.2104L3.6667 3A1 1 0 0 1 4.6667 2Z"/></svg><span>Used: <a class="link" href="#memory">You prefer calls in the morning</a></span></p>
+        </li>
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>10:30. And never on the first Monday of a month.</div>
+        </li>
+        <li class="flex flex-col gap-xs mt-md leading-md">
+          <p class="m(0) fg-text-strong"><span class="sr-only">Assistant: </span>10:30 it is, and I will leave those Mondays out.</p>
+          <div class="flex flex-wrap items-center justify-between gap-sm row-gap-2xs"><p class="m(0) (flex:1_1_12rem) flex items-start gap-xs fg-text-muted"><svg class="icon mt(3)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6667 2L11.3333 2A1 1 0 0 1 12.3333 3L12.3333 12.2104A1 1 0 0 1 10.8092 13.0621L8.5241 11.6558A1 1 0 0 0 7.4759 11.6558L5.1908 13.0621A1 1 0 0 1 3.6667 12.2104L3.6667 3A1 1 0 0 1 4.6667 2Z"/></svg><span>Kept: You take no calls on the first Monday of a month.</span></p><button type="button" class="btn btn-sm">Undo</button></div>
+        </li>
+      </ol></div>
+    </section>
+    <section class="card" aria-labelledby="memory-talk-nothing">
+      <header class="card-header">
+        <h3 class="card-title" id="memory-talk-nothing">A conversation that keeps nothing</h3>
+        <p class="card-description">It starts knowing nothing about you, and ends that way.</p>
+      </header>
+      <div class="card-body"><ol class="flex flex-col m(0) p(0) (list-style:none)" role="list">
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>Find a time on Monday for a call with Wren Radio.</div>
+        </li>
+        <li class="flex flex-col gap-xs mt-md mb-lg leading-md">
+          <p class="m(0) fg-text-strong"><span class="sr-only">Assistant: </span>Monday 28 December at 9:30, 10:30, 14:00 or 15:30. Which one suits you?</p>
+          <p class="m(0) flex items-start gap-xs fg-text-muted"><svg class="icon mt(3)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6667 2L11.3333 2A1 1 0 0 1 12.3333 3L12.3333 12.2104A1 1 0 0 1 10.8092 13.0621L8.5241 11.6558A1 1 0 0 0 7.4759 11.6558L5.1908 13.0621A1 1 0 0 1 3.6667 12.2104L3.6667 3A1 1 0 0 1 4.6667 2Z"/><path d="M6.3333 6.6667L9.6667 6.6667"/></svg><span>It does not look at what it remembers.</span></p>
+        </li>
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>10:30. And never on the first Monday of a month.</div>
+        </li>
+        <li class="flex flex-col gap-xs mt-md leading-md">
+          <p class="m(0) fg-text-strong"><span class="sr-only">Assistant: </span>10:30 it is.</p>
+          <p class="m(0) flex items-start gap-xs fg-text-muted"><svg class="icon mt(3)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6667 2L11.3333 2A1 1 0 0 1 12.3333 3L12.3333 12.2104A1 1 0 0 1 10.8092 13.0621L8.5241 11.6558A1 1 0 0 0 7.4759 11.6558L5.1908 13.0621A1 1 0 0 1 3.6667 12.2104L3.6667 3A1 1 0 0 1 4.6667 2Z"/><path d="M6.3333 6.6667L9.6667 6.6667"/></svg><span>Nothing about your Mondays is kept. This conversation is deleted when you close it.</span></p>
+        </li>
+      </ol></div>
+    </section>
+  </div>
+</section>`} />
+
+- **回答は、使った文を示します。** なぜ午前が先に挙がるのかと思った人は、次の行に理由を見つけます。その行は、文を変えられる場所へのリンクです。
+- **新しく残したことは、そのときに伝えます。** ページに載るのと同じ言葉で示し、横に「Undo」を置きます。人を驚かせるのは、作られるところを誰も見ていなかった記憶です。
+- **何も残さない会話は、** 始まるときも空です。加えないのに使ってはいるのでは、約束の半分しか守っていません。回答の下でそのことを伝え、普段なら知っているはずのことは尋ねます。
+
+## スクリプトが必要な処理 \{#script\}
+
+- `mount(root, { save, turn })` で始まります。`save({ id, words, kept })` は、文が変わるたびに呼び出されます。`kept` は、忘れさせると `false`、直したとき、正しいと答えたとき、元に戻したときは `true` です。
+- `save` は、何も返さないか、決して残さない種類の名前を返します。たとえば「card and account numbers」（カードと口座の番号）です。その場合、文は元に戻ります。サンプルが探すのは、いくつかの言葉と長い数字だけです。実際には、会話にも使う検査で、サーバーが判断してください。
+- `turn(on)` は、スイッチが呼び出します。どちらかが reject した場合、ページは何も保存されなかったことを伝え、実際の状態を示します。
+- 忘れさせると何が変わるかは、各行の `data-without` に書きます。文と一緒に書かせてください。直したばかりの文については、ページは「It will no longer go by this.」（今後はこれに従いません。）と伝えます。
+- 忘れさせた文は、ページを離れたときに完全に削除し、利用者が望まなかったことを記録しておきます。そうしないと、アシスタントは来週、同じ会話から同じ推測をしてしまいます。
+
+## アクセシビリティ \{#accessibility\}
+
+- それぞれの文はボタンで、「Press a sentence to correct it」（文を押すと直せます）を説明として関連付けます。フィールドの名前は「Correct the sentence」（文を直す）です。<kbd>Enter</kbd> で保存し、<kbd>Esc</kbd> で元の言葉に戻ります。どちらの後も、フォーカスは文にあります。
+- ボタンの名前には、文を含めます。「Forget You want the command first and the explanation after it.」のようになります。
+- 文の下の行は `role="status"` なので、押した結果は、書かれている場所で読み上げられます。フォーカスは、「Undo」に変わったボタンに残ります。
+- 「Yes」（はい）と「No」（いいえ）を押すと、問いはなくなります。そのため、フォーカスは、前者の後は文に、後者の後は「Undo」に移ります。
+- 控えめな色だけに頼ることはありません。忘れさせた文には「Forgotten」（忘れました）と書き、オフの間は、タイトルの下の行が、何も使われていないことを伝えます。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['editable', 'switch', 'surface', 'button', 'bullets', 'link', 'card', 'message']} />
+
+<ComponentLinks kind="blocks" slugs={['assistant-settings', 'knowledge-sources', 'ai-chat', 'prompt-library', 'preferences']} />

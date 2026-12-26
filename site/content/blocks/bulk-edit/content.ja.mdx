@@ -1,0 +1,103 @@
+---
+title: "一括編集"
+description: "複数のレコードを、まとめて編集するフォームです。今の値を件数とともに示し、触れたフィールドだけを変更し、何件が変わるかを伝えます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+一括編集は、一覧で選択した複数のレコードを、まとめて変更するためのフォームです。出発点は、レコードの今の値です。共通の値があればその 1 つを、異なる値があればそれぞれの値と件数を示します。選択と、アーカイブや削除のようなすぐ済む操作は、[テーブルビュー](/blocks/table-view)で扱います。このブロックは、利用者が新しい値を選ぶ必要がある場合に使ってください。レコードが 1 件なら、通常の[フォーム](/components/form)を使います。
+
+<PagePreview name="default" title="一括編集" example="bulk-edit" touchHeight={{ desktop: 752, tablet: 832, phone: 1152 }} caption="新しい担当者を選んだ状態です。「Beta」の横のチェックボックスを 3 回押し、タグを追加してから、顧客を変更してみてください。そのうち 1 件は拒否されます。このプレビューから何かが送信されることはありません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **今の値はバーで示し、コントロールより前に置きます。** 顧客のうち 4 件は Kenta、2 件は Yi-ching、2 件は Po-han の担当です。区切りのないバーは、すべてに共通の値を表します。空のフィールドや「Mixed」（混在）という言葉では、変更する前に知っておくべき、肝心の 1 点が抜け落ちてしまいます。
+- **触れなかったフィールドは、どのレコードでもそのままです。** どのコントロールも、控えめなインク色の「Leave as it is」（そのままにする）から始まり、選んだものだけを送信します。空のフィールドが「空にする」を意味することはありません。
+- **フィールドを空にするのは、独立した選択肢です。** 「Nobody」（担当者なし）と「No region」（地域なし）を一覧の選択肢にしているので、見落としのせいで 8 件の顧客の値を消してしまうことはありません。
+- **どの選択も、それで何が起こるかを伝えます。** 担当者を選ぶとすぐに、その横に「6 change, 2 have it already」（6 件が変わり、2 件はすでに同じ）と表示します。何も変わらない選択なら、そのことも伝えます。
+- **何かが起こる前に、1 つの文がすべてを伝えます。** 「All 8 customers change: owner in 6, tags in 3.」（8 件の顧客すべてが変わります。担当者は 6 件、タグは 3 件です。）数えるのは、実際に変わるレコードだけです。ボタンにも同じ数を示します。
+- **変更できないものは、冒頭で名前を挙げます。** Harbor Supply も選択されていましたが、ロックされています。作業が終わってからエラーにするのではなく、最初からどの件数にも含めず、理由を示します。
+- **1 件が拒否されても、残りは取り消しません。** 保存する瞬間に、誰かが顧客の 1 件を編集していることもあります。ほかの顧客は変更し、フォームの下部で、変更されなかった顧客とその理由を伝えます。その 1 件だけを、もう一度試せます。
+- **確認を求めるのではなく、元に戻せるようにします。** 「Undo」（元に戻す）は、4 件の顧客を Kenta に、2 件を Po-han にというように、各レコードを以前の値に戻します。これを手作業で復元できる人はいません。選んだ内容も一緒に戻るので、そこから直せます。
+- **結果はバーが示します。** 変更後のバーは、今のレコードをもとに描き直します。担当者のバーは、1 つの長い区画と、拒否された顧客を表す短い区画になります。
+
+## 値が混在するチェックボックスとタグ \{#mixed\}
+
+チェックボックスは、オンとオフのほかに、レコードによって値が異なることを横線で示せます。足りないのは、横線に戻る手段です。ブラウザーは横線をチェックに変え、その後は 2 つの状態しかありません。ここでは、押すたびに、すべてオン、すべてオフ、「Leave as it is」へと 1 段階ずつ進み、チェックボックスの横の言葉が今の状態を伝えます。すべてのレコードの値が同じ場合は、2 段階だけです。
+
+タグをひとまとめに置き換えることは、決してありません。「Beta, Case study」と入ったフィールドにすると、その両方をすべての顧客に書き込み、表示していなかったタグを消してしまいます。そこで、タグごとにチェックボックスを設け、そのタグを、持っていない顧客に付けるか、持っている顧客から外します。誰も触れなかったタグは、そのまま残ります。新しいタグは、その下に入力します。大文字と小文字の違いを問わず、同じタグがすでにある場合は、代わりにそのタグのチェックボックスをオンにします。
+
+## 一部が拒否された場合 \{#refused\}
+
+レコードが何百件もあると、名前は 1 つの文に収まらず、終わったときに利用者が別のページにいることもあります。その場合は、結果を独立したカードにします。何件がどう変わったか、どれがなぜ変わらなかったか、いつまで元に戻せるかを示します。
+
+<PagePreview name="refused" title="一部が拒否された場合" height={456} tabletHeight={456} phoneHeight={512} bodyClass="p-lg bg-surface-base fg-text-body text-sm" caption="このプレビューのボタンを押しても、どこにも移動しません。" html={`<section class="sheet container-inline max-w(560) mx-auto" aria-labelledby="bulk-edit-result-title">
+  <header class="flex flex-col gap-2xs px-lg px-md@container(width<12rem) pt-md pb-sm">
+    <h2 class="heading heading-sm" id="bulk-edit-result-title">211 of 214 customers changed</h2>
+    <p class="m(0) (text-wrap:balance)">Their owner is Yi-ching Lin now, and they have the tag Handover. Finished at 14:32.</p>
+  </header>
+  <div class="px-lg px-md@container(width<12rem) pb-xs">
+    <h3 class="heading heading-xs pt-xs pb-3xs">3 stay as they were</h3>
+    <ul class="list list-wrap" aria-label="Customers that did not change">
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#harbor-supply">Harbor Supply</a></p>
+          <p class="list-description">Misaki has locked it until its payment arrives.</p>
+        </div>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#linden-clinic">Linden Clinic</a></p>
+          <p class="list-description">Kenta was editing it at that moment.</p>
+        </div>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#bramble">Bramble Books</a></p>
+          <p class="list-description">It was merged into another customer in the meantime.</p>
+        </div>
+      </li>
+    </ul>
+  </div>
+  <footer class="flex flex-wrap items-center justify-between gap-md px-lg px-md@container(width<12rem) py-md bt(1) bt-solid b-line-hair">
+    <p class="m(0) fg-text-muted (flex:1_1_12rem)">You can undo it until tomorrow at 14:32.</p>
+    <div class="flex flex-wrap gap-xs grow(1) grow(0)@container(--lg)">
+      <button type="button" class="btn grow(1)">Undo</button>
+      <button type="button" class="btn btn-primary grow(1)">Edit these 3</button>
+    </div>
+  </footer>
+</section>`} />
+
+同じ理由で多くが拒否された場合は、「18 are locked」（18 件がロックされています）のように、理由を件数とともに一度だけ示し、対象の名前は[アコーディオン](/components/accordion)に収めます。
+
+## スクリプトが必要な処理 \{#script\}
+
+`edit.js` はページには関わりません。`values(records, key)` はレコードの今の値を数え、`changed(record, change)` は変更後のレコードを返し、`effect(records, change)` は、全体とフィールドごとに、何件が変わるかを返します。文、ボタン、フィールドの横の行は、すべてここから読み取るので、食い違うことはありません。
+
+変更の内容には選んだものだけを入れ、タグはほかと分けて持ちます。
+
+```js
+{ owner: 'yiching', tags: { Beta: true, Asia: false } }
+```
+
+- `mount(root, { records, change, send, restore })` は、サンプルを開始します。`send(names, change)` は、拒否したレコードをそれぞれの理由とともに返し、`restore(records)` は、以前の値に戻します。`send` が reject した場合は、フォームの下部で何も変わっていないことを伝え、選んだ内容はそのまま残します。
+- レコード全体ではなく、変更する内容だけを送ってください。そうすれば、その間にほかの人が保存したものは、そのまま残ります。
+- 1 ページ分だけでなく、絞り込みに合うものをすべて選択した場合、ブラウザーの手元にレコードはありません。値はサーバーで数え、名前の一覧の代わりに絞り込みの条件を送ります。
+- 横線は属性ではなくプロパティなので、マークアップには書けません。スクリプトの読み込み前から使える必要があるフォームでは、値が混在するオン・オフの項目を、「Leave as it is」「On」「Off」の 3 つの[ラジオボタン](/components/radio)にします。
+
+## アクセシビリティ \{#accessibility\}
+
+- フォームの名前は `<h2>` で、各コントロールの名前はフィールド名です。選択によって何が起こるかは `aria-describedby` でコントロールに関連付けるため、一緒に読み上げられます。
+- 各バーはリストです。スクリーンリーダーは「Kenta 4, Yi-ching 2, Po-han 2」と読み上げるので、濃淡を見分ける必要はありません。
+- 横線の付いたチェックボックスは、混在または一部選択として読み上げられます。「チェック済み」だけでは 8 件すべてを指すことが伝わらないため、押すたびに横の言葉も変わります。
+- 下部の文は `role="status"` なので、変わるたびに読み上げられます。ボタンにも同じ数を示します。
+- 変更を送っている間、フィールドは `inert` になり、ボタンは `aria-busy="true"` を持ってフォーカスを保ちます。その後、フォーカスは「Undo」に移り、「Undo」を押すと元のボタンに戻ります。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['breakdown', 'checkbox', 'select', 'meter', 'tags', 'form', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['table-view', 'saved-views', 'import-mapping', 'save-bar', 'merge-records', 'tasks']} />

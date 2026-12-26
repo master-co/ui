@@ -1,0 +1,114 @@
+---
+title: "音声モード"
+description: "AI アシスタントと、声で会話します。聞いているか、考えているか、話しているかを、1 つの円と 1 語で示します。押すと割り込め、話した内容は、直せる文字として残ります。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+音声モードは、AI アシスタントとの声による会話です。1 つの円と 1 つの言葉が、誰の番かを伝え、話した内容はその横に文字として残ります。手がふさがっているときの、短い質問に向いています。コード、表、出典を含む回答は、[AI との会話](/blocks/ai-chat)で読むほうがわかりやすく、人どうしの会話は[通話](/blocks/call-controls)です。
+
+<PagePreview name="default" title="音声モード" example="voice-mode" caption="文を押すと、それを話したことになります。最初の文では名前が聞き間違えられ、最後の文は騒がしい部屋で聞き取れません。円を押して回答に割り込むことも、入力することもできます。マイクは使いません。スクリプトが、音なしで会話を再生します。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **誰の番かは、机の向こう側からでもわかります。** 聞いている間、円はくぼみになり、中に自分の声が映ります。考えている間は、5 つの点が並ぶ、浮き上がった円盤になります。話している間は、インク色で塗りつぶします。その下の言葉も同じことを伝えるので、色の意味を覚える必要はありません。
+- **円は、どちらの向きにも番を渡します。** 「Your turn」（あなたの番）という名前のトグル[ボタン](/components/button)です。押すと、間が空くのを待たずに自分の話を終えるか、アシスタントを止めます。誰も話していない間に押すと、マイクをミュートします。
+- **話しかけても、割り込めます。** 途中で止まった回答は、ページ上では「…」で終わり、「Show the rest」（残りを表示）を押すと、話されなかった言葉が現れます。
+- **遅すぎた押下は、何も起こしません。** 指が触れる直前に、番が移っていることはよくあります。その後の 0.4 秒間、円は押されても反応しません。反応すると、今起きたことを取り消してしまうからです。
+- **言葉は残り、最後の文は編集できます。** 自分の文は[メッセージ](/components/message)で、回答は通常のテキストです。「Edit」（編集）を押すと、文はその場でフィールドに変わります。前の回答は消え、アシスタントは新しい言葉に答えます。
+- **不確かな名前には印を付け、尋ねます。** 「Miss Archie」という人は、ワークスペースにいません。そのため、アシスタントは誰かに書く前に尋ねます。候補の 2 つの名前は、声で答えることも、押すこともできます。
+- **「はい」がなければ、何も送りません。** メッセージは、先に読み上げます。送信することになった文には「Edit」がありません。編集しても、送ったメッセージは戻らないからです。
+- **「Mute」（ミュート）は「End」（終了）ではありません。** マイクをミュートしても、アシスタントは話し続けます。そのため、せきをしたり、ほかの人に一言話したりしても、割り込みになりません。円を押すと、番を受け取り、マイクも再びオンになります。
+- **終了すると、何が残るかを伝えます。** 言葉は会話の一覧に残り、音声は残りません。「Delete the words」（言葉を削除）を押すと、同じ場所に「Undo」（元に戻す）が現れます。
+
+## 聞き取れないとき \{#states\}
+
+話しても答えが返ってこない人には、その理由がわかりません。円と、言葉と、その下の行が理由を示し、行は何をすればよいかを伝えます。
+
+<PagePreview name="still" title="6 つの状態の静止画" caption="動きを抑える設定の利用者にも、バーはこの形で止まって見えます。" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={456} tabletHeight={480} phoneHeight={760} html={`<section class="container-inline w-full max-w(960) mx-auto" aria-labelledby="voice-still-title">
+  <h2 class="sr-only" id="voice-still-title">The circle in six states</h2>
+  <ul class="grid grid-cols(1) grid-cols(3)@container(--2xl) gap-lg (row-gap:2.5rem)@container(--2xl) m(0) p(0) (list-style:none)">
+    <li class="flex flex-wrap items-center gap-md gap-sm@container(--2xl) flex-col@container(--2xl) text-center@container(--2xl)">
+      <div inert><button type="button" class="btn btn-square btn-pill" style="--btn-height: 96px; --icon-size: 28px; --icon-offset: 0" aria-pressed="true" aria-label="Your turn"><span class="waveform" aria-hidden="true" style="--waveform-height: 40px; --waveform-bar: 7px; --waveform-gap: 5px; --waveform-progress: 1"><span class="waveform-bar" style="--level: 0.3"></span><span class="waveform-bar" style="--level: 0.62"></span><span class="waveform-bar" style="--level: 0.44"></span><span class="waveform-bar" style="--level: 0.78"></span><span class="waveform-bar" style="--level: 0.34"></span></span></button></div>
+      <div class="flex flex-col gap-2xs min-w(0) (flex:1_1_10rem) (flex:none)@container(--2xl)">
+        <h3 class="heading">Listening</h3>
+        <p class="m(0) max-w(260) (text-wrap:pretty)">It answers when you stop, or when you press the circle.</p>
+      </div>
+    </li>
+    <li class="flex flex-wrap items-center gap-md gap-sm@container(--2xl) flex-col@container(--2xl) text-center@container(--2xl)">
+      <div inert><button type="button" class="btn btn-square btn-pill" style="--btn-height: 96px; --icon-size: 28px; --icon-offset: 0" aria-pressed="false" aria-label="Your turn"><span class="waveform" aria-hidden="true" style="--waveform-height: 40px; --waveform-bar: 7px; --waveform-gap: 5px; --waveform-progress: 1"><span class="waveform-bar" style="--level: 0.16"></span><span class="waveform-bar" style="--level: 0.16"></span><span class="waveform-bar" style="--level: 0.16"></span><span class="waveform-bar" style="--level: 0.16"></span><span class="waveform-bar" style="--level: 0.16"></span></span></button></div>
+      <div class="flex flex-col gap-2xs min-w(0) (flex:1_1_10rem) (flex:none)@container(--2xl)">
+        <h3 class="heading">Thinking</h3>
+        <p class="m(0) max-w(260) (text-wrap:pretty)">Press the circle to take your turn back.</p>
+      </div>
+    </li>
+    <li class="flex flex-wrap items-center gap-md gap-sm@container(--2xl) flex-col@container(--2xl) text-center@container(--2xl)">
+      <div inert><button type="button" class="btn btn-square btn-pill btn-primary" style="--btn-height: 96px; --icon-size: 28px; --icon-offset: 0" aria-pressed="false" aria-label="Your turn"><span class="waveform" aria-hidden="true" style="--waveform-height: 40px; --waveform-bar: 7px; --waveform-gap: 5px; --waveform-progress: 1"><span class="waveform-bar" style="--level: 0.46"></span><span class="waveform-bar" style="--level: 0.84"></span><span class="waveform-bar" style="--level: 1"></span><span class="waveform-bar" style="--level: 0.7"></span><span class="waveform-bar" style="--level: 0.38"></span></span></button></div>
+      <div class="flex flex-col gap-2xs min-w(0) (flex:1_1_10rem) (flex:none)@container(--2xl)">
+        <h3 class="heading">Speaking</h3>
+        <p class="m(0) max-w(260) (text-wrap:pretty)">Talk, or press the circle, to interrupt.</p>
+      </div>
+    </li>
+    <li class="flex flex-wrap items-center gap-md gap-sm@container(--2xl) flex-col@container(--2xl) text-center@container(--2xl)">
+      <div inert><button type="button" class="btn btn-square btn-pill" style="--btn-height: 96px; --icon-size: 28px; --icon-offset: 0" aria-pressed="true" aria-label="Your turn"><span class="waveform" aria-hidden="true" style="--waveform-height: 40px; --waveform-bar: 7px; --waveform-gap: 5px; --waveform-progress: 1"><span class="waveform-bar" style="--level: 1"></span><span class="waveform-bar" style="--level: 1"></span><span class="waveform-bar" style="--level: 1"></span><span class="waveform-bar" style="--level: 1"></span><span class="waveform-bar" style="--level: 1"></span></span></button></div>
+      <div class="flex flex-col gap-2xs min-w(0) (flex:1_1_10rem) (flex:none)@container(--2xl)">
+        <h3 class="heading">Too loud</h3>
+        <p class="m(0) max-w(260) (text-wrap:pretty)">It cannot tell when you stop. Press the circle when you are done, or type.</p>
+      </div>
+    </li>
+    <li class="flex flex-wrap items-center gap-md gap-sm@container(--2xl) flex-col@container(--2xl) text-center@container(--2xl)">
+      <div inert><button type="button" class="btn btn-square btn-pill" style="--btn-height: 96px; --icon-size: 28px; --icon-offset: 0" aria-pressed="false" aria-label="Your turn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.5136 15.6852A7.2925 7.2925 0 0 0 19.25 12.5L19.2491 10.4632A0.75 0.75 0 0 0 17.7581 10.39L17.75 10.5V12.5Q17.75 13.5586 17.3739 14.5455L18.5136 15.6852ZM14.732 17.5605L15.8295 18.658A7.3055 7.3055 0 0 1 12.75 19.7119L12.7491 22.0369A0.75 0.75 0 0 1 11.2581 22.11A0.7493 0.7493 0 0 1 11.25 22V19.7119A7.2515 7.2515 0 0 1 4.75 12.5L4.7509 10.4632A0.75 0.75 0 0 1 6.2419 10.39A0.7493 0.7493 0 0 1 6.25 10.5V12.5A5.7501 5.7501 0 0 0 14.732 17.5605ZM15.5958 12.7673A4.2679 4.2679 0 0 0 16.25 10.5V6.5A4.2501 4.2501 0 0 0 7.9721 5.1437L9.2511 6.4226A2.7499 2.7499 0 0 1 14.5569 5.4877Q14.75 5.9755 14.75 6.5V10.5A2.7612 2.7612 0 0 1 14.4919 11.6635L15.5958 12.7673ZM7.7507 10.5791L11.9209 14.7493A4.2501 4.2501 0 0 1 7.7507 10.5791Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M3 3L21 21"/></svg></button></div>
+      <div class="flex flex-col gap-2xs min-w(0) (flex:1_1_10rem) (flex:none)@container(--2xl)">
+        <h3 class="heading">Microphone off</h3>
+        <p class="m(0) max-w(260) (text-wrap:pretty)">Nobody has spoken for a while. Press the circle to go on.</p>
+      </div>
+    </li>
+    <li class="flex flex-wrap items-center gap-md gap-sm@container(--2xl) flex-col@container(--2xl) text-center@container(--2xl)">
+      <div inert><button type="button" class="btn btn-square btn-pill" style="--btn-height: 96px; --icon-size: 28px; --icon-offset: 0" aria-pressed="false" aria-label="Your turn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.5136 15.6852A7.2925 7.2925 0 0 0 19.25 12.5L19.2491 10.4632A0.75 0.75 0 0 0 17.7581 10.39L17.75 10.5V12.5Q17.75 13.5586 17.3739 14.5455L18.5136 15.6852ZM14.732 17.5605L15.8295 18.658A7.3055 7.3055 0 0 1 12.75 19.7119L12.7491 22.0369A0.75 0.75 0 0 1 11.2581 22.11A0.7493 0.7493 0 0 1 11.25 22V19.7119A7.2515 7.2515 0 0 1 4.75 12.5L4.7509 10.4632A0.75 0.75 0 0 1 6.2419 10.39A0.7493 0.7493 0 0 1 6.25 10.5V12.5A5.7501 5.7501 0 0 0 14.732 17.5605ZM15.5958 12.7673A4.2679 4.2679 0 0 0 16.25 10.5V6.5A4.2501 4.2501 0 0 0 7.9721 5.1437L9.2511 6.4226A2.7499 2.7499 0 0 1 14.5569 5.4877Q14.75 5.9755 14.75 6.5V10.5A2.7612 2.7612 0 0 1 14.4919 11.6635L15.5958 12.7673ZM7.7507 10.5791L11.9209 14.7493A4.2501 4.2501 0 0 1 7.7507 10.5791Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M3 3L21 21"/></svg></button></div>
+      <div class="flex flex-col gap-2xs min-w(0) (flex:1_1_10rem) (flex:none)@container(--2xl)">
+        <h3 class="heading">No microphone</h3>
+        <p class="m(0) max-w(260) (text-wrap:pretty)">This browser does not let the page listen. Allow it in the address bar, or type.</p>
+      </div>
+    </li>
+  </ul>
+</section>`} />
+
+- **騒がしすぎるとき。** アシスタントは、間が空くと答えます。騒がしい部屋には、その間がありません。そのため、推測するのをやめ、円を押したところで話の終わりとします。聞き取れた部分は文字にし、アシスタントが、どこまで聞こえたかを伝えます。
+- **沈黙が続くとき。** しばらくすると、もうすぐマイクがオフになることを行が伝え、その後で実際にオフになります。まだオンだったと 1 時間後に気づくことはありません。
+- **入力しているとき。** フィールドにフォーカスがある間、マイクはオフになります。キーの音が声と間違えられることはありません。
+- **マイクがないとき。** ブラウザーが拒否することも、人が拒否することもあります。その場合、会話は入力で行い、回答はこれまでどおり声と文字で返ります。ミュートするものがないため、「Mute」は無効になります。
+
+## スクリプトが必要な処理 \{#script\}
+
+`conversation.js` には、プレビューの文と、各状態の言葉、行、静止画が入っています。`main.js` が、それを再生します。アプリケーションでは、音声サービスが同じ瞬間を知らせます。そのたびに、状態の名前を渡して `to()` を呼び出します。
+
+```js
+mount(root, {
+  patience: 20_000, // milliseconds without a voice before the microphone goes off
+  allowed: true // whether the browser lets the page listen
+})
+```
+
+- マイクの許可は、ページを読み込んだときではなく、音声モードを開くボタンが押されたときに求めます。理由のわからない求めは断られ、ほとんどのブラウザーはそれを覚えています。
+- `echoCancellation: true` を指定して求めます。指定しないと、アシスタントはスピーカーから出る自分の声を聞き、自分の回答に割り込みます。
+- マイクがオフだと言葉で伝えるときは、トラックも止めてください。マイクが開いている間、ブラウザーは独自の印を表示します。2 つは一致していなければなりません。
+- バーの `--level` には、声の大きさを 1 秒に 8 回ほど設定します。その間は、短いトランジションがバーを動かします。
+- 音声を残す場合は、会話が始まる前と、終わったときに、削除するボタンの横でそのことを伝えます。
+
+## アクセシビリティ \{#accessibility\}
+
+- 円は `aria-pressed` を持ち、自分の番の間は true です。言葉の下の行を、説明として関連付けます。バーは `aria-hidden` です。
+- 言葉は、`aria-live="off"` を付けた `role="log"` です。回答はすでに声で聞こえているため、スクリーンリーダーが読むと重なってしまいます。終了した後は何も話されないので、文字の回答を読み上げます。
+- 音ではわからないことは、`role="status"` が伝えます。騒がしすぎる部屋、オフになったマイク、直した文などです。
+- どの操作も、声を出さず、声を聞かなくてもできます。フィールドには同じ文を入力でき、どの回答も、話すのと同時に文字になります。
+- 押した文は一覧からなくなるため、フォーカスは円に移ります。「End」の後は「Conversation ended」（会話を終了しました）に移ります。文のフィールドで <kbd class="kbd">Esc</kbd> を押すと、元の言葉に戻り、フォーカスは「Edit」にあります。
+- `prefers-reduced-motion` ではバーは動かず、聞いているとき、考えているとき、話しているときに、それぞれ専用の絵があります。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['waveform', 'button', 'message', 'mark', 'scroll-area', 'input', 'shimmer', 'transcript']} />
+
+<ComponentLinks kind="blocks" slugs={['ai-chat', 'call-controls', 'meeting-notes', 'agent-approval', 'messaging']} />

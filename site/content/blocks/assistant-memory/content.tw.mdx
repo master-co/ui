@@ -1,0 +1,104 @@
+---
+title: "助理記憶"
+description: "AI 助理對你和工作區的記憶：直白的句子，可以更正或忘記，並說明每句從哪裡來、上次何時用到，以及絕不保留什麼。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+在助理記憶頁面上，一個人可以讀到 AI 助理保留了哪些和自己有關的事，並加以修改。每件事都是一個句子，因為句子可以核對：「You work from Tokyo」（你在東京工作）不是對，就是錯。助理回答時查閱的是[知識來源](/blocks/knowledge-sources)，寫好一次、反覆使用的文字則屬於[提示詞庫](/blocks/prompt-library)。
+
+<PagePreview name="default" title="助理記憶" example="assistant-memory" caption="Yi-ching 在台北工作，因此第一個句子是錯的：請更正它。忘記另一個句子，讀讀會有什麼改變。在句子中輸入卡號，或關閉「Remember」（記住）。不會送出任何資料。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **每則記憶都是包含「you」（你）或「your」（你的）的句子。** 沒有「Location: Tokyo」（地點：東京）這樣的欄位。頁面上的句子就是助理讀到的句子，因此更正文字，就是更正助理。
+- **句子就在原處更正。** 它是[行內編輯](/components/editable)：按下它，輸入文字，再按 <kbd>Enter</kbd>。下方那一行接著會說明句子原本寫了什麼。
+- **猜測要等人說對。** 助理自己推斷的事排在清單最前面，下方附上問題「Is this right?」（這樣對嗎？）和推斷的依據。有人回答之前，不會使用它。
+- **其他每個句子下方都有兩項事實**：它從哪裡來，以及上次何時用到。「Said it」（說過）會連到那段對話，而好幾個月沒用到的句子，就是最該先忘記的。
+- **「Forget」（忘記）會說明之後有什麼不同。** 「It will no longer put the command first」（它不會再把指令放在最前面），這才是人要決定的事。那一列留在原處，同一個按鈕變成「Undo」（復原），因此事先不需要多問一句。「Forget all」（全部忘記）對整份清單做同樣的事。
+- **工作區共用的記憶自成一份清單。** 姓名說明句子是誰加入的，忘記其中一個時，會說明這對全部 5 個人都有效。對不能修改的成員，請不要顯示按鈕，並在 `editable-preview` 上設定 `disabled`。
+- **開關同時關閉兩件事**：使用和新增。句子還在，只是顏色變淡，仍可以更正或忘記。
+- **「Never kept」（絕不保留）是有憑據的承諾。** 清單列出四種內容，下方那一行說明何時略過了哪一種，但不寫出原文。更正後的句子如果含有這些內容，也不會儲存。
+
+## 在對話中 \{#conversation\}
+
+覺得不對勁時，大家才會來到這個頁面。平常遇到記憶，多半是在對話中，因此記憶也必須在那裡現身。以下是同一個問題，問了兩次：
+
+<PagePreview name="conversation" title="有記憶和沒有記憶" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={440} tabletHeight={496} phoneHeight={944} html={`<section class="container-inline max-w(960) mx-auto" aria-labelledby="memory-talk-title">
+  <h2 class="sr-only" id="memory-talk-title">The same question, with memory and without</h2>
+  <div class="grid gap-lg grid-cols(2)@container(--2xl)">
+    <section class="card" aria-labelledby="memory-talk-usual">
+      <header class="card-header">
+        <h3 class="card-title" id="memory-talk-usual">A usual conversation</h3>
+        <p class="card-description">It uses what it remembers, and says so.</p>
+      </header>
+      <div class="card-body"><ol class="flex flex-col m(0) p(0) (list-style:none)" role="list">
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>Find a time on Monday for a call with Wren Radio.</div>
+        </li>
+        <li class="flex flex-col gap-xs mt-md mb-lg leading-md">
+          <p class="m(0) fg-text-strong"><span class="sr-only">Assistant: </span>Monday 28 December at 9:30 or 10:30. There is room in the afternoon too.</p>
+          <p class="m(0) flex items-start gap-xs fg-text-muted"><svg class="icon mt(3)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6667 2L11.3333 2A1 1 0 0 1 12.3333 3L12.3333 12.2104A1 1 0 0 1 10.8092 13.0621L8.5241 11.6558A1 1 0 0 0 7.4759 11.6558L5.1908 13.0621A1 1 0 0 1 3.6667 12.2104L3.6667 3A1 1 0 0 1 4.6667 2Z"/></svg><span>Used: <a class="link" href="#memory">You prefer calls in the morning</a></span></p>
+        </li>
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>10:30. And never on the first Monday of a month.</div>
+        </li>
+        <li class="flex flex-col gap-xs mt-md leading-md">
+          <p class="m(0) fg-text-strong"><span class="sr-only">Assistant: </span>10:30 it is, and I will leave those Mondays out.</p>
+          <div class="flex flex-wrap items-center justify-between gap-sm row-gap-2xs"><p class="m(0) (flex:1_1_12rem) flex items-start gap-xs fg-text-muted"><svg class="icon mt(3)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6667 2L11.3333 2A1 1 0 0 1 12.3333 3L12.3333 12.2104A1 1 0 0 1 10.8092 13.0621L8.5241 11.6558A1 1 0 0 0 7.4759 11.6558L5.1908 13.0621A1 1 0 0 1 3.6667 12.2104L3.6667 3A1 1 0 0 1 4.6667 2Z"/></svg><span>Kept: You take no calls on the first Monday of a month.</span></p><button type="button" class="btn btn-sm">Undo</button></div>
+        </li>
+      </ol></div>
+    </section>
+    <section class="card" aria-labelledby="memory-talk-nothing">
+      <header class="card-header">
+        <h3 class="card-title" id="memory-talk-nothing">A conversation that keeps nothing</h3>
+        <p class="card-description">It starts knowing nothing about you, and ends that way.</p>
+      </header>
+      <div class="card-body"><ol class="flex flex-col m(0) p(0) (list-style:none)" role="list">
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>Find a time on Monday for a call with Wren Radio.</div>
+        </li>
+        <li class="flex flex-col gap-xs mt-md mb-lg leading-md">
+          <p class="m(0) fg-text-strong"><span class="sr-only">Assistant: </span>Monday 28 December at 9:30, 10:30, 14:00 or 15:30. Which one suits you?</p>
+          <p class="m(0) flex items-start gap-xs fg-text-muted"><svg class="icon mt(3)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6667 2L11.3333 2A1 1 0 0 1 12.3333 3L12.3333 12.2104A1 1 0 0 1 10.8092 13.0621L8.5241 11.6558A1 1 0 0 0 7.4759 11.6558L5.1908 13.0621A1 1 0 0 1 3.6667 12.2104L3.6667 3A1 1 0 0 1 4.6667 2Z"/><path d="M6.3333 6.6667L9.6667 6.6667"/></svg><span>It does not look at what it remembers.</span></p>
+        </li>
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>10:30. And never on the first Monday of a month.</div>
+        </li>
+        <li class="flex flex-col gap-xs mt-md leading-md">
+          <p class="m(0) fg-text-strong"><span class="sr-only">Assistant: </span>10:30 it is.</p>
+          <p class="m(0) flex items-start gap-xs fg-text-muted"><svg class="icon mt(3)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6667 2L11.3333 2A1 1 0 0 1 12.3333 3L12.3333 12.2104A1 1 0 0 1 10.8092 13.0621L8.5241 11.6558A1 1 0 0 0 7.4759 11.6558L5.1908 13.0621A1 1 0 0 1 3.6667 12.2104L3.6667 3A1 1 0 0 1 4.6667 2Z"/><path d="M6.3333 6.6667L9.6667 6.6667"/></svg><span>Nothing about your Mondays is kept. This conversation is deleted when you close it.</span></p>
+        </li>
+      </ol></div>
+    </section>
+  </div>
+</section>`} />
+
+- **回答會指出它用了哪個句子。** 想知道為什麼先提議上午的人，在下一行就能找到原因，那也是一個連結，通往可以修改的地方。
+- **新的內容在保留的當下就會說明**，用的是之後會出現在頁面上的文字，旁邊就是「Undo」。沒有人看見它產生的記憶，才會讓人意外。
+- **不保留任何內容的對話**，一開始也是空白的。如果只是不新增，卻仍然使用，承諾就只兌現了一半。回答下方會說明這一點，並詢問它原本會知道的事。
+
+## 哪些功能需要腳本 \{#script\}
+
+- `mount(root, { save, turn })` 啟動範例。每當句子改變時，就會呼叫 `save({ id, words, kept })`：忘記之後，`kept` 是 `false`；更正、確認或恢復之後，則是 `true`。
+- `save` 不回傳任何內容，或回傳絕不保留的種類名稱，例如「card and account numbers」（卡號和帳號）。這時句子會回到原來的樣子。範例只尋找幾個字詞和很長的數字；請由你的伺服器判斷，並使用對話也會經過的同一項檢查。
+- 開關會呼叫 `turn(on)`。兩者之一 reject 時，頁面會說明沒有儲存任何內容，並顯示實際的狀態。
+- 忘記之後會有什麼不同，寫在每一列的 `data-without` 中。請在產生句子時一起寫好。剛更正過的句子，頁面會說「It will no longer go by this.」（它不會再依照這一點。）
+- 離開頁面時，請把忘記的句子永久刪除，並記下有人不要它。否則下週，助理又會從同一段對話得出同樣的結論。
+
+## 無障礙 \{#accessibility\}
+
+- 每個句子都是按鈕，由「Press a sentence to correct it」（按下句子就能更正）說明，它的欄位名稱是「Correct the sentence」（更正句子）。<kbd>Enter</kbd> 儲存，<kbd>Esc</kbd> 放回原來的文字，之後焦點都在句子上。
+- 按鈕的名稱包含它的句子：「Forget You want the command first and the explanation after it.」（忘記「你希望指令在前，說明在後。」）
+- 句子下方那一行是 `role="status"`，因此按下之後的結果，會在閱讀的地方讀出。焦點留在按鈕上，這時按鈕寫著「Undo」。
+- 按「Yes」（對）或「No」（不對）之後，問題就會消失，因此前者會讓焦點移到句子，後者則移到「Undo」。
+- 變淡的顏色絕不單獨使用：忘記的句子寫著「Forgotten」（已忘記），標題下方那一行則說明沒有使用任何記憶。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['editable', 'switch', 'surface', 'button', 'bullets', 'link', 'card', 'message']} />
+
+<ComponentLinks kind="blocks" slugs={['assistant-settings', 'knowledge-sources', 'ai-chat', 'prompt-library', 'preferences']} />

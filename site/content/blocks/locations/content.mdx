@@ -1,0 +1,71 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A locations block, also called a store locator, lists the shops or offices of a company: which is open now and until when, where it is, and how to get there. Use it when people walk in, and there are two to about twelve places to choose from. Where people write or call instead, take [contact](/blocks/contact). To set the hours of one person, take [working hours](/blocks/working-hours).
+
+<PagePreview name="default" title="Locations" example="locations" caption="Choose Taipei Main Station: the nearest shop opens in 38 minutes, and the sentence over the list names one that is open. “Nearest to me” asks your browser for your place, and nothing is sent. The clock stands still at 11:22 in Taiwan, on Friday 25 December." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **"Open until 21:00" is the largest line of each place.** The name stands small above it. Somebody in the street with a bag in one hand wants to know whether to go, and until when. In the last hour the line counts, "Open 40 more minutes", and so it does in the hour before the door opens.
+- **Open is in strong ink and closed is in muted ink.** The words say the same, so there is no green dot to explain.
+- **The first place is large, whichever it is.** All four are the same markup in one `<ol>`. The first spans the three columns, `grid-col-span(3):first-child@container(--2xl)`, and each item is a size container, so its picture and its words arrange themselves by the room they get. A shop that moves to the front grows.
+- **The page asks where you are only when you press the button.** Next to it is a [select](/components/select) with seven stations, for people who would rather not say, and for people who are planning tomorrow.
+- **The nearest place may be closed.** Then the sentence over the list goes on: "Yongkang Street, 2.3 km away, is open now." It names another place only within 20 km.
+- **The way there is in words.** "Five minutes on foot from Dongmen Station, exit 5" can be read in the rain and remembered. "Directions" is for the map that people already have on their phone, so the block loads none.
+- **The address stands in two scripts.** One is for the reader and one is for the taxi driver and the sign on the corner. Leave the second out where they are the same.
+- **A day that is different has its date.** 31 December runs until 01:00 and 1 January is closed, under the hours of the week. The line that counts today is in strong ink, and a date that is over leaves.
+- **A shop that has moved says so.** Taichung has a [badge](/components/badge), "New address", and the name of the street it left. Keep both until people stop going to the old door.
+
+In a narrow room, such as a phone, only the first place keeps its picture, so the second address comes sooner.
+
+## A holiday, past midnight \{#holiday\}
+
+It is twenty past midnight on 1 January. Every place is closed that day, and one is still open, because on New Year’s Eve it stays open until 01:00. This is also the shorter form of the block: a [list](/components/list) of names, streets and hours for a contact page, or for more than twelve places. Each row leads to the page of its shop.
+
+<PagePreview name="night" title="New Year’s night" example="locations-night" caption="The same script on other markup. The hours of 31 December are in strong ink until 01:00." />
+
+- **Hours past midnight belong to the day they began.** "11:00 to 01:00" on 31 December is still true at 00:20 on 1 January, and the closed day waits until the doors shut.
+- **After midnight nobody means the same day by "tomorrow".** From midnight to five the block writes the weekday, "Opens Saturday at 12:00". During the day it says "Opens tomorrow".
+- **A closed place says when it opens, not only that it is closed.** The workshop is closed for two days and on Sundays, so it says Monday.
+
+## The hours and the script \{#script\}
+
+The hours are written once, in the markup, beside the words that people read:
+
+```html
+<dl>
+  <div data-open="Mo-Su 11:00-21:00"><dt>Every day</dt><dd>11:00 to 21:00</dd></div>
+  <div data-open="11:00-01:00" data-date="2026-12-31"><dt>Thu 31 Dec</dt><dd>11:00 to 01:00</dd></div>
+  <div data-open="" data-date="2027-01-01"><dt>Fri 1 Jan</dt><dd>Closed</dd></div>
+</dl>
+```
+
+- `data-open` takes days and spans. A break is a comma, `Mo-Fr 11:00-14:00,17:00-22:00`, and other days follow a semicolon. With `data-date` it holds the spans of that date, or none for a closed day. Two dates with a slash between them are a range.
+- `data-zone` on the root, or on one place, is the zone of its clocks, such as `Asia/Taipei`. A reader in Tokyo or New York sees whether the shop is open there, and the line over the list says what time it is.
+- `data-at` is the latitude and longitude of a place. The distance is a straight line, which is right for the order and shorter than the walk.
+
+`mount(root, { now, locate })` starts it. `now` returns the present moment; in these previews it stands still, so give it `() => new Date()`. `locate` resolves with the reader's `[latitude, longitude]` and rejects when they are not to be had. Left out, it asks the browser, which works on a page served over HTTPS.
+
+Without the script the large line says on which day the place is closed, "Closed on Mondays", or "Open every day", the hours and addresses are all there, and the button and the select stay disabled.
+
+Write the same hours for search engines as `openingHoursSpecification` in your structured data, from the same source as this markup. When the two differ, somebody stands before a closed door.
+
+## Accessibility \{#accessibility\}
+
+- The block is a `<section>` named by its `<h2>`. In the large form each place is an `<article>` named by its `<h3>`, and its name is read before its state.
+- The sentence about the nearest place is a `role="status"`, so it is said when the order changes. The states are not: they change with the clock and would interrupt.
+- "Nearest to me" is a toggle with `aria-pressed`. Pressing it again brings the first order back. The focus stays where it was while the places move.
+- When the browser refuses, the same sentence says so and points to the stations, which are the next stop with <kbd>Tab</kbd>.
+- "Directions" is named with its place, since there are four of them. A phone number is a `tel:` link that reads as the number.
+- The address in Chinese has its `lang`, so it is read by a voice that knows it.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['heading', 'figure', 'button', 'select', 'badge', 'link', 'list', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['contact', 'working-hours', 'delivery-options', 'footer']} />
+
+<ComponentLinks kind="pages" slugs={['about', 'catalog']} />

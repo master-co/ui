@@ -1,0 +1,107 @@
+---
+title: "事故應變"
+description: "給搶修團隊使用的事故頁面：由誰負責、試過哪些方法，以及給客戶的下一則更新草稿，並有倒數說明何時該發。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+事故頁面是團隊處理故障的地方：什麼壞了、影響了誰、從什麼時候開始、由誰負責、試過哪些方法，以及客戶何時會再收到消息。客戶讀到的是[服務狀態](/pages/status)頁面，這裡則屬於負責修復的人。可以等到明天的工作是[議題](/blocks/issue-detail)；平常日子裡工作區發生的事，則是[動態紀錄](/blocks/activity-feed)。
+
+<PagePreview name="default" title="事故應變" example="incident" caption="送出更新，看它排進時間軸。交接負責人的工作：Kenta Nakamura 會在幾秒後接受。選擇「Resolved」（已解決），看看頁面會先說什麼，再結案並按下「It came back」（又發生了）。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **晚加入的人，讀完頂端就能掌握狀況。** 狀態、什麼壞了、影響了誰、目前有多少比例的請求失敗，附上從一開始到現在的趨勢線，以及已經持續多久。沒有人需要停下工作來說明。
+- **由一個人負責，名字一直都在。** 交接時會先詢問對方。對方接受之前，負責人不變，頁面也會說明這一點，因此沒有任何一分鐘是無人負責的。
+- **下一則訊息有時間。** 這個團隊為自己訂下每 30 分鐘更新一次，因此[徽章](/components/badge)會倒數到那個時間，在最後五分鐘轉為警告色，過了時間則說明晚了多久。
+- **訊息是從做過的事草擬的。** 伺服器依選擇的狀態，從時間軸寫出草稿。有人輸入過的文字絕不會被取代：草稿會留在「Use the draft」（使用草稿）後面等著。
+- **時間軸會自己寫下去。** 送出的更新、換人的負責人和備註，各會新增一行，附上人和時間。測量結果也會新增一行，在頭像的位置放一個圓點，因此人和數字一眼就分得出來。
+- **事故可能再次發生。** 頁面會在徽章和時間軸上說明這一點，原本看似結束的時刻也會留在那裡：比例降到 1% 以下的一分鐘後，流量就全部移了回來，這正是第一件該查的事。
+- **「Resolved」會和數字對照。** 仍有請求失敗時，頁面會在結案之前說明有多少。它不會禁止結案，因為負責的人可能更清楚狀況。
+- **結案後會留下一份清單。** 時間軸顯示出來的待辦，會在原本放訊息的位置變成[檢查清單](/components/checklist)，每個項目都有名字和日期。
+
+最新的事件在頂端，也就是寫入的位置。歷程很長時，中段會收在「Show 6 earlier events」（顯示較早的 6 個事件）後面，開頭則在它下方，一直看得到。
+
+## 逾時的更新 \{#late\}
+
+忙著修復的人，會忘記寫更新。徽章轉為危險色，提示則說明客戶已經等了多久。草稿在這時幫助最大：即使什麼都沒有改變，它說的仍是事實。
+
+<PagePreview name="late" title="逾時的更新" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={488} tabletHeight={488} phoneHeight={512} html={`<form class="sheet container-inline flex flex-col gap-md w-full max-w(440) mx-auto px-md px-xs@container(--max-3xs) px-lg@container(--md) py-lg" aria-labelledby="incident-late">
+  <div class="flex flex-col gap-3xs">
+    <h2 class="heading heading-sm" id="incident-late">Next update to customers</h2>
+    <p class="flex flex-wrap items-center gap-xs m(0)"><span class="badge badge-dot badge-danger max-w-full"><span class="badge-label">4 minutes late</span></span><span class="fg-text-muted">at <time datetime="2026-12-17T10:35+08:00">10:35</time></span></p>
+  </div>
+  <label class="field">Status
+    <select class="select" name="incident-late-status"><option class="select-option">Investigating</option><option class="select-option" selected>Identified</option><option class="select-option">Monitoring</option><option class="select-option">Resolved</option></select>
+  </label>
+  <label class="field">Message
+    <textarea class="input input-auto" name="incident-late-message" aria-describedby="incident-late-hint" required>Requests through Frankfurt are still failing, about one in twenty-five. Half of the region’s traffic goes through Tokyo and Washington again, and we are waiting for the share to fall.</textarea>
+  </label>
+  <p class="m(0) fg-text-muted" id="incident-late-hint">Customers last heard from us 34 minutes ago. Write to them even if nothing has changed.</p>
+  <div><button type="submit" class="btn btn-primary">Send the update</button></div>
+</form>`} />
+
+## 結束之後 \{#over\}
+
+頁面會保留下來，也有人會連到它。結束時間是故障結束的時候，而不是有人結案的時候：請求在 10:50 恢復正常，團隊又等了 30 分鐘才這樣說。在第一個預覽中，兩者是同一分鐘，因為那裡是在請求仍然失敗時結案的。
+
+<PagePreview name="over" title="已結案的事故" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={488} tabletHeight={488} phoneHeight={616} html={`<section class="sheet container-inline w-full max-w(640) mx-auto overflow-hidden" aria-labelledby="incident-over">
+  <header class="flex flex-col items-start gap-xs px-md px-xs@container(--max-3xs) px-lg@container(--md) pt-lg pb-md">
+    <span class="badge badge-success badge-dot max-w-full"><span class="badge-label">Resolved at 11:20</span></span>
+    <h2 class="heading heading-lg" id="incident-over">Requests through Frankfurt are failing</h2>
+    <p class="m(0) fg-text-muted">It lasted 1 hour 38 minutes, from 09:12 to 10:50. Ji-hoon Park led.</p>
+  </header>
+  <div class="flex flex-col gap-md px-md px-xs@container(--max-3xs) px-lg@container(--md) py-lg bg-surface-inset (--surface-color:var(--color-surface-inset)) bt(1) bt-solid b-line-hair">
+    <div class="flex flex-col gap-3xs">
+      <h3 class="heading heading-sm" id="incident-over-todo">Left to do</h3>
+      <p class="m(0) fg-text-muted">Taken from the time line.</p>
+    </div>
+    <ul class="checklist" aria-labelledby="incident-over-todo">
+      <li class="checklist-item">
+        <label class="checklist-label flex-wrap@container(--max-3xs)">
+          <input type="checkbox" class="checkbox" checked>
+          <span class="checklist-body (flex:1_1_7rem)@container(--max-3xs)"><span class="checklist-title">Move traffic back a quarter at a time</span><span class="checklist-description">Kenta Nakamura. The second half at once was too much.</span></span>
+          <span class="checklist-end fg-text-muted whitespace-nowrap"><time datetime="2026-12-21">Mon 21 Dec</time></span>
+        </label>
+      </li>
+      <li class="checklist-item">
+        <label class="checklist-label flex-wrap@container(--max-3xs)">
+          <input type="checkbox" class="checkbox">
+          <span class="checklist-body (flex:1_1_7rem)@container(--max-3xs)"><span class="checklist-title">Write what happened</span><span class="checklist-description">Ji-hoon Park. The time line is the first draft.</span></span>
+          <span class="checklist-end fg-text-muted whitespace-nowrap"><time datetime="2026-12-22">Tue 22 Dec</time></span>
+        </label>
+      </li>
+      <li class="checklist-item">
+        <label class="checklist-label flex-wrap@container(--max-3xs)">
+          <input type="checkbox" class="checkbox">
+          <span class="checklist-body (flex:1_1_7rem)@container(--max-3xs)"><span class="checklist-title">Ring at 2%, not at 5%</span><span class="checklist-description">Yi-ching Lin. No alert rang when it came back.</span></span>
+          <span class="checklist-end fg-text-muted whitespace-nowrap"><time datetime="2026-12-25">Fri 25 Dec</time></span>
+        </label>
+      </li>
+  </ul>
+  </div>
+</section>`} />
+
+這樣的清單很短。真的會做的三件事，勝過剛鬆一口氣時想到的十二件。
+
+## 哪些功能需要腳本 \{#script\}
+
+沒有腳本，頁面也能完整閱讀。`mount(root, { now, send, ask })` 加上時鐘和大家的操作：`now` 回傳時間，`send` 發布更新，`ask` 則請一個人負責，並在對方接受時 resolve。`send` reject 時，訊息會留在欄位中，提示則說明沒有送出。時間軸等到伺服器回應之後才寫入，因此上面的每一行都是真正發生過的事。
+
+預覽中的時鐘從 10:27 開始走。實際的頁面會從伺服器即時收到其他人的紀錄，並放進同一個清單。
+
+## 無障礙 \{#accessibility\}
+
+- 頁面是以標題命名的 `<section>`；下一則更新和時間軸也以各自的標題命名。在標記中和手機上，訊息都排在時間軸之前，因為那是有人在等的東西。
+- 時間軸是 `<ol reversed>`，每個時間都是帶有時區的 `<time>`。
+- 每種色調都有對應的文字：「Due in 8 minutes」（8 分鐘後到期）、「4 minutes late」（晚了 4 分鐘）、「Came back at 10:25」（10:25 又發生）。比例的小趨勢線有標籤，說明它的走勢。
+- 倒數不是即時區域，因為那樣每分鐘都會播報。狀態文字會說一次更新已經到期，也會說明每次按下按鈕的結果。
+- 焦點留在讀者所在之處：新增備註後留在備註欄位，詢問對方之後在「Keep the lead」（繼續負責），結案後在「Left to do」（待完成），重新開啟後則在狀態欄位。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['timeline', 'badge', 'sparkline', 'select', 'input', 'menu', 'checklist', 'avatar', 'button', 'surface', 'heading']} />
+<ComponentLinks kind="blocks" slugs={['alert-rule', 'issue-detail', 'activity-feed', 'log-viewer', 'meeting-notes']} />

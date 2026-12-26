@@ -1,0 +1,137 @@
+---
+title: "API 调试台"
+description: "在文档页上直接试 API 请求：参数就是字段，同一个请求写成 curl、JavaScript 和 Python，响应附有状态、耗时和标头。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+API 调试台，也叫 API Explorer，让开发者在介绍某个请求的页面上直接试用它。参数是字段，请求以代码的形式显示在旁边，按“Send”（发送）就会得到真实的响应，附有状态、耗时和标头。只展示、不让人修改的代码，用[代码展示](/blocks/code-showcase)；创建和吊销密钥本身，用 [API 密钥](/blocks/api-keys)。
+
+<PagePreview name="default" title="API 调试台" example="api-playground" caption="改动一个字段，在代码中找到它那一行。然后发送一个不存在的分支、换掉密钥、一分钟内发送六次，或者选择“Live”（正式）和“production”。没有任何内容离开这个页面：响应写在示例里。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+它放在[文档页](/pages/docs)的正文中，每个请求一个。
+
+## 区块组成 \{#anatomy\}
+
+- **字段和代码出自同一个来源。** 每次改动都会重新写出请求，`code-line-highlight` 标出正在使用的字段所对应的那一行。一个值放在地址、标头还是正文里，看代码就知道，因此表单不需要为此设置标题。
+- **读者填写的内容用最深的墨色。** 其余代码是弱化墨色。在十三行 JavaScript 中，可以更改的四个值一眼就能找到。
+- **字段就是参数的文档。** 它用 API 所用的名称，以等宽字体显示，再加一句话。如果在表单上方另放一张参数表，就是把同样的内容再说一遍。
+- **选填的字段空着时，不会出现在代码中。** 输入一条备注，对应的那一行就会出现。代码面板为两个选填的行留出了空间，因此“Send”的位置不变。
+- **密钥是读者自己的测试密钥。** 它已经填好，因此代码复制之后就能运行。下面的文字说明它的作用：Atlas 会照常响应，但什么都不构建。
+- **“Send”位于请求和响应之间**，任何宽度下都是如此，并配有一句话，说明按下之后会发生什么。这句话随密钥和目标变化。
+- **响应说两遍。** 一句话说明它对读者意味着什么，下面的 JSON 是程序会得到的内容。标头在 JSON 上方展开，按到达的顺序排列。
+- **响应会过时。** 改动之后，JSON 中的值不再是最深的墨色，那句话则说明现在的请求已经不同了。
+
+## 不顺利的时候 \{#answers\}
+
+每个响应都说明接下来该做什么，页面能代劳的，就提供一个按钮。密钥或分支有误时，对应的字段也会标出。遇到 422 时，响应会写出字段的名称，因此页面可以在三个地方标出它：表单、代码和 JSON。
+
+<PagePreview name="answers" title="需要读者处理的响应" height={568} tabletHeight={640} phoneHeight={1144} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="container-inline max-w(1040) mx-auto" aria-label="Answers that need something from you">
+  <div class="grid grid-cols(1) grid-cols(2)@container(--2xl) gap-md">
+    <section class="code-panel" aria-labelledby="play-401">
+      <div class="code-header">
+        <h3 class="flex flex-wrap items-center gap-xs row-gap-3xs m(0) font-regular" id="play-401"><span class="badge badge-sm badge-danger">401 Unauthorized</span><span class="text-xs fg-text-muted (font-variant-numeric:tabular-nums)">41 ms</span></h3>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-xs px-md pt-sm min-h(44)">
+        <p class="m(0) grow(1) basis(260) fg-text-strong (text-wrap:pretty)">Atlas does not know this key.</p>
+        <button type="button" class="btn btn-sm">Put my test key back</button>
+      </div>
+      <pre class="code-block text-xs fg-text-muted whitespace-pre-wrap wrap-anywhere" role="group" aria-label="What came back with 401 Unauthorized"><span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 2">{</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  "error": {</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 6">    "code": <span class="fg-text-strong">"unknown_key"</span>,</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 6">    "message": <span class="fg-text-strong">"Atlas does not know this key."</span></span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  }</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 2">}</span></pre>
+    </section>
+    <section class="code-panel" aria-labelledby="play-422">
+      <div class="code-header">
+        <h3 class="flex flex-wrap items-center gap-xs row-gap-3xs m(0) font-regular" id="play-422"><span class="badge badge-sm badge-danger">422 Unprocessable Content</span><span class="text-xs fg-text-muted (font-variant-numeric:tabular-nums)">66 ms</span></h3>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-xs px-md pt-sm min-h(44)">
+        <p class="m(0) grow(1) basis(260) fg-text-strong (text-wrap:pretty)">storefront has no branch pricing-paeg.</p>
+        <button type="button" class="btn btn-sm">Use pricing-page</button>
+      </div>
+      <pre class="code-block text-xs fg-text-muted whitespace-pre-wrap wrap-anywhere" role="group" aria-label="What came back with 422 Unprocessable Content"><span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 2">{</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  "error": {</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 6">    "code": <span class="fg-text-strong">"unknown_branch"</span>,</span>
+<span class="code-line code-line-highlight (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 6">    "field": <span class="fg-text-strong">"branch"</span>,</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 6">    "message": <span class="fg-text-strong">"storefront has no branch pricing-paeg."</span>,</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 6">    "closest": <span class="fg-text-strong">"pricing-page"</span></span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  }</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 2">}</span></pre>
+    </section>
+    <section class="code-panel" aria-labelledby="play-429">
+      <div class="code-header">
+        <h3 class="flex flex-wrap items-center gap-xs row-gap-3xs m(0) font-regular" id="play-429"><span class="badge badge-sm badge-warning">429 Too Many Requests</span><span class="text-xs fg-text-muted (font-variant-numeric:tabular-nums)">12 ms</span></h3>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-xs px-md pt-sm min-h(44)">
+        <p class="m(0) grow(1) basis(260) fg-text-strong (text-wrap:pretty)">A key takes 5 requests a minute. You can send again in 24 seconds.</p>
+      </div>
+      <pre class="code-block text-xs fg-text-muted whitespace-pre-wrap wrap-anywhere" role="group" aria-label="What came back with 429 Too Many Requests"><span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 2">{</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  "error": {</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 6">    "code": <span class="fg-text-strong">"too_many_requests"</span>,</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 6">    "message": <span class="fg-text-strong">"A key takes 5 requests a minute."</span>,</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 6">    "retry_after": <span class="fg-text-strong">24</span></span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 4">  }</span>
+<span class="code-line (padding-inline-start:calc(1rem_+_var(--indent,0)*1ch)) (text-indent:calc(var(--indent,0)*-1ch))" style="--indent: 2">}</span></pre>
+    </section>
+    <section class="code-panel" aria-labelledby="play-none">
+      <div class="code-header">
+        <h3 class="flex flex-wrap items-center gap-xs row-gap-3xs m(0) font-regular" id="play-none"><span class="badge badge-sm badge-danger">No answer</span><span class="text-xs fg-text-muted (font-variant-numeric:tabular-nums)">10 s</span></h3>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-xs px-md pt-sm min-h(44)">
+        <p class="m(0) grow(1) basis(260) fg-text-strong (text-wrap:pretty)">It may have arrived all the same. Send it again: it carries the same Idempotency-Key, so Atlas builds it once.</p>
+        <button type="button" class="btn btn-sm">Send again</button>
+      </div>
+      <pre class="code-block text-xs fg-text-muted whitespace-pre-wrap wrap-anywhere" role="group" aria-label="What came back with No answer"><span class="code-line">Nothing came back.</span></pre>
+    </section>
+  </div>
+</section>`} />
+
+- **401** 让读者换回自己的密钥。字段中原来的往往是一个早已吊销的旧密钥。
+- **422** 在响应中直接给出最接近的分支，即 `closest`。不只是这个页面，程序也可以显示它。
+- **429** 从 `Retry-After` 开始倒数秒数，在此之前“Send”暂停使用。字段仍可编辑，因为等待时可以先写好下一个请求。
+- **没有响应**，并不代表可以放心重试：部署可能已经创建了。因此每个请求都带有 `Idempotency-Key`，没有得到响应的请求会用同一个键再次发送。
+
+## 真正执行的时候 \{#live\}
+
+“Test”（测试）和“Live”是密钥上方的同一个控件。选择“Live”时，页面从不显示密钥：代码从 `ATLAS_TOKEN` 读取它，“Send”则以当前登录的人的身份发出。把正式密钥粘贴到测试字段中，会在发送任何内容之前被拒绝。
+
+预览部署会立即发送，因为它不会改变访客看到的任何内容。发布到生产环境则会先问，用一个[对话框](/components/dialog)写出分支和地址。之前的线上版本可以恢复，但在那之前，总会有人看到错误的页面。
+
+## 哪些操作需要脚本 \{#script\}
+
+请求、字段和示例响应都是由服务器写出的标记。`request.js` 把各个值写成每种语言的代码行，并按该语言转义：“Mei-ling's prices”中的撇号，在 shell 中会提前结束字符串。`answers.js` 代替 API。`main.js` 把它们连接起来，接收两个选项：
+
+```js
+mount(root, {
+  // The reader's own test key, which the button after a 401 puts back.
+  testKey: 'atl_test_9f2c7d10ab',
+  // { key, live, project, branch, target, note, clear_cache, idempotency_key } → { status, ms, headers, body }
+  send: async (request) => { … },
+})
+```
+
+- 不管状态是什么，`send` 都会正常完成；只有什么都没有返回时，才返回被拒绝的 Promise。
+- 正式请求要经过你自己的服务器发送，由它加上读者的会话。浏览器从不持有正式密钥。
+- 没有登录的人没有测试密钥。在“Send”的位置放一个登录链接，代码仍可复制。
+
+## 无障碍 \{#accessibility\}
+
+- 字段组成一个 `<form>`，因此在任何一个字段中按 <kbd class="kbd">Enter</kbd> 都会发送。“Send”位于表单之外，通过 `form` 属性与它关联。
+- 各种语言组成一个 `role="tablist"`。每段代码都有名称和 `tabindex="0"`，因此某一行超出可用空间时，可以用方向键滚动。
+- 有人输入时，不会读出代码。标出的那一行只是重复字段的内容。
+- 返回的结果由 `role="status"` 说一次：先是状态，再是那句话。429 的秒数只读一次，之后静默倒数，等待结束时会读出来。
+- 有误的字段带有 `aria-invalid`，提示信息写在它的 `aria-describedby` 中。焦点留在“Send”上；用按钮改正字段之后，焦点也会回到那里。
+- “Send”暂停使用时带有 `aria-disabled`，并保持焦点。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['code', 'tabs', 'copy', 'input', 'segmented', 'select', 'checkbox', 'badge', 'button', 'dialog']} />
+
+<ComponentLinks kind="blocks" slugs={['code-showcase', 'api-keys', 'webhooks', 'log-viewer', 'usage-limits']} />
+
+<ComponentLinks kind="pages" slugs={['docs']} />

@@ -1,0 +1,68 @@
+---
+title: "备份"
+description: "数据库的备份：一条线上排着可以回到的每一晚，标出失败的那一晚，写明此后新增了什么，先恢复为副本，再决定是否替换。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+备份页面显示一个数据库能回到多久以前，并把它恢复到那时。人们打开它的那天往往不太顺利，因此它按这个顺序回答：哪一晚，此后新增了什么，恢复会影响什么。一份文档的旧内容属于[版本历史](/blocks/version-history)；刚刚删除的一行用“Undo”（撤销）找回，不用从这里恢复。
+
+<PagePreview name="default" title="备份" example="backups" caption="沿着各晚拖动，看看此后新增了什么。把其中一晚恢复为副本，用它替换线上数据库，然后撤销。昨晚的备份失败了：选中它，或者按“Back up now”（立即备份）。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+## 区块组成 \{#anatomy\}
+
+- **按下任何按钮之前，就写明会失去什么。** “Since then 214 orders have come in”（此后新增了 214 个订单）从一开始就显示在表格上方，每换一晚都会变化。没有人会到事后才发现。
+- **先恢复为副本。** 主按钮不会损坏线上数据库，因此可以按下去先看看。副本放在线上数据库旁边，接下来提供的一步就是打开它。
+- **替换是第二个决定，而且可以撤销。** 按钮旁的那一行再次用数字写明会去掉什么。之前的内容作为副本保留，因此按钮不必先提问，“Undo”会把订单找回来。
+- **每一晚是同一条线上的一个刻度。** 一行[运行状态](/components/uptime)叠在[滑块](/components/slider)上，每个刻度正对滑块的一格：选中的那晚用最深的墨色，失败的那晚为红色。拇指比一天的刻度还宽，因此可以用箭头一晚一晚地移动。
+- **失败写在顶部，并且可以在那里解决。** 徽标写明上次备份失败了，旁边的句子写明原因和下次重试的时间。这一晚仍保留自己的刻度，但没有可以恢复的内容，它的按钮通向前一晚。
+- **最旧的一晚写明什么时候删除。** 备份保留 35 天。选中其中最旧的一晚时，日期下面的一行写明它今晚就会删除，这时还来得及把它恢复为副本。
+- **恢复过的备份才算数。** 页面写出最近一次测试的是哪一份、用了多久，按一下就能选中它。
+- **可以只恢复一张表。** 如果只有价格错了，订单就保持不变。不受影响的行退为弱化墨色，并写着“stays”（保持不变）。
+
+这些数字是从线上数据库数出来的，而不是根据文件大小：2.1 GB 完全说明不了退回去的损失有多大。
+
+## 谁可以替换 \{#who\}
+
+只是看看没有害处，因此每个成员都可以恢复为副本。替换线上数据库则只有管理员可以。其他人会看到管理员是谁，并请其中一位来做，副本已经准备好，打开就行。
+
+<PagePreview name="member" title="等待管理员处理的副本" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={328} tabletHeight={328} phoneHeight={400} html={`<section class="sheet container-inline w-full max-w(640) mx-auto overflow-hidden" aria-labelledby="backups-member">
+  <header class="flex flex-wrap items-start justify-between (gap:.75rem_1rem) px-md px-xs@container(--max-3xs) px-lg@container(--md) pt-lg pb-md">
+    <div class="flex flex-col gap-3xs min-w(0) (flex:1_1_16rem)">
+      <h2 class="heading heading-sm" id="backups-member">The products of 24&nbsp;December are ready</h2>
+      <p class="m(0) fg-text-muted">In a copy beside Storefront. 6 products have changed since then.</p>
+    </div>
+    <a class="btn btn-primary" href="#backups-member">Open the copy</a>
+  </header>
+  <div class="flex flex-col gap-2xs px-md px-xs@container(--max-3xs) px-lg@container(--md) pt-md pb-xs bt(1) bt-solid b-line-hair">
+    <h3 class="m(0) text-sm font-medium fg-text-strong" id="backups-admins">An admin can put them in the live database</h3>
+    <ul class="list list-wrap" aria-labelledby="backups-admins">
+      <li class="list-row items-center"><span class="list-media avatar"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt="" width="256" height="256"></span><div class="list-body"><p class="list-title">Po-han Chen</p><p class="list-description">Asked at 11:20</p></div><span class="list-end fg-text-muted">No answer yet</span></li>
+      <li class="list-row items-center"><span class="list-media avatar"><img class="avatar-image" src="/demo/people/jihoon-park.webp" alt="" width="256" height="256"></span><div class="list-body"><p class="list-title">Ji-hoon Park</p><p class="list-description">Online</p></div><span class="list-end"><button type="button" class="btn btn-sm" aria-label="Ask Ji-hoon Park">Ask</button></span></li>
+    </ul>
+  </div>
+</section>`} />
+
+管理员会收到指向同一个副本的链接，以及同一句写明此后新增了什么的话。管理员打开时，会重新计算这个数字。
+
+## 哪些操作需要脚本 \{#script\}
+
+服务器写出页面时，已经选中最近一个备份成功的夜晚。`mount(root, { copy, replace, undo, drop, backup })` 加上其余部分。`copy` 接收备份点、范围、一个用来停止它的信号，以及一个报告进度的函数；其他几个都返回 Promise。其中一个被拒绝时，页面会写明哪件事没有完成。副本存在期间，所选的夜晚和范围都会锁定，因此文字始终与它对应。
+
+各晚的数据存放在 `points.js` 中，附有每一晚之后新增的内容。服务器在页面打开时计算这些数字。
+
+## 无障碍 \{#accessibility\}
+
+- 滑块是原生的范围输入控件。它的值读作一句话：“Thursday 24 December, since then 214 orders have come in”（12 月 24 日星期四，此后新增了 214 个订单），方向键、Home 和 End 的作用与别处一样。
+- 各个刻度组成一个列表，用文字写明日期和“kept”（已保留）或“failed”（失败），因此红色的那个不只靠颜色来区分。
+- 两端的箭头用 `aria-disabled` 标记，并保持焦点。它们的名称是“Older backup”（较早的备份）和“Newer backup”（较新的备份），而不是左和右。
+- 一个按钮让位给其他按钮时，焦点移到通向下一步的那个：先是“Stop”（停止），然后是“Open the copy”（打开副本），再是“Undo”。每一步都由一行状态文字说出。
+- 恢复会去掉什么，用数字和文字写明，不用任何颜色来代表。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['uptime', 'slider', 'table', 'select', 'badge', 'progress', 'button', 'list', 'avatar', 'surface', 'heading']} />
+<ComponentLinks kind="blocks" slugs={['version-history', 'delete-confirm', 'job-run', 'usage-limits', 'incident']} />

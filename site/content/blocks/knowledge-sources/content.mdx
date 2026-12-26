@@ -1,0 +1,72 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+Knowledge sources are the places an AI assistant may read: a site, a help center, a folder, a repository, files that were uploaded. People open this page with one question, "Why does the assistant not know this?", so the page starts with a field to ask it in. The conversation itself is an [AI conversation](/blocks/ai-chat). For services that send and receive things, use [integrations](/blocks/integrations).
+
+<PagePreview name="default" title="Knowledge sources" example="knowledge-sources" caption="The first answer is a no, with its reason. Press Sign the assistant in and wait: the pages are read and the answer comes. Try Days off, Salary bands, or a question about lunch. Remove a source and undo it. The readings are timers, and nothing is sent." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **A question comes first, and its answer starts with yes or no.** The search looks through everything there is, what could not be read included. So a no has a reason: one page has the answer and could not be read, or no source says it.
+- **A failure is a sentence and one button.** "12 pages are for customers only and ask for a sign-in, so they were not read." The way to put it right stands next to it, under the question and in the row of the source.
+- **Putting it right answers the question.** The source is read, and the no turns into a yes with the answer and the page it comes from. Nobody has to ask again to see whether it worked.
+- **An old reading is used, and dated.** The sign-in to the handbook ended on 18 December. The assistant goes on answering from the reading of that day, and every answer from it says of which day it is.
+- **A row says what the source is, when it was read, and how much.** A [badge](/components/badge) takes the place of the number while something is wrong or a reading goes on. Two of the five rows ask for something, and the line under the title counts them.
+- **A row opens to three facts.** What is in it, what is left out, and who gets answers from it. "Left out" is there because most surprises are things that nobody promised to read.
+- **The assistant shows nobody a document they could not open themselves.** A source from a drive or a repository keeps the rights it has there. "Yes, for some people" says who gets the answer and what the others hear.
+- **Remove can be undone.** The row goes at once, and the line over the list has the way back.
+
+## What people hear \{#answers\}
+
+The same two cases, seen from the conversation of somebody who does not look after the sources. An answer from an old reading says its date in the next line. A document that Kenta cannot open is not mentioned, not even by its title: the assistant looked in what Kenta can open, and found nothing. Whoever looks after the sources sees on the page above why.
+
+<PagePreview name="answers" title="What people hear" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={360} tabletHeight={360} phoneHeight={408} html={`<section class="container-inline max-w(560) mx-auto" aria-labelledby="heard-title">
+  <div class="flex flex-col gap-md">
+    <header class="flex items-center gap-sm">
+      <span class="avatar avatar-sm"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="24" height="24"></span>
+      <h2 class="heading heading-sm" id="heard-title">Kenta Nakamura asks</h2>
+    </header>
+    <ol class="flex flex-col m(0) p(0) (list-style:none)">
+      <li class="message message-sent">
+        <div class="message-bubble"><span class="sr-only">Kenta: </span>How many days off do I have?</div>
+      </li>
+      <li class="flex flex-col gap-2xs mt-md mb-xl leading-md">
+        <p class="m(0) fg-text-strong"><span class="sr-only">Assistant: </span>14 days a year, to be taken by 30 June.<button type="button" class="citation" popovertarget="heard-source" aria-label="Source 1: Time off">1</button><span class="popover" id="heard-source" popover><span class="flex flex-col gap-3xs"><a class="link" href="#heard-title">Time off</a><span class="text-xs fg-text-muted">Handbook, read on 18 December</span></span></span></p>
+        <p class="m(0) flex items-start gap-xs fg-text-muted"><svg class="icon mt(3)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.3333L8 7.8892A0.2 0.2 0 0 0 8.094 8.0588L10.6667 9.6667"/></svg>This is the handbook as it was on 18 December. A later change would be missing.</p>
+      </li>
+      <li class="message message-sent">
+        <div class="message-bubble"><span class="sr-only">Kenta: </span>What are the salary bands?</div>
+      </li>
+      <li class="flex flex-col gap-2xs mt-md leading-md">
+        <p class="m(0) fg-text-strong"><span class="sr-only">Assistant: </span>I find nothing about this in what you can open.</p>
+        <p class="m(0)">If it is written down, somebody who has it can share it with you. Then I can read it for you too.</p>
+      </li>
+    </ol>
+  </div>
+</section>`} />
+
+## What needs a script \{#script\}
+
+- `mount(root, { sources, documents, fix, read, remove, restore })` starts it. `sources` are the places and `documents` what can be found in them, as `sources.js` has both.
+- `fix(source)` puts right what is wrong with a source, and `read(source)` reads it again. `remove(source)` takes it away and `restore(source)` brings it back. Each rejects when it did not work, and the page then says so and stays as it was.
+- The search of the example looks for words in a short list. In a product, ask the server what the assistant itself would find, and let it name what was refused as well.
+- Check the rights of the person who asks when an answer is made, not when a source is read. Somebody who left a folder this morning gets no answer from it this afternoon.
+- While a source is read, keep the reading before it. An assistant that forgets everything for ten minutes looks broken.
+
+## Accessibility \{#accessibility\}
+
+- The field is labelled "Does it know this?", and Enter tries the question. The answer is a heading that says yes or no in words, and it is announced when it changes.
+- The rows are native `<details>` in an [accordion](/components/accordion). A badge has words, so no state is told by its color.
+- What is read, removed or brought back is said in a `role="status"` line over the list.
+- A button that goes with its problem hands the focus on: to the answer when it stood under the question, to the row when it stood in the row. Remove hands it to Undo, and Undo to the row that is back.
+- The reading that goes on is a native `<progress>` with its label, "Reading 268 of 412 files".
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['accordion', 'badge', 'input', 'button', 'progress', 'data-list', 'surface', 'citation', 'message']} />
+
+<ComponentLinks kind="blocks" slugs={['ai-chat', 'integrations', 'permissions']} />
+
+<ComponentLinks kind="pages" slugs={['assistant']} />

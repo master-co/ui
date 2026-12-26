@@ -1,0 +1,87 @@
+---
+title: "条件组"
+description: "用“且”和“或”分组搭建规则，用于客户分群或告警：规则读起来就是一句话，并统计总共有多少人符合，以及每个条件各有多少人符合。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+条件组用来搭建会保存下来并反复使用的规则，例如一个客户分群或一条告警：满足全部条件，或满足其中任意一个，里面还可以再分组。人对“且”和“或”的理解与计算机不同，因此规则同时写成一句话，并附上它找到的客户数量。只用来缩小屏幕上的列表、而且必须全部满足的条件，用[筛选栏](/blocks/filter-bar)。收到事件时要执行动作的规则，是[自动化规则](/blocks/automation)。
+
+<PagePreview name="default" title="条件组" example="condition-groups" touchHeight={{ desktop: 656, tablet: 656, phone: 984 }} caption="改一个词，看看句子和数量怎么变。抓住“Last deployment”（最近一次部署）的握把，把它拖进组里；也可以在握把上按空格键，再用方向键移动。选择“not in the last”（不在最近……内），并移除“Viewers”（查看者）：一个人也不剩，最后一行会说明原因。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+## 区块组成 \{#anatomy\}
+
+- **那句话就是规则。** 每次更改后，它都根据控件重新写出，用的是同事之间会说的话，因此没有人需要推算“且”和“或”合起来是什么意思。组中有两个或更多条件时，英文句子里规则的每一部分都重新以“who”开头，让本来相关的内容连在一起。正在编辑的条件，对应的文字带有[文本高亮](/components/mark)。
+- **总数排在构成它的各个数量上方。** 有 89 个客户符合这条规则。同一列中，每个条件写明自己单独能找到多少个，因此范围最窄的是哪一个，一眼就能看出。
+- **只有两层：规则和它的组。** 这就够了：组中再套组所能表达的内容，都可以用两层写出来，代价是有一个条件要写两次。第三层能省下那一行，却要牺牲那句话：一个部分里有一个“either”（任一）或一个“both”（两者都）还能看懂，有两个就不行了。
+- **组的要求总与规则相反。** 规则要求满足全部条件时，组只要求满足自己条件中的任意一个。要求相同的组不会带来任何改变，因此组没有自己的控件；切换规则时，它的组也随之切换。
+- **层级用整条底色表示，而不是缩进。** 一个组是一段从左边缘铺到右边缘的[托盘](/components/surface)，其中的字段与其他所有字段对齐在相同的列上。在手机上，字段在组内和组外一样宽。
+- **字段决定其余部分。** 套餐提供“is”（是）和“is not”（不是）以及一组选项，构建分钟数填百分比，最近一次部署填天数或日期。邮件订阅不需要值。更换比较方式后，原来的值只要仍然适用就会保留。
+- **没写完的条件不算在规则内。** 它的数量显示为一个短横线，句子不会提到它，最后一行也会说明这一点。空的组同样不算在内，并在自己的那一行说明。只有保存时才非填不可：焦点会移到还缺内容的字段。
+- **没有人符合，或者所有人都符合，也是答案。** 没有客户满足全部条件时，最后一行指出去掉哪个条件或组之后剩下的客户最多，并提供移除它的按钮。所有人都符合时，它会说明这条规则没有排除任何人。
+- **更改等到保存才生效，移除的内容可以找回。** 有一封邮件要发给这个分群，因此最后一行会说明，在保存之前它依据的是哪条规则。移除一行后，原位留下“Undo”（撤销），“Discard”（放弃）之后也一样。
+
+句子始终预留三行的空间，因此规则变长时，字段不会在指针下移动。
+
+## 只需查看规则的地方 \{#read\}
+
+保存下来的规则，被查看的次数远多于被更改的次数。在分群列表中，只有那句话，没有控件，旁边是它今天找到的数量。凡是要选择分群的地方，都应该写上同样的文字，例如放在邮件的收件人旁边。
+
+<PagePreview name="segments" title="客户分群" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={368} tabletHeight={368} phoneHeight={520} html={`<section class="card container-inline max-w(720) mx-auto" aria-labelledby="segments-title">
+  <header class="card-header">
+    <h2 class="card-title" id="segments-title">Segments</h2>
+    <p class="card-description">Counted today among 1,268 customers.</p>
+    <span class="card-action"><a class="btn btn-sm" href="#new-segment">New segment</a></span>
+  </header>
+  <div class="card-body">
+    <ul class="list list-wrap">
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#segment-1">Ready for Pro</a></p>
+          <p class="list-description">Customers who are on Hobby, who have deployed in the last 30 days, and who either have used at least 80% of their build minutes or have at least 2 viewers.</p>
+        </div>
+        <span class="list-end fg-text-strong (font-variant-numeric:tabular-nums)">89</span>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#segment-2">Gone quiet</a></p>
+          <p class="list-description">Customers who have not deployed in the last 30 days, and who either are on Pro or are on Enterprise.</p>
+        </div>
+        <span class="list-end fg-text-strong (font-variant-numeric:tabular-nums)">52</span>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#segment-3">Out of minutes in Japan</a></p>
+          <p class="list-description">Customers who are in Japan, are on Enterprise and have used at least 100% of their build minutes.</p>
+        </div>
+        <span class="list-end">Nobody</span>
+      </li>
+    </ul>
+  </div>
+</section>`} />
+
+今天一个人也没找到的分群，仍保留它的位置。明天也许就能找到。
+
+## 哪些操作需要脚本 \{#script\}
+
+`rule.js` 保存各个字段及其比较方式，把规则写成句子，并判断谁符合规则。它与页面无关，因此服务器可以用它保存同一条规则、写成句子，并得出结果。`main.js` 从控件中读取规则，写出句子、数量和最后一行。条件由[可排序列表](/components/sortable)移动：组的第一行和最后一行也是其中的项目，只是没有握把，因此条件越过其中一行，就会进入组内或离开组。
+
+示例在页面中统计 1,268 个客户。实际应用在最后一次按键后稍等片刻，再向服务器请求数量，新数量到达之前继续显示旧的。要保存的是规则，而不是它找到的客户，这样分群在使用当天才是准确的。
+
+## 无障碍 \{#accessibility\}
+
+- 表单以标题命名，以那句话作为描述，因此会先听到整条规则，再听到各个部分。
+- 每个控件的名称都带有所属条件的序号，如“Value of condition 3, in percent”（条件 3 的值，百分比）。组的列表名为“A group, any of these”（一个组，满足任意一个）。
+- 更改之后，`role="status"` 说明有多少客户符合规则，只说一次，而不是每次按键都说。
+- 在握把上按 <kbd class="kbd">Space</kbd> 拿起条件，用方向键移动，也可以移进组内或移出来。每一步都说明条件在哪里，按 <kbd class="kbd">Escape</kbd> 把它放回原处。
+- 移除条件后，焦点移到它的“Undo”，撤销后回到该行。新增条件时，焦点落在它的第一个字段。
+- “and”（且）和“or”（或）在每一行中都是文字。组的整条底色只是视觉提示。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['sortable', 'select', 'input', 'segmented', 'stat', 'mark', 'surface', 'list', 'card']} />
+
+<ComponentLinks kind="blocks" slugs={['filter-bar', 'automation', 'feature-flags', 'table-view']} />

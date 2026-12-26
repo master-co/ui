@@ -1,0 +1,87 @@
+---
+title: "支払いスケジュール"
+description: "合計金額を、着手金、中間金、残金などに分割します。割合と金額は互いに追従し、まだ割り当てていない額を常に示します。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+支払いスケジュールは、1 つの合計金額を複数回の支払いに分けます。着手金、節目での支払い、最後の残金です。見積書や契約書の条件を決めている間に使います。常に示すのは 1 つのこと、各回の合計が全体の金額と一致しているか、していなければいくら違うかです。各回の支払いが載る書類は[請求書](/blocks/invoice)です。毎月繰り返す金額は[繰り返しルール](/blocks/recurrence)で扱います。
+
+<PagePreview name="default" title="支払いスケジュール" example="payment-schedule" touchHeight={{ desktop: 624, tablet: 624, phone: 848 }} caption="着手金を 20% に変えてください。残りの額が示され、それを最後の支払いに加えるよう提案されます。その後、別の分け方を選んでみてください。何も保存されません。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **全体を 1 本のバーで示します。** [内訳](/components/breakdown)が、各回の支払いを割合に応じた幅で描きます。まだ割り当てていない分は、金額を添えた空の区間になります。
+- **合計は、それぞれの列の下に置きます。** 「Together」（合計）の行が割合と金額を足し上げるため、フォームの上にある総額と、下にある合計を見比べられます。
+- **1 つを変えても、ほかは変わりません。** 入力している間に残りを動かすと、すでに合意した数字が失われてしまいます。ブロックは「$1,260.00 still to place.」（あと $1,260.00 が未割り当てです。）と伝え、加える先の支払いを名指ししたボタンを 1 つ用意します。
+- **多すぎる場合も同じように伝えます。** 「$5,040.00 more than the quote.」（見積額を $5,040.00 超えています。）と示し、同じボタンで差し引けます。
+- **割合にも金額にも入力できます。** 30% で合意する人もいれば、$4,000.00 で合意する人もいます。一方を入力するともう一方が書き換わり、基準になるのは金額です。
+- **割り切れない分は最後の支払いに加え、そのことを伝えます。** $1,000.00 の 3 分の 1 は、$333.33 が 2 回と、最後の $333.34 です。説明もなく 1 セントだけ違う支払いは、間違いに見えます。
+- **よくある分け方は、** [セグメントコントロール](/components/segmented)を 1 回押すだけで選べます。どれかの回を手で書き換えると、もうその分け方ではないため、どれも選ばれていない状態になります。
+- **各回の支払いには、日付だけでなく条件があります。** 見積もりが承諾されたとき、ストアフロントが公開されたとき、その 30 日後、のようにします。支払いの時期を決めるのは、仕事の進み具合です。
+
+保存ボタンを無効にすることはありません。早すぎる段階で押すと、妨げになっている箇所に移ります。たいていの仕事は 3 回に分ければ足ります。それより増やすには、行と、それに対応するバーの区間を繰り返してください。スクリプトは、そこにある数を数えます。
+
+## 顧客が読む表示 \{#customer\}
+
+数週間後、顧客は同じスケジュールを支払う側から開き、1 つのことだけを知りたがります。今、支払う必要があるかどうかです。見出しがそれに答えます。その下に、支払いを[ステップ](/components/steps)として並べます。支払い済みの回には支払日と領収書を、次の回には何を待っているか、どのように知らせが届くか、いつまでに支払えばよいかを示し、最後の回は控えめにします。
+
+<PagePreview name="customer" title="顧客が読む表示" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={456} tabletHeight={456} phoneHeight={520} caption="領収書のリンク先は、このプレビューにはありません。" html={`<section class="sheet container-inline flex flex-col gap-xl p-lg p-xl@container(--xl) max-w(600) mx-auto" aria-labelledby="payments-title">
+  <header class="flex flex-col gap-3xs">
+    <p class="m(0) fg-text-muted">Storefront migration, quote Q-2026-0057</p>
+    <h2 class="heading" id="payments-title">Nothing to pay right now</h2>
+    <p class="m(0)">The next payment is $5,040.00, when your storefront is live.</p>
+  </header>
+  <ul class="breakdown" style="--breakdown-height: .75rem" aria-label="The $12,600.00 of the quote">
+    <li class="breakdown-item" style="--value: 3780"><span class="breakdown-label">Paid <span class="breakdown-value">$3,780.00</span></span></li>
+    <li class="breakdown-item breakdown-rest" style="--value: 8820"><span class="breakdown-label">Still to come <span class="breakdown-value">$8,820.00</span></span></li>
+  </ul>
+  <ol class="steps steps-vertical" aria-label="Payments">
+    <li class="steps-item">
+      <span class="steps-body grow(1)">
+        <span class="steps-title flex justify-between gap-md"><span>Deposit</span><span class="(font-variant-numeric:tabular-nums)">$3,780.00</span></span>
+        <span class="steps-description">Paid on <time datetime="2027-01-06">6 January 2027</time>. <a class="link" href="#">Receipt</a></span>
+      </span>
+    </li>
+    <li class="steps-item" aria-current="step">
+      <span class="steps-body grow(1)">
+        <span class="steps-title flex justify-between gap-md"><span>Middle payment</span><span class="(font-variant-numeric:tabular-nums)">$5,040.00</span></span>
+        <span class="steps-description">When the storefront is live, planned for <time datetime="2027-02-26">Friday 26 February</time>. We write to you that day, and you have 14 days to pay.</span>
+      </span>
+    </li>
+    <li class="steps-item">
+      <span class="steps-body grow(1)">
+        <span class="steps-title flex justify-between gap-md"><span>Final payment</span><span class="(font-variant-numeric:tabular-nums)">$3,780.00</span></span>
+        <span class="steps-description">30 days after that, about <time datetime="2027-03-28">28 March</time>.</span>
+      </span>
+    </li>
+  </ol>
+</section>`} />
+
+支払う時期が来ると、見出しは「$5,040.00 to pay by 12 March」（3 月 12 日までに $5,040.00 をお支払いください）となり、その下に支払いボタンを置きます。仕事の進み具合で決まる日付には「planned for」（予定）や「about」（頃）を添え、約束と受け取られないようにします。
+
+## スクリプトが必要な処理 \{#script\}
+
+`split.js` にあるのは計算だけで、ページには関わりません。金額はセント単位、割合は 0.01% 単位の整数で扱います。請求書を作成するサーバーでも、同じモジュールを使えます。`main.js` は支払いごとに 1 つの数値を保持し、そこからフィールド、バー、文を描きます。
+
+保存するのは割合ではなく金額です。割合は金額の書き方の 1 つにすぎず、合計の 33.33% は合計の 3 分の 1 ではありません。スケジュールを作った後で見積額が変わった場合は、まだ割り当てていない額を示して、スケジュールをもう一度表示します。差額を勝手に振り分けないでください。
+
+顧客が読むスケジュールには、スクリプトはありません。
+
+## アクセシビリティ \{#accessibility\}
+
+- どのフィールドの名前にも、どの支払いのものかと、単位を含めます。「Share of the deposit, in percent」（着手金の割合、パーセント）のようにします。横にある % と $ は、スクリーンリーダーでは読み上げられないからです。
+- 残りの額や超過した額は、文で伝えます。バーは各割合を言葉で示すリストで、文にない情報を加えることはありません。
+- 値の入力を終えてフィールドを離れると、`role="status"` が新しい金額と、合計が一致しているかどうかを伝えます。入力中は何も伝えません。
+- 数値ではない値は入力した場所に残し、`aria-invalid` を付けて、理由をその下に示します。合計は、最後の正しい値のままです。
+- 残りを割り当てるボタンを押すと、割り当てた先の金額にフォーカスが移ります。保存を押すと、誤りのあるフィールドか、そのボタンに移ります。
+- 顧客のスケジュールでは、次の支払いに `aria-current="step"` を付けます。支払い済みであることは「Paid on」（支払日）と言葉で書き、印だけに任せません。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['breakdown', 'segmented', 'input', 'select', 'steps', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['line-items', 'send-document', 'invoice', 'approval']} />

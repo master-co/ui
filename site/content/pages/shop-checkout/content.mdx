@@ -1,0 +1,72 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+A shop checkout takes the order of a guest who buys things that are sent by post: who they are, where the parcel goes, when it comes and how it is paid, on one page. For a subscription, where nothing is shipped, take [checkout](/pages/checkout), which takes the payment for a plan. The order comes from the [cart](/blocks/cart), and the [order confirmation](/blocks/order-confirmation) follows. Its one rule is that whatever changes the price or the promise is said before anything is paid.
+
+<PagePreview name="default" title="Shop checkout" example="shop-checkout" caption="Press Pay with nothing filled in, or choose Monday and read the total. Once the fields are filled, the first press finds that a bowl is gone. The card fields are drawings and nothing is sent." />
+
+## How it is built \{#how-it-is-built\}
+
+- **One page, not three steps.** Four short sections stand in the order a person thinks: Contact, Where to, When, Payment. A shopper sees at once how much is asked, and a mistake in the address does not take a way back. For answers that decide which questions come next, take [multi-step](/pages/multi-step).
+- **A guest comes first.** The first field is an email, with the reason it is asked. "Sign in" is a link beside the heading, for those who have an account. Offer an account after the payment, on the confirmation, when the details are already known.
+- **The address fills itself.** Each field has its `autocomplete` token with `shipping` before it, `name`, `tel`, `address-line1` and so on, so a browser fills the section in one step. Only the floor is optional, and it says so. The phone says who will call it, and when.
+- **A delivery is a day with its price.** Each method is a [choice](/components/choice) whose title is the day it arrives, as in [delivery options](/blocks/delivery-options). The line under them says what the choice makes of the total: "With express delivery the total is $217.20, $12.00 more than standard."
+- **Card or at the door.** The card fields are hosted by the payment provider, each in an [`input-group-host`](/components/input#hosted), so the page never holds a card number. The other answer hides them, and the button becomes "Order for $205.20", since nothing is charged now.
+- **The billing address is the delivery address** until the box is unticked. Then its fields appear with `billing` tokens. Hidden, they are `disabled`, so nobody is stopped by a field they cannot see.
+- **The order stays beside the form** from 56rem of main region: pictures, quantities and every sum the button will charge. It is `sticky top(80)`, clear of the [navbar](/components/navbar), where the window is at least 44rem tall. In a lower one it would stay with its total out of reach, so there it scrolls.
+- **The button repeats the amount**, and under it stands the promise: the day it arrives and how long it can be returned. The sums, the line under the delivery and the button are one calculation in whole cents, so they cannot disagree.
+
+## When the order changes while someone types \{#changed\}
+
+Minutes pass between the cart and the button, and someone else can buy the last one in them. So the button asks the shop first and charges second. If the answer is not the order on the page, nothing is charged: the order takes the numbers that are true, the button shows the new amount, and a warning [alert](/components/alert) over the order says it.
+
+<PagePreview name="changed" title="One bowl is left" example="shop-checkout-changed" caption="The alert, the order and the button as they stand after the answer. Leave the bowl out, then put it back." />
+
+The alert says four things in this order: what is left, what was done to the order, the new total beside the old one, and that nothing was charged. Its two buttons each say the total they lead to. Nobody has to press one: the button under the form already shows the new amount, so paying it is an answer too. A bowl that is left out keeps its row, with "Put back".
+
+| What changed | What the order shows | What the alert offers |
+| --- | --- | --- |
+| Fewer are left | The number that is left | Go on with one, or leave it out |
+| None is left | The row stays, left out of the sums | Go on without it, or ask for an email when it is back |
+| The price went up | The new price, with the old one named in the alert | Go on at the new price, or leave it out |
+| It is past 18:00 | Express with the next day it can make | Keep express, or take standard |
+
+A price that went down needs no question. Change the sums and say so in the line under the delivery.
+
+## On a phone \{#phone\}
+
+The total comes first. Over the form stands one closed row, "Show the order" and $205.20, a `<details>` that opens to the same list and sums. The order is in the markup once: from 56rem the row gives way to the heading "Your order", and the contents are held open with `::details-content`. So nothing moves while the page loads.
+
+The fields take one column, and the button at the end says the amount again, since the row is a long way up by then. When the order changes, the page scrolls up to the alert, and after an answer it goes back down to the button.
+
+## What was changed in the blocks \{#changes\}
+
+- **[Cart](/blocks/cart)** gives the three things and their sums. The stepper and the promo code stay there. A code that was applied arrives as a line of the sums, "Discount, AUTUMN10", and no empty field for one asks the others to go and look for a code.
+- **[Delivery options](/blocks/delivery-options)** gives the methods. A guest has no saved addresses, so the address is a form from the start, and the evening a customer picks for a fee is left out.
+- **[Order confirmation](/blocks/order-confirmation)** gives the order as a row that opens, here closed on arrival.
+- **[Checkout](/pages/checkout)** gives the frame, with nothing to follow but the way back, and the hosted card fields.
+
+## What needs a script \{#script\}
+
+Without a script the form posts, the browser checks the fields, the row of the order opens and the amounts are the ones the server wrote. A server that finds something changed can answer with this page and the alert in it.
+
+The module works out the sums, shows the fields that belong to an answer, and stands in for the shop: `pay` gets the quantities and answers either `{ paid: true }` or `{ left: { bowl: 1 } }`. In a shop the server works out the price again from the products and the method, never from a number the page sends. Hold the things for a few minutes once the payment has begun, so the answer is still true when the bank agrees, and send the same order key with a second press, so one order is charged once.
+
+Where a browser does not know `::details-content`, the module opens the order on a wide page.
+
+## Accessibility \{#accessibility\}
+
+- The form is named by the `<h1>`, and each part is a `<section>` named by its `<h2>`. The order is an `<aside>` named "Your order", so it is a landmark at every width.
+- On submit the focus goes to the first field that is wrong, and nothing that was typed is lost. Each field says what is needed, such as "Write the postal code, such as 106." The error is in the field's `aria-describedby` only while it stands, in place of the hint, with `aria-invalid="true"`. A field that is left with a wrong answer is said in a status line a moment later, since the focus has moved on by then.
+- The delivery line is a `role="status"`: a new method is said back with its total, and the focus stays on the radio.
+- The alert takes the focus when it appears, so its words are read and its buttons come next. It has no `role="alert"`, which would read them twice. After an answer the focus is on the button that pays, and after "Put back" on the row.
+- While the shop is asked the button is `aria-busy` and keeps its amount and the focus. It is never `disabled`.
+- A hosted field cannot be labelled from the page: its group is named by the visible label, and the provider is given the same words for the field inside its frame.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['input', 'choice', 'accordion', 'list', 'alert', 'checkbox', 'select', 'surface', 'navbar', 'spinner', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['cart', 'delivery-options', 'order-confirmation', 'payment-methods', 'order-tracking']} />
+
+<ComponentLinks kind="pages" slugs={['checkout', 'product', 'multi-step']} />

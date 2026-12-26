@@ -1,0 +1,106 @@
+---
+title: "回答の比較"
+description: "同じ質問への、2 つの AI の回答を並べます。モデルの名前は、選ぶまで隠します。違う部分に印を付け、差が偶然かもしれないときは、スコアがそう伝えます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+回答の比較は、同じ質問への 2 つの AI の回答を横に並べ、どちらがよいかを尋ねます。チームが、アシスタントのモデルやプロンプトを変える前に、実際に尋ねられた質問を使って行います。それぞれのモデルが何に向いているかを示すのは[モデルの選択](/blocks/model-picker)で、受け取った回答を利用者がどう思ったかは[回答の評価](/blocks/answer-feedback)です。2 枚の画像を比べるには、[画像比較](/components/compare)コンポーネントがあります。
+
+<PagePreview name="default" title="回答の比較" example="answer-compare" caption="よいほうの回答を選んで、どのモデルが書いたかを見てください。2 問目には、届いていない回答が 1 つあります。3 問目には長い回答が 2 つあるので、スクロールするか、「スマートフォン」を選んで途中で 2 つを切り替えてみてください。3 問目が終わると、サンプルは最初に戻ります。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **モデルの名前は、選んだ後に示します。** 大きいほうのモデルの回答だと知っていると、それだけでよく見えてしまうことが多いからです。それまで、名前はページの中にもありません。サーバーは、選択を保存してから名前を送ります。
+- **両方に共通する部分は、一度だけ示します。** 同じ書き出しは 2 つの回答の上に置き、[テキストの展開](/components/expand)で 1 行に折りたたみます。読むのは、2 つが分かれた後だけで済みます。
+- **違う言葉には、[マーク](/components/mark)を付けます。** 「any number of days」（何日でも）と「from 1 to 90」（1 から 90 まで）のような違いが決め手になりますが、読み飛ばしやすいものでもあります。
+- **対応する部分どうしを並べます。** 2 つの回答は `subgrid` で 1 つのグリッドの行を共有するため、手順 2 の横には手順 2 が来ます。1 つのページとして一緒にスクロールし、ボタンは[スティッキーフッター](/components/sticky-foot)で常に見えています。
+- **スマートフォンでは、同じ場所に重ねます。** [セグメントコントロール](/components/segmented)は上端に留まり、2 つのうち 1 つを表示します。どの行も長いほうの高さに合わせるため、もう一方に切り替えても何も動かず、違いは見ていた場所で見つかります。
+- **「No difference」（差はない）も、ほかと同じ選択肢です。** これが多ければ、安いほうのモデルで十分です。3 つのボタンのうち、主要なボタンはありません。
+- **時間と費用は、後から伝えます。** 名前と同じ文の中で、「It took 5 s and 3¢, against 2 s and 1¢ for Atlas 2 Fast」（5 秒と 3¢ かかり、Atlas 2 Fast は 2 秒と 1¢ でした）のように示します。先に伝えると、回答ではなく、時間と費用が評価されてしまいます。
+- **失敗した回答は、負けにはなりません。** 比べるものがないため、もう一度尋ねるか、その質問を飛ばします。失敗の数は別に数えてください。モデルについて、別のことを教えてくれるからです。
+- **間違えた選択は、除けますが、選び直せません。** 名前が見えた後の 2 度目の選択は、もう名前を伏せた選択ではないからです。
+
+## 11 問の後 \{#score\}
+
+スコアには、専用のページがあります。質問の横に置くと、どちらがリードしているかがわかり、それに引きずられて選んでしまいます。
+
+<PagePreview name="score" title="11 問の後" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={512} tabletHeight={600} phoneHeight={1104} html={`<section class="container-inline max-w(960) mx-auto" aria-labelledby="score-title">
+  <div class="grid gap-xl gap-2xl@container(--3xl) grid-cols(1) grid-cols(2)@container(--2xl)">
+    <div class="flex flex-col items-start gap-lg">
+      <header class="flex flex-col gap-2xs">
+        <p class="eyebrow">11 of 50 questions</p>
+        <h2 class="heading heading-xl" id="score-title">Atlas 2 is ahead, 6 to 3</h2>
+      </header>
+      <ul class="breakdown w-full">
+        <li class="breakdown-item" style="--value:6"><span class="breakdown-label">Atlas 2 <span class="breakdown-value">6</span></span></li>
+        <li class="breakdown-item" style="--value:3"><span class="breakdown-label">Atlas 2 Fast <span class="breakdown-value">3</span></span></li>
+        <li class="breakdown-item breakdown-rest" style="--value:2"><span class="breakdown-label">No difference <span class="breakdown-value">2</span></span></li>
+      </ul>
+      <div class="flex flex-col gap-2xs leading-md">
+        <h3 class="heading heading-sm">This can still be chance</h3>
+        <p class="m(0)">Even between two equally good models, one is ahead by 3 or more after 9 choices about half the time. If Atlas 2 goes on winning two out of three, chance becomes unlikely after about 42 choices.</p>
+      </div>
+      <dl class="data-list w-full">
+        <div class="data-list-item"><dt class="data-list-term">Atlas 2</dt><dd class="data-list-value">About 5 s and 3¢ an answer, $37.20 a month</dd></div>
+        <div class="data-list-item"><dt class="data-list-term">Atlas 2 Fast</dt><dd class="data-list-value">About 2 s and 1¢ an answer, $12.40 a month</dd></div>
+      </dl>
+      <p class="m(0) fg-text-muted">A month is 1,240 answers, as many as last month.</p>
+      <button type="button" class="btn btn-primary">Go on with question 12</button>
+    </div>
+    <div class="sheet self-start py-xs">
+      <div class="scroll-area scroll-area-inline" tabindex="0" role="region" aria-label="Questions and the better answers"><table class="table table-compact">
+        <caption class="sr-only">Which answer was better, the last question first</caption>
+        <thead><tr class="table-row"><th class="table-heading" scope="col">Question</th><th class="table-heading" scope="col">Better</th></tr></thead>
+        <tbody>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">Can two projects use one domain?</th><td class="table-cell"><span class="fg-text-strong font-medium">Atlas 2</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">How do I share a preview with a customer?</th><td class="table-cell"><span class="fg-text-strong font-medium">Atlas 2</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">Where do I find an old invoice?</th><td class="table-cell"><span class="fg-text-strong">Atlas 2 Fast</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">How do I rotate an API key?</th><td class="table-cell"><span class="fg-text-strong font-medium">Atlas 2</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">Why is my build slower than yesterday?</th><td class="table-cell"><span class="fg-text-strong font-medium">Atlas 2</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">Can I pay by bank transfer?</th><td class="table-cell"><span class="fg-text-strong">Atlas 2 Fast</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">How do I cancel Pro?</th><td class="table-cell"><span class="fg-text-muted (white-space:nowrap)">No difference</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">What counts as a build minute?</th><td class="table-cell"><span class="fg-text-strong font-medium">Atlas 2</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">How do I go back to the deployment before?</th><td class="table-cell"><span class="fg-text-strong">Atlas 2 Fast</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">Why is my domain not verified?</th><td class="table-cell"><span class="fg-text-strong font-medium">Atlas 2</span></td></tr>
+            <tr class="table-row"><th class="table-cell (--font-weight-control:400)" scope="row">How do I add a teammate?</th><td class="table-cell"><span class="fg-text-muted (white-space:nowrap)">No difference</span></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</section>`} />
+
+- **タイトルがスコアで、その次に、スコアにどれだけの意味があるかを伝えます。** 6 対 3 は、結論のように見えます。しかし、9 回の選択ではまだ結論とはいえません。いつになればいえるかも、ページが伝えます。
+- **「No difference」は、バーには入り、スコアには入りません。** [内訳](/components/breakdown)の空の部分として描きます。
+- **よいほうにかかる費用は、1 か月の金額で示します。** 決めるべきなのは、6 対 3 に $24.80 を余分に払う価値があるかどうかです。スコアは、それには答えません。
+- **一覧は、回数だけでなく、どの質問かも伝えます。** 「Why」で始まる 2 つの質問では、どちらも Atlas 2 が選ばれました。その種類の質問だけに使う理由になるかもしれません。
+
+リードが偶然ではないといえるのは、いつでしょうか。まず「No difference」を除きます。次に、コインを同じ回数だけ投げたとき、どちらかの面に、それ以上に偏ることがどのくらいあるかを考えます。9 回のうち 6 回なら 100 回に 51 回、42 回のうち 28 回なら 100 回に 4 回です。ふつうは、100 回に 5 回を下回れば、偶然ではないとみなします。質問をいくつにするかは、最初の質問の前に決めてください。気に入ったリードが出たところで、やめてはいけません。
+
+## 2 つのモデルではなく、2 つのプロンプト \{#prompts\}
+
+変わるのは名前だけで、「12 月 18 日のプロンプト」と「今日のプロンプト」になります。どちらにも同じモデルを使ってください。そうしないと、何が勝ったのかがわかりません。[アシスタントの設定](/blocks/assistant-settings)では、1 つの質問に、前の指示と新しい指示で答えます。それは様子を見るためのもので、検証ではありません。
+
+## スクリプトが必要な処理 \{#script\}
+
+- `mount(root, { choose, leave, again })` で始まります。`choose({ question, better })` は、`a`、`b`、`same` のいずれかを保存し、両方を誰が書いたかを `{ a: { name, time, cost }, b: { name, time, cost } }` で返します。
+- `leave({ question, out })` は、質問を集計から除くか、戻します。`again({ question, answer })` は、届いていない回答をもう一度求め、その段落を受け取ります。3 つのどれかが reject した場合、ページはそのことを伝え、何も数えません。
+- それぞれのモデルをどちら側に置くかは、質問ごとに、サーバーでコインを投げるように決めてください。そうしないと、先に見たほうを選びがちな人が、特定のモデルに点を与えてしまいます。
+- 2 つの回答は、両方が書き終わってから送ります。先に現れるほうは速いほうなので、それだけで名前がわかってしまいます。
+- マークは、回答と一緒に届きます。単語を 1 つずつ比べると、ほとんどすべてに印が付いてしまいます。片方にしかない事実や、互いに食い違う事実を探してください。数、名前、手順の順序などです。
+
+## アクセシビリティ \{#accessibility\}
+
+- それぞれの質問は、見出しを名前とする `<article>` です。回答は「Answer A」（回答 A）と「Answer B」（回答 B）という名前の領域です。何が横に並んでいても、1 つずつ、全体が続けて読み上げられます。
+- スマートフォンで表示していない回答は `visibility: hidden` なので、読み上げられず、<kbd>Tab</kbd> で移動することもありません。
+- 3 つのボタンは、「Which answer is better?」（どちらの回答がよいですか？）という名前のグループです。選んだ後、フォーカスは「Next question」（次の質問）にあり、選んだ結果は `role="status"` の行が伝えます。「Next question」を押すと、フォーカスは質問に移ります。
+- 「Better」（よいほう）は[バッジ](/components/badge)の中の言葉です。下部の文が、選ばれたモデルの名前を挙げます。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['expand', 'mark', 'segmented', 'surface', 'sticky-foot', 'button', 'badge', 'code', 'breakdown', 'data-list', 'table', 'scroll-area']} />
+
+<ComponentLinks kind="blocks" slugs={['model-picker', 'assistant-settings', 'answer-feedback', 'ai-chat', 'product-compare', 'change-review']} />

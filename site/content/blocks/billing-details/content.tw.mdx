@@ -1,0 +1,92 @@
+---
+title: "帳單資料"
+description: "發票開給誰：公司或個人、欄位隨國家改變的地址、經過查核的稅籍編號，旁邊就是下一張發票的開頭。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+帳單資料決定發票開給誰：公司或個人、帳單地址、稅籍編號、對方自己的參考編號，以及還有誰會收到副本。抬頭開錯的發票對會計沒有用，所以下一張發票的開頭就畫在表單旁邊，隨著輸入改變。要看扣多少、何時扣，請用[帳務摘要](/blocks/billing-summary)；要管理扣款的卡片，請用[付款方式](/blocks/payment-methods)；要看整張發票，請用[發票](/blocks/invoice)。把它放在[帳務頁面](/pages/billing)上，排在前兩者下方。
+
+<PagePreview name="default" title="帳單資料" example="billing-details" caption="把國家改成德國，再改回來。輸入屬於別人的稅籍編號 12345670，或打錯了的 12345674。任何資料都不會離開本預覽。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **「上面會寫什麼」，由下一張發票回答。** 它放在帶點狀[紋理](/components/texture)的[托盤](/components/surface#tray)上，下緣延伸到托盤之外，因此看起來是一張紙，而不是第二份表單。上面有真實的編號、真實的日期，以及帳單的第一行。
+- **改了什麼，就標在發票上。** 與已儲存內容不同的每一行，後面都有[醒目標記](/components/mark)，儲存後就消失。行政區寫錯時，在那裡比在一排欄位中更容易發現。
+- **它說明從哪一張發票開始生效。** 標題下方的說明、底部那一行和儲存後的訊息，都指明是哪一張。已寄出的十二張維持原樣：寄出的發票要另開一張來更正，絕不改寫。
+- **國家決定欄位。** 台灣從街道寫起，以郵遞區號結尾。日本則反過來，從郵遞區號一路寫到番地和樓層，和[地址簿](/blocks/address-book)相同。德國沒有州的欄位。標籤、順序、發票上的各行和稅籍編號會一起改變，還缺少的部分則以淡色文字寫在發票上。看過另一個國家再回來，為原本的國家填寫的內容都還在。
+- **「A person」（個人）沒有稅籍編號。** [分段控制項](/components/segmented)會拿掉那個欄位，改問全名。如果某個國家的稅籍編號不該出現在發票上，選擇該國時同樣沒有這個欄位。
+- **參考編號是他們的，不是你的。** 採購單號或成本中心，是對方的會計用來歸檔的依據。可以留白，欄位也寫明了。
+- **發票寄到電子郵件地址，而不是寄給成員。** 會計不需要席位也能收到副本。這個欄位是[標籤輸入](/components/tags)：逗號、空格或 Enter 表示一個地址結束；已輸入但還沒結束的地址，會在儲存表單時一併收下。
+- **在手機上，發票位於欄位和按鈕之間**：填寫、檢查、儲存。空間達 56rem 時，它自成一欄並保持在視線內。
+
+## 關於稅籍編號的四種回應 \{#tax-id\}
+
+稅籍編號可能出兩種不同的錯，而瀏覽器只能判斷其中一種。
+
+<PagePreview name="tax-id" title="關於稅籍編號的四種回應" height={160} tabletHeight={288} phoneHeight={536} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<div class="container-inline max-w(960) mx-auto"><form class="grid grid-cols(1) grid-cols(2)@container(--lg) grid-cols(4)@container(--4xl) gap-md row-gap-lg items-start">
+  <div class="field">
+    <label for="billing-tax-mistyped">Tax ID</label>
+    <input class="input" id="billing-tax-mistyped" autocomplete="off" spellcheck="false" value="12345674" aria-invalid="true" aria-describedby="billing-tax-mistyped-said">
+    <span class="field-error" id="billing-tax-mistyped-said">Look for a typing mistake. These digits do not fit together.</span>
+  </div>
+  <div class="field">
+    <label for="billing-tax-other">Tax ID</label>
+    <input class="input" id="billing-tax-other" autocomplete="off" spellcheck="false" value="12345670" aria-describedby="billing-tax-other-said">
+    <span class="field-hint" id="billing-tax-other-said"><span id="billing-tax-other-name">Registered to Harbor Supply Co.,&nbsp;Ltd.</span> <button type="button" class="link" id="billing-tax-other-take">Use that name</button></span>
+  </div>
+  <div class="field">
+    <label for="billing-tax-nobody">Tax ID</label>
+    <input class="input" id="billing-tax-nobody" autocomplete="off" spellcheck="false" value="12345665" aria-describedby="billing-tax-nobody-said">
+    <span class="field-hint" id="billing-tax-nobody-said">Nobody is registered under this number. You can save it, and correct it later.</span>
+  </div>
+  <div class="field">
+    <label for="billing-tax-silent">Tax ID</label>
+    <input class="input" id="billing-tax-silent" autocomplete="off" spellcheck="false" value="12345675" aria-describedby="billing-tax-silent-said">
+    <span class="field-hint" id="billing-tax-silent-said">The register does not answer. Save it, and we ask again tonight.</span>
+  </div>
+</form></div>
+<script>
+document.getElementById('billing-tax-other-take').addEventListener('click', function () {
+  document.getElementById('billing-tax-other-name').textContent = 'Registered to Harbor Supply Co.,\\u00a0Ltd., as the invoice now says.'
+  this.remove()
+  document.getElementById('billing-tax-other').focus()
+})
+</script>`} />
+
+- **號碼打錯了。** 從長度和檢查碼就看得出來，不必問任何人。欄位在離開時才說明，而不是每按一鍵就說。四種回應中，只有這一種會讓表單無法儲存。
+- **號碼屬於別人。** 登記系統知道名稱。欄位會說出來，按一下就能採用，因為表單上留著舊名稱，和號碼寫錯一樣有可能。
+- **這個號碼沒有人登記。** 上週才成立的公司，可能還沒進到登記系統。欄位會說明這一點，但仍然可以儲存。
+- **登記系統沒有回應。** 號碼先保留，你的伺服器稍後再查一次。不該有人為了這件事再回來一趟。
+
+登記系統也可能只確認號碼、不透露名稱，德國的就是這樣。這時欄位只說號碼存在，不多說別的。
+
+## 查核號碼 \{#checking\}
+
+腳本檢查算術能判斷的部分：台灣是八位數字，日本是十三位數字，德國是 `DE` 加九位數字，並且各自驗算其中用來檢查其他數字的檢查碼。離開欄位時，空格、點號和小寫字母會整理好。其餘由你的伺服器判斷。
+
+`mount(root, { check, save })` 接收兩個函式。`check` 收到國家和號碼，回傳 `{ name }`；登記系統不提供名稱時回傳空物件；號碼不存在時什麼都不回傳。它 reject 時，代表登記系統沒有回應。`save` 收到表單的全部內容，沒有存成時 reject。
+
+- 在伺服器上也檢查一次號碼，並保存查核的日期和回應。你自己的帳冊可能必須同時載明這兩項。
+- 發票上的稅取決於國家和稅籍編號。請在開立發票時由伺服器計算，並顯示在[帳務摘要](/blocks/billing-summary)中，而不是這裡。
+- 這四個國家只是範例。把你需要的國家加進 `countries` 物件：依順序排列的欄位、郵遞區號的格式、這些欄位組成的那一行，以及稅籍編號的規則（如果有的話）。
+
+## 無障礙 \{#accessibility\}
+
+- 區塊是以其 `<h2>` 命名的 `<section>`，發票是以其 `<h3>` 命名的 `<aside>`。發票不是即時區域：它只是重複片刻之前輸入的內容。
+- 每個欄位都有隨國家改變的 `<label>`，以及帳單地址用的 `autocomplete`，因此瀏覽器可以代為填寫。
+- 登記系統的回應，由欄位下方的 `role="status"` 說明。底部那一行也是同樣的狀態區域，在已儲存和未儲存之間切換時讀出。
+- 有缺漏時，按下儲存會把焦點移到第一個有誤的欄位，錯誤訊息以 `aria-describedby` 與欄位相連。
+- 「Use that name」（使用該名稱）會把焦點移到它改過的名稱。儲存或捨棄之後，焦點移到第一個欄位。
+- 發票上的標記是 `<mark>`，因此變更不只靠底色呈現；在強制色彩模式下，它採用系統自己的標記。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['form', 'input', 'select', 'segmented', 'tags', 'mark', 'surface', 'texture', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['billing-summary', 'payment-methods', 'past-due', 'invoice', 'profile-form']} />
+
+<ComponentLinks kind="pages" slugs={['billing', 'settings']} />

@@ -1,0 +1,82 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+An IP allowlist says from which networks a workspace opens, whoever is signed in. The danger is in the block itself: one wrong range shuts out the person who typed it. So it starts from where the reader is, and shows what the list would do to the people who came this week before it does it to anybody. To limit what a script may do, and not where it runs, give it an [API key](/blocks/api-keys) with fewer scopes. To sign out one device, use [active sessions](/blocks/sessions).
+
+<PagePreview name="default" title="IP allowlist" example="ip-allowlist" caption="Remove Taipei office, the network you are in, and look at the three places that change. Then type 198.51.100.0/24, or an address with a mistake in it. Nothing is saved, and nobody is turned away." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **The reader's own address stands on top**, in the size of the title, and beside it the network that lets it in. Few people know their address, and here everything depends on it. When no network covers it any more, the [badge](/components/badge) says so and a button puts that one address on the list.
+- **A list begins on trial.** While it is on trial nobody is turned away, and the people who came are read against it. Every change to the list is seen at once in the second column, on real visits and not on a promise.
+- **Whoever would be turned away comes first.** One of the two works from home in Seoul and needs a line on the list. The other signed in from Lisbon at three in the morning, and is the reason to have a list. The block cannot tell them apart, so it shows the place and the time, and offers "Let in" for either.
+- **A range has a name.** `198.51.100.128/25` means nothing a year later, and "Old VPN" does. Under it stand who added it and when it was last used, which is how one finds the range that can go.
+- **A removed network stays where it was**, says whom that shuts out, and has "Undo" in place of "Remove". There is no question first, since nothing holds until the list is saved.
+- **Shutting oneself out is allowed, and said.** It is right for whoever works from home today and wants the office alone. The [checkbox](/components/checkbox) says it in the first person, and the server gives ten minutes: without a visit from a network on the list, the list goes back on trial.
+- **The foot is one sentence about the reader, then the others.** "You stay in. 2 of the 6 who came would be turned away." It is written again after every change, beside the button it belongs to.
+
+## What a range covers \{#ranges\}
+
+Most people who paste `203.0.113.0/24` have it from somebody else. While they type, the line under the fields says what it is, from its first address to its last with the number of them, and then what it does: whom it lets in, and which ranges it takes in. These are the cases it answers.
+
+- **A mistyped number.** "300 is too high. Each number goes from 0 to 255." It is said on leaving the field, since half an address is not a mistake yet.
+- **An address inside a range**, `198.51.100.9/24`. The range is read as `198.51.100.0/24`, and the line adds: "For 198.51.100.9 alone, leave out the /24."
+- **A range inside another one.** "Taipei office covers this already." It is not added: whoever removed it later would believe that somebody is shut out now, and nothing would have changed.
+- **A range around another one** is added, and the line names what it takes in. The smaller one stays until somebody removes it.
+- **An address from inside the building**, such as `10.0.0.7`. The server never sees it, so the line gives the address that it does see.
+- **IPv6.** A range that ends between two groups is said as what its addresses begin with, "Every address that begins with 2001:db8:4a:". Their number, 25 digits long for this one, helps nobody.
+
+## What the others see \{#turned-away\}
+
+Whoever is turned away has done nothing wrong, and an error page would send them to look for a fault in their account. Say that the workspace does not open from here, which address was seen, and who can change it. The request carries the address, so nobody has to read it out.
+
+<PagePreview name="turned-away" title="What the others see" height={504} tabletHeight={504} phoneHeight={616} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="container-inline max-w(440) mx-auto" aria-labelledby="ip-turned-title">
+  <div class="sheet p-lg flex flex-col gap-lg">
+    <span class="icon-frame" aria-hidden="true"><svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17.9167C7.5 15.4167 4.1667 12.0833 4.1667 8.3333A5.8333 5.8333 0 0 1 15.8333 8.3333C15.8333 12.0833 12.5 15.4167 10 17.9167Z"/><circle cx="10" cy="8.3333" r="2.25"/></svg></span>
+    <div class="flex flex-col gap-2xs">
+      <h2 class="heading" id="ip-turned-title">Atlas Labs does not open from here</h2>
+      <p class="m(0) fg-text-muted (text-wrap:pretty)">It opens only from the networks on its list, and yours is not one of them. Nothing is wrong with your account.</p>
+    </div>
+    <dl class="data-list">
+      <div class="data-list-item"><dt class="data-list-term">You are at</dt><dd class="data-list-value (font-variant-numeric:tabular-nums)">198.51.100.41</dd></div>
+      <div class="data-list-item"><dt class="data-list-term">Signed in as</dt><dd class="data-list-value">Seo-yeon Kim</dd></div>
+      <div class="data-list-item"><dt class="data-list-term">Who decides</dt><dd class="data-list-value">Yi-ching Lin, owner</dd></div>
+    </dl>
+    <div class="flex flex-col gap-sm">
+      <button type="button" class="btn btn-primary">Ask to be let in</button>
+      <p class="m(0) text-xs fg-text-muted (text-wrap:pretty)">Your name and this address go with it. Your other workspaces open as before.</p>
+    </div>
+  </div>
+</section>`} />
+
+Show it after the sign-in and not before. To a stranger, the name of the owner and the fact that there is a list are already an answer.
+
+## On your server \{#server\}
+
+`mount(root)` returns the function that stops the example and puts the page back. It takes three options.
+
+- `address` is the reader's address as the server sees it. A page cannot find it out by itself. Behind a proxy, take it from the header that your own proxy writes, and never from one that the browser may send.
+- `on` says whether the list is in force when the page opens.
+- `save({ on, networks, back })` keeps the list. `networks` holds a `name` and a `range` for each, and `back` is the number of minutes after which the list goes back on trial, or 0. It rejects when nothing was changed, and the sentence in the foot says so.
+
+`ranges.js` beside it reads what was typed and compares ranges, without a page, so the server can use the same file. Read the range again there, and check again that the reader stays in: between opening the page and saving, a laptop can change its network.
+
+Keep one row for each person and not one for each visit. When somebody came from several places, show the one that would be turned away; that is Haruto's case, who is also in the Taipei office on most days. Write every change of the list to the [audit log](/blocks/audit-log), with the ranges before and after.
+
+## Accessibility \{#accessibility\}
+
+- The block is a `<section>` named by its `<h2>`. The networks and the visits are sections with an `<h3>`, each a real list whose rows have an `<h4>`.
+- "Remove" and "Let in" carry the name of their row in an `sr-only` ending: "Remove Tokyo office", "Let in Seo-yeon Kim".
+- A change is said once, in a `role="status"` line: what was done, and then the sentence of the foot. What a range covers is said on leaving the field, not at every key.
+- Both fields point to the line under them with `aria-describedby`. A wrong one takes `aria-invalid="true"` and the focus.
+- The focus stays on the button that was pressed. "Let this address in" goes away when it has done its work, and the focus moves to the address.
+- On a narrow page the networks stand over the visits. When "Let in" adds a row above, the page scrolls by the height of it, so the button stays under the finger.
+- Red is never alone: "Would be turned away" and "Not on the list" say it in words.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['surface', 'list', 'badge', 'button', 'input', 'checkbox', 'avatar', 'icon-frame', 'heading', 'data-list', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['api-keys', 'sessions', 'audit-log', 'single-sign-on', 'two-factor', 'webhooks']} />

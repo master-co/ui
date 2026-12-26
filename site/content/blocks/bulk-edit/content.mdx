@@ -1,0 +1,98 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+Bulk edit is the form for changing several records at once, after they have been selected in a list. It starts from what the records have now: the one value they share, or the different ones with how many have each. Selecting, and quick actions such as archive or delete, belong to the [table view](/blocks/table-view); use this block when the reader has to choose new values. For one record, use an ordinary [form](/components/form).
+
+<PagePreview name="default" title="Bulk edit" example="bulk-edit" touchHeight={{ desktop: 752, tablet: 832, phone: 1152 }} caption="A new owner has been chosen. Press the box beside Beta three times, add a tag, then change the customers. One of them is refused. Nothing leaves this preview." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+## What is in it \{#anatomy\}
+
+- **What they have now is a bar, and it comes before the control.** Four customers are Kenta's, two are Yi-ching's and two are Po-han's. A bar in one piece is a value they share. An empty field, or the word "Mixed", would leave out the one thing the reader needs to know before changing it.
+- **A field that is left alone stays as it is in every record.** Each control starts at "Leave as it is" in a quieter ink, and only what was chosen is sent. An empty field never means "make it empty".
+- **To clear a field is a choice of its own.** "Nobody" and "No region" are options in the list, so nobody empties eight customers by overlooking something.
+- **Each choice says what it does.** "6 change, 2 have it already" stands beside the owner as soon as one is chosen. A choice that changes nothing says that too.
+- **One sentence says it all before anything happens.** "All 8 customers change: owner in 6, tags in 3." The number counts the records that will really be different, and the button repeats it.
+- **What cannot be changed is named at the top.** Harbor Supply was selected too, but it is locked. It is out of every count from the start, with the reason, and not an error after the work is done.
+- **A refusal does not undo the rest.** Somebody may be editing a customer at the moment you save. The others are changed, the foot of the form says which one was not and why, and it can be tried again on its own.
+- **It is undone, not confirmed.** Undo gives each record what it had before, Kenta to four customers and Po-han to two, which nobody could restore by hand. The choices come back with it, to be corrected.
+- **The bars show the result.** After the change they are drawn from the records as they are now, so the owner is one long piece and a short one for the customer that was refused.
+
+## Mixed boxes and tags \{#mixed\}
+
+A checkbox can say yes, no, and with a dash that the records differ. What it lacks is a way back to the dash: the browser turns a dash into a check, and from then on there are two states. Here each press goes one further, to all, to none and back to "Leave as it is", and the words beside the box say where it stands. Where all records agree there are only two steps.
+
+Tags are never replaced as a set. A field with "Beta, Case study" in it would write both on every customer and take away the tags that were not shown. So each tag has a box of its own that puts it on the customers that lack it or takes it off those that have it, and a tag nobody touched stays where it is. A new tag is typed under them. If it exists already, whatever its capitals, its own box is ticked instead.
+
+## When some are refused \{#refused\}
+
+With hundreds of records the names do not fit in a sentence, and the reader may be on another page when it is done. The result is then a card of its own: how many changed and to what, who did not and why, and until when it can be undone.
+
+<PagePreview name="refused" title="When some are refused" height={456} tabletHeight={456} phoneHeight={512} bodyClass="p-lg bg-surface-base fg-text-body text-sm" caption="The buttons lead nowhere in this preview." html={`<section class="sheet container-inline max-w(560) mx-auto" aria-labelledby="bulk-edit-result-title">
+  <header class="flex flex-col gap-2xs px-lg px-md@container(width<12rem) pt-md pb-sm">
+    <h2 class="heading heading-sm" id="bulk-edit-result-title">211 of 214 customers changed</h2>
+    <p class="m(0) (text-wrap:balance)">Their owner is Yi-ching Lin now, and they have the tag Handover. Finished at 14:32.</p>
+  </header>
+  <div class="px-lg px-md@container(width<12rem) pb-xs">
+    <h3 class="heading heading-xs pt-xs pb-3xs">3 stay as they were</h3>
+    <ul class="list list-wrap" aria-label="Customers that did not change">
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#harbor-supply">Harbor Supply</a></p>
+          <p class="list-description">Misaki has locked it until its payment arrives.</p>
+        </div>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#linden-clinic">Linden Clinic</a></p>
+          <p class="list-description">Kenta was editing it at that moment.</p>
+        </div>
+      </li>
+      <li class="list-row">
+        <div class="list-body">
+          <p class="list-title"><a class="list-link" href="#bramble">Bramble Books</a></p>
+          <p class="list-description">It was merged into another customer in the meantime.</p>
+        </div>
+      </li>
+    </ul>
+  </div>
+  <footer class="flex flex-wrap items-center justify-between gap-md px-lg px-md@container(width<12rem) py-md bt(1) bt-solid b-line-hair">
+    <p class="m(0) fg-text-muted (flex:1_1_12rem)">You can undo it until tomorrow at 14:32.</p>
+    <div class="flex flex-wrap gap-xs grow(1) grow(0)@container(--lg)">
+      <button type="button" class="btn grow(1)">Undo</button>
+      <button type="button" class="btn btn-primary grow(1)">Edit these 3</button>
+    </div>
+  </footer>
+</section>`} />
+
+Where many are refused for one reason, give the reason once with its count, "18 are locked", and the names behind it in an [accordion](/components/accordion).
+
+## What needs a script \{#script\}
+
+`edit.js` knows nothing of the page. `values(records, key)` counts what the records have, `changed(record, change)` gives a record as it will be, and `effect(records, change)` says how many become different, in all and by field. The sentence, the button and the lines beside the fields all read from it, so they cannot disagree.
+
+A change holds only what was chosen, and tags apart from the rest:
+
+```js
+{ owner: 'yiching', tags: { Beta: true, Asia: false } }
+```
+
+- `mount(root, { records, change, send, restore })` starts the example. `send(names, change)` answers with the records it refused, each with a reason, and `restore(records)` puts back what they had. When `send` rejects, the foot says that nothing has changed, and the choices stay.
+- Send what is to change and not the whole records. Whatever somebody else saved in the meantime then stays as they left it.
+- When everything that matches a filter was selected and not only one page, the browser does not have the records. Let the server count the values, and send it the filter instead of a list of names.
+- The dash is a property and not an attribute, so the markup cannot carry it. For a form that has to work before the script, give a mixed yes or no three [radios](/components/radio): Leave as it is, On, Off.
+
+## Accessibility \{#accessibility\}
+
+- The form is named by its `<h2>`, and each control by the name of its field. What the choice does is tied to the control with `aria-describedby`, so it is read with it.
+- Each bar is a list. A screen reader hears "Kenta 4, Yi-ching 2, Po-han 2", and nothing depends on telling the shades apart.
+- A box with a dash is announced as mixed or partially checked. The words beside it change with each press, since "checked" alone does not say that it means all 8.
+- The sentence at the foot is a `role="status"`, so it is read when it changes. The button says the same number.
+- While the change is on its way the fields are `inert`, and the button keeps the focus with `aria-busy="true"`. Then the focus moves to Undo, and after Undo back to the button.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['breakdown', 'checkbox', 'select', 'meter', 'tags', 'form', 'button']} />
+
+<ComponentLinks kind="blocks" slugs={['table-view', 'saved-views', 'import-mapping', 'save-bar', 'merge-records', 'tasks']} />

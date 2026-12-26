@@ -1,0 +1,107 @@
+---
+title: "장애 대응"
+description: "장애를 고치는 팀이 모이는 방입니다. 누가 지휘하는지, 무엇을 시도했는지 보여 주고, 고객에게 보낼 다음 업데이트를 초안으로 마련하며, 언제까지 보내야 하는지 시계가 말해 줍니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+장애 대응 페이지는 팀이 장애를 처리하려고 모이는 방입니다. 무엇이 고장 났고 누가 영향을 받는지, 언제부터인지, 누가 지휘하는지, 무엇을 시도했는지, 고객이 다음 소식을 언제 듣는지가 여기에 있습니다. 고객이 읽는 것은 [상태 페이지](/pages/status)이고, 이 페이지는 고치는 사람들이 봅니다. 내일까지 미뤄도 되는 일은 [이슈 상세](/blocks/issue-detail)에, 평소에 워크스페이스에서 일어나는 일은 [활동 피드](/blocks/activity-feed)에 있습니다.
+
+<PagePreview name="default" title="장애 대응" example="incident" caption="업데이트를 보내고 타임라인에 자리 잡는 것을 보세요. 지휘를 넘기면 Kenta Nakamura가 몇 초 뒤에 수락합니다. Resolved(해결됨)를 골라 페이지가 먼저 무슨 말을 하는지 본 다음, 장애를 종료하고 “It came back”(다시 발생함)을 눌러 보세요." />
+
+블록은 복사해 사용하는 마크업입니다. 페이지의 텍스트 색상과 크기를 따르며, 미리보기에서는 body에 `fg-text-body text-sm` 클래스를 설정합니다. 각 블록은 크기 컨테이너이므로 자체 너비에 맞춰 배치가 바뀝니다.
+
+## 구성 요소 \{#anatomy\}
+
+- **늦게 들어온 사람도 맨 위만 읽으면 상황을 압니다.** 상태, 고장 난 것, 영향을 받는 사람, 지금 실패하는 요청의 비율과 처음부터의 변화를 그린 선, 그리고 얼마나 이어졌는지가 있습니다. 설명해 주려고 일을 멈출 필요가 없습니다.
+- **한 사람이 지휘하고, 그 이름은 항상 보입니다.** 지휘를 넘길 때는 상대방에게 먼저 묻습니다. 상대방이 수락할 때까지 지휘는 있던 사람에게 남고 페이지도 그렇게 말하므로, 지휘하는 사람이 없는 순간은 없습니다.
+- **다음 메시지에는 시각이 정해져 있습니다.** 이 팀은 업데이트 간격을 30분으로 정했습니다. 그래서 [배지](/components/badge)가 그 시각까지 남은 시간을 세고, 마지막 5분에는 경고 색조로 바뀌며, 그 뒤에는 얼마나 늦었는지 말합니다.
+- **메시지 초안은 지금까지 한 일로 만듭니다.** 서버가 타임라인을 바탕으로, 고른 상태에 맞춰 씁니다. 사람이 입력한 말은 절대 바꾸지 않으며, 초안은 “Use the draft”(초안 사용) 뒤에서 기다립니다.
+- **타임라인은 저절로 쓰입니다.** 업데이트를 보내거나, 지휘가 바뀌거나, 메모를 남기면 사람과 시각이 적힌 줄이 하나씩 늘어납니다. 측정값도 줄을 더하는데, 얼굴 자리에 점이 있어서 사람과 수치가 한눈에 구분됩니다.
+- **장애는 다시 발생할 수 있습니다.** 그러면 페이지가 배지와 타임라인에서 그렇게 말하고, 끝난 것처럼 보였던 대목도 읽을 수 있게 남겨 둡니다. 트래픽을 되돌린 것은 비율이 1% 아래로 내려간 지 1분 뒤였고, 그것이 가장 먼저 살펴볼 점입니다.
+- **Resolved는 수치와 맞춰 봅니다.** 요청이 아직 실패하고 있으면, 종료하기 전에 얼마나 실패하는지 페이지가 말합니다. 막지는 않습니다. 지휘하는 사람이 더 잘 알 수도 있기 때문입니다.
+- **종료하면 할 일이 남습니다.** 타임라인에서 드러난 것이 메시지가 있던 자리에 [체크리스트](/components/checklist)로 놓이고, 항목마다 이름과 날짜가 있습니다.
+
+가장 최근 이벤트는 맨 위, 곧 새로 적는 자리에 있습니다. 긴 기록의 중간은 “Show 6 earlier events”(이전 이벤트 6개 보기) 뒤로 접히고, 맨 처음은 그 아래에 계속 보입니다.
+
+## 늦은 업데이트 \{#late\}
+
+고치는 데 매달린 사람은 소식을 알리는 일을 잊습니다. 배지는 위험 색조로 바뀌고, 힌트는 고객이 얼마나 기다렸는지 말합니다. 초안이 가장 도움이 되는 때가 이때입니다. 달라진 것이 없어도 초안은 사실 그대로를 말합니다.
+
+<PagePreview name="late" title="늦은 업데이트" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={488} tabletHeight={488} phoneHeight={512} html={`<form class="sheet container-inline flex flex-col gap-md w-full max-w(440) mx-auto px-md px-xs@container(--max-3xs) px-lg@container(--md) py-lg" aria-labelledby="incident-late">
+  <div class="flex flex-col gap-3xs">
+    <h2 class="heading heading-sm" id="incident-late">Next update to customers</h2>
+    <p class="flex flex-wrap items-center gap-xs m(0)"><span class="badge badge-dot badge-danger max-w-full"><span class="badge-label">4 minutes late</span></span><span class="fg-text-muted">at <time datetime="2026-12-17T10:35+08:00">10:35</time></span></p>
+  </div>
+  <label class="field">Status
+    <select class="select" name="incident-late-status"><option class="select-option">Investigating</option><option class="select-option" selected>Identified</option><option class="select-option">Monitoring</option><option class="select-option">Resolved</option></select>
+  </label>
+  <label class="field">Message
+    <textarea class="input input-auto" name="incident-late-message" aria-describedby="incident-late-hint" required>Requests through Frankfurt are still failing, about one in twenty-five. Half of the region’s traffic goes through Tokyo and Washington again, and we are waiting for the share to fall.</textarea>
+  </label>
+  <p class="m(0) fg-text-muted" id="incident-late-hint">Customers last heard from us 34 minutes ago. Write to them even if nothing has changed.</p>
+  <div><button type="submit" class="btn btn-primary">Send the update</button></div>
+</form>`} />
+
+## 장애가 끝난 뒤 \{#over\}
+
+페이지는 남고, 사람들이 이 페이지로 링크를 겁니다. 끝난 시각은 장애가 멎은 때이지 누군가 종료한 때가 아닙니다. 요청은 10:50에 정상으로 돌아왔고, 팀은 30분을 기다렸다가 그렇게 알렸습니다. 첫 번째 미리보기에서는 요청이 아직 실패하는 동안 종료하므로 두 시각이 같습니다.
+
+<PagePreview name="over" title="종료된 장애" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={488} tabletHeight={488} phoneHeight={616} html={`<section class="sheet container-inline w-full max-w(640) mx-auto overflow-hidden" aria-labelledby="incident-over">
+  <header class="flex flex-col items-start gap-xs px-md px-xs@container(--max-3xs) px-lg@container(--md) pt-lg pb-md">
+    <span class="badge badge-success badge-dot max-w-full"><span class="badge-label">Resolved at 11:20</span></span>
+    <h2 class="heading heading-lg" id="incident-over">Requests through Frankfurt are failing</h2>
+    <p class="m(0) fg-text-muted">It lasted 1 hour 38 minutes, from 09:12 to 10:50. Ji-hoon Park led.</p>
+  </header>
+  <div class="flex flex-col gap-md px-md px-xs@container(--max-3xs) px-lg@container(--md) py-lg bg-surface-inset (--surface-color:var(--color-surface-inset)) bt(1) bt-solid b-line-hair">
+    <div class="flex flex-col gap-3xs">
+      <h3 class="heading heading-sm" id="incident-over-todo">Left to do</h3>
+      <p class="m(0) fg-text-muted">Taken from the time line.</p>
+    </div>
+    <ul class="checklist" aria-labelledby="incident-over-todo">
+      <li class="checklist-item">
+        <label class="checklist-label flex-wrap@container(--max-3xs)">
+          <input type="checkbox" class="checkbox" checked>
+          <span class="checklist-body (flex:1_1_7rem)@container(--max-3xs)"><span class="checklist-title">Move traffic back a quarter at a time</span><span class="checklist-description">Kenta Nakamura. The second half at once was too much.</span></span>
+          <span class="checklist-end fg-text-muted whitespace-nowrap"><time datetime="2026-12-21">Mon 21 Dec</time></span>
+        </label>
+      </li>
+      <li class="checklist-item">
+        <label class="checklist-label flex-wrap@container(--max-3xs)">
+          <input type="checkbox" class="checkbox">
+          <span class="checklist-body (flex:1_1_7rem)@container(--max-3xs)"><span class="checklist-title">Write what happened</span><span class="checklist-description">Ji-hoon Park. The time line is the first draft.</span></span>
+          <span class="checklist-end fg-text-muted whitespace-nowrap"><time datetime="2026-12-22">Tue 22 Dec</time></span>
+        </label>
+      </li>
+      <li class="checklist-item">
+        <label class="checklist-label flex-wrap@container(--max-3xs)">
+          <input type="checkbox" class="checkbox">
+          <span class="checklist-body (flex:1_1_7rem)@container(--max-3xs)"><span class="checklist-title">Ring at 2%, not at 5%</span><span class="checklist-description">Yi-ching Lin. No alert rang when it came back.</span></span>
+          <span class="checklist-end fg-text-muted whitespace-nowrap"><time datetime="2026-12-25">Fri 25 Dec</time></span>
+        </label>
+      </li>
+  </ul>
+  </div>
+</section>`} />
+
+이런 목록은 짧습니다. 한숨 돌린 순간에 떠올린 열두 가지보다 실제로 할 세 가지가 더 값집니다.
+
+## 스크립트가 필요한 동작 \{#script\}
+
+스크립트가 없어도 페이지는 전부 읽을 수 있습니다. `mount(root, { now, send, ask })`는 시계와 사람이 하는 일을 더합니다. `now`는 시각을 반환하고, `send`는 업데이트를 게시하며, `ask`는 누군가에게 지휘를 부탁하고 그 사람이 수락하면 resolve합니다. `send`가 reject하면 메시지는 필드에 그대로 있고, 힌트가 전송되지 않았다고 말합니다. 타임라인은 서버가 응답한 뒤에 쓰므로, 거기에 있는 줄은 실제로 일어난 일입니다.
+
+미리보기의 시계는 10:27에 시작해 흘러갑니다. 실제 페이지는 다른 사람들이 더한 줄을 서버에서 오는 대로 받아 같은 목록에 넣습니다.
+
+## 접근성 \{#accessibility\}
+
+- 페이지는 제목으로 이름을 붙인 `<section>`이고, 다음 업데이트와 타임라인도 각자의 제목으로 이름을 붙입니다. 마크업과 휴대폰에서는 메시지가 타임라인보다 먼저 옵니다. 누군가 기다리고 있는 것이기 때문입니다.
+- 타임라인은 `<ol reversed>`이고, 모든 시각은 시간대가 있는 `<time>`입니다.
+- 색조마다 말이 있습니다. “Due in 8 minutes”(8분 남음), “4 minutes late”(4분 늦음), “Came back at 10:25”(10:25에 다시 발생)입니다. 비율을 그린 작은 선에는 그 흐름을 말하는 레이블이 있습니다.
+- 남은 시간은 라이브 영역이 아닙니다. 라이브 영역이라면 1분마다 말할 것입니다. 상태 줄은 업데이트할 때가 되었다는 것을 한 번 알리고, 버튼을 누를 때마다 결과를 알립니다.
+- 포커스는 사용자가 하던 일에 머뭅니다. 메모를 더한 뒤에는 메모 필드에, 누군가에게 부탁한 뒤에는 “Keep the lead”(지휘 유지)에, 종료한 뒤에는 “Left to do”(남은 할 일)에, 다시 연 뒤에는 상태에 놓입니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['timeline', 'badge', 'sparkline', 'select', 'input', 'menu', 'checklist', 'avatar', 'button', 'surface', 'heading']} />
+<ComponentLinks kind="blocks" slugs={['alert-rule', 'issue-detail', 'activity-feed', 'log-viewer', 'meeting-notes']} />

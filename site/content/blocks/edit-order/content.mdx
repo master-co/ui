@@ -1,0 +1,67 @@
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+Edit order is for the hours between paying and packing, when somebody sees that one bowl would do or that the parcel goes to the wrong door. The order is paid, so the only sum that matters is the difference. Before the payment the same changes belong in the [cart](/blocks/cart). Once the parcel has left there is the [order tracking](/blocks/order-tracking), and once it has arrived the [return request](/blocks/return-request).
+
+<PagePreview name="default" title="Edit order" example="edit-order" touchHeight={{ desktop: 816, tablet: 816, phone: 1360 }} caption="Take something out, add the throw, or press the plus of the bowl to have the order as it was. Choose four cups and confirm: somebody else takes that set first." />
+
+Blocks are markup to copy. They take the page's own text color and size; the previews set `fg-text-body text-sm` on the body. Each block is a size container, so it reflows by its own width.
+
+Lead here with a "Change" button beside the order, in the [order history](/blocks/order-history) and in its [confirmation](/blocks/order-confirmation), for as long as it can still change.
+
+## What is in it \{#anatomy\}
+
+- **The difference is the bill.** The [ticket](/components/ticket) says "You get back $48.30" or "You pay $25.20 more", then what it is made of, the tax too. The old total and the new one stand on the stub, for whoever wants to check.
+- **The end is an hour and a day**, in the line under the title. "Within 48 hours" would have to be counted from a time nobody remembers. In the last hour the line counts the minutes.
+- **Everything is changed where it stands**: the size in a [select](/components/select), how many in a [stepper](/components/stepper), the address under the list. The amount that was paid stays beside the new one, struck.
+- **What is taken out stays in its place**, faded, with "Put it back". The list keeps its order, and a slip costs one press.
+- **One thing can be added, and it is one the shopper saved.** This page is for putting an order right. A row of recommendations would make a second shop of it.
+- **The button says what it does**: "Change the order", "Pay $25.20 more" or "Cancel the order". It is there once something differs, and nothing happens before it is pressed.
+- **An order with nothing left in it is canceled**, and the ticket says so before the button does. Delivery comes back too. "Cancel the whole order" is on the page while nothing is changed, and takes everything out in one press, to be confirmed like any other change.
+- **"Undo everything" goes back to the order as it was paid**, the address as well.
+
+From 42rem of block the ticket stands in a second column, and stays in view on a screen that is tall enough for it. In a narrower one it follows the list, so a bar at the foot of the screen carries the sum until the ticket comes into view. The bar leads to the bill, and the button that confirms is only there.
+
+## Somebody else was first \{#taken\}
+
+One thing can make the whole change fail: the last set was sold while the reader chose. The set goes back to the size that was paid for, the size that is gone can no longer be chosen, and the ticket holds the new sum. The other changes are not saved either, since the reader said yes to another amount.
+
+<PagePreview name="taken" title="The last one is gone" example="edit-order-taken" touchHeight={{ desktop: 816, tablet: 816, phone: 1456 }} caption="Four cups can no longer be chosen. The other change is still there, to confirm or to undo." />
+
+## Too late \{#late\}
+
+The parcel is packed at the hour that was named, also for somebody who has the page open. Then the form gives way to a list of what was not changed, and each line says what can be done about it now: one bowl can be sent back, and the throw can be ordered on its own. The ticket says that no money has moved.
+
+<PagePreview name="late" title="Too late" example="edit-order-late" caption="What was not changed, and what can still be done about each of it." />
+
+Send the page like this too, when somebody follows an old link. With nothing to list, the title and the ticket are enough.
+
+## What needs a script \{#script\}
+
+`main.js` works out the difference, holds the order until it is confirmed and watches the time. What was paid for is in the markup: `data-price` and `data-ordered` on each line, the `selected` size and address, and on the root `data-left`, the seconds until the parcel is packed. The server counts those, so a wrong clock on a phone changes nothing. The numbers in the fields may already differ from what was paid, as in the preview above.
+
+`mount(root, { save })` takes one option:
+
+- `save` receives `{ lines, address, difference }` when the button is pressed: each line with its `key`, `count` and `size`, and the difference in cents. The page changes once the promise resolves.
+- When it rejects with `{ gone: 'four' }`, that size has sold out, and the page asks again with the new sum. The `key` of a line does the same for a thing without sizes.
+- When it rejects with `{ closed: true }`, the parcel is being packed, and the page shows what was not changed.
+- After any other error everything stays as it was written, with a line that says no money has moved.
+
+Without the option the example answers itself: it takes everything except the set with four cups. In a shop the server works out the difference again and compares it with the one it was sent. If the two differ, it asks again and charges nothing. When the bank asks the cardholder to confirm the payment, let that happen before the promise resolves.
+
+## Accessibility \{#accessibility\}
+
+- Each change is said in a `role="status"` line with what it comes to: "Ceramic napkin rings, taken out. Now you get back $25.20."
+- <kbd>Enter</kbd> in a quantity settles the number. In most forms it would press the button at the end, and here that button moves money.
+- The focus is never lost with what it was on. After "Take out" it is on "Put it back", after that on the name of the thing, and after confirming on the title, which has changed. When the time runs out under the reader's hands it is on the title too.
+- While the shop answers, the button keeps the focus and has `aria-busy="true"`. The list is `inert`, so the order cannot change under an answer.
+- A set that has sold out is announced with `role="alert"`, together with the new sum.
+- Old amounts are in `<s>` after a hidden "Was", since a line through a number is not read out.
+- The time limit is a real one, so it cannot be extended. It is written out from the start, and said again when ten and when two minutes are left.
+- On a touch screen the selects and the steppers are 44px tall.
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['ticket', 'stepper', 'select', 'price', 'alert', 'surface', 'button', 'figure']} />
+
+<ComponentLinks kind="blocks" slugs={['order-history', 'order-tracking', 'return-request', 'cart', 'line-items', 'variant-picker']} />

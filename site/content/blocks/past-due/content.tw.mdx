@@ -1,0 +1,105 @@
+---
+title: "付款逾期"
+description: "把失敗的訂閱扣款處理好：用白話說明銀行的理由，把歷次嘗試和最後期限排在一條線上，並能當場改用另一張卡、重試或從銀行帳戶扣款。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+付款逾期區塊用在訂閱續約時扣款失敗，而在那之前好幾個月都一切正常。這時沒有人正在結帳：打開它的人有一個還在運作的工作區、一封讓人擔心的信，以及一個過了就會有東西停擺的日期。它說明銀行為什麼拒絕、已經試過什麼、接下來哪一天會發生什麼，並讓人當場付款。同一個主題另外還有兩處：[付款方式](/blocks/payment-methods)管理卡片，並提醒哪一張[即將過期](/blocks/payment-methods#expired)；[結帳](/pages/checkout#declined)呈現購買當下遭拒的卡片。這個區塊則從續約扣款已經失敗之後開始。
+
+<PagePreview name="default" title="付款逾期" example="past-due" caption="再試一次那張 Visa：銀行會再次拒絕，這次是另一個理由，按鈕也隨著理由改變。銀行帳戶需要三個工作天。不會扣任何款項。" />
+
+區塊提供可直接複製的標記，沿用頁面的文字顏色和字級。預覽在 body 上設定 `fg-text-body text-sm`。每個區塊都是尺寸容器，會依自身寬度重新排列。
+
+## 組成 \{#anatomy\}
+
+- **先說什麼還在運作。** 「Nothing has stopped, and nothing will before Friday 15 January」（目前什麼都沒停，1 月 15 日星期五之前也不會停）回答了第一個問題。金額排在後面，因為還在擔心網站是不是停了的時候，沒有人會去看金額。
+- **整件事的經過是一條日期線。** 兩次遭拒、今天、下一次嘗試和最後期限，都排在橫向的[時間軸](/components/timeline#horizontal)上。在手機上，它是一份由上往下讀的清單。
+- **會發生的事，在發生之前就寫出來。** 「We try the Visa once more, by ourselves」（我們會自動再試一次這張 Visa）讓人知道可以等。最後期限那一天說明什麼會下線、什麼會保留，以及如何恢復。
+- **理由用一般人的話說。** 寫「There was not enough money behind the Visa」（這張 Visa 的餘額不足），不寫 `insufficient_funds`，也不寫「Your payment could not be processed」（無法處理你的付款）。
+- **理由決定按鈕。** 因為餘額不足遭拒之後，它是「Try the Visa again」（再試一次這張 Visa）；銀行要向持卡人確認時，它是「Confirm it with the bank」（向銀行確認）。叫人把同一件事試第三次，對誰都沒有幫助。
+- **每種付款方式都說明選了之後會怎樣。** 這些[選項](/components/choice)是已登記的付款方式，再加上一個還沒登記的。從銀行帳戶扣款需要三個工作天，會在最後期限之前入帳。
+- **每次有了回應，這條線就重寫一次。** 今天那一點隨著文字變成紅色、藍色或綠色，後面的日子也跟著改變。一月的款項付清之後，最後期限消失，由下一次扣款取代它的位置。
+- **讀到的人，未必是付錢的人。** 底部有一個可以把[發票](/blocks/invoice)寄出去的連結，還有一句話說明工作區的其他人看得到什麼。
+
+## 再次遭拒時 \{#reasons\}
+
+銀行以代碼回應。代碼有好幾十種，對頁面來說分成四類就夠了：
+
+| 銀行的意思 | 頁面怎麼說 | 按鈕做什麼 |
+| --- | --- | --- |
+| 餘額不足 | There is still not enough money behind it.（餘額仍然不足。） | 再試一次 |
+| 需要持卡人確認 | The bank wants to hear from you that this payment is yours.（銀行想向你確認，這筆付款是你本人所為。） | 打開銀行自己的頁面 |
+| 卡片已過期 | The Visa has expired, so it takes another card.（這張 Visa 已過期，需要另一張卡。） | 接著改用另一張卡 |
+| 遭拒但沒有說明理由 | The bank gave no reason. Ask the bank, or pay another way.（銀行沒有說明理由。請詢問銀行，或用其他方式付款。） | 再試一次 |
+
+代表卡片遺失或遭竊的代碼不要顯示出來，只說銀行沒有說明理由：螢幕前的人可能不是持卡人。
+
+完全沒有收到回應時，款項可能已經付了。這時區塊會說明可能已經付款，並請對方先查看發票再重試。同一張發票的每次嘗試都附上同一個金鑰，也就是冪等性金鑰（idempotency key），按兩次也絕不會重複扣款。
+
+`mount(root, { pay, confirm })` 接收兩個函式。`pay` 收到所選的付款方式，回傳實際用什麼付款；如果款項不是當天入帳，也一併回傳入帳的日期。它 reject 時帶有 `reason`：`funds`、`confirm`、`expired` 或 `refused`。`confirm` 打開銀行自己的頁面，回傳的內容和 `pay` 相同。
+
+## 成員看到的內容 \{#member\}
+
+成員不能付款，但還是需要知道有東西可能會停擺。他們看到日期、它對自己的工作有什麼影響，以及一件能做的事：提醒可以付款的人。
+
+<PagePreview name="member" title="其他人看到的內容" height={328} tabletHeight={328} phoneHeight={416} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="sheet container-inline max-w(600) mx-auto (overflow-wrap:break-word)" aria-labelledby="past-due-member-title">
+  <div class="flex flex-col gap-md p-lg">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-sm" id="past-due-member-title">Atlas Labs has a bill to pay by Friday 15&nbsp;January</h2>
+      <p class="m(0) (text-wrap:pretty)">Until then nothing changes for you. If it is still open that day, Storefront stays online, the other eleven projects go offline, and you cannot deploy until it is paid.</p>
+    </header>
+    <ul class="list list-wrap" aria-label="Who can pay it">
+      <li class="list-row">
+        <span class="avatar list-media"><img class="avatar-image" src="/demo/people/yiching-lin.webp" alt="" width="256" height="256"></span>
+        <div class="list-body">
+          <h3 class="list-title">Yi-ching Lin</h3>
+          <p class="list-description">Owner, and can pay it</p>
+        </div>
+        <span class="list-end"><button type="button" class="btn btn-sm" id="past-due-member-remind">Remind them</button></span>
+      </li>
+    </ul>
+    <p class="m(0)" role="status" id="past-due-member-told">They have known since Friday, and Po-han reminded them this morning.</p>
+    <p class="m(0) text-xs fg-text-muted">The amount and the reason are for Yi-ching alone.</p>
+  </div>
+</section>
+<script>
+{
+  const remind = document.getElementById('past-due-member-remind')
+  remind.addEventListener('click', function () {
+    if (remind.getAttribute('aria-disabled') === 'true') return
+    remind.setAttribute('aria-disabled', 'true')
+    remind.textContent = 'Reminded'
+    document.getElementById('past-due-member-told').textContent = 'You reminded them just now. You can do so again tomorrow.'
+  })
+}
+</script>`} />
+
+- **沒有金額，也沒有理由。** 同事的卡片餘額不足，不關其他人的事。日期才與他們有關。
+- **指名誰可以付款**，並說明對方是否已經知道。如果今天早上已經有人提醒過，下一個人就不必再提醒。
+- **每人每天提醒一次。** 按鈕留在原位，改寫成「Reminded」（已提醒），就沒有人會為了確認而連按五次。
+
+## 中間這段日子 \{#days\}
+
+- 挑合理的日子重試：幾天之後、星期五，或每月一號。不要在凌晨三點試，也不要天天試，因為發卡組織會計算遭拒的次數。
+- 每次都寫信，附上理由、下一個日期和通往這個區塊的連結。
+- 最後期限過了，仍要把所有內容保留一段時間。這裡下線的專案都還留著，付款之後就會恢復原樣。
+- 款項一入帳，就從每個開著的頁面上移除這個區塊。
+
+## 無障礙 \{#accessibility\}
+
+- 區塊是以其 `<h2>` 命名的 `<section>`。日期是由 `<time>` 元素組成的有序清單，每個狀態除了彩色圓點，都以文字說明。
+- 所選的方式會怎麼進行，寫在按鈕旁的一行。它一開始就預留兩行的空間，因此內容改變時什麼都不會移動。
+- 遭拒時，由同一行中的 `role="alert"` 說明。焦點留在按鈕上，而按鈕的名稱已經變成下一步。
+- 詢問銀行期間，按鈕是 `aria-busy` 並保有焦點，各個選項則停用。
+- 付款之後，焦點移到標題，標題說明一月的款項已經付清。
+- 成員按下提醒之後的結果，由 `role="status"` 說明。按鈕此時是 `aria-disabled`，因此焦點仍能移到它上面，內容也讀得到。
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['timeline', 'choice', 'radio', 'price', 'surface', 'list', 'avatar', 'button', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['payment-methods', 'billing-summary', 'billing-details', 'invoice', 'cancel-plan', 'trial']} />
+
+<ComponentLinks kind="pages" slugs={['checkout', 'billing']} />

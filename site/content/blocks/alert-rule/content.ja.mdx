@@ -1,0 +1,107 @@
+---
+title: "アラートルール"
+description: "オンコールの人のための、アラートのルールです。測るもの、しきい値、続く時間、呼び出す人を決めます。書きながら過去 14 日間で試すので、鳴りすぎるルールに、先に気づけます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+アラートルールは、測定値を見張り、しきい値を超えたときに誰かを呼び出します。ルールを見ただけでは、それが月に 1 回なのか、週に 40 回なのか、誰にもわかりません。そこでこのブロックは、書いている途中のルールを過去 14 日間に当てはめ、何回鳴っていたはずかを伝えます。デプロイの失敗のような出来事に反応するルールは、[自動化ルール](/blocks/automation)です。どの知らせをどこで受け取るかは、本人が[通知の設定](/blocks/notification-settings)で決めます。
+
+<PagePreview name="default" title="アラートルール" example="alert-rule" caption="「At night only over 5%」（夜間は 5% を超えたときだけ）を押してください。続けて、しきい値を 0.5 と 9 にして、チャートの上の行を読んでみてください。少し後にもう一度鳴るようにすると、同じ障害が 2 回と数えられます。点にポインターを合わせると、いつ鳴っていたはずかがわかります。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **結果を、ページで最も大きく示します。** 「It would have rung 5 times in 14 days」（14 日間で 5 回鳴っていたはずです）は、キーを押すたびに書き直されます。その上のルールが問いで、これが、決める手がかりになる答えです。
+- **ルールは、実際に起きたことを見つけなければなりません。** 回数の下の行は、この期間に報告された障害を挙げ、始まってから何分後に鳴るかを伝えます。しきい値を上げ、待つ時間を延ばすと、呼び出しは減りますが、遅くなります。画面には、その両方が出ています。
+- **チャートが理由を示します。** [チャート](/components/chart)は、3 時間ごとの最も高い値を控えめなインク色で、しきい値を名前の付いた破線で描き、ルールが鳴っていたはずのところに濃いインク色の点を置きます。しきい値が 0.5% なら、何も読まなくても、チャートが点で埋まっているのが見えます。
+- **提案する変更は、最も効果のある 1 つだけです。** チャートの下の文が、何が問題かを伝え、そのボタンが、上のフィールドを直します。障害が見過ごされるなら、しきい値を下げます。7 回より多く鳴るなら、上げます。同じ不調で 2 回鳴るなら、30 分休ませます。短いピークで誰かを起こすなら、夜だけのしきい値を設けます。
+- **もう一度鳴る前に休みます。** 不調は、収まってはまた現れます。ルールは、値がしきい値を下回った状態が、最後の行に示す時間だけ続くまで鳴りません。そのため、1 つの障害で呼び出すのは 1 回です。
+- **夜には、別のしきい値を設けられます。** 昼なら鳴るピークでも、夜は眠りを妨げず、最も深刻なものでは、やはり誰かを起こします。その線も、チャートに描きます。
+- **呼び出される人も、担当のいない日も、はっきり示します。** 「Whoever is on call」（オンコールの担当者）は、明日までは Kenta Nakamura です。12 月 31 日（木）には誰もいません。そのため、ブロックは代わりに誰を呼び出すかを伝え、読んでいる人は、その場でその日を引き受けられます。
+- **オンにするまでは、何も鳴りません。** その後の変更は下書きで、新しいルールを保存するまでは、前のルールが動きます。「Try it on me」（自分で試す）を押すと、読んでいる本人だけにアラームを 1 回送ります。
+
+ルールの行は、自動化ルールと同じく、言葉を変えられる 1 つの文です。測るものを変えると、それに合ったしきい値に変わります。2% と 400 ms の間には、何の関係もないからです。
+
+## 動いているルール \{#rules\}
+
+3 月には適切だったルールも、12 月には雑音になっているかもしれません。そのため、ルールの一覧では、各行に 2 つの数を示します。今月何回鳴ったかと、何回人手が必要だったかです。後者には、呼び出された人が、不調が収まったときに 1 回押して答えます。
+
+<PagePreview name="rules" title="アラートルールの一覧" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={448} tabletHeight={448} phoneHeight={648} html={`<section class="sheet container-inline max-w(760) mx-auto" aria-labelledby="alert-rules-title">
+  <header class="flex flex-wrap items-start justify-between gap-md px-md px-lg@container(--md) pt-lg pb-sm">
+    <div class="flex flex-col gap-3xs min-w(0) (flex:1_1_12rem)">
+      <h2 class="heading heading-sm" id="alert-rules-title">Alert rules</h2>
+      <p class="m(0) fg-text-muted">They rang 25 times in December. Twice somebody was needed.</p>
+    </div>
+    <a class="btn btn-sm shrink(0)" href="#new-alert">New rule</a>
+  </header>
+  <div class="scroll-area scroll-area-inline mx-md mx-lg@container(--md) mb-xs">
+    <table class="table" aria-labelledby="alert-rules-title">
+      <thead>
+        <tr class="table-row">
+          <th class="table-heading pxs(0)" scope="col">Rule</th>
+          <th class="table-heading table-numeric pxs(8)@container(--max-sm)" scope="col">Rang</th>
+          <th class="table-heading table-numeric pxs(8)@container(--max-sm)" scope="col">Needed</th>
+          <th class="table-heading table-numeric pxs(8)@container(--max-sm) pxe(0)" scope="col">On</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="table-row">
+          <th class="table-cell table-primary pxs(0) text-start" scope="row"><a class="link link-quiet" href="#alert-1">Response time in Washington, D.C.</a><span class="block font-regular fg-text-muted">Over 180 ms for 5&nbsp;minutes</span></th>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">21</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">0</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm) pxe(0)"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Response time in Washington, D.C." checked></td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary pxs(0) text-start" scope="row"><a class="link link-quiet" href="#alert-2">Wait for a build in Tokyo</a><span class="block font-regular fg-text-muted">Over 3 minutes for 5&nbsp;minutes</span></th>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">3</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">1</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm) pxe(0)"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Wait for a build in Tokyo" checked></td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary pxs(0) text-start" scope="row"><a class="link link-quiet" href="#alert-3">Failed requests in Frankfurt</a><span class="block font-regular fg-text-muted">Over 5% for 5&nbsp;minutes</span></th>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">1</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">1</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm) pxe(0)"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Failed requests in Frankfurt" checked></td>
+        </tr>
+        <tr class="table-row">
+          <th class="table-cell table-primary pxs(0) text-start" scope="row"><a class="link link-quiet" href="#alert-4">Failed requests in Singapore</a><span class="block font-regular fg-text-muted">Turned off by <span class="whitespace-nowrap">Po-han Chen</span> on 2&nbsp;December</span></th>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">0</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm)">0</td>
+          <td class="table-cell table-numeric pxs(8)@container(--max-sm) pxe(0)"><input type="checkbox" role="switch" class="switch switch-sm" aria-label="Failed requests in Singapore"></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>`} />
+
+最も多く鳴ったルールを先頭に置きます。オフのルールは、誰がいつオフにしたかを伝えます。そうしないと、鳴らないアラームは、問題がないしるしと受け取られてしまいます。
+
+## スクリプトが必要な処理 \{#script\}
+
+`main.js` の `mount(root)` は、ブロックを動かし、止めて元の状態に戻すための関数を返します。オプションはありません。サンプルは 3 つのモジュールでできています。
+
+- **`rule.js` は、ルールを試します。** `rings(rule)` は、鳴っていたはずの時点をすべて返し、`advice(rule)` は、提案する 1 つの変更を返します。どちらもページには触れないため、ルールを動かすサーバーでも、試したときと同じモジュールを使えます。
+- **`measurements.js` は、サーバーの代役です。** 4 つのリージョンと 3 つの測定項目について、14 日間の値を 5 分ごとに 1 つずつ持っています。アプリケーションでは、測定項目とリージョンの組み合わせごとに一度だけ問い合わせ、変更はすべてブラウザーで試します。
+- **`main.js` は、コントロールを読み、結果を書き出します。** チャートは `chartMarkup()` で書き、ページの中で違うところだけを変えます。そのため、キーを押すたびに線が描き直されることはなく、値の表示も開いたままです。
+
+値がわかるのは、その 5 分間が終わったときです。09:12 に始まった障害でルールが 8 分後に鳴るのは、そのためです。最初から最後までしきい値を超えていた最初の 5 分間が、09:20 に終わりました。
+
+## アクセシビリティ \{#accessibility\}
+
+- ブロックは、タイトルを名前とする `<form>` です。説明には、ルール全体を 1 つの文にして関連付け、変更のたびに書き直します。
+- 「When」（いつ）、「Then」（そのとき）、「At night」（夜間）、「Again」（再び）は、名前の付いたグループです。周りの言葉はラベルではないため、どのコントロールにも、「Limit at night, in %」（夜間のしきい値、%）のような専用の名前があります。
+- 変更の後は、`role="status"` が、回数とチャートの下の文を伝えます。数を入力している間、ページはキーを押すたびに変わりますが、フィールドを離れるまで何も読み上げません。
+- チャートで <kbd class="kbd">Tab</kbd> が止まるのは 1 か所で、矢印キーで点から点へ移動します。「Thu 17 Dec, 09:00 to 12:00: Rings 09:20, Highest in three hours 8.4%」（12 月 17 日（木）09:00〜12:00：09:20 に鳴る、3 時間の最高値 8.4%）のように読み上げます。回数と障害は、その上に言葉で書いてあります。
+- 提案された変更を受け入れると、フォーカスは、変わったフィールドに移ります。数のフィールドで <kbd class="kbd">Enter</kbd> を押しても、ルールはオンになりません。
+- しきい値が空のままルールをオンにしようとすると、そのフィールドに `aria-invalid` が付き、フォーカスを受け取ります。回数の下の行が、何が必要かを伝えます。
+
+## 関連項目 \{#related\}
+
+アラームが知らせた問題には[インシデント](/blocks/incident)で対処し、その間に顧客が読むのは[ステータスページ](/pages/status)です。
+
+<ComponentLinks slugs={['chart', 'select', 'input', 'list', 'avatar', 'table', 'switch', 'scroll-area', 'button', 'surface', 'heading']} />
+
+<ComponentLinks kind="blocks" slugs={['incident', 'automation', 'condition-groups', 'notification-settings', 'webhooks']} />

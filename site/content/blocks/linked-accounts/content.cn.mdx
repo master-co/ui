@@ -1,0 +1,78 @@
+---
+title: "关联账户"
+description: "登录同一个账户的各种方式，例如密码、邮件链接和在其他服务的账户：可以关联，可以解除关联，但绝不会移除最后一种。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+关联账户是进入同一个账户的各种途径：密码、邮件链接、用户在其他服务的账户，以及通行密钥。这个区块把这些登录方式集中列在一处，每种配一个操作，并且不让读者移除最后一种。通行密钥的命名、添加和移除，则交给它链接到的[通行密钥](/blocks/passkeys)区块。如果某个服务是供产品对接、而不是用来登录的，使用[集成](/blocks/integrations)。
+
+<PagePreview name="default" title="关联账户" example="linked-accounts" caption="从前三种中移除两种，看看剩下的那一种。然后撤销，或者关联 GitLab，它的账户用的是另一个邮箱地址。任何内容都不会离开本预览，“Manage”（管理）指向本预览中没有的页面。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+## 区块组成 \{#anatomy\}
+
+- **不会把自己锁在门外。** 除通行密钥外只剩一种方式时，它的按钮换成“Stays”（保留），那一行会说明原因，以及要先做什么。灰掉的按钮只会说“不行”，原因却要读者自己猜。
+- **通行密钥不计算在内。** 它们存在设备上，而几台设备常常装在同一个包里，一丢就全丢了。列表下方那行字提前说明这一点，不用等谁碰到这条规则才知道。
+- **移除时说明还剩什么。** “Removed. You can still sign in with the email link, GitHub or a passkey.”（已移除。你仍可使用邮件链接、GitHub 或通行密钥登录。）这正是读者此刻想问的，答案就写在他们正看着的那一行。
+- **用撤销代替确认。** 那一行留在原位，按钮就在手指下变成“Undo”（撤销）。换成对话框，就要问遍所有人，只为拦住少数手滑的。
+- **每一行写明是哪个账户、何时用过。** 先写邮箱地址，因为很多人不止一个，再写上次使用时间。从十月起就没人用过的登录方式，正是该移除的那个。
+- **“Remove”（移除）低调，“Link”（关联）凸起。** 这个列表多半只是拿来看的。能增加登录方式的按钮，不妨让人先看到。
+- **邮箱地址不同，先问再关联。** 这个 GitLab 账户属于 `lin.yiching@example.com`，谁能打开它，谁就能打开眼前这个账户。那一行说明这一点，并询问它是谁的。两个回答分量相同，作答之前不会关联任何账户。
+- **图标表示的是登录方式的类型**，取自组件库自带的图标。如果你有权使用某个服务商的标志，就把它放进同一个[图标框](/components/icon-frame)。
+
+## 只有一种登录方式时 \{#only\}
+
+这个账户是用 GitHub 注册的，之后再没有添加过别的方式。规则不变，页面的重心却反了过来：现有的方式只占一行，区块真正要做的是添加第二种。墨色按钮留给通行密钥，因为它添加起来最快，也不会被误交给别人。
+
+<PagePreview name="only" title="只有一种登录方式时" height={320} tabletHeight={320} phoneHeight={384} bodyClass="p-lg bg-surface-base fg-text-body text-sm" html={`<section class="sheet container-inline p-lg max-w(560) mx-auto" aria-labelledby="linked-only">
+  <div class="flex flex-col gap-md">
+    <header class="flex flex-col gap-2xs">
+      <h2 class="heading heading-lg" id="linked-only">You have one way to sign in</h2>
+      <p class="m(0)">If you lose that GitHub account, you lose this one with it. So it stays until there is a second way.</p>
+    </header>
+    <ul class="list list-wrap" aria-labelledby="linked-only">
+      <li class="list-row">
+        <span class="icon-frame icon-frame-sm list-media" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4" cy="3.6667" r="1.6667"/><circle cx="4" cy="12.3333" r="1.6667"/><circle cx="12" cy="3.6667" r="1.6667"/><path d="M4 5.3333L4 10.6667"/><path d="M12 5.3333C12 9.6667 4 7.3333 4 10.6667"/></svg></span>
+        <div class="list-body">
+          <h3 class="list-title">GitHub</h3>
+          <p class="list-description">meiling@example.com, <span class="inline-block">last used today</span></p>
+        </div>
+        <span class="list-end"><span class="badge">Stays</span></span>
+      </li>
+    </ul>
+    <div class="flex flex-wrap justify-end gap-xs">
+      <a class="btn grow(1)@container(--max-sm)" href="#linked-only">Set a password</a>
+      <a class="btn btn-primary grow(1)@container(--max-sm)" href="#linked-only">Add a passkey</a>
+    </div>
+  </div>
+</section>`} />
+
+第一周过后提示一次；在这个页面上，只要情况没变就一直显示。
+
+## 服务器要遵守的规则 \{#server\}
+
+这个页面可能同时开在两个窗口里，每个窗口都可能移除另一个窗口所指望的那一种。因此服务器同样拒绝移除最后一种，并返回那一行要显示的原因。
+
+- 如果距上次登录已有一段时间，先要求输入密码或使用通行密钥。否则，坐到没锁屏的电脑前的人，就能把自己的账户关联进来。
+- 绝不只凭邮箱地址就关联。其他服务的账户用了同一个地址，并不能证明是同一个人，除非该服务商验证过这个地址。
+- 每次改动后，都向账户的邮箱发一封邮件，写明添加或移除了什么，并提供一个途径，让对方说明这不是本人操作。他们接下来会去看[登录会话](/blocks/sessions)列表。
+- 在可以撤销的时间内，保留已移除的方式，但从移除的那一刻起就拒绝用它登录。
+
+`mount(root, { connect, link, remove, restore })` 接收这四个调用。`connect` 返回服务商登记的邮箱地址，其余三个在没有改动任何内容时返回被拒绝的 Promise。这时那一行会如实说明，并保留原来的按钮。
+
+## 无障碍 \{#accessibility\}
+
+- 区块是一个以其 `<h2>` 命名的 `<section>`，每种登录方式是列表中的一个 `<h3>`，因此可以知道共有几种，并逐个跳转。
+- 每个按钮末尾用 `sr-only` 文字带上对应方式的名称：“Remove GitHub”（移除 GitHub）、“Undo removing GitHub”（撤销移除 GitHub）、“Link GitLab”（关联 GitLab）。
+- 移除之后，那一行的按钮还是同一个，只是换了文字，因此焦点从不移动。一个 `role="status"` 会读出还剩哪些方式。
+- 焦点落在问题本身，而不是某个回答上，因此再按一次 Enter 不会关联任何账户。作答之后，焦点回到那一行的按钮。
+- 请求处理期间，按钮带有 `aria-busy="true"` 并保持焦点，再按一次不起作用。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['list', 'icon-frame', 'badge', 'button', 'surface', 'heading', 'spinner']} />
+
+<ComponentLinks kind="blocks" slugs={['passkeys', 'two-factor', 'sessions', 'sign-in', 'password-reset', 'integrations']} />

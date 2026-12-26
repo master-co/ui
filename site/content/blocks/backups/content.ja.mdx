@@ -1,0 +1,68 @@
+---
+title: "バックアップ"
+description: "データベースのバックアップです。戻れる夜を 1 本の線に並べ、失敗した夜と、その後に加わった数を示します。復元は、まずコピーに行い、置き換えるのはその後です。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+バックアップのページは、データベースをどこまで戻せるかを示し、そこへ戻します。開くのは、よくないことがあった日です。そのため、どの夜に戻るか、その後に何が加わったか、復元が何に及ぶかの順に答えます。1 つの文書の以前の内容は、[バージョン履歴](/blocks/version-history)で扱います。さっき削除した行を戻すのは「Undo」（元に戻す）で、ここではありません。
+
+<PagePreview name="default" title="バックアップ" example="backups" caption="夜の並びに沿ってドラッグし、その後に何が加わったかを見てください。1 つをコピーに復元し、本番のデータベースと置き換えてから、元に戻してみてください。昨夜のバックアップは失敗しています。それを選ぶか、「Back up now」（今すぐバックアップ）を押してみてください。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **何が失われるかを、何かを押す前に伝えます。** 「Since then 214 orders have come in」（その後 214 件の注文が入りました）は、最初から表の上にあり、選ぶ夜によって変わります。後になって知る人はいません。
+- **復元は、まずコピーに行います。** 主要なボタンは本番のデータベースに影響しないので、確かめるために押せます。コピーは本番の横に置かれ、次の操作として、それを開くことを勧めます。
+- **置き換えるかどうかは、別に決めます。元に戻すこともできます。** ボタンの横の行は、何がなくなるかを数で繰り返します。それまでのデータはコピーとして残すので、押す前に確認を求める必要はなく、「Undo」を押せば注文は戻ります。
+- **どの夜も、1 本の線の上の目盛りです。** [稼働状況](/components/uptime)の目盛りを[スライダー](/components/slider)に重ね、それぞれを停止位置に合わせます。選んだ夜は濃いインク色、失敗した夜は赤です。指が 1 日分の幅より太い場合は、矢印のボタンで 1 晩ずつ移動します。
+- **失敗は上部に示し、そこで直せます。** バッジが、最後のバックアップが失敗したことを、文が、その理由と次に試す時刻を伝えます。その夜は、復元できるものがないまま線の上に残り、そこに出るボタンを押すと、1 つ前の夜に移ります。
+- **最も古い夜は、いつなくなるかを伝えます。** バックアップは 35 日間保存します。そのうち最も古い夜を選ぶと、日付の下の行が、今夜削除されることを伝えます。コピーに復元する時間は、まだあります。
+- **バックアップは、復元できて初めて役に立ちます。** ページは、最後に復元を試したバックアップと、かかった時間を示し、押すとそれを選べます。
+- **1 つのテーブルだけを戻せます。** 価格だけが間違っているなら、注文はそのまま残します。対象でない行は控えめなインク色になり、「stays」（そのまま）と表示します。
+
+数は、ファイルの大きさではなく、本番のデータベースから数えます。2.1 GB と聞いても、戻すとどれほど困るかはわかりません。
+
+## 置き換えられる人 \{#who\}
+
+見るだけなら害はないので、コピーへの復元はどのメンバーにもできます。本番のデータベースを置き換えられるのは、管理者だけです。ほかのメンバーには、管理者が誰かを示します。その 1 人に頼むと、コピーはすぐに開ける状態で待っています。
+
+<PagePreview name="member" title="管理者を待つコピー" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={328} tabletHeight={328} phoneHeight={400} html={`<section class="sheet container-inline w-full max-w(640) mx-auto overflow-hidden" aria-labelledby="backups-member">
+  <header class="flex flex-wrap items-start justify-between (gap:.75rem_1rem) px-md px-xs@container(--max-3xs) px-lg@container(--md) pt-lg pb-md">
+    <div class="flex flex-col gap-3xs min-w(0) (flex:1_1_16rem)">
+      <h2 class="heading heading-sm" id="backups-member">The products of 24&nbsp;December are ready</h2>
+      <p class="m(0) fg-text-muted">In a copy beside Storefront. 6 products have changed since then.</p>
+    </div>
+    <a class="btn btn-primary" href="#backups-member">Open the copy</a>
+  </header>
+  <div class="flex flex-col gap-2xs px-md px-xs@container(--max-3xs) px-lg@container(--md) pt-md pb-xs bt(1) bt-solid b-line-hair">
+    <h3 class="m(0) text-sm font-medium fg-text-strong" id="backups-admins">An admin can put them in the live database</h3>
+    <ul class="list list-wrap" aria-labelledby="backups-admins">
+      <li class="list-row items-center"><span class="list-media avatar"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt="" width="256" height="256"></span><div class="list-body"><p class="list-title">Po-han Chen</p><p class="list-description">Asked at 11:20</p></div><span class="list-end fg-text-muted">No answer yet</span></li>
+      <li class="list-row items-center"><span class="list-media avatar"><img class="avatar-image" src="/demo/people/jihoon-park.webp" alt="" width="256" height="256"></span><div class="list-body"><p class="list-title">Ji-hoon Park</p><p class="list-description">Online</p></div><span class="list-end"><button type="button" class="btn btn-sm" aria-label="Ask Ji-hoon Park">Ask</button></span></li>
+    </ul>
+  </div>
+</section>`} />
+
+管理者は、同じコピーへのリンクと、その後に何が加わったかを伝える同じ文を受け取ります。数は、管理者が開いたときに数え直します。
+
+## スクリプトが必要な処理 \{#script\}
+
+サーバーは、最後に成功した夜を選んだ状態でページを書き出します。残りは `mount(root, { copy, replace, undo, drop, backup })` が加えます。`copy` は、時点、範囲、止めるためのシグナル、進み具合を伝える関数を受け取ります。ほかは Promise を返します。どれかが reject した場合は、何が行われなかったかを、ページが伝えます。コピーがある間、夜と範囲は変えられないので、言葉は常にそのコピーのことを指します。
+
+夜は `points.js` にあり、それぞれの後に加わった数も入っています。サーバーは、ページを開いたときに数えます。
+
+## アクセシビリティ \{#accessibility\}
+
+- スライダーは、ネイティブの range の入力欄です。値は、「Thursday 24 December, since then 214 orders have come in」（12 月 24 日（木）、その後 214 件の注文が入りました）のように文で読み上げます。矢印キー、Home、End は、ほかの場所と同じように働きます。
+- 目盛りはリストで、日付と「kept」（保存済み）または「failed」（失敗）を言葉で持ちます。赤い目盛りを、色だけで伝えることはありません。
+- 両端の矢印は `aria-disabled` を付け、フォーカスを保ちます。名前は左右ではなく、「Older backup」（古いほうのバックアップ）と「Newer backup」（新しいほうのバックアップ）です。
+- ボタンがほかのボタンに入れ替わると、フォーカスは、次に進むボタンに移ります。「Stop」（停止）、「Open the copy」（コピーを開く）、「Undo」の順です。それぞれの段階を、ステータスの行が伝えます。
+- 復元で何がなくなるかは、数と言葉で書きます。色で代えることはありません。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['uptime', 'slider', 'table', 'select', 'badge', 'progress', 'button', 'list', 'avatar', 'surface', 'heading']} />
+<ComponentLinks kind="blocks" slugs={['version-history', 'delete-confirm', 'job-run', 'usage-limits', 'incident']} />

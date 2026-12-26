@@ -1,0 +1,113 @@
+---
+title: "费用报销"
+description: "从收据开始的报销单：图片上标出金额，读出的内容等你确认，写明外币汇率和限额，以及能报销多少。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+报销单，也叫报销申请，用来拿回为工作垫付的钱。收据已经拍好了照，因此这个区块不从一张空表单开始，而是把每张收据和从中读出的内容并排显示，问一句对不对。决定是否报销的人，需要的是[审批](/blocks/approval)。手工填写的一行行内容是[单据明细](/blocks/line-items)，没有人需要读的文件则交给[文件上传](/blocks/file-upload)。
+
+<PagePreview name="default" title="费用报销" example="expenses" caption="不写原因，直接按“That is right”（没错），然后改为只报限额。更正一个金额，再回到读出的内容。下一张收据会问它是不是报了两次。不会发送任何内容，你添加的图片也不会离开页面。" />
+
+区块提供可直接复制的标记，沿用页面自身的文字颜色和字号。预览在 body 上设置 `fg-text-body text-sm`。每个区块都是尺寸容器，会按自身宽度重排。
+
+## 区块组成 \{#anatomy\}
+
+- **先看图片，上面标出了金额。** 收据是一张[票券](/components/ticket)，合计是填成墨色的[文本高亮](/components/mark)，因此视线可以从纸上的数字直接移到字段中的数字。焦点在“Day”（日期）上时，填色的换成日期。
+- **读出的内容只是提议。** 标题问“Is this right?”（对吗？），有人确认之后，收据才计入总额。更正之后，标题下面那一行写明原来读出的是什么，并有一个按钮可以恢复它。
+- **报销单一开头就是答案**：1 月 8 日星期五拿回 $170.39，以及还有几张收据没有计入。每确认一张，这个数字就会增加。
+- **外币写明汇率，以及汇率的日期。** “$120.00 at ₩1,450 to the dollar, the rate of 10 December.”（$120.00，按 12 月 10 日的汇率，1 美元兑 ₩1,450。）星期日的收据采用前一个星期五的汇率，那一行写出的日期说明了这一点。
+- **超出限额时，当场把账算清楚。** 那一行写明超出多少、每人一餐最多多少，以及三个人合计多少。接下来有两条路：写一个原因给做决定的人，或者按“Claim $105.00 only”（只报 $105.00）。
+- **同一张收据出现两次，只是一个疑问。** 三天之内，币种和金额都相同，可能是重复，也可能是第二晚的住宿。区块指出另一张收据，按一下就能打开，并让你选择移出这一张，或两张都保留。
+- **没有收据也可以，但有上限。** 不超过 $25.00 时，写一行就够了。超过之后，区块会要求补上收据，或者说明为什么没有。
+- **移出的收据留有一行**，原来显示金额的位置换成“Undo”（撤销）。其他各行留在原位。
+- **主按钮就是下一步该做的事。** 收据等待确认时，它是“That is right”；可能重复时，它是“Take this one out”（移出这一张）；所有收据都看过之后，它是“Send to Po-han”（发给 Po-han）。
+
+空间窄于 56rem 时，报销单和打开的收据轮流显示，按“All receipts”（所有收据）返回。这里的收据是用 HTML 画出来的。在产品中它是一张照片：一个 `<img>`，`alt` 写明店名、日期和合计，高亮叠加在找到文字的位置上。在外面加上[平移与缩放](/components/pan-zoom)，小字也能看清。
+
+## 同意报销多少 \{#agreed\}
+
+同一张报销单，得到答复之后的样子。总额和到账日期仍在顶部原来的位置，差额只说一次，原因写在各行之前。只有被削减的那张收据有两个金额，并用一行说明原因，因此不必逐列对照就能找到。
+
+<PagePreview name="agreed" title="同意报销多少" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={744} tabletHeight={744} phoneHeight={792} html={`<section class="container-inline max-w(560) mx-auto" aria-labelledby="expenses-agreed-title">
+  <div class="sheet flex flex-col gap-lg p-md p-lg@container(--xs) p-xl@container(--md)">
+    <header class="flex flex-col gap-3xs">
+      <p class="flex flex-wrap items-center gap-xs m(0) fg-text-muted">Expense claim <span class="badge badge-sm badge-success">Agreed</span></p>
+      <h2 class="heading" id="expenses-agreed-title">Seoul, 10 and 11&nbsp;December</h2>
+    </header>
+    <div class="stat">
+      <p class="stat-label">You get back</p>
+      <p class="stat-value">$275.39</p>
+      <p class="stat-description">On <time datetime="2027-01-08">Friday 8&nbsp;January</time>, to your account ending 0926. It is $15.00 less than you claimed.</p>
+    </div>
+    <figure class="quote">
+      <blockquote class="quote-body"><p class="quote-text">The limit is the same when we invite customers. Ask me before the next dinner, and I can raise it.</p></blockquote>
+      <figcaption class="quote-source">
+        <span class="avatar avatar-sm"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt="" width="24" height="24"></span>
+        <span><span class="quote-name">Po-han Chen</span>on <time datetime="2026-12-28">Monday 28&nbsp;December</time></span>
+      </figcaption>
+    </figure>
+    <div class="scroll-area scroll-area-inline mx(-16)" role="region" aria-label="Receipts and what they bring back" tabindex="0">
+      <table class="table table-baseline table-compact w-full (--table-padding-x:1rem)">
+        <caption class="sr-only">What each receipt brings back</caption>
+        <thead>
+          <tr class="table-row"><th class="table-heading" scope="col">Receipt</th><th class="table-heading table-numeric" scope="col">You get back</th></tr>
+        </thead>
+        <tbody>
+          <tr class="table-row">
+            <th class="table-cell table-primary" scope="row">Taxi to the airport</th>
+            <td class="table-cell table-numeric fg-text-strong">$39.06</td>
+          </tr>
+          <tr class="table-row">
+            <th class="table-cell table-primary" scope="row">Airport train</th>
+            <td class="table-cell table-numeric fg-text-strong">$7.59</td>
+          </tr>
+          <tr class="table-row">
+            <th class="table-cell table-primary" scope="row">Dinner with Seo-yeon and Ji-hoon<span class="block font-regular fg-text-muted">Up to the limit for 3 people</span></th>
+            <td class="table-cell table-numeric fg-text-strong"><span class="sr-only">Claimed </span><s class="fg-text-muted">$120.00</s><span class="sr-only">, agreed to</span> $105.00</td>
+          </tr>
+          <tr class="table-row">
+            <th class="table-cell table-primary" scope="row">Hotel, one night</th>
+            <td class="table-cell table-numeric fg-text-strong">$112.00</td>
+          </tr>
+          <tr class="table-row">
+            <th class="table-cell table-primary" scope="row">Airport bus</th>
+            <td class="table-cell table-numeric fg-text-strong">$11.74</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr class="table-row"><th class="table-cell table-primary text-end" scope="row">Total</th><td class="table-cell table-primary table-numeric">$275.39</td></tr>
+        </tfoot>
+      </table>
+    </div>
+    <div class="flex flex-wrap justify-end gap-xs"><a class="btn" href="#">Write to Po-han</a></div>
+  </div>
+</section>`} />
+
+整张退回的报销单也采用同样的形式：原因在最前，再加一个通向报销单的按钮，里面的每张收据都还是原样。
+
+## 哪些操作需要脚本 \{#script\}
+
+`claim.js` 读取金额，换算币种，并找出超出限额或报了两次的收据。它与页面无关，因此服务器可以使用同一个模块，得出同样的总额。`receipts.js` 存放示例的收据和汇率。`main.js` 负责显示它们，并处理读者的回答。
+
+- `mount(root, { receipts, rates, today, send })` 启动示例，并返回一个用来停止它的函数。`receipts` 是读取到的收据，`rates` 是每一天 1 美元能兑换多少，`today` 是可以选择的最后一天。报销单没有送达时，`send(receipts, cents)` 返回被拒绝的 Promise，报销单随即变回草稿。
+- 金额是以该币种最小单位计的整数，因此 ₩174,000 是 `174000`，$112.00 是 `11200`。每张收据只舍入一次，精确到美分。
+- 在服务器上用它自己保存的汇率重新计算总额。把汇率与报销单一起保存，这样到了三月再打开，金额也不会变。
+- 读取图片由你自己的服务完成。什么都没有读到时，字段为空，标题问“What does it say?”（上面写了什么？）。添加你自己的图片，就能看到这个状态。
+
+## 无障碍 \{#accessibility\}
+
+- 图片是一个有名称的整体：“Receipt of Maple Table, 10 Dec 2026, TOTAL KRW 174,000”（Maple Table 的收据，2026 年 12 月 10 日，合计 174,000 韩元）。读出的内容在旁边的普通字段中。
+- 打开的收据在列表中带有 `aria-current="true"`。列表仍显示在收据旁边时，焦点留在按下的那一行。
+- 确认之后，下一张收据打开，焦点移到它的问题上，读出时带有收据的名称。确认最后一张之后，焦点移到发送按钮上。
+- 移出一张收据之后，焦点在“Undo”上。
+- 有内容缺少时按“That is right”，焦点会移到第一个需要填写的字段。该字段带有 `aria-invalid`，错误信息说明要写什么。
+- 每一行都用文字写明还有什么要做：“To check: over the limit”（待确认：超出限额）。前面的圆圈只是重复这一点。
+- 一个 `role="status"` 在每次回答之后说一次：结果是什么、新的总额是多少，以及还剩几张收据。
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['ticket', 'mark', 'list', 'stat', 'input', 'select', 'badge', 'button', 'empty', 'figure', 'table', 'quote', 'surface']} />
+
+<ComponentLinks kind="blocks" slugs={['line-items', 'file-upload', 'approval', 'invoice']} />

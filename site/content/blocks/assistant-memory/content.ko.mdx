@@ -1,0 +1,104 @@
+---
+title: "어시스턴트 메모리"
+description: "AI 어시스턴트가 나와 내 워크스페이스에 관해 기억하는 것입니다. 고치거나 잊게 할 수 있는 쉬운 문장으로 보여 주고, 저마다 어디에서 왔는지, 마지막으로 언제 썼는지, 무엇을 절대 보관하지 않는지 말합니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+어시스턴트 메모리는 AI 어시스턴트가 자신에 관해 무엇을 보관하고 있는지 읽고 고치는 페이지입니다. 보관한 것은 하나하나가 문장입니다. 문장이어야 맞는지 확인할 수 있기 때문입니다. “You work from Tokyo”(도쿄에서 일합니다)는 맞거나 틀리거나 둘 중 하나입니다. 어시스턴트가 답할 때 찾아보는 것은 [지식 소스](/blocks/knowledge-sources)이고, 사람들이 한 번 써 두고 다시 쓰는 글은 [프롬프트 라이브러리](/blocks/prompt-library)에 둡니다.
+
+<PagePreview name="default" title="어시스턴트 메모리" example="assistant-memory" caption="Yi-ching은 타이베이에서 일하므로 첫 문장은 틀렸습니다. 고쳐 보세요. 다른 문장 하나를 잊게 하고 무엇이 달라지는지 읽어 보세요. 문장에 카드 번호를 입력하거나 Remember(기억하기)를 꺼 보세요. 전송되는 것은 없습니다." />
+
+블록은 복사해 사용하는 마크업입니다. 페이지의 텍스트 색상과 크기를 따르며, 미리보기에서는 body에 `fg-text-body text-sm` 클래스를 설정합니다. 각 블록은 크기 컨테이너이므로 자체 너비에 맞춰 배치가 바뀝니다.
+
+## 구성 요소 \{#anatomy\}
+
+- **기억은 모두 “you”나 “your”가 들어가는 문장입니다.** “Location: Tokyo”(위치: 도쿄) 같은 필드는 없습니다. 페이지에 있는 문장이 곧 어시스턴트가 읽는 문장이므로, 글을 고치면 어시스턴트가 고쳐집니다.
+- **문장은 있는 자리에서 고칩니다.** [인라인 편집](/components/editable)이므로, 누르고 입력한 다음 <kbd>Enter</kbd> 키를 누르면 됩니다. 그러면 아래의 줄이 전에는 무슨 문장이었는지 말합니다.
+- **추측은 맞다는 답을 기다립니다.** 어시스턴트가 스스로 내린 결론은 목록의 맨 앞에 놓이며, 그 아래에 “Is this right?”(맞나요?)라는 질문과 그렇게 본 근거가 있습니다. 누군가 답하기 전에는 쓰지 않습니다.
+- **다른 문장 아래에는 모두 두 가지 사실이 있습니다.** 어디에서 왔는지와 마지막으로 언제 썼는지입니다. “Said it”(말함)을 누르면 그 대화로 가고, 몇 달 동안 쓰지 않은 문장은 가장 먼저 잊게 할 문장입니다.
+- **잊기는 무엇이 달라지는지 말합니다.** 사람이 결정하는 것은 “It will no longer put the command first”(더는 명령을 먼저 적지 않습니다)입니다. 행은 제자리에 있고 같은 버튼이 Undo(실행 취소)로 바뀌므로, 미리 물어볼 필요가 없습니다. “Forget all”(모두 잊기)은 목록 전체에 같은 일을 합니다.
+- **워크스페이스가 함께 쓰는 문장은 별도의 목록입니다.** 이름은 누가 문장을 추가했는지 말하고, 하나를 잊게 하면 5명 모두에게 적용된다고 알립니다. 바꿀 권한이 없는 멤버에게는 버튼을 빼고, `editable-preview`에 `disabled`를 지정하세요.
+- **스위치는 두 가지를 모두 끕니다.** 기억을 쓰는 것과 새로 추가하는 것입니다. 문장은 더 차분한 색으로 남으며, 여전히 고치거나 잊게 할 수 있습니다.
+- **“Never kept”(절대 보관하지 않음)는 증거가 있는 약속입니다.** 네 가지 종류를 나열하고, 그 아래의 줄은 언제 어떤 종류를 뺐는지 말하되 그 내용은 밝히지 않습니다. 고친 문장에 이런 종류가 들어 있으면 그것도 저장하지 않습니다.
+
+## 대화에서 \{#conversation\}
+
+이 페이지는 무언가 잘못되었을 때 찾는 곳입니다. 사람들은 대부분 대화에서 메모리를 만나므로, 메모리는 거기에서 모습을 드러내야 합니다. 같은 질문을 두 번 했습니다.
+
+<PagePreview name="conversation" title="메모리가 있을 때와 없을 때" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={440} tabletHeight={496} phoneHeight={944} html={`<section class="container-inline max-w(960) mx-auto" aria-labelledby="memory-talk-title">
+  <h2 class="sr-only" id="memory-talk-title">The same question, with memory and without</h2>
+  <div class="grid gap-lg grid-cols(2)@container(--2xl)">
+    <section class="card" aria-labelledby="memory-talk-usual">
+      <header class="card-header">
+        <h3 class="card-title" id="memory-talk-usual">A usual conversation</h3>
+        <p class="card-description">It uses what it remembers, and says so.</p>
+      </header>
+      <div class="card-body"><ol class="flex flex-col m(0) p(0) (list-style:none)" role="list">
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>Find a time on Monday for a call with Wren Radio.</div>
+        </li>
+        <li class="flex flex-col gap-xs mt-md mb-lg leading-md">
+          <p class="m(0) fg-text-strong"><span class="sr-only">Assistant: </span>Monday 28 December at 9:30 or 10:30. There is room in the afternoon too.</p>
+          <p class="m(0) flex items-start gap-xs fg-text-muted"><svg class="icon mt(3)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6667 2L11.3333 2A1 1 0 0 1 12.3333 3L12.3333 12.2104A1 1 0 0 1 10.8092 13.0621L8.5241 11.6558A1 1 0 0 0 7.4759 11.6558L5.1908 13.0621A1 1 0 0 1 3.6667 12.2104L3.6667 3A1 1 0 0 1 4.6667 2Z"/></svg><span>Used: <a class="link" href="#memory">You prefer calls in the morning</a></span></p>
+        </li>
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>10:30. And never on the first Monday of a month.</div>
+        </li>
+        <li class="flex flex-col gap-xs mt-md leading-md">
+          <p class="m(0) fg-text-strong"><span class="sr-only">Assistant: </span>10:30 it is, and I will leave those Mondays out.</p>
+          <div class="flex flex-wrap items-center justify-between gap-sm row-gap-2xs"><p class="m(0) (flex:1_1_12rem) flex items-start gap-xs fg-text-muted"><svg class="icon mt(3)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6667 2L11.3333 2A1 1 0 0 1 12.3333 3L12.3333 12.2104A1 1 0 0 1 10.8092 13.0621L8.5241 11.6558A1 1 0 0 0 7.4759 11.6558L5.1908 13.0621A1 1 0 0 1 3.6667 12.2104L3.6667 3A1 1 0 0 1 4.6667 2Z"/></svg><span>Kept: You take no calls on the first Monday of a month.</span></p><button type="button" class="btn btn-sm">Undo</button></div>
+        </li>
+      </ol></div>
+    </section>
+    <section class="card" aria-labelledby="memory-talk-nothing">
+      <header class="card-header">
+        <h3 class="card-title" id="memory-talk-nothing">A conversation that keeps nothing</h3>
+        <p class="card-description">It starts knowing nothing about you, and ends that way.</p>
+      </header>
+      <div class="card-body"><ol class="flex flex-col m(0) p(0) (list-style:none)" role="list">
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>Find a time on Monday for a call with Wren Radio.</div>
+        </li>
+        <li class="flex flex-col gap-xs mt-md mb-lg leading-md">
+          <p class="m(0) fg-text-strong"><span class="sr-only">Assistant: </span>Monday 28 December at 9:30, 10:30, 14:00 or 15:30. Which one suits you?</p>
+          <p class="m(0) flex items-start gap-xs fg-text-muted"><svg class="icon mt(3)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6667 2L11.3333 2A1 1 0 0 1 12.3333 3L12.3333 12.2104A1 1 0 0 1 10.8092 13.0621L8.5241 11.6558A1 1 0 0 0 7.4759 11.6558L5.1908 13.0621A1 1 0 0 1 3.6667 12.2104L3.6667 3A1 1 0 0 1 4.6667 2Z"/><path d="M6.3333 6.6667L9.6667 6.6667"/></svg><span>It does not look at what it remembers.</span></p>
+        </li>
+        <li class="message message-sent">
+          <div class="message-bubble"><span class="sr-only">You: </span>10:30. And never on the first Monday of a month.</div>
+        </li>
+        <li class="flex flex-col gap-xs mt-md leading-md">
+          <p class="m(0) fg-text-strong"><span class="sr-only">Assistant: </span>10:30 it is.</p>
+          <p class="m(0) flex items-start gap-xs fg-text-muted"><svg class="icon mt(3)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6667 2L11.3333 2A1 1 0 0 1 12.3333 3L12.3333 12.2104A1 1 0 0 1 10.8092 13.0621L8.5241 11.6558A1 1 0 0 0 7.4759 11.6558L5.1908 13.0621A1 1 0 0 1 3.6667 12.2104L3.6667 3A1 1 0 0 1 4.6667 2Z"/><path d="M6.3333 6.6667L9.6667 6.6667"/></svg><span>Nothing about your Mondays is kept. This conversation is deleted when you close it.</span></p>
+        </li>
+      </ol></div>
+    </section>
+  </div>
+</section>`} />
+
+- **답변은 어떤 문장을 썼는지 밝힙니다.** 왜 오전이 먼저 나오는지 궁금한 사람은 바로 다음 줄에서 이유를 찾습니다. 그 이유는 바꿀 수 있는 곳으로 가는 링크입니다.
+- **새로운 것은 보관할 때 말합니다.** 페이지에 놓일 문장 그대로 말하고, 옆에 Undo를 둡니다. 사람을 놀라게 하는 것은 만들어지는 모습을 아무도 보지 못한 기억입니다.
+- **아무것도 보관하지 않는 대화는** 시작할 때도 비어 있습니다. 추가하지 않으면서 여전히 쓰기는 한다면 반쪽짜리 약속입니다. 답변 아래에서 그렇다고 말하고, 평소라면 알고 있을 것을 묻습니다.
+
+## 스크립트가 필요한 동작 \{#script\}
+
+- `mount(root, { save, turn })`는 예제를 시작합니다. `save({ id, words, kept })`는 문장이 바뀔 때마다 호출됩니다. `kept`는 잊게 하면 `false`이고, 고치거나 맞다고 답하거나 되돌리면 `true`입니다.
+- `save`는 아무것도 돌려주지 않거나, “card and account numbers”(카드 번호와 계좌 번호)처럼 절대 보관하지 않는 종류의 이름을 돌려줍니다. 이름을 돌려주면 문장은 전의 내용으로 돌아갑니다. 예제는 낱말 몇 개와 긴 숫자를 찾을 뿐입니다. 결정은 여러분의 서버가, 대화도 함께 거치는 검사로 내리게 하세요.
+- `turn(on)`은 스위치가 호출합니다. 둘 중 하나가 reject하면 페이지는 아무것도 저장되지 않았다고 말하고, 실제 상태를 보여 줍니다.
+- 잊게 하면 무엇이 달라지는지는 행마다 `data-without`에 적습니다. 문장을 만들 때 함께 쓰게 하세요. 방금 고친 문장이라면 페이지는 “It will no longer go by this.”(더는 이것을 따르지 않습니다.)라고 말합니다.
+- 잊게 한 문장은 페이지를 떠날 때 완전히 삭제하되, 사용자가 원하지 않았다는 사실은 남겨 두세요. 그러지 않으면 어시스턴트는 다음 주에 같은 대화에서 같은 결론을 내립니다.
+
+## 접근성 \{#accessibility\}
+
+- 문장은 저마다 버튼이고, 설명은 “Press a sentence to correct it”(문장을 눌러 고치세요)입니다. 필드의 이름은 “Correct the sentence”(문장 고치기)입니다. <kbd>Enter</kbd> 키는 저장하고 <kbd>Esc</kbd> 키는 이전 글로 되돌리며, 어느 쪽이든 포커스는 문장에 놓입니다.
+- 버튼의 이름에는 해당 문장이 들어 있습니다. “Forget You want the command first and the explanation after it.”(잊기: 명령을 먼저, 설명은 그 뒤에 원합니다.)처럼 짓습니다.
+- 문장 아래의 줄은 `role="status"`이므로, 누른 결과가 읽히는 자리에서 들립니다. 포커스는 이제 Undo가 된 버튼에 그대로 있습니다.
+- Yes(예)나 No(아니요)를 누르면 질문이 사라집니다. 그래서 포커스는 Yes 뒤에는 문장으로, No 뒤에는 Undo로 갑니다.
+- 차분한 색만으로 알리는 일은 없습니다. 잊은 문장에는 “Forgotten”(잊음)이라고 적히고, 제목 아래의 줄은 아무것도 쓰지 않는다고 말합니다.
+
+## 관련 항목 \{#related\}
+
+<ComponentLinks slugs={['editable', 'switch', 'surface', 'button', 'bullets', 'link', 'card', 'message']} />
+
+<ComponentLinks kind="blocks" slugs={['assistant-settings', 'knowledge-sources', 'ai-chat', 'prompt-library', 'preferences']} />

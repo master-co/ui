@@ -1,0 +1,107 @@
+---
+title: "インシデント"
+description: "障害を直すチームの部屋です。誰が指揮をとり、何を試したかを示します。顧客への次の更新情報は、下書きを用意し、いつまでに送るかを、時計が伝えます。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+インシデントのページは、チームが障害に対処するための部屋です。何が壊れていて誰に影響があるか、いつからか、誰が指揮をとっているか、何を試したか、顧客への次の知らせはいつかを示します。顧客が読むのは[ステータスページ](/pages/status)で、これは直す人たちの側です。明日まで待てる作業は[課題](/blocks/issue-detail)で、何事もない日のワークスペースの出来事は[アクティビティフィード](/blocks/activity-feed)で扱います。
+
+<PagePreview name="default" title="インシデント" example="incident" caption="更新情報を送信して、タイムラインに入る様子を見てください。指揮を引き継ぐと、数秒後に Kenta Nakamura が引き受けます。「Resolved」（解決済み）を選び、ページが先に何を伝えるかを読んでから終了し、「It came back」（再発した）を押してみてください。" />
+
+ブロックはコピーして使えるマークアップです。文字色と文字サイズはページから引き継ぎます。プレビューでは body に `fg-text-body text-sm` を設定しています。各ブロックはサイズコンテナーで、自身の幅に応じて配置が変わります。
+
+## 構成 \{#anatomy\}
+
+- **途中から加わった人も、上部を読めばわかります。** 現在の状態、何が壊れているか、誰に影響があるか、今失敗しているリクエストの割合と最初からの推移、どれだけ続いているかです。説明のために、誰かが手を止める必要はありません。
+- **指揮をとるのは 1 人で、その名前は常に出ています。** 引き継ぐときは、まず相手に尋ねます。引き受けるまで指揮は元の人にあり、ページもそう伝えるので、指揮をとる人がいない時間は 1 分もありません。
+- **次の知らせには、時刻があります。** チームは、更新情報の間隔を 30 分と決めています。そのため、[バッジ](/components/badge)はその時刻まで数え下ろし、最後の 5 分は警告のトーンになり、過ぎた後は何分遅れているかを伝えます。
+- **文面は、実際にしたことから下書きします。** 選んだ状態に合わせて、サーバーがタイムラインから書きます。人が入力した言葉を置き換えることは決してなく、下書きは「Use the draft」（下書きを使う）の奥で待ちます。
+- **タイムラインは、ひとりでに書かれます。** 送信した更新情報、引き継いだ指揮、メモは、それぞれ人と時刻の付いた 1 行になります。測定値も 1 行になりますが、顔写真の代わりに点を置くので、人と数値はひと目で見分けられます。
+- **再発することもあります。** ページは、バッジとタイムラインでそのことを伝え、終わったように見えた記録も残して、読めるようにします。割合が 1% を下回った 1 分後に、トラフィックを戻していました。最初に調べるのは、そこです。
+- **「Resolved」は、数値と照らし合わせます。** まだ失敗しているリクエストがあれば、終了する前に、ページがその割合を伝えます。禁止はしません。指揮をとる人のほうが、よく知っているかもしれないからです。
+- **終了すると、一覧が残ります。** タイムラインからわかったことは、文面のあった場所で[チェックリスト](/components/checklist)になり、それぞれに担当者と日付が付きます。
+
+最も新しい出来事は、書き込む場所のある上部に置きます。長い経過の途中は「Show 6 earlier events」（以前の 6 件を表示）の奥に折りたたみ、始まりは、その下に見えたままにします。
+
+## 更新情報が遅れたとき \{#late\}
+
+直している人は、それについて書くのを忘れます。バッジは危険のトーンに変わり、ヒントは、顧客がどれだけ待っているかを伝えます。下書きが最も役立つのはここです。何も変わっていなくても、下書きの内容は正しいからです。
+
+<PagePreview name="late" title="遅れている更新情報" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={488} tabletHeight={488} phoneHeight={512} html={`<form class="sheet container-inline flex flex-col gap-md w-full max-w(440) mx-auto px-md px-xs@container(--max-3xs) px-lg@container(--md) py-lg" aria-labelledby="incident-late">
+  <div class="flex flex-col gap-3xs">
+    <h2 class="heading heading-sm" id="incident-late">Next update to customers</h2>
+    <p class="flex flex-wrap items-center gap-xs m(0)"><span class="badge badge-dot badge-danger max-w-full"><span class="badge-label">4 minutes late</span></span><span class="fg-text-muted">at <time datetime="2026-12-17T10:35+08:00">10:35</time></span></p>
+  </div>
+  <label class="field">Status
+    <select class="select" name="incident-late-status"><option class="select-option">Investigating</option><option class="select-option" selected>Identified</option><option class="select-option">Monitoring</option><option class="select-option">Resolved</option></select>
+  </label>
+  <label class="field">Message
+    <textarea class="input input-auto" name="incident-late-message" aria-describedby="incident-late-hint" required>Requests through Frankfurt are still failing, about one in twenty-five. Half of the region’s traffic goes through Tokyo and Washington again, and we are waiting for the share to fall.</textarea>
+  </label>
+  <p class="m(0) fg-text-muted" id="incident-late-hint">Customers last heard from us 34 minutes ago. Write to them even if nothing has changed.</p>
+  <div><button type="submit" class="btn btn-primary">Send the update</button></div>
+</form>`} />
+
+## 終わった後 \{#over\}
+
+ページは残り、ほかのページからリンクされます。終わりの時刻は、障害が収まったときで、誰かが終了を押したときではありません。リクエストは 10:50 に正常に戻り、チームは 30 分待ってからそう伝えました。最初のプレビューで 2 つが同じ時刻になるのは、リクエストがまだ失敗しているうちに終了するからです。
+
+<PagePreview name="over" title="終了したインシデント" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={488} tabletHeight={488} phoneHeight={616} html={`<section class="sheet container-inline w-full max-w(640) mx-auto overflow-hidden" aria-labelledby="incident-over">
+  <header class="flex flex-col items-start gap-xs px-md px-xs@container(--max-3xs) px-lg@container(--md) pt-lg pb-md">
+    <span class="badge badge-success badge-dot max-w-full"><span class="badge-label">Resolved at 11:20</span></span>
+    <h2 class="heading heading-lg" id="incident-over">Requests through Frankfurt are failing</h2>
+    <p class="m(0) fg-text-muted">It lasted 1 hour 38 minutes, from 09:12 to 10:50. Ji-hoon Park led.</p>
+  </header>
+  <div class="flex flex-col gap-md px-md px-xs@container(--max-3xs) px-lg@container(--md) py-lg bg-surface-inset (--surface-color:var(--color-surface-inset)) bt(1) bt-solid b-line-hair">
+    <div class="flex flex-col gap-3xs">
+      <h3 class="heading heading-sm" id="incident-over-todo">Left to do</h3>
+      <p class="m(0) fg-text-muted">Taken from the time line.</p>
+    </div>
+    <ul class="checklist" aria-labelledby="incident-over-todo">
+      <li class="checklist-item">
+        <label class="checklist-label flex-wrap@container(--max-3xs)">
+          <input type="checkbox" class="checkbox" checked>
+          <span class="checklist-body (flex:1_1_7rem)@container(--max-3xs)"><span class="checklist-title">Move traffic back a quarter at a time</span><span class="checklist-description">Kenta Nakamura. The second half at once was too much.</span></span>
+          <span class="checklist-end fg-text-muted whitespace-nowrap"><time datetime="2026-12-21">Mon 21 Dec</time></span>
+        </label>
+      </li>
+      <li class="checklist-item">
+        <label class="checklist-label flex-wrap@container(--max-3xs)">
+          <input type="checkbox" class="checkbox">
+          <span class="checklist-body (flex:1_1_7rem)@container(--max-3xs)"><span class="checklist-title">Write what happened</span><span class="checklist-description">Ji-hoon Park. The time line is the first draft.</span></span>
+          <span class="checklist-end fg-text-muted whitespace-nowrap"><time datetime="2026-12-22">Tue 22 Dec</time></span>
+        </label>
+      </li>
+      <li class="checklist-item">
+        <label class="checklist-label flex-wrap@container(--max-3xs)">
+          <input type="checkbox" class="checkbox">
+          <span class="checklist-body (flex:1_1_7rem)@container(--max-3xs)"><span class="checklist-title">Ring at 2%, not at 5%</span><span class="checklist-description">Yi-ching Lin. No alert rang when it came back.</span></span>
+          <span class="checklist-end fg-text-muted whitespace-nowrap"><time datetime="2026-12-25">Fri 25 Dec</time></span>
+        </label>
+      </li>
+  </ul>
+  </div>
+</section>`} />
+
+このような一覧は、短くします。実際に行う 3 つのほうが、ほっとした勢いで思いついた 12 個よりも価値があります。
+
+## スクリプトが必要な処理 \{#script\}
+
+ページは、スクリプトがなくても全体を読めます。`mount(root, { now, send, ask })` は、時計と、人の操作を加えます。`now` は時刻を返し、`send` は更新情報を公開し、`ask` は指揮をとるよう人に頼み、引き受けると resolve します。`send` が reject した場合、文面はフィールドに残り、ヒントが、送信されなかったことを伝えます。タイムラインに書くのは、サーバーが応答した後です。そのため、そこにある行は、実際に起きたことです。
+
+プレビューの時計は、10:27 から動き出します。実際のページでは、ほかの人の行を、届いた順にサーバーから受け取り、同じリストに入れます。
+
+## アクセシビリティ \{#accessibility\}
+
+- ページは、見出しを名前とする `<section>` です。次の更新情報とタイムラインも、それぞれの見出しを名前とします。誰かが待っているのは文面なので、マークアップでもスマートフォンでも、タイムラインより先に置きます。
+- タイムラインは `<ol reversed>` で、時刻はすべて、タイムゾーンの付いた `<time>` です。
+- どのトーンにも言葉があります。「Due in 8 minutes」（あと 8 分）、「4 minutes late」（4 分遅れ）、「Came back at 10:25」（10:25 に再発）です。割合を描いた小さな線には、推移を伝えるラベルがあります。
+- 残り時間は、ライブリージョンにしません。毎分読み上げることになるからです。更新情報の時刻が来たことと、押した結果は、ステータスの行が一度だけ伝えます。
+- フォーカスは、読んでいる人から離れません。メモを追加した後はメモのフィールドに、誰かに頼んだ後は「Keep the lead」（指揮を続ける）に、終了した後は「Left to do」（残っていること）に、再び開いたときは状態にあります。
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['timeline', 'badge', 'sparkline', 'select', 'input', 'menu', 'checklist', 'avatar', 'button', 'surface', 'heading']} />
+<ComponentLinks kind="blocks" slugs={['alert-rule', 'issue-detail', 'activity-feed', 'log-viewer', 'meeting-notes']} />
