@@ -40,6 +40,7 @@ import FieldExample from './FieldExample.svelte'
 import KanbanExample from './KanbanExample.svelte'
 import LogExample from './LogExample.svelte'
 import MenuExample from './MenuExample.svelte'
+import PanZoomExample from './PanZoomExample.svelte'
 import PanelExample from './PanelExample.svelte'
 import HoldExample from './HoldExample.svelte'
 import PopoverExample from './PopoverExample.svelte'
@@ -87,6 +88,7 @@ export const fixtures = {
   'hold': HoldExample,
   'otp': Otp,
   'schedule': Schedule,
+  'pan-zoom': PanZoomExample,
   'panel': PanelExample,
   'password': Password,
   'player': Player,

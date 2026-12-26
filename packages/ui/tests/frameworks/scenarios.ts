@@ -1607,6 +1607,37 @@ export const scenarios: Record<string, Scenario> = {
     await driver.act(() => hint.mounted.unmount())
   },
 
+  async 'pan-zoom'(driver, page) {
+    const { mounted, heard } = await owned(driver, 'pan-zoom', { value: null })
+    conforms(page)
+    const view = page.one<HTMLElement>('.pan-zoom-view')
+    const content = page.one<HTMLElement>('.pan-zoom-content')
+    const zoom = () => content.style.getPropertyValue('--pan-zoom')
+    // happy-dom has no layout: with no size to fit, the content stands at its own.
+    assert.equal(view.getAttribute('aria-label'), 'The landscape')
+    assert.equal(content.children.length, 1, 'what is looked at is the page\'s own markup')
+    assert.equal(zoom(), '1')
+    assert.equal(page.one('.pan-zoom-level').textContent, '100%')
+
+    const settled = () => new Promise(resolve => setTimeout(resolve, 260))
+    await driver.act(async () => { page.click(page.one('.pan-zoom-in')); await settled() })
+    assert.equal(zoom(), '1.25')
+    assert.deepEqual(heard, [1.25], 'once, when the zoom has come to rest')
+    assert.equal(page.one('.pan-zoom-status').textContent, '125%')
+
+    await driver.act(() => mounted.set({ value: 2 }))
+    assert.equal(zoom(), '2')
+    assert.deepEqual(heard, [1.25], 'a value that is set is not told again')
+
+    await driver.act(() => mounted.set({ max: 1.5, value: 1.5 }))
+    assert.equal(zoom(), '1.5', 'attached again with another limit, from the value it holds')
+    assert.equal(page.one('.pan-zoom-in').getAttribute('aria-disabled'), 'true')
+    await driver.act(async () => { page.key(view, '0'); await settled() })
+    assert.equal(heard.at(-1), null, 'fitted has no number')
+    assert.equal(zoom(), '1')
+    await driver.act(() => mounted.unmount())
+  },
+
   async panel(driver, page) {
     const committed: unknown[] = []
     const known: unknown[] = []

@@ -68,6 +68,7 @@ import { schedule, scheduleLayout } from './schedule.js'
 import { otp } from './otp.js'
 import { signature, signaturePath, signatureSvg } from './signature.js'
 import { panel } from './panel.js'
+import { panZoom } from './pan-zoom.js'
 import { password } from './password.js'
 import { player } from './player.js'
 import { qr, qrLayout } from './qr.js'
@@ -88,7 +89,7 @@ import { tree } from './tree.js'
 import { vote } from './vote.js'
 import { wheel } from './wheel.js'
 
-export { avatar, barcode, barcodeLayout, calendar, calendarMonth, calendarPeriods, carousel, cascader, chart, chartCore, chartForms, chartLayout, chartMarkup, chartRows, chartCsv, chartSync, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto, chartPyramid, chartDiverging, chartStrip, chartSankey, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, drawer, editable, emoji, emojiTone, follow, gradient, gradientCss, gantt, hold, kanban, listbox, menu, navbar, otp, panel, password, player, qr, qrLayout, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, suggest, table, tabs, tags, toast, toolbar, tour, transcript, transfer, tree, vote, wheel }
+export { avatar, barcode, barcodeLayout, calendar, calendarMonth, calendarPeriods, carousel, cascader, chart, chartCore, chartForms, chartLayout, chartMarkup, chartRows, chartCsv, chartSync, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto, chartPyramid, chartDiverging, chartStrip, chartSankey, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, drawer, editable, emoji, emojiTone, follow, gradient, gradientCss, gantt, hold, kanban, listbox, menu, navbar, otp, panel, panZoom, password, player, qr, qrLayout, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, suggest, table, tabs, tags, toast, toolbar, tour, transcript, transfer, tree, vote, wheel }
 
 /**
  * Each pattern's root class and the behavior that drives it.
@@ -111,6 +112,7 @@ const patterns = [
   ['.dial', dial],
   ['.signature', signature],
   ['.cropper', cropper],
+  ['.pan-zoom', panZoom],
   ['.scroll-area[role="log"]', follow],
   ['.transfer', transfer],
   ['.cascader', cascader],

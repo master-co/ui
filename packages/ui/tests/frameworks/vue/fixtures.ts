@@ -40,6 +40,7 @@ import FieldExample from './FieldExample.vue'
 import KanbanExample from './KanbanExample.vue'
 import LogExample from './LogExample.vue'
 import MenuExample from './MenuExample.vue'
+import PanZoomExample from './PanZoomExample.vue'
 import PanelExample from './PanelExample.vue'
 import HoldExample from './HoldExample.vue'
 import PopoverExample from './PopoverExample.vue'
@@ -87,6 +88,7 @@ export const fixtures: Record<string, Component> = {
   'hold': HoldExample,
   'otp': Otp,
   'schedule': Schedule,
+  'pan-zoom': PanZoomExample,
   'panel': PanelExample,
   'password': Password,
   'player': Player,

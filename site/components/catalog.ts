@@ -29,6 +29,7 @@ export const components = [
   { slug: 'sticky-foot', name: 'Sticky foot', category: 'Layouts', description: "What stays at the foot of the scroller while the rest moves, clear of a phone's home indicator." },
   { slug: 'form', name: 'Form', category: 'Layouts', description: 'The rhythm of a form: rows, sections and actions that follow their column.' },
   { slug: 'scroll-area', name: 'Scroll area', category: 'Structure', description: 'A scrolling region whose edges fade where content continues.' },
+  { slug: 'pan-zoom', name: 'Pan and zoom', category: 'Structure', description: 'A view onto something larger than its room, to move about in and see from nearer or further away.' },
   { slug: 'splitter', name: 'Splitter', category: 'Structure', description: 'Two panes and the handle between them that sets how they share the space.' },
   { slug: 'swipe', name: 'Swipe', category: 'Structure', description: 'A row that slides aside to show what can be done to it.' },
   { slug: 'sortable', name: 'Sortable', category: 'Structure', description: 'A list whose items are put in order by dragging a handle or with the keys.' },

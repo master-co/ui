@@ -164,6 +164,7 @@ Read the row that matches the job, then the contract of the component it names (
 | A row of tools or of actions on what is selected | `toolbar` |
 | Two panes the reader resizes | `splitter` |
 | A region that scrolls inside the page | `scroll-area` |
+| Something larger than its room, moved about in and seen from nearer or further away: a diagram, a plan, a detailed photograph | `pan-zoom` |
 | A region with another theme: an inverse band, a brand section | `scope` |
 | A recess that holds sheets | `tray` |
 | A recess inside a sheet: a code sample, a read-only value | `well` |

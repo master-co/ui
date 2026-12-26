@@ -47,6 +47,7 @@ These hold a value, render rows from data, join parts by id or have a lifetime, 
 | `log` | scroll-area | Whether it follows the end, the lifetime of its behavior |
 | `menu` | menu | The items, the id its trigger names, the target of a context menu |
 | `otp` | otp | The code, the number of slots |
+| `pan-zoom` | pan-zoom | The zoom, and whether the content is fitted |
 | `panel` | panel | Whether it is open, its place, its size and whether it is minimized |
 | `password` | input | The id that joins the button to its field, the lifetime of its behavior |
 | `player` | player | The time, whether it plays, the tracks |

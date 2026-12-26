@@ -218,6 +218,7 @@ Pick the drawing by the size the component gives the icon: 16 up to 17px, 20 for
 | Figure | `figure`, `figure-framed`, `figure-center`, `figure-media`, `figure-caption` |
 | Compare | `compare`, `compare-before`, `compare-after`, `compare-range` |
 | Cropper | `cropper`, `cropper-pan`, `cropper-round`, `cropper-image`, `cropper-box`, `cropper-handle`, `cropper-handle-top`, `cropper-handle-bottom`, `cropper-handle-left`, `cropper-handle-right`, `cropper-status` |
+| Pan and zoom | `pan-zoom`, `pan-zoom-view`, `pan-zoom-content`, `pan-zoom-controls`, `pan-zoom-in`, `pan-zoom-out`, `pan-zoom-fit`, `pan-zoom-actual`, `pan-zoom-level`, `pan-zoom-status` |
 | QR | `qr`, `qr-sm`, `qr-lg`, `qr-code`, `qr-modules`, `qr-mark`, `qr-veil` |
 | Barcode | `barcode`, `barcode-code` |
 | Quote | `quote`, `quote-lg`, `quote-body`, `quote-text`, `quote-source`, `quote-name` |

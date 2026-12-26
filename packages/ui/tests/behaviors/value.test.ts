@@ -1,7 +1,7 @@
 import { afterEach, test } from 'node:test'
 import assert from '../assert.ts'
 import { dom } from './dom.ts'
-import { calendar, calendarMonth, calendarPeriods, combobox, command, compare, cropper, dial, gantt, listbox, otp, panel, player, signature, splitter, stepper, tour, tree, wheel } from '../../behaviors/index.js'
+import { calendar, calendarMonth, calendarPeriods, combobox, command, compare, cropper, dial, gantt, listbox, otp, panel, panZoom, player, signature, splitter, stepper, tour, tree, wheel } from '../../behaviors/index.js'
 import { stub } from './media.ts'
 
 /** happy-dom catches what a listener throws and reports it on the window; a test must not pass over it. */
@@ -636,6 +636,22 @@ test('cropper: value reads and sets the crop in the picture\'s pixels, fitted in
   handle.value = { x: 700, y: 0, width: 400, height: 300 }
   assert.deepEqual(handle.value, { x: 400, y: 0, width: 400, height: 300 }, 'a crop past the edge is kept inside the picture')
   handle.value = { ...handle.value }
+  assert.deepEqual(heard, [])
+})
+
+test('pan-zoom: value is the zoom, null while the content is fitted, and setting it says nothing', () => {
+  const { one, heard } = setup(`<div class="pan-zoom">
+  <div class="pan-zoom-view" role="region" tabindex="0" aria-label="Floor plan"><div class="pan-zoom-content">The plan</div></div>
+</div>`)
+  const handle = panZoom(one<HTMLElement>('.pan-zoom'), { max: 3 })
+  assert.equal(handle.value, null)
+  handle.value = 1.5
+  assert.equal(handle.value, 1.5)
+  assert.equal(one<HTMLElement>('.pan-zoom-content').style.getPropertyValue('--pan-zoom'), '1.5')
+  handle.value = 9
+  assert.equal(handle.value, 3, 'the nearest is the limit')
+  handle.value = null
+  assert.equal(handle.value, null)
   assert.deepEqual(heard, [])
 })
 

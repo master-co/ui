@@ -848,6 +848,31 @@ for (const framework of ['react', 'svelte', 'vue']) {
       await said('compare', 'onValueChange: 51')
     })
 
+    await t.test('a view fits its content, goes nearer about the pointer and is dragged', async () => {
+      const root = example('pan-zoom')
+      const content = root.locator('.pan-zoom-content')
+      await root.scrollIntoViewIfNeeded()
+      const view = await box(root.locator('.pan-zoom-view'))
+      const whole = await box(content)
+      assert.ok(whole.width < view.width && whole.height < view.height, 'the content starts whole')
+      const at = { x: whole.x + whole.width * .25, y: whole.y + whole.height * .25 }
+      await page.mouse.move(at.x, at.y)
+      await page.keyboard.down('Control')
+      for (let count = 0; count < 8; count++) await page.mouse.wheel(0, -20)
+      await page.keyboard.up('Control')
+      const near = await until(() => box(content), size => size.width > whole.width * 4, 'the wheel goes nearer')
+      assert.ok(Math.abs((at.x - near.x) / near.width - .25) < .01 && Math.abs((at.y - near.y) / near.height - .25) < .01, 'what was under the pointer is under it')
+      await page.mouse.down()
+      await page.mouse.move(at.x - 40, at.y - 24, { steps: 4 })
+      await page.mouse.up()
+      const moved = await box(content)
+      assert.deepEqual([Math.round(moved.x - near.x), Math.round(moved.y - near.y)], [-40, -24], 'the content goes with the pointer')
+      // A zoom is told once it has come to rest, so a view made whole before that has nothing to tell.
+      await until(() => root.locator('output').innerText(), text => /^onValueChange: [\d.]+$/.test(text), 'the wheel tells its zoom')
+      await root.getByRole('button', { name: 'Show it whole' }).click()
+      await said('pan-zoom', 'onValueChange: null')
+    })
+
     await t.test('a tree selects a row and folds with the keys', async () => {
       const tree = example('tree')
       await tree.getByText('README.md').click()

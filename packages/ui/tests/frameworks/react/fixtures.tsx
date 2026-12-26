@@ -26,6 +26,7 @@ import { Menu, type MenuProps } from '../../../frameworks/react/menu.tsx'
 import { Gradient } from '../../../frameworks/react/gradient.tsx'
 import { Otp } from '../../../frameworks/react/otp.tsx'
 import { Schedule } from '../../../frameworks/react/schedule.tsx'
+import { PanZoom, type PanZoomProps } from '../../../frameworks/react/pan-zoom.tsx'
 import { Panel, type PanelProps } from '../../../frameworks/react/panel.tsx'
 import { Password } from '../../../frameworks/react/password.tsx'
 import { Player } from '../../../frameworks/react/player.tsx'
@@ -220,6 +221,14 @@ function DialogExample(props: DialogProps) {
   )
 }
 
+function PanZoomExample(props: Omit<PanZoomProps, 'label'>) {
+  return (
+    <PanZoom label="The landscape" {...props}>
+      <img src="/demo/moonstone.svg" alt="A grey landscape" width="1600" height="1000" />
+    </PanZoom>
+  )
+}
+
 function PanelExample(props: Omit<PanelProps, 'title' | 'handleLabel'>) {
   return (
     <Panel id="layers" title="Layers" handleLabel="Move the Layers panel with the arrow keys" trigger={attributes => <button type="button" className="btn" {...attributes}>Layers</button>} {...props}>
@@ -335,6 +344,7 @@ export const fixtures = {
   'hold': HoldExample,
   'otp': Otp,
   'schedule': Schedule,
+  'pan-zoom': PanZoomExample,
   'panel': PanelExample,
   'password': Password,
   'player': Player,

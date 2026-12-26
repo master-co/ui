@@ -1,0 +1,130 @@
+/*
+ * Pan and zoom: a view onto something larger than its room, such as a diagram, a plan or a photograph, which the
+ * reader moves about in and looks at from nearer or further away.
+ * The view is a region that scrolls and the content is drawn at --pan-zoom with the `zoom` property, which lays it
+ * out at that size. So the platform does the moving: a finger, a wheel, the arrow keys, a link to a part of it and
+ * the browser's own find in page all reach every corner, words stay sharp, and what is in it stays live. Without
+ * the script the content stands at the size --pan-zoom says, and scrolls.
+ * --pan-zoom is read in the view's own room, so a page can write the fit in CSS and draw it right from the start:
+ * --pan-zoom: min(1, 100cqi / 60rem, 100cqb / 30rem) for content that is 60 by 30rem.
+ * The frame is a well, --pan-zoom-height tall, and the content keeps --pan-zoom-inset to its edges. Content that is
+ * smaller than the view stands in its middle. The controls float over the bottom end corner.
+ */
+@layer components.ui {
+  .pan-zoom {
+    --pan-zoom: 1;
+    --pan-zoom-height: 24rem;
+    --pan-zoom-inset: 1.5rem;
+    --pan-zoom-radius: var(--radius-surface);
+    position: relative;
+    /* The controls stand over the content and under whatever the page lays over the frame. */
+    isolation: isolate;
+    box-sizing: border-box;
+    min-width: 0;
+    margin: 0;
+    overflow: clip;
+    border-radius: calc(var(--pan-zoom-radius) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    @apply --well-face;
+
+    /* The well's edge, over the content that passes under it. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      corner-shape: inherit;
+      box-shadow: var(--shadow-well), inset 0 0 0 var(--contour-width) var(--color-line-contour);
+      pointer-events: none;
+    }
+
+    @media (forced-colors: active) {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+  }
+
+  .pan-zoom-view {
+    display: grid;
+    box-sizing: border-box;
+    height: var(--pan-zoom-height);
+    padding: var(--pan-zoom-inset);
+    overflow: auto;
+    container: pan-zoom / size;
+    /* A sideways swipe never turns into the browser's back gesture; up and down, the page scrolls on past the edge. */
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+    /* What a link, the keys or a script bring into view stands clear of the edge. */
+    scroll-padding: var(--pan-zoom-inset);
+    /* One finger moves the content; two are the script's, not the page's zoom. */
+    touch-action: pan-x pan-y;
+    border-radius: inherit;
+    corner-shape: inherit;
+    /* A texture on the view is the ground under the content and moves with it. */
+    background-attachment: local;
+    cursor: grab;
+
+    &:active {
+      cursor: grabbing;
+    }
+
+    &:focus-visible {
+      @apply --focus-ring;
+      outline-offset: -2px;
+    }
+
+    @media (forced-colors: active) {
+      scrollbar-color: auto;
+    }
+  }
+
+  .pan-zoom-content {
+    width: max-content;
+    height: max-content;
+    /* In the middle while there is room, and from the first edge on when there is none, so no part is out of reach. */
+    margin: auto;
+    zoom: var(--pan-zoom);
+  }
+
+  /* On a toolbar: over the content, at the corner a thumb and a pointer both reach. */
+  .pan-zoom-controls {
+    position: absolute;
+    inset-block-end: .75rem;
+    inset-inline-end: .75rem;
+    z-index: 1;
+    max-width: calc(100% - 1.5rem);
+  }
+
+  /* How near one is, in figures of one width, with room for the longest, so the controls never move. */
+  .pan-zoom-level {
+    display: inline-block;
+    min-width: 4ch;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    font-family: var(--font-family-figures, inherit);
+  }
+
+  /* What the script says after a zoom, for assistive technology only. */
+  .pan-zoom-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :is(.pan-zoom-view, .pan-zoom-level)[hidden]:not([hidden="until-found" i]) {
+    display: none;
+  }
+
+  /* Where no script runs the view still scrolls, and a button that would do nothing is not shown. */
+  @media (scripting: none) {
+    .pan-zoom-controls, .pan-zoom-out, .pan-zoom-in, .pan-zoom-fit, .pan-zoom-actual {
+      display: none;
+    }
+  }
+}

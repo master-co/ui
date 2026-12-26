@@ -38,6 +38,7 @@ const others: Record<string, Record<string, unknown>> = {
   'listbox-action': { options: [{ value: 'hnd', label: 'Tokyo' }], value: 'hnd', empty: 'No regions match.', 'aria-label': 'Region' },
   'log': { rows: ['Cloning master-co/ui'], latestLabel: 'Jump to latest', 'aria-label': 'Build log' },
   'menu': { items: [{ label: 'Rename' }, { separator: true }, { label: 'Settings', href: '#settings' }], 'aria-label': 'Project' },
+  'pan-zoom': {},
   'password': { revealLabel: 'Show password', 'aria-label': 'Password' },
   'player': { src: '/demo/recording.m4a', label: 'A short recording', time: 65 },
   'popover': {},
