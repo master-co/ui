@@ -762,6 +762,39 @@ test('sortable: Escape and Enter wait for the move an arrow began', async () => 
   }
 })
 
+test('sortable: let go before its move has finished gliding, the list stays busy until the glide of the last move ends', async (t) => {
+  const { root, handle, press, key, order, pressed, heard } = setup()
+  // A view transition scoped to the list, as a browser runs one: the change is made in a task after the call, once the
+  // first picture is taken, the next transition cuts the glide of the one before it short, and otherwise the glide
+  // ends when the test says so.
+  let end = () => {}
+  ;(root as any).startViewTransition = (change: () => unknown) => {
+    end()
+    const updateCallbackDone = new Promise(resolve => setTimeout(resolve, 0)).then(change)
+    const finished = new Promise<void>((resolve) => { end = resolve })
+    return { updateCallbackDone, ready: updateCallbackDone, finished }
+  }
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'CSS')
+  Object.defineProperty(globalThis, 'CSS', { value: { supports: () => true }, configurable: true, writable: true })
+  t.after(() => { before ? Object.defineProperty(globalThis, 'CSS', before) : delete (globalThis as any).CSS })
+  const busy = () => root.getAttribute('aria-busy')
+  sortable(root)
+  handle('billing').focus()
+  await press('billing')
+  await key('billing', 'ArrowDown')
+  await press('billing')
+  assert.deepEqual([order(), pressed(), heard], [['onboarding', 'search', 'billing', 'exports'], [], ['change']], 'it is dropped at once')
+  assert.equal(busy(), 'true', 'the stylesheet still holds the items for the glide')
+  await press('billing')
+  await key('billing', 'ArrowUp')
+  await press('billing')
+  assert.deepEqual([order(), pressed(), heard], [['onboarding', 'billing', 'search', 'exports'], [], ['change', 'change']])
+  assert.equal(busy(), 'true', 'the glide that was cut short does not end the one that runs')
+  end()
+  await settle()
+  assert.equal(busy(), null)
+})
+
 test('sortable: a picked item taken out of the list is let go, and the next press picks up afresh', async () => {
   const { root, one, handle, pressed, press, take, send } = dragging()
   sortable(root)
