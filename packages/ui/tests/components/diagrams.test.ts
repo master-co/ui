@@ -58,6 +58,12 @@ const pseudo = (page: Page, selector: string, side: '::before' | '::after', prop
 const style = (page: Page, selector: string, property: string) =>
   page.evaluate(({ selector, property }) => [...document.querySelectorAll(selector)].map(element => getComputedStyle(element).getPropertyValue(property)), { selector, property })
 
+/** Lets what was pressed come to rest. A branch that opens is still laid out as closed in the first frame of its fade. */
+const rest = (page: Page) => page.evaluate(async () => {
+  await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+  await Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {})))
+})
+
 /* Flow */
 
 type State = '' | 'complete' | 'failed' | 'current'
@@ -303,9 +309,11 @@ test('a count of an org chart stands on the line of its reports, is 24px tall an
       const before = (await counts.nth(index).boundingBox())!
       assert.ok(before.height >= 24)
       await counts.nth(index).click()
+      await rest(page)
       const folded = (await counts.nth(index).boundingBox())!
       assert.deepEqual([folded.x, folded.y], [before.x, before.y], 'the count moved from under the pointer')
       await counts.nth(index).click()
+      await rest(page)
     }
     const off = await page.evaluate(() => [...document.querySelectorAll('.org-chart-reports .org-chart-toggle')].map(count => {
       const box = count.getBoundingClientRect(), list = count.parentElement!.querySelector('.org-chart-reports')!.getBoundingClientRect()
@@ -371,13 +379,16 @@ test('a sidenote stands in the margin from the text, and stays a button inside a
 })
 
 test('the notes at the end of an article stay in it while there is room, and never lie over one another', { skip: engine === 'firefox' && 'needs anchor positioning' }, async () => {
-  for (const [first, last] of [['Short.', long], [long, long]]) {
+  // The last article is shorter than its notes: each stands under the one before it, past the end.
+  const lines = [sentence, sentence, 'The last line.']
+  for (const [paragraphs, texts] of [[lines, ['Short.', '', long]], [lines, [long, '', long]], [['One line.', 'Another line.', 'The last line.'], [long, long, long]]]) {
     notes = 0
-    const page = await show(`<article class="breakout" style="padding-block:48px"><p>${sentence}${note(first)}</p><p>${sentence}</p><p>The last line.${note(last)}</p></article>`, { width: 1280 })
-    const [one, two] = await read(page)
+    const page = await show(`<article class="breakout" style="padding-block:48px">${paragraphs.map((words, index) => `<p>${words}${texts[index] && note(texts[index])}</p>`).join('')}</article>`, { width: 1280 })
+    const all = await read(page)
     const end = await page.evaluate(() => document.querySelector('.breakout')!.getBoundingClientRect().bottom)
-    assert.ok(two.top >= one.bottom + 15, 'one note is printed over another')
-    if (first === 'Short.') assert.ok(two.bottom <= end + .5 && two.top < two.mark, `the last note ends ${two.bottom - end}px past its article`)
+    for (const [index, { top }] of all.slice(1).entries()) assert.ok(top >= all[index].bottom + 15, `note ${index + 2} is printed over the one before it, ${top - all[index].bottom}px under its end`)
+    const last = all.at(-1)!
+    if (texts[0] === 'Short.') assert.ok(last.bottom <= end + .5 && last.top < last.mark, `the last note ends ${last.bottom - end}px past its article`)
     await page.close()
   }
 })

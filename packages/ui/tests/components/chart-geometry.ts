@@ -277,9 +277,10 @@ export async function verifyChartGeometry(browser: Browser, css: string, { schem
           assert.ok(one.left >= chart.left - 1 && one.right <= chart.right + 1, `${where}: "${one.text}" stays inside the chart`)
           // The room over and under the letters of a line may overlap: Firefox's line is a pixel taller at each end.
           for (const other of [...figures.slice(at + 1), ...labels]) assert.ok(one.right <= other.left + 1 || one.left >= other.right - 1 || one.bottom <= other.top + 4 || one.top >= other.bottom - 4, `${where}: "${one.text}" and "${other.text}" stand apart`)
-          // In a plot under 14em wide, less than a phone's card gives, a letter of the label may stand over the figure. In
-          // Firefox a word's box is 4px wider than its letters, and the label moves back from the plot's end by the box.
-          const near = plot.right - plot.left < 14 * 11.5 ? 13 : 1
+          // In a plot under 14em wide, less than a phone's card gives, the label's first letters may stand over the end of
+          // the figure, and less than half of it: how many turns on the face, a fifth in the Mac's and a third in the
+          // widest. In Firefox a word's box is 4px wider than its letters, and the label moves back from the plot's end by it.
+          const near = plot.right - plot.left < 14 * 11.5 ? (one.right - one.left) / 2 : 1
           if (rowed) for (const label of labels) assert.ok(one.right <= label.left + near || one.left >= label.right - near || one.top - label.bottom >= 5, `${where}: "${label.text}" reads as one with "${one.text}" under it, ${(one.top - label.bottom).toFixed(1)}px apart`)
           if (rowed) for (const line of lines) assert.ok(one.right <= line.left + 1 || one.left >= line.right - 1, `${where}: no line runs through "${one.text}"`)
         }
