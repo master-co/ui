@@ -171,11 +171,12 @@ function resolveFrom(/** @type {NodeJS.Require} */ require, /** @type {string} *
 /**
  * What the project's Master CSS knows.
  * @param {string} root
- * @returns {Promise<{ knows?: (className: string) => boolean, sets?: (className: string) => [string, string][], complete: boolean, reason?: string } | undefined>} Nothing
+ * @returns {Promise<{ knows?: (className: string) => boolean, sets?: (className: string) => [string, string][], complete: boolean, hides?: boolean, reason?: string } | undefined>} Nothing
  *   when the project has no Master CSS. complete: the project's own stylesheets were compiled, so its tokens, utilities
  *   and native classes are all in it; without them only the preset's utilities are. reason: why they were not, in a
  *   project that uses Master CSS: it is installed beside this library in one that does not. sets: the declarations a
- *   utility writes, each a property and its value, and none for a class that is no utility.
+ *   utility writes, each a property and its value, and none for a class that is no utility. hides: the `hidden`
+ *   attribute wins over a display utility in the project, as it does from Master CSS 2.3.2.
  */
 export async function readUtilities(root) {
   const require = createRequire(join(root, 'package.json'))
@@ -223,14 +224,14 @@ export async function readUtilities(root) {
       written.set(name, declarations)
       return declarations
     }
-    return { knows, sets, complete: Boolean(project), ...reason && { reason } }
+    return { knows, sets, complete: Boolean(project), hides: project?.dependencies.some(hidesOverUtilities) ?? false, ...reason && { reason } }
   } catch (error) { return { complete: false, reason: `Master CSS could not be read: ${told(error)}` } }
 }
 
 /**
  * The project's stylesheets, compiled: its tokens and utilities, and the classes its native rules select by. One
  * that does not compile leaves nothing to go by, and says why.
- * @returns {Promise<{ project?: { manifest: any, nativeClassNames: string[] }, reason?: string }>}
+ * @returns {Promise<{ project?: { manifest: any, nativeClassNames: string[], dependencies: string[] }, reason?: string }>}
  */
 async function readProject(/** @type {string} */ root, /** @type {string | undefined} */ compiler) {
   if (!compiler) return usesMasterCSS(root) ? { reason: '@master/css-compiler is not installed.' } : {}
@@ -239,9 +240,20 @@ async function readProject(/** @type {string} */ root, /** @type {string | undef
     const entries = await discoverManifestEntries({ root })
     if (!entries.length) return usesMasterCSS(root) ? { reason: 'No .css file has the line the compiler looks for, @import \'@master/css\'.' } : {}
     const { version, languageVersion } = JSON.parse(readFileSync(createRequire(compiler).resolve('@master/css-preset/default-manifest.json'), 'utf8'))
-    const { manifest, nativeClassNames } = await loadProjectManifest({ root, entries, baseManifest: { version, languageVersion } })
-    return { project: { manifest, nativeClassNames } }
+    const { manifest, nativeClassNames, dependencies = [] } = await loadProjectManifest({ root, entries, baseManifest: { version, languageVersion } })
+    return { project: { manifest, nativeClassNames, dependencies } }
   } catch (error) { return { reason: told(error) } }
+}
+
+/**
+ * Whether a stylesheet makes the `hidden` attribute win over display utilities, as the base of Master CSS does from
+ * 2.3.2: there the display of the utilities steps back on a hidden element. It is asked of the stylesheets the project
+ * loads and not of a version: they are what its pages get.
+ */
+const hidesOverUtilities = (/** @type {string} */ file) => {
+  const content = isFile(file) ? read(file) : ''
+  return content.includes('revert-layer') && stylesOf(content, file).rules.some(({ selectors, declarations }) => selectors.some(selector => selector.startsWith('[hidden]'))
+    && declarations.some(({ property, value }) => property === 'display' && value === 'revert-layer'))
 }
 
 const told = (/** @type {unknown} */ error) => (error instanceof Error ? error.message : String(error)).trim()
@@ -365,25 +377,28 @@ function classesOf(files) {
 
 /**
  * Elements that never leave the page. A utility wins over a component's class and over the browser's own rules, so
- * `flex` shows an element that is `hidden`, a popover that is closed and a sidebar its shell takes away on a phone.
+ * `flex` shows a popover that is closed and a sidebar its shell takes away on a phone, and an element that is
+ * `hidden` unless Master CSS keeps it so.
  * @param {{ file: string, elements: import('./index.js').Element[] }[]} documents
  * @param {ReturnType<typeof createIndex>} index
- * @param {{ knows: (className: string) => boolean, leaves: ReturnType<typeof leaving>, forced: boolean }} options
+ * @param {{ knows: (className: string) => boolean, leaves: ReturnType<typeof leaving>, hides: boolean }} options
  *   leaves: what the library's stylesheets take off the page at times, as `leaving()` reads it.
- *   forced: the project hides `[hidden]` by a rule of its own that nothing wins over.
+ *   hides: the `hidden` attribute wins over utilities, by the base of Master CSS or by a rule of the project's own.
  */
-function checkHiding(documents, index, { knows, leaves, forced }) {
+function checkHiding(documents, index, { knows, leaves, hides }) {
   return documents.map(({ file, elements }) => {
     const matches = matcher(elements)
     return { file, diagnostics: elements.flatMap(element => {
       // One an expression or a template gives at times is the right way to write it, so only what is always there counts.
       const className = element.fixed?.find(name => boxed.test(name) && !index.classes.has(name) && knows(name))
-      // `hidden` beside it says when it leaves, by a condition of its own (`hidden[hidden]`) or by the expression
-      // that gives it. It wins over any of these but a table's, which come after it.
-      if (!className || [...element.classes, ...element.others ?? []].some(name => /^hidden[[:@]/.test(name) || (name === 'hidden' && !className.startsWith('table')))) return []
+      if (!className) return []
       const { attributes } = element
+      // `hidden` beside it says when it leaves, by a condition of its own (`hidden[hidden]`) or by the expression
+      // that gives it. It wins over any of these but a table's, which come after it unless the attribute is there too.
+      const overTable = hides && attributes.has('hidden')
+      if ([...element.classes, ...element.others ?? []].some(name => /^hidden[[:@]/.test(name) || (name === 'hidden' && (overTable || !className.startsWith('table'))))) return []
       const component = leaves.find(({ names, selector }) => names.some(name => element.classes.includes(name)) && matches(element, selector))
-      const [what, instead] = attributes.has('hidden') && attributes.get('hidden') !== 'until-found' && !forced ? ['an element that is hidden', 'add "hidden[hidden]" beside it']
+      const [what, instead] = attributes.has('hidden') && attributes.get('hidden') !== 'until-found' && !hides ? ['an element that is hidden', 'add "hidden[hidden]" beside it']
         : attributes.has('popover') ? ['a popover that is closed', `write "${className}:popover-open"`]
           : element.tag === 'dialog' && !attributes.has('open') ? ['a dialog that is closed', `write "${className}:open"`]
             : component ? [`"${component.names[0]}" where its stylesheet takes it off the page`]
@@ -522,13 +537,15 @@ function checkLoaded(files, markup, index) {
  * @param {{ path: string, content: string }[]} files Their paths, relative to the project, and what they hold: markup,
  *   stylesheets and modules, as `patterns` finds them.
  * @param {ProjectContract[]} contracts The contracts that apply: the library's, as the project replaced them, and its own.
- * @param {{ root: string, knows?: (className: string) => boolean, sets?: (className: string) => [string, string][], complete?: boolean, strict?: boolean, partial?: boolean, sources?: Record<string, { kind: string, file?: string }> }} options
+ * @param {{ root: string, knows?: (className: string) => boolean, sets?: (className: string) => [string, string][], complete?: boolean, hides?: boolean, strict?: boolean, partial?: boolean, sources?: Record<string, { kind: string, file?: string }> }} options
  *   root: the project's directory, where master-ui.json is.
  *   knows: whether a class that is in no contract is something else the project defines, such as a utility.
  *   sets: the declarations a utility writes, as `readUtilities()` gives them. Without it, utilities that undo what a
  *   component does are not looked for.
  *   complete: `knows` answers for all the project defines, its own tokens and utilities among it, so a class it does
  *   not know draws nothing and is reported. It is taken to be, as `readUtilities()` says when it is not.
+ *   hides: an element with the `hidden` attribute stays hidden under a display utility, as `readUtilities()` says.
+ *   Without it the utility is taken to win, and is reported.
  *   strict: a class that only looks like one of the library's, a utility that is none and a redrawn component are errors.
  *   partial: `files` are some of the project's: a buffer being written, the files of one screen. How the project
  *   loads the library and which classes it defines are then read from its other files, and only the files given are reported.
@@ -536,7 +553,7 @@ function checkLoaded(files, markup, index) {
  * @returns {{ file: string, diagnostics: Diagnostic[] }[]} The files that have a finding.
  */
 export function checkProject(files, contracts, options) {
-  const { root, knows, sets, complete = Boolean(knows), strict = false, partial = false, sources = {} } = options
+  const { root, knows, sets, complete = Boolean(knows), hides = false, strict = false, partial = false, sources = {} } = options
   const settings = readSettings(root)
   const index = createIndex(contracts)
   const { theme, drawn, leaves, answers, corners, icons } = library()
@@ -586,7 +603,7 @@ export function checkProject(files, contracts, options) {
       for (const pattern of scripted) for (const match of content.matchAll(pattern)) for (const [name] of (match[2] ?? match[1]).matchAll(/-?[_a-zA-Z][\w-]*/g)) defined.names.add(name)
     }
     const forced = all.filter(({ path, content }) => isStyled(path) && content.includes('[hidden')).flatMap(({ path, content }) => stylesOf(content, path).rules).some(rule => rule.selectors.some(selector => /\[hidden\b/.test(selector)) && rule.declarations.some(({ property, value }) => property === 'display' && /^none\s*!important$/.test(value)))
-    add(checkHiding([...documents].map(([file, elements]) => ({ file, elements })), index, { knows, leaves, forced }))
+    add(checkHiding([...documents].map(([file, elements]) => ({ file, elements })), index, { knows, leaves, hides: hides || forced }))
     if (sets) add(checkUndone([...documents].map(([file, elements]) => ({ file, elements })), index, { sets, knows, answers, corners, drawn, own: new Set([...own, ...contracts.filter(ownFile).map(contract => contract.name)]) }))
     const undefinedClasses = checkClasses([...documents].map(([file, elements]) => ({ file, elements })), index, { knows, defined, strict })
     // What is no class at all is said once, with the way to write it, and not as a missing class of a component.

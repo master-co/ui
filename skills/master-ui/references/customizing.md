@@ -22,7 +22,7 @@ A utility comes after every rule of the library, so it wins in every state of th
 | `r-lg` or `pill` on a component: `card r-lg`, `btn pill` | Its radius property, `(--card-radius:var(--radius-lg))`, or its modifier, `btn-pill` | Its parts and its holder measure their corners from the property |
 | Padding where the contract has a property for it: `card p-lg` | `(--card-padding:1.5rem)` | Parts such as `card-media` are placed by the property |
 | Padding on a `tray` that holds a `sheet` | Padding on the sheet, or on an element inside it | The tray's corner is the sheet's plus its 4px inset |
-| `flex`, `grid` or `grid-cols(2)` on something hidden at times | The utility on an element inside it, `grid:popover-open`, or `hidden[hidden]` beside it | A display utility wins over what hides the element |
+| `flex`, `grid` or `grid-cols(2)` on a popover, a dialog or a part its stylesheet hides at times | The utility on an element inside it, or with the state: `grid:popover-open`, `grid:open` | A display utility wins over what hides the element. It wins over the `hidden` attribute only before Master CSS 2.3.2; there, add `hidden[hidden]` beside it |
 
 Padding on a component that only holds content does no harm (`list px-sm`). When no modifier, property or token says what is wanted, go up a step at the top of this page instead of adding a second utility to repair the first.
 

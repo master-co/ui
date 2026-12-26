@@ -192,7 +192,6 @@ test('check reports a utility that shows what is hidden, and an icon that was ne
       return (JSON.parse(run('check', 'page.html', '--strict', '--json').out).results as { diagnostics: { code: string, className: string, message: string }[] }[]).flatMap(({ diagnostics }) => diagnostics)
     }
     for (const [markup, instead] of [
-      ['<div class="flex gap-md" hidden>a</div>', 'add "hidden\\[hidden\\]" beside it'],
       ['<div class="popover grid" id="a" popover>a</div>', 'write "grid:popover-open"'],
       ['<dialog class="dialog flex" aria-label="a">a</dialog>', 'write "flex:open"'],
       ['<div class="shell"><aside class="shell-sidebar flex">a</aside><main class="shell-main">b</main></div>', '"shell-sidebar" where its stylesheet takes it off the page'],
@@ -202,7 +201,7 @@ test('check reports a utility that shows what is hidden, and an icon that was ne
       assert.match(found[0].message, new RegExp(instead))
     }
     for (const markup of [
-      '<div class="flex hidden[hidden]" hidden>a</div>', '<div class="flex:not([hidden])" hidden>a</div>', '<div class="popover grid:popover-open" id="a" popover>a</div>',
+      '<div class="flex gap-md" hidden>a</div>', '<div class="flex hidden[hidden]" hidden>a</div>', '<div class="flex:not([hidden])" hidden>a</div>', '<div class="popover grid:popover-open" id="a" popover>a</div>',
       '<div class="flex@md" hidden>a</div>', '<div class="flex" hidden="until-found">a</div>', '<div class="flex">a</div>', '<p class="own" hidden>a</p><style>.own { color: red }</style>',
       '<style>[hidden] { display: none !important }</style><div class="flex" hidden>a</div>',
     ]) assert.deepEqual(said(markup).map(({ code }) => code), [], markup)

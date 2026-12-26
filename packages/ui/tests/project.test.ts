@@ -1,8 +1,8 @@
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { globSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkProject, readContracts, readUtilities } from '../check/project.js'
 import { suggest } from '../check/utilities.js'
@@ -17,8 +17,10 @@ writeFileSync(join(root, 'app.css'), styles)
 const utilities = (await readUtilities(root))!
 const contracts = readContracts(root)
 /** What is said of some files, beside the stylesheet that loads the library. */
-const said = (files: Record<string, string>, strict = true) => checkProject([{ path: 'app.css', content: styles }, ...Object.entries(files).map(([path, content]) => ({ path, content }))], contracts, { root, ...utilities, strict })
+const said = (files: Record<string, string>, strict = true, { hides } = utilities) => checkProject([{ path: 'app.css', content: styles }, ...Object.entries(files).map(([path, content]) => ({ path, content }))], contracts, { root, ...utilities, hides, strict })
   .flatMap(({ diagnostics }) => diagnostics.map(({ code, className }) => `${code} ${className}`))
+/** The same in a project whose Master CSS lets a display utility show an element that is `hidden`, as it did before 2.3.2. */
+const saidBefore = (files: Record<string, string>) => said(files, true, { hides: false })
 
 test('a utility on a component is no mistake where the component never leaves the page', () => {
   assert.deepEqual(said({ 'page.html': `
@@ -37,6 +39,7 @@ test('what a rule asks of the element, around it and in it has to be there', () 
     player('<div class="player-captions flex">a</div>', ' player-video'),
     '<div class="snippet"><div class="snippet-command flex">a</div></div>',
     '<div class="progress-label"><progress class="progress" value="4" max="9" aria-label="Copied"></progress><span class="progress-marker flex">a</span></div>',
+    '<div class="progress-label"><progress class="progress" value="4" max="9" aria-label="Copied"></progress><span class="progress-marker flex" hidden>a</span></div>',
     '<nav class="navbar navbar-wide" aria-label="Main"><div class="navbar-nav flex@md">a</div></nav>',
   ]) assert.deepEqual(said({ 'page.html': markup }).filter(each => each.startsWith('never-hidden')), [], markup)
   for (const markup of [
@@ -45,22 +48,65 @@ test('what a rule asks of the element, around it and in it has to be there', () 
     '<div class="marquee"><ul class="marquee-track flex" aria-hidden="true"><li>a</li></ul></div>',
     player('<div class="player-captions flex">a</div>'),
     '<div class="snippet"><div class="segmented" role="group" aria-label="a"></div><div class="snippet-command flex">a</div></div>',
-    '<section class="panel"><button type="button" class="btn panel-minimize" aria-pressed="false">Minimize</button><div class="panel-body flex">a</div></section>',    // Its own hidden, and that of another element which a script may hide.
-    '<div class="progress-label"><progress class="progress" value="4" max="9" aria-label="Copied"></progress><span class="progress-marker flex" hidden>a</span></div>',
+    '<section class="panel"><button type="button" class="btn panel-minimize" aria-pressed="false">Minimize</button><div class="panel-body flex">a</div></section>',
+    // Hidden itself, and a part its stylesheet takes off the page as well.
+    field('<p class="field-error flex" hidden>Write a name</p>'),
+    // The hidden of another element, which a script may set.
     '<div class="tabs"><button type="button" class="tabs-item">a</button><button type="button" class="tabs-close flex" aria-label="Close a"></button></div>',
   ]) assert.deepEqual(said({ 'page.html': markup }).filter(each => each.startsWith('never-hidden')), ['never-hidden flex'], markup)
 })
 
+test('the hidden attribute wins over a utility from Master CSS 2.3.2, and nothing else that hides does', () => {
+  assert.equal(utilities.hides, true)
+  for (const markup of [
+    '<div class="flex gap-md" hidden>a</div>', '<div class="grid-cols(2)" hidden>a</div>', '<button type="button" class="btn inline-flex" hidden>a</button>',
+    '<table class="table"><tbody><tr><td class="table-cell" hidden>a</td></tr></tbody></table>', '<div class="table-caption hidden" hidden>a</div>', '<div class="flex hidden[hidden]" hidden>a</div>',
+  ]) assert.deepEqual(said({ 'a.html': markup }).filter(each => each.startsWith('never-hidden')), [], markup)
+  for (const markup of ['<div class="popover flex" id="a" popover>a</div>', '<div class="popover flex" id="a" popover hidden>a</div>', '<dialog class="dialog flex" aria-label="a">a</dialog>']) assert.deepEqual(said({ 'a.html': markup }), ['never-hidden flex'], markup)
+})
+
+test('whether the hidden attribute wins is read from what the project loads, not from a version', async () => {
+  const other = mkdtempSync(join(tmpdir(), 'master-ui-hides-'))
+  try {
+    // The same packages, with a Master CSS of the project's own, whose base can be made what it was before 2.3.2.
+    const modules = realpathSync(join(root, 'node_modules'))
+    mkdirSync(join(other, 'node_modules/@master'), { recursive: true })
+    const linked = (from: string, except: string[]) => {
+      for (const name of readdirSync(join(modules, from))) if (!except.includes(name)) symlinkSync(realpathSync(join(modules, from, name)), join(other, 'node_modules', from, name))
+    }
+    linked('.', ['@master', '.bin', '.cache'])
+    linked('@master', ['css', 'css-preset'])
+    for (const name of ['css', 'css-preset']) cpSync(join(modules, '@master', name), join(other, 'node_modules/@master', name), { recursive: true, dereference: true, filter: path => !path.includes(`${name}${sep}node_modules`) })
+    writeFileSync(join(other, 'package.json'), '{ "dependencies": { "@master/css": "*" } }')
+    writeFileSync(join(other, 'app.css'), styles)
+    const read = async () => {
+      const { complete, hides, reason } = (await readUtilities(other))!
+      assert.equal(complete, true, reason)
+      return hides
+    }
+    assert.equal(await read(), true)
+    const base = join(other, 'node_modules/@master/css-preset/src/base.css')
+    const text = readFileSync(base, 'utf8')
+    const before = text.slice(0, text.lastIndexOf('@layer utilities'))
+    assert.match(before, /\[hidden\]/)
+    writeFileSync(base, before.slice(0, before.lastIndexOf('/*')))
+    assert.equal(await read(), false)
+  } finally { rmSync(other, { recursive: true, force: true }) }
+})
+
 test('a utility that brings the display it needs shows what is hidden as well', () => {
   for (const name of ['grid-cols(2)', 'grid-rows(2)', 'clamp-lines(2)']) {
-    assert.deepEqual(said({ 'a.html': `<div class="gap-md ${name}" hidden>a</div>` }), [`never-hidden ${name}`])
-    assert.deepEqual(said({ 'a.html': `<div class="${name} hidden" hidden>a</div><div class="${name}@md" hidden>a</div><div class="${name}:popover-open" popover>a</div>` }), [])
+    assert.deepEqual(saidBefore({ 'a.html': `<div class="gap-md ${name}" hidden>a</div>` }), [`never-hidden ${name}`])
+    assert.deepEqual(saidBefore({ 'a.html': `<div class="${name} hidden" hidden>a</div><div class="${name}@md" hidden>a</div><div class="${name}:popover-open" popover>a</div>` }), [])
   }
 })
 
 test('hidden beside a utility that shows wins over it, but over none of a table\'s', () => {
-  assert.deepEqual(said({ 'a.html': '<div class="flex hidden" hidden>a</div>', 'b.jsx': '<div className={cn(\'grid\', !open && \'hidden\')} hidden={!open}>a</div>' }), [])
-  assert.deepEqual(said({ 'a.html': '<div class="table-caption hidden" hidden>a</div>' }), ['never-hidden table-caption'])
+  assert.deepEqual(saidBefore({ 'a.html': '<div class="flex hidden" hidden>a</div>', 'b.jsx': '<div className={cn(\'grid\', !open && \'hidden\')} hidden={!open}>a</div>' }), [])
+  assert.deepEqual(saidBefore({ 'a.html': '<div class="table-caption hidden" hidden>a</div>' }), ['never-hidden table-caption'])
+  assert.deepEqual(saidBefore({ 'a.html': '<style>[hidden] { display: none !important }</style><div class="flex" hidden>a</div>' }), [])
+  const [{ diagnostics: [{ message }] }] = checkProject([{ path: 'app.css', content: styles }, { path: 'a.html', content: '<div class="flex" hidden>a</div>' }], contracts, { root, ...utilities, hides: false })
+  assert.match(message, /add "hidden\[hidden\]" beside it/)
 })
 
 test('a utility an expression gives at times is the way to write it, and one that is always there is not', () => {
@@ -83,7 +129,7 @@ test('a utility an expression gives at times is the way to write it, and one tha
     ['q.php', '<div class="flex <?php if ($shut): ?>hidden<?php endif ?>" hidden>a</div>'],
     ['r.php', '<div class="flex @if ($size == "lg") hidden @endif" hidden>a</div>'],
     ['j.njk', '<div class="gap-md {% if open %} flex {% endif %}" hidden>a</div>'],
-  ]) assert.deepEqual(said({ [path]: content }), [], content)
+  ]) assert.deepEqual(saidBefore({ [path]: content }), [], content)
   for (const [path, content] of [
     ['a.svelte', '<div class="flex {tone}" hidden={!open}>a</div>'],
     ['b.jsx', '<div className={cn(\'flex gap-md\', open && \'p-md\')} hidden={!open}>a</div>'],
@@ -92,7 +138,7 @@ test('a utility an expression gives at times is the way to write it, and one tha
     ['e.php', '<div class="flex @if ($open) p-md @endif" hidden>a</div>'],
     ['f.jsx', '<div className={[\'flex\', open && \'p-md\'].filter(Boolean).join(\' \')} hidden={!open}>a</div>'],
     ['g.jsx', '<div className={tw.merge(\'flex\', className)} hidden={!open}>a</div>'],
-  ]) assert.deepEqual(said({ [path]: content }), ['never-hidden flex'], content)
+  ]) assert.deepEqual(saidBefore({ [path]: content }), ['never-hidden flex'], content)
 })
 
 test('a color that is always on a control wins over its states', () => {
@@ -168,7 +214,10 @@ test('a utility is held against the library\'s own stylesheet, and only where it
   assert.ok(checkProject(files, contracts, { root, ...utilities, strict: true }).every(({ diagnostics }) => diagnostics.every(({ severity }) => severity === 'warning')))
 })
 
-/** Every preview of the site, every working example and the example of every contract: the markup people copy. */
+/**
+ * Every preview of the site, every working example and the example of every contract: the markup people copy. The
+ * library works from Master CSS 2.1.9, so none of it relies on the hidden attribute winning over a utility.
+ */
 test('no preview and no example has a utility that undoes a component', () => {
   const site = new URL('../../../site/', import.meta.url)
   const files = [
@@ -180,7 +229,7 @@ test('no preview and no example has a utility that undoes a component', () => {
     ...contracts.map(contract => ({ path: `${contract.name}.html`, content: String(contract.example ?? '') })),
   ]
   assert.ok(files.length > 1000)
-  const found = checkProject([{ path: 'app.css', content: styles }, ...files], contracts, { root, ...utilities })
+  const found = checkProject([{ path: 'app.css', content: styles }, ...files], contracts, { root, ...utilities, hides: false })
     .flatMap(({ file, diagnostics }) => diagnostics.filter(({ code }) => code === 'never-hidden' || code.startsWith('lost-')).map(({ line, message }) => `${file} ${line}: ${message}`))
   assert.deepEqual(found, [])
 })

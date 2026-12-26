@@ -147,8 +147,9 @@ export function matcher(elements) {
 
   function has(/** @type {Element} */ element, /** @type {string} */ name, /** @type {string | undefined} */ sign, /** @type {string} */ wanted) {
     // A rule that takes an element off the page for its own `hidden` adds nothing to that attribute, also when it is
-    // asked from around it: `.progress-label:has(.progress-marker[hidden]) .progress-marker`.
-    if (name === 'hidden' && element === subject && !element.attributes.has(name)) return no
+    // asked from around it: `.progress-label:has(.progress-marker[hidden]) .progress-marker`. The attribute is asked
+    // about by itself, so this holds whether the element has it or not.
+    if (name === 'hidden' && element === subject) return no
     if (changing.test(name)) return maybe
     const value = element.attributes.get(name)
     if (value === undefined) return no
