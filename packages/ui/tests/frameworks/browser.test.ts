@@ -1776,7 +1776,11 @@ test(`${engine}: a bar that cannot ask whether it is stuck draws its pane as the
       if (!style.textContent!.includes(without)) throw new Error('the stylesheet no longer asks for the scroll-state query')
       style.textContent = style.textContent!.replaceAll(without, '@supports (display: block)').replaceAll('@supports (container-type: scroll-state)', '@supports not (display: block)')
     })
-    const pane = () => page.locator('.navbar').evaluate(element => Number(getComputedStyle(element, '::before').opacity))
+    // What is seen of it: an animation that has ended may leave its opacity behind, in Firefox whole and in Safari a trace.
+    const pane = () => page.locator('.navbar').evaluate(element => {
+      const { visibility, opacity } = getComputedStyle(element, '::before')
+      return visibility === 'visible' ? Number(opacity) : 0
+    })
     assert.ok(await fits())
     await until(pane, value => value === 0, 'nothing passes under it')
     await resize(3000)
@@ -1785,8 +1789,7 @@ test(`${engine}: a bar that cannot ask whether it is stuck draws its pane as the
     await until(pane, value => value === 1, 'with the page under it')
     await resize(100)
     await until(fits, value => value, 'the page fits')
-    // Safari keeps a trace of an animation that has ended, the share of the page it ran over: too faint to be seen.
-    await until(pane, value => value < .02, 'once what is left fits')
+    await until(pane, value => value === 0, 'once what is left fits')
   } finally { await page.close() }
 })
 
