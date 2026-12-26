@@ -1718,7 +1718,8 @@ test(`${engine}: a way back to the top shows only where the reader has scrolled,
       await scroll(1e6)
       await until(shown, value => value === 1, `${where}: back on a long page`)
       await page.locator('.navbar-brand').evaluate((element: HTMLElement) => element.focus({ preventScroll: true }))
-      await page.keyboard.press('Tab')
+      // On a Mac, Safari's Tab passes a link by unless Option is held.
+      await page.keyboard.press(engine === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')
       await scroll(0)
       await page.waitForTimeout(100)
       assert.ok(await link.evaluate(element => element === document.activeElement), `${where}: the keys reach it`)
@@ -1761,6 +1762,32 @@ test(`${engine}: the reading progress is empty where nothing scrolls, before the
       await until(line, ({ width }) => width === 0, `${where}: once what is left fits`)
     } finally { await page.close() }
   }
+})
+
+test(`${engine}: a bar that cannot ask whether it is stuck draws its pane as the page scrolls, and clears it once what is left fits`, async (t) => {
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } })
+  try {
+    const { supported, scroll, resize, fits } = await scrolledPage(page, { direction: 'ltr', height: 100 })
+    if (!supported) return t.skip('no scroll-driven animations')
+    // Safari has no scroll-state query, nor had Chrome 115 to 132. Its two conditions are turned over, so every engine draws what they draw.
+    await page.evaluate(() => {
+      const style = document.querySelector('style')!
+      const without = '@supports not (container-type: scroll-state)'
+      if (!style.textContent!.includes(without)) throw new Error('the stylesheet no longer asks for the scroll-state query')
+      style.textContent = style.textContent!.replaceAll(without, '@supports (display: block)').replaceAll('@supports (container-type: scroll-state)', '@supports not (display: block)')
+    })
+    const pane = () => page.locator('.navbar').evaluate(element => Number(getComputedStyle(element, '::before').opacity))
+    assert.ok(await fits())
+    await until(pane, value => value === 0, 'nothing passes under it')
+    await resize(3000)
+    await until(pane, value => value === 0, 'at the top of a long page')
+    await scroll(400)
+    await until(pane, value => value === 1, 'with the page under it')
+    await resize(100)
+    await until(fits, value => value, 'the page fits')
+    // Safari keeps a trace of an animation that has ended, the share of the page it ran over: too faint to be seen.
+    await until(pane, value => value < .02, 'once what is left fits')
+  } finally { await page.close() }
 })
 
 test('a scope works the theme\'s shadows out again from the tokens a region sets', async () => {
