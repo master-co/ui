@@ -4,7 +4,7 @@
  *
  * @typedef {import('../check/project.js').ProjectContract & Record<string, any>} Contract
  * @typedef {{ name: string, title: string, html: string, files?: Record<string, string>, dependencies?: Record<string, string> }} Example
- * @typedef {{ kind: 'component' | 'chart' | 'block' | 'page', name: string, title: string, description: string, examples: Example[] }} ExamplePage
+ * @typedef {{ kind: 'component' | 'chart' | 'block' | 'page', name: string, title: string, description: string, keywords?: string[], examples: Example[] }} ExamplePage
  * @typedef {{ call: string, writes: boolean, groups: [name: string, lines: string[]][] }} Script The call of a reference script, whether it draws its element from data, its options, and the types they name.
  * @typedef {{ icons: Record<string, string>, pages: ExamplePage[] }} Examples Every icon's drawing by its name, and the documentation's markup.
  */
@@ -216,7 +216,7 @@ export function find(job, contracts, pages) {
     })),
     ...pages.filter(page => page.kind !== 'component').map(page => ({
       kind: page.kind, name: page.name, description: page.description, fields: /** @type {[number, string][]} */ ([
-        [6, `${page.name} ${page.title}`], [3, page.description], [2, page.examples.map(example => example.title).join(' ')],
+        [6, `${page.name} ${page.title}`], [6, (page.keywords ?? []).join(' ')], [3, page.description], [2, page.examples.map(example => example.title).join(' ')],
       ]),
     })),
   ]

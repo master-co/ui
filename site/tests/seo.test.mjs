@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { datesOf, readHistory } from '../scripts/page-dates.mjs'
 import { describe, openingOf, widthOf } from '../scripts/page-description.mjs'
-import { completeGraph, descriptionsOf, editionOf, headTitleOf, pageOf, pngSize, renderSitemap, withDescription, withHeadTitle } from '../scripts/seo.mjs'
+import { completeGraph, descriptionsOf, editionOf, headTitleOf, listOf, namesIn, pageOf, pngSize, renderSitemap, withDescription, withHeadTitle } from '../scripts/seo.mjs'
 import { structuredData } from '../scripts/structured-data.mjs'
 
 const origin = 'https://ui.master.co'
@@ -160,6 +160,22 @@ test('structured data names one page, one site, one package and one publisher, j
   assert.equal(home[0]['@type'], 'WebPage')
   assert.ok(!('dateModified' in home[0]) && !home.some(node => node['@type'] === 'BreadcrumbList'))
   assert.equal(structuredData({ origin, kind: 'overview', url: origin + '/blocks', title: 'Blocks', description: 'x', locale: 'en', crumbs: [] })['@graph'][0]['@type'], 'CollectionPage')
+})
+
+test('a page says its other names, and an overview lists its pages in the order of its index', () => {
+  const markdown = '---\ntitle: "Dialog"\ndescription: "A modal."\nkeywords: ["modal","side \\"sheet\\""]\nurl: https://ui.master.co/components/dialog\n---\n\n# Dialog\n\nkeywords: ["not these"]\n'
+  assert.deepEqual(namesIn(markdown), ['modal', 'side "sheet"'])
+  assert.deepEqual(namesIn(markdown.replace(/keywords.*\n/, '')), [])
+  const article = structuredData({ origin, kind: 'article', url: origin + '/components/dialog', title: 'Dialog', description: 'x', locale: 'en', keywords: ['modal'] })['@graph'][0]
+  assert.deepEqual(article.keywords, ['modal'])
+  assert.ok(!('keywords' in structuredData({ origin, kind: 'article', url: origin + '/guide/ai', title: 'AI', description: 'x', locale: 'en', keywords: [] })['@graph'][0]))
+  const index = `- [Hero](${origin}/tw/blocks/hero.md): …\n- [Cart](${origin}/tw/blocks/cart.md): …\n- [Docs](${origin}/tw/pages/docs.md): …`
+  const pages = new Map([['/tw/blocks/cart', { title: '購物車' }], ['/tw/blocks/hero', { title: '主視覺' }], ['/tw/pages/docs', { title: '文件' }]])
+  const list = listOf(index, origin + '/tw/blocks', pages)
+  assert.deepEqual(list, [{ url: origin + '/tw/blocks/hero', name: '主視覺' }, { url: origin + '/tw/blocks/cart', name: '購物車' }])
+  const overview = structuredData({ origin, kind: 'overview', url: origin + '/tw/blocks', title: '區塊', description: 'x', locale: 'tw', crumbs: [], list })['@graph'][0]
+  assert.equal(overview.mainEntity.numberOfItems, 2)
+  assert.deepEqual(overview.mainEntity.itemListElement[1], { '@type': 'ListItem', position: 2, name: '購物車', url: origin + '/tw/blocks/cart' })
 })
 
 test('a section article names what it is in its document title, not in its heading', () => {

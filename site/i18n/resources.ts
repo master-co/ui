@@ -138,7 +138,7 @@ export default async function translationResources(): Promise<TranslationResourc
   for (const directory of ['components', 'layouts']) {
     const files = await readdir(path.join(uiRoot, directory))
     for (const file of files.filter(file => file.endsWith('.json')).sort()) {
-      // What a contract is searched by is in no page and has no translation, so a review does not cover it.
+      // What a contract is searched by has an edition of its own in every language, `ui/names` below.
       const { keywords, ...contract } = JSON.parse(await readFile(path.join(uiRoot, directory, file), 'utf8'))
       const prose = new Set<string>()
       mapContractProse(contract, text => { prose.add(text); return text })
@@ -146,6 +146,7 @@ export default async function translationResources(): Promise<TranslationResourc
     }
   }
   const local = await dictionaries()
+  const names = JSON.parse(await readFile(path.join(siteRoot, 'i18n/names/en.json'), 'utf8')) as Record<string, string[]>
   const sharedKeys = [...new Set([...Object.keys(sharedTranslations.en), ...await sharedInterfaceKeys()])]
   const shell = Object.fromEntries(locales.map(locale => [
     locale,
@@ -160,6 +161,16 @@ export default async function translationResources(): Promise<TranslationResourc
       translations: Object.fromEntries(await Promise.all(translatedLocales.map(async locale => [
         locale, await readFile(path.join(siteRoot, 'i18n/llms', `${locale}.md`), 'utf8').catch(() => undefined)
       ])))
+    },
+    {
+      // A language's names are what its readers call a page, so an edition is held to the same pages and to no word of the source.
+      id: 'ui/names',
+      source: JSON.stringify(names),
+      translations: Object.fromEntries(await Promise.all(translatedLocales.map(async locale => {
+        const text = await readFile(path.join(siteRoot, 'i18n/names', `${locale}.json`), 'utf8').catch(() => undefined)
+        const edition = text && JSON.parse(text) as Record<string, string[]>
+        return [locale, edition && Object.keys(names).every(pathname => edition[pathname]?.length) ? text : undefined]
+      })))
     },
     dictionaryResource('ui/figures', [...figureKeys].sort(), Object.fromEntries(await Promise.all(
       translatedLocales.map(async locale => [locale, JSON.parse(await readFile(path.join(siteRoot, 'i18n', `figures.${locale}.json`), 'utf8'))])

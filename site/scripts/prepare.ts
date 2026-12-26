@@ -11,6 +11,7 @@ import { generateSearchPages } from '@master/internal-site/utils/search-pages'
 import type { DefinedMetadata } from '@master/internal-site/types/Metadata'
 import { defaultLocale, locales } from '@master/internal-site/common/locales.js'
 import { verifySiteUIInstance } from '../../scripts/verify-package-source.mjs'
+import { searchTerms } from '../utils/names.ts'
 
 /** Sidebar category order; unknown categories follow alphabetically. */
 const categoryOrder = [
@@ -78,7 +79,10 @@ for (const [section, pages] of sections) {
 // One index per language; a translated index holds only the pages that have that edition.
 const searchPages = await generateSearchPages({ cwd: site, defaultLocale, locales, dictionariesDir: join(site, 'i18n'), write: false })
 for (const locale of locales) {
-  const pages = searchPages[locale]
+  const pages = searchPages[locale].map(page => {
+    const terms = searchTerms(locale === defaultLocale ? page.url : page.url.slice(locale.length + 1), locale)
+    return terms.length ? { ...page, terms } : page
+  })
   await writeIfChanged(join(site, `public/search/${locale}.json`), JSON.stringify(pages))
   console.log(`Generated public/search/${locale}.json (${pages.length} pages)`)
 }

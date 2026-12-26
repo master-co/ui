@@ -5,6 +5,7 @@ import { contracts, imports, utilities } from './support.ts'
 import { suggest } from '../check/utilities.js'
 import { chartForms } from '../behaviors/chart.js'
 import { library } from '../../../site/components/catalog.ts'
+import { namesOf } from '../../../site/utils/names.ts'
 
 /**
  * The public skill tells an agent which component to use and which commands to run. Both must exist: a
@@ -45,6 +46,22 @@ test('the skill lists every block, every page and every framework component, and
   const components = Object.keys(JSON.parse(readFileSync(new URL('../frameworks/manifest.json', import.meta.url), 'utf8')).components).sort()
   assert.deepEqual(listed(/have a component to copy: ([^.]+)\./), components)
   assert.deepEqual([...readFileSync(new URL('references/frameworks.md', skill), 'utf8').matchAll(/^\| `([a-z-]+)` \| [a-z-]+/gm)].map(match => match[1]).filter(name => components.includes(name)).sort(), components)
+})
+
+test('every page of the library has other names in every language: at most four, and never its own', () => {
+  for (const locale of ['en', 'tw', 'ja', 'ko', 'cn']) {
+    for (const [kind, items] of Object.entries(library)) for (const { slug, name } of items) {
+      const names = namesOf(`/${kind}/${slug}`, locale)
+      const said = names.map(item => item.toLowerCase())
+      assert.ok(names.length > 0 && names.length <= 4, `${locale} /${kind}/${slug} has ${names.length} names`)
+      assert.equal(new Set(said).size, said.length, `${locale} /${kind}/${slug} repeats a name`)
+      // In English its own name is the catalog's; in another language it is the title of its page.
+      const page = new URL(`../../../site/content/${kind}/${slug}/content.${locale}.mdx`, import.meta.url)
+      const own = locale === 'en' ? name : /^title: *(['"]?)(.+)\1$/m.exec(readFileSync(page, 'utf8'))?.[2]
+      assert.ok(own, `${locale} /${kind}/${slug} has no title`)
+      assert.ok(!said.includes(own.toLowerCase()), `${locale} /${kind}/${slug} is called "${own}" already`)
+    }
+  }
 })
 
 test('the utilities the skill teaches are ones, and the misspellings it warns of are not and are corrected', () => {

@@ -18,6 +18,9 @@ from `@master/internal-site/common/locales.js`.
   reaches, which are listed by hand in `en.json`. Shell controls come from
   `@master/internal-site/common/translations.js`. The review includes any local
   overrides of those controls because the site renders the override when present.
+- **Other names.** `i18n/names/<locale>.json` lists what each page is also called in that language: one to four
+  names its readers would type, English ones among them where they are what people say. It is written for the
+  language, not translated from `en.json`; the gate asks only that every page of the English list has names.
 - **Contracts and figures.** Contract prose is keyed by its exact English text in
   `i18n/contracts.<locale>.json`. The site uses it for tables and portable
   Markdown. The published JSON keeps the original contract and its API

@@ -417,6 +417,43 @@ export const blocks = [
   { slug: 'voice-mode', name: 'Voice mode', category: 'Conversation blocks', description: 'Talk with an AI assistant: one circle and one word say whether it listens, thinks or speaks, a press interrupts it, and what was said stays as text to correct.' },
 ] as const
 
+/**
+ * What a category is for, written under its name on its section's overview: what a reader comes to it with, and
+ * where a neighboring category takes over.
+ */
+export const categories = [
+  { category: 'Materials', description: 'What everything else stands on: sheets, cards and wells at their depths, and the named colors that sort data.' },
+  { category: 'Layouts', description: 'How parts share the room they are given. Each follows its own width, so it works in a page, a panel or a dialog.' },
+  { category: 'Structure', description: 'Regions that scroll, split, fold or are put in order by hand.' },
+  { category: 'Actions', description: 'What a reader presses to do something or to go somewhere.' },
+  { category: 'Inputs', description: 'Fields for what a reader types, picks or draws, from one line of text to a date range, a color or a signature.' },
+  { category: 'Choices', description: 'Answers a reader picks from a few that are in view. When there are many, use a select or a combobox.' },
+  { category: 'Navigation', description: 'Where a reader is, where else they can go, and how far they have come.' },
+  { category: 'Overlays', description: 'What opens over the page and closes with Esc, from a tooltip to a dialog. The browser keeps it on top.' },
+  { category: 'Feedback', description: 'What the product says back: it worked, it failed, it is still working, or there is nothing here yet.' },
+  { category: 'Data display', description: 'Facts, figures and records to read: tables, statistics, timelines and diagrams.' },
+  { category: 'Media', description: 'Pictures, sound, video and codes to scan, with what a reader does to them.' },
+  { category: 'Content', description: 'The pieces a feed, a conversation or a file list is made of: rows, people, messages and their states.' },
+  { category: 'Typography', description: 'Words with a job inside text: headings, quotations, code, keys, mentions and sources.' },
+
+  { category: 'Change over time', description: 'How a value moved: along every step with a line, or between two moments with a slope.' },
+  { category: 'Comparison', description: 'Which is larger, by how much, and how far from its target.' },
+  { category: 'Parts of a whole', description: 'What a total is made of, in one level or in several.' },
+  { category: 'Distribution', description: 'Where values gather, how far they spread and which stand apart.' },
+  { category: 'Relationship', description: 'Whether two measures move together, and what flows from one group to another.' },
+
+  { category: 'Marketing blocks', description: 'The sections of a site that explains and sells a product, from the header to the footer.' },
+  { category: 'Content blocks', description: 'What a site publishes to be read: articles, galleries, events, releases and definitions.' },
+  { category: 'Commerce blocks', description: 'A shop from its shelf to a return: finding a product, choosing it, paying, and what comes after the order.' },
+  { category: 'Application blocks', description: 'The working parts of a product: finding records, changing them, planning, reviewing and automating.' },
+  { category: 'Dashboard blocks', description: 'The panels a team opens the day with: where things stand, what changed and what needs someone.' },
+  { category: 'Account blocks', description: 'Signing in and staying safe, the people of a workspace and what they may do, and the plan that pays for it.' },
+  { category: 'Conversation blocks', description: 'Messages, comments and calls between people, and work done with an assistant.' },
+
+  { category: 'Site pages', description: 'Whole pages of a public site: what a visitor lands on, reads, buys from or asks for help on.' },
+  { category: 'Application pages', description: 'Whole screens of a product: which regions it has, which of them scroll, and what a phone gets instead.' },
+] as const
+
 /** The sections by the first segment of their URL. */
 export const library = { components, charts, blocks, pages } as const
 export type LibraryKind = keyof typeof library

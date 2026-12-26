@@ -47,11 +47,18 @@ const breadcrumbs = crumbs => ({
   itemListElement: crumbs.map(({ name, url }, index) => ({ '@type': 'ListItem', position: index + 1, name, item: url }))
 })
 
+const itemList = items => ({
+  '@type': 'ItemList',
+  numberOfItems: items.length,
+  itemListElement: items.map(({ name, url }, index) => ({ '@type': 'ListItem', position: index + 1, name, url }))
+})
+
 /**
  * The graph of one page. `kind` is `home`, `overview` (a section's list) or `article`; `crumbs` leads from the home
- * page to this one. A date that is not known is left out.
+ * page to this one. `keywords` are the other names an article says it has, and `list` is what an overview shows, in
+ * its order. A date that is not known is left out.
  */
-export function structuredData({ origin, kind, url, title, description, image, locale, dates, crumbs }) {
+export function structuredData({ origin, kind, url, title, description, image, locale, dates, crumbs, keywords, list }) {
   const common = {
     '@id': url + '#page',
     url,
@@ -63,8 +70,8 @@ export function structuredData({ origin, kind, url, title, description, image, l
     about: { '@id': identifiers(origin).software }
   }
   const page = kind === 'article'
-    ? { '@type': 'TechArticle', headline: title, ...common, mainEntityOfPage: url, author: { '@id': publisher['@id'] }, publisher: { '@id': publisher['@id'] } }
-    : { '@type': kind === 'overview' ? 'CollectionPage' : 'WebPage', name: title, ...common }
+    ? { '@type': 'TechArticle', headline: title, ...common, mainEntityOfPage: url, ...keywords?.length && { keywords }, author: { '@id': publisher['@id'] }, publisher: { '@id': publisher['@id'] } }
+    : { '@type': kind === 'overview' ? 'CollectionPage' : 'WebPage', name: title, ...common, ...list?.length && { mainEntity: itemList(list) } }
   return {
     '@context': 'https://schema.org',
     '@graph': [page, ...crumbs ? [breadcrumbs(crumbs)] : [], website(origin), software(origin), publisher]

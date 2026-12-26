@@ -30,6 +30,8 @@ import translations from '../i18n/translations.ts'
 import { localizedContract } from '../i18n/contract-copy.ts'
 import { editionOf } from './seo.mjs'
 import { datesOf } from './page-dates.mjs'
+import { listed, namesOf } from '../utils/names.ts'
+import { usesOf } from '../utils/uses.ts'
 import siteConfig from '../site.config.ts'
 import { markdownReferences, preserveFences, relatedMarkdown } from '../utils/portable-links.ts'
 import { documentSections } from '../i18n/sections.ts'
@@ -201,7 +203,9 @@ for (const entry of editions.values()) {
   const { content } = await readLocalizedDocument({ sourceFile, locale })
   const contract = section === 'components' || section === 'pages' ? contractOf.get(slug === 'app-shell' ? 'shell' : slug) : undefined
   const reference = contract && contractMarkdown(contract, locale)
-  const text = contract?.tier === 'component' ? reference : mdxMarkdown(content, entry.title, entry.description, locale) + (reference ? '\n---\n\n' + reference : '')
+  const article = contract?.tier === 'component' ? reference : mdxMarkdown(content, entry.title, entry.description, locale) + (reference ? '\n---\n\n' + reference : '')
+  const uses = usesOf(identity).map(use => edition(`/${use.kind}/${use.slug}`, locale))
+  const text = article + (uses.length ? `\n## ${t(locale, 'Used in')}\n\n${uses.map(use => `- [${use.title}](${origin}${use.url}.md)`).join('\n')}\n` : '')
   documents.set(entry.url, { text, ...markdownReferences(text) })
 }
 /**
@@ -213,9 +217,11 @@ function frontMatter(pathname: string) {
   const { locale, identity } = editionOf(pathname)
   const { title, description } = editions.get(pathname)!
   const dates = datesOf(identity, locale)
+  const names = namesOf(identity, locale)
   return ['---',
     `title: ${JSON.stringify(title)}`,
     `description: ${JSON.stringify(description)}`,
+    ...names.length ? [`keywords: ${JSON.stringify(names)}`] : [],
     `url: ${origin}${pathname}`,
     ...dates ? [`updated: ${dates.modified}`] : [],
     `index: ${origin}${prefixOf(locale)}/llms.txt`,
@@ -256,7 +262,10 @@ for (const locale of locales) {
     const title = section[0].toUpperCase() + section.slice(1)
     const entries = [...editions.values()].filter(entry => entry.url.startsWith(prefix + '/' + section + '/'))
       .sort((a, b) => (ordered.get(a.url.slice(prefix.length)) ?? Infinity) - (ordered.get(b.url.slice(prefix.length)) ?? Infinity))
-    if (entries.length) sections.push('## ' + t(locale, title), entries.map(page => `- [${page.title}](${origin}${page.url}.md): ${page.description}`).join('\n'))
+    if (entries.length) sections.push('## ' + t(locale, title), entries.map(page => {
+      const names = namesOf(page.url.slice(prefix.length), locale)
+      return `- [${page.title}](${origin}${page.url}.md): ${page.description}${names.length ? ` (${listed(names, locale)})` : ''}`
+    }).join('\n'))
   }
   write((prefix + '/llms.txt').slice(1), sections.join('\n\n') + '\n')
 }

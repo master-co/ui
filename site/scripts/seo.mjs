@@ -150,6 +150,15 @@ export function withDescription(html, page, text) {
   return html.slice(0, written.index) + `<meta name="description" content="${escape(text)}"` + html.slice(written.index + written[0].length)
 }
 
+/** The other names a page's Markdown edition says it has, in its front matter. */
+export const namesIn = markdown => JSON.parse(/^---\n(?:.*\n)*?keywords: (\[.*\])\n/.exec(markdown.slice(0, markdown.indexOf('\n---\n', 4) + 1))?.[1] ?? '[]')
+
+/** What an overview lists, in the reading order its language's index gives them. */
+export const listOf = (index, overview, pages) => [...index.matchAll(/^- \[[^\]]*\]\((\S+)\.md\)/gm)]
+  .filter(([, url]) => url.startsWith(overview + '/'))
+  .map(([, url]) => ({ url, name: pages.get(new URL(url).pathname)?.title }))
+  .filter(item => item.name)
+
 /** Completes every built page's head: its Open Graph tags, titles, description and structured data; then writes `sitemap.xml` and the `robots.txt` that names it. */
 export async function writeSeoIn(directory, origin) {
   origin = new URL(origin).origin
@@ -211,9 +220,11 @@ export async function writeSeoIn(directory, origin) {
     }
     const dates = datesOf(page.identity, page.locale)
     if (dates) modified.set(page.url, dates.modified)
+    const keywords = slug && existsSync(join(directory, pathname + '.md')) ? namesIn(readFileSync(join(directory, pathname + '.md'), 'utf8')) : undefined
+    const list = section && !slug ? listOf(readFileSync(join(directory, index), 'utf8'), page.url, pages) : undefined
     const json = JSON.stringify(structuredData({
       origin, kind: !section ? 'home' : slug ? 'article' : 'overview', url: page.url, title: page.title, description: page.description,
-      image: page.image && new URL(page.image, origin).href, locale: page.locale, dates, crumbs
+      image: page.image && new URL(page.image, origin).href, locale: page.locale, dates, crumbs, keywords, list
     })).replaceAll('<', '\\u003c')
     links.push(`<script type="application/ld+json">${json}</script>`)
     const added = links.filter(tag => !html.slice(0, page.end).includes(tag)).join('')

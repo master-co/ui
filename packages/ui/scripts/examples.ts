@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { library } from '../../../site/components/catalog.ts'
+import { namesOf } from '../../../site/utils/names.ts'
 import { iconNamed } from './icons.ts'
 
 export interface Example {
@@ -28,6 +29,8 @@ export interface ExamplePage {
   name: string
   title: string
   description: string
+  /** What else a chart, a block or a page is called. A component's are in its contract. */
+  keywords?: string[]
   examples: Example[]
 }
 
@@ -92,7 +95,7 @@ export function collectExamples() {
   const icons: Record<string, string> = {}
   const pages: ExamplePage[] = Object.entries(sections).flatMap(([section, kind]) =>
     library[section as keyof typeof sections].map(({ slug, name, description }) => ({
-      kind, name: slug, title: name, description,
+      kind, name: slug, title: name, description, ...kind !== 'component' && { keywords: namesOf(`/${section}/${slug}`, 'en') },
       examples: previews(read(`content/${section}/${slug}/content.mdx`)).map(example => ({ ...example, html: nameIcons(example.html, icons) })),
     })).filter(page => page.examples.length))
   return { icons: Object.fromEntries(Object.entries(icons).sort(([a], [b]) => a.localeCompare(b))), pages }

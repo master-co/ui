@@ -63,7 +63,7 @@ test('published HTML, sitemap, language indexes and portable documents agree', a
   const files = new Set(await readdir(directory, { recursive: true }))
   const sitemap = sitemapEntries(await read('sitemap.xml'))
   assert.ok((await read('robots.txt')).split('\n').includes('Sitemap: ' + origin + '/sitemap.xml'))
-  const pages = new Map(), anchors = new Map(), outbound = new Map(), groups = new Map()
+  const pages = new Map(), anchors = new Map(), outbound = new Map(), groups = new Map(), names = new Map(), lists = new Map()
   const titles = new Set(), descriptions = new Set(), dates = new Map()
   const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10)
   const articlePath = /^\/(?:tw\/|ja\/|ko\/|cn\/)?(?:guide|components|charts|blocks|pages)\/[^/]+$/
@@ -122,6 +122,11 @@ test('published HTML, sitemap, language indexes and portable documents agree', a
     for (const key of ['isPartOf', 'about', 'publisher']) if (described[key]) assert.ok(identifiers.has(described[key]['@id']), pathname + ' ' + key)
     // The page and the sitemap give the same day, read from the history; a page not committed yet has none.
     assert.equal(described.dateModified ?? '', sitemap.get(url).modified, pathname)
+    if (described.keywords) {
+      names.set(pathname, described.keywords)
+      for (const name of described.keywords) assert.ok(html.includes(name.replaceAll('&', '&amp;')), pathname + ' does not show ' + name)
+    }
+    if (described.mainEntity) lists.set(pathname, described.mainEntity.itemListElement.map(item => new URL(item.url).pathname))
     if (described.dateModified) {
       assert.ok(described.datePublished <= described.dateModified && described.dateModified <= tomorrow, pathname + ' ' + described.dateModified)
       dates.set(url, described.dateModified)
@@ -156,6 +161,11 @@ test('published HTML, sitemap, language indexes and portable documents agree', a
     assert.deepEqual(index.filter(path => path.endsWith('.md')).sort(), articles.sort(), indexPath)
     if (locale === 'en') assert.deepEqual(index.filter(path => path.endsWith('/llms.txt')).sort(), locales.filter(lang => lang !== 'en').map(lang => '/' + lang + '/llms.txt').sort())
     outbound.set(indexPath, index)
+    // An overview's data lists every page of its section, in the order the index gives them.
+    for (const section of ['components', 'charts', 'blocks', 'pages']) {
+      const overview = prefix + '/' + section
+      assert.deepEqual(lists.get(overview), index.filter(path => path.startsWith(overview + '/') && path.endsWith('.md')).map(path => path.slice(0, -3)), overview)
+    }
   }
   for (const file of files) {
     if (!file.endsWith('.md') || !articlePath.test('/' + file.slice(0, -3))) continue
@@ -165,10 +175,12 @@ test('published HTML, sitemap, language indexes and portable documents agree', a
     // A document read on its own says which page it is, when that page changed and where the others are listed.
     const page = origin + pathname.slice(0, -3)
     const { locale } = editionOf(pathname)
-    const about = /^---\ntitle: (".+")\ndescription: (".+")\nurl: (.+)\n(?:updated: (.+)\n)?index: (.+)\n---\n\n# (.+)\n/.exec(markdown)
+    const about = /^---\ntitle: (".+")\ndescription: (".+")\n(?:keywords: (\[".+"\])\n)?url: (.+)\n(?:updated: (.+)\n)?index: (.+)\n---\n\n# (.+)\n/.exec(markdown)
     assert.ok(about, 'Front matter of ' + pathname)
-    assert.deepEqual([about[3], about[4] ?? '', about[5]], [page, sitemap.get(page).modified, origin + (locale === 'en' ? '' : '/' + locale) + '/llms.txt'], pathname)
+    assert.deepEqual([about[4], about[5] ?? '', about[6]], [page, sitemap.get(page).modified, origin + (locale === 'en' ? '' : '/' + locale) + '/llms.txt'], pathname)
     assert.ok(JSON.parse(about[1]) && JSON.parse(about[2]), pathname)
+    // The other names of a page are the same ones on the page, in its data and in its Markdown edition.
+    assert.deepEqual(names.get(pathname.slice(0, -3)) ?? [], JSON.parse(about[3] ?? '[]'), pathname)
     preserveFences(markdown, prose => { assert.doesNotMatch(prose, /^<ComponentLinks\b/m, file); return prose })
     const refs = markdownReferences(markdown)
     anchors.set(pathname, refs.anchors)

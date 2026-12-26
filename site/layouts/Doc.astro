@@ -7,9 +7,13 @@ import PageContentBootstrap from '@master/internal-site/components/PageContentBo
 import PageNavs from '@master/internal-site/components/PageNavs.astro'
 import ComponentPager from '~/site/components/ComponentPager.astro'
 import Cover from '~/site/components/cover/Cover.astro'
+import UsedIn from '~/site/components/UsedIn.astro'
 import { kindOf } from '~/site/components/catalog'
+import { listed, namesOf } from '~/site/utils/names'
+import { usesOf } from '~/site/utils/uses'
 import { footerProps } from '~/site/navigation'
 import { withAddedSections } from '@master/internal-site/utils/new-content'
+import { siteOf } from '@master/internal-site/astro/site-context'
 
 interface Props {
   params: { locale: string, [key: string]: any }
@@ -23,16 +27,22 @@ interface Props {
 }
 
 /**
- * The documentation layout, as `@master/internal-site/layouts/Doc.astro` composes it, with two additions for a
- * page of the library (a component, a block or a page): its cover stands at the end of the page head, and the
- * pager shows its neighbors as covers.
+ * The documentation layout, as `@master/internal-site/layouts/Doc.astro` composes it, with what a page of the
+ * library (a component, a chart, a block or a page) adds: its cover stands at the end of the page head, the other
+ * names it is looked for by follow its description, a component ends with the blocks and pages that show it at
+ * work, and the pager shows its neighbors as covers.
  */
 const { params, toc, pageCategories, metadata, dictionaries, ...props } = Astro.props
 const { locale } = params
+const { t } = siteOf(Astro)
 const [, kind, slug] = kindOf(metadata.pathname ?? '') ?? []
 // A block or a page is shown as a page: it has no sidebar and no contents rail, so its previews can leave the column.
 const showcase = kind === 'blocks' || kind === 'pages'
-const pageContent = !showcase && Array.isArray(toc) && toc.length > 0 ? withAddedSections(toc, metadata) : null
+const names = slug ? namesOf(metadata.pathname, locale) : []
+const subtitle = names.length ? t('Also called {names}').replace('{names}', listed(names, locale)) : props.subtitle
+const uses = slug ? usesOf(metadata.pathname) : []
+const contents = Array.isArray(toc) && uses.length ? [...toc, { id: 'used-in', title: t('Used in'), level: 2 }] : toc
+const pageContent = !showcase && Array.isArray(contents) && contents.length > 0 ? withAddedSections(contents, metadata) : null
 const Pager = slug ? ComponentPager : PageNavs
 ---
 
@@ -40,8 +50,9 @@ const Pager = slug ? ComponentPager : PageNavs
   {/* Stream the rail before the article so both columns are present when its title first paints. */}
   {pageContent && <PageContent client:load items={pageContent.map(({ id, title, level, added }) => ({ id, title, level, added }))} metadata={{ sourcePath: metadata.sourcePath, title: metadata.title }} />}
   <DocArticle aside={Boolean(pageContent)} class={slug && 'component-page'}>
-    <ArticleHeader {...props} categoryLink={showcase ? `/${kind}` : props.categoryLink} end={slug ? <Cover slug={slug} kind={kind} class="component-page-cover" /> : props.end} locale={locale} metadata={metadata} dictionaries={dictionaries} toc={pageContent} headings={toc} />
+    <ArticleHeader {...props} categoryLink={showcase ? `/${kind}` : props.categoryLink} end={slug ? <Cover slug={slug} kind={kind} class="component-page-cover" /> : props.end} locale={locale} metadata={metadata} dictionaries={dictionaries} toc={pageContent} headings={toc} subtitle={subtitle} />
     <slot />
+    {uses.length > 0 && <UsedIn uses={uses} />}
     <Pager locale={locale} metadata={metadata} pageCategories={pageCategories} dictionaries={dictionaries} />
   </DocArticle>
   {pageContent && <PageContentBootstrap items={pageContent} />}
@@ -73,6 +84,13 @@ const Pager = slug ? ComponentPager : PageNavs
       flex-direction: column-reverse;
       align-items: stretch;
       gap: var(--ui-space-lg);
+    }
+
+    /* The other names it is looked for by: found at a glance by who came for one, passed over by everyone else. */
+    .component-page .ui-pagehead > p + p {
+      color: var(--ui-text-muted);
+      font-size: var(--ui-text-small);
+      line-height: 1.5;
     }
 
     @media (width >= 48rem) {
