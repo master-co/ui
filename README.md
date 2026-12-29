@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/master-ui-github-dark.png">
+  <img alt="Master UI" src="assets/brand/master-ui-github-light.png" width="100%">
+</picture>
+
 # Master UI
 
 Native HTML and CSS interface components crafted with [Master CSS](https://css.master.co), in the Moonstone / Obsidian material: a zinc pearl in light mode, a matte obsidian in dark mode, lit from above with layered shadows.

@@ -21,6 +21,7 @@ Object.assign(process.env, {
 
 export default defineConfig({
   outDir,
+  vite: { resolve: { alias: { '../../public/brand/v2/logo/mark/master-mark-small-on-dark.svg': fileURLToPath(new URL('./assets/brand/master-mark-small-on-dark.svg', import.meta.url)) } } },
   server: { port: 3300 },
   devToolbar: { enabled: false },
   integrations: [
