@@ -1,0 +1,52 @@
+---
+import Scaled from '@master/icons-astro/24/soft/keyboard'
+import Drawn from '@master/icons-astro/16/soft/keyboard'
+import { master as scaledMaster } from '@master/icons/data/24/soft/keyboard'
+import { master as drawnMaster } from '@master/icons/data/16/soft/keyboard'
+import Blueprint from '~/site/components/drawing/Blueprint.astro'
+import Dimension from '~/site/components/drawing/Dimension.astro'
+import { figureTranslator } from '~/site/i18n/figures'
+const f = figureTranslator(Astro)
+// Inference: a 16-pixel icon needs a drawing of its own, because scaling the 24-pixel one closes its gaps.
+// Evidence: the keyboard's two masters in @master/icons. The gap is measured from their own coordinates: from the
+// foot of the lowest key to the top edge of the space bar, in pixels of a 16-pixel icon.
+type Master = typeof drawnMaster | typeof scaledMaster
+function gapOf(master: Master, size: number) {
+  const keys = master.nodes.filter(([tag]) => tag === 'circle').map(([, at]) => Number(at.cy) + Number(at.r))
+  const bar = master.nodes.find(([tag]) => tag === 'path')!
+  const y = Number(/^M[\d.]+ ([\d.]+)L/.exec(String(bar[1].d))![1])
+  const from = Math.max(...keys)
+  return { from: from * 16 / size, gap: (y - size / 16 / 2 - from) * 16 / size }
+}
+const panels = [
+  { Icon: Scaled, name: f('Scaled from 24'), ...gapOf(scaledMaster, 24) },
+  { Icon: Drawn, name: f('Drawn for 16'), ...gapOf(drawnMaster, 16) }
+]
+---
+<Blueprint>
+  <div class="sizes">
+    {panels.map(({ Icon, name, from, gap }) => (
+      <div class="panel" style={`--from: ${from}; --gap: ${gap}`}>
+        <div class="magnified">
+          <Icon />
+          <span class="guide"></span>
+          <Dimension class="gap" axis="block" outside value={`${gap.toFixed(1)} px`} />
+        </div>
+        <p class="name"><Icon />{name}</p>
+      </div>
+    ))}
+  </div>
+</Blueprint>
+<style>
+  .sizes { --px: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 28px 88px; padding: 12px 40px 4px 0; }
+  .magnified { position: relative; width: calc(16 * var(--px)); height: calc(16 * var(--px)); }
+  .magnified > :global(svg) { display: block; width: 100%; height: 100%; }
+  .guide, .magnified > :global(.gap) { position: absolute; top: calc(var(--from) * var(--px)); height: calc(var(--gap) * var(--px)); }
+  .guide { left: calc(4 * var(--px)); right: -12px; border-block: var(--measure-guide); }
+  .magnified > :global(.gap) { left: calc(100% + 12px); }
+  .name { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--gf-muted); }
+  .name :global(svg) { flex: none; width: 16px; height: 16px; color: var(--gf-ink); }
+  @container (max-width: 480px) {
+    .sizes { --px: 8px; }
+  }
+</style>

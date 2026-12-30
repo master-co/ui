@@ -1,0 +1,45 @@
+---
+import { figureTranslator } from '~/site/i18n/figures'
+const f = figureTranslator(Astro)
+// Inference: a component's way into a product has four stations, and each check names the one that was missed.
+// Evidence: check/index.js: first-use (used, not in material.adopted), unsampled (adopted, in no sample) and
+// material-override (a rule paints what the library's stylesheet draws). Nothing unadopted is held to a sample.
+const stations = [f('On a page'), f('Adopted'), f('In a sample'), f('Set with tokens')]
+const components = [
+  { name: 'button', reached: 4, code: '' },
+  { name: 'card', reached: 1, code: 'first-use' },
+  { name: 'input', reached: 2, code: 'unsampled' },
+  { name: 'segmented', reached: 3, code: 'material-override' }
+]
+---
+<div class="stations">
+  <div class="heads">{stations.map(station => <span>{station}</span>)}</div>
+  {components.map(({ name, reached, code }) => (
+    <div class="component" data-clean={code ? undefined : ''}>
+      <span class="name">{name}</span>
+      <div class="line" style={`--reached: ${reached}`}>{stations.map((_, index) => <i data-stop={index < reached ? 'reached' : index === reached ? 'missed' : 'after'}></i>)}</div>
+      <span class="answer">{code || f('Nothing to report')}</span>
+    </div>
+  ))}
+</div>
+<style>
+  .stations { --name: 88px; --answer: 136px; display: grid; gap: 0; font-size: 13px; }
+  .heads { display: grid; grid-template-columns: repeat(4, 1fr); margin-inline: var(--name) var(--answer); padding-block-end: 10px; color: var(--gf-muted); text-align: center; line-height: 1.35; align-items: end; }
+  .component { display: grid; grid-template-columns: var(--name) 1fr var(--answer); align-items: center; min-height: 40px; border-block-start: 1px solid var(--ui-line-divider); }
+  .name, .answer { font-family: var(--font-family-mono, monospace); }
+  .answer { color: var(--ui-tone-blue); text-align: end; }
+  [data-clean] .answer { color: var(--gf-muted); font-family: inherit; }
+  .line { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; align-items: center; }
+  /* The line runs from the first station to the last one reached. */
+  .line::before { content: ''; position: absolute; left: 12.5%; width: calc((var(--reached) - 1) * 25%); border-block-start: 1px solid var(--gf-ink); }
+  i { position: relative; width: 9px; height: 9px; border-radius: 9px; background: var(--gf-ink); }
+  [data-stop="missed"] { width: 11px; height: 11px; border: 1.5px solid var(--ui-tone-blue); background: var(--gf-surface); }
+  [data-stop="after"] { width: 5px; height: 5px; background: var(--gf-line); }
+  @container (max-width: 520px) {
+    .stations { --name: 0px; --answer: 0px; }
+    .heads { font-size: 12px; }
+    .component { grid-template-columns: 1fr auto; row-gap: 10px; padding-block: 10px 14px; }
+    .line { grid-row: 2; grid-column: 1 / -1; }
+  }
+  @media (forced-colors: active) { [data-stop="missed"] { border-color: Highlight; } }
+</style>

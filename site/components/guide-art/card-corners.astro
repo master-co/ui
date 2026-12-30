@@ -1,0 +1,66 @@
+---
+import Blueprint from '~/site/components/drawing/Blueprint.astro'
+import Dimension from '~/site/components/drawing/Dimension.astro'
+// Inference: a card's picture keeps an even 4px inset around the bend only while both corners come from one property.
+// Evidence: components/card.css, the card's corner is --card-radius and its picture's is that less --card-media-inset;
+// check/project.js lost-corner. Drawn with round corners (--corner-scale: 1), 1rem by default and --radius-lg at 8px.
+const inset = 4, outer = 8
+const cards = [
+  { code: 'r-lg', inner: 16 - inset },
+  { code: '--card-radius', inner: outer - inset }
+]
+/** From the card's corner to its picture's, along the diagonal through both. */
+const bend = (inner: number) => (inset + inner) * Math.SQRT2 - inner - outer * (Math.SQRT2 - 1)
+---
+<Blueprint>
+  <div class="corners">
+    {cards.map(({ code, inner }) => (
+      <div class="corner" style={`--inset: ${inset}; --outer: ${outer}; --inner: ${inner}; --bend: ${bend(inner)}`}>
+        <div class="crop">
+          <div class="card-face"><div class="picture"></div></div>
+          <Dimension class="bend" />
+          <span class="dimension-value value">{`${+bend(inner).toFixed(1)} px`}</span>
+        </div>
+        <code>{code}</code>
+      </div>
+    ))}
+  </div>
+</Blueprint>
+<style>
+  .corners { --px: min(7px, 1.4cqi); display: flex; justify-content: center; gap: min(56px, 6cqi); padding-block: 8px; }
+  .corner { display: grid; gap: 12px; justify-items: center; }
+  .crop { position: relative; width: calc(32 * var(--px)); height: calc(24 * var(--px)); }
+  /* The card goes on past the crop, so only its corner is drawn and the rest fades. */
+  .card-face {
+    position: absolute;
+    inset: 0;
+    border: solid var(--gf-ink);
+    border-width: 1.5px 0 0 1.5px;
+    border-start-start-radius: calc(var(--outer) * var(--px));
+    background: var(--measure-hatch), var(--gf-surface);
+    mask: linear-gradient(to right, #000 60%, transparent), linear-gradient(#000 60%, transparent);
+    mask-composite: intersect;
+  }
+  .picture {
+    position: absolute;
+    inset: calc(var(--inset) * var(--px)) 0 0 calc(var(--inset) * var(--px));
+    border-start-start-radius: calc(var(--inner) * var(--px));
+    background: color-mix(in oklab, var(--gf-ink) 14%, var(--gf-surface));
+  }
+  /* It starts on the card's edge, halfway around the bend, and runs along the diagonal to the picture. */
+  .crop > :global(.bend) {
+    position: absolute;
+    left: calc(var(--outer) * .29289 * var(--px));
+    top: calc(var(--outer) * .29289 * var(--px) - .375rem);
+    width: calc(var(--bend) * var(--px));
+    transform: rotate(45deg);
+    transform-origin: 0 50%;
+  }
+  /* On the picture, just past the end of the line. */
+  .value {
+    position: absolute;
+    left: calc(((var(--inset) + var(--inner)) - var(--inner) * .70711) * var(--px) + .5rem);
+    top: calc(((var(--inset) + var(--inner)) - var(--inner) * .70711) * var(--px) + .375rem);
+  }
+  code { white-space: nowrap; }
+</style>

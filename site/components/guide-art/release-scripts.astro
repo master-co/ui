@@ -1,0 +1,35 @@
+---
+import { figureTranslator } from '~/site/i18n/figures'
+import releases from '~/site/utils/release-figures.json' with { type: 'json' }
+const f = figureTranslator(Astro)
+// Inference: most of the components in 2.0 work with no script; one that needs it is the exception.
+// Evidence: `script` in every contract of the tag v2.0.0, counted by scripts/release-figures.mjs.
+const { script } = releases.find(release => release.version === '2.0')!
+const needs = [
+  { need: 'none', name: f('No script'), note: f('Every state works without one'), count: script.none },
+  { need: 'optional', name: f('Optional'), note: f('A script adds a convenience'), count: script.optional },
+  { need: 'required', name: f('Required'), note: f('The browser has no such element'), count: script.required }
+]
+const longest = Math.max(...needs.map(({ count }) => count))
+---
+<div class="needs" style={`--longest: ${longest}`}>
+  {needs.map(({ need, name, note, count }) => (
+    <div class="need" data-need={need}>
+      <p><b>{count}</b><strong>{name}</strong><span>{note}</span></p>
+      <div class="marks">{Array.from({ length: count }, () => <i></i>)}</div>
+    </div>
+  ))}
+</div>
+<style>
+  .needs { display: grid; gap: 22px; padding-block: 4px; }
+  p { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; margin: 0 0 8px; font-size: 13px; }
+  b { min-width: 1.6em; font-size: 20px; font-weight: 500; line-height: 1.3; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  strong { font-weight: 550; }
+  p span { color: var(--gf-muted); }
+  /* One mark to a component, on one scale in all three rows, so their lengths compare. */
+  .marks { display: grid; grid-template-columns: repeat(var(--longest), minmax(0, 1fr)); }
+  i { width: 50%; height: 18px; border-radius: 1px; background: var(--gf-line); }
+  [data-need="none"] i { background: var(--ui-tone-blue); }
+  [data-need="optional"] i { background: color-mix(in oklab, var(--ui-tone-blue) 45%, var(--gf-surface)); }
+  @media (forced-colors: active) { i { background: CanvasText !important; } }
+</style>

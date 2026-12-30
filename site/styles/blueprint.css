@@ -1,0 +1,92 @@
+/*
+ * Blueprint: a drawing of sizes on a fine grid, with dimension lines, guides and hatching. All of its marks take one
+ * blue, so what is measured keeps its own colors and stays the strongest thing in the drawing.
+ * Used by components/drawing/Blueprint.astro and Dimension.astro, inside a GuideFigure.
+ */
+@layer components.site {
+  .ui-stage:has(.blueprint) {
+    &::before {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        linear-gradient(var(--ui-tone-blue) 1px, transparent 1px) 50% 50% / 1rem 1rem,
+        linear-gradient(90deg, var(--ui-tone-blue) 1px, transparent 1px) 50% 50% / 1rem 1rem;
+      mask: radial-gradient(closest-side, #000, transparent);
+      opacity: .11;
+      content: '';
+    }
+  }
+
+  .blueprint {
+    --measure: color-mix(in srgb, var(--ui-tone-blue) 70%, transparent);
+    /* Space that belongs to an inset or to a reach, hatched as a section is. */
+    --measure-hatch: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ui-tone-blue) 38%, transparent) 0 1px, transparent 1px 5px);
+    /* A threshold, a guide, or the edge of something that is not drawn on the page. */
+    --measure-guide: 1px dashed var(--measure);
+  }
+
+  .dimension {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: .375rem;
+    height: .75rem;
+    border-inline: 1px solid var(--measure);
+
+    &::before,
+    &::after {
+      flex: 1;
+      min-width: 0;
+      border-block-start: 1px solid var(--measure);
+      content: '';
+    }
+
+    &:not(:has(> .dimension-value)) { gap: 0; }
+
+    &[data-axis="block"] {
+      flex-direction: column;
+      width: .75rem;
+      height: auto;
+      border-inline: 0;
+      border-block: 1px solid var(--measure);
+
+      &::before,
+      &::after {
+        min-height: 0;
+        border-block-start: 0;
+        border-inline-start: 1px solid var(--measure);
+      }
+    }
+
+    &[data-outside] {
+      gap: 0;
+
+      & > .dimension-value {
+        position: absolute;
+        inset-block-start: calc(100% + .25rem);
+        inset-inline-start: 50%;
+        translate: -50% 0;
+      }
+
+      &[data-axis="block"] > .dimension-value {
+        inset-block-start: 50%;
+        inset-inline-start: calc(100% + .375rem);
+        translate: 0 -50%;
+      }
+    }
+  }
+
+  .dimension-value {
+    flex: none;
+    color: var(--ui-tone-blue);
+    font: .75rem/1 var(--font-family-mono, monospace);
+    white-space: nowrap;
+  }
+
+  @media (forced-colors: active) {
+    .ui-stage:has(.blueprint)::before { display: none; }
+    .blueprint { --measure: CanvasText; --measure-hatch: none; }
+    .dimension-value { color: CanvasText; }
+  }
+}
