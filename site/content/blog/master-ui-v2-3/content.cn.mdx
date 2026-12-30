@@ -1,0 +1,164 @@
+---
+title: "Master UI 2.3：不写样式覆盖，也能定制组件库"
+description: "限定在区域内的令牌、检查器能看懂的项目材质、超小按钮、带价格的选项卡片，以及可以排序的表格。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+
+每个设计系统都从一套主题开始，然后慢慢变成一个写满覆盖规则的文件：这里把卡片调柔和一点，那里换一种按钮边缘，直到某次升级弄坏了一条谁也不记得写过的规则。2.3 要解决的就是这个文件。它给项目自己的材质一个位置，让令牌可以只在一个区域内改变，还让检查器能指出哪条规则已经开始重新绘制组件。
+
+<ComponentPreview name="scope" height={288} narrowHeight={440} background="plain" bodyClass="p-lg" title="为区域设置的线条" caption="后两个设置了同样的令牌，但只有最后一个是作用域，所以其中的卡片也跟着变了。" html={`<div class="flex flex-wrap justify-center gap-md">
+  <div class="flex flex-col gap-xs w(200)">
+    <span class="text-xs fg-text-muted">The theme</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, without scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="scope flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, with scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+</div>`} />
+
+## 只用于一个区域的令牌 \{#scope\}
+
+自定义属性在声明它的地方就算出了结果。给结账区设置 `--color-line-contour`，里面的行内提示会跟着变，卡片却不会，因为绘制卡片边缘的阴影早已在根元素上算好了。页面上没有任何提示，这个区域就这样只改了一半。
+
+给元素加上 `scope`，主题就会用该区域自己的值，把这些阴影和表面重新算一遍：
+
+```css name=app.css
+.checkout {
+  --color-line-contour: var(--color-line-mark);
+  --contour-width: 1px;
+}
+```
+
+```html
+<section class="checkout scope">
+  <div class="card">…</div>
+</section>
+```
+
+`master-ui check` 会找出忘了加的地方，报告为 `unscoped-token`。[作用域](/components/scope)页面列出了涉及的所有令牌。
+
+## 自己的材质，只需适配一次 \{#material\}
+
+如果产品有自己的纸张质感、表面或字体，就在 `master-ui.json` 中指定：
+
+```json name=master-ui.json
+{
+  "material": {
+    "stylesheets": ["src/styles/materials.css"],
+    "samples": ["src/components/Samples.astro"],
+    "adopted": ["button", "input", "segmented"]
+  }
+}
+```
+
+思路是这样的：每个组件只为你的材质设计一次，时机是第一次用到它的时候，并在样例中展示它的每个状态。从那以后，检查器会守住三条线：
+
+- **`first-use`** 报告标记中用到、但还没有人采用的组件。
+- **`unsampled`** 报告已经采用、却没有任何样例展示的组件。
+- **`material-override`** 报告盖住库样式表所绘内容的规则，并指出应该改设哪个令牌或属性。
+
+现在，更多外观细节不写规则也能调整：各级字号、标题的字重、数字的字体，以及 `--contour-width`。[自定义](/guide/customization#material)完整讲解了这一步。
+
+## 用在狭小位置的按钮 \{#button\}
+
+`btn-xs` 高 28 像素，用于轻提示、行内提示或表格某一行里的操作。在触摸屏上它看起来不变，点击区域则扩大到 44 像素。
+
+<ComponentPreview name="sizes" height={96} narrowHeight={152} title="尺寸" html={`<button type="button" class="btn btn-xs">Extra small</button>
+<button type="button" class="btn btn-sm">Small</button>
+<button type="button" class="btn">Medium</button>
+<button type="button" class="btn btn-lg">Large</button>`} />
+
+## 带图片和价格的选项 \{#choice\}
+
+[选项卡片](/components/choice)是一个足够大、能把自己说清楚的单选按钮或复选框。它新增了两个部件：`choice-media` 在文字前面放头像或图标，`choice-footer` 写明选项的价格。选项排成一行时，无论说明有多长，各选项的底部区域都沿底边对齐。
+
+<ComponentPreview name="choice" height={192} mediumHeight={216} narrowHeight={424} background="plain" bodyClass="p-lg" title="放在底部" html={`<div class="grid gap-sm grid-cols(3)@media(min-width:30rem)" role="radiogroup" aria-label="Instance">
+  <label class="choice">
+    <span class="choice-body">
+      <span class="choice-title">Small</span>
+      <span class="choice-description">1 vCPU and 2 GB.</span>
+    </span>
+    <span class="choice-footer"><span class="price price-sm"><span class="price-currency">$</span><span class="price-amount">12</span><span class="price-period">a month</span></span></span>
+    <input type="radio" class="radio" name="instance" value="small">
+  </label>
+  <label class="choice">
+    <span class="choice-body">
+      <span class="choice-title">Medium</span>
+      <span class="choice-description">2 vCPUs and 4 GB, for most sites and APIs.</span>
+    </span>
+    <span class="choice-footer"><span class="price price-sm"><span class="price-currency">$</span><span class="price-amount">24</span><span class="price-period">a month</span></span></span>
+    <input type="radio" class="radio" name="instance" value="medium" checked>
+  </label>
+  <label class="choice">
+    <span class="choice-body">
+      <span class="choice-title">Large</span>
+      <span class="choice-description">4 vCPUs and 8 GB, for builds and background jobs that run all day.</span>
+    </span>
+    <span class="choice-footer"><span class="price price-sm"><span class="price-currency">$</span><span class="price-amount">48</span><span class="price-period">a month</span></span></span>
+    <input type="radio" class="radio" name="instance" value="large">
+  </label>
+</div>`} />
+
+## 能排序、列标题不滚走的表格 \{#table\}
+
+带有 `aria-sort` 的列标题会自己画出箭头；在里面放一个按钮，由你的脚本或服务器设置这个属性即可。`table-link` 把一行中的名称变成链接，点击区域覆盖整行，而 `table-select` 里的复选框和其他单元格中的按钮仍保留各自的点击区域。`--table-sticky-top` 让列标题停在你自己的顶栏下方。
+
+<ComponentPreview name="table" height={192} narrowHeight={248} bodyClass="p-lg" title="排序" html={`<div class="sheet overflow-x-auto">
+  <table class="table table-compact">
+    <thead>
+      <tr class="table-row">
+        <th class="table-heading" scope="col" aria-sort="ascending"><button type="button" class="table-sort">Name</button></th>
+        <th class="table-heading" scope="col">Role</th>
+        <th class="table-heading table-numeric" scope="col"><button type="button" class="table-sort">Deployments</button></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="table-row">
+        <td class="table-cell table-primary">Ada Lovelace</td>
+        <td class="table-cell">Owner</td>
+        <td class="table-cell table-numeric">412</td>
+      </tr>
+      <tr class="table-row">
+        <td class="table-cell table-primary">Alan Turing</td>
+        <td class="table-cell">Admin</td>
+        <td class="table-cell table-numeric">96</td>
+      </tr>
+      <tr class="table-row">
+        <td class="table-cell table-primary">Grace Hopper</td>
+        <td class="table-cell">Member</td>
+        <td class="table-cell table-numeric">1,204</td>
+      </tr>
+    </tbody>
+  </table>
+</div>`} />
+
+## 写下的文字不再移动 \{#text\}
+
+均衡换行适合标题，却不适合正在写的句子：每多一个词，上面的行都可能移动。现在，多行文本框、消息编辑器和流式输出的回答都用 `text-wrap: stable` 换行，已经写完的行不会再变。
+
+## 2.3 的其他改动 \{#more\}
+
+- **导航。** `navbar-pane` 让导航栏始终呈现自己的材质，适合内容在它旁边滚动的布局；`navbar-wide` 让链接更早收起。[列表](/components/list)的一行可以用 `list-link` 变成一个链接；一排标签页放不下时，还有更多标签的那一侧会渐隐；`input-group-host` 为属于支付服务商的字段提供外框。
+- **检查。** 除 `unscoped-token` 之外，还有三项：`half-pair` 表示一个表面的两个色调只设置了一个，`busy-undrawn` 表示有一处等待状态谁也看不见，`bare-icon` 表示图形缺少 `icon` 类。
+- **各种环境。** 针对从右到左的页面、强制颜色模式和窄面板的约四十项修复。在阿拉伯语页面中，代码块的各行仍然从左到右；颜色由读者自己决定时，无效字段用边缘的形状来表明状态。
+
+## 升级 \{#upgrade\}
+
+```bash
+npm install @master/ui@2.3.3 --save-exact
+npx master-ui check
+```
+
+没有删除任何名称。新增的检查只给出警告，因此现有项目仍会通过；例外是 `first-use` 和 `unsampled`，它们是错误，但要等你指定材质之后才会开始检查。请把这些警告通读一遍：每一条指出的，都是以后升级时很可能要耗费你时间的问题。

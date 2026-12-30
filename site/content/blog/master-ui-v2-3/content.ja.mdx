@@ -1,0 +1,164 @@
+---
+title: "Master UI 2.3：上書き CSS に頼らず、ライブラリーを自分のものに"
+description: "領域ごとのトークン、チェッカーが理解するプロジェクト独自の質感、極小ボタン、価格を添えた選択肢、並べ替えできるテーブル。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+
+どのデザインシステムも、最初は 1 つのテーマです。それが少しずつ、上書きのためのファイルに変わっていきます。ここではカードをもう少し柔らかく、あちらではボタンの縁を別のものに。そしてあるアップグレードで、誰も書いた覚えのないルールが壊れます。2.3 は、そのファイルについてのリリースです。プロジェクト独自の質感を置く場所、1 つの領域だけで変えられるトークン、ルールがコンポーネントを描き直し始めたら知らせるチェッカーが加わりました。
+
+<ComponentPreview name="scope" height={288} narrowHeight={440} background="plain" bodyClass="p-lg" title="領域に設定した線" caption="後ろの 2 つには同じトークンを設定しています。スコープは最後の 1 つだけなので、カードまで変わるのもそこだけです。" html={`<div class="flex flex-wrap justify-center gap-md">
+  <div class="flex flex-col gap-xs w(200)">
+    <span class="text-xs fg-text-muted">The theme</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, without scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="scope flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, with scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+</div>`} />
+
+## 領域ごとのトークン \{#scope\}
+
+カスタムプロパティは、宣言された場所で計算されます。チェックアウトの領域に `--color-line-contour` を設定すると、アラートは変わりますが、カードは変わりません。カードの縁を描く影が、すでにルートで作られているからです。ページには何の知らせもなく、領域は半分だけ変わった状態になります。
+
+要素に `scope` を付けると、テーマがその領域の値を使って、影と面を計算し直します。
+
+```css name=app.css
+.checkout {
+  --color-line-contour: var(--color-line-mark);
+  --contour-width: 1px;
+}
+```
+
+```html
+<section class="checkout scope">
+  <div class="card">…</div>
+</section>
+```
+
+付け忘れは `master-ui check` が見つけ、`unscoped-token` として報告します。対象になるトークンの一覧は[スコープ](/components/scope)のページにあります。
+
+## 独自の質感に、一度だけ合わせる \{#material\}
+
+プロダクトに独自の紙、サーフェス、書体があるなら、`master-ui.json` に書きます。
+
+```json name=master-ui.json
+{
+  "material": {
+    "stylesheets": ["src/styles/materials.css"],
+    "samples": ["src/components/Samples.astro"],
+    "adopted": ["button", "input", "segmented"]
+  }
+}
+```
+
+考え方はこうです。各コンポーネントは、初めて使うときに一度だけ独自の質感に合わせて設計し、すべての状態をサンプルで示します。それ以降は、チェッカーが次の 3 点を見張ります。
+
+- **`first-use`** は、まだ採用していないコンポーネントを使うマークアップを報告します。
+- **`unsampled`** は、どのサンプルにも出てこない採用済みのコンポーネントを報告します。
+- **`material-override`** は、ライブラリーのスタイルシートが描いた部分を塗り替えるルールを報告し、代わりに設定すべきトークンかプロパティを示します。
+
+ルールを書かずに変えられる見た目も増えました。文字サイズ、タイトルの太さ、数字の書体、そして `--contour-width` です。手順の全体は[カスタマイズ](/guide/customization#material)で説明しています。
+
+## 狭い場所のためのボタン \{#button\}
+
+`btn-xs` は高さ 28 ピクセルで、トースト、アラート、テーブルの行の中に置く操作のためのものです。タッチスクリーンでも見た目は同じですが、ボタンを囲む 44 ピクセルのターゲットで反応します。
+
+<ComponentPreview name="sizes" height={96} narrowHeight={152} title="サイズ" html={`<button type="button" class="btn btn-xs">Extra small</button>
+<button type="button" class="btn btn-sm">Small</button>
+<button type="button" class="btn">Medium</button>
+<button type="button" class="btn btn-lg">Large</button>`} />
+
+## 画像と価格を添えた選択肢 \{#choice\}
+
+[選択肢](/components/choice)は、説明まで載せられる大きさのラジオボタンまたはチェックボックスです。新しいパーツが 2 つ加わりました。`choice-media` は文字の前に置くアバターやアイコンのため、`choice-footer` はその選択肢の価格のためのものです。選択肢を横に並べると、説明の長さが違っていてもフッターは下端で揃います。
+
+<ComponentPreview name="choice" height={192} mediumHeight={216} narrowHeight={424} background="plain" bodyClass="p-lg" title="下端に置く" html={`<div class="grid gap-sm grid-cols(3)@media(min-width:30rem)" role="radiogroup" aria-label="Instance">
+  <label class="choice">
+    <span class="choice-body">
+      <span class="choice-title">Small</span>
+      <span class="choice-description">1 vCPU and 2 GB.</span>
+    </span>
+    <span class="choice-footer"><span class="price price-sm"><span class="price-currency">$</span><span class="price-amount">12</span><span class="price-period">a month</span></span></span>
+    <input type="radio" class="radio" name="instance" value="small">
+  </label>
+  <label class="choice">
+    <span class="choice-body">
+      <span class="choice-title">Medium</span>
+      <span class="choice-description">2 vCPUs and 4 GB, for most sites and APIs.</span>
+    </span>
+    <span class="choice-footer"><span class="price price-sm"><span class="price-currency">$</span><span class="price-amount">24</span><span class="price-period">a month</span></span></span>
+    <input type="radio" class="radio" name="instance" value="medium" checked>
+  </label>
+  <label class="choice">
+    <span class="choice-body">
+      <span class="choice-title">Large</span>
+      <span class="choice-description">4 vCPUs and 8 GB, for builds and background jobs that run all day.</span>
+    </span>
+    <span class="choice-footer"><span class="price price-sm"><span class="price-currency">$</span><span class="price-amount">48</span><span class="price-period">a month</span></span></span>
+    <input type="radio" class="radio" name="instance" value="large">
+  </label>
+</div>`} />
+
+## 並べ替えができ、見出しが隠れないテーブル \{#table\}
+
+`aria-sort` を指定した見出しは、自分で矢印を描きます。中にボタンを置き、属性の設定はスクリプトかサーバーに任せてください。`table-link` は行の名前をリンクにし、そのターゲットを行全体に広げます。`table-select` のチェックボックスや、ほかのセルにあるボタンは、それぞれ独立したターゲットのままです。`--table-sticky-top` を設定すると、ページに固定したバーのすぐ下で見出しが止まります。
+
+<ComponentPreview name="table" height={192} narrowHeight={248} bodyClass="p-lg" title="並べ替え" html={`<div class="sheet overflow-x-auto">
+  <table class="table table-compact">
+    <thead>
+      <tr class="table-row">
+        <th class="table-heading" scope="col" aria-sort="ascending"><button type="button" class="table-sort">Name</button></th>
+        <th class="table-heading" scope="col">Role</th>
+        <th class="table-heading table-numeric" scope="col"><button type="button" class="table-sort">Deployments</button></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="table-row">
+        <td class="table-cell table-primary">Ada Lovelace</td>
+        <td class="table-cell">Owner</td>
+        <td class="table-cell table-numeric">412</td>
+      </tr>
+      <tr class="table-row">
+        <td class="table-cell table-primary">Alan Turing</td>
+        <td class="table-cell">Admin</td>
+        <td class="table-cell table-numeric">96</td>
+      </tr>
+      <tr class="table-row">
+        <td class="table-cell table-primary">Grace Hopper</td>
+        <td class="table-cell">Member</td>
+        <td class="table-cell table-numeric">1,204</td>
+      </tr>
+    </tbody>
+  </table>
+</div>`} />
+
+## 入力した場所から動かないテキスト \{#text\}
+
+行の長さを揃える折り返しは、見出しには向いていても、書いている途中の文には向きません。1 語ごとに、上の行まで動く可能性があるからです。テキストエリア、メッセージ入力欄、ストリーミングで届く回答は、`text-wrap: stable` で折り返すようになりました。書き終えた行は、そのまま動きません。
+
+## 2.3 のその他の変更 \{#more\}
+
+- **ナビゲーション。** `navbar-pane` は、コンテンツがバーの横でスクロールするレイアウトのために、バーの質感を常に保ちます。`navbar-wide` はリンクを早めに折りたたみます。[リスト](/components/list)の行は、`list-link` で全体を 1 つのリンクにできます。並んだタブは、続きがある側の端がフェードします。`input-group-host` は、決済プロバイダーが提供するフィールドを枠で囲みます。
+- **チェック。** `unscoped-token` のほかに 3 つあります。`half-pair` は 2 つの色調の片方しか設定していない面、`busy-undrawn` は誰にも見えない待機状態、`bare-icon` は `icon` クラスのない図形を報告します。
+- **どの環境でも。** 右から左に書くページ、強制カラーモード、狭いパネルのために、約 40 件を修正しました。アラビア語のページでも、コードブロックの行は左から右のままです。色が利用者の設定に置き換わる環境では、不正なフィールドを縁の形で示します。
+
+## アップグレード \{#upgrade\}
+
+```bash
+npm install @master/ui@2.3.3 --save-exact
+npx master-ui check
+```
+
+削除された名前はありません。新しいチェックは警告なので、既存のプロジェクトはこれまでどおり検査に通ります。エラーになるのは `first-use` と `unsampled` だけで、独自の質感を指定した時点から有効になります。警告には一度目を通してください。どの警告も、今後のアップグレードで手間になりそうな箇所を指しています。

@@ -3,7 +3,8 @@ import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseFragment } from 'parse5'
 import { languageOf, locales } from '@master/internal-site/common/locales.js'
-import { datesOf } from './page-dates.mjs'
+import sharedTranslations from '@master/internal-site/common/translations.js'
+import { datesOf, postDatesOf } from './page-dates.mjs'
 import { describe } from './page-description.mjs'
 import { structuredData } from './structured-data.mjs'
 
@@ -40,6 +41,18 @@ export function pageOf(html, origin) {
   return { url: url.href, title, description, image, ...editionOf(url.pathname), metadata, end: head.index + head[0].length - '</head>'.length }
 }
 
+/** Who signed a post and the day it was published, as its own header shows them. */
+export function bylineOf(html) {
+  const header = /<header class="blog-article-masthead\b[\s\S]*?<\/header>/.exec(html)?.[0]
+  if (!header) return
+  const text = value => parseFragment(value).childNodes.map(node => node.value ?? '').join('').trim()
+  const authors = [...header.matchAll(/<(?:a|span)\b([^>]*class="blog-article-author"[^>]*)>[\s\S]*?<span>([^<]*)<\/span>/g)].map(([, attributes, name]) => {
+    const url = /\bhref="([^"]+)"/.exec(attributes)?.[1]
+    return { name: text(name), ...url && { url } }
+  })
+  return { authors, published: /<time datetime="(\d{4}-\d{2}-\d{2})"/.exec(header)?.[1] }
+}
+
 /**
  * Completes each page's social card with its document type and the size and text alternative of a local PNG.
  * Preserve the shared shell's canonical URL, locale and other existing metadata when adding missing fields.
@@ -51,7 +64,7 @@ export function completeGraph(html, page, sizeOf = () => undefined) {
     // Let a result show the page's card at full size; without it the size is the engine's choice.
     ['name', 'robots', 'max-image-preview:large'],
     ['property', 'og:url', escape(page.url)],
-    ['property', 'og:type', page.identity.startsWith('/guide/') ? 'article' : 'website'],
+    ['property', 'og:type', /^\/(?:guide|blog)\/./.test(page.identity) ? 'article' : 'website'],
     ['property', 'og:locale', graphLocales[page.locale]]
   ]
   // A PNG card the site serves gets its size; one without a text alternative shows the page's title, so that is it.
@@ -162,8 +175,9 @@ export const listOf = (index, overview, pages) => [...index.matchAll(/^- \[[^\]]
 /** Completes every built page's head: its Open Graph tags, titles, description and structured data; then writes `sitemap.xml` and the `robots.txt` that names it. */
 export async function writeSeoIn(directory, origin) {
   origin = new URL(origin).origin
+  // The site platform names what every site has, such as its blog; the rest are this site's own words.
   const dictionaries = Object.fromEntries(locales.filter(locale => locale !== 'en').map(locale => [
-    locale, JSON.parse(readFileSync(new URL(`../i18n/${locale}.json`, import.meta.url), 'utf8'))
+    locale, { ...sharedTranslations[locale], ...JSON.parse(readFileSync(new URL(`../i18n/${locale}.json`, import.meta.url), 'utf8')) }
   ]))
   /** A section's name in one language, as its overview's heading writes it. */
   const sectionName = (section, locale) => {
@@ -218,13 +232,14 @@ export async function writeSeoIn(directory, origin) {
       if (overview) crumbs.push({ name: sectionName(section, page.locale), url: overview.url })
       if (slug) crumbs.push({ name: page.title, url: page.url })
     }
-    const dates = datesOf(page.identity, page.locale)
+    const byline = section === 'blog' && slug ? bylineOf(html) : undefined
+    const dates = byline?.published ? postDatesOf(byline.published, page.identity, page.locale) : datesOf(page.identity, page.locale)
     if (dates) modified.set(page.url, dates.modified)
     const keywords = slug && existsSync(join(directory, pathname + '.md')) ? namesIn(readFileSync(join(directory, pathname + '.md'), 'utf8')) : undefined
     const list = section && !slug ? listOf(readFileSync(join(directory, index), 'utf8'), page.url, pages) : undefined
     const json = JSON.stringify(structuredData({
-      origin, kind: !section ? 'home' : slug ? 'article' : 'overview', url: page.url, title: page.title, description: page.description,
-      image: page.image && new URL(page.image, origin).href, locale: page.locale, dates, crumbs, keywords, list
+      origin, kind: !section ? 'home' : slug ? section === 'blog' ? 'post' : 'article' : 'overview', url: page.url, title: page.title, description: page.description,
+      image: page.image && new URL(page.image, origin).href, locale: page.locale, dates, crumbs, keywords, list, authors: byline?.authors
     })).replaceAll('<', '\\u003c')
     links.push(`<script type="application/ld+json">${json}</script>`)
     const added = links.filter(tag => !html.slice(0, page.end).includes(tag)).join('')

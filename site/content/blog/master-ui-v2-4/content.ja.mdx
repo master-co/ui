@@ -1,0 +1,278 @@
+---
+title: "Master UI 2.4：コピーボタン、スティッキーフッター、絞り込めるチャート"
+description: "コピーしたことを伝えるボタン、いつでも手が届く操作ボタン、押して選べるチャートと内訳、チェックアウトとスタジオのページ。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+2.4 は、ライブラリーを実際に使う中から生まれました。加わったのはどれも、現実のプロダクトがライブラリーの隣で自作していたものです。ドメインのレコードをコピーして、コピーしたと伝えるボタン。長いフォームの間ずっと画面に残る保存バー。下のテーブルを絞り込むチャート。1 つ 1 つは小さなものですが、ほとんどのページに出てきます。
+
+<ComponentPreview name="copy" height={96} background="plain" behaviors title="コピー" caption="押してみてください。アイコンがチェックマークに変わり、スクリーンリーダーは「Copied」（コピーしました）と読み上げます。" html={`<div class="flex items-center justify-center gap(6)">
+  <code class="code" id="copy-key">pk_live_9f2c1a7e04</code>
+  <button type="button" class="btn btn-quiet btn-square btn-sm copy" commandfor="copy-key" command="--copy" aria-label="Copy the API key">
+    <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+    <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+  </button>
+  <output class="copy-status"></output>
+</div>`} />
+
+## コピーしたことまで伝える \{#copy\}
+
+`copy` は、コピーするテキストを `commandfor` で指すボタンに付けます。ボタンでダイアログを指すときと同じ書き方です。
+
+```html
+<code class="code" id="record">v=spf1 include:_spf.example.com ~all</code>
+<button class="btn btn-quiet btn-square copy" type="button" commandfor="record" command="--copy" aria-label="Copy the record">…</button>
+<output class="copy-status"></output>
+```
+
+ビヘイビアは、ボタンの直後に置いた `copy-status` に「Copied」と書き込みます。スクリーンリーダーが読み上げるのも、アイコンをチェックマークに変えるのも、この文字です。
+
+値はページ上のテキストのままなので、これまでどおり手で選択できます。読み取り専用のフィールドならその値を、`<pre>` なら改行を保ったままコピーします。ボタン自身に `value` があれば、代わりにそれをコピーします。アドレスを短くして表示するときのためのものです。[コピー](/components/copy)には、React、Svelte、Vue のコンポーネントもあります。
+
+## いつでも手が届く操作ボタン \{#sticky-foot\}
+
+長いフォームは、自分の保存ボタンを隠してしまいます。[`sticky-foot`](/components/sticky-foot) は、フォームをスクロールしている間、操作ボタンをウィンドウの下端に留めます。フォームが終わると、フォームと一緒に離れていきます。スマートフォンでは、ブラウザーだけが知っている深さの分だけ、ホームインジケーターを避けます。
+
+<PagePreview name="sticky-foot" height={560} tabletHeight={640} phoneHeight={640} title="スティッキーフッター" caption="フォームをスクロールしてみてください。操作ボタンは、フォームが終わるまで下端に留まります。" html={`<div class="bg-surface-base fg-text-body text-sm">
+  <a class="skip" href="#foot-main">Skip to content</a>
+  <header class="navbar" style="--navbar-padding-x: max(1.5rem, calc(50% - 19.5rem))">
+    <a class="navbar-brand" href="#top">Atlas</a>
+  </header>
+  <main class="max-w(672) mx-auto px-lg pt-lg pb-2xl" id="foot-main" tabindex="-1">
+    <form class="form scroll-mb(80)_*">
+      <header class="flex flex-col gap-xs">
+        <h1 class="heading heading-xl">Project settings</h1>
+        <p class="lead">Changes apply to the next deployment.</p>
+      </header>
+      <section class="form-section" aria-labelledby="foot-general">
+        <div class="form-heading">
+          <h2 class="form-title" id="foot-general">General</h2>
+          <p class="form-description">How the project is named and found.</p>
+        </div>
+        <div class="form-fields">
+          <label class="field">Name<input class="input" name="name" autocomplete="off" value="Atlas"></label>
+          <label class="field">Description<textarea class="input input-auto" name="description">The marketing site and its docs.</textarea></label>
+        </div>
+      </section>
+      <section class="form-section" aria-labelledby="foot-build">
+        <div class="form-heading">
+          <h2 class="form-title" id="foot-build">Build</h2>
+          <p class="form-description">The command that builds the site, and the folder it writes.</p>
+        </div>
+        <div class="form-fields">
+          <label class="field">Build command<input class="input" name="command" value="bun run build"></label>
+          <label class="field">Output folder<input class="input" name="output" value="dist"></label>
+          <label class="field">Node version<input class="input" name="node" value="24"></label>
+        </div>
+      </section>
+      <section class="form-section" aria-labelledby="foot-branches">
+        <div class="form-heading">
+          <h2 class="form-title" id="foot-branches">Branches</h2>
+          <p class="form-description">Which pushes go live, and which get a preview.</p>
+        </div>
+        <div class="form-fields">
+          <label class="field">Production branch<input class="input" name="branch" value="main"></label>
+          <label class="check"><input type="checkbox" class="checkbox" name="preview-requests" checked> Preview every pull request</label>
+          <label class="check"><input type="checkbox" class="checkbox" name="preview-branches"> Preview every branch</label>
+        </div>
+      </section>
+      <div class="sticky-foot bg-surface-base bt(1) bt-solid b-line-hair mx(-24) px-lg py-sm">
+        <div class="flex justify-end gap-xs">
+          <button class="btn" type="button">Discard</button>
+          <button class="btn btn-primary">Save changes</button>
+        </div>
+      </div>
+    </form>
+    <section class="flex flex-col gap-xs mt-2xl" aria-labelledby="foot-danger">
+      <h2 class="heading" id="foot-danger">Delete the project</h2>
+      <p class="m(0) leading-md">The form has ended, so its actions scrolled away with it. This section has its own.</p>
+      <div><button type="button" class="btn btn-danger">Delete Atlas</button></div>
+    </section>
+  </main>
+</div>`} />
+
+`sticky-foot-floating` は、リストに重ねるツールバーで同じことをします。選択した項目に対する操作のためのものです。どちらにもスクリプトは要りません。
+
+## 押して選べるチャートと内訳 \{#choose\}
+
+チャートは、そのページでいちばんのフィルターになることがよくあります。利用者はすでに、知りたい棒を指しているからです。`select` を指定すると、データ点は押しても、<kbd class="kbd">Enter</kbd> や <kbd class="kbd">Space</kbd> でも選べるようになり、どれが選ばれたかをチャートが知らせます。
+
+```js name=app.js
+import { chart } from '@master/ui/behaviors'
+
+chart(element, { type: 'bar', label: 'Orders by day', labels, series, select: true })
+
+element.addEventListener('chartselect', event => {
+  showOrders(event.detail.label)
+})
+```
+
+[内訳](/components/breakdown#choose)でも、各ラベルにボタンを入れれば同じことができます。
+
+<ComponentPreview name="choose" height={664} narrowHeight={744} bodyClass="content-start p-lg" title="項目の選択" caption="項目を押すと、その行だけが表示されます。もう一度押すと、すべての行に戻ります。" html={`<div class="card max-w(440) mx-auto pb-xs">
+  <div class="card-header">
+    <h3 class="card-title">Receivables</h3>
+    <p class="card-description">$96,400 open across 6 invoices</p>
+  </div>
+  <ul class="breakdown breakdown-ascending" id="aging" aria-label="Receivables by age">
+    <li class="breakdown-item" style="--value: 42000" data-age="due"><button type="button" class="breakdown-label" aria-pressed="false">Not yet due <span class="breakdown-value">$42,000</span></button></li>
+    <li class="breakdown-item" style="--value: 28600" data-age="30"><button type="button" class="breakdown-label" aria-pressed="false">1–30 days <span class="breakdown-value">$28,600</span></button></li>
+    <li class="breakdown-item" style="--value: 14200" data-age="60"><button type="button" class="breakdown-label" aria-pressed="false">31–60 days <span class="breakdown-value">$14,200</span></button></li>
+    <li class="breakdown-item" style="--value: 7400" data-age="90"><button type="button" class="breakdown-label" aria-pressed="false">61–90 days <span class="breakdown-value">$7,400</span></button></li>
+    <li class="breakdown-item" style="--value: 4200" data-age="over"><button type="button" class="breakdown-label" aria-pressed="false">Over 90 days <span class="breakdown-value">$4,200</span></button></li>
+  </ul>
+  <div class="mt-xs">
+    <p class="m(0) fg-text-muted text-xs" id="aging-status" role="status">All 6 invoices</p>
+    <ul class="list" id="aging-invoices" aria-label="Invoices">
+      <li class="list-row" data-age="due">
+        <div class="list-body">
+          <p class="list-title">Northwind</p>
+          <p class="list-description">INV-1052 · Due 28 Dec</p>
+        </div>
+        <span class="list-end">$24,000</span>
+      </li>
+      <li class="list-row" data-age="due">
+        <div class="list-body">
+          <p class="list-title">Atlas Studio</p>
+          <p class="list-description">INV-1051 · Due 19 Dec</p>
+        </div>
+        <span class="list-end">$18,000</span>
+      </li>
+      <li class="list-row" data-age="30">
+        <div class="list-body">
+          <p class="list-title">Lumen</p>
+          <p class="list-description">INV-1047 · 12 days late</p>
+        </div>
+        <span class="list-end">$28,600</span>
+      </li>
+      <li class="list-row" data-age="60">
+        <div class="list-body">
+          <p class="list-title">Harbor & Co.</p>
+          <p class="list-description">INV-1039 · 41 days late</p>
+        </div>
+        <span class="list-end">$14,200</span>
+      </li>
+      <li class="list-row" data-age="90">
+        <div class="list-body">
+          <p class="list-title">Orbit Labs</p>
+          <p class="list-description">INV-1031 · 67 days late</p>
+        </div>
+        <span class="list-end">$7,400</span>
+      </li>
+      <li class="list-row" data-age="over">
+        <div class="list-body">
+          <p class="list-title">Kestrel</p>
+          <p class="list-description">INV-1018 · 104 days late</p>
+        </div>
+        <span class="list-end">$4,200</span>
+      </li>
+    </ul>
+  </div>
+</div>
+<script>
+const aging = document.getElementById('aging')
+const status = document.getElementById('aging-status')
+const invoices = document.querySelectorAll('#aging-invoices .list-row')
+aging.addEventListener('click', function (event) {
+  const item = event.target.closest('.breakdown-item')
+  if (!item) return
+  const button = item.querySelector('.breakdown-label')
+  const pressed = button.getAttribute('aria-pressed') !== 'true'
+  for (const other of aging.querySelectorAll('.breakdown-label')) other.setAttribute('aria-pressed', String(other === button && pressed))
+  let shown = 0
+  for (const invoice of invoices) {
+    invoice.hidden = pressed && invoice.dataset.age !== item.dataset.age
+    if (!invoice.hidden) shown++
+  }
+  const name = button.firstChild.textContent.trim()
+  status.textContent = pressed ? shown + (shown === 1 ? ' invoice, ' : ' invoices, ') + name.toLowerCase() : 'All 6 invoices'
+})
+</script>`} />
+
+## まだ終わっていない月 \{#partial\}
+
+12 月の半ばに見ると、12 月の数字は急落したように見えます。集計中の期間のインデックスを `partial` としてチャートに渡すと、その棒には斜線が入り、折れ線ならそこへ向かう線が破線になります。値表示でもスクリーンリーダーでも、名前に「so far」（ここまで）が付きます。
+
+<ComponentPreview name="partial" height={348} bodyClass="p-lg" behaviors title="集計中の期間" html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Sign-ups</h3>
+    <p class="card-description">Eight weeks, this week so far</p>
+  </div>
+  <figure class="chart" id="signups-partial" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('signups-partial'), {
+    type: 'line',
+    partial: 7,
+    label: 'Sign-ups by week',
+    labels: ['Oct 13', 'Oct 20', 'Oct 27', 'Nov 3', 'Nov 10', 'Nov 17', 'Nov 24', 'Dec 1'],
+    series: [{ name: 'Sign-ups', values: [120, 135, 128, 150, 162, 158, 171, 64] }]
+  })
+})
+</script>`} />
+
+## カード、テーブル、リスト \{#records\}
+
+レコードを収めるコンポーネントは、その場で開けるようになり、表示を絞れるようにもなりました。
+
+- **`card-link`、`list-link`、`table-link` をボタンにできます。** 行やカードの全体が、横にシートを開くボタンになります。中にあるほかのコントロールも、そのまま使えます。
+- **`card-bare`** は画像と文字だけを残します。ギャラリーに向いています。`--card-media-ratio` を設定すると、画像の形が揃います。
+- **`card-close`** はカードを片付けるボタンです。閉じるボタンを探すときに目が行く角に置かれます。
+- **`table-baseline`** はセルごとに行数が違う行を揃え、**`table-truncate`** はテーブルを広げずに長いセルを切り詰めます。
+- **`data-list-ruled` と `data-list-stacked`** は、前者がリストの上下を線で閉じ、後者が項目名を値の上に置きます。
+
+<ComponentPreview name="bare" height={400} narrowHeight={376} bodyClass="p-lg" title="ベアカード" html={`<div class="grid grid-cols(2) gap-md max-w(480) mx-auto">
+  <article class="card card-bare" style="--card-media-ratio: 4 / 5">
+    <img class="card-media" src="/demo/dunes.svg" alt="">
+    <header class="card-header">
+      <h3 class="card-title"><a class="card-link" href="#bare">Dunes</a></h3>
+      <p class="card-description">Identity · 2026</p>
+    </header>
+  </article>
+  <article class="card card-bare" style="--card-media-ratio: 4 / 5">
+    <img class="card-media" src="/demo/harbor.svg" alt="">
+    <header class="card-header">
+      <h3 class="card-title"><a class="card-link" href="#bare">Harbor</a></h3>
+      <p class="card-description">Wayfinding · 2025</p>
+    </header>
+  </article>
+</div>`} />
+
+読み取り専用のフィールドは、見た目でもそうとわかるようになりました。くぼみがなくなり、占める場所はそのままです。閲覧用に表示したフォームは、値の並びとして読めます。
+
+## 見た目をもっとトークンで \{#tokens\}
+
+これまで独自のルールが必要だった 4 つの決定が、それぞれ 1 行で済むようになりました。
+
+```css name=app.css
+@theme {
+  --font-family-title: 'Fraunces', serif;
+  --radius-button: 999px;
+  --shadow-tone: 0 1px 2px var(--color-shade-2);
+}
+```
+
+`--font-family-title` はすべてのタイトルの書体を決め、`--radius-button` はフィールドとは別にボタンの角を丸めます。`--shadow-tone` は色付きのボタンの奥行きです。セレクトの高さ、パディング、シェブロンは[公開プロパティ](/components/select#custom-properties)になりました。
+
+## 8 つのブロックと 2 つのページ \{#blocks\}
+
+<ComponentLinks kind="blocks" slugs={['calculator', 'domain-verification', 'invoice', 'needs-attention', 'product-tour', 'setup-guide', 'sign-request', 'support-conversation']} />
+
+[チェックアウト](/pages/checkout)と[スタジオ](/pages/studio)は、画面まるごとのページです。チェックアウトは、フォームの横に注文内容を表示し続けます。スタジオでは、ウィンドウまたはスマートフォンに表示したライブプレビューを横に見ながら、ページを編集します。
+
+## アップグレード \{#upgrade\}
+
+```bash
+npm install @master/ui@2.4.0 --save-exact
+npx master-ui check
+```
+
+削除された名前はありません。すでにあるページで見た目や動作が変わる可能性があるのは、次の 3 点です。
+
+- 読み取り専用のフィールドは、くぼみを持たなくなりました。
+- 幅に収まらないセグメントコントロールは、2 行に折り返さず、1 行のままスクロールします。
+- 指定したパスに該当するファイルがないと、`master-ui check` は失敗します。フォルダーを移動したために、何も検査しないまま CI を通ってしまうことはなくなります。

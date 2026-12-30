@@ -1,0 +1,313 @@
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+The browser already has a modal dialog, a popover, a date field, a switch's keyboard and a form that knows what is in it. What it lacks is a finished look, and a clear answer to where each class goes. Master UI 2.0 adds those two things and leaves the rest to the platform: a component is a class on a native element, and every component has a contract that says how to write it.
+
+<ComponentPreview name="overview" height={536} narrowHeight={744} theme bodyClass="p-lg" title="One stylesheet, two materials" caption="Press Theme to see the same markup in Moonstone, the light theme, and Obsidian, the dark one." html={`<div class="tray max-w(440) mx-auto">
+  <div class="sheet flex flex-col gap-lg p-lg">
+    <div class="flex flex-wrap items-center gap-sm">
+      <button type="button" class="btn btn-primary">Deploy</button>
+      <button type="button" class="btn">Preview</button>
+      <button type="button" class="btn btn-quiet">Cancel</button>
+      <button type="button" class="btn btn-brand">Upgrade</button>
+    </div>
+    <div class="field">
+      <label for="theme-domain">Domain</label>
+      <input class="input" id="theme-domain" value="atlas.dev">
+    </div>
+    <div class="flex flex-wrap items-center gap-lg">
+      <label class="check"><input type="checkbox" class="checkbox" checked> Preview builds</label>
+      <label class="check"><input type="radio" class="radio" name="theme-plan" checked> Team</label>
+      <label class="check"><input type="checkbox" role="switch" class="switch" checked> Alerts</label>
+    </div>
+    <div class="segmented" role="radiogroup" aria-label="Environment">
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="theme-environment" checked>Production</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="theme-environment">Preview</label>
+      <label class="segmented-item"><input type="radio" class="segmented-input" name="theme-environment">Local</label>
+    </div>
+    <input type="range" class="slider" value="60" aria-label="Traffic to the new release">
+    <div class="flex flex-wrap items-center gap-sm">
+      <span class="badge">Draft</span>
+      <span class="badge badge-success badge-dot">Ready</span>
+      <span class="badge badge-ink">New</span>
+    </div>
+    <div class="sheet sheet-inverse p-md text-sm">Ship the release when the checks pass.</div>
+  </div>
+</div>`} />
+
+| In 2.0 | How many | What it is |
+| --- | --- | --- |
+| [Components](/components) | 129 | One part with a material, a state or a behavior |
+| [Layouts](/components#layouts) | 8 | The gap, the measure and the scrolling between parts |
+| [Blocks](/blocks) | 30 | A section of a page, ready to copy: a sign-in, a pricing table, a list of members |
+| [Pages](/pages) | 11 | A whole screen: a dashboard, an inbox, settings |
+| [Charts](/charts) | 21 | Forms drawn as SVG in the theme's own tokens |
+
+## A class on a native element \{#native\}
+
+There is no wrapper to learn and no `<Button variant="primary">`. The element keeps its own semantics, focus and form value, and the class draws it:
+
+```html
+<button class="btn btn-primary" type="submit">Save changes</button>
+<input class="switch" type="checkbox" role="switch" aria-label="Deploy previews">
+<select class="select" aria-label="Region">…</select>
+```
+
+An overlay is the browser's own too. A dialog opens with `command` and `commandfor`, traps focus and closes on <kbd class="kbd">Esc</kbd> because it is a modal `<dialog>`, with no script of ours on the page.
+
+<ComponentPreview name="dialog" height={304} bodyClass="flex items-center justify-center p-lg min-h(300)" title="A native dialog" caption="The button names the dialog it opens. No script runs." html={`<button type="button" class="btn" commandfor="delete-project" command="show-modal">Delete project</button>
+
+<dialog id="delete-project" class="dialog" role="alertdialog" aria-labelledby="delete-project-title" aria-describedby="delete-project-description">
+  <header class="dialog-header">
+    <h2 class="dialog-title" id="delete-project-title">Delete this project?</h2>
+    <p class="dialog-description" id="delete-project-description">Atlas and its 14 deployments are removed, and its domains stop resolving at once.</p>
+  </header>
+  <footer class="dialog-footer">
+    <button type="button" class="btn" commandfor="delete-project" command="close" autofocus>Cancel</button>
+    <button type="button" class="btn btn-primary btn-danger" commandfor="delete-project" command="close">Delete project</button>
+  </footer>
+</dialog>`} />
+
+A state is an attribute the browser or ARIA already has: `disabled`, `aria-pressed="true"`, `aria-selected="true"`, `open`. The stylesheet reads it, so what a screen reader hears and what the eye sees cannot drift apart.
+
+## Two materials from one stylesheet \{#materials\}
+
+The default theme is drawn as a material rather than a palette. **Moonstone**, in light mode, is a pale stone lit from above: faces catch a little light, and a contour half a pixel wide holds the edge. **Obsidian**, in dark mode, is the same shape cut from a matte black, where depth is told by light instead of shadow.
+
+<ComponentPreview name="surfaces" height={296} theme bodyClass="p-lg" title="The surfaces" html={`<div class="tray">
+  <p class="m(0) px-md py-sm text-xs fg-text-muted">Tray</p>
+  <div class="sheet flex flex-col gap-md p-lg">
+    <p class="m(0) text-xs fg-text-muted">Raised sheet</p>
+    <div class="well p-md text-xs fg-text-muted">Inset well</div>
+    <div class="sheet sheet-floating p-md text-xs fg-text-muted">Floating</div>
+  </div>
+</div>`} />
+
+Both come from the same declarations through `light-dark()`, so any region can take the other scheme by setting `color-scheme`. A second theme, [Paper](/guide/theming#paper), replaces the light with flat faces and ruled lines, and changes no component to do it.
+
+## A contract for every component \{#contracts\}
+
+Markup without a compiler has one weakness: nothing tells you that a class is on the wrong element. In 2.0 each component ships a JSON contract beside its stylesheet with its classes, the elements they go on, the states it draws, its public custom properties and the smallest correct markup. The [documentation](/guide/contracts) is generated from it, an editor and a coding agent can read it, and a checker holds your files to it:
+
+```bash
+npx master-ui check
+```
+
+```
+page.html:1:1 error missing-base "btn-primary" modifies "btn": write class="btn btn-primary".
+page.html:6:1 error element "dialog" goes on <dialog>, not <div>.
+```
+
+That matters most when you are not the one typing. An agent that has never seen the library can look up the contract, write the markup and run the check until it is clean, instead of guessing at class names. [Working with AI](/guide/ai) sets that up in one file.
+
+## Script only where state needs it \{#behaviors\}
+
+A combobox has to move an active option; a splitter has to follow a pointer. For the patterns the platform does not finish, 2.0 has 34 [behaviors](/guide/behaviors): plain functions that read the same attributes and return the function that detaches them.
+
+```js name=app.js
+import { attach } from '@master/ui/behaviors'
+
+attach()
+```
+
+In React, Svelte and Vue the markup stays the same in the framework's syntax. Where a pattern holds a value, 37 [framework components](/guide/frameworks) can be copied into the project, so the source is yours to read and change:
+
+```bash
+npx master-ui add combobox --framework=react
+```
+
+## From a part to a page \{#pages\}
+
+A library is judged by the first screen it makes. Blocks and pages are written with the same classes as everything else, and copying one gives you markup and nothing to install.
+
+<PagePreview name="block" bodyClass="p-lg bg-surface-base fg-text-body text-sm" height={720} tabletHeight={720} phoneHeight={792} title="A block: members" html={`<section class="container-inline flex flex-col gap-lg max-w(720) mx-auto" aria-labelledby="members-title">
+  <header class="flex flex-wrap items-end justify-between gap-md">
+    <div class="flex flex-col gap-2xs min-w(0)">
+      <h2 class="heading heading-lg" id="members-title">Members</h2>
+      <p class="m(0) fg-text-muted">Five people work in Atlas Labs. Each takes one seat on Pro.</p>
+    </div>
+    <button type="button" class="btn btn-primary" commandfor="members-invite" command="show-modal"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>Invite a member</button>
+  </header>
+  <div class="sheet px-md py-xs px-lg@container(--md)">
+    <ul class="list">
+      <li class="list-row">
+        <span class="avatar list-media hidden@container(--max-sm)"><img class="avatar-image" src="/demo/people/yiching-lin.webp" alt="" width="256" height="256"></span>
+        <div class="list-body">
+          <p class="list-title">Yi-ching Lin <span class="badge badge-sm vertical-middle">You</span></p>
+          <p class="list-description">yiching@atlaslabs.dev</p>
+        </div>
+        <span class="list-end fg-text-muted">Owner</span>
+      </li>
+      <li class="list-row">
+        <span class="avatar list-media hidden@container(--max-sm)"><img class="avatar-image" src="/demo/people/pohan-chen.webp" alt="" width="256" height="256"></span>
+        <div class="list-body">
+          <p class="list-title">Po-han Chen</p>
+          <p class="list-description">pohan@atlaslabs.dev</p>
+        </div>
+        <div class="list-end flex items-center gap-2xs">
+          <select class="select select-sm w(104)@container(--md)" aria-label="Role of Po-han Chen">
+            <option class="select-option" selected>Admin</option>
+            <option class="select-option">Member</option>
+            <option class="select-option">Viewer</option>
+          </select>
+          <button type="button" class="btn btn-quiet btn-square btn-sm" popovertarget="members-menu-pohan" aria-label="More for Po-han Chen"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button>
+          <div id="members-menu-pohan" popover class="menu menu-end">
+            <button type="button" class="menu-item" popovertarget="members-menu-pohan" popovertargetaction="hide">Make owner</button>
+            <hr class="menu-separator">
+            <button type="button" class="menu-item menu-item-danger" popovertarget="members-menu-pohan" popovertargetaction="hide">Remove from Atlas Labs</button>
+          </div>
+        </div>
+      </li>
+      <li class="list-row">
+        <span class="avatar list-media hidden@container(--max-sm)"><img class="avatar-image" src="/demo/people/misaki-sato.webp" alt="" width="256" height="256"></span>
+        <div class="list-body">
+          <p class="list-title">Misaki Sato</p>
+          <p class="list-description">misaki@atlaslabs.dev</p>
+        </div>
+        <div class="list-end flex items-center gap-2xs">
+          <select class="select select-sm w(104)@container(--md)" aria-label="Role of Misaki Sato">
+            <option class="select-option" selected>Admin</option>
+            <option class="select-option">Member</option>
+            <option class="select-option">Viewer</option>
+          </select>
+          <button type="button" class="btn btn-quiet btn-square btn-sm" popovertarget="members-menu-misaki" aria-label="More for Misaki Sato"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button>
+          <div id="members-menu-misaki" popover class="menu menu-end">
+            <button type="button" class="menu-item" popovertarget="members-menu-misaki" popovertargetaction="hide">Make owner</button>
+            <hr class="menu-separator">
+            <button type="button" class="menu-item menu-item-danger" popovertarget="members-menu-misaki" popovertargetaction="hide">Remove from Atlas Labs</button>
+          </div>
+        </div>
+      </li>
+      <li class="list-row">
+        <span class="avatar list-media hidden@container(--max-sm)"><img class="avatar-image" src="/demo/people/seoyeon-kim.webp" alt="" width="256" height="256"></span>
+        <div class="list-body">
+          <p class="list-title">Seo-yeon Kim</p>
+          <p class="list-description">seoyeon@atlaslabs.dev</p>
+        </div>
+        <div class="list-end flex items-center gap-2xs">
+          <select class="select select-sm w(104)@container(--md)" aria-label="Role of Seo-yeon Kim">
+            <option class="select-option">Admin</option>
+            <option class="select-option" selected>Member</option>
+            <option class="select-option">Viewer</option>
+          </select>
+          <button type="button" class="btn btn-quiet btn-square btn-sm" popovertarget="members-menu-seoyeon" aria-label="More for Seo-yeon Kim"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button>
+          <div id="members-menu-seoyeon" popover class="menu menu-end">
+            <button type="button" class="menu-item" popovertarget="members-menu-seoyeon" popovertargetaction="hide">Make owner</button>
+            <hr class="menu-separator">
+            <button type="button" class="menu-item menu-item-danger" popovertarget="members-menu-seoyeon" popovertargetaction="hide">Remove from Atlas Labs</button>
+          </div>
+        </div>
+      </li>
+      <li class="list-row">
+        <span class="avatar list-media hidden@container(--max-sm)"><img class="avatar-image" src="/demo/people/kenta-nakamura.webp" alt="" width="256" height="256"></span>
+        <div class="list-body">
+          <p class="list-title">Kenta Nakamura</p>
+          <p class="list-description">kenta@atlaslabs.dev</p>
+        </div>
+        <div class="list-end flex items-center gap-2xs">
+          <select class="select select-sm w(104)@container(--md)" aria-label="Role of Kenta Nakamura">
+            <option class="select-option">Admin</option>
+            <option class="select-option" selected>Member</option>
+            <option class="select-option">Viewer</option>
+          </select>
+          <button type="button" class="btn btn-quiet btn-square btn-sm" popovertarget="members-menu-kenta" aria-label="More for Kenta Nakamura"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button>
+          <div id="members-menu-kenta" popover class="menu menu-end">
+            <button type="button" class="menu-item" popovertarget="members-menu-kenta" popovertargetaction="hide">Make owner</button>
+            <hr class="menu-separator">
+            <button type="button" class="menu-item menu-item-danger" popovertarget="members-menu-kenta" popovertargetaction="hide">Remove from Atlas Labs</button>
+          </div>
+        </div>
+      </li>
+    </ul>
+  </div>
+  <section class="flex flex-col gap-sm" aria-labelledby="members-pending-title">
+    <h3 class="heading heading-sm" id="members-pending-title">Pending invitations</h3>
+    <div class="sheet px-md py-xs px-lg@container(--md)">
+      <ul class="list">
+        <li class="list-row">
+          <div class="list-body">
+            <p class="list-title">chiahao@atlaslabs.dev</p>
+            <p class="list-description">Member, expires <time datetime="2026-11-28">28 Nov</time></p>
+          </div>
+          <div class="list-end flex items-center gap-2xs">
+            <button type="button" class="btn btn-quiet btn-sm hidden inline-flex@container(--md)" aria-label="Resend the invitation to chiahao@atlaslabs.dev">Resend</button>
+            <button type="button" class="btn btn-quiet btn-sm hidden inline-flex@container(--md)" aria-label="Revoke the invitation to chiahao@atlaslabs.dev">Revoke</button>
+            <button type="button" class="btn btn-quiet btn-square btn-sm hidden@container(--md)" popovertarget="members-menu-chiahao" aria-label="More for the invitation to chiahao@atlaslabs.dev"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button>
+            <div id="members-menu-chiahao" popover class="menu menu-end">
+              <button type="button" class="menu-item" popovertarget="members-menu-chiahao" popovertargetaction="hide">Resend invitation</button>
+              <button type="button" class="menu-item menu-item-danger" popovertarget="members-menu-chiahao" popovertargetaction="hide">Revoke invitation</button>
+            </div>
+          </div>
+          <p class="list-meta"><span>Invited by Po-han Chen on <time datetime="2026-11-21">21 Nov</time></span></p>
+        </li>
+        <li class="list-row">
+          <div class="list-body">
+            <p class="list-title">yuna@atlaslabs.dev</p>
+            <p class="list-description">Viewer, expires <time datetime="2026-11-30">30 Nov</time></p>
+          </div>
+          <div class="list-end flex items-center gap-2xs">
+            <button type="button" class="btn btn-quiet btn-sm hidden inline-flex@container(--md)" aria-label="Resend the invitation to yuna@atlaslabs.dev">Resend</button>
+            <button type="button" class="btn btn-quiet btn-sm hidden inline-flex@container(--md)" aria-label="Revoke the invitation to yuna@atlaslabs.dev">Revoke</button>
+            <button type="button" class="btn btn-quiet btn-square btn-sm hidden@container(--md)" popovertarget="members-menu-yuna" aria-label="More for the invitation to yuna@atlaslabs.dev"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.05" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.05" fill="currentColor" stroke="none"/></svg></button>
+            <div id="members-menu-yuna" popover class="menu menu-end">
+              <button type="button" class="menu-item" popovertarget="members-menu-yuna" popovertargetaction="hide">Resend invitation</button>
+              <button type="button" class="menu-item menu-item-danger" popovertarget="members-menu-yuna" popovertargetaction="hide">Revoke invitation</button>
+            </div>
+          </div>
+          <p class="list-meta"><span>Invited by you on <time datetime="2026-11-23">23 Nov</time></span></p>
+        </li>
+      </ul>
+    </div>
+  </section>
+  <dialog id="members-invite" class="dialog" aria-labelledby="members-invite-title" aria-describedby="members-invite-description">
+    <header class="dialog-header">
+      <h2 class="dialog-title" id="members-invite-title">Invite a member</h2>
+      <p class="dialog-description" id="members-invite-description">They get an email with a link that works for seven days.</p>
+    </header>
+    <form class="dialog-body flex flex-col gap-md" method="dialog" id="members-invite-form">
+      <label class="field">
+        Email
+        <input class="input" type="email" name="email" autocomplete="off" required autofocus>
+      </label>
+      <div class="field">
+        <label for="members-invite-role">Role</label>
+        <select class="select" id="members-invite-role" name="role" aria-describedby="members-invite-role-hint">
+          <option class="select-option">Admin</option>
+          <option class="select-option" selected>Member</option>
+          <option class="select-option">Viewer</option>
+        </select>
+        <p class="field-hint" id="members-invite-role-hint">A member deploys and reads logs. An admin also manages people and environment variables. A viewer only reads.</p>
+      </div>
+      <p class="m(0) fg-text-muted">All five seats are taken. A sixth adds $20 a month from the day the invitation is accepted.</p>
+    </form>
+    <footer class="dialog-footer">
+      <button type="button" class="btn" commandfor="members-invite" command="close">Cancel</button>
+      <button type="submit" class="btn btn-primary" form="members-invite-form">Send invitation</button>
+    </footer>
+    <button type="button" class="btn btn-quiet btn-square btn-sm dialog-close" commandfor="members-invite" command="close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4L12 12"/><path d="M4 12L12 4"/></svg></button>
+  </dialog>
+</section>`} />
+
+## Change it at the level you need \{#customize\}
+
+1. **A token** changes one decision everywhere: `--color-brand`, `--radius-control`, `--lift`.
+2. **A public property** changes one component: `--btn-height`, `--splitter-size`.
+3. **A theme** replaces the material and keeps the markup.
+4. **Owning a component** copies its stylesheet and contract into your project. `npx master-ui status` then says when the original has moved.
+
+[Customization](/guide/customization) walks through each step. Start at the first that is enough.
+
+## Install 2.0 \{#install\}
+
+```bash
+npm install @master/css @master/ui --save-exact
+```
+
+```css name=app.css
+@import '@master/css';
+@import '@master/ui';
+```
+
+[Installation](/guide/installation) covers each framework, and a page with no build step can link the compiled stylesheet instead.
+
+From this release on, the public names are held to semantic versioning: a class, a state, a listed property or a command is only removed or renamed in a major version. [Stability](/guide/stability) lists what is public and what is not.

@@ -1,0 +1,164 @@
+---
+title: "Master UI 2.3: 재정의 없이 내 것으로 만드는 라이브러리"
+description: "영역별 토큰, 검사기가 이해하는 프로젝트 고유의 재질, 아주 작은 버튼, 가격을 담는 선택 옵션, 정렬되는 표를 소개합니다."
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+
+디자인 시스템은 하나같이 테마로 시작해 서서히 재정의 파일로 변해 갑니다. 여기서는 카드를 조금 부드럽게, 저기서는 버튼 가장자리를 다르게 고치다 보면, 언젠가 업그레이드했을 때 아무도 쓴 기억이 없는 규칙이 깨집니다. 2.3은 바로 그 파일을 다룹니다. 프로젝트 고유의 재질을 둘 자리, 한 영역에서만 바꿀 수 있는 토큰, 그리고 규칙이 컴포넌트를 다시 그리기 시작하면 알려 주는 검사기를 마련했습니다.
+
+<ComponentPreview name="scope" height={288} narrowHeight={440} background="plain" bodyClass="p-lg" title="영역에 설정한 선" caption="마지막 두 영역은 같은 토큰을 설정합니다. 그중 맨 끝의 영역만 토큰 범위라서 카드까지 따라 바뀝니다." html={`<div class="flex flex-wrap justify-center gap-md">
+  <div class="flex flex-col gap-xs w(200)">
+    <span class="text-xs fg-text-muted">The theme</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, without scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="scope flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, with scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+</div>`} />
+
+## 한 영역에만 적용하는 토큰 \{#scope\}
+
+사용자 지정 속성은 선언된 곳에서 계산됩니다. 결제 영역에 `--color-line-contour`를 설정하면 알림은 따라 바뀌지만 카드는 그대로입니다. 카드의 가장자리를 그리는 그림자가 이미 루트에서 만들어졌기 때문입니다. 페이지 어디에도 이를 알려 주는 것이 없고, 영역은 절반만 바뀐 상태로 남습니다.
+
+요소에 `scope`를 지정하면 테마가 그 영역의 값으로 그림자와 표면을 다시 계산합니다.
+
+```css name=app.css
+.checkout {
+  --color-line-contour: var(--color-line-mark);
+  --contour-width: 1px;
+}
+```
+
+```html
+<section class="checkout scope">
+  <div class="card">…</div>
+</section>
+```
+
+이 클래스를 빠뜨리면 `master-ui check`가 찾아내 `unscoped-token`으로 보고합니다. 여기에 해당하는 토큰은 [토큰 범위](/components/scope) 페이지에 모두 나와 있습니다.
+
+## 한 번만 맞추면 되는 고유한 재질 \{#material\}
+
+제품에 고유한 종이 질감이나 표면, 서체가 있다면 `master-ui.json`에 적으세요.
+
+```json name=master-ui.json
+{
+  "material": {
+    "stylesheets": ["src/styles/materials.css"],
+    "samples": ["src/components/Samples.astro"],
+    "adopted": ["button", "input", "segmented"]
+  }
+}
+```
+
+컴포넌트마다 처음 쓸 때 한 번만 재질에 맞춰 디자인하고, 샘플에서 모든 상태를 보여 주자는 생각입니다. 그 뒤로는 검사기가 세 가지를 지켜봅니다.
+
+- **`first-use`** 코드는 아직 채택하지 않은 컴포넌트를 쓴 마크업을 보고합니다.
+- **`unsampled`** 코드는 채택했지만 어느 샘플에도 나오지 않는 컴포넌트를 보고합니다.
+- **`material-override`** 코드는 라이브러리의 스타일시트가 그린 것을 덧칠하는 규칙을 보고하고, 대신 설정할 토큰이나 속성을 알려 줍니다.
+
+규칙을 쓰지 않고 바꿀 수 있는 부분도 늘었습니다. 글자 크기, 제목의 굵기, 숫자의 글꼴, `--contour-width`입니다. 전체 과정은 [커스터마이징](/guide/customization#material)에서 설명합니다.
+
+## 좁은 자리를 위한 버튼 \{#button\}
+
+`btn-xs`는 높이가 28픽셀이며, 토스트나 알림, 표의 행 안에 두는 버튼입니다. 터치 화면에서도 모양은 같지만, 버튼을 둘러싼 44픽셀 영역이 터치에 반응합니다.
+
+<ComponentPreview name="sizes" height={96} narrowHeight={152} title="크기" html={`<button type="button" class="btn btn-xs">Extra small</button>
+<button type="button" class="btn btn-sm">Small</button>
+<button type="button" class="btn">Medium</button>
+<button type="button" class="btn btn-lg">Large</button>`} />
+
+## 그림과 가격이 있는 선택 옵션 \{#choice\}
+
+[선택 옵션](/components/choice)은 설명을 담을 만큼 넉넉한 라디오 버튼 또는 체크박스입니다. 여기에 파트 두 개가 생겼습니다. `choice-media`는 텍스트 앞에 아바타나 아이콘을 두고, `choice-footer`는 옵션의 가격을 담습니다. 옵션을 한 줄로 늘어놓으면 설명이 길든 짧든 푸터가 아래쪽에 나란히 맞춰집니다.
+
+<ComponentPreview name="choice" height={192} mediumHeight={216} narrowHeight={424} background="plain" bodyClass="p-lg" title="아래쪽에 두기" html={`<div class="grid gap-sm grid-cols(3)@media(min-width:30rem)" role="radiogroup" aria-label="Instance">
+  <label class="choice">
+    <span class="choice-body">
+      <span class="choice-title">Small</span>
+      <span class="choice-description">1 vCPU and 2 GB.</span>
+    </span>
+    <span class="choice-footer"><span class="price price-sm"><span class="price-currency">$</span><span class="price-amount">12</span><span class="price-period">a month</span></span></span>
+    <input type="radio" class="radio" name="instance" value="small">
+  </label>
+  <label class="choice">
+    <span class="choice-body">
+      <span class="choice-title">Medium</span>
+      <span class="choice-description">2 vCPUs and 4 GB, for most sites and APIs.</span>
+    </span>
+    <span class="choice-footer"><span class="price price-sm"><span class="price-currency">$</span><span class="price-amount">24</span><span class="price-period">a month</span></span></span>
+    <input type="radio" class="radio" name="instance" value="medium" checked>
+  </label>
+  <label class="choice">
+    <span class="choice-body">
+      <span class="choice-title">Large</span>
+      <span class="choice-description">4 vCPUs and 8 GB, for builds and background jobs that run all day.</span>
+    </span>
+    <span class="choice-footer"><span class="price price-sm"><span class="price-currency">$</span><span class="price-amount">48</span><span class="price-period">a month</span></span></span>
+    <input type="radio" class="radio" name="instance" value="large">
+  </label>
+</div>`} />
+
+## 정렬되고, 열 제목이 계속 보이는 표 \{#table\}
+
+`aria-sort`가 있는 열 제목은 화살표를 스스로 그립니다. 안에 버튼을 넣고, 속성은 스크립트나 서버가 설정하게 하세요. `table-link`는 행의 이름을 링크로 만들고 클릭 영역을 행 전체로 넓힙니다. 그래도 `table-select`의 체크박스와 다른 셀의 버튼은 따로 누를 수 있습니다. `--table-sticky-top`은 열 제목을 페이지의 상단 바 아래에서 멈추게 합니다.
+
+<ComponentPreview name="table" height={192} narrowHeight={248} bodyClass="p-lg" title="정렬" html={`<div class="sheet overflow-x-auto">
+  <table class="table table-compact">
+    <thead>
+      <tr class="table-row">
+        <th class="table-heading" scope="col" aria-sort="ascending"><button type="button" class="table-sort">Name</button></th>
+        <th class="table-heading" scope="col">Role</th>
+        <th class="table-heading table-numeric" scope="col"><button type="button" class="table-sort">Deployments</button></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="table-row">
+        <td class="table-cell table-primary">Ada Lovelace</td>
+        <td class="table-cell">Owner</td>
+        <td class="table-cell table-numeric">412</td>
+      </tr>
+      <tr class="table-row">
+        <td class="table-cell table-primary">Alan Turing</td>
+        <td class="table-cell">Admin</td>
+        <td class="table-cell table-numeric">96</td>
+      </tr>
+      <tr class="table-row">
+        <td class="table-cell table-primary">Grace Hopper</td>
+        <td class="table-cell">Member</td>
+        <td class="table-cell table-numeric">1,204</td>
+      </tr>
+    </tbody>
+  </table>
+</div>`} />
+
+## 입력한 자리에 머무는 텍스트 \{#text\}
+
+줄 길이를 고르게 맞추는 방식은 제목에는 좋지만, 쓰고 있는 문장에는 맞지 않습니다. 단어를 하나 쓸 때마다 윗줄이 움직일 수 있기 때문입니다. 이제 textarea, 메시지 입력창, 스트리밍되는 답변은 `text-wrap: stable`로 줄을 바꾸므로, 다 쓴 줄은 그대로 있습니다.
+
+## 2.3의 다른 변경 사항 \{#more\}
+
+- **내비게이션.** `navbar-pane`은 옆에서 콘텐츠가 스크롤되는 화면을 위해 내비게이션 바의 재질을 항상 유지하고, `navbar-wide`는 링크를 더 일찍 접습니다. `list-link`를 쓰면 [목록](/components/list)의 행 전체가 링크 하나가 됩니다. 한 줄에 다 들어가지 않는 탭은 더 있는 쪽 가장자리가 옅어지고, `input-group-host`는 결제 서비스가 제공하는 필드에 테두리를 둘러 줍니다.
+- **검사.** `unscoped-token`과 함께 세 가지가 늘었습니다. `half-pair`는 두 색조 중 하나만 지정한 표면을, `busy-undrawn`은 화면에 드러나지 않는 대기 상태를, `bare-icon`은 `icon` 클래스가 없는 그림을 찾아냅니다.
+- **다양한 환경.** 오른쪽에서 왼쪽으로 쓰는 페이지, 강제 색상 모드, 좁은 패널에서 생기는 문제를 40개가량 고쳤습니다. 코드 블록은 아랍어 페이지에서도 줄을 왼쪽에서 오른쪽으로 표시하고, 사용자가 정한 색상이 적용될 때는 유효하지 않은 필드를 가장자리의 모양으로 알려 줍니다.
+
+## 업그레이드 \{#upgrade\}
+
+```bash
+npm install @master/ui@2.3.3 --save-exact
+npx master-ui check
+```
+
+삭제된 이름은 없습니다. 새 검사는 경고이므로 기존 프로젝트는 계속 통과합니다. `first-use`와 `unsampled`만 오류이며, 재질을 지정한 뒤부터 동작합니다. 경고는 한 번 읽어 보세요. 하나하나가 나중에 업그레이드할 때 시간을 빼앗기 쉬운 곳을 가리킵니다.

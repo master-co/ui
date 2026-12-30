@@ -66,7 +66,7 @@ test('published HTML, sitemap, language indexes and portable documents agree', a
   const pages = new Map(), anchors = new Map(), outbound = new Map(), groups = new Map(), names = new Map(), lists = new Map()
   const titles = new Set(), descriptions = new Set(), dates = new Map()
   const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10)
-  const articlePath = /^\/(?:tw\/|ja\/|ko\/|cn\/)?(?:guide|components|charts|blocks|pages)\/[^/]+$/
+  const articlePath = /^\/(?:tw\/|ja\/|ko\/|cn\/)?(?:guide|components|charts|blocks|pages|blog)\/[^/]+$/
   for (const file of files) {
     if (!file.endsWith('.html') || file.startsWith('demo/')) continue
     const pathname = file === 'index.html' ? '/' : '/' + file.slice(0, -5)
@@ -113,7 +113,7 @@ test('published HTML, sitemap, language indexes and portable documents agree', a
       assert.equal(nodes.length, 1, pathname + ' ' + type)
       return nodes[0]
     }
-    const described = node(identity === '/' ? 'WebPage' : articlePath.test(pathname) ? 'TechArticle' : 'CollectionPage')
+    const described = node(identity === '/' ? 'WebPage' : identity.startsWith('/blog/') ? 'BlogPosting' : articlePath.test(pathname) ? 'TechArticle' : 'CollectionPage')
     assert.equal(described.url, url)
     assert.equal(described.inLanguage, lang, pathname)
     assert.deepEqual([node('WebSite').name, node('WebSite').url], ['Master UI', origin + '/'])
@@ -162,7 +162,7 @@ test('published HTML, sitemap, language indexes and portable documents agree', a
     if (locale === 'en') assert.deepEqual(index.filter(path => path.endsWith('/llms.txt')).sort(), locales.filter(lang => lang !== 'en').map(lang => '/' + lang + '/llms.txt').sort())
     outbound.set(indexPath, index)
     // An overview's data lists every page of its section, in the order the index gives them.
-    for (const section of ['components', 'charts', 'blocks', 'pages']) {
+    for (const section of ['components', 'charts', 'blocks', 'pages', 'blog']) {
       const overview = prefix + '/' + section
       assert.deepEqual(lists.get(overview), index.filter(path => path.startsWith(overview + '/') && path.endsWith('.md')).map(path => path.slice(0, -3)), overview)
     }

@@ -1,0 +1,164 @@
+---
+title: "Master UI 2.3：不靠覆寫，把元件庫變成自己的"
+description: "只作用於單一區域的 token、檢查工具看得懂的專案材質、特小按鈕、附價格的選項，以及可以排序的表格。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+
+每套設計系統一開始都是主題，後來慢慢變成一份滿是覆寫的檔案：這裡的卡片柔和一點，那裡的按鈕邊緣不太一樣，直到某次升級弄壞了一條沒人記得寫過的規則。2.3 要處理的就是這份檔案。它給專案自己的材質一個位置，讓 token 可以只為一個區域改變，也讓檢查工具在規則開始重繪元件時指出來。
+
+<ComponentPreview name="scope" height={288} narrowHeight={440} background="plain" bodyClass="p-lg" title="為區域設定的線條" caption="後兩個設定了相同的 token，但只有最後一個是作用範圍，所以它的卡片也跟著改變。" html={`<div class="flex flex-wrap justify-center gap-md">
+  <div class="flex flex-col gap-xs w(200)">
+    <span class="text-xs fg-text-muted">The theme</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, without scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="scope flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, with scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+</div>`} />
+
+## 只給一個區域的 token \{#scope\}
+
+自訂屬性的值，是在宣告它的地方算出來的。在結帳區設定 `--color-line-contour`，裡面的提示訊息會跟著變，卡片卻不會，因為畫出卡片邊緣的陰影早就在根元素算好了。頁面上沒有任何東西會提醒你，這個區域就這樣只改了一半。
+
+在元素上加上 `scope`，主題就會依這個區域自己的值，重新算出那些陰影和表面：
+
+```css name=app.css
+.checkout {
+  --color-line-contour: var(--color-line-mark);
+  --contour-width: 1px;
+}
+```
+
+```html
+<section class="checkout scope">
+  <div class="card">…</div>
+</section>
+```
+
+`master-ui check` 會找出忘了加的情況，並回報為 `unscoped-token`。[作用範圍](/components/scope)頁面列出所有受影響的 token。
+
+## 自己的材質，採用一次就好 \{#material\}
+
+如果你的產品有自己的紙張質感、表面或字體，就在 `master-ui.json` 中指定它：
+
+```json name=master-ui.json
+{
+  "material": {
+    "stylesheets": ["src/styles/materials.css"],
+    "samples": ["src/components/Samples.astro"],
+    "adopted": ["button", "input", "segmented"]
+  }
+}
+```
+
+做法是：每個元件只為你的材質設計一次，時機是第一次用到它的時候，並在範例中呈現它的每一種狀態。從此以後，檢查工具會守住三條線：
+
+- **`first-use`** 回報標記裡用到、專案卻還沒採用的元件。
+- **`unsampled`** 回報已採用、卻沒有任何範例呈現的元件。
+- **`material-override`** 回報蓋過元件庫樣式表所繪內容的規則，並指出該改設哪個 token 或屬性。
+
+不寫規則就能調整的外觀也更多了：字級、標題的字重、數字的字型，以及 `--contour-width`。[自訂](/guide/customization#material)說明整個步驟。
+
+## 給狹小位置用的按鈕 \{#button\}
+
+`btn-xs` 高 28 像素，用於浮動通知、提示訊息或表格列裡的操作。在觸控螢幕上，它看起來一樣大，但周圍 44 像素的範圍都按得到。
+
+<ComponentPreview name="sizes" height={96} narrowHeight={152} title="尺寸" html={`<button type="button" class="btn btn-xs">Extra small</button>
+<button type="button" class="btn btn-sm">Small</button>
+<button type="button" class="btn">Medium</button>
+<button type="button" class="btn btn-lg">Large</button>`} />
+
+## 附圖片和價格的選項 \{#choice\}
+
+[選項](/components/choice)是大到足以說明自己的單選按鈕或核取方塊。它多了兩個部分：`choice-media` 在文字前放頭像或圖示，`choice-footer` 則寫出選項的價格。一排選項中，無論說明文字有多長，這個部分都會沿著底邊對齊。
+
+<ComponentPreview name="choice" height={192} mediumHeight={216} narrowHeight={424} background="plain" bodyClass="p-lg" title="放在底部" html={`<div class="grid gap-sm grid-cols(3)@media(min-width:30rem)" role="radiogroup" aria-label="Instance">
+  <label class="choice">
+    <span class="choice-body">
+      <span class="choice-title">Small</span>
+      <span class="choice-description">1 vCPU and 2 GB.</span>
+    </span>
+    <span class="choice-footer"><span class="price price-sm"><span class="price-currency">$</span><span class="price-amount">12</span><span class="price-period">a month</span></span></span>
+    <input type="radio" class="radio" name="instance" value="small">
+  </label>
+  <label class="choice">
+    <span class="choice-body">
+      <span class="choice-title">Medium</span>
+      <span class="choice-description">2 vCPUs and 4 GB, for most sites and APIs.</span>
+    </span>
+    <span class="choice-footer"><span class="price price-sm"><span class="price-currency">$</span><span class="price-amount">24</span><span class="price-period">a month</span></span></span>
+    <input type="radio" class="radio" name="instance" value="medium" checked>
+  </label>
+  <label class="choice">
+    <span class="choice-body">
+      <span class="choice-title">Large</span>
+      <span class="choice-description">4 vCPUs and 8 GB, for builds and background jobs that run all day.</span>
+    </span>
+    <span class="choice-footer"><span class="price price-sm"><span class="price-currency">$</span><span class="price-amount">48</span><span class="price-period">a month</span></span></span>
+    <input type="radio" class="radio" name="instance" value="large">
+  </label>
+</div>`} />
+
+## 可以排序、標題不離開視線的表格 \{#table\}
+
+帶有 `aria-sort` 的欄標題會自己畫出箭頭；在裡面放一個按鈕，屬性則由你的腳本或伺服器設定。`table-link` 讓一列中的名稱成為連結，點擊範圍涵蓋整列，而 `table-select` 裡的核取方塊和其他儲存格中的按鈕，仍各自是獨立的點擊目標。`--table-sticky-top` 讓欄標題停在你自己的頂列下方。
+
+<ComponentPreview name="table" height={192} narrowHeight={248} bodyClass="p-lg" title="排序" html={`<div class="sheet overflow-x-auto">
+  <table class="table table-compact">
+    <thead>
+      <tr class="table-row">
+        <th class="table-heading" scope="col" aria-sort="ascending"><button type="button" class="table-sort">Name</button></th>
+        <th class="table-heading" scope="col">Role</th>
+        <th class="table-heading table-numeric" scope="col"><button type="button" class="table-sort">Deployments</button></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="table-row">
+        <td class="table-cell table-primary">Ada Lovelace</td>
+        <td class="table-cell">Owner</td>
+        <td class="table-cell table-numeric">412</td>
+      </tr>
+      <tr class="table-row">
+        <td class="table-cell table-primary">Alan Turing</td>
+        <td class="table-cell">Admin</td>
+        <td class="table-cell table-numeric">96</td>
+      </tr>
+      <tr class="table-row">
+        <td class="table-cell table-primary">Grace Hopper</td>
+        <td class="table-cell">Member</td>
+        <td class="table-cell table-numeric">1,204</td>
+      </tr>
+    </tbody>
+  </table>
+</div>`} />
+
+## 打好就不再移動的文字 \{#text\}
+
+平衡各行長度的排版適合標題，不適合正在輸入的句子：每多一個字，上一行都可能跟著移動。文字區、訊息編輯器和逐步輸出的回答，現在都以 `text-wrap: stable` 換行，已經寫完的行就不會再變。
+
+## 2.3 還有這些 \{#more\}
+
+- **導覽。** `navbar-pane` 讓導覽列始終顯示自己的材質，適合內容在旁邊捲動的情況；`navbar-wide` 則會更早收起連結。[清單](/components/list)的一列可以用 `list-link` 變成單一連結，一排分頁標籤會在還有更多標籤的那一側淡出，`input-group-host` 則為屬於金流服務的欄位提供外框。
+- **檢查。** 除了 `unscoped-token`，還有三項：`half-pair` 指出表面的兩個色調只設定了一個，`busy-undrawn` 指出沒有人看得見的等待，`bare-icon` 指出少了 `icon` 類別的圖形。
+- **各種環境。** 約四十項修正，涵蓋由右至左的頁面、強制色彩和窄面板。程式碼區塊在阿拉伯文頁面中仍由左至右排列；顏色由讀者自己決定時，無效的欄位會以邊緣的形狀來表示。
+
+## 升級 \{#upgrade\}
+
+```bash
+npm install @master/ui@2.3.3 --save-exact
+npx master-ui check
+```
+
+沒有移除任何名稱。新的檢查都是警告，所以現有專案仍會通過；例外只有 `first-use` 和 `unsampled`，它們是錯誤，但要等你指定材質後才會開始檢查。請把警告讀過一遍：每一則指出的地方，日後升級時都很可能讓你多花時間。

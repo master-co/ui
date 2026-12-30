@@ -39,7 +39,11 @@ test('the actual Workers dispatch retires a stale asset while preserving static 
     let logs = ''
     try {
         const output = path.join(scratch, 'out')
-        await cp(path.resolve(site, processEnvOutput()), output, { recursive: true })
+        // Wrangler watches every file, and macOS cannot start a process from one that holds more than 10,240 open files:
+        // leave out the folders no request below reads.
+        const source = path.resolve(site, processEnvOutput())
+        const unread = ['og', 'preview-styles'].map(name => path.join(source, name))
+        await cp(source, output, { recursive: true, filter: file => !unread.includes(file) })
         for (const file of ['_worker.js', '_routes.json']) await assert.rejects(readFile(path.join(output, file)), `A Worker would serve ${file} as an asset`)
         // Reproduce the removed asset still existing in a serving layer: the worker must win.
         await writeFile(path.join(output, retired), JSON.stringify({ name: 'layout-arrangements', files: [{ content: 'stale' }] }))

@@ -1,0 +1,105 @@
+---
+title: "Master UI 2.1：搜索结果、可撤回的投票与可编辑图标"
+description: "列表框的搜索结果带有路径和摘录，读者可以撤回投票，轻提示会自行移除，图标则直接写在你的标记里。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+
+搜索结果会说明匹配出现在哪里，读者投出的票可以撤回，轻提示用完会自己清理：2.0 有三种交互只做了一半，另一半留给了页面，2.1 把它们补完了。组件绘制的图标也全部移到了标记里，你看得见，也换得掉。
+
+<ComponentPreview name="results" height={280} bodyClass="p-lg" title="搜索结果" caption="路径说明结果在哪里，摘录显示匹配到的文字。" html={`<div class="sheet sheet-flat max-w(420) mx-auto">
+  <div class="listbox" role="listbox" aria-label="Results">
+    <div class="listbox-option" role="option" aria-selected="true">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.75L13.5 5.75"/><path d="M2.5 10.25L13.5 10.25"/><path d="M6.5 2.5L4.5 13.5"/><path d="M11.5 2.5L9.5 13.5"/></svg>
+      <span class="listbox-body">
+        <span>Retune <mark class="mark">token</mark>s</span>
+        <span class="listbox-path"><span class="listbox-crumb">Guide</span><span class="listbox-crumb">Customizing</span><span class="listbox-crumb">Theming</span></span>
+        <span class="listbox-excerpt">Override a <mark class="mark">token</mark> after the import. Every component that reads it follows.</span>
+      </span>
+    </div>
+    <div class="listbox-option" role="option">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>
+      <span class="listbox-body">
+        <span>Default theme</span>
+        <span class="listbox-path"><span class="listbox-crumb">Guide</span><span class="listbox-crumb">Customizing</span></span>
+        <span class="listbox-excerpt">Moonstone and obsidian: the default materials, <mark class="mark">token</mark> roles and implementation values in Master UI.</span>
+      </span>
+    </div>
+    <div class="listbox-option" role="option">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2L9.0858 2A1 1 0 0 1 9.7929 2.2929L12.2071 4.7071A1 1 0 0 1 12.5 5.4142L12.5 13A1 1 0 0 1 11.5 14L4.5 14A1 1 0 0 1 3.5 13L3.5 3A1 1 0 0 1 4.5 2Z"/><path d="M10 2.5V4.4A0.1 0.1 0 0 0 10.1 4.5H12L12.2409 4.7427A0.9993 0.9993 0 0 1 12.5 5.4142V5.5H10.1Q9.6444 5.5 9.3222 5.1778Q9 4.8556 9 4.4V2A1.1002 1.1002 0 0 1 9.3761 2.0431A1.0001 1.0001 0 0 1 9.7929 2.2929L10 2.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>
+      <span class="listbox-body">
+        <span>Customization</span>
+        <span class="listbox-path"><span class="listbox-crumb">Guide</span><span class="listbox-crumb">Customizing</span></span>
+      </span>
+    </div>
+  </div>
+</div>`} />
+
+## 自带说明的搜索结果 \{#results\}
+
+如果列表里只有标题，读者得点开三个结果才能找到对的那个。现在，列表框的选项可以带上两行文字，先把这个问题回答掉：
+
+- **`listbox-path`** 是一行小字，说明结果所在的位置，每一级用一个 `listbox-crumb`。
+- **`listbox-excerpt`** 是匹配到的段落，最多显示两行。
+- **`mark`** 包住输入的文字，在选项里采用标题的墨色和字重，因此在颜色较淡的文字行里也能找到匹配。
+
+要么每个结果都带图标，要么都不带。这样，一个页面和页面里的一个标题，还没读文字，光看图形就能分清。[列表框](/components/listbox#results)页面有完整的标记，[命令面板](/components/command)使用的是同样的部件。
+
+## 可以撤回的投票 \{#vote\}
+
+投票由两个原生单选按钮和中间的分数组成，分数是一个 CSS 计数器：不用任何脚本就会变化。单选按钮做不到的是取消选中。新的 `vote` 行为脚本会在读者第二次按下已选中的箭头时清除投票。
+
+<ComponentPreview name="vote" behaviors height={136} background="plain" title="撤回投票" caption="按任意一个箭头，然后再按它一次。" html={`<fieldset class="vote" id="vote-clear" aria-label="Vote on this answer" style="--votes: 7">
+  <input type="radio" class="vote-up" name="vote-clear" value="up" aria-label="Upvote" checked>
+  <output class="vote-score"></output>
+  <input type="radio" class="vote-down" name="vote-clear" value="down" aria-label="Downvote">
+</fieldset>`} />
+
+把 `--votes` 设为不含读者本人这一票的分数，并选中读者所选的箭头。计数器会把这一票加上去，因此数字绝不会在服务器给出的结果和页面算出的结果之间跳动。
+
+## 用完不留痕迹的轻提示 \{#toast\}
+
+Master UI 的轻提示是一个非模态 `<dialog>`，计时和动画都由 CSS 完成。以前，如果页面为每条消息新增一个轻提示，最后就会积下一堆已关闭的对话框。现在把新的 `toast` 行为脚本绑定到轻提示区域，每条轻提示在到时间或被关闭后都会移除：
+
+```js name=app.js
+import { toast } from '@master/ui/behaviors'
+
+const region = document.querySelector('.toast-region')
+toast(region)
+```
+
+<ComponentPreview name="toast" height={200} bodyClass="content-start p-lg min-h(200)" title="定时关闭的轻提示" caption="底部的细线表示剩余时间。指针或键盘焦点停在轻提示上时，计时会暂停。" html={`<div class="toast-region" role="region" aria-label="Notifications" aria-live="polite">
+  <dialog open class="toast toast-timed" aria-label="Link copied">
+    <div class="toast-body">
+      <p class="toast-description">Link copied to the clipboard.</p>
+    </div>
+  </dialog>
+</div>`} />
+
+仍在处理中的轻提示用 `aria-busy="true"` 说明这一点，此时不计时，处理完后[在原位](/components/toast#pending)报告结果。
+
+## 在标记里就能看到的图标 \{#icons\}
+
+以前，库中有些图形是从样式表内部画出来的，例如折角箭头和对勾。在 2.1 中，组件的图标就是标记里的一个 `svg.icon`，可以换成你自己的图标、改变颜色，也可以不放，和页面上的其他内容一样。
+
+图形现在来自 [Master Icons](https://icons.master.co)。它为每个图标分别画了 16、20 和 24 像素三个版本，而不是拿一张图来缩放。因此 16 像素的图标间隙不会糊在一起，24 像素的图标也不会显得单薄。`--icon-stroke` 设置线条的粗细。
+
+```html
+<button class="btn" type="button">
+  <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg>
+  New project
+</button>
+```
+
+## 用框架语法写好的行为脚本 \{#code\}
+
+本站的代码视图在纯 HTML 旁边还提供 React、Svelte 和 Vue 的写法。如果某种交互需要脚本，现在会给出整个组件：行为脚本在组件挂载期间保持绑定，卸载后解绑。其中的标记就是预览里的标记。
+
+## 升级 \{#upgrade\}
+
+```bash
+npm install @master/ui@2.1.0 --save-exact
+npx master-ui check
+```
+
+没有重命名或删除任何类。只有一点需要留意：折叠面板的箭头、胶囊标签的移除标记、组合框的箭头和可排序列表各行的握把，以前由样式表绘制，现在是标记里的图标。请从各组件的页面把它们复制到你用 2.0 写的页面中。

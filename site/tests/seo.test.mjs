@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { datesOf, readHistory } from '../scripts/page-dates.mjs'
+import { datesOf, postDatesOf, readHistory } from '../scripts/page-dates.mjs'
 import { describe, openingOf, widthOf } from '../scripts/page-description.mjs'
-import { completeGraph, descriptionsOf, editionOf, headTitleOf, listOf, namesIn, pageOf, pngSize, renderSitemap, withDescription, withHeadTitle } from '../scripts/seo.mjs'
+import { bylineOf, completeGraph, descriptionsOf, editionOf, headTitleOf, listOf, namesIn, pageOf, pngSize, renderSitemap, withDescription, withHeadTitle } from '../scripts/seo.mjs'
 import { structuredData } from '../scripts/structured-data.mjs'
 
 const origin = 'https://ui.master.co'
@@ -34,6 +34,31 @@ test('the Open Graph identity is completed once, from the canonical URL', () => 
   assert.equal(completeGraph(completed, pageOf(completed, origin)), completed)
   const component = page('<link rel="canonical" href="https://ui.master.co/components/button">')
   assert.match(completeGraph(component, pageOf(component, origin)), /og:type" content="website"/)
+  const post = page('<link rel="canonical" href="https://ui.master.co/ja/blog/master-ui-v2">')
+  assert.match(completeGraph(post, pageOf(post, origin)), /og:type" content="article"/)
+  const posts = page('<link rel="canonical" href="https://ui.master.co/blog">')
+  assert.match(completeGraph(posts, pageOf(posts, origin)), /og:type" content="website"/)
+})
+
+test('a post says who signed it and the day it shows', () => {
+  const masthead = '<header class="blog-article-masthead">'
+    + '<p><span>Release</span><time datetime="2026-12-26">December 26, 2026</time></p>'
+    + '<div><a class="blog-article-author" href="https://example.com/ada"><img src="/ada.jpg" alt=""><span>Ada &amp; co</span></a>'
+    + '<span class="blog-article-author"><img src="/alan.jpg" alt=""><span>Alan</span></span></div></header>'
+  assert.deepEqual(bylineOf(page('', masthead)), {
+    authors: [{ name: 'Ada & co', url: 'https://example.com/ada' }, { name: 'Alan' }], published: '2026-12-26'
+  })
+  assert.equal(bylineOf(page('', '<header class="doc-header"><h1>Button</h1></header>')), undefined)
+
+  const { '@graph': graph } = structuredData({
+    origin, kind: 'post', url: origin + '/blog/master-ui-v2-6', title: 'Master UI 2.6', description: 'Flows.', locale: 'en',
+    dates: { published: '2026-12-26', modified: '2026-12-30' }, crumbs: [], authors: [{ name: 'Ada', url: 'https://example.com/ada' }]
+  })
+  const post = graph.find(node => node['@type'] === 'BlogPosting')
+  assert.equal(post.headline, 'Master UI 2.6')
+  assert.equal(post.datePublished.slice(0, 10), '2026-12-26')
+  assert.equal(post.dateModified.slice(0, 10), '2026-12-30')
+  assert.deepEqual(post.author, [{ '@type': 'Person', name: 'Ada', url: 'https://example.com/ada' }])
 })
 
 test('a PNG card the site serves gets its size and its text alternative', () => {
@@ -95,6 +120,14 @@ test('a page is dated by the files that hold its words, not by the build', () =>
   assert.deepEqual(datesOf('/components', 'en', files), { published: '2026-11-01', modified: '2026-12-10' })
   assert.deepEqual(datesOf('/', 'ko', files), { published: '2026-11-01', modified: '2026-11-01' })
   assert.equal(datesOf('/components/button', 'en', new Map()), undefined)
+})
+
+test('a post is published on the day it shows and changes when its text does', () => {
+  const files = readHistory(['@2026-12-30', '', 'site/content/blog/release/content.mdx', ''].join('\n'))
+  assert.deepEqual(postDatesOf('2026-11-18', '/blog/release', 'en', files), { published: '2026-11-18', modified: '2026-12-30' })
+  // Written ahead of its day, or not committed yet: it cannot have changed before it was published.
+  assert.deepEqual(postDatesOf('2027-01-05', '/blog/release', 'en', files), { published: '2027-01-05', modified: '2027-01-05' })
+  assert.deepEqual(postDatesOf('2026-11-18', '/blog/release', 'tw', files), { published: '2026-11-18', modified: '2026-11-18' })
 })
 
 test('a short description is completed with whole sentences from the page, never cut or invented', () => {

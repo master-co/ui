@@ -24,12 +24,12 @@ import { anchorMarkdown } from '../utils/anchor-markdown.ts'
 import { figureMarkdown } from '../utils/figure-markdown.ts'
 import { promptMarkdown } from '../utils/prompt-markdown.ts'
 import { benchmarkMarkdown } from '../utils/benchmark.ts'
-import { locales, nameOfLocale } from '@master/internal-site/common/locales.js'
+import { languageOf, locales, nameOfLocale } from '@master/internal-site/common/locales.js'
 import { readLocalizedDocument } from '@master/internal-site/build/localization.ts'
 import translations from '../i18n/translations.ts'
 import { localizedContract } from '../i18n/contract-copy.ts'
 import { editionOf } from './seo.mjs'
-import { datesOf } from './page-dates.mjs'
+import { datesOf, postDatesOf } from './page-dates.mjs'
 import { listed, namesOf } from '../utils/names.ts'
 import { usesOf } from '../utils/uses.ts'
 import siteConfig from '../site.config.ts'
@@ -194,6 +194,10 @@ function mdxMarkdown(source: string, title: string, description: string, locale 
   return `# ${title}\n\n${description}\n\n${anchorMarkdown(prose.trim(), origin)}\n`
 }
 
+/** The blog's posts by language, newest first, written by `prepare.ts`. */
+type Post = { title: string, description: string, date: string, category: string, authors: { name: string }[], pathname: string }
+const blogPosts: Record<string, Post[]> = JSON.parse(read(join(site, '.categories/localized/blog.json')))
+
 // Render first, then resolve fragments against the actual Markdown each edition emits.
 const documents = new Map<string, { text: string } & ReturnType<typeof markdownReferences>>()
 for (const entry of editions.values()) {
@@ -216,7 +220,8 @@ for (const entry of editions.values()) {
 function frontMatter(pathname: string) {
   const { locale, identity } = editionOf(pathname)
   const { title, description } = editions.get(pathname)!
-  const dates = datesOf(identity, locale)
+  const post = blogPosts[locale].find(post => post.pathname === identity)
+  const dates = post ? postDatesOf(post.date.slice(0, 10), identity, locale) : datesOf(identity, locale)
   const names = namesOf(identity, locale)
   return ['---',
     `title: ${JSON.stringify(title)}`,
@@ -244,11 +249,27 @@ for (const [pathname, document] of documents) {
   write(pathname.slice(1) + '.md', frontMatter(pathname) + text)
 }
 
+const xml = (text: string) => text.replace(/[<>&"']/g, char => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[char]!)
+for (const locale of locales) {
+  const blog = `${origin}${prefixOf(locale)}/blog`
+  const items = blogPosts[locale].map(post => {
+    const url = origin + prefixOf(locale) + post.pathname
+    return `<item><title>${xml(post.title)}</title><link>${url}</link><guid isPermaLink="true">${url}</guid><description>${xml(post.description)}</description><pubDate>${new Date(post.date).toUTCString()}</pubDate></item>`
+  })
+  write(`${prefixOf(locale).slice(1)}/blog/rss.xml`.replace(/^\//, ''), `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>Master UI ${xml(t(locale, 'Blog'))}</title><link>${blog}</link><description>${xml(t(locale, 'What each release adds, shown at work.'))}</description><language>${languageOf(locale)}</language><atom:link href="${blog}/rss.xml" rel="self" type="application/rss+xml"/>
+${items.join('\n')}
+</channel></rss>
+`)
+}
+
 // Keep the guide's reading order and the catalog's grouping in every portable index.
 const guideCategories: { pages: { pathname: string }[] }[] = JSON.parse(read(join(site, '.categories/guide.json')))
 const ordered = new Map([
   ...guideCategories.flatMap(category => category.pages.map(page => page.pathname)),
-  ...Object.entries({ components, charts, blocks, pages: pageLayouts }).flatMap(([kind, items]) => items.map(item => '/' + kind + '/' + item.slug))
+  ...Object.entries({ components, charts, blocks, pages: pageLayouts }).flatMap(([kind, items]) => items.map(item => '/' + kind + '/' + item.slug)),
+  // The newest post first, as on the blog's index.
+  ...blogPosts.en.map(post => post.pathname)
 ].map((path, index) => [path, index]))
 for (const locale of locales) {
   const prefix = prefixOf(locale)

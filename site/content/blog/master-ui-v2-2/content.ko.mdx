@@ -1,0 +1,116 @@
+---
+title: "Master UI 2.2: 네이티브 필드처럼 동작하는 컴포넌트"
+description: "태그, 색상, 탭, 분할 조절기가 이제 폼 초기화, 비활성화된 fieldset, 키보드에 네이티브 컨트롤과 똑같이 반응합니다."
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+
+겉보기에 멀쩡한 컴포넌트도 자신이 놓인 페이지와 어긋날 수 있습니다. 초기화를 취소했는데 태그는 비워지고, fieldset을 비활성화했는데 색상 선택기는 여전히 반응하고, 도구 모음은 방향키를 누를 때 안에 있는 다른 도구 모음의 버튼까지 거쳐 갑니다. 2.2에서 눈에 띄게 새로워진 것은 거의 없습니다. 대신 상호작용하는 컴포넌트를 하나씩 살펴, 옆에 있는 네이티브 컨트롤과 똑같이 움직이게 했습니다.
+
+<ComponentPreview name="fieldset" height={208} background="plain" bodyClass="p-lg" title="통째로 꺼지는 fieldset" html={`<fieldset class="fieldset max-w(320) mx-auto" id="spend-limit" disabled>
+  <legend class="fieldset-legend"><label class="check"><input type="checkbox" class="checkbox" id="spend-limit-on"> Limit build minutes</label></legend>
+  <div class="field">
+    <label for="spend-limit-minutes">Minutes a month</label>
+    <input class="input" type="number" id="spend-limit-minutes" name="minutes" min="100" step="100" value="400" aria-describedby="spend-limit-hint">
+    <p class="field-hint" id="spend-limit-hint">Builds queue until next month once the limit is reached.</p>
+  </div>
+</fieldset>
+<script>
+document.getElementById('spend-limit-on').addEventListener('change', function (event) {
+  document.getElementById('spend-limit').disabled = !event.target.checked
+})
+</script>`} />
+
+## 빠지는 필드가 없는 폼 \{#forms\}
+
+태그, 색상, 서명, 그 자리에서 편집하는 제목처럼 네이티브 필드를 대신하는 컴포넌트가 있습니다. 2.2에서 이 컴포넌트들은 놓치기 쉬운 상황에서도 폼을 따릅니다.
+
+| 이런 일이 생기면 | 이제 컴포넌트는 |
+| --- | --- |
+| 폼 밖에 있는 태그가 `form="…"`으로 폼을 가리킬 때 | 새로 생기는 칩도 모두 그 폼에 속하게 합니다 |
+| 스크립트가 폼 초기화를 취소할 때 | 사용자가 넣은 태그, 고른 색상, 그린 서명을 그대로 둡니다 |
+| 색상 선택기를 감싼 fieldset이 비활성화될 때 | 색상 영역이 포인터에도 키에도 반응하지 않게 합니다 |
+| 제목을 편집하는 중에 폼이 초기화될 때 | 폼이 되돌아간 제목을 보여 줍니다 |
+| 유효하지 않은 제목이 접힌 채로 폼을 보낼 때 | 필드를 열어 브라우저의 메시지가 나타날 자리를 만듭니다 |
+
+`reset`을 수신해 페이지를 바로잡을 필요가 없습니다. 네이티브 필드로 제대로 작동하던 폼은 그중 하나를 컴포넌트로 바꿔도 제대로 작동합니다.
+
+## 포커스는 사용자가 둔 자리에 \{#focus\}
+
+도구 모음, 탭, 명령 팔레트는 모두 키에 반응하고, 서로 안에 들어갈 수도 있습니다. 2.2에서는 저마다 자기 컨트롤만 맡습니다.
+
+- [도구 모음](/components/toolbar)은 안에 있는 도구 모음의 버튼과 방향키를 건드리지 않습니다. 네이티브 라디오 그룹은 컨트롤 하나로 취급합니다. 방향키를 누르면 다음 컨트롤로 넘어가고, <kbd class="kbd">Space</kbd> 키를 누르면 포커스를 받은 라디오 버튼이 선택됩니다. 서로 다른 폼에 있는 그룹은 이름이 같아도 섞이지 않습니다.
+- [탭](/components/tabs)은 마크업에서 선택해 둔 탭으로 시작하고, 자신이 속한 문서나 섀도 루트에서 패널을 찾으며, 현재 탭이 제거되면 옆의 탭을 선택합니다. `aria-orientation="vertical"`을 지정하면 탭이 패널 옆에 세로로 놓입니다.
+- 명령 팔레트는 단축키를 한 번 누르면 한 번만 열리고, 포커스가 있는 컨트롤이 그 키를 이미 썼다면 열리지 않습니다.
+- 컴포넌트의 파트에 `hidden`을 지정하면 스타일시트가 어떤 `display`를 설정하든 그 파트는 숨겨집니다.
+
+<ComponentPreview name="tabs" height={168} narrowHeight={216} background="plain" bodyClass="content-start p-lg" behaviors title="세로 탭" caption="Tab 키는 탭 목록에서 한 번만 멈춥니다. 목록 안에서는 방향키로 이동하고, Tab 키를 다시 누르면 패널로 넘어갑니다." html={`<div class="flex flex-wrap gap-lg max-w(480) mx-auto">
+  <div class="tabs tabs-sm shrink(0)" role="tablist" aria-label="Project settings" aria-orientation="vertical">
+    <button type="button" class="tabs-item" role="tab" id="settings-general" aria-controls="settings-general-panel" aria-selected="true">General</button>
+    <button type="button" class="tabs-item" role="tab" id="settings-domains" aria-controls="settings-domains-panel" aria-selected="false" tabindex="-1">Domains</button>
+    <button type="button" class="tabs-item" role="tab" id="settings-variables" aria-controls="settings-variables-panel" aria-selected="false" tabindex="-1">Environment</button>
+  </div>
+  <div class="grow(1) basis(144) min-w(0) text-sm" role="tabpanel" id="settings-general-panel" aria-labelledby="settings-general" tabindex="0">
+    <p class="heading heading-xs">General</p>
+    <p class="m(0) mt-2xs fg-text-muted leading-md">The project is named atlas and builds with Astro from the main branch.</p>
+  </div>
+  <div class="grow(1) basis(144) min-w(0) text-sm" role="tabpanel" id="settings-domains-panel" aria-labelledby="settings-domains" tabindex="0" hidden>
+    <p class="heading heading-xs">Domains</p>
+    <p class="m(0) mt-2xs fg-text-muted leading-md">atlas.dev and docs.atlas.dev point here, each with a certificate that renews by itself.</p>
+  </div>
+  <div class="grow(1) basis(144) min-w(0) text-sm" role="tabpanel" id="settings-variables-panel" aria-labelledby="settings-variables" tabindex="0" hidden>
+    <p class="heading heading-xs">Environment</p>
+    <p class="m(0) mt-2xs fg-text-muted leading-md">Six variables are set for production and four for previews.</p>
+  </div>
+</div>`} />
+
+## 움직이는 방향을 알리는 분할 조절기 \{#splitter\}
+
+구분선은 따로 밝히지 않으면 가로 방향입니다. 그래서 패널을 좌우로 배치한 [분할 조절기](/components/splitter)는 보조 기술에 방향이 반대로 전달되었습니다. 이제 손잡이는 첫 렌더링부터 `aria-orientation="vertical"`을 선언하고, 2.2 이전에 작성한 마크업에는 동작이 이 속성을 추가합니다.
+
+너비를 기억하려면 `change`에서 저장하세요. 이 이벤트는 드래그가 끝나거나 키로 손잡이를 옮겼을 때 발생합니다.
+
+```js name=app.js
+import { splitter } from '@master/ui/behaviors'
+
+const root = document.querySelector('.splitter')
+splitter(root)
+
+root.addEventListener('change', event => {
+  localStorage.setItem('files-width', event.target.getAttribute('aria-valuenow'))
+})
+```
+
+<ComponentPreview name="splitter" height={288} bodyClass="p-lg" behaviors title="분할 조절기" caption="경계선을 드래그하거나, 경계선에 포커스한 뒤 방향키를 사용하세요." html={`<div class="splitter sheet overflow-hidden h(240)" style="--splitter-size: 36%">
+  <div class="splitter-pane p-md text-sm fg-text-body" role="region" tabindex="0" aria-label="Files">
+    <p class="m(0) fg-text-strong">Files</p>
+    <p class="mt-sm m(0)">theme.css</p>
+    <p class="m(0)">master.css</p>
+    <p class="m(0)">components/</p>
+  </div>
+  <div class="splitter-handle" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize the file list" aria-valuenow="36" aria-valuemin="15" aria-valuemax="85"></div>
+  <div class="splitter-pane p-md text-sm fg-text-body" role="region" tabindex="0" aria-label="Editor">
+    <p class="m(0) fg-text-strong">Editor</p>
+    <p class="mt-sm m(0)">Drag the line between the panes, or focus it and press the arrow keys.</p>
+  </div>
+</div>`} />
+
+손잡이가 움직이는 동안 실시간으로 따라가야 하는 것이 있다면 그동안 발생하는 `input`을 쓰세요. 키를 한 번 누를 때 움직이는 거리는 [동작](/components/splitter#behavior)의 `step`으로 정합니다.
+
+## 좁은 패널, 긴 단어 \{#narrow\}
+
+나머지는 공간에 맞추는 일입니다. 단계는 제목 하나가 줄바꿈되어도 제목의 첫 줄에 맞춰 정렬됩니다. 번호 목록은 `start`, `reversed`, `value`를 따르고, 그 안의 목록은 자체 마커를 유지합니다. 답이 열한 개인 척도는 너비 20rem인 패널에서 여섯 개와 다섯 개로 줄이 나뉘고, 긴 예약 번호는 티켓 안에서 줄바꿈됩니다.
+
+<ComponentPreview name="steps" height={96} background="plain" bodyClass="p-lg" title="단계" html={`<ol class="steps">
+  <li class="steps-item"><span class="steps-title">Account</span></li>
+  <li class="steps-item" aria-current="step"><span class="steps-title">Billing</span></li>
+  <li class="steps-item"><span class="steps-title">Confirm</span></li>
+</ol>`} />
+
+## 업그레이드 \{#upgrade\}
+
+```bash
+npm install @master/ui@2.2.1 --save-exact
+```
+
+마크업은 바꾸지 않아도 됩니다. 취소된 초기화 뒤에 태그나 색상을 되돌려 놓는 스크립트를 쓰고 있었다면 이제 지워도 됩니다. 2.2.1은 아이콘 그림을 Master Icons 1.0.5로 업데이트합니다.

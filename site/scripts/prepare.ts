@@ -11,6 +11,7 @@ import { generateSearchPages } from '@master/internal-site/utils/search-pages'
 import type { DefinedMetadata } from '@master/internal-site/types/Metadata'
 import { defaultLocale, locales } from '@master/internal-site/common/locales.js'
 import { verifySiteUIInstance } from '../../scripts/verify-package-source.mjs'
+import { readLocalizedDocument } from '@master/internal-site/build/localization.ts'
 import { searchTerms } from '../utils/names.ts'
 
 /** Sidebar category order; unknown categories follow alphabetically. */
@@ -70,6 +71,20 @@ const categoriesOf = (pages: Page[]) => [...new Set(pages.map(page => page.categ
       .filter(page => page.category === name)
       .sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || titleOf(a).localeCompare(titleOf(b)))
   }))
+
+/**
+ * The blog's posts in every language, newest first: the index, the pager under a post and the feeds read this list.
+ * It is kept a folder below the sidebars, which are read together as every `.categories/*.json`.
+ */
+const posts = (sections.get('blog') ?? []).toSorted((a, b) => b.date!.localeCompare(a.date!))
+const localizedPosts = Object.fromEntries(await Promise.all(locales.map(async locale => [locale, (await Promise.all(posts.map(async post => {
+  const sourceFile = join(site, 'content', post.pathname!, 'content.mdx')
+  if (!existsSync(sourceFile.replace(/\.mdx$/, locale === defaultLocale ? '.mdx' : `.${locale}.mdx`))) return []
+  const { metadata } = await readLocalizedDocument({ sourceFile, locale, metadata: post })
+  const { title, description, date, category, authors, cover, pathname, sourcePath } = metadata as Page
+  return [{ title, description, date, category, authors, cover, pathname, sourcePath }]
+}))).flat()])))
+await writeIfChanged(join(site, '.categories/localized/blog.json'), JSON.stringify(localizedPosts, null, 2) + '\n')
 
 for (const [section, pages] of sections) {
   const categories = categoriesOf(pages)

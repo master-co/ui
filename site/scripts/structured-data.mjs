@@ -54,11 +54,11 @@ const itemList = items => ({
 })
 
 /**
- * The graph of one page. `kind` is `home`, `overview` (a section's list) or `article`; `crumbs` leads from the home
- * page to this one. `keywords` are the other names an article says it has, and `list` is what an overview shows, in
- * its order. A date that is not known is left out.
+ * The graph of one page. `kind` is `home`, `overview` (a section's list), `article` or `post` (an article of the blog,
+ * which people sign: `authors`); `crumbs` leads from the home page to this one. `keywords` are the other names an
+ * article says it has, and `list` is what an overview shows, in its order. A date that is not known is left out.
  */
-export function structuredData({ origin, kind, url, title, description, image, locale, dates, crumbs, keywords, list }) {
+export function structuredData({ origin, kind, url, title, description, image, locale, dates, crumbs, keywords, list, authors }) {
   const common = {
     '@id': url + '#page',
     url,
@@ -69,8 +69,8 @@ export function structuredData({ origin, kind, url, title, description, image, l
     isPartOf: { '@id': identifiers(origin).website },
     about: { '@id': identifiers(origin).software }
   }
-  const page = kind === 'article'
-    ? { '@type': 'TechArticle', headline: title, ...common, mainEntityOfPage: url, ...keywords?.length && { keywords }, author: { '@id': publisher['@id'] }, publisher: { '@id': publisher['@id'] } }
+  const page = kind === 'article' || kind === 'post'
+    ? { '@type': kind === 'post' ? 'BlogPosting' : 'TechArticle', headline: title, ...common, mainEntityOfPage: url, ...keywords?.length && { keywords }, author: authors?.length ? authors.map(author => ({ '@type': 'Person', ...author })) : { '@id': publisher['@id'] }, publisher: { '@id': publisher['@id'] } }
     : { '@type': kind === 'overview' ? 'CollectionPage' : 'WebPage', name: title, ...common, ...list?.length && { mainEntity: itemList(list) } }
   return {
     '@context': 'https://schema.org',

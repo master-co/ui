@@ -7,6 +7,7 @@ import IconComponent from '@master/icons-svelte/native/20/soft/component'
 import IconPanelLeft from '@master/icons-svelte/native/20/soft/panel-left'
 import IconLayers from '@master/icons-svelte/native/20/soft/layers'
 import IconMessages from '@master/icons-svelte/native/20/soft/messages'
+import IconWriting from '@master/icons-svelte/native/20/soft/pencil'
 import IconVectorSquare from '@master/icons-svelte/native/20/soft/vector-square'
 
 export interface FooterNavGroup {
@@ -22,6 +23,7 @@ export const primaryNavs = [
   { name: 'Charts', href: '/charts', Icon: IconChartLine },
   { name: 'Blocks', href: '/blocks', Icon: IconLayers },
   { name: 'Pages', href: '/pages', Icon: IconPanelLeft },
+  { name: 'Blog', href: '/blog', Icon: IconWriting },
   { name: 'Icons', href: 'https://icons.master.co', Icon: IconVectorSquare },
 ] satisfies AppNavItem[]
 
@@ -41,6 +43,7 @@ export const footerNavGroups = [
       { name: 'Charts', href: '/charts' },
       { name: 'Blocks', href: '/blocks' },
       { name: 'Pages', href: '/pages' },
+      { name: 'Blog', href: '/blog' },
     ]
   },
   {

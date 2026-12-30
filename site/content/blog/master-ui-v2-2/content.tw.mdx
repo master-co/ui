@@ -1,0 +1,116 @@
+---
+title: "Master UI 2.2：行為和原生欄位一致的元件"
+description: "標籤輸入、顏色選擇器、分頁標籤和分隔調整桿，現在會像原生控制項一樣，配合表單重設、停用的 fieldset 與鍵盤操作。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+
+看起來沒問題的元件，仍可能和所在的頁面合不來：表單重設明明取消了，標籤還是被清空；fieldset 停用了，裡面的顏色選擇器照樣有反應；方向鍵在工具列裡移動時，連內層工具列的按鈕也一併走過。2.2 幾乎沒有新增看得見的東西，而是逐一檢查互動元件，讓每一個都做到旁邊的原生控制項會做的事。
+
+<ComponentPreview name="fieldset" height={208} background="plain" bodyClass="p-lg" title="整組一起停用的 fieldset" html={`<fieldset class="fieldset max-w(320) mx-auto" id="spend-limit" disabled>
+  <legend class="fieldset-legend"><label class="check"><input type="checkbox" class="checkbox" id="spend-limit-on"> Limit build minutes</label></legend>
+  <div class="field">
+    <label for="spend-limit-minutes">Minutes a month</label>
+    <input class="input" type="number" id="spend-limit-minutes" name="minutes" min="100" step="100" value="400" aria-describedby="spend-limit-hint">
+    <p class="field-hint" id="spend-limit-hint">Builds queue until next month once the limit is reached.</p>
+  </div>
+</fieldset>
+<script>
+document.getElementById('spend-limit-on').addEventListener('change', function (event) {
+  document.getElementById('spend-limit').disabled = !event.target.checked
+})
+</script>`} />
+
+## 整份表單，一個都不漏 \{#forms\}
+
+有幾個元件代替了原生欄位：標籤、顏色、簽名、行內編輯的標題。遇到容易漏掉的情況，2.2 也讓它們跟著表單走。
+
+| 發生這件事時 | 元件現在會 |
+| --- | --- |
+| 標籤輸入放在表單外，以 `form="…"` 指向表單 | 讓每個新的膠囊標籤都歸屬於該表單 |
+| 腳本取消了表單重設 | 保留讀者輸入的標籤、選的顏色或畫好的簽名 |
+| 顏色選擇器外層的 fieldset 被停用 | 讓選色區不再回應指標和按鍵 |
+| 標題正在行內編輯時，表單被重設 | 顯示表單還原後的標題 |
+| 表單送出時，收合起來的標題內容無效 | 展開欄位，讓瀏覽器的訊息有地方顯示 |
+
+你不必監聽 `reset`，再回頭修補頁面。用原生欄位時正確的表單，把其中一個換成元件後依然正確。
+
+## 焦點留在讀者放的地方 \{#focus\}
+
+工具列、分頁標籤和指令面板都會回應按鍵，而且可以互相巢狀。在 2.2，每一個都只處理自己的控制項：
+
+- [工具列](/components/toolbar)不會動到內層工具列的按鈕與方向鍵。一組原生單選按鈕在整列裡只算一站：方向鍵會移到下一個控制項，按 <kbd class="kbd">Space</kbd> 才會選取。分屬兩份表單的群組各自獨立，名稱相同也一樣。
+- [分頁標籤](/components/tabs)從標記中選取的項目開始，在自己所屬的文件或 shadow root 中尋找面板，目前的標籤被移除時會改選相鄰的一個。加上 `aria-orientation="vertical"`，標籤就會排在面板旁邊。
+- 按一次快速鍵，指令面板只會開啟一次；取得焦點的控制項已經用掉這個按鍵時，則完全不會開啟。
+- 元件的任何部分加上 `hidden` 就會隱藏，不論樣式表為它設定了什麼 `display`。
+
+<ComponentPreview name="tabs" height={168} narrowHeight={216} background="plain" bodyClass="content-start p-lg" behaviors title="垂直分頁標籤" caption="按 Tab 只會進入這組標籤一次，方向鍵在其中移動，再按 Tab 就會前往面板。" html={`<div class="flex flex-wrap gap-lg max-w(480) mx-auto">
+  <div class="tabs tabs-sm shrink(0)" role="tablist" aria-label="Project settings" aria-orientation="vertical">
+    <button type="button" class="tabs-item" role="tab" id="settings-general" aria-controls="settings-general-panel" aria-selected="true">General</button>
+    <button type="button" class="tabs-item" role="tab" id="settings-domains" aria-controls="settings-domains-panel" aria-selected="false" tabindex="-1">Domains</button>
+    <button type="button" class="tabs-item" role="tab" id="settings-variables" aria-controls="settings-variables-panel" aria-selected="false" tabindex="-1">Environment</button>
+  </div>
+  <div class="grow(1) basis(144) min-w(0) text-sm" role="tabpanel" id="settings-general-panel" aria-labelledby="settings-general" tabindex="0">
+    <p class="heading heading-xs">General</p>
+    <p class="m(0) mt-2xs fg-text-muted leading-md">The project is named atlas and builds with Astro from the main branch.</p>
+  </div>
+  <div class="grow(1) basis(144) min-w(0) text-sm" role="tabpanel" id="settings-domains-panel" aria-labelledby="settings-domains" tabindex="0" hidden>
+    <p class="heading heading-xs">Domains</p>
+    <p class="m(0) mt-2xs fg-text-muted leading-md">atlas.dev and docs.atlas.dev point here, each with a certificate that renews by itself.</p>
+  </div>
+  <div class="grow(1) basis(144) min-w(0) text-sm" role="tabpanel" id="settings-variables-panel" aria-labelledby="settings-variables" tabindex="0" hidden>
+    <p class="heading heading-xs">Environment</p>
+    <p class="m(0) mt-2xs fg-text-muted leading-md">Six variables are set for production and four for previews.</p>
+  </div>
+</div>`} />
+
+## 會說明移動方向的分隔調整桿 \{#splitter\}
+
+分隔線沒有另外說明時，就是水平的，因此窗格左右並排的[分隔調整桿](/components/splitter)過去會被報成相反的方向。現在它的把手從第一次渲染就宣告 `aria-orientation="vertical"`，2.2 之前寫的標記則由行為腳本補上。
+
+要記住寬度，請在 `change` 時儲存。這個事件會在拖曳結束，或按鍵移動把手之後發出：
+
+```js name=app.js
+import { splitter } from '@master/ui/behaviors'
+
+const root = document.querySelector('.splitter')
+splitter(root)
+
+root.addEventListener('change', event => {
+  localStorage.setItem('files-width', event.target.getAttribute('aria-valuenow'))
+})
+```
+
+<ComponentPreview name="splitter" height={288} bodyClass="p-lg" behaviors title="分隔調整桿" caption="拖曳這條線，或將焦點移到線上，再按方向鍵。" html={`<div class="splitter sheet overflow-hidden h(240)" style="--splitter-size: 36%">
+  <div class="splitter-pane p-md text-sm fg-text-body" role="region" tabindex="0" aria-label="Files">
+    <p class="m(0) fg-text-strong">Files</p>
+    <p class="mt-sm m(0)">theme.css</p>
+    <p class="m(0)">master.css</p>
+    <p class="m(0)">components/</p>
+  </div>
+  <div class="splitter-handle" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize the file list" aria-valuenow="36" aria-valuemin="15" aria-valuemax="85"></div>
+  <div class="splitter-pane p-md text-sm fg-text-body" role="region" tabindex="0" aria-label="Editor">
+    <p class="m(0) fg-text-strong">Editor</p>
+    <p class="mt-sm m(0)">Drag the line between the panes, or focus it and press the arrow keys.</p>
+  </div>
+</div>`} />
+
+把手移動期間會觸發 `input`，供需要即時跟著變動的內容使用。[行為腳本](/components/splitter#behavior)可接受 `step`，決定每按一次鍵移動多遠。
+
+## 窄面板與長字串 \{#narrow\}
+
+其餘的修正都和放不放得下有關。某個步驟的標題換行時，各步驟仍對齊標題的第一行。編號清單會依循 `start`、`reversed` 和 `value`，裡面的巢狀清單則保有自己的項目標記。有十一個答案的量尺，在 20rem 寬的面板裡會排成兩列，分別是六個和五個；很長的訂位代碼也會在票券內換行。
+
+<ComponentPreview name="steps" height={96} background="plain" bodyClass="p-lg" title="步驟" html={`<ol class="steps">
+  <li class="steps-item"><span class="steps-title">Account</span></li>
+  <li class="steps-item" aria-current="step"><span class="steps-title">Billing</span></li>
+  <li class="steps-item"><span class="steps-title">Confirm</span></li>
+</ol>`} />
+
+## 升級 \{#upgrade\}
+
+```bash
+npm install @master/ui@2.2.1 --save-exact
+```
+
+標記不需要任何修改。如果你有腳本會在重設被取消後把標籤或顏色放回去，現在可以拿掉了。2.2.1 把圖形更新到 Master Icons 1.0.5。

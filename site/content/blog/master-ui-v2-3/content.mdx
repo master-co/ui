@@ -1,0 +1,159 @@
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+
+Every design system starts as a theme and slowly turns into a file of overrides: a softer card here, a different button edge there, until an upgrade breaks a rule nobody remembers writing. 2.3 is about that file. It gives a project a place for its own material, tokens that can change for one region, and a checker that says when a rule has started to redraw a component.
+
+<ComponentPreview name="scope" height={288} narrowHeight={440} background="plain" bodyClass="p-lg" title="A line set for a region" caption="The last two set the same tokens. Only the last one is a scope, so its card follows too." html={`<div class="flex flex-wrap justify-center gap-md">
+  <div class="flex flex-col gap-xs w(200)">
+    <span class="text-xs fg-text-muted">The theme</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, without scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+  <div class="scope flex flex-col gap-xs w(200)" style="--color-line-contour: var(--color-text-strong); --contour-width: 1px">
+    <span class="text-xs fg-text-muted">Set, with scope</span>
+    <div class="card card-flat">
+      <div class="alert"><div class="alert-body"><p class="alert-description">Saved a minute ago.</p></div></div>
+    </div>
+  </div>
+</div>`} />
+
+## Tokens for one region \{#scope\}
+
+A custom property is worked out where it is declared. Set `--color-line-contour` on a checkout and its alerts follow, but its cards do not, because the shadow that draws a card's edge was already made at the root. Nothing on the page says so; the region is half changed.
+
+Put `scope` on the element, and the theme works those shadows and faces out again from the region's own values:
+
+```css name=app.css
+.checkout {
+  --color-line-contour: var(--color-line-mark);
+  --contour-width: 1px;
+}
+```
+
+```html
+<section class="checkout scope">
+  <div class="card">…</div>
+</section>
+```
+
+`master-ui check` finds the case where it was forgotten and calls it `unscoped-token`. The [scope](/components/scope) page lists every token this concerns.
+
+## A material of your own, adopted once \{#material\}
+
+If your product has its own paper, surfaces or type, name it in `master-ui.json`:
+
+```json name=master-ui.json
+{
+  "material": {
+    "stylesheets": ["src/styles/materials.css"],
+    "samples": ["src/components/Samples.astro"],
+    "adopted": ["button", "input", "segmented"]
+  }
+}
+```
+
+The idea is that each component is designed for your material once, the first time you use it, and shown in a sample in every state. From then on the checker holds three lines:
+
+- **`first-use`** reports markup with a component nobody has adopted yet.
+- **`unsampled`** reports an adopted component that no sample shows.
+- **`material-override`** reports a rule that paints over what the library's stylesheet draws, and points at the token or property to set instead.
+
+More of that face can now be reached without a rule: the type sizes, the weight of titles, the face of figures and `--contour-width`. [Customization](/guide/customization#material) explains the whole step.
+
+## A button for tight places \{#button\}
+
+`btn-xs` is 28 pixels tall, for an action inside a toast, an alert or a row of a table. On a touch screen it looks the same and answers to a 44-pixel target around it.
+
+<ComponentPreview name="sizes" height={96} narrowHeight={152} title="Sizes" html={`<button type="button" class="btn btn-xs">Extra small</button>
+<button type="button" class="btn btn-sm">Small</button>
+<button type="button" class="btn">Medium</button>
+<button type="button" class="btn btn-lg">Large</button>`} />
+
+## Choices with a picture and a price \{#choice\}
+
+A [choice](/components/choice) is a radio or a checkbox large enough to explain itself. It gained two parts: `choice-media` for an avatar or an icon in front of the words, and `choice-footer` for what the option costs. In a row of options the footers line up along the bottom, however long the descriptions are.
+
+<ComponentPreview name="choice" height={192} mediumHeight={216} narrowHeight={424} background="plain" bodyClass="p-lg" title="At the foot" html={`<div class="grid gap-sm grid-cols(3)@media(min-width:30rem)" role="radiogroup" aria-label="Instance">
+  <label class="choice">
+    <span class="choice-body">
+      <span class="choice-title">Small</span>
+      <span class="choice-description">1 vCPU and 2 GB.</span>
+    </span>
+    <span class="choice-footer"><span class="price price-sm"><span class="price-currency">$</span><span class="price-amount">12</span><span class="price-period">a month</span></span></span>
+    <input type="radio" class="radio" name="instance" value="small">
+  </label>
+  <label class="choice">
+    <span class="choice-body">
+      <span class="choice-title">Medium</span>
+      <span class="choice-description">2 vCPUs and 4 GB, for most sites and APIs.</span>
+    </span>
+    <span class="choice-footer"><span class="price price-sm"><span class="price-currency">$</span><span class="price-amount">24</span><span class="price-period">a month</span></span></span>
+    <input type="radio" class="radio" name="instance" value="medium" checked>
+  </label>
+  <label class="choice">
+    <span class="choice-body">
+      <span class="choice-title">Large</span>
+      <span class="choice-description">4 vCPUs and 8 GB, for builds and background jobs that run all day.</span>
+    </span>
+    <span class="choice-footer"><span class="price price-sm"><span class="price-currency">$</span><span class="price-amount">48</span><span class="price-period">a month</span></span></span>
+    <input type="radio" class="radio" name="instance" value="large">
+  </label>
+</div>`} />
+
+## Tables that sort and stay in view \{#table\}
+
+A heading with `aria-sort` draws its own arrow; put a button inside it and let your script or your server set the attribute. `table-link` makes the name in a row a link whose target covers the row, while the checkbox in `table-select` and any button in another cell stay targets of their own. `--table-sticky-top` stops the headings below a bar of yours.
+
+<ComponentPreview name="table" height={192} narrowHeight={248} bodyClass="p-lg" title="Sorting" html={`<div class="sheet overflow-x-auto">
+  <table class="table table-compact">
+    <thead>
+      <tr class="table-row">
+        <th class="table-heading" scope="col" aria-sort="ascending"><button type="button" class="table-sort">Name</button></th>
+        <th class="table-heading" scope="col">Role</th>
+        <th class="table-heading table-numeric" scope="col"><button type="button" class="table-sort">Deployments</button></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="table-row">
+        <td class="table-cell table-primary">Ada Lovelace</td>
+        <td class="table-cell">Owner</td>
+        <td class="table-cell table-numeric">412</td>
+      </tr>
+      <tr class="table-row">
+        <td class="table-cell table-primary">Alan Turing</td>
+        <td class="table-cell">Admin</td>
+        <td class="table-cell table-numeric">96</td>
+      </tr>
+      <tr class="table-row">
+        <td class="table-cell table-primary">Grace Hopper</td>
+        <td class="table-cell">Member</td>
+        <td class="table-cell table-numeric">1,204</td>
+      </tr>
+    </tbody>
+  </table>
+</div>`} />
+
+## Text that stays where it was typed \{#text\}
+
+Balanced text is good for a heading and wrong for a sentence being written: every word can move the line above it. A textarea, a composer and a streamed answer now wrap with `text-wrap: stable`, so lines that are finished stay finished.
+
+## Also in 2.3 \{#more\}
+
+- **Navigation.** `navbar-pane` keeps a bar in its material at all times, for content that scrolls beside it, and `navbar-wide` folds its links away sooner. A row of a [list](/components/list) can be one link with `list-link`, a row of tabs fades at the edge where more tabs wait, and `input-group-host` frames a field that belongs to a payment provider.
+- **Checks.** Beside `unscoped-token`: `half-pair` for a face given only one of its two tones, `busy-undrawn` for a wait nobody can see, and `bare-icon` for a drawing without the `icon` class.
+- **Every setting.** Around forty fixes for right-to-left pages, forced colors and narrow panels. A code block keeps its lines left to right in Arabic, and an invalid field shows it by the shape of its edge when colors are the reader's own.
+
+## Upgrade \{#upgrade\}
+
+```bash
+npm install @master/ui@2.3.3 --save-exact
+npx master-ui check
+```
+
+No name was removed. The new checks are warnings, so an existing project keeps passing; only `first-use` and `unsampled` are errors, and they start once you name a material. Read the warnings once: each points at something likely to cost you time at a later upgrade.

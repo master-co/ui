@@ -1,0 +1,278 @@
+---
+title: "Master UI 2.4：複製按鈕、黏附底欄，以及能當篩選器的圖表"
+description: "會告知已複製的按鈕、始終隨手可及的操作、讀者能按的圖表與占比分布，以及結帳和工作室兩個完整頁面。"
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import PagePreview from '~/site/components/PagePreview.astro'
+
+2.4 來自實際使用這套元件庫的經驗。每一項新增，都是真實產品原本得在旁邊自己做的東西：複製網域記錄並告知已複製的按鈕、在長表單捲動時一直留在畫面上的儲存列、能篩選下方表格的圖表。它們都很小，卻幾乎每個頁面都會出現。
+
+<ComponentPreview name="copy" height={96} background="plain" behaviors title="複製" caption="按下它。圖示會變成勾號，螢幕閱讀器會讀出「Copied」（已複製）。" html={`<div class="flex items-center justify-center gap(6)">
+  <code class="code" id="copy-key">pk_live_9f2c1a7e04</code>
+  <button type="button" class="btn btn-quiet btn-square btn-sm copy" commandfor="copy-key" command="--copy" aria-label="Copy the API key">
+    <svg class="icon copy-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5H9A1.4999 1.4999 0 0 1 10.5 3V4.25H9.5V3A0.5002 0.5002 0 0 0 9 2.5H3A0.5002 0.5002 0 0 0 2.5 3V9A0.5002 0.5002 0 0 0 3 9.5H4.25V10.5H3A1.4999 1.4999 0 0 1 1.5 9V3A1.4999 1.4999 0 0 1 3 1.5Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1"/></svg>
+    <svg class="icon copy-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L6.3532 11.3532A0.2 0.2 0 0 0 6.6412 11.3479L13 4.5"/></svg>
+  </button>
+  <output class="copy-status"></output>
+</div>`} />
+
+## 複製，並且說出來 \{#copy\}
+
+`copy` 加在按鈕上，以 `commandfor` 指向要複製的文字，就像按鈕指向對話框一樣：
+
+```html
+<code class="code" id="record">v=spf1 include:_spf.example.com ~all</code>
+<button class="btn btn-quiet btn-square copy" type="button" commandfor="record" command="--copy" aria-label="Copy the record">…</button>
+<output class="copy-status"></output>
+```
+
+行為腳本會把「Copied」寫進按鈕後面的 `copy-status`。螢幕閱讀器讀出的就是這段文字，圖示也是因為它才變成勾號。
+
+值仍是頁面上的文字，所以還是可以手動選取。唯讀欄位提供的是它的值，`<pre>` 會保留換行；按鈕若有自己的 `value`，則改為複製該值，適合頁面上只顯示縮短版的位址。[複製](/components/copy)也有 React、Svelte 和 Vue 元件。
+
+## 始終隨手可及的操作 \{#sticky-foot\}
+
+長表單會把自己的「儲存」按鈕藏起來。[`sticky-foot`](/components/sticky-foot) 在表單捲動時把操作按鈕留在視窗底部，表單結束時再隨它離開。在手機上，它會避開主畫面指示器，而該避開多高，只有瀏覽器知道。
+
+<PagePreview name="sticky-foot" height={560} tabletHeight={640} phoneHeight={640} title="黏附底欄" caption="捲動表單。操作按鈕會一直留著，直到表單結束。" html={`<div class="bg-surface-base fg-text-body text-sm">
+  <a class="skip" href="#foot-main">Skip to content</a>
+  <header class="navbar" style="--navbar-padding-x: max(1.5rem, calc(50% - 19.5rem))">
+    <a class="navbar-brand" href="#top">Atlas</a>
+  </header>
+  <main class="max-w(672) mx-auto px-lg pt-lg pb-2xl" id="foot-main" tabindex="-1">
+    <form class="form scroll-mb(80)_*">
+      <header class="flex flex-col gap-xs">
+        <h1 class="heading heading-xl">Project settings</h1>
+        <p class="lead">Changes apply to the next deployment.</p>
+      </header>
+      <section class="form-section" aria-labelledby="foot-general">
+        <div class="form-heading">
+          <h2 class="form-title" id="foot-general">General</h2>
+          <p class="form-description">How the project is named and found.</p>
+        </div>
+        <div class="form-fields">
+          <label class="field">Name<input class="input" name="name" autocomplete="off" value="Atlas"></label>
+          <label class="field">Description<textarea class="input input-auto" name="description">The marketing site and its docs.</textarea></label>
+        </div>
+      </section>
+      <section class="form-section" aria-labelledby="foot-build">
+        <div class="form-heading">
+          <h2 class="form-title" id="foot-build">Build</h2>
+          <p class="form-description">The command that builds the site, and the folder it writes.</p>
+        </div>
+        <div class="form-fields">
+          <label class="field">Build command<input class="input" name="command" value="bun run build"></label>
+          <label class="field">Output folder<input class="input" name="output" value="dist"></label>
+          <label class="field">Node version<input class="input" name="node" value="24"></label>
+        </div>
+      </section>
+      <section class="form-section" aria-labelledby="foot-branches">
+        <div class="form-heading">
+          <h2 class="form-title" id="foot-branches">Branches</h2>
+          <p class="form-description">Which pushes go live, and which get a preview.</p>
+        </div>
+        <div class="form-fields">
+          <label class="field">Production branch<input class="input" name="branch" value="main"></label>
+          <label class="check"><input type="checkbox" class="checkbox" name="preview-requests" checked> Preview every pull request</label>
+          <label class="check"><input type="checkbox" class="checkbox" name="preview-branches"> Preview every branch</label>
+        </div>
+      </section>
+      <div class="sticky-foot bg-surface-base bt(1) bt-solid b-line-hair mx(-24) px-lg py-sm">
+        <div class="flex justify-end gap-xs">
+          <button class="btn" type="button">Discard</button>
+          <button class="btn btn-primary">Save changes</button>
+        </div>
+      </div>
+    </form>
+    <section class="flex flex-col gap-xs mt-2xl" aria-labelledby="foot-danger">
+      <h2 class="heading" id="foot-danger">Delete the project</h2>
+      <p class="m(0) leading-md">The form has ended, so its actions scrolled away with it. This section has its own.</p>
+      <div><button type="button" class="btn btn-danger">Delete Atlas</button></div>
+    </section>
+  </main>
+</div>`} />
+
+`sticky-foot-floating` 以同樣的方式處理浮在清單上方的工具列，用來放針對選取項目的操作。兩者都不需要腳本。
+
+## 讀者能按的圖表與占比分布 \{#choose\}
+
+圖表往往是頁面上最好的篩選器，因為讀者已經指著自己想問的那根長條了。加上 `select`，就能以點按、<kbd class="kbd">Enter</kbd> 或 <kbd class="kbd">Space</kbd> 選擇一個資料點，圖表會告訴你選了哪一個：
+
+```js name=app.js
+import { chart } from '@master/ui/behaviors'
+
+chart(element, { type: 'bar', label: 'Orders by day', labels, series, select: true })
+
+element.addEventListener('chartselect', event => {
+  showOrders(event.detail.label)
+})
+```
+
+[占比分布](/components/breakdown#choose)也做得到，只要在每個標籤裡放一個按鈕：
+
+<ComponentPreview name="choose" height={664} narrowHeight={744} bodyClass="content-start p-lg" title="選擇一個部分" caption="按下一個部分，只看它的資料列；再按一次，就會顯示全部。" html={`<div class="card max-w(440) mx-auto pb-xs">
+  <div class="card-header">
+    <h3 class="card-title">Receivables</h3>
+    <p class="card-description">$96,400 open across 6 invoices</p>
+  </div>
+  <ul class="breakdown breakdown-ascending" id="aging" aria-label="Receivables by age">
+    <li class="breakdown-item" style="--value: 42000" data-age="due"><button type="button" class="breakdown-label" aria-pressed="false">Not yet due <span class="breakdown-value">$42,000</span></button></li>
+    <li class="breakdown-item" style="--value: 28600" data-age="30"><button type="button" class="breakdown-label" aria-pressed="false">1–30 days <span class="breakdown-value">$28,600</span></button></li>
+    <li class="breakdown-item" style="--value: 14200" data-age="60"><button type="button" class="breakdown-label" aria-pressed="false">31–60 days <span class="breakdown-value">$14,200</span></button></li>
+    <li class="breakdown-item" style="--value: 7400" data-age="90"><button type="button" class="breakdown-label" aria-pressed="false">61–90 days <span class="breakdown-value">$7,400</span></button></li>
+    <li class="breakdown-item" style="--value: 4200" data-age="over"><button type="button" class="breakdown-label" aria-pressed="false">Over 90 days <span class="breakdown-value">$4,200</span></button></li>
+  </ul>
+  <div class="mt-xs">
+    <p class="m(0) fg-text-muted text-xs" id="aging-status" role="status">All 6 invoices</p>
+    <ul class="list" id="aging-invoices" aria-label="Invoices">
+      <li class="list-row" data-age="due">
+        <div class="list-body">
+          <p class="list-title">Northwind</p>
+          <p class="list-description">INV-1052 · Due 28 Dec</p>
+        </div>
+        <span class="list-end">$24,000</span>
+      </li>
+      <li class="list-row" data-age="due">
+        <div class="list-body">
+          <p class="list-title">Atlas Studio</p>
+          <p class="list-description">INV-1051 · Due 19 Dec</p>
+        </div>
+        <span class="list-end">$18,000</span>
+      </li>
+      <li class="list-row" data-age="30">
+        <div class="list-body">
+          <p class="list-title">Lumen</p>
+          <p class="list-description">INV-1047 · 12 days late</p>
+        </div>
+        <span class="list-end">$28,600</span>
+      </li>
+      <li class="list-row" data-age="60">
+        <div class="list-body">
+          <p class="list-title">Harbor & Co.</p>
+          <p class="list-description">INV-1039 · 41 days late</p>
+        </div>
+        <span class="list-end">$14,200</span>
+      </li>
+      <li class="list-row" data-age="90">
+        <div class="list-body">
+          <p class="list-title">Orbit Labs</p>
+          <p class="list-description">INV-1031 · 67 days late</p>
+        </div>
+        <span class="list-end">$7,400</span>
+      </li>
+      <li class="list-row" data-age="over">
+        <div class="list-body">
+          <p class="list-title">Kestrel</p>
+          <p class="list-description">INV-1018 · 104 days late</p>
+        </div>
+        <span class="list-end">$4,200</span>
+      </li>
+    </ul>
+  </div>
+</div>
+<script>
+const aging = document.getElementById('aging')
+const status = document.getElementById('aging-status')
+const invoices = document.querySelectorAll('#aging-invoices .list-row')
+aging.addEventListener('click', function (event) {
+  const item = event.target.closest('.breakdown-item')
+  if (!item) return
+  const button = item.querySelector('.breakdown-label')
+  const pressed = button.getAttribute('aria-pressed') !== 'true'
+  for (const other of aging.querySelectorAll('.breakdown-label')) other.setAttribute('aria-pressed', String(other === button && pressed))
+  let shown = 0
+  for (const invoice of invoices) {
+    invoice.hidden = pressed && invoice.dataset.age !== item.dataset.age
+    if (!invoice.hidden) shown++
+  }
+  const name = button.firstChild.textContent.trim()
+  status.textContent = pressed ? shown + (shown === 1 ? ' invoice, ' : ' invoices, ') + name.toLowerCase() : 'All 6 invoices'
+})
+</script>`} />
+
+## 還沒過完的月份 \{#partial\}
+
+十二月才過一半，圖上的十二月看起來就像崩盤。把仍在進行中的期間的索引，以 `partial` 傳給圖表：長條圖會為它的長條加上斜線紋，折線圖則把通往它的線段畫成虛線；無論在數值提示中，還是由螢幕閱讀器讀出，它的名稱都會註明「so far」（至今）。
+
+<ComponentPreview name="partial" height={348} bodyClass="p-lg" behaviors title="仍在進行中的期間" html={`<div class="card max-w(560) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">Sign-ups</h3>
+    <p class="card-description">Eight weeks, this week so far</p>
+  </div>
+  <figure class="chart" id="signups-partial" style="--chart-height: 10rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('signups-partial'), {
+    type: 'line',
+    partial: 7,
+    label: 'Sign-ups by week',
+    labels: ['Oct 13', 'Oct 20', 'Oct 27', 'Nov 3', 'Nov 10', 'Nov 17', 'Nov 24', 'Dec 1'],
+    series: [{ name: 'Sign-ups', values: [120, 135, 128, 150, 162, 158, 171, 64] }]
+  })
+})
+</script>`} />
+
+## 卡片、表格與清單 \{#records\}
+
+存放資料的元件，現在可以在原處開啟，也可以少顯示一點：
+
+- **`card-link`、`list-link` 和 `table-link` 可以是按鈕。** 按下整列或整張卡片，就會在旁邊開啟面板；列和卡片裡的其他控制項仍可照常使用。
+- **`card-bare`** 只留下圖片和文字，適合圖片集。`--card-media-ratio` 讓所有圖片採用同一種比例。
+- **`card-close`** 用來收掉卡片，就放在大家會去找關閉按鈕的那個角落。
+- **`table-baseline`** 對齊各儲存格行數不同的資料列，**`table-truncate`** 截短過長的儲存格，而不會撐寬表格。
+- **`data-list-ruled` 和 `data-list-stacked`** 前者在清單的上下各加一條線收邊，後者把每個欄位名稱放在值的上方。
+
+<ComponentPreview name="bare" height={400} narrowHeight={376} bodyClass="p-lg" title="無外框的卡片" html={`<div class="grid grid-cols(2) gap-md max-w(480) mx-auto">
+  <article class="card card-bare" style="--card-media-ratio: 4 / 5">
+    <img class="card-media" src="/demo/dunes.svg" alt="">
+    <header class="card-header">
+      <h3 class="card-title"><a class="card-link" href="#bare">Dunes</a></h3>
+      <p class="card-description">Identity · 2026</p>
+    </header>
+  </article>
+  <article class="card card-bare" style="--card-media-ratio: 4 / 5">
+    <img class="card-media" src="/demo/harbor.svg" alt="">
+    <header class="card-header">
+      <h3 class="card-title"><a class="card-link" href="#bare">Harbor</a></h3>
+      <p class="card-description">Wayfinding · 2025</p>
+    </header>
+  </article>
+</div>`} />
+
+唯讀欄位現在看起來就是唯讀的：它拿掉凹槽，但保留原本的空間，因此供人閱讀的表單，讀起來就是一項項的值。
+
+## 用 token 決定更多外觀 \{#tokens\}
+
+過去得自己寫規則的四項決策，現在各只要一行：
+
+```css name=app.css
+@theme {
+  --font-family-title: 'Fraunces', serif;
+  --radius-button: 999px;
+  --shadow-tone: 0 1px 2px var(--color-shade-2);
+}
+```
+
+`--font-family-title` 設定所有標題的字型，`--radius-button` 讓按鈕的圓角和欄位分開，`--shadow-tone` 是彩色按鈕的深度，而下拉選單的高度、內距和箭頭則是[公開屬性](/components/select#custom-properties)。
+
+## 八個區塊和兩個頁面 \{#blocks\}
+
+<ComponentLinks kind="blocks" slugs={['calculator', 'domain-verification', 'invoice', 'needs-attention', 'product-tour', 'setup-guide', 'sign-request', 'support-conversation']} />
+
+[結帳](/pages/checkout)和[工作室](/pages/studio)是完整的頁面：前者讓訂單始終顯示在表單旁，後者一邊編輯頁面，一邊在視窗或手機外框裡看即時預覽。
+
+## 升級 \{#upgrade\}
+
+```bash
+npm install @master/ui@2.4.0 --save-exact
+npx master-ui check
+```
+
+沒有移除任何名稱。你現有的頁面中，有三件事的外觀或行為可能不同：
+
+- 唯讀欄位不再有凹槽。
+- 分段控制項太寬時，會維持一列並可捲動，不再換成兩列。
+- 指定給 `master-ui check` 的路徑找不到任何檔案時，檢查會失敗，因此資料夾搬走後，CI 不會再因為什麼都沒檢查到而通過。

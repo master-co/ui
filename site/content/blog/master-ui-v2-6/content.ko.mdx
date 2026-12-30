@@ -1,0 +1,370 @@
+---
+title: "Master UI 2.6: 흐름도, 좌석 배치도, 생키 다이어그램"
+description: "그리드에 담기지 않는 모양을 위한 컴포넌트 10개, 차트 4종, 블록 125개, 페이지 19개를 모두 네이티브 HTML과 CSS로 만들었습니다."
+---
+
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+
+인터페이스는 대부분 목록, 폼, 카드로 이루어집니다. 그러다 누군가 승인 절차나 좌석 배치도, 가입자가 어디서 오는지를 보여 달라고 하면 그리드로는 한계에 부딪힙니다. 2.6은 바로 그런 것을 그립니다. 고유한 모양이 필요한 곳에 쓰는 컴포넌트 열 개와 차트 네 종, 그리고 그 주변을 채우는 블록 125개와 페이지 19개를 담았습니다.
+
+<ComponentPreview name="sankey" height={444} narrowHeight={464} bodyClass="p-lg" behaviors title="방문에서 가입까지" html={`<div class="card max-w(640) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">How people sign up</h3>
+    <p class="card-description">4,000 visits this month, by where they came from</p>
+  </div>
+  <figure class="chart" id="arrivals" style="--chart-height: 18rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('arrivals'), {
+    type: 'sankey',
+    label: 'Visits this month: from where they came to whether they signed up',
+    series: [
+      { name: 'Search', children: [{ name: 'Docs', value: 1100 }, { name: 'Pricing', value: 700 }] },
+      { name: 'Direct', children: [{ name: 'Docs', value: 300 }, { name: 'Pricing', value: 900 }] },
+      { name: 'Social', children: [{ name: 'Docs', value: 750 }, { name: 'Pricing', value: 250 }] },
+      { name: 'Docs', children: [{ name: 'Signed up', value: 520 }, { name: 'Left', value: 1630 }] },
+      { name: 'Pricing', children: [{ name: 'Signed up', value: 740 }, { name: 'Left', value: 1110 }] },
+      { name: 'Signed up', category: 'blue' }
+    ]
+  })
+})
+</script>`} />
+
+## 고유한 모양을 가진 컴포넌트 열 개 \{#components\}
+
+<ComponentLinks slugs={['flow', 'org-chart', 'bracket', 'seat', 'pan-zoom', 'clock', 'flip', 'sidenote', 'barcode', 'hold']} />
+
+이 가운데 구조를 그리는 컴포넌트에는 공통된 원칙이 있습니다. 모양은 마크업에서 나온다는 것입니다. 위치를 계산하는 스크립트가 없으므로 이름이 길어도, 오른쪽에서 왼쪽으로 쓰는 언어여도 다시 측정할 것이 없습니다.
+
+### 갈라지는 절차 \{#flow\}
+
+[흐름도](/components/flow)는 안에 목록을 품은 순서 있는 목록입니다. 선과 화살표는 CSS가 그립니다. 갈래를 나란히 둘 공간이 없으면, 갈래 옆을 지나가는 선을 따라 위아래로 놓입니다.
+
+<ComponentPreview name="flow" height={360} mediumHeight={408} narrowHeight={408} background="plain" bodyClass="p-lg" title="흐름도" html={`<ol class="flow">
+  <li class="flow-step">An expense is filed</li>
+  <li class="flow-split">
+    <div class="flow-branch">
+      <p class="flow-label">Up to $500</p>
+      <ol class="flow">
+        <li class="flow-step">Approved by the policy</li>
+      </ol>
+    </div>
+    <div class="flow-branch">
+      <p class="flow-label">Over $500</p>
+      <ol class="flow">
+        <li class="flow-step">The team lead reviews it</li>
+        <li class="flow-step">Finance checks the budget</li>
+      </ol>
+    </div>
+  </li>
+  <li class="flow-step">Paid with the next salary</li>
+</ol>`} />
+
+[조직도](/components/org-chart)와 [대진표](/components/bracket)도 같은 방식입니다. 스크린 리더에는 중첩된 목록으로, 눈에는 그림으로 전달됩니다.
+
+### 자리가 중요한 선택 \{#seat\}
+
+좌석은 하나하나가 네이티브 체크박스입니다. 선택한 좌석은 폼이 전송하고, 키 조작은 브라우저가 맡으며, 스크린 리더는 그림 대신 “H4, Gallery, $36”(H4석, 갤러리, 36달러)라고 읽어 줍니다.
+
+<ComponentPreview name="seat" height={624} background="plain" bodyClass="flex items-center justify-center p-lg" title="가격 구역이 있는 좌석" caption="좌석을 몇 개 골라 보세요. 배치도 아래의 줄이 가격을 합산합니다." html={`<form class="flex flex-col gap-lg w-full (max-width:25rem)" id="zones">
+  <div class="seat-map" role="group" aria-label="Seats in the main hall, by price">
+    <p class="well mx-auto w(200) m(0) mb-md py-2xs fg-text-muted text-xs text-center">Stage</p>
+    <div class="seat-row" role="group" aria-label="Row A, Stalls">
+      <label class="seat seat-category category-violet">1<input class="seat-input" type="checkbox" name="zoned" value="A1" aria-label="A1, Stalls, $84" data-price="84"></label>
+      <label class="seat seat-category category-violet">2<input class="seat-input" type="checkbox" name="zoned" value="A2" aria-label="A2, Stalls, $84" data-price="84"></label>
+      <label class="seat seat-category category-violet">3<input class="seat-input" type="checkbox" name="zoned" value="A3" aria-label="A3, Stalls, taken" disabled></label>
+      <label class="seat seat-category category-violet">4<input class="seat-input" type="checkbox" name="zoned" value="A4" aria-label="A4, Stalls, taken" disabled></label>
+      <span aria-hidden="true">A</span>
+      <label class="seat seat-category category-violet">5<input class="seat-input" type="checkbox" name="zoned" value="A5" aria-label="A5, Stalls, taken" disabled></label>
+      <label class="seat seat-category category-violet">6<input class="seat-input" type="checkbox" name="zoned" value="A6" aria-label="A6, Stalls, $84" data-price="84"></label>
+      <label class="seat seat-category category-violet">7<input class="seat-input" type="checkbox" name="zoned" value="A7" aria-label="A7, Stalls, $84" data-price="84"></label>
+      <label class="seat seat-category category-violet">8<input class="seat-input" type="checkbox" name="zoned" value="A8" aria-label="A8, Stalls, $84" data-price="84"></label>
+    </div>
+    <div class="seat-row" role="group" aria-label="Row B, Stalls">
+      <label class="seat seat-category category-violet">1<input class="seat-input" type="checkbox" name="zoned" value="B1" aria-label="B1, Stalls, taken" disabled></label>
+      <label class="seat seat-category category-violet">2<input class="seat-input" type="checkbox" name="zoned" value="B2" aria-label="B2, Stalls, taken" disabled></label>
+      <label class="seat seat-category category-violet">3<input class="seat-input" type="checkbox" name="zoned" value="B3" aria-label="B3, Stalls, $84" data-price="84"></label>
+      <label class="seat seat-category category-violet">4<input class="seat-input" type="checkbox" name="zoned" value="B4" aria-label="B4, Stalls, $84" data-price="84"></label>
+      <span aria-hidden="true">B</span>
+      <label class="seat seat-category category-violet">5<input class="seat-input" type="checkbox" name="zoned" value="B5" aria-label="B5, Stalls, taken" disabled></label>
+      <label class="seat seat-category category-violet">6<input class="seat-input" type="checkbox" name="zoned" value="B6" aria-label="B6, Stalls, taken" disabled></label>
+      <label class="seat seat-category category-violet">7<input class="seat-input" type="checkbox" name="zoned" value="B7" aria-label="B7, Stalls, $84" data-price="84"></label>
+      <label class="seat seat-category category-violet">8<input class="seat-input" type="checkbox" name="zoned" value="B8" aria-label="B8, Stalls, $84" data-price="84"></label>
+    </div>
+    <div class="seat-row" role="group" aria-label="Row C, Stalls">
+      <label class="seat seat-category category-violet">1<input class="seat-input" type="checkbox" name="zoned" value="C1" aria-label="C1, Stalls, $84" data-price="84"></label>
+      <label class="seat seat-category category-violet">2<input class="seat-input" type="checkbox" name="zoned" value="C2" aria-label="C2, Stalls, $84" data-price="84"></label>
+      <label class="seat seat-category category-violet">3<input class="seat-input" type="checkbox" name="zoned" value="C3" aria-label="C3, Stalls, $84" data-price="84"></label>
+      <label class="seat seat-category category-violet">4<input class="seat-input" type="checkbox" name="zoned" value="C4" aria-label="C4, Stalls, taken" disabled></label>
+      <span aria-hidden="true">C</span>
+      <label class="seat seat-category category-violet">5<input class="seat-input" type="checkbox" name="zoned" value="C5" aria-label="C5, Stalls, $84" data-price="84"></label>
+      <label class="seat seat-category category-violet">6<input class="seat-input" type="checkbox" name="zoned" value="C6" aria-label="C6, Stalls, $84" data-price="84"></label>
+      <label class="seat seat-category category-violet">7<input class="seat-input" type="checkbox" name="zoned" value="C7" aria-label="C7, Stalls, taken" disabled></label>
+      <label class="seat seat-category category-violet">8<input class="seat-input" type="checkbox" name="zoned" value="C8" aria-label="C8, Stalls, taken" disabled></label>
+    </div>
+    <div class="seat-row mt-sm" role="group" aria-label="Row D, Circle">
+      <label class="seat seat-category category-teal">1<input class="seat-input" type="checkbox" name="zoned" value="D1" aria-label="D1, Circle, taken" disabled></label>
+      <label class="seat seat-category category-teal">2<input class="seat-input" type="checkbox" name="zoned" value="D2" aria-label="D2, Circle, taken" disabled></label>
+      <label class="seat seat-category category-teal">3<input class="seat-input" type="checkbox" name="zoned" value="D3" aria-label="D3, Circle, taken" disabled></label>
+      <label class="seat seat-category category-teal">4<input class="seat-input" type="checkbox" name="zoned" value="D4" aria-label="D4, Circle, $58" data-price="58"></label>
+      <span aria-hidden="true">D</span>
+      <label class="seat seat-category category-teal">5<input class="seat-input" type="checkbox" name="zoned" value="D5" aria-label="D5, Circle, $58" data-price="58"></label>
+      <label class="seat seat-category category-teal">6<input class="seat-input" type="checkbox" name="zoned" value="D6" aria-label="D6, Circle, $58" data-price="58"></label>
+      <label class="seat seat-category category-teal">7<input class="seat-input" type="checkbox" name="zoned" value="D7" aria-label="D7, Circle, $58" data-price="58"></label>
+      <label class="seat seat-category category-teal">8<input class="seat-input" type="checkbox" name="zoned" value="D8" aria-label="D8, Circle, $58" data-price="58"></label>
+    </div>
+    <div class="seat-row" role="group" aria-label="Row E, Circle">
+      <label class="seat seat-category category-teal">1<input class="seat-input" type="checkbox" name="zoned" value="E1" aria-label="E1, Circle, $58" data-price="58"></label>
+      <label class="seat seat-category category-teal">2<input class="seat-input" type="checkbox" name="zoned" value="E2" aria-label="E2, Circle, $58" data-price="58"></label>
+      <label class="seat seat-category category-teal">3<input class="seat-input" type="checkbox" name="zoned" value="E3" aria-label="E3, Circle, taken" disabled></label>
+      <label class="seat seat-category category-teal">4<input class="seat-input" type="checkbox" name="zoned" value="E4" aria-label="E4, Circle, taken" disabled></label>
+      <span aria-hidden="true">E</span>
+      <label class="seat seat-category category-teal">5<input class="seat-input" type="checkbox" name="zoned" value="E5" aria-label="E5, Circle, $58" data-price="58" checked></label>
+      <label class="seat seat-category category-teal">6<input class="seat-input" type="checkbox" name="zoned" value="E6" aria-label="E6, Circle, $58" data-price="58" checked></label>
+      <label class="seat seat-category category-teal">7<input class="seat-input" type="checkbox" name="zoned" value="E7" aria-label="E7, Circle, $58" data-price="58"></label>
+      <label class="seat seat-category category-teal">8<input class="seat-input" type="checkbox" name="zoned" value="E8" aria-label="E8, Circle, taken" disabled></label>
+    </div>
+    <div class="seat-row" role="group" aria-label="Row F, Circle">
+      <label class="seat seat-category category-teal">1<input class="seat-input" type="checkbox" name="zoned" value="F1" aria-label="F1, Circle, $58" data-price="58"></label>
+      <label class="seat seat-category category-teal">2<input class="seat-input" type="checkbox" name="zoned" value="F2" aria-label="F2, Circle, $58" data-price="58"></label>
+      <label class="seat seat-category category-teal">3<input class="seat-input" type="checkbox" name="zoned" value="F3" aria-label="F3, Circle, $58" data-price="58"></label>
+      <label class="seat seat-category category-teal">4<input class="seat-input" type="checkbox" name="zoned" value="F4" aria-label="F4, Circle, $58" data-price="58"></label>
+      <span aria-hidden="true">F</span>
+      <label class="seat seat-category category-teal">5<input class="seat-input" type="checkbox" name="zoned" value="F5" aria-label="F5, Circle, $58" data-price="58"></label>
+      <label class="seat seat-category category-teal">6<input class="seat-input" type="checkbox" name="zoned" value="F6" aria-label="F6, Circle, $58" data-price="58"></label>
+      <label class="seat seat-category category-teal">7<input class="seat-input" type="checkbox" name="zoned" value="F7" aria-label="F7, Circle, taken" disabled></label>
+      <label class="seat seat-category category-teal">8<input class="seat-input" type="checkbox" name="zoned" value="F8" aria-label="F8, Circle, taken" disabled></label>
+    </div>
+    <div class="seat-row mt-sm" role="group" aria-label="Row G, Gallery">
+      <label class="seat seat-category category-amber">1<input class="seat-input" type="checkbox" name="zoned" value="G1" aria-label="G1, Gallery, $36" data-price="36"></label>
+      <label class="seat seat-category category-amber">2<input class="seat-input" type="checkbox" name="zoned" value="G2" aria-label="G2, Gallery, taken" disabled></label>
+      <label class="seat seat-category category-amber">3<input class="seat-input" type="checkbox" name="zoned" value="G3" aria-label="G3, Gallery, taken" disabled></label>
+      <label class="seat seat-category category-amber">4<input class="seat-input" type="checkbox" name="zoned" value="G4" aria-label="G4, Gallery, $36" data-price="36"></label>
+      <span aria-hidden="true">G</span>
+      <label class="seat seat-category category-amber">5<input class="seat-input" type="checkbox" name="zoned" value="G5" aria-label="G5, Gallery, $36" data-price="36"></label>
+      <label class="seat seat-category category-amber">6<input class="seat-input" type="checkbox" name="zoned" value="G6" aria-label="G6, Gallery, $36" data-price="36"></label>
+      <label class="seat seat-category category-amber">7<input class="seat-input" type="checkbox" name="zoned" value="G7" aria-label="G7, Gallery, $36" data-price="36"></label>
+      <label class="seat seat-category category-amber">8<input class="seat-input" type="checkbox" name="zoned" value="G8" aria-label="G8, Gallery, $36" data-price="36"></label>
+    </div>
+    <div class="seat-row" role="group" aria-label="Row H, Gallery">
+      <label class="seat seat-category category-amber">1<input class="seat-input" type="checkbox" name="zoned" value="H1" aria-label="H1, Gallery, $36" data-price="36"></label>
+      <label class="seat seat-category category-amber">2<input class="seat-input" type="checkbox" name="zoned" value="H2" aria-label="H2, Gallery, $36" data-price="36"></label>
+      <label class="seat seat-category category-amber">3<input class="seat-input" type="checkbox" name="zoned" value="H3" aria-label="H3, Gallery, $36" data-price="36"></label>
+      <label class="seat seat-category category-amber">4<input class="seat-input" type="checkbox" name="zoned" value="H4" aria-label="H4, Gallery, $36" data-price="36"></label>
+      <span aria-hidden="true">H</span>
+      <label class="seat seat-category category-amber">5<input class="seat-input" type="checkbox" name="zoned" value="H5" aria-label="H5, Gallery, $36" data-price="36"></label>
+      <label class="seat seat-category category-amber">6<input class="seat-input" type="checkbox" name="zoned" value="H6" aria-label="H6, Gallery, taken" disabled></label>
+      <label class="seat seat-category category-amber">7<input class="seat-input" type="checkbox" name="zoned" value="H7" aria-label="H7, Gallery, $36" data-price="36"></label>
+      <label class="seat seat-category category-amber">8<input class="seat-input" type="checkbox" name="zoned" value="H8" aria-label="H8, Gallery, $36" data-price="36"></label>
+    </div>
+  </div>
+  <ul class="flex flex-wrap justify-center col-gap-md row-gap-xs m(0) p(0) (list-style:none) fg-text-muted text-xs">
+    <li class="flex items-center gap-xs"><span class="seat seat-category category-violet (width:1.625rem)" inert></span>Stalls $84</li>
+    <li class="flex items-center gap-xs"><span class="seat seat-category category-teal (width:1.625rem)" inert></span>Circle $58</li>
+    <li class="flex items-center gap-xs"><span class="seat seat-category category-amber (width:1.625rem)" inert></span>Gallery $36</li>
+    <li class="flex items-center gap-xs"><span class="seat (width:1.625rem)" inert><input class="seat-input" type="checkbox" aria-label="Taken" disabled></span>Taken</li>
+  </ul>
+  <div class="flex items-baseline justify-between gap-md pt-md bt(1) bt-solid b-line-hair">
+    <p class="m(0) min-w(0) fg-text-muted text-sm" role="status" id="zones-chosen">E5 and E6</p>
+    <p class="heading (font-variant-numeric:tabular-nums)" id="zones-total">$116</p>
+  </div>
+</form>
+<script>
+  var zones = document.getElementById('zones')
+  zones.addEventListener('change', function () {
+    var chosen = Array.from(zones.querySelectorAll('.seat-input:checked'))
+    var names = chosen.map(function (seat) { return seat.value })
+    var last = names.pop()
+    document.getElementById('zones-chosen').textContent = !last ? 'No seat chosen yet' : names.length ? names.join(', ') + ' and ' + last : last
+    document.getElementById('zones-total').textContent = '$' + chosen.reduce(function (sum, seat) { return sum + Number(seat.dataset.price) }, 0)
+  })
+</script>`} />
+
+### 더 가까이 보기 \{#pan-zoom\}
+
+[이동 및 확대](/components/pan-zoom)는 평면도나 긴 흐름도처럼 놓인 공간보다 큰 것을 보여 주는 뷰입니다. 뷰는 스크롤되므로 이동은 브라우저가 직접 처리합니다. 안에 놓인 것은 그대로 마크업이라서 글자는 어떤 크기에서도 선명하고 링크도 계속 작동합니다.
+
+<ComponentPreview name="pan-zoom" height={432} bodyClass="p-lg" behaviors title="이동 및 확대" html={`<div class="pan-zoom" style="--pan-zoom: min(1, 100cqi / 46.5rem, 100cqb / 21rem)">
+  <div class="pan-zoom-view texture" role="region" tabindex="0" aria-label="The services of Atlas and what each one calls">
+    <div class="pan-zoom-content relative w(744) h(336)">
+      <svg class="absolute inset(0) w-full h-full fg-text-muted" viewBox="0 0 744 336" fill="none" stroke="currentColor" aria-hidden="true"><path d="M144 168C172 168 172 76 200 76"/><path d="M144 168C172 168 172 260 200 260"/><path d="M272 104V232"/><path d="M344 76C372 76 372 28 400 28"/><path d="M344 260C372 260 372 168 400 168"/><path d="M344 260C372 260 372 308 400 308"/><path d="M544 308C572 308 572 260 600 260"/><path d="M672 232C672 190 640 168 544 168"/></svg>
+      <ul class="m(0) p(0) (list-style:none) text-sm" role="list">
+        <li class="sheet sheet-raised absolute left(0) top(140) w(144) h(56) flex items-center gap-sm px-sm">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8.7707 2.0497A6.0005 6.0005 0 0 0 7.2293 2.0497Q6.1162 3.1938 5.4813 4.6077Q4.8542 6.0044 4.7648 7.5H2.0209A5.9913 5.9913 0 0 0 2.0209 8.5H4.7648Q4.8542 9.9956 5.4813 11.3923Q6.1162 12.8062 7.2293 13.9503A6.0005 6.0005 0 0 0 8.7707 13.9503Q9.8838 12.8062 10.5187 11.3923Q11.1458 9.9956 11.2352 8.5H13.9791A5.9913 5.9913 0 0 0 13.9791 7.5H11.2352Q11.1458 6.0044 10.5187 4.6077Q9.8838 3.1938 8.7707 2.0497ZM9.6064 5.0173Q10.1455 6.2181 10.2331 7.5H5.7669Q5.8545 6.2181 6.3936 5.0173Q6.971 3.7314 8 2.6921Q9.029 3.7314 9.6064 5.0173ZM6.3936 10.9827Q5.8545 9.7819 5.7669 8.5H10.2331Q10.1455 9.7819 9.6064 10.9827Q9.029 12.2686 8 13.3079Q6.971 12.2686 6.3936 10.9827Z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>
+          <a class="link grow(1)" href="#">Edge<span class="sr-only">, calls Web and API</span></a>
+          <span class="text-xs fg-text-muted whitespace-nowrap (font-variant-numeric:tabular-nums)">4 ms</span>
+        </li>
+        <li class="sheet sheet-raised absolute left(200) top(48) w(144) h(56) flex items-center gap-sm px-sm">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.8333C2 4.6333 2.1333 4.4712 2.3667 4.3667L7.5333 2.0424Q8 1.8333 8.4667 2.0424L13.6333 4.3667C13.8667 4.4712 14 4.6333 14 4.8333C14 5.0333 13.8667 5.1955 13.6333 5.3L8.4667 7.6242Q8 7.8333 7.5333 7.6242L2.3667 5.3C2.1333 5.1955 2 5.0333 2 4.8333Z"/><path d="M2 8C2 8.2 2.1333 8.3621 2.3667 8.4667L7.5333 10.7909Q8 11 8.4667 10.7909L13.6333 8.4667C13.8667 8.3621 14 8.2 14 8"/><path d="M2 11.1667C2 11.3667 2.1333 11.5288 2.3667 11.6333L7.5333 13.9576Q8 14.1667 8.4667 13.9576L13.6333 11.6333C13.8667 11.5288 14 11.3667 14 11.1667"/></svg>
+          <a class="link grow(1)" href="#">Web<span class="sr-only">, calls API and Cache</span></a>
+          <span class="text-xs fg-text-muted whitespace-nowrap (font-variant-numeric:tabular-nums)">38 ms</span>
+        </li>
+        <li class="sheet sheet-raised absolute left(200) top(232) w(144) h(56) flex items-center gap-sm px-sm">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.6667" width="12" height="4" rx="1"/><circle cx="4.6667" cy="4.6667" r="0.5" fill="currentColor" stroke="none"/><rect x="2" y="9.3333" width="12" height="4" rx="1"/><circle cx="4.6667" cy="11.3333" r="0.5" fill="currentColor" stroke="none"/></svg>
+          <a class="link grow(1)" href="#">API<span class="sr-only">, calls Postgres and Queue</span></a>
+          <span class="text-xs fg-text-muted whitespace-nowrap (font-variant-numeric:tabular-nums)">21 ms</span>
+        </li>
+        <li class="sheet sheet-raised absolute left(400) top(0) w(144) h(56) flex items-center gap-sm px-sm">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.3333" y="3.3333" width="9.3333" height="9.3333" rx="1"/><rect x="6" y="6" width="4" height="4" rx="0.4"/><path d="M5.3333 1.3333L5.3333 3.3333"/><path d="M5.3333 12.6667L5.3333 14.6667"/><path d="M1.3333 5.3333L3.3333 5.3333"/><path d="M12.6667 5.3333L14.6667 5.3333"/><path d="M10.6667 1.3333L10.6667 3.3333"/><path d="M10.6667 12.6667L10.6667 14.6667"/><path d="M1.3333 10.6667L3.3333 10.6667"/><path d="M12.6667 10.6667L14.6667 10.6667"/></svg>
+          <a class="link grow(1)" href="#">Cache<span class="sr-only">, calls nothing</span></a>
+          <span class="text-xs fg-text-muted whitespace-nowrap (font-variant-numeric:tabular-nums)">1 ms</span>
+        </li>
+        <li class="sheet sheet-raised absolute left(400) top(140) w(144) h(56) flex items-center gap-sm px-sm">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="8" cy="4" rx="5" ry="1.75"/><path d="M3 4V12A5 1.75 0 0 0 13 12V4"/></svg>
+          <a class="link grow(1)" href="#">Postgres<span class="sr-only">, calls nothing</span></a>
+          <span class="text-xs fg-text-muted whitespace-nowrap (font-variant-numeric:tabular-nums)">6 ms</span>
+        </li>
+        <li class="sheet sheet-raised absolute left(400) top(280) w(144) h(56) flex items-center gap-sm px-sm">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3" cy="4" r="0.5" fill="currentColor" stroke="none"/><path d="M6 4L13.5 4"/><circle cx="3" cy="8" r="0.5" fill="currentColor" stroke="none"/><path d="M6 8L13.5 8"/><circle cx="3" cy="12" r="0.5" fill="currentColor" stroke="none"/><path d="M6 12L13.5 12"/></svg>
+          <a class="link grow(1)" href="#">Queue<span class="sr-only">, calls Workers</span></a>
+          <span class="text-xs fg-text-muted whitespace-nowrap (font-variant-numeric:tabular-nums)">2 ms</span>
+        </li>
+        <li class="sheet sheet-raised absolute left(600) top(232) w(144) h(56) flex items-center gap-sm px-sm">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2.1667H3A1.4999 1.4999 0 0 0 1.5 3.6667V5.6667A1.4999 1.4999 0 0 0 3 7.1667H9.382A1.3414 1.3414 0 0 1 10.1802 6.788L11.5161 6.6477A1.3309 1.3309 0 0 1 12.7149 7.1667H13A1.4999 1.4999 0 0 0 14.5 5.6667V3.6667A1.4999 1.4999 0 0 0 13 2.1667ZM7.3663 8.8333H3A1.4999 1.4999 0 0 0 1.5 10.3333V12.3333A1.4999 1.4999 0 0 0 3 13.8333H7.4132L7.1841 13.518A1.3061 1.3061 0 0 1 6.9337 12.8333H3A0.5 0.5 0 0 1 2.5 12.3333V10.3333A0.5 0.5 0 0 1 3 9.8333H6.9211L7.3663 8.8333ZM2.6465 3.3131Q2.7929 3.1667 3 3.1667H13A0.5 0.5 0 0 1 13.5 3.6667V5.6667A0.5002 0.5002 0 0 1 13 6.1667H3A0.5002 0.5002 0 0 1 2.5 5.6667V3.6667Q2.5 3.4596 2.6465 3.3131ZM4.1667 4.6667A0.5 0.5 0 0 0 5.1571 4.7642A0.5 0.5 0 0 0 4.2048 4.4754A0.4987 0.4987 0 0 0 4.1667 4.6667ZM4.1667 11.3333A0.5 0.5 0 0 0 5.1571 11.4308A0.5 0.5 0 0 0 4.2048 11.142A0.4977 0.4977 0 0 0 4.1667 11.3333Z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M14.1485 11.3518L14.6929 12.0159A0.08 0.08 0 0 1 14.7041 12.0992L14.158 13.3259A0.08 0.08 0 0 1 14.0886 13.3733L13.2308 13.413A0.08 0.08 0 0 0 13.1875 13.4282L12.7527 13.7441A0.08 0.08 0 0 0 12.7248 13.7806L12.422 14.5841A0.08 0.08 0 0 1 12.3555 14.6355L11.0201 14.7758A0.08 0.08 0 0 1 10.9444 14.7394L10.481 14.0165A0.08 0.08 0 0 0 10.4462 13.9866L9.9552 13.7679A0.08 0.08 0 0 0 9.9097 13.7621L9.0624 13.9016A0.08 0.08 0 0 1 8.9847 13.8697L8.1954 12.7833A0.08 0.08 0 0 1 8.1891 12.6996L8.5835 11.9368A0.08 0.08 0 0 0 8.592 11.8917L8.5358 11.3571A0.08 0.08 0 0 0 8.5181 11.3148L7.9737 10.6508A0.08 0.08 0 0 1 7.9625 10.5675L8.5086 9.3408A0.08 0.08 0 0 1 8.578 9.2934L9.4359 9.2536A0.08 0.08 0 0 0 9.4792 9.2384L9.9139 8.9226A0.08 0.08 0 0 0 9.9418 8.8861L10.2447 8.0825A0.08 0.08 0 0 1 10.3112 8.0311L11.6466 7.8909A0.08 0.08 0 0 1 11.7223 7.9273L12.1857 8.6502A0.08 0.08 0 0 0 12.2205 8.6801L12.7114 8.8988A0.08 0.08 0 0 0 12.7569 8.9046L13.6043 8.7651A0.08 0.08 0 0 1 13.682 8.797L14.4713 9.8834A0.08 0.08 0 0 1 14.4776 9.9671L14.0831 10.7299A0.08 0.08 0 0 0 14.0746 10.775L14.1308 11.3095A0.08 0.08 0 0 0 14.1485 11.3518Z"/><circle cx="11.3333" cy="11.3333" r="1.2333"/></svg>
+          <a class="link grow(1)" href="#">Workers<span class="sr-only">, calls Postgres</span></a>
+          <span class="text-xs fg-text-muted whitespace-nowrap (font-variant-numeric:tabular-nums)">1.4 s</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+  <div class="toolbar pan-zoom-controls" role="toolbar" aria-label="Zoom" focusgroup="toolbar wrap">
+    <button type="button" class="btn btn-sm btn-square btn-quiet pan-zoom-out" aria-label="Further away"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/></svg></button>
+    <button type="button" class="btn btn-sm btn-quiet pan-zoom-actual"><span class="sr-only">Show at its own size, now </span><span class="pan-zoom-level">100%</span></button>
+    <button type="button" class="btn btn-sm btn-square btn-quiet pan-zoom-in" aria-label="Nearer"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8L13 8"/><path d="M8 3L8 13"/></svg></button>
+    <span class="toolbar-separator" role="separator" aria-orientation="vertical"></span>
+    <button type="button" class="btn btn-sm btn-square btn-quiet pan-zoom-fit" aria-label="Show it whole"><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6667 6L2.6667 3.6667A1 1 0 0 1 3.6667 2.6667L6 2.6667"/><path d="M10 2.6667L12.3333 2.6667A1 1 0 0 1 13.3333 3.6667L13.3333 6"/><path d="M13.3333 10L13.3333 12.3333A1 1 0 0 1 12.3333 13.3333L10 13.3333"/><path d="M6 13.3333L3.6667 13.3333A1 1 0 0 1 2.6667 12.3333L2.6667 10"/></svg></button>
+  </div>
+  <p class="pan-zoom-status" role="status"></p>
+</div>`} />
+
+### 길게 눌러 확인하기 \{#hold\}
+
+[길게 누르기 버튼](/components/hold)은 잠시 누르고 있어야 실행되므로, 잘못 클릭해도 아무것도 삭제되지 않습니다. 되돌릴 수는 없지만 대화 상자를 띄우기에는 과한 한 가지 행동에 알맞습니다. 버튼을 누르고 있을 수 없는 사용자는 짧게 누르면 됩니다. 그러면 버튼이 한 번 더 눌러 달라고 하고, 다시 누르면 실행됩니다.
+
+<ComponentPreview name="hold" height={208} bodyClass="flex items-center justify-center p-lg" behaviors title="길게 누르기 버튼" caption="색조가 버튼을 다 채울 때까지 누르고 있으세요. 짧게 누르면 실행되지 않고, 한 번 더 눌러 달라고 합니다." html={`<section class="card w-full max-w(360)" aria-labelledby="hold-title">
+  <header class="card-header">
+    <h3 class="card-title" id="hold-title">Delete press-kit</h3>
+    <p class="card-description" id="hold-lost">Its 3 deployments and their logs go with it. There is no copy to bring back.</p>
+  </header>
+  <footer class="card-footer">
+    <button type="button" class="btn btn-danger hold" id="hold-delete" aria-describedby="hold-lost">
+      <span class="hold-label">Hold to delete</span>
+      <span class="hold-label" hidden>Press again to delete</span>
+    </button>
+    <output class="hold-status"></output>
+    <button type="button" class="btn" id="hold-again" hidden>Start over</button>
+  </footer>
+</section>
+<p class="sr-only" id="hold-said" role="status"></p>
+<script>
+  var button = document.getElementById('hold-delete')
+  var again = document.getElementById('hold-again')
+  var title = document.getElementById('hold-title')
+  var lost = document.getElementById('hold-lost')
+  var before = lost.textContent
+  button.addEventListener('hold', function () {
+    title.textContent = 'press-kit is deleted'
+    lost.textContent = 'Its 3 deployments and their logs went with it. The other 11 projects are as they were.'
+    document.getElementById('hold-said').textContent = 'press-kit is deleted.'
+    again.hidden = false
+    again.focus()
+    button.hidden = true
+  })
+  again.addEventListener('click', function () {
+    title.textContent = 'Delete press-kit'
+    lost.textContent = before
+    document.getElementById('hold-said').textContent = ''
+    button.hidden = false
+    button.focus()
+    again.hidden = true
+  })
+</script>`} />
+
+## 차트 네 종 \{#charts\}
+
+| 사용자의 질문 | 사용할 차트 |
+| --- | --- |
+| 갈라졌다 합쳐지는 흐름은 어디로 가나요? | [생키 다이어그램](/charts/sankey) |
+| 두 집단은 구간마다 어떻게 구성되나요? | [인구 피라미드](/charts/pyramid) |
+| 응답은 어느 쪽으로 기우나요? | [발산형 막대 차트](/charts/diverging) |
+| 평균이 감추고 있는 것은 무엇인가요? | [스트립 플롯](/charts/strip) |
+
+<ComponentPreview name="diverging" height={488} narrowHeight={512} bodyClass="p-lg" behaviors title="팀의 응답" html={`<div class="card max-w(600) mx-auto">
+  <div class="card-header">
+    <h3 class="card-title">How work feels</h3>
+    <p class="card-description">212 people answered the autumn survey</p>
+  </div>
+  <figure class="chart" id="feels" style="--chart-height: 17rem"></figure>
+</div>
+<script>
+addEventListener('DOMContentLoaded', function () {
+  MasterUI.chart(document.getElementById('feels'), {
+    type: 'diverging',
+    label: 'Answers to five statements about work, from strongly disagree to strongly agree',
+    labels: [
+      'I know what is expected of me at work',
+      'I can take time off when I need it',
+      'I would recommend working here to a friend',
+      'My manager gives me feedback I can use',
+      'Meetings are a good use of my time'
+    ],
+    values: true,
+    series: [
+      { name: 'Strongly disagree', values: [2, 3, 4, 5, 18] },
+      { name: 'Disagree', values: [5, 8, 7, 11, 29] },
+      { name: 'Neutral', values: [9, 12, 15, 17, 24] },
+      { name: 'Agree', values: [46, 39, 40, 41, 22] },
+      { name: 'Strongly agree', values: [38, 38, 34, 26, 7] }
+    ]
+  })
+})
+</script>`} />
+
+이 라이브러리의 모든 차트와 마찬가지로 각 데이터 점은 목록의 항목입니다. 스크린 리더로 읽을 수 있고, 방향키로 하나씩 이동할 수 있습니다.
+
+## 블록 125개와 페이지 19개 \{#blocks\}
+
+블록은 51개에서 176개로, 페이지는 19개에서 38개로 늘었습니다. 제품에는 있지만 아무도 디자인 파일에 넣지 않는 부분을 다룹니다. [미납 요금](/blocks/past-due) 안내, [요금제 해지](/blocks/cancel-plan), [감사 로그](/blocks/audit-log), [휴가 신청](/blocks/time-off), 에이전트가 요청하는 [작업 승인](/blocks/agent-approval)이 그렇습니다.
+
+<ComponentLinks kind="pages" slugs={['analytics', 'help-center', 'project', 'shop-checkout']} />
+
+새 가이드 여섯 편은 이 블록과 페이지를 제품 종류에 맞춰 정리합니다. [온라인 스토어](/guide/online-store), [대시보드와 보고서](/guide/dashboards), [관리자 앱](/guide/admin-app), [계정과 결제](/guide/accounts-and-billing), [AI 어시스턴트](/guide/ai-assistant), [마케팅 사이트](/guide/marketing-site)입니다. 가이드마다 어느 페이지에서 시작하고 무엇을 먼저 정해야 하는지 알려 줍니다.
+
+블록을 다른 이름으로 알고 있다면 그 이름으로 찾으세요. 이제 `find`는 차트, 블록, 페이지를 부르는 다른 이름까지 검색합니다.
+
+```bash
+npx master-ui find dunning
+npx master-ui example past-due
+```
+
+## 컴포넌트를 망가뜨리는 유틸리티 \{#checks\}
+
+유틸리티는 항상 우선합니다. 그러라고 쓰는 것이지만, 지나칠 때도 있습니다. 버튼에 `bg-white`를 쓰면 누르거나 비활성화해도 계속 흰색입니다. 이제 검사기가 이런 경우를 알려 줍니다.
+
+| 경고 | 무슨 일이 생겼나 | 대신 쓸 것 |
+| --- | --- | --- |
+| `lost-state` | 색상 유틸리티 때문에 컨트롤의 표면이 모든 상태에서 똑같습니다 | 수정자, 또는 요소에 설정한 토큰 |
+| `lost-corner` | `r-lg`로 카드를 둥글게 하면 그림이 더 이상 모서리에 맞지 않습니다 | `--card-radius` |
+| `lost-inset` | 트레이에 안쪽 여백을 주면 시트 둘레의 간격이 고르지 않습니다 | 시트 안쪽에 둔 여백 |
+
+## 업그레이드 \{#upgrade\}
+
+```bash
+npm install @master/ui@2.6.0 --save-exact
+npx master-ui check
+```
+
+삭제된 이름은 없습니다. 가능하면 Master CSS도 함께 2.3.2로 업데이트하세요. 이 버전부터 `hidden` 속성이 `flex` 같은 유틸리티보다 우선하므로, 숨긴 파트가 계속 숨겨져 있습니다.
+
+달라 보이는 것은 한 가지입니다. Obsidian에서 빈 체크박스와 꺼진 스위치가 이제 빛을 받은 모습으로 그려져, 어두운 화면에서 찾기가 더 쉽습니다. 예전 모습을 유지하려면 해당 토큰을 되돌리세요.
+
+```css name=app.css
+@theme {
+  --color-check-lit: initial;
+  --color-check-lit-hover: initial;
+  --color-switch-lit: initial;
+  --color-switch-lit-hover: initial;
+}
+```

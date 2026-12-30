@@ -61,3 +61,8 @@ export function datesOf(identity, locale, files = fileHistory()) {
       : [...files].filter(([path]) => path.startsWith(`site/content/${section}/`) && path.endsWith('/content.mdx')).map(([, dates]) => dates.published)
   return { published: own[0].published, modified: [own[0].modified, ...related].sort().at(-1) }
 }
+
+/** The dates of a blog post. It is published on the day it shows; the history says when its text last changed. */
+export function postDatesOf(published, identity, locale, files = fileHistory()) {
+  return { published, modified: [published, datesOf(identity, locale, files)?.modified ?? ''].sort().at(-1) }
+}

@@ -1,0 +1,116 @@
+---
+title: "Master UI 2.2：像原生字段一样工作的组件"
+description: "标签输入、颜色选择器、标签页和分隔条，现在会像原生控件一样响应表单重置、禁用的 fieldset 和键盘操作。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+
+组件看起来没问题，也可能和所在的页面对不上：重置明明被取消了，标签还是被清空；fieldset 已经禁用，里面的颜色选择器却还能操作；工具栏用方向键移动焦点时，连嵌在里面的另一个工具栏的按钮也逐个走了一遍。2.2 几乎没有增加什么看得见的东西。它把交互组件逐一检查了一遍，让每个组件的表现都和旁边的原生控件一致。
+
+<ComponentPreview name="fieldset" height={208} background="plain" bodyClass="p-lg" title="整组一起禁用的 fieldset" html={`<fieldset class="fieldset max-w(320) mx-auto" id="spend-limit" disabled>
+  <legend class="fieldset-legend"><label class="check"><input type="checkbox" class="checkbox" id="spend-limit-on"> Limit build minutes</label></legend>
+  <div class="field">
+    <label for="spend-limit-minutes">Minutes a month</label>
+    <input class="input" type="number" id="spend-limit-minutes" name="minutes" min="100" step="100" value="400" aria-describedby="spend-limit-hint">
+    <p class="field-hint" id="spend-limit-hint">Builds queue until next month once the limit is reached.</p>
+  </div>
+</fieldset>
+<script>
+document.getElementById('spend-limit-on').addEventListener('change', function (event) {
+  document.getElementById('spend-limit').disabled = !event.target.checked
+})
+</script>`} />
+
+## 表单，就是整个表单 \{#forms\}
+
+有几个组件代替了原生字段：标签、颜色、签名、行内编辑的标题。在 2.2 中，遇到那些容易忽略的情况，它们也会跟随表单。
+
+| 发生这种情况时 | 组件现在会 |
+| --- | --- |
+| 标签输入位于表单之外，用 `form="…"` 指向表单 | 把每个新的胶囊标签都归入该表单 |
+| 脚本取消了表单的重置 | 保留读者选好的标签、颜色或画好的笔迹 |
+| 颜色选择器外层的 fieldset 被禁用 | 让其中的选色区域不可交互，指针和按键都不起作用 |
+| 行内编辑标题时，表单被重置 | 显示表单恢复后的标题 |
+| 提交表单时，无效的标题处于收起状态 | 打开该字段，让浏览器的提示有地方显示 |
+
+你不必监听 `reset` 再去修补页面。用原生字段时正确的表单，把其中一个字段换成组件之后依然正确。
+
+## 焦点停在读者选定的位置 \{#focus\}
+
+工具栏、标签页和命令面板都会响应按键，而且可以一个嵌在另一个里面。在 2.2 中，它们各自只管自己的控件：
+
+- [工具栏](/components/toolbar)不会干预嵌在其中的工具栏，内层的按钮和方向键都由内层自己处理。一组原生单选按钮在工具栏里只算一个控件：方向键会移到下一个控件，按 <kbd class="kbd">空格键</kbd> 才会选中。分属两个表单的单选按钮组即使同名，也互不影响。
+- [标签页](/components/tabs)以标记中的选中项为起点，在自己所在的文档或 shadow root 中查找面板，当前标签被移除时会选中相邻的一个。设置 `aria-orientation="vertical"` 后，标签排在面板旁边。
+- 按一次快捷键，命令面板只打开一次；如果获得焦点的控件已经用掉了这个按键，就完全不打开。
+- 给组件的某个部件加上 `hidden`，它就会隐藏，无论样式表为它设置了什么 `display`。
+
+<ComponentPreview name="tabs" height={168} narrowHeight={216} background="plain" bodyClass="content-start p-lg" behaviors title="纵向标签页" caption="Tab 键只在标签列表上停一次，方向键在列表内移动，再按 Tab 键就进入面板。" html={`<div class="flex flex-wrap gap-lg max-w(480) mx-auto">
+  <div class="tabs tabs-sm shrink(0)" role="tablist" aria-label="Project settings" aria-orientation="vertical">
+    <button type="button" class="tabs-item" role="tab" id="settings-general" aria-controls="settings-general-panel" aria-selected="true">General</button>
+    <button type="button" class="tabs-item" role="tab" id="settings-domains" aria-controls="settings-domains-panel" aria-selected="false" tabindex="-1">Domains</button>
+    <button type="button" class="tabs-item" role="tab" id="settings-variables" aria-controls="settings-variables-panel" aria-selected="false" tabindex="-1">Environment</button>
+  </div>
+  <div class="grow(1) basis(144) min-w(0) text-sm" role="tabpanel" id="settings-general-panel" aria-labelledby="settings-general" tabindex="0">
+    <p class="heading heading-xs">General</p>
+    <p class="m(0) mt-2xs fg-text-muted leading-md">The project is named atlas and builds with Astro from the main branch.</p>
+  </div>
+  <div class="grow(1) basis(144) min-w(0) text-sm" role="tabpanel" id="settings-domains-panel" aria-labelledby="settings-domains" tabindex="0" hidden>
+    <p class="heading heading-xs">Domains</p>
+    <p class="m(0) mt-2xs fg-text-muted leading-md">atlas.dev and docs.atlas.dev point here, each with a certificate that renews by itself.</p>
+  </div>
+  <div class="grow(1) basis(144) min-w(0) text-sm" role="tabpanel" id="settings-variables-panel" aria-labelledby="settings-variables" tabindex="0" hidden>
+    <p class="heading heading-xs">Environment</p>
+    <p class="m(0) mt-2xs fg-text-muted leading-md">Six variables are set for production and four for previews.</p>
+  </div>
+</div>`} />
+
+## 说得清移动方向的分隔条 \{#splitter\}
+
+分隔线如果不声明方向，就会被当作水平的，因此窗格左右并排的[分隔条](/components/splitter)以前播报的方向是反的。现在，它的手柄从首次渲染起就声明 `aria-orientation="vertical"`；对于 2.2 之前写的标记，行为脚本会补上这个属性。
+
+要记住宽度，请在 `change` 时保存，它在拖动结束或按键移动手柄之后触发：
+
+```js name=app.js
+import { splitter } from '@master/ui/behaviors'
+
+const root = document.querySelector('.splitter')
+splitter(root)
+
+root.addEventListener('change', event => {
+  localStorage.setItem('files-width', event.target.getAttribute('aria-valuenow'))
+})
+```
+
+<ComponentPreview name="splitter" height={288} bodyClass="p-lg" behaviors title="分隔条" caption="拖动分隔线，或让它获得焦点后使用方向键。" html={`<div class="splitter sheet overflow-hidden h(240)" style="--splitter-size: 36%">
+  <div class="splitter-pane p-md text-sm fg-text-body" role="region" tabindex="0" aria-label="Files">
+    <p class="m(0) fg-text-strong">Files</p>
+    <p class="mt-sm m(0)">theme.css</p>
+    <p class="m(0)">master.css</p>
+    <p class="m(0)">components/</p>
+  </div>
+  <div class="splitter-handle" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize the file list" aria-valuenow="36" aria-valuemin="15" aria-valuemax="85"></div>
+  <div class="splitter-pane p-md text-sm fg-text-body" role="region" tabindex="0" aria-label="Editor">
+    <p class="m(0) fg-text-strong">Editor</p>
+    <p class="mt-sm m(0)">Drag the line between the panes, or focus it and press the arrow keys.</p>
+  </div>
+</div>`} />
+
+`input` 在手柄移动的过程中触发，供需要实时跟随的内容使用。[行为脚本](/components/splitter#behavior)接受 `step`，用来设置按一次键移动多远。
+
+## 窄面板，长文字 \{#narrow\}
+
+其余改动都是为了让内容放得下。某个标题换行时，各个步骤按标题的第一行对齐。编号列表会遵循 `start`、`reversed` 和 `value`，嵌套在其中的列表则保留自己的标记符号。在 20rem 宽的面板里，有十一个答案的量表会排成两行，一行六个，一行五个；很长的预订编号会在票券内换行。
+
+<ComponentPreview name="steps" height={96} background="plain" bodyClass="p-lg" title="步骤条" html={`<ol class="steps">
+  <li class="steps-item"><span class="steps-title">Account</span></li>
+  <li class="steps-item" aria-current="step"><span class="steps-title">Billing</span></li>
+  <li class="steps-item"><span class="steps-title">Confirm</span></li>
+</ol>`} />
+
+## 升级 \{#upgrade\}
+
+```bash
+npm install @master/ui@2.2.1 --save-exact
+```
+
+标记不需要任何改动。如果你写过脚本，在重置被取消后把标签或颜色放回去，现在可以删掉了。2.2.1 把图标图形更新到了 Master Icons 1.0.5。
