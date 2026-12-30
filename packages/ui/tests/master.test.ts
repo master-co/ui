@@ -187,15 +187,12 @@ for (const file of [...components, ...layouts]) {
   })
 }
 
-test('the README lists the classes the contracts list', async () => {
-  const { contracts } = await import('./support.ts')
+test('npm shows the README of the repository, and its links work there', () => {
   const readme = read('README.md')
-  const table = /<!-- contracts:start -->([\s\S]*)<!-- contracts:end -->/.exec(readme)?.[1] ?? ''
-  for (const contract of contracts()) {
-    const row = table.split('\n').find(line => line.startsWith(`| ${contract.title} |`) || line.startsWith(`| ${contract.title} (layout) |`))
-    assert.ok(row, `README.md has no row for ${contract.title}; run "bun run build"`)
-    assert.deepEqual([...row!.matchAll(/`([^`]+)`/g)].map(match => match[1]), contract.classes.map(entry => entry.name), `README.md is out of date for ${contract.title}; run "bun run build"`)
-  }
+  assert.equal(readme, read('../../README.md'), 'packages/ui/README.md is a copy of README.md: edit both')
+  // npm serves the text away from the repository, so an address without a host opens nothing.
+  const addresses = [...readme.matchAll(/\]\(([^)]+)\)|(?:href|src|srcset)="([^"]+)"/g)].map(match => match[1] ?? match[2])
+  assert.deepEqual(addresses.filter(address => !address.startsWith('https://')), [])
 })
 
 /**

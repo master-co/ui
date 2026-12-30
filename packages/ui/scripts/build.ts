@@ -137,21 +137,6 @@ const typeErrors = [...ts.getPreEmitDiagnostics(program), ...emitted.diagnostics
 if (typeErrors.length) throw new Error(`The behaviors do not type-check:\n${ts.formatDiagnostics(typeErrors, { getCanonicalFileName: name => name, getCurrentDirectory: () => new URL('.', root).pathname, getNewLine: () => '\n' })}`)
 report.push(`dist/behaviors/*.d.ts ${declared.length} declarations`)
 
-/**
- * The README's table of classes is written from the contracts, between two markers, so the package page on
- * npm lists exactly what the stylesheets define. A test fails when it is out of date.
- */
-function readmeTable() {
-  const rows = contracts.map(contract => `| ${contract.tier === 'layout' ? `${contract.title} (layout)` : contract.title} | ${contract.classes.map((entry: { name: string }) => `\`${entry.name}\``).join(', ')} |`)
-  return ['| Stylesheet | Classes |', '| --- | --- |', ...rows].join('\n')
-}
-const readme = read('README.md')
-const marked = readme.replace(/<!-- contracts:start -->[\s\S]*<!-- contracts:end -->/, `<!-- contracts:start -->\n${readmeTable()}\n<!-- contracts:end -->`)
-if (marked !== readme) {
-  writeFileSync(new URL('README.md', root), marked)
-  report.push('README.md: the table of classes was rewritten from the contracts')
-}
-
 report.push(write('examples.json', `${JSON.stringify({ name: pkg.name, version: pkg.version ?? null, ...collectExamples() })}\n`))
 
 for (const entry of readdirSync(new URL('dist/', root), { recursive: true, withFileTypes: true })) {

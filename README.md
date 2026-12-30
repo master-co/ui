@@ -1,66 +1,123 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/master-ui-github-dark.png">
-  <img alt="Master UI" src="assets/brand/master-ui-github-light.png" width="100%">
-</picture>
+<br>
+<div align="center">
 
-# Master UI
+<p align="center">
+  <a href="https://ui.master.co">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/master-co/ui/main/assets/brand/master-ui-github-dark.png">
+      <img alt="Master UI" src="https://raw.githubusercontent.com/master-co/ui/main/assets/brand/master-ui-github-light.png" width="100%">
+    </picture>
+  </a>
+</p>
 
-Native HTML and CSS interface components crafted with [Master CSS](https://css.master.co), in the Moonstone / Obsidian material: a zinc pearl in light mode, a matte obsidian in dark mode, lit from above with layered shadows.
+<p align="center">
+  <a aria-label="Star Master UI on GitHub" href="https://github.com/master-co/ui">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/stars/master-co/ui?color=212022&labelColor=212022&label=star&logo=github&style=for-the-badge&logoColor=fff">
+      <source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/github/stars/master-co/ui?color=f6f7f8&labelColor=f6f7f8&label=star&logo=github&style=for-the-badge&logoColor=%23000">
+      <img alt="GitHub stars" src="https://img.shields.io/github/stars/master-co/ui?color=f6f7f8&labelColor=f6f7f8&label=star&logo=github&style=for-the-badge&logoColor=%23000">
+    </picture>
+  </a>
+  <a aria-label="Latest release of Master UI" href="https://github.com/master-co/ui/releases">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/master-co/ui?color=212022&label=&logo=github&style=for-the-badge&logoColor=fff">
+      <source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/github/v/release/master-co/ui?color=f6f7f8&label=&logo=github&style=for-the-badge&logoColor=%23000">
+      <img alt="GitHub release" src="https://img.shields.io/github/v/release/master-co/ui?color=f6f7f8&label=&logo=github&style=for-the-badge&logoColor=%23000">
+    </picture>
+  </a>
+  <a aria-label="Master UI on npm" href="https://www.npmjs.com/package/@master/ui">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/npm/dm/@master/ui?color=212022&label=%20&logo=npm&style=for-the-badge&logoColor=fff">
+      <source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/npm/dm/@master/ui?color=f6f7f8&label=%20&logo=npm&style=for-the-badge&logoColor=%23000">
+      <img alt="npm downloads per month" src="https://img.shields.io/npm/dm/@master/ui?color=f6f7f8&label=%20&logo=npm&style=for-the-badge&logoColor=%23000">
+    </picture>
+  </a>
+  <a aria-label="Master UI on jsDelivr" href="https://www.jsdelivr.com/package/npm/@master/ui">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/jsdelivr/npm/hm/@master/ui?color=212022&label=%20&logo=jsdelivr&style=for-the-badge&logoColor=fff">
+      <source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/jsdelivr/npm/hm/@master/ui?color=f6f7f8&label=%20&logo=jsdelivr&style=for-the-badge&logoColor=%23000">
+      <img alt="jsDelivr hits per month" src="https://img.shields.io/jsdelivr/npm/hm/@master/ui?color=f6f7f8&label=%20&logo=jsdelivr&style=for-the-badge&logoColor=%23000">
+    </picture>
+  </a>
+  <a aria-label="Follow @mastercorg" href="https://twitter.com/mastercorg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/static/v1?label=%20&message=twitter&color=212022&logo=twitter&style=for-the-badge&logoColor=fff">
+      <source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/static/v1?label=%20&message=twitter&color=f6f7f8&logo=twitter&style=for-the-badge&logoColor=%23000">
+      <img alt="Follow @mastercorg" src="https://img.shields.io/static/v1?label=%20&message=twitter&color=f6f7f8&logo=twitter&style=for-the-badge&logoColor=%23000">
+    </picture>
+  </a>
+  <a aria-label="Release workflow on GitHub Actions" href="https://github.com/master-co/ui/actions/workflows/release.yml">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/master-co/ui/release.yml?branch=main&color=212022&label=%20&logo=githubactions&style=for-the-badge&logoColor=fff">
+      <source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/github/actions/workflow/status/master-co/ui/release.yml?branch=main&color=f6f7f8&label=%20&logo=githubactions&style=for-the-badge&logoColor=%23000">
+      <img alt="Release workflow status" src="https://img.shields.io/github/actions/workflow/status/master-co/ui/release.yml?branch=main&color=f6f7f8&label=%20&logo=githubactions&style=for-the-badge&logoColor=%23000">
+    </picture>
+  </a>
+</p>
 
-- **A contract for each component.** `button.json` beside `button.css` lists its classes, the element each goes on, its states, its public custom properties and one correct example. People and coding agents write to it, and `master-ui check` reports markup that breaks it.
-- **Native elements first.** Components style `<button>`, `<select>` and `<input role="switch">`, keeping their keyboard, form and accessibility behavior. The few patterns with no native element ship a reference script that only moves attributes.
-- **One stylesheet per component.** Rules live in `@layer components.ui`, inside the `components` layer, and read Master CSS theme tokens, so utilities in markup always win, and so does a rule of your own in `@layer components`.
-- **The theme is only a theme.** A component never writes a color of its own; `themes/paper.css` and `themes/porcelain.css` are two more materials built from tokens alone.
-- **Yours when you need it.** Retune with tokens, replace the material with a theme, or `master-ui own <name>` to take a component's source, with upstream changes still visible.
+</div>
+
+**Master UI is an open-source library of native HTML and CSS interface components, built with [Master CSS](https://css.master.co).** Put a class on a native element, and use the same markup in plain HTML, React, Svelte or Vue.
+
+```html
+<button type="button" class="btn btn-primary">Save changes</button>
+```
+
+`btn` draws the button and its states, and `btn-primary` makes it the main action. It is still a `<button>`, so the browser keeps its keyboard, form and accessibility behavior.
+
+## Getting started
+
+```sh
+npm install @master/ui --save-exact
+```
+
+Import it after Master CSS in your app stylesheet:
 
 ```css
 @import '@master/css';
 @import '@master/ui';
 ```
 
-```html
-<button type="button" class="btn btn-primary">Save changes</button>
+- Set up your project, with or without Master CSS, with the [installation guide](https://ui.master.co/guide/installation).
+- Browse the [components](https://ui.master.co/components), and copy whole [blocks](https://ui.master.co/blocks) and [pages](https://ui.master.co/pages).
+- Make it yours with [tokens, a theme or your own copy of a component](https://ui.master.co/guide/customization).
+- See how it [compares with shadcn/ui](https://ui.master.co/guide/comparison).
+
+Public names follow semantic versioning, but a minor or patch release can change how a component looks. Pin the version and [review each upgrade](https://ui.master.co/guide/stability#upgrades).
+
+## Coding agents
+
+Every component has a contract: a JSON file that lists its classes, elements and states, with one correct example. Your agent reads it instead of guessing, and the checker reports markup that breaks it.
+
+```sh
+npx skills add master-co/ui --skill master-ui  # teach your agent the library
+npx master-ui contract dialog                  # read one contract
+npx master-ui check                            # find markup that breaks one
 ```
 
-Read the documentation at [ui.master.co](https://ui.master.co), and how Master UI [compares with shadcn/ui](https://ui.master.co/guide/comparison) in what you write, what a page loads and what your project maintains.
+The last two run in a project that has `@master/ui` installed. See [Working with AI](https://ui.master.co/guide/ai) for the full setup.
 
-> [!NOTE]
-> Master UI follows semantic versioning: only a major release removes or renames a public name. A minor or patch release can still change how a component looks, so pin the version and review each upgrade; see [Stability](https://ui.master.co/guide/stability#upgrades).
+## Community
 
-## Ownership
+- [Documentation](https://ui.master.co/guide/introduction) — Learn what Master UI does and look up every component.
+- [GitHub Discussions](https://github.com/master-co/ui/discussions) — Ask questions, discuss ideas, and share your work.
+- [GitHub Issues](https://github.com/master-co/ui/issues) — Report reproducible bugs and request components.
+- [Releases](https://github.com/master-co/ui/releases) — Follow version changes and release notes.
 
-[Master UI’s design guide](https://ui.master.co/guide/design) explains its material, geometry and interaction choices. [Master Design](https://design.master.co/principles) covers general design principles. Master UI owns its design language and implements the theme, components, behavior and markup contracts. [Master CSS](https://css.master.co) supplies the styling language and compiler; `@master/internal-site` composes the first-party documentation sites from these components and owns their routing, reading layout and search.
+Our [Code of Conduct](https://github.com/master-co/ui/blob/main/.github/CODE_OF_CONDUCT.md) applies to all Master UI community channels.
 
-## Repository
+## Contributing
 
-| Path | Contents |
-| --- | --- |
-| [`packages/ui`](packages/ui) | `@master/ui`: the CSS source, a contract beside each stylesheet, the behaviors, the checker and the `master-ui` command |
-| [`skills/master-ui`](skills/master-ui) | The skill a coding agent uses in a project that has Master UI: `npx skills add master-co/ui --skill master-ui` |
-| [`site`](site) | Documentation site: Astro, Svelte and `@master/internal-site`, deployed to Cloudflare Pages. It also publishes `llms.txt`, every page as Markdown, the contracts and a registry |
-
-## Development
-
-Requires [Bun](https://bun.sh) 1.4 and Node.js 24 or later.
+With [Bun](https://bun.sh) 1.5 and Node.js 24 or later:
 
 ```sh
 bun install
-bun run dev        # documentation site on http://localhost:3300
-bun run test       # compile every stylesheet, hold it to its contract, run the checker and the behaviors
-bun run type-check # Astro, Svelte and TypeScript checks
-bun run build      # static site in site/out
+bun run dev   # documentation site on http://localhost:3300
+bun run test  # stylesheets, contracts, checker and behaviors
 ```
 
-Commits follow the [Aronrepo](https://github.com/1aron/aronrepo) policy in [AGENTS.md](AGENTS.md); the commit hook checks each message.
-
-## Roadmap
-
-1. **Native HTML and CSS**: the component stylesheets and their documentation.
-2. **The foundation** (current): a contract for every stylesheet, a checker, reference behaviors, a second theme, a build to plain CSS, a registry of source to own, and what a coding agent reads (`llms.txt`, a skill).
-3. **Refinement**: tuning the components and adding to them on that foundation.
-
-React, Svelte and Vue are served without a bindings package. Most components are a class on a native element, the same in any framework. The seventeen patterns that hold state (a combobox, a calendar, a dialog opened from state, a toast queue and the like) have a component in `packages/ui/frameworks/<framework>`, which a project copies with `master-ui add`; what it decides stays in `@master/ui/behaviors`, written once and held to one set of scenarios in `packages/ui/tests/frameworks`.
+[AGENTS.md](https://github.com/master-co/ui/blob/main/AGENTS.md) describes the repository, its checks and its commit format.
 
 ## License
 
-The [Master UI library](packages/ui/LICENSE), the public skill, and reusable documentation examples are MIT licensed. The [website notice](site/LICENSE) covers the site implementation, original prose, and artwork. See the [repository license](LICENSE) for the full scope.
+The [Master UI library](https://github.com/master-co/ui/blob/main/packages/ui/LICENSE), the public skill, and reusable documentation examples are MIT licensed. The [website notice](https://github.com/master-co/ui/blob/main/site/LICENSE) covers the site implementation, original prose, and artwork. See the [repository license](https://github.com/master-co/ui/blob/main/LICENSE) for the full scope.
