@@ -34,7 +34,7 @@ export default defineSite({
   // The blog has the shell's article page instead: a post reads alone, beside its own contents.
   // A section's overview leaves the sidebar out, and so does every block and every page, which are shown at full width.
   sections: { home: section('home'), page: section('page'), guide: section('guide'), components: library, charts: library, blocks: library, pages: library, blog: section('blog') },
-  navigation: { guide: categories('guide'), components: categories('components'), charts: categories('charts'), blocks: categories('blocks'), pages: categories('pages') },
+  navigation: { guide: categories('guide'), components: categories('components'), charts: categories('charts'), blocks: categories('blocks'), pages: categories('pages'), blog: categories('blog') },
   documents: { guide: document('guide'), components: document('components'), charts: document('charts'), blocks: document('blocks'), pages: document('pages'), blog: { ...document('blog'), layout: new URL('./layouts/BlogArticle.astro', import.meta.url) } },
   styles: { site: new URL('./styles/site.ts', import.meta.url) }
 })

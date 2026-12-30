@@ -87,7 +87,8 @@ const localizedPosts = Object.fromEntries(await Promise.all(locales.map(async lo
 await writeIfChanged(join(site, '.categories/localized/blog.json'), JSON.stringify(localizedPosts, null, 2) + '\n')
 
 for (const [section, pages] of sections) {
-  const categories = categoriesOf(pages)
+  // A post is new from its date: the header reads it for the dot on Blog.
+  const categories = categoriesOf(section === 'blog' ? pages.map(page => ({ ...page, added: page.date })) : pages)
   await writeIfChanged(join(site, `.categories/${section}.json`), JSON.stringify(categories, null, 2) + '\n')
   console.log(`Generated .categories/${section}.json (${categories.length} categories, ${pages.length} pages)`)
 }
