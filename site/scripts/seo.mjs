@@ -53,6 +53,20 @@ export function bylineOf(html) {
   return { authors, published: /<time datetime="(\d{4}-\d{2}-\d{2})"/.exec(header)?.[1] }
 }
 
+/** The films an article shows, from the `<video>` that `components/Film.astro` draws. */
+export function filmsOf(html, origin) {
+  return [...html.matchAll(/<video\b[^>]*\bdata-film="[^>]*>/g)].map(([tag]) => {
+    const { attrs } = parseFragment(tag + '</video>').childNodes[0]
+    const attr = name => attrs.find(item => item.name === name)?.value
+    const film = {
+      name: attr('aria-label'), description: attr('data-description'), uploadDate: attr('data-uploaded'), duration: attr('data-duration'),
+      contentUrl: attr('src') && new URL(attr('src'), origin).href, thumbnailUrl: attr('poster') && new URL(attr('poster'), origin).href
+    }
+    for (const [key, value] of Object.entries(film)) if (!value) throw new Error(`A film has no ${key}: ${tag}`)
+    return film
+  })
+}
+
 /**
  * Completes each page's social card with its document type and the size and text alternative of a local PNG.
  * Preserve the shared shell's canonical URL, locale and other existing metadata when adding missing fields.
@@ -239,7 +253,7 @@ export async function writeSeoIn(directory, origin) {
     const list = section && !slug ? listOf(readFileSync(join(directory, index), 'utf8'), page.url, pages) : undefined
     const json = JSON.stringify(structuredData({
       origin, kind: !section ? 'home' : slug ? section === 'blog' ? 'post' : 'article' : 'overview', url: page.url, title: page.title, description: page.description,
-      image: page.image && new URL(page.image, origin).href, locale: page.locale, dates, crumbs, keywords, list, authors: byline?.authors
+      image: page.image && new URL(page.image, origin).href, locale: page.locale, dates, crumbs, keywords, list, authors: byline?.authors, films: filmsOf(html, origin)
     })).replaceAll('<', '\\u003c')
     links.push(`<script type="application/ld+json">${json}</script>`)
     const added = links.filter(tag => !html.slice(0, page.end).includes(tag)).join('')

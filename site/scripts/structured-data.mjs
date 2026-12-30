@@ -58,7 +58,8 @@ const itemList = items => ({
  * which people sign: `authors`); `crumbs` leads from the home page to this one. `keywords` are the other names an
  * article says it has, and `list` is what an overview shows, in its order. A date that is not known is left out.
  */
-export function structuredData({ origin, kind, url, title, description, image, locale, dates, crumbs, keywords, list, authors }) {
+export function structuredData({ origin, kind, url, title, description, image, locale, dates, crumbs, keywords, list, authors, films = [] }) {
+  const filmId = index => `${url}#film-${index + 1}`
   const common = {
     '@id': url + '#page',
     url,
@@ -70,10 +71,10 @@ export function structuredData({ origin, kind, url, title, description, image, l
     about: { '@id': identifiers(origin).software }
   }
   const page = kind === 'article' || kind === 'post'
-    ? { '@type': kind === 'post' ? 'BlogPosting' : 'TechArticle', headline: title, ...common, mainEntityOfPage: url, ...keywords?.length && { keywords }, author: authors?.length ? authors.map(author => ({ '@type': 'Person', ...author })) : { '@id': publisher['@id'] }, publisher: { '@id': publisher['@id'] } }
+    ? { '@type': kind === 'post' ? 'BlogPosting' : 'TechArticle', headline: title, ...common, mainEntityOfPage: url, ...keywords?.length && { keywords }, author: authors?.length ? authors.map(author => ({ '@type': 'Person', ...author })) : { '@id': publisher['@id'] }, publisher: { '@id': publisher['@id'] }, ...films.length && { video: films.map((_, index) => ({ '@id': filmId(index) })) } }
     : { '@type': kind === 'overview' ? 'CollectionPage' : 'WebPage', name: title, ...common, ...list?.length && { mainEntity: itemList(list) } }
   return {
     '@context': 'https://schema.org',
-    '@graph': [page, ...crumbs ? [breadcrumbs(crumbs)] : [], website(origin), software(origin), publisher]
+    '@graph': [page, ...films.map((film, index) => ({ '@type': 'VideoObject', '@id': filmId(index), ...film, inLanguage: languageOf(locale), publisher: { '@id': publisher['@id'] } })), ...crumbs ? [breadcrumbs(crumbs)] : [], website(origin), software(origin), publisher]
   }
 }

@@ -72,7 +72,9 @@ points these links at the reader's language.
 
 Translate the prose, table cells, list items, and the reader-facing props:
 `title` and `caption` of previews and figures, the words inside a `GuideFigure`,
-and `alt` text. A preview `title` that is a file name stays as it is.
+the `title`, `description` and list of a `Film`, and `alt` text. When a film has
+no cut in the page's language, its `description` says that the words in it are
+English. A preview `title` that is a file name stays as it is.
 Write homepage copy for the local audience with short headings and direct
 language. Guide articles lead with the reader's task. Reference pages keep
 class names and browser behavior precise and put conditions before actions.

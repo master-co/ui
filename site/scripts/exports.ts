@@ -22,6 +22,7 @@ import { example as exampleOf, exampleFiles, exampleSetup } from '../utils/examp
 import { previewMarkdown } from '../utils/preview-markdown.ts'
 import { anchorMarkdown } from '../utils/anchor-markdown.ts'
 import { figureMarkdown } from '../utils/figure-markdown.ts'
+import { filmMarkdown } from '../utils/films.ts'
 import { promptMarkdown } from '../utils/prompt-markdown.ts'
 import { benchmarkMarkdown } from '../utils/benchmark.ts'
 import { languageOf, locales, nameOfLocale } from '@master/internal-site/common/locales.js'
@@ -189,7 +190,7 @@ function mdxMarkdown(source: string, title: string, description: string, locale 
       .replace(/^<FrameworkPreview name="([^"]+)"[\s\S]*?\/>/gm, (_, name) => `\`\`\`svelte\n${exampleSource(name)}\n\`\`\``)
       .replace(/^<ComponentSource name="([^"]+)"(?: directory="([^"]+)")? \/>/gm, (_, name, directory = 'components') => `\`\`\`css\n${read(join(ui, directory, name + '.css')).trim()}\n\`\`\``)
       .replace(/^<Contract\w* [^>]*\/>/gm, '')
-    return figureMarkdown(promptMarkdown(previewMarkdown(embedded, { example: id => exampleMarkdown(id, locale) })))
+    return filmMarkdown(figureMarkdown(promptMarkdown(previewMarkdown(embedded, { example: id => exampleMarkdown(id, locale) }))), origin, locale)
   })
   return `# ${title}\n\n${description}\n\n${anchorMarkdown(prose.trim(), origin)}\n`
 }

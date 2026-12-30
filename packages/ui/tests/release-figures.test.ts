@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import releases from '../../../site/utils/release-figures.json' with { type: 'json' }
+import { filmMarkdown, filmOf } from '../../../site/utils/films.ts'
 
 /**
  * The numbers in the blog's drawings come from a file or from a package, but the words around them are typed. Each is
@@ -80,4 +81,24 @@ test('the sizes the blueprint drawings write are those of the stylesheet', () =>
     const text = figure(post('2-6', locale), 'card-corners')
     assert.ok(text.includes(String(kept)) && text.includes(String(followed)), `${locale}: ${kept} and ${followed}`)
   }
+})
+
+test('each film an article shows is served, small enough to press play on, and exported as a link', () => {
+  const served = new Set<string>()
+  for (const version of ['2', '2-1', '2-2', '2-3', '2-4', '2-5', '2-6']) for (const locale of locales) {
+    const source = post(version, locale)
+    for (const [, name] of source.matchAll(/^<Film name="([\w-]+)"/gm)) {
+      const film = filmOf(name, locale)
+      for (const path of [film.src, film.poster]) {
+        const file = new URL(`public${path}`, site)
+        assert.ok(existsSync(file), path)
+        served.add(path.slice('/film/'.length))
+      }
+      assert.ok(statSync(new URL(`public${film.src}`, site)).size <= 5_000_000, `${film.src} is over 5 MB`)
+      assert.ok(statSync(new URL(`public${film.poster}`, site)).size <= 100_000, `${film.poster} is over 100 kB`)
+      assert.ok(filmMarkdown(source, 'https://ui.master.co', locale).includes(`](https://ui.master.co${film.src})**`))
+    }
+  }
+  assert.deepEqual(readdirSync(new URL('public/film/', site)).filter(file => !file.startsWith('.')).sort(), [...served].sort())
+  assert.throws(() => filmMarkdown('<Film name="eight-details" />', '', 'en'), /standalone tags/)
 })

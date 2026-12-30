@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { datesOf, postDatesOf, readHistory } from '../scripts/page-dates.mjs'
 import { describe, openingOf, widthOf } from '../scripts/page-description.mjs'
-import { bylineOf, completeGraph, descriptionsOf, editionOf, headTitleOf, listOf, namesIn, pageOf, pngSize, renderSitemap, withDescription, withHeadTitle } from '../scripts/seo.mjs'
+import { filmsOf, bylineOf, completeGraph, descriptionsOf, editionOf, headTitleOf, listOf, namesIn, pageOf, pngSize, renderSitemap, withDescription, withHeadTitle } from '../scripts/seo.mjs'
 import { structuredData } from '../scripts/structured-data.mjs'
 
 const origin = 'https://ui.master.co'
@@ -59,6 +59,25 @@ test('a post says who signed it and the day it shows', () => {
   assert.equal(post.datePublished.slice(0, 10), '2026-12-26')
   assert.equal(post.dateModified.slice(0, 10), '2026-12-30')
   assert.deepEqual(post.author, [{ '@type': 'Person', name: 'Ada', url: 'https://example.com/ada' }])
+})
+
+test('a film in a post is described as a video, and the post names it', () => {
+  const video = '<video class="film-video" src="/film/eight-details.mp4" poster="/film/eight-details.webp" width="864" height="1080" controls playsinline preload="none"'
+    + ' aria-label="Eight &amp; more" data-film="eight-details" data-duration="PT36S" data-uploaded="2026-12-30" data-description="36 seconds."></video>'
+  const films = filmsOf(page('', video), origin)
+  assert.deepEqual(films, [{
+    name: 'Eight & more', description: '36 seconds.', uploadDate: '2026-12-30', duration: 'PT36S',
+    contentUrl: 'https://ui.master.co/film/eight-details.mp4', thumbnailUrl: 'https://ui.master.co/film/eight-details.webp'
+  }])
+  assert.deepEqual(filmsOf(page('', '<video src="/demo/moonrise.mp4"></video>'), origin), [])
+  assert.throws(() => filmsOf('<video data-film="x" src="/film/x.mp4">', origin), /no name/)
+  const url = origin + '/tw/blog/master-ui-v2-5'
+  const { '@graph': graph } = structuredData({ origin, kind: 'post', url, title: 'Master UI 2.5', description: 'Porcelain.', locale: 'tw', crumbs: [], films })
+  const film = graph.find(node => node['@type'] === 'VideoObject')
+  assert.equal(film.inLanguage, 'zh-TW')
+  assert.deepEqual(graph.find(node => node['@type'] === 'BlogPosting').video, [{ '@id': film['@id'] }])
+  const plain = structuredData({ origin, kind: 'post', url, title: 'Master UI 2.5', description: 'Porcelain.', locale: 'tw', crumbs: [] })['@graph']
+  assert.ok(!plain.some(node => node['@type'] === 'VideoObject' || node.video))
 })
 
 test('a PNG card the site serves gets its size and its text alternative', () => {
