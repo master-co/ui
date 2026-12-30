@@ -51,6 +51,26 @@ Avoid claims such as “every token” or “works without JavaScript” unless 
 - Use [master-ui-doc-illustrations](../master-ui-doc-illustrations/SKILL.md) when a relationship needs a drawing: token scope, theme overrides, contract versus implementation, or a sequence that a specimen cannot show. A short paragraph or an existing preview may already be enough. There is no figure quota.
 - Use [master-ui-covers](../master-ui-covers/SKILL.md) for catalog cover drawings. A cover identifies a component, layout or block; it does not establish a technical claim.
 
+## Release articles
+
+A post in `site/content/blog/` explains one minor release: what changed, why, and what to do about it. It does not list every change.
+
+- Go through the post section by section and ask what the words cannot show. Add a specimen, a figure or real command output there, and leave a section alone when its text or code already does the job. One figure teaches one thing.
+- Show command output only after running that version of the command, and quote what it printed.
+- Keep the wording of numbers to their source, as [master-ui-doc-illustrations](../master-ui-doc-illustrations/SKILL.md) describes.
+
+### Films
+
+`<Film name="…" title="…" description="…">` shows a film with a list of what it shows, in the order it is shown. The list is the film's text alternative. It is also what search, Markdown and a reader who does not press play get, so it has to be complete.
+
+- Use a film only when its content belongs to that release. Watch it against the article first. If they disagree, leave it out.
+- Put the file in `site/public/film/` and name it in `site/utils/films.ts`, with its length and upload date. Encode it at 864 × 1080, H.264 with `faststart`, at most 5 MB, with a WebP poster of at most 100 kB.
+- A film never plays by itself, and nothing but the poster loads before a reader presses play.
+- When the words in the film are set in another language, add `<name>.<locale>.mp4` and its poster, and list the locale. In a language without its own cut, the description says that the words in the film are English.
+- A new cut takes a new name, because browsers keep these files for a month.
+
+`scripts/seo.mjs` turns the player's attributes into a `VideoObject`, and `filmMarkdown` writes the film as a link in Markdown. Tests check the files, their sizes and both outputs.
+
 ## Integrate and verify
 
 Author pages in `site/content/<section>/<slug>/content.mdx` and sibling `metadata.ts`, with explicit MDX imports. Default to the site's English; preserve identifiers and anchors in requested translations. A content edit normally uses the existing page template.
