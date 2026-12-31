@@ -252,7 +252,8 @@ export function mount(root) {
     settle(`${words}${counted()}.`)
     const body = find('body')
     // The column stands as far from the top there as it does while it is stuck, so nothing moves under the pointer.
-    if (body.getBoundingClientRect().top < parseFloat(getComputedStyle(body).scrollMarginTop)) body.scrollIntoView({ behavior: 'instant', block: 'start' })
+    const place = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0) + parseFloat(getComputedStyle(body).scrollMarginTop)
+    if (body.getBoundingClientRect().top < place) body.scrollIntoView({ behavior: 'instant', block: 'start' })
   }
 
   function clear() {
