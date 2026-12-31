@@ -16,6 +16,9 @@
  * the series the chart is about instead: the marks of the others carry `chart-series-dim` and step back, as they
  * do beside the pointer, keeping their colors, their order and their places in the legend and the readout.
  *
+ * Two lines or more, and two areas, are each named where they end, beside the plot, as a slope's are, so none is told
+ * by its color alone: a layer of a stack is named at its middle. `names: false` leaves the names to the legend.
+ *
  * `references` are drawn over the marks: a dashed line at a value of the scale, a band between two, a line at a
  * label. The scale grows to hold them. Where one series is drawn, each point says which side of a value it is on,
  * and the point at a label a reference names says that label after its own.
@@ -33,7 +36,7 @@
 /** @typedef {import('./chart-core.js').ChartEntry} ChartEntry */
 
 /** @param {ChartKit} kit */
-function form({ type, config, layout, shown, format, dim, legend, valueAxis, nameAxis, references, against, noted, time, scale, logScale, moment, curve, segments, runs, round, percent, clamp, real, width, numbers }) {
+function form({ type, config, layout, all, shown, format, dim, legend, valueAxis, nameAxis, references, against, noted, time, scale, logScale, moment, curve, segments, runs, round, percent, clamp, real, width, brief, spread, numbers }) {
   const kindOf = (/** @type {ChartEntry} */ series) => series.type ?? (type === 'area' ? 'area' : type === 'bar' ? 'bar' : 'line')
   const given = config.labels ?? []
   // Moments name the points, each as fine as the finest of them, unless the page gave a name of its own.
@@ -352,6 +355,24 @@ function form({ type, config, layout, shown, format, dim, legend, valueAxis, nam
       cursor: lines.length ? { x1: percent(center), y1: '0', x2: percent(center), y2: '100%' } : null,
       marks,
     })
+  }
+
+  // Each line and area says its name where it ends: in the room beside the plot, or after its last point where it
+  // ends sooner. The room is that of every name, so the plot keeps its width as the legend hides one.
+  const naming = all.filter((series) => kindOf(series) !== 'bar')
+  if (config.names !== false && naming.length > 1) {
+    /** @type {{ y: number, text: string }[]} */
+    const ends = []
+    for (const series of lines) {
+      const last = order.findLast((index) => value(series, index) !== null)
+      if (last === undefined) continue
+      const span = /** @type {{ from: number, to: number }[]} */ (spans.get(series.index))[last]
+      const y = 1 - at(stacked && kindOf(series) === 'area' ? (span.from + span.to) / 2 : span.to)
+      if (last === order[order.length - 1]) ends.push({ y, text: brief(series.name) })
+      else layout.values.push({ text: brief(series.name), classes: 'chart-value chart-value-across chart-value-name', x: percent(middle(last)), y: percent(y) })
+    }
+    for (const end of spread(ends, 1, Math.min(0.09, 1 / ends.length))) layout.values.push({ text: end.text, classes: 'chart-value chart-value-across chart-value-name', x: '100%', y: percent(end.y) })
+    layout.tail = Math.max(layout.tail, ...naming.map((series) => width(brief(series.name))))
   }
 
   references({

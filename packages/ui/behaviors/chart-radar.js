@@ -1,6 +1,6 @@
 /**
  * Chart form: a radar. A spoke to each label, a ring at each tick, and each series an outline around the middle
- * with a wash of the same color.
+ * with a wash of the same color. Several series are told apart by the shape of the dots at their corners as well.
  */
 
 /** @typedef {import('./chart-core.js').ChartKit} ChartKit */
@@ -9,7 +9,7 @@
 const tau = Math.PI * 2
 
 /** @param {ChartKit} kit */
-function form({ config, layout, shown, format, dim, tickFormat, legend, scale, runs, pen, round, clamp, real }) {
+function form({ config, layout, shown, format, dim, tickFormat, legend, scale, runs, pen, round, clamp, real, all, shape }) {
   // A square in the middle of a plot of full width, so the names around it have room beside it.
   layout.classes = 'chart-plot chart-plot-radar'
   layout.radial = true
@@ -66,7 +66,7 @@ function form({ config, layout, shown, format, dim, tickFormat, legend, scale, r
       const share = clamp(axis.at(number), 0, 1)
       const [x, y] = place(index, share)
       const text = format(number, series)
-      marks.push({ kind: 'dot', classes: 'chart-dot chart-dot-quiet', category: series.category, name: series.name, value: text, cx: round(x), cy: round(y), r: 1.5 })
+      marks.push({ kind: 'dot', classes: `chart-dot${all.length > 1 ? `${shape(series).dot}${dim(series)}` : ' chart-dot-quiet'}`, square: shape(series).square, category: series.category, name: series.name, value: text, cx: round(x), cy: round(y), r: 1.5 })
       said.push(shown.length > 1 ? `${series.name} ${text}` : text)
       far = Math.max(far, share)
     }
@@ -88,7 +88,7 @@ function form({ config, layout, shown, format, dim, tickFormat, legend, scale, r
       marks,
     })
   }
-  legend(() => ({ mark: 'chart-key-mark chart-key-line' }))
+  legend((series) => ({ mark: `chart-key-mark chart-key-dot${shape(series).key}` }))
 }
 
 export const chartRadar = Object.assign(form, { types: ['radar'] })

@@ -14,7 +14,7 @@
 /** @typedef {import('./chart-core.js').ChartMark} ChartMark */
 
 /** @param {ChartKit} kit */
-function form({ config, layout, shown, format, dim, nameAxis, scale, round, percent, clamp, real, width, brief, add }) {
+function form({ config, layout, shown, format, dim, nameAxis, scale, round, percent, clamp, real, width, brief, spread, add }) {
   const labels = config.labels ?? []
   const count = Math.max(2, labels.length, ...shown.map((series) => series.values?.length ?? 0))
   const numbers = shown.flatMap((series) => (series.values ?? []).filter(real))
@@ -26,22 +26,6 @@ function form({ config, layout, shown, format, dim, nameAxis, scale, round, perc
   nameAxis(Array.from({ length: count }, (_, index) => labels[index] ?? ''), middle, { edges: true })
   for (let index = 0; index < count; index++) layout.grid.push({ x1: percent(middle(index)), y1: '0', x2: percent(middle(index)), y2: '100%', base: false })
 
-  /**
-   * Labels down one side, each as near its line's end as the ones above it allow. Labels pushed past the lowest
-   * end a line can have go back up, as far as the ones below them need, so none is pushed off the plot.
-   * @param {{ y: number, text: string }[]} ends
-   */
-  const spread = (ends) => {
-    const sorted = [...ends].sort((a, b) => a.y - b.y)
-    const apart = 0.075
-    for (let index = 1; index < sorted.length; index++) sorted[index].y = Math.max(sorted[index].y, sorted[index - 1].y + apart)
-    const foot = at(axis.start)
-    if (sorted.length && sorted[sorted.length - 1].y > foot) {
-      sorted[sorted.length - 1].y = foot
-      for (let index = sorted.length - 2; index >= 0; index--) sorted[index].y = Math.min(sorted[index].y, sorted[index + 1].y - apart)
-    }
-    return sorted
-  }
   /** @type {{ y: number, text: string }[]} */
   const first = []
   /** @type {{ y: number, text: string }[]} */
@@ -86,8 +70,9 @@ function form({ config, layout, shown, format, dim, nameAxis, scale, round, perc
       marks,
     })
   })
-  for (const end of spread(first)) layout.values.push({ text: end.text, classes: 'chart-value chart-value-before', x: '0', y: percent(end.y) })
-  for (const end of spread(last)) layout.values.push({ text: end.text, classes: 'chart-value chart-value-across', x: '100%', y: percent(end.y) })
+  const foot = at(axis.start)
+  for (const end of spread(first, foot, 0.075)) layout.values.push({ text: end.text, classes: 'chart-value chart-value-before', x: '0', y: percent(end.y) })
+  for (const end of spread(last, foot, 0.075)) layout.values.push({ text: end.text, classes: 'chart-value chart-value-across', x: '100%', y: percent(end.y) })
   layout.gutter = Math.max(0, ...first.map((end) => width(end.text)))
   layout.tail = Math.max(0, ...last.map((end) => width(end.text)))
   // The points stand in the canvas, where a line can be a path; it stretches, and their strokes do not.

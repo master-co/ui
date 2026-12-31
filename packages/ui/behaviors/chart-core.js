@@ -103,6 +103,7 @@ import { trusted } from './internal.js'
  * @property {number} [xTicks]
  * @property {(value: number) => string} [xFormat]
  * @property {boolean} [dots] A line's points are always marked, not only the one under the pointer.
+ * @property {boolean} [names] Whether each line and each area is named where it ends, beside the plot, so none is told by its color alone. With two of them or more by default; false leaves the names to the legend.
  * @property {boolean} [values] Every bar's value is written at its end, and every cell's value on a heatmap's cell, in a plot wide enough for the widest of them. A bullet writes each row's value after the plot, a pyramid both of a row's at the outer ends of its bars, where the halves keep room enough to be read, a diverging chart each share on its part where it fits, and a strip plot each median beside its rule, where the rows are far enough apart. A Sankey diagram writes each stage's value after its name unless this is false.
  * @property {number} [current] The index of the point that is the point of the chart: it is marked `aria-current`.
  * @property {number} [partial] The index of a point whose period is still running, such as this month so far, counted as `current` is. In a line, an area or a bar chart its bars are hatched and the line into it and out of it is dashed, so it is not read as a fall, and its name says so. A series with a `partial` of its own keeps that one instead.
@@ -151,6 +152,7 @@ import { trusted } from './internal.js'
  * @property {string} [y1]
  * @property {string} [x2]
  * @property {string} [y2]
+ * @property {boolean} [square] A dot drawn as a square, upright or on its corner: its classes say which.
  * @property {string} [d] A path.
  * @property {number} [stroke] A ring's width, in the canvas' units.
  * @property {number} [tone] How much of its color the mark takes, in percent: it is passed on as `--chart-tone`.
@@ -242,6 +244,8 @@ import { trusted } from './internal.js'
  * @property {typeof real} real
  * @property {typeof width} width
  * @property {typeof brief} brief
+ * @property {typeof spread} spread
+ * @property {(series: ChartEntry) => { dot: string, key: string, square: boolean }} shape The shape a series' dots take, by its place among those that are not quiet, so that two are told apart without their colors: the classes its dots and its key's mark carry beside their own, and whether the dot is a square. A round dot, with no class, in a chart of one series.
  * @property {typeof cut} cut
  * @property {typeof add} add
  * @property {typeof span} span
@@ -452,6 +456,32 @@ function brief(text) {
   let room = 17
   return `${letters.slice(0, letters.findIndex((letter) => (room -= wide(letter)) < 0)).join('')}…`
 }
+
+/**
+ * Names down one side of the plot, each as near its line's end as the ones over it allow. Names pushed past the
+ * lowest place one can have go back up, as far as the ones under them need, so none is pushed off the plot.
+ * @template {{ y: number, text: string }} T
+ * @param {T[]} ends @param {number} foot The lowest place, as a share of the plot. @param {number} apart How far apart two stand, as the same share.
+ */
+function spread(ends, foot, apart) {
+  const sorted = [...ends].sort((a, b) => a.y - b.y)
+  for (let index = 1; index < sorted.length; index++) sorted[index].y = Math.max(sorted[index].y, sorted[index - 1].y + apart)
+  if (sorted.length && sorted[sorted.length - 1].y > foot) {
+    sorted[sorted.length - 1].y = foot
+    for (let index = sorted.length - 2; index >= 0; index--) sorted[index].y = Math.min(sorted[index].y, sorted[index + 1].y - apart)
+  }
+  return sorted
+}
+
+/** The shapes of dots, in the order series take them: a dot, a ring, and a square on its corner and upright, each filled and then hollow. */
+const shapes = [
+  { dot: '', key: '', square: false },
+  { dot: ' chart-dot-hollow', key: ' chart-key-hollow', square: false },
+  { dot: ' chart-dot-diamond', key: ' chart-key-diamond', square: true },
+  { dot: ' chart-dot-diamond chart-dot-hollow', key: ' chart-key-diamond chart-key-hollow', square: true },
+  { dot: ' chart-dot-square', key: ' chart-key-square', square: true },
+  { dot: ' chart-dot-square chart-dot-hollow', key: ' chart-key-square chart-key-hollow', square: true },
+]
 
 /**
  * A scale from a round number to a round number, with a tick at each round step between them. A scale of values
@@ -942,6 +972,9 @@ export function chartLayout(config = {}) {
 
   /** @type {ChartKit['tickFormat']} */
   const tickFormat = (ticks, own) => own ?? figures(config.locale, ticks)
+
+  /** @type {ChartKit['shape']} */
+  const shape = (series) => shapes[all.length > 1 && !series.quiet ? loud.indexOf(given[series.index]) % shapes.length : 0]
 
   /** @type {ChartKit['legend']} */
   const legend = (describe, order = [...all.filter((series) => !series.quiet), ...all.filter((series) => series.quiet)]) => {
@@ -1491,7 +1524,7 @@ export function chartLayout(config = {}) {
     }
   }
 
-  form({ type, config, layout, all, shown, format, dim, tickFormat, legend, valueAxis, nameAxis, references, against, noted, time, scale, logScale, moment, curve, segments, runs, pen, sector, circle, round, percent, clamp, real, width, brief, cut, add, span, numbers })
+  form({ type, config, layout, all, shown, format, dim, tickFormat, legend, valueAxis, nameAxis, references, against, noted, time, scale, logScale, moment, curve, segments, runs, pen, sector, circle, round, percent, clamp, real, width, brief, spread, shape, cut, add, span, numbers })
 
   // Values over columns stand side by side as the names under them do, but at the heights of their bars. Two that are
   // near one height and closer than they are wide would be written over each other: from the plot that parts the
@@ -1596,6 +1629,7 @@ function plotMarkup(layout) {
     // What only this mark knows, a share of its color or a bubble's size, goes on as a custom property.
     const style = [mark.tone === undefined ? '' : `--chart-tone: ${mark.tone}%`, mark.size === undefined ? '' : `--chart-dot: ${mark.size}px`].filter(Boolean).join('; ') || undefined
     if (mark.kind === 'bar') return element('rect', { class: classes, x: mark.x, y: mark.y, width: mark.width, height: mark.height, style, ...named(mark) })
+    if (mark.kind === 'dot' && mark.square) return element('rect', { class: classes, x: mark.cx, y: mark.cy, width: (mark.r ?? 4) * 2, height: (mark.r ?? 4) * 2, style, ...named(mark) })
     if (mark.kind === 'dot') return element('circle', { class: classes, cx: mark.cx, cy: mark.cy, r: mark.r, style, ...named(mark) })
     if (mark.kind === 'line') return element('line', { class: classes, x1: mark.x1, y1: mark.y1, x2: mark.x2, y2: mark.y2, style, ...named(mark) })
     return element('path', { class: classes, d: mark.d, 'stroke-width': mark.stroke, pathLength: mark.kind === 'arc' ? 1 : undefined, style, ...named(mark) })

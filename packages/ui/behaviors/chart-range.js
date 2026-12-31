@@ -18,7 +18,7 @@
 /** @typedef {import('./chart-core.js').ChartConfig} ChartConfig */
 
 /** @param {ChartKit} kit */
-function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis, scale, percent, clamp, real, width, add }) {
+function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis, scale, percent, clamp, real, width, shape, add }) {
   const labels = config.labels ?? []
   const dumbbell = type === 'dumbbell'
   const across = !!config.horizontal
@@ -64,7 +64,7 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
       highest = Math.max(highest, to)
       const text = dumbbell ? format(ends[0], series) : `${format(ends[0], series)}–${format(ends[1], series)}`
       said.push(shown.length > 1 ? `${series.name} ${text}` : text)
-      if (dumbbell) return marks.push({ kind: 'dot', classes: 'chart-dot', category: series.category, name: series.name, value: text, cx: percent(across ? from : center), cy: percent(across ? center : 1 - from), r: 4 })
+      if (dumbbell) return marks.push({ kind: 'dot', classes: `chart-dot${shape(series).dot}`, square: shape(series).square, category: series.category, name: series.name, value: text, cx: percent(across ? from : center), cy: percent(across ? center : 1 - from), r: 4 })
       const start = center - group / 2 + slot * (thick + space)
       const length = Math.max(to - from, 0.006)
       marks.push(across
@@ -100,7 +100,7 @@ function form({ type, config, layout, shown, format, legend, valueAxis, nameAxis
       marks,
     })
   }
-  legend(() => (dumbbell ? { mark: 'chart-key-mark chart-key-dot' } : {}))
+  legend((series) => (dumbbell ? { mark: `chart-key-mark chart-key-dot${shape(series).key}` } : {}))
 }
 
 /**

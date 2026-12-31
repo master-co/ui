@@ -12,7 +12,7 @@
 /** @typedef {import('./chart-core.js').ChartData} ChartData */
 
 /** @param {ChartKit} kit */
-function form({ config, layout, all, shown, format, tickFormat, legend, valueAxis, references, time, scale, logScale, moment, round, percent, clamp, real }) {
+function form({ config, layout, all, shown, format, tickFormat, legend, valueAxis, references, time, scale, logScale, moment, round, percent, clamp, real, shape }) {
   // A dot is counted as the data holds it, series after series, so its index holds when the legend hides a series.
   /** @type {Map<number, number>} */
   const places = new Map()
@@ -68,7 +68,7 @@ function form({ config, layout, all, shown, format, tickFormat, legend, valueAxi
       reach: 0,
       hit: { cx: percent(cx), cy: percent(cy), r: Math.max(12, (size ?? 0) + 4) },
       cursor: null,
-      marks: [{ kind: 'dot', classes: size === undefined ? 'chart-dot' : 'chart-dot chart-dot-bubble', category: series.category, name: series.name, value: text, cx: percent(cx), cy: percent(cy), r: size ?? 4, size }],
+      marks: [{ kind: 'dot', classes: `chart-dot${size === undefined ? '' : ' chart-dot-bubble'}${shape(series).dot}`, square: shape(series).square, category: series.category, name: series.name, value: text, cx: percent(cx), cy: percent(cy), r: size ?? 4, size }],
     })
   })
   // Large bubbles are drawn first, so a small one over a large one can still be reached.
@@ -83,7 +83,7 @@ function form({ config, layout, all, shown, format, tickFormat, legend, valueAxi
     },
   })
 
-  legend(() => ({ mark: 'chart-key-mark chart-key-dot' }))
+  legend((series) => ({ mark: `chart-key-mark chart-key-dot${shape(series).key}` }))
 }
 
 /**

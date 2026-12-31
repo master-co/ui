@@ -302,6 +302,37 @@ test('chartLayout: a point that is a series keeps its index when the legend hide
   assert.match(chartMarkup(sun), /data-series="0" data-child="2"/)
 })
 
+test('chartLayout: two lines or areas are named where they end, so none is told by its color alone', () => {
+  const labels = ['Mon', 'Tue', 'Wed']
+  const series = [{ name: 'API', values: [10, 20, 40] }, { name: 'Pages', values: [30, 35, 39] }]
+  const ends = (config: ChartConfig) => chartLayout({ labels, max: 40, ...config }).values.filter(value => value.classes.includes('chart-value-name')).map(value => [value.text, value.x, value.y])
+  assert.deepEqual(ends({ type: 'line', series }), [['API', '100%', '0%'], ['Pages', '100%', '9%']], 'two that would meet are parted')
+  assert.equal(chartLayout({ type: 'line', labels, series }).tail, 5, 'the plot leaves them their room')
+  assert.equal(chartLayout({ type: 'line', labels, series, hidden: ['Pages'] }).tail, 5, 'and keeps its width as the legend hides one')
+  assert.deepEqual(ends({ type: 'area', stacked: true, max: 80, series }), [['Pages', '100%', '25.625%'], ['API', '100%', '75%']], 'a layer of a stack is named at its middle')
+  assert.deepEqual(ends({ type: 'line', series: [{ name: 'API', values: [10, 20, null] }, series[1]] }), [['API', '50%', '50%'], ['Pages', '100%', '2.5%']], 'one that ends sooner is named after its last point')
+  assert.deepEqual(ends({ type: 'line', series, names: false }), [])
+  assert.deepEqual(ends({ type: 'line', series: [series[0]] }), [], 'one line is what the title says')
+  assert.deepEqual(ends({ series: [series[0], { ...series[1], type: 'line' }] }), [], 'and a line over bars is told by its form')
+})
+
+test('chartLayout: the dots of several series take a shape each, and so do their keys', () => {
+  const series = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name, index) => ({ name, points: [{ x: index, y: index }] }))
+  const drawn = (config: ChartConfig) => {
+    const layout = chartLayout(config)
+    return [layout.points.map(point => point.marks[0].classes.replace(/^chart-dot ?/, '')), layout.legend.map(key => key.mark.replace(/^chart-key-mark chart-key-dot ?/, ''))]
+  }
+  assert.deepEqual(drawn({ type: 'scatter', series }), [
+    ['', 'chart-dot-hollow', 'chart-dot-diamond', 'chart-dot-diamond chart-dot-hollow', 'chart-dot-square', 'chart-dot-square chart-dot-hollow', ''],
+    ['', 'chart-key-hollow', 'chart-key-diamond', 'chart-key-diamond chart-key-hollow', 'chart-key-square', 'chart-key-square chart-key-hollow', ''],
+  ])
+  assert.deepEqual(drawn({ type: 'scatter', series: series.slice(0, 2), hidden: ['a'] })[0], ['chart-dot-hollow'], 'a series keeps its shape as the legend hides another')
+  assert.deepEqual(drawn({ type: 'scatter', series: [series[1]] })[0], [''], 'one series is round')
+  assert.match(chartMarkup({ type: 'scatter', series: series.slice(0, 3) }), /<rect class="chart-dot chart-dot-diamond category-teal" x="100%" y="0%" width="8" height="8"/)
+  const radar = chartLayout({ type: 'radar', labels: ['x', 'y', 'z'], series: [{ name: 'a', values: [1, 2, 3] }, { name: 'b', values: [2, 2, 2] }] })
+  assert.deepEqual(radar.points[0].marks.map(mark => mark.classes), ['chart-dot', 'chart-dot chart-dot-hollow'], 'the corners of a radar\'s shapes are marked')
+})
+
 test('chartLayout: a radar has a spoke to each name, a shape to each series and a point to each spoke', () => {
   const radar = chartLayout({ type: 'radar', max: 100, labels: ['Speed', 'Size', 'Docs', 'Safety'], series: [{ name: '2.4', values: [100, 50, 0, 50] }, { name: '2.3', values: [50, 50, 50, 50] }] })
   assert.equal(radar.classes, 'chart-plot chart-plot-radar')
@@ -396,9 +427,9 @@ test('chartLayout: a range is a bar between two values and a dumbbell two dots o
   assert.equal(range.grid.some(line => line.base), false, 'a scale that does not start at zero has no baseline')
 
   const dumbbell = chartLayout({ type: 'dumbbell', horizontal: true, labels: ['Design'], series: [{ name: '2019', values: [60] }, { name: '2024', values: [80] }], min: 40, max: 80 })
-  assert.deepEqual(dumbbell.points[0].marks.map(mark => [mark.kind, mark.classes, mark.cx ?? `${mark.x1} ${mark.x2}`]), [['line', 'chart-stem', '50% 100%'], ['dot', 'chart-dot', '50%'], ['dot', 'chart-dot', '100%']])
+  assert.deepEqual(dumbbell.points[0].marks.map(mark => [mark.kind, mark.classes, mark.cx ?? `${mark.x1} ${mark.x2}`]), [['line', 'chart-stem', '50% 100%'], ['dot', 'chart-dot', '50%'], ['dot', 'chart-dot chart-dot-hollow', '100%']])
   assert.equal(dumbbell.points[0].text, 'Design: 2019 60, 2024 80')
-  assert.deepEqual(dumbbell.legend.map(key => key.mark), ['chart-key-mark chart-key-dot', 'chart-key-mark chart-key-dot'])
+  assert.deepEqual(dumbbell.legend.map(key => key.mark), ['chart-key-mark chart-key-dot', 'chart-key-mark chart-key-dot chart-key-hollow'])
 })
 
 test('chartLayout: a slope is a line to a series, named at its last end, and its labels are kept apart', () => {
@@ -1070,7 +1101,7 @@ test('chartLayout: with change a dumbbell and a slope write the change from the 
   const pay = { type: 'dumbbell', labels: ['Build', 'Deploy'], change: true, series: [{ name: '2024', values: [40, 12] }, { name: '2025', values: [52, 9] }] } as const
   const layout = chartLayout(pay)
   assert.deepEqual(layout.points.map(point => point.text), ['Build: 2024 40, 2025 52, Change +12', 'Deploy: 2024 12, 2025 9, Change -3'])
-  assert.deepEqual(layout.points[0].marks.map(mark => [mark.classes, mark.name ?? null]), [['chart-stem', null], ['chart-dot', '2024'], ['chart-dot', '2025'], ['chart-whisker', 'Change']], 'the readout says it last, from a mark of no length')
+  assert.deepEqual(layout.points[0].marks.map(mark => [mark.classes, mark.name ?? null]), [['chart-stem', null], ['chart-dot', '2024'], ['chart-dot chart-dot-hollow', '2025'], ['chart-whisker', 'Change']], 'the readout says it last, from a mark of no length')
   assert.deepEqual(layout.values.map(value => [value.text, value.classes, value.y]), [['+12', 'chart-value', '13.333%'], ['-3', 'chart-value', '80%']], 'over the higher end')
   const across = chartLayout({ ...pay, horizontal: true })
   assert.deepEqual(across.values.map(value => [value.text, value.classes, value.x]), [['+12', 'chart-value chart-value-across', '86.667%'], ['-3', 'chart-value chart-value-across', '20%']], 'beyond the end further along')
@@ -1519,7 +1550,7 @@ test('chart: given series, it writes the plot, the readout and the legend into t
   assert.equal(all('.chart-line').length, 2)
   assert.equal(one('.chart-tip').hidden, true)
   assert.equal(all('.chart-key-input').length, 2)
-  assert.equal(root.querySelector('.chart-body')!.getAttribute('style'), '--chart-gutter: 3; --chart-tail: 0;')
+  assert.equal(root.querySelector('.chart-body')!.getAttribute('style'), '--chart-gutter: 3; --chart-tail: 5;', 'with room for the names at the lines\' ends')
   assert.deepEqual(all('.chart-point').map((point: Element) => point.getAttribute('tabindex')), ['0', '-1', '-1', '-1', '-1', '-1', '-1'], 'one point is a stop in the tab order')
   assert.deepEqual(errors, [])
 })
