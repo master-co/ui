@@ -74,6 +74,9 @@ export async function textContrast(page: Page): Promise<{ count: number, unread:
       if (element.closest(':disabled, [aria-disabled="true"], [inert], .sr-only') || (element.closest('label') as HTMLLabelElement | null)?.control?.matches(':disabled')) continue
       const style = getComputedStyle(element)
       if (style.clipPath.includes('50%')) continue
+      // A figure wider than its bar or its cell is clipped away whole, from its end edge.
+      const cut = /^inset\(\S+ ([\d.]+)px/.exec(style.clipPath)
+      if (cut && Number(cut[1]) >= element.getBoundingClientRect().width) continue
       const range = document.createRange()
       range.selectNodeContents(node)
       const rects = [...range.getClientRects()].filter(rect => rect.width > 2 && rect.height > 2)
@@ -213,13 +216,17 @@ export async function focusWalk(page: Page): Promise<{ stops: number, found: Fin
       const element = document.activeElement as HTMLElement | null
       if (!element || element === document.body) return null
       element.dataset.stop ??= String(document.querySelectorAll('[data-stop]').length)
+      // A preview may show a dialog without a press, by its open attribute. On a page it is modal, and nothing under it takes focus.
+      const own = element.getBoundingClientRect()
+      const cover = document.elementFromPoint(own.x + own.width / 2, own.y + own.height / 2)?.closest('.dialog[open]')
+      const under = !!cover && !cover.contains(element) && !cover.matches(':modal')
       // The focus of a small part is often drawn on what holds it: a field's group, a label, a table's row.
       const holders: Element[] = []
       for (let at = element.parentElement; at; at = at.parentElement) if (at.matches('.rating, .choice, .chip, .segmented, .input-group, .combobox, .stepper, .composer, .switch, .tags, .otp, .swatch, .card, .list-row, .chart, .seat, .poll-option, .vote, .reaction, .scale, .dropzone, .snippet, .carousel, tr, label') && at.getBoundingClientRect().height < 500) holders.push(at)
       const boxes = [element, ...holders].map(each => each.getBoundingClientRect())
       const x = Math.max(0, Math.min(...boxes.map(box => box.x)) - 10), y = Math.max(0, Math.min(...boxes.map(box => box.y)) - 10)
       return {
-        id: element.dataset.stop, what: element.classList[0] ? `.${element.classList[0]}` : element.localName, name: (element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 30),
+        id: element.dataset.stop, under, what: element.classList[0] ? `.${element.classList[0]}` : element.localName, name: (element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 30),
         clip: { x, y, width: Math.min(innerWidth, Math.max(...boxes.map(box => box.right)) + 10) - x, height: Math.min(innerHeight, Math.max(...boxes.map(box => box.bottom)) + 10) - y },
       }
     })
@@ -231,7 +238,7 @@ export async function focusWalk(page: Page): Promise<{ stops: number, found: Fin
     if (same) continue
     last = stop.id
     stops++
-    if (stop.clip.width <= 1 || stop.clip.height <= 1) continue
+    if (stop.under || stop.clip.width <= 1 || stop.clip.height <= 1) continue
     await page.waitForTimeout(40)
     const on = (await page.screenshot({ clip: stop.clip, caret: 'hide' })).toString('base64')
     await page.evaluate(() => { const element = document.activeElement as HTMLElement; (window as any).held = element; element.addEventListener('blur', event => event.stopImmediatePropagation(), { once: true, capture: true }); element.blur() })
@@ -265,21 +272,34 @@ export async function focusWalk(page: Page): Promise<{ stops: number, found: Fin
   return { stops, found }
 }
 
-/** 2.4.11: Tab to the end and back, and find each stop none of which can be seen where it stands. */
+/**
+ * 2.4.11: Tab to the end and back, and find each stop none of which can be seen where it stands. What a reader opened,
+ * a popover or a dialog, may stand over the page, since Escape puts it away (the criterion's own note).
+ */
 export async function hiddenFocus(page: Page): Promise<Finding[]> {
   const found: Finding[] = []
+  const look = () => page.evaluate(() => {
+    const element = document.activeElement as HTMLElement | null
+    if (!element || element === document.body) return null
+    const own = element.getBoundingClientRect(), rect = own.width > 3 ? own : (element.closest('label') ?? element).getBoundingClientRect()
+    const shares = [.02, .25, .5, .75, .98]
+    // What takes no pointer is never what a point hits, though it is there to be seen.
+    const passes = getComputedStyle(element).pointerEvents === 'none'
+    if (passes) element.style.pointerEvents = 'auto'
+    const seen = shares.some(across => shares.some(down => {
+      const at = document.elementFromPoint(rect.x + rect.width * across, rect.y + rect.height * down)
+      return at && (at === element || element.contains(at) || at.closest('label')?.contains(element) || at.closest(':popover-open, dialog[open]')?.contains(element) === false)
+    }))
+    if (passes) element.style.pointerEvents = ''
+    return { seen, what: element.classList[0] ? `.${element.classList[0]}` : element.localName, name: (element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 30) }
+  })
   for (const key of ['Tab', 'Shift+Tab']) for (let step = 0; step < 70; step++) {
     await page.keyboard.press(key)
-    const stop = await page.evaluate(() => {
-      const element = document.activeElement as HTMLElement | null
-      if (!element || element === document.body) return null
-      const own = element.getBoundingClientRect(), rect = own.width > 3 ? own : (element.closest('label') ?? element).getBoundingClientRect()
-      const shares = [.02, .25, .5, .75, .98]
-      const seen = shares.some(across => shares.some(down => { const at = document.elementFromPoint(rect.x + rect.width * across, rect.y + rect.height * down); return at && (at === element || element.contains(at) || at.closest('label')?.contains(element)) }))
-      return { seen, what: element.classList[0] ? `.${element.classList[0]}` : element.localName, name: (element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 30) }
-    })
+    let stop = await look()
     if (!stop) break
-    if (!stop.seen) found.push({ what: stop.what, detail: `${key}: "${stop.name}" is covered` })
+    // A bar that leaves once what it stands for is in view takes a moment to.
+    if (!stop.seen) { await page.waitForTimeout(400); stop = await look() }
+    if (stop && !stop.seen) found.push({ what: stop.what, detail: `${key}: "${stop.name}" is covered` })
   }
   return found
 }

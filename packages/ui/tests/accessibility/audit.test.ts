@@ -11,7 +11,7 @@ import * as known from './known.ts'
  * measured in Chromium. Each test holds what it finds to `known.ts` both ways, so a new shortcoming fails here, and
  * so does a known one that is gone, until the list and the report say so.
  *
- * Run it with `bun run test:accessibility`, about six minutes; MASTER_UI_AUDIT names the sections of the site to
+ * Run it with `bun run test:accessibility`, about eight minutes; MASTER_UI_AUDIT names the sections of the site to
  * measure (`components,charts`) while a component is worked on, and then a known one that is gone is not reported.
  */
 const only = process.env.MASTER_UI_AUDIT?.split(',')
@@ -125,14 +125,37 @@ test('3.2.1: focus on a stop opens nothing, goes nowhere and stays', async t => 
   t.diagnostic(`${stops} stops`)
 })
 
-test('2.4.11: with the scroll padding its page documents, a sticky bar covers no focus', async () => {
-  const page = await browser.newPage({ ...desktop, viewport: { width: 1280, height: 600 } })
+test('2.4.11: no sticky bar, heading or panel covers what the keys reach, in a low window and on a phone', async () => {
+  const walk = (width: number) => measure(all, { viewport: { width, height: 600 } }, hiddenFocus)
+  hold(both(await walk(1280), await walk(390)), known.hidden, '2.4.11')
+})
+
+test('2.2.1: a timed toast leaves by itself, and stays in a region that keeps its toasts', async () => {
+  // The document a preview is shown in rests every animation for a reader who asks for less motion; the library runs its clocks for them too.
+  const page = await browser.newPage({ ...desktop, reducedMotion: 'no-preference' })
   const show = await serve(page.context())
-  const article = previews().find(({ id }) => id === 'pages/terms#default')!
-  await show(page, render(article))
-  assert.notEqual((await hiddenFocus(page)).length, 0, 'the bar covers focus on its own, as the report says')
-  await show(page, render(article).replace('</head>', '<style>html { scroll-padding-top: 4.5rem }</style></head>'))
-  assert.deepEqual(await hiddenFocus(page), [])
+  const { html, ...preview } = previews().find(preview => preview.id === 'components/toast#timed')!
+  for (const [markup, stays] of [[html, false], [html.replace('toast-region"', 'toast-region toast-region-keep"'), true]] as const) {
+    await show(page, render({ ...preview, html: markup.replace('toast-timed"', 'toast-timed" style="--toast-duration: .4s"') }))
+    await page.waitForTimeout(1200)
+    assert.equal(await page.locator('.toast').isVisible(), stays)
+  }
+  await page.close()
+})
+
+test('2.2.2: the pulse of a live badge and of a running trace comes to rest within five seconds', async () => {
+  const page = await browser.newPage({ ...desktop, reducedMotion: 'no-preference' })
+  const show = await serve(page.context())
+  const pulses = (part: string) => page.evaluate(part => document.getAnimations().filter(each => (each.effect as KeyframeEffect).target?.matches(part)).map(each => Number(each.effect!.getComputedTiming().endTime)), part)
+  for (const [html, part] of [
+    ['<span class="badge badge-dot badge-live">Live</span>', '.badge'],
+    [previews().find(({ html }) => /class="trace[ "][\s\S]*aria-busy="true"/.test(html))!.html, '.trace, .trace *'],
+  ] as const) {
+    await show(page, render({ id: 'pulse', section: '', slug: '', name: '', html, bodyClass: '', behaviors: false }))
+    const ends = await pulses(part)
+    assert.ok(ends.length, `${part} pulses`)
+    for (const end of ends) assert.ok(end <= 5000, `${part} pulses for ${end}ms`)
+  }
   await page.close()
 })
 
@@ -181,7 +204,7 @@ test('1.4.11: the tokens the report gives a project draw every control at rest a
   }
 })
 
-test('1.4.13: a tip stays under the pointer and Escape closes it; a dock\'s label does not close', async () => {
+test('1.4.13: what hover shows stays under the pointer and closes with Escape; the readout of a chart closes with it too', async () => {
   const page = await browser.newPage(desktop)
   const show = await serve(page.context())
   const shown = (selector: string) => page.evaluate(selector => [...document.querySelectorAll(selector)].some(each => each.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && each.getBoundingClientRect().height > 2), selector)
@@ -191,10 +214,10 @@ test('1.4.13: a tip stays under the pointer and Escape closes it; a dock\'s labe
     await page.mouse.move(end!.x + end!.width / 2, end!.y + end!.height / 2, { steps: 12 })
     await page.waitForTimeout(900)
   }
-  for (const [id, trigger, content, closes] of [
-    ['components/tooltip#default', '[interestfor]', '.tooltip', true],
-    ['components/form#help', '.field-help', '.tooltip', true],
-    ['components/dock#default', '.dock-item', '.dock-label', false],
+  for (const [id, trigger, content] of [
+    ['components/tooltip#default', '[interestfor]', '.tooltip'],
+    ['components/form#help', '.field-help', '.tooltip'],
+    ['components/dock#default', '.dock-item', '.dock-label'],
   ] as const) {
     await show(page, render(previews().find(preview => preview.id === id)!))
     await page.waitForTimeout(200)
@@ -206,9 +229,24 @@ test('1.4.13: a tip stays under the pointer and Escape closes it; a dock\'s labe
     assert.equal(await shown(content), true, `${id}: with the pointer on it`)
     await page.keyboard.press('Escape')
     await page.waitForTimeout(500)
-    assert.equal(await shown(content), !closes, `${id}: after Escape`)
+    assert.equal(await shown(content), false, `${id}: after Escape`)
     await page.mouse.move(2, 2)
     await page.waitForTimeout(500)
+    await page.locator(trigger).first().hover()
+    await page.waitForTimeout(1200)
+    assert.equal(await shown(content), true, `${id}: on the next visit`)
   }
+  // The pointer cannot rest on a chart's readout, which the report says: it reads the point it is over instead.
+  await show(page, render(previews().find(preview => preview.id === 'components/chart#default')!))
+  await page.waitForTimeout(400)
+  await page.locator('.chart-point').nth(2).hover()
+  await page.waitForTimeout(300)
+  assert.equal(await shown('.chart-tip'), true, 'the readout under the pointer')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(300)
+  assert.equal(await shown('.chart-tip'), false, 'the readout after Escape')
+  await page.locator('.chart-point').nth(3).hover()
+  await page.waitForTimeout(300)
+  assert.equal(await shown('.chart-tip'), true, 'the readout of the next point')
   await page.close()
 })

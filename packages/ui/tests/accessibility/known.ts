@@ -8,8 +8,7 @@ export interface Known { gap?: true, why: string }
 const over = 'an image lies over the initials once it has loaded'
 
 export const rules: Record<string, Known> = {
-  'target-size .rating-input': { gap: true, why: 'stars stand 20px apart, 16px at the small size and 10px in halves' },
-  'target-size .carousel-dot': { gap: true, why: 'dots stand 12px apart' },
+  'target-size .rating-input': { gap: true, why: 'half stars stand 10px apart under a mouse, unless --rating-target gives each its 24px' },
   'target-size .coachmark-beacon': { why: 'the rule measures the 10px dot; its target is 24px, drawn by a pseudo-element' },
   'target-size .list-row': { why: 'the pinned row of the leaderboard covers a row that scrolls out from under it' },
   'aria-required-children .schedule-week': { why: 'each cell owns its events with aria-owns, which the rule does not follow; the accessibility tree holds them in their cells' },
@@ -27,12 +26,10 @@ export const opened: Record<string, Known> = {
 }
 
 export const text: Record<string, Known> = {
-  '.wheel-option': { gap: true, why: 'a wheel fades the values away from its mark' },
-  '.chart-value': { gap: true, why: 'the figure in a heatmap cell of a middle tone, where neither ink reads 4.5:1 (a figure wider than its bar is clipped away, and read here all the same)' },
   '.avatar-fallback': { why: over },
   '.list-end': { why: 'a row that scrolls under a pinned one' },
   '.sr-only@container(--2xl)': { why: 'words only heard at this width' },
-  '.chart-tick': { why: 'a line of the grid passes behind the figure; the ground between is read at 5:1 and more' },
+  '.chart-tick': { why: 'a line of the grid or of a series passes behind the figure, under a halo the measure leaves out; the ground between is read at 5:1 and more' },
   '.font-regular': { why: 'the value of a disabled slider' },
   '.slider-mark': { why: 'the scale of a disabled slider' },
   '.input-group-field': { why: 'a formatted stepper draws its value over a field whose own words are clear' },
@@ -41,9 +38,12 @@ export const text: Record<string, Known> = {
   '.badge': { why: 'under the backdrop of an open dialog' },
 }
 
+export const hidden: Record<string, Known> = {
+  '.chart-point': { why: 'a ribbon of a sankey is a curve, and the points the measure reads lie beside it' },
+}
+
 export const targets: Record<string, Known> = {
   '.rating-input': rules['target-size .rating-input']!,
-  '.carousel-dot': rules['target-size .carousel-dot']!,
   '.chart-point': { why: 'the arcs of a sunburst are as wide as their values: their size is what they say' },
   '.coachmark-beacon': { why: 'a 24px target that stands on the corner of the control it explains' },
 }
@@ -58,6 +58,5 @@ export const focus: Record<string, Known> = {
   '.composer-field': { gap: true, why: contour },
   '.editor-document': { gap: true, why: contour },
   '.tiptap': { gap: true, why: contour },
-  '.btn': { gap: true, why: 'a button the page lays over a dark picture has a ring of ink' },
   '.carousel': { why: 'the focus is on a marker the browser draws under the region, and its ring there' },
 }
