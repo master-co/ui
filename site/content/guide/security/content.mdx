@@ -1,0 +1,82 @@
+Write a Content Security Policy that Master UI works under, pass data to components safely, and verify the package you install. The [last table](#security-review) answers the usual questions of a security review.
+
+Master UI is stylesheets first. A component is native HTML with a class, and most need no script. The [behaviors](/guide/behaviors) are optional modules that you load for the components that need one, and the [framework components](/guide/frameworks) are source you copy into your project.
+
+## Content Security Policy \{#content-security-policy\}
+
+A [Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP) lists the scripts, styles and connections a page may use. Serve the stylesheet and the behaviors from your own origin, and Master UI works under this one:
+
+```text
+Content-Security-Policy: default-src 'self'; img-src 'self' data:
+```
+
+`data:` is for the small drawings inside the stylesheet, such as the check of a checkbox and the arrow of a select. Without it, a browser leaves them out. No component needs `'unsafe-eval'`, and neither the stylesheets nor the behaviors make a request of their own. What your page adds may need more:
+
+| Your page has | Add to the policy |
+| --- | --- |
+| Properties in a `style` attribute, such as `style="--progress-value: 96"` | `style-src-attr 'unsafe-inline'`, or set the property in a stylesheet or from a script with `element.style.setProperty()` |
+| React, Svelte or Vue components rendered on the server | `style-src-attr 'unsafe-inline'` where their HTML has `style` attributes. In the browser they set properties, which no policy blocks |
+| Inline scripts, such as the one that [sets the viewport](/guide/installation#set-the-viewport) | A [nonce](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/nonce) in `script-src` and on the script |
+| Master CSS in another mode than static | What that mode needs: see [Master CSS security](https://css.master.co/guide/security#content-security-policy) |
+
+`style-src-attr` covers only `style` attributes. It keeps style elements and stylesheets as strict as `style-src` says.
+
+### Trusted Types \{#trusted-types\}
+
+[Trusted Types](https://developer.mozilla.org/en-US/docs/Web/API/Trusted_Types_API) stop a page from turning a string into markup unless a named policy made it. The chart and transcript behaviors write markup, and they use a policy named `master-ui`. Allow it by name:
+
+```text
+Content-Security-Policy: require-trusted-types-for 'script'; trusted-types master-ui
+```
+
+Add the names of your framework's policies to the same list. The name `master-ui` is [public](/guide/stability#public), so a minor or patch release keeps it.
+
+## Data you did not write \{#untrusted-data\}
+
+- **Behaviors write words as text.** The names, labels and values you give a chart, a listbox or a toast cannot add markup or run a script.
+- **HTML is yours to check.** Master UI styles the markup you write and does not sanitize it. Before you show HTML from other people, [sanitize it](/guide/long-form#stored-html), and remove its `class` and `style` attributes or allow only the values you choose.
+- **Links are yours to check too.** If people can enter an address, accept only the schemes you expect, such as `https:` and `mailto:`, before you put it in `href`.
+- **An exported chart holds no formulas.** `chartCsv()` puts an apostrophe before a name that a spreadsheet would run as a formula.
+- **Fields check for the reader, not for you.** Validate every form on the server as well.
+
+## Verify the package \{#verify-the-package\}
+
+`@master/ui` is published from [GitHub Actions](https://github.com/master-co/ui/actions/workflows/release.yml) with [npm provenance](https://docs.npmjs.com/generating-provenance-statements/), a signed record of the commit and workflow that built it. It has no dependencies, no install script, and one peer dependency, `@master/css`. In a project that has installed it, check the signature of every package, and the provenance of each one that has it:
+
+```bash
+npm audit signatures
+```
+
+To list what you install, for a license review or a vulnerability scanner, write an [SBOM](https://docs.npmjs.com/cli/commands/npm-sbom/):
+
+```bash
+npm sbom --sbom-format cyclonedx > sbom.json
+```
+
+### Source you copied \{#copied-source\}
+
+An upgrade does not change a component you copied with `master-ui own` or `master-ui add`, so it does not bring a fix to it either. After an upgrade, list the copies whose original changed, then compare each one:
+
+```bash
+npx master-ui status
+```
+
+The `master-ui` command reads and writes files in your project, and the checker only reads them. Neither makes a network request.
+
+## Security review \{#security-review\}
+
+| Question | Answer |
+| --- | --- |
+| Does it run in the browser? | The stylesheets need no script. Behaviors and framework components run only if you load them. |
+| Does it work without `'unsafe-inline'` for scripts and styles? | Yes, unless your HTML has `style` attributes. See [Content Security Policy](#content-security-policy). |
+| Does it work with Trusted Types? | Yes, with one policy, `master-ui`. |
+| Does it collect data or call home? | No. Neither the package, the behaviors nor the command makes a network request. |
+| What does it install? | One package. Its peer, `@master/css`, is described in [Master CSS security](https://css.master.co/guide/security#verify-packages). |
+| Can we check where it was built? | Yes, with `npm audit signatures`. The provenance uses the [SLSA](https://slsa.dev/spec/v1.0/provenance) format. |
+| What is the license? | [MIT](https://github.com/master-co/ui/blob/main/packages/ui/LICENSE) for the package. |
+| Is it certified for SOC 2 or ISO 27001? | No. Those audit an organization and its services, and Master UI is a library that runs in yours. |
+| Which versions get security fixes? | The latest release. See the [security policy](https://github.com/master-co/ui/security/policy). |
+
+## Report a vulnerability \{#report-a-vulnerability\}
+
+Report it privately, not in a public issue. The [security policy](https://github.com/master-co/ui/security/policy) explains where to write, what to include and when to expect an answer.

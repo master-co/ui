@@ -43,6 +43,7 @@ export const footerNavGroups = [
       { name: 'Charts', href: '/charts' },
       { name: 'Blocks', href: '/blocks' },
       { name: 'Pages', href: '/pages' },
+      { name: 'Security', href: '/guide/security' },
       { name: 'Blog', href: '/blog' },
     ]
   },
@@ -65,6 +66,7 @@ export const footerNavGroups = [
     name: 'Legal',
     links: [
       { name: 'Licensing', href: '/license.txt' },
+      { name: 'Security Policy', href: `${repositoryURL}/security/policy` },
     ]
   },
 ] satisfies FooterNavGroup[]

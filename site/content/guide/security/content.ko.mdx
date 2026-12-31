@@ -1,0 +1,87 @@
+---
+title: "보안"
+description: "Trusted Types를 적용한 엄격한 Content Security Policy에서 Master UI를 실행하고, 신뢰할 수 없는 데이터를 컴포넌트에 안전하게 전달하며, 설치하는 패키지를 검증하세요."
+---
+
+Master UI가 동작하도록 Content Security Policy를 작성하고, 컴포넌트에 데이터를 안전하게 전달하고, 설치하는 패키지를 검증하세요. 보안 검토에서 흔히 나오는 질문에 대한 답은 [마지막 표](#security-review)에 있습니다.
+
+Master UI의 기본은 스타일시트입니다. 컴포넌트는 클래스를 지정한 네이티브 HTML이며, 대부분 스크립트가 필요하지 않습니다. [동작](/guide/behaviors)은 필요한 컴포넌트에만 불러오는 선택적 모듈이고, [프레임워크 컴포넌트](/guide/frameworks)는 프로젝트에 복사해 사용하는 소스입니다.
+
+## Content Security Policy \{#content-security-policy\}
+
+[Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP)는 페이지가 사용할 수 있는 스크립트, 스타일, 연결을 지정합니다. 스타일시트와 동작을 자체 출처(origin)에서 제공하면 Master UI는 다음 정책에서 동작합니다:
+
+```text
+Content-Security-Policy: default-src 'self'; img-src 'self' data:
+```
+
+`data:`는 체크박스의 체크 표시나 셀렉트의 화살표처럼 스타일시트에 포함된 작은 그림에 필요합니다. 이 항목이 없으면 브라우저는 이런 그림을 표시하지 않습니다. `'unsafe-eval'`이 필요한 컴포넌트는 없으며, 스타일시트와 동작은 자체적으로 요청을 보내지 않습니다. 페이지에 추가하는 내용에 따라 정책에 다른 항목이 더 필요할 수 있습니다:
+
+| 페이지에 있는 항목 | 정책에 추가할 항목 |
+| --- | --- |
+| `style="--progress-value: 96"`처럼 `style` 속성에 작성한 CSS 속성 | `style-src-attr 'unsafe-inline'`. 또는 CSS 속성을 스타일시트에서 설정하거나 스크립트에서 `element.style.setProperty()`로 설정하세요 |
+| 서버에서 렌더링한 React, Svelte, Vue 컴포넌트 | 컴포넌트의 HTML에 `style` 속성이 있는 경우 `style-src-attr 'unsafe-inline'`. 브라우저에서는 컴포넌트가 CSS 속성을 설정하며, 이 방식은 어떤 정책으로도 차단되지 않습니다 |
+| [뷰포트를 설정하는](/guide/installation#set-the-viewport) 스크립트 같은 인라인 스크립트 | `script-src`와 해당 스크립트에 넣는 [nonce](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/nonce) |
+| 정적 모드가 아닌 다른 모드로 사용하는 Master CSS | 해당 모드에 필요한 항목. [Master CSS 보안](https://css.master.co/guide/security#content-security-policy)을 참고하세요 |
+
+`style-src-attr`은 `style` 속성에만 적용됩니다. style 요소와 스타일시트에는 `style-src`에 지정한 제한이 그대로 유지됩니다.
+
+### Trusted Types \{#trusted-types\}
+
+[Trusted Types](https://developer.mozilla.org/en-US/docs/Web/API/Trusted_Types_API)는 이름이 지정된 정책을 거치지 않은 문자열을 페이지가 마크업으로 바꾸지 못하게 합니다. 차트와 트랜스크립트 동작은 마크업을 작성하며, 이때 `master-ui`라는 정책을 사용합니다. 정책 이름을 지정해 허용하세요:
+
+```text
+Content-Security-Policy: require-trusted-types-for 'script'; trusted-types master-ui
+```
+
+사용하는 프레임워크의 정책 이름도 같은 목록에 추가하세요. `master-ui`라는 이름은 [공개 인터페이스](/guide/stability#public)이므로 마이너 릴리스와 패치 릴리스에서 유지됩니다.
+
+## 직접 작성하지 않은 데이터 \{#untrusted-data\}
+
+- **동작은 전달받은 문구를 텍스트로 삽입합니다.** 차트, 목록 상자, 토스트에 전달하는 이름, 레이블, 값은 마크업을 추가하거나 스크립트를 실행할 수 없습니다.
+- **HTML은 직접 확인해야 합니다.** Master UI는 프로젝트에서 작성한 마크업에 스타일을 적용할 뿐, 마크업을 정제(sanitize)하지 않습니다. 다른 사람이 작성한 HTML을 표시하기 전에 [정제하고](/guide/long-form#stored-html), `class`와 `style` 속성을 제거하거나 직접 선택한 값만 허용하세요.
+- **링크도 직접 확인해야 합니다.** 사용자가 주소를 입력할 수 있다면 `href`에 넣기 전에 `https:`, `mailto:`처럼 예상하는 스킴만 허용하세요.
+- **내보낸 차트에는 수식이 들어가지 않습니다.** `chartCsv()`는 스프레드시트가 수식으로 실행할 수 있는 이름 앞에 아포스트로피를 붙입니다.
+- **필드의 검사는 사용자를 돕기 위한 것이며, 서버의 검증을 대신하지 않습니다.** 모든 폼을 서버에서도 검증하세요.
+
+## 패키지 검증 \{#verify-the-package\}
+
+`@master/ui`는 [GitHub Actions](https://github.com/master-co/ui/actions/workflows/release.yml)에서 [npm provenance](https://docs.npmjs.com/generating-provenance-statements/)와 함께 게시됩니다. provenance는 패키지를 빌드한 커밋과 워크플로를 담은 서명된 기록입니다. 이 패키지에는 의존성과 설치 스크립트가 없으며, 피어 의존성은 `@master/css` 하나입니다. 패키지를 설치한 프로젝트에서 모든 패키지의 서명을 확인하고, provenance가 있는 패키지는 그 provenance도 확인하세요:
+
+```bash
+npm audit signatures
+```
+
+라이선스 검토나 취약점 스캐너에 쓸 설치된 패키지 목록이 필요하다면 [SBOM](https://docs.npmjs.com/cli/commands/npm-sbom/)을 생성하세요:
+
+```bash
+npm sbom --sbom-format cyclonedx > sbom.json
+```
+
+### 복사한 소스 \{#copied-source\}
+
+업그레이드해도 `master-ui own`이나 `master-ui add`로 복사한 컴포넌트는 바뀌지 않으므로, 새 릴리스의 수정 사항도 사본에 적용되지 않습니다. 업그레이드한 뒤에는 원본이 바뀐 사본을 나열하고 하나씩 비교하세요:
+
+```bash
+npx master-ui status
+```
+
+`master-ui` 명령은 프로젝트의 파일을 읽고 쓰며, 검사기는 파일을 읽기만 합니다. 둘 다 네트워크 요청을 보내지 않습니다.
+
+## 보안 검토 \{#security-review\}
+
+| 질문 | 답변 |
+| --- | --- |
+| 브라우저에서 실행되나요? | 스타일시트에는 스크립트가 필요하지 않습니다. 동작과 프레임워크 컴포넌트는 불러온 경우에만 실행됩니다. |
+| 스크립트와 스타일에 `'unsafe-inline'`을 허용하지 않아도 동작하나요? | 예, HTML에 `style` 속성이 있는 경우를 제외하면 동작합니다. [Content Security Policy](#content-security-policy)를 참고하세요. |
+| Trusted Types를 적용해도 동작하나요? | 예, `master-ui` 정책 하나를 허용하면 동작합니다. |
+| 데이터를 수집하거나 외부로 전송하나요? | 아니요. 패키지, 동작, 명령 모두 네트워크 요청을 보내지 않습니다. |
+| 무엇이 설치되나요? | 패키지 하나가 설치됩니다. 피어 의존성인 `@master/css`는 [Master CSS 보안](https://css.master.co/guide/security#verify-packages)에서 설명합니다. |
+| 패키지가 어디에서 빌드되었는지 확인할 수 있나요? | 예, `npm audit signatures`로 확인할 수 있습니다. provenance는 [SLSA](https://slsa.dev/spec/v1.0/provenance) 형식을 따릅니다. |
+| 라이선스는 무엇인가요? | 패키지의 라이선스는 [MIT](https://github.com/master-co/ui/blob/main/packages/ui/LICENSE)입니다. |
+| SOC 2나 ISO 27001 인증을 받았나요? | 아니요. 이러한 인증은 조직과 그 조직의 서비스를 심사 대상으로 하며, Master UI는 사용자의 조직과 서비스 안에서 실행되는 라이브러리입니다. |
+| 어떤 버전에 보안 수정이 제공되나요? | 최신 릴리스에 제공됩니다. [보안 정책](https://github.com/master-co/ui/security/policy)을 참고하세요. |
+
+## 취약점 신고 \{#report-a-vulnerability\}
+
+공개 이슈에 올리지 말고 비공개로 신고하세요. 신고할 곳, 포함할 내용, 답변을 받을 수 있는 시기는 [보안 정책](https://github.com/master-co/ui/security/policy)에서 설명합니다.

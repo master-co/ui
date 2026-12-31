@@ -1,0 +1,86 @@
+---
+title: "セキュリティ"
+description: "Trusted Types を使う厳格な Content Security Policy のもとで Master UI を動かし、信頼できないデータをコンポーネントに安全に渡し、インストールするパッケージを検証します。"
+---
+Master UI が動作する Content Security Policy を書き、コンポーネントにデータを安全に渡し、インストールするパッケージを検証します。セキュリティ審査でよく聞かれる質問への回答は、[最後の表](#security-review)にまとめています。
+
+Master UI の基本はスタイルシートです。コンポーネントはクラスを付けたネイティブ HTML で、ほとんどはスクリプトを必要としません。[ビヘイビア](/guide/behaviors)は任意のモジュールで、必要とするコンポーネントのために読み込みます。[フレームワーク向けコンポーネント](/guide/frameworks)は、プロジェクトにコピーして使うソースです。
+
+## Content Security Policy \{#content-security-policy\}
+
+[Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP) は、ページで使えるスクリプト、スタイル、接続を列挙したものです。スタイルシートとビヘイビアを自分のオリジンから配信すれば、Master UI は次のポリシーのもとで動作します。
+
+```text
+Content-Security-Policy: default-src 'self'; img-src 'self' data:
+```
+
+`data:` は、チェックボックスのチェックマークやセレクトの矢印など、スタイルシートに含まれる小さな図のために指定します。指定しないと、ブラウザーはこれらを表示しません。`'unsafe-eval'` を必要とするコンポーネントはなく、スタイルシートもビヘイビアも、自らリクエストを行うことはありません。ページに追加するものによっては、さらに許可が必要です。
+
+| ページに含まれるもの | ポリシーに追加するもの |
+| --- | --- |
+| `style="--progress-value: 96"` のように、`style` 属性で指定するプロパティ | `style-src-attr 'unsafe-inline'`。または、プロパティをスタイルシートに書くか、スクリプトから `element.style.setProperty()` で設定します。 |
+| サーバーでレンダリングする React、Svelte、Vue のコンポーネント | HTML に `style` 属性がある場合は `style-src-attr 'unsafe-inline'`。ブラウザーではコンポーネントがプロパティを設定するため、どのポリシーにもブロックされません。 |
+| [ビューポートを設定する](/guide/installation#set-the-viewport)スクリプトなどのインラインスクリプト | [nonce](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/nonce)。`script-src` とスクリプトの両方に指定します。 |
+| 静的モード（static）以外で使う Master CSS | そのモードに必要なもの。[Master CSS のセキュリティ](https://css.master.co/guide/security#content-security-policy)を参照してください。 |
+
+`style-src-attr` の対象は `style` 属性だけです。style 要素とスタイルシートには、`style-src` で指定した制限がそのまま適用されます。
+
+### Trusted Types \{#trusted-types\}
+
+[Trusted Types](https://developer.mozilla.org/en-US/docs/Web/API/Trusted_Types_API) は、名前付きのポリシーが作成したものを除き、ページで文字列がマークアップに変換されるのを防ぎます。チャートとトランスクリプトのビヘイビアはマークアップを書き込むため、`master-ui` という名前のポリシーを使います。この名前を指定して許可します。
+
+```text
+Content-Security-Policy: require-trusted-types-for 'script'; trusted-types master-ui
+```
+
+使用するフレームワークのポリシー名も、同じリストに追加します。`master-ui` という名前は[公開インターフェース](/guide/stability#public)なので、マイナーリリースとパッチリリースでは維持されます。
+
+## 自分で書いていないデータ \{#untrusted-data\}
+
+- **ビヘイビアは文字列をテキストとして書き込みます。** チャート、リストボックス、トーストに渡した名前、ラベル、値によって、マークアップが追加されたり、スクリプトが実行されたりすることはありません。
+- **HTML は自分で確認してください。** Master UI は、書かれたマークアップにスタイルを付けますが、サニタイズは行いません。ほかの人が書いた HTML を表示する前に、[サニタイズ](/guide/long-form#stored-html)し、`class` 属性と `style` 属性を削除するか、自分で選んだ値だけを許可します。
+- **リンクも自分で確認してください。** 利用者がアドレスを入力できる場合は、`href` に入れる前に、`https:` や `mailto:` など想定したスキームだけを受け入れます。
+- **書き出したチャートに数式は含まれません。** `chartCsv()` は、表計算ソフトが数式として実行してしまう名前の前に、アポストロフィを付けます。
+- **フィールドの検証は入力する人のためのもので、データを受け取る側のためのものではありません。** すべてのフォームをサーバーでも検証してください。
+
+## パッケージを検証する \{#verify-the-package\}
+
+`@master/ui` は、[GitHub Actions](https://github.com/master-co/ui/actions/workflows/release.yml) から [npm provenance](https://docs.npmjs.com/generating-provenance-statements/) 付きで公開しています。provenance は、パッケージをビルドしたコミットとワークフローを示す署名付きの記録です。依存関係とインストールスクリプトはなく、ピア依存関係は `@master/css` の 1 つだけです。`@master/ui` をインストールしたプロジェクトで次のコマンドを実行し、すべてのパッケージの署名を検証します。provenance があるパッケージでは、その provenance も検証します。
+
+```bash
+npm audit signatures
+```
+
+ライセンスの確認や脆弱性スキャナーのために、インストールするパッケージの一覧が必要な場合は、[SBOM](https://docs.npmjs.com/cli/commands/npm-sbom/) を書き出します。
+
+```bash
+npm sbom --sbom-format cyclonedx > sbom.json
+```
+
+### コピーしたソース \{#copied-source\}
+
+`master-ui own` や `master-ui add` でコピーしたコンポーネントは、アップグレードしても変わりません。そのため、アップグレードに含まれる修正もコピーには反映されません。アップグレード後に、コピー元が変更されたコピーを一覧表示し、それぞれを比較してください。
+
+```bash
+npx master-ui status
+```
+
+`master-ui` コマンドはプロジェクト内のファイルを読み書きし、チェッカーは読み取るだけです。どちらもネットワークリクエストは行いません。
+
+## セキュリティ審査 \{#security-review\}
+
+| 質問 | 回答 |
+| --- | --- |
+| ブラウザーで動作しますか？ | スタイルシートにスクリプトは必要ありません。ビヘイビアとフレームワーク向けコンポーネントは、読み込んだ場合にだけ動作します。 |
+| スクリプトとスタイルに `'unsafe-inline'` を指定しなくても動作しますか？ | はい。ただし、自分の HTML に `style` 属性がある場合を除きます。[Content Security Policy](#content-security-policy) を参照してください。 |
+| Trusted Types に対応していますか？ | はい。必要なポリシーは `master-ui` の 1 つです。 |
+| データの収集や、開発元への通信を行いますか？ | いいえ。パッケージ、ビヘイビア、コマンドのいずれも、ネットワークリクエストを行いません。 |
+| 何がインストールされますか？ | パッケージが 1 つです。ピア依存関係の `@master/css` については、[Master CSS のセキュリティ](https://css.master.co/guide/security#verify-packages)で説明しています。 |
+| どこでビルドされたかを確認できますか？ | はい、`npm audit signatures` で確認できます。provenance の形式は [SLSA](https://slsa.dev/spec/v1.0/provenance) に基づいています。 |
+| ライセンスは何ですか？ | パッケージのライセンスは [MIT](https://github.com/master-co/ui/blob/main/packages/ui/LICENSE) です。 |
+| SOC 2 や ISO 27001 の認証を受けていますか？ | いいえ。これらは組織とそのサービスを監査するものです。Master UI は、利用する側の組織やサービスの中で動作するライブラリーです。 |
+| セキュリティ修正が提供されるのはどのバージョンですか？ | 最新リリースです。[セキュリティポリシー](https://github.com/master-co/ui/security/policy)を参照してください。 |
+
+## 脆弱性を報告する \{#report-a-vulnerability\}
+
+公開の Issue には書かず、非公開で報告してください。報告先、記載する内容、回答までの期間の目安は、[セキュリティポリシー](https://github.com/master-co/ui/security/policy)で説明しています。
