@@ -1737,6 +1737,8 @@ export function chartCore(root, options = {}) {
   let hidden = [...(config.hidden ?? [])]
   /** @type {Element | null} */
   let shown = null
+  /** @type {Element | null} The point under the pointer whose readout Escape closed: it stays closed until the pointer leaves the point. */
+  let dismissed = null
   /** @type {number | null} What `chartpoint` last said. */
   let said = before?.said() ?? null
   /** While the points are written again: a browser says the focus left one that is taken away, and it comes back. */
@@ -1961,7 +1963,8 @@ export function chartCore(root, options = {}) {
 
   root.addEventListener('pointerover', (event) => {
     const point = pointOf(event.target)
-    if (!point) return
+    if (!point || point === dismissed) return
+    dismissed = null
     const focused = focusedPoint()
     // A finger has no hover: the point it is on takes the focus, which marks it as the pointer would.
     if (event.pointerType === 'touch') /** @type {SVGElement} */ (point).focus({ preventScroll: true })
@@ -1974,6 +1977,7 @@ export function chartCore(root, options = {}) {
     if (pointOf(event.target) && event.target instanceof Element && event.target.hasPointerCapture?.(event.pointerId)) event.target.releasePointerCapture(event.pointerId)
   }, { signal })
   root.addEventListener('pointerleave', () => {
+    dismissed = null
     const focused = focusedPoint()
     if (focused) show(focused)
     else hide()
@@ -1981,6 +1985,7 @@ export function chartCore(root, options = {}) {
   }, { signal })
   root.addEventListener('pointerout', (event) => {
     if (!pointOf(event.target) || pointOf(event.relatedTarget)) return
+    dismissed = null
     const focused = focusedPoint()
     if (focused) show(focused)
     else hide()
@@ -2040,6 +2045,7 @@ export function chartCore(root, options = {}) {
                   : null
     if (event.key === 'Escape' && tip() && !/** @type {HTMLElement} */ (tip()).hidden) {
       event.preventDefault()
+      dismissed = all.find((each) => each.matches(':hover')) ?? null
       hide()
       return tell()
     }
@@ -2049,6 +2055,17 @@ export function chartCore(root, options = {}) {
       rove(next)
       next.focus()
     }
+  }, { signal })
+  // Under the pointer the readout closes with Escape as well, wherever the focus is: it lies over the plot.
+  root.ownerDocument.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || !tip() || /** @type {HTMLElement} */ (tip()).hidden || focusedPoint()) return
+    const point = points().find((each) => each.matches(':hover'))
+    if (!point) return
+    // The Escape that closes the readout closes nothing around the chart.
+    event.preventDefault()
+    dismissed = point
+    hide()
+    tell()
   }, { signal })
   /** Draw the series whose boxes are checked. */
   function toggled() {

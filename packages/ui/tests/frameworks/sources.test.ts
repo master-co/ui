@@ -37,7 +37,7 @@ test('the frameworks guide lists every component and counts them', () => {
 })
 
 /** Native controls and markup that work without their script: it is one call on the root, with no value to pass out. */
-const attachedByHand = ['navbar', 'range', 'table', 'vote']
+const attachedByHand = ['dock', 'navbar', 'range', 'table', 'vote']
 
 test('every contract that names a behavior has a component, which is the reason it needs one', () => {
   const rendered = new Set(Object.values(manifest.components).map(entry => entry.contract))

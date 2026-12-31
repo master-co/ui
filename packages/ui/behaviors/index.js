@@ -56,6 +56,7 @@ import { emoji, emojiTone } from './emoji.js'
 import { gradient, gradientCss } from './gradient.js'
 import { hold } from './hold.js'
 import { dial } from './dial.js'
+import { dock } from './dock.js'
 import { follow } from './follow.js'
 import { gantt } from './gantt.js'
 import { kanban } from './kanban.js'
@@ -89,7 +90,7 @@ import { tree } from './tree.js'
 import { vote } from './vote.js'
 import { wheel } from './wheel.js'
 
-export { avatar, barcode, barcodeLayout, calendar, calendarMonth, calendarPeriods, carousel, cascader, chart, chartCore, chartForms, chartLayout, chartMarkup, chartRows, chartCsv, chartSync, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto, chartPyramid, chartDiverging, chartStrip, chartSankey, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, drawer, editable, emoji, emojiTone, follow, gradient, gradientCss, gantt, hold, kanban, listbox, menu, navbar, otp, panel, panZoom, password, player, qr, qrLayout, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, suggest, table, tabs, tags, toast, toolbar, tour, transcript, transfer, tree, vote, wheel }
+export { avatar, barcode, barcodeLayout, calendar, calendarMonth, calendarPeriods, carousel, cascader, chart, chartCore, chartForms, chartLayout, chartMarkup, chartRows, chartCsv, chartSync, chartCartesian, chartScatter, chartPie, chartRings, chartRadar, chartWaterfall, chartRange, chartSlope, chartBump, chartMarimekko, chartHistogram, chartBox, chartHeatmap, chartFunnel, chartWaffle, chartTreemap, chartSunburst, chartBullet, chartPareto, chartPyramid, chartDiverging, chartStrip, chartSankey, colorPicker, colorPickerFormat, colorPickerState, combobox, command, compare, contextMenu, copy, cropper, cropperFit, dial, dock, drawer, editable, emoji, emojiTone, follow, gradient, gradientCss, gantt, hold, kanban, listbox, menu, navbar, otp, panel, panZoom, password, player, qr, qrLayout, range, schedule, scheduleLayout, signature, signaturePath, signatureSvg, sortable, splitter, stepper, suggest, table, tabs, tags, toast, toolbar, tour, transcript, transfer, tree, vote, wheel }
 
 /**
  * Each pattern's root class and the behavior that drives it.
@@ -106,6 +107,7 @@ const patterns = [
   ['.tabs[role="tablist"]', tabs],
   ['.menu', menu],
   ['.navbar', navbar],
+  ['.dock', dock],
   ['.stepper', stepper],
   ['.wheel', wheel],
   ['.compare', compare],

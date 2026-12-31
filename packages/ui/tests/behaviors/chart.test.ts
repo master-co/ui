@@ -1608,6 +1608,36 @@ test('chart: the arrow keys, Home and End move between points, and Escape hides 
   assert.deepEqual(errors, [])
 })
 
+test('chart: Escape closes the readout under the pointer, wherever the focus is, until the pointer goes to another point', () => {
+  const { one, all, pointer, window, errors } = setup()
+  const points = all<SVGElement>('.chart-point')
+  const { matches } = window.Element.prototype as any
+  let under: Element | null = null
+  for (const point of points) point.matches = (selector: string) => selector === ':hover' ? under === point : matches.call(point, selector)
+  const over = (index: number) => {
+    under = points[index]!
+    pointer(points[index]!.querySelector('.chart-hit')!, 'pointerover')
+  }
+  const escape = () => {
+    const event = new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    window.document.body.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  const hidden = () => one<HTMLElement>('.chart-tip').hidden
+  assert.equal(escape(), false, 'with no readout the key is left to the page')
+  over(3)
+  assert.equal(escape(), true)
+  assert.equal(hidden(), true)
+  over(3)
+  assert.equal(hidden(), true, 'a pointer that moves on the same point does not bring it back')
+  assert.equal(escape(), false, 'a second press is the page’s again')
+  over(4)
+  assert.equal(hidden(), false, 'the next point has its own')
+  over(3)
+  assert.equal(hidden(), false, 'and the first is read again on a new visit')
+  assert.deepEqual(errors, [])
+})
+
 test('chart: in a heatmap the up and down keys go to the cell above or below', () => {
   const { all, key, document, errors } = setup({ type: 'heatmap', label: 'Commits', labels: ['09', '12', '15'], series: [{ name: 'Mon', values: [1, 2, 3] }, { name: 'Tue', values: [4, null, 6] }, { name: 'Wed', values: [7, 8, 9] }] })
   const points = all<HTMLElement>('.chart-point')
