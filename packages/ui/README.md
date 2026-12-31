@@ -106,6 +106,10 @@ The last two run in a project that has `@master/ui` installed. See [Working with
 
 Our [Code of Conduct](https://github.com/master-co/ui/blob/main/.github/CODE_OF_CONDUCT.md) applies to all Master UI community channels.
 
+## Security
+
+`@master/ui` installs no runtime dependency, runs no install script and is published from GitHub Actions with npm provenance, which `npm audit signatures` checks. The [security guide](https://ui.master.co/guide/security) covers Content Security Policy, Trusted Types and the supply chain. Report a vulnerability privately, as the [security policy](https://github.com/master-co/ui/blob/main/.github/SECURITY.md) says.
+
 ## Contributing
 
 With [Bun](https://bun.sh) 1.5 and Node.js 24 or later:
@@ -116,7 +120,7 @@ bun run dev   # documentation site on http://localhost:3300
 bun run test  # stylesheets, contracts, checker and behaviors
 ```
 
-[AGENTS.md](https://github.com/master-co/ui/blob/main/AGENTS.md) describes the repository, its checks and its commit format.
+See [CONTRIBUTING](https://github.com/master-co/ui/blob/main/.github/CONTRIBUTING.md) for how to propose and test a change.
 
 ## License
 
