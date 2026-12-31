@@ -2348,3 +2348,22 @@ test('chartSync: a chart taken away with its readout open closes the ones it ope
   assert.equal(other.point, null)
   stop()
 })
+
+test('chart: what it writes needs no style attribute, which a strict Content Security Policy drops', () => {
+  const page = dom('<div class="chart"></div>')
+  const parsed: string[] = []
+  const { prototype } = (globalThis as any).window.Element
+  const { set, get } = Object.getOwnPropertyDescriptor(prototype, 'innerHTML')!
+  Object.defineProperty(prototype, 'innerHTML', {
+    configurable: true,
+    get,
+    set(markup) { parsed.push(String(markup)); set!.call(this, markup) }
+  })
+  const named = 'a" style="color: red'
+  chart(page.one('.chart'), { type: 'heatmap', labels: ['09', '10'], series: [{ name: named, values: [3, 5] }] })
+  assert.ok(parsed.length && parsed.every(markup => !markup.includes(' style="')))
+  const point = page.one<SVGElement>('.chart-point')
+  assert.match(point.getAttribute('style')!, /^--chart-x: [\d.]+; --chart-y: [\d.]+; --chart-reach: [\d.]+; --chart-index: 0;?$/)
+  assert.equal(page.all('[data-style]').length, 0)
+  assert.ok(point.getAttribute('aria-label')!.includes(named), 'a name that looks like an attribute stays words')
+})

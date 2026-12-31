@@ -410,8 +410,8 @@ test('schedule: a week writes the selected day\'s band beside the week\'s, and a
   ] })
   const band = page.all<HTMLButtonElement>('.schedule-allday .schedule-event')
   assert.deepEqual(band.map(each => [each.getAttribute('class'), each.textContent, each.getAttribute('style')]), [
-    ['schedule-event schedule-event-lane', 'Hiring week', '--column: 1; --span: 5; --lane: 0'],
-    ['schedule-event schedule-event-lane schedule-event-day', 'Hiring week · day 5 of 5', '--column: 1; --span: 7; --lane: 0'],
+    ['schedule-event schedule-event-lane', 'Hiring week', '--column: 1; --span: 5; --lane: 0;'],
+    ['schedule-event schedule-event-lane schedule-event-day', 'Hiring week · day 5 of 5', '--column: 1; --span: 7; --lane: 0;'],
   ])
   assert.equal(band[0].getAttribute('aria-label'), band[1].getAttribute('aria-label'), 'both are the event, under its own name')
   page.click(band[1])

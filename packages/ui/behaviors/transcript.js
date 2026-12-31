@@ -21,7 +21,7 @@
  * track loads its cues only once it is not disabled, so the behavior sets a disabled track to `hidden`, which
  * shows nothing over the picture, and removes the rows it wrote when it detaches.
  */
-import { clock, pressed, treeOf } from './internal.js'
+import { clock, pressed, treeOf, trusted } from './internal.js'
 
 /** How a time is written on the controls, for a renderer that writes the first HTML itself: 0:05, 12:40, 1:02:09. */
 export { clock }
@@ -46,7 +46,7 @@ function words(text, document) {
   const voice = /^<v(?:\.[^\s>]+)*\s+([^>]+)>/.exec(text)?.[1]?.trim()
   // A textarea decodes the entities and runs nothing.
   const decoder = document.createElement('textarea')
-  decoder.innerHTML = text.replace(/<[^>]*>/g, '')
+  decoder.innerHTML = trusted(text.replace(/<[^>]*>/g, ''))
   return { speaker: voice, text: decoder.value.replace(/\s+/g, ' ').trim() }
 }
 

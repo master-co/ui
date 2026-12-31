@@ -751,7 +751,12 @@ export function schedule(root, options = {}) {
   /** @param {string} tag @param {Record<string, string | undefined>} attributes @param {(Node | string)[]} children */
   function make(tag, attributes, ...children) {
     const element = page.createElement(tag)
-    for (const [name, text] of Object.entries(attributes)) if (text !== undefined) element.setAttribute(name, text)
+    for (const [name, text] of Object.entries(attributes)) {
+      if (text === undefined) continue
+      // A Content Security Policy without 'unsafe-inline' drops a style attribute, and leaves properties alone.
+      if (name === 'style') element.style.cssText = text
+      else element.setAttribute(name, text)
+    }
     element.append(...children)
     return element
   }

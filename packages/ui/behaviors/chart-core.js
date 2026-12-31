@@ -45,6 +45,8 @@
  * mark, and `chartCsv()` the same rows as a file of comma-separated values.
  */
 
+import { trusted } from './internal.js'
+
 /**
  * @typedef {'line' | 'area' | 'bar' | 'scatter' | 'pie' | 'donut' | 'rings' | 'radar' | 'waterfall' | 'range' | 'dumbbell' | 'slope' | 'bump' | 'marimekko' | 'histogram' | 'box' | 'heatmap' | 'funnel' | 'waffle' | 'treemap' | 'sunburst' | 'bullet' | 'pareto' | 'pyramid' | 'diverging' | 'strip' | 'sankey'} ChartType
  */
@@ -1572,6 +1574,20 @@ const carried = (item) => [item.tone === undefined ? '' : `--chart-tone: ${item.
  */
 const tickStyle = (tick) => [tick.at ? `--chart-x: ${tick.at[0]}; --chart-y: ${tick.at[1]}` : '', tick.need === undefined ? '' : `--chart-need: ${tick.need}`, tick.until === undefined ? '' : `--chart-until: ${tick.until}`].filter(Boolean).join('; ') || undefined
 
+/**
+ * Put markup in an element. A Content Security Policy without 'unsafe-inline' drops the style attributes of parsed
+ * markup and leaves properties alone, so each is carried under another name and set once it is there. Words are
+ * escaped, quotes included, so what is replaced is always an attribute.
+ * @param {Element} target @param {string} markup
+ */
+function setMarkup(target, markup) {
+  target.innerHTML = trusted(markup.replaceAll(' style="', ' data-style="'))
+  for (const element of /** @type {NodeListOf<SVGElement>} */ (target.querySelectorAll('[data-style]'))) {
+    element.style.cssText = element.getAttribute('data-style') ?? ''
+    element.removeAttribute('data-style')
+  }
+}
+
 /** @param {ChartLayout} layout */
 function plotMarkup(layout) {
   const named = (/** @type {ChartMark} */ mark) => (mark.name === undefined ? {} : { 'data-name': mark.name, 'data-value': mark.value ?? '' })
@@ -1799,14 +1815,14 @@ export function chartCore(root, options = {}) {
     if (layout.free) body.style.setProperty('--chart-free', String(layout.free))
     else body.style.removeProperty('--chart-free')
     writing = true
-    body.innerHTML = bodyMarkup(layout)
+    setMarkup(body, bodyMarkup(layout))
     writing = false
     shown = null
     // A legend is kept while it names the same series, so a checkbox keeps the focus through the writing. What
     // stands beside each checkbox is written again: a share of what is shown, a color, a mark that steps back.
     const legend = root.querySelector('.chart-legend')
     const holder = document.createElement('div')
-    holder.innerHTML = legendElement(layout)
+    setMarkup(holder, legendElement(layout))
     const next = holder.firstElementChild
     const names = boxes().map((box) => box.value).join('\n')
     if (legend && layout.toggle && !layout.scale && layout.legend.length && names === layout.legend.map((key) => key.name).join('\n')) {

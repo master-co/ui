@@ -1,7 +1,7 @@
 /**
  * What the listbox, combobox, command and menu behaviors share: which items the keys may land on, how the
- * active option of a listbox moves, how a list is filtered and how typed letters find an item, and how a player
- * and a transcript write a time. It is not a behavior and exports none; copy it beside the behaviors that import it.
+ * active option of a listbox moves, how a list is filtered and how typed letters find an item, how a player and a
+ * transcript write a time, and how a chart and a transcript hand markup to the page. It is not a behavior and exports none; copy it beside the behaviors that import it.
  */
 
 /**
@@ -364,6 +364,24 @@ export function clock(seconds, hours = false) {
   const m = Math.floor(whole / 60) % 60
   const s = String(whole % 60).padStart(2, '0')
   return h || hours ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
+}
+
+/** @type {{ createHTML(markup: string): string } | null | undefined} */
+let policy
+
+/**
+ * Markup a behavior wrote, for `innerHTML`. A page whose Content Security Policy requires Trusted Types takes it
+ * from the policy named `master-ui`. Every word in the markup has to be escaped, or stripped of its tags, first.
+ * @param {string} markup
+ */
+export function trusted(markup) {
+  if (policy === undefined) {
+    // A page that names the policies it allows and leaves this one out refuses it.
+    try {
+      policy = /** @type {any} */ (globalThis).trustedTypes?.createPolicy('master-ui', { createHTML: (/** @type {string} */ text) => text }) ?? null
+    } catch { policy = null }
+  }
+  return policy ? policy.createHTML(markup) : markup
 }
 
 /**
