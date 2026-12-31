@@ -136,7 +136,7 @@ function form({ config, layout, all, shown, format, legend, valueAxis, nameAxis,
         // The column's end is free, so its shares stand after its bars, where a short one has room for its own too.
         layout.values.push({ text: written, classes: 'chart-value chart-value-across', x: percent(far), y: percent(center) })
         layout.tail = Math.max(layout.tail, width(written))
-      } else layout.values.push({ text: written, classes: `chart-value chart-value-cell${color(series) ? ' chart-value-hue' : ''}`, x: percent((near + far) / 2), y: percent(center), tone: tone(series), need: Math.ceil(((span(written) + 0.9) / Math.max(far - near, 0.001)) * 10) / 10 })
+      } else layout.values.push({ text: written, classes: `chart-value chart-value-cell${color(series) ? ` chart-value-hue category-${color(series)}` : ''}`, x: percent((near + far) / 2), y: percent(center), tone: tone(series), need: Math.ceil(((span(written) + 0.9) / Math.max(far - near, 0.001)) * 10) / 10 })
     })
     const label = labels[index] ?? ''
     layout.points.push({

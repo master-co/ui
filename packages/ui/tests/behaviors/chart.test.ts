@@ -1368,6 +1368,10 @@ test('chartLayout: a diverging chart lays each row\'s shares either side of its 
   assert.deepEqual(layout.values.map(value => value.text), ['10%', '20%', '70%', '45%', '30%', '25%'])
   assert.ok(layout.values.every(value => value.need! > 0), 'a share is written where its part has the room')
   // Two hues, stronger away from the middle, the same in the legend.
+  // A share is written in the color read on its part, which it finds by the part's category.
+  const written = chartLayout({ ...answers, values: true, labels: ['Search'], series: answers.series.map(({ name }) => ({ name, values: [20] })) })
+  assert.deepEqual(written.values.map(value => value.classes), written.points[0].marks.map(mark => `chart-value chart-value-cell${mark.category ? ` chart-value-hue category-${mark.category}` : ''}`))
+  assert.deepEqual(written.points[0].marks.map(mark => mark.category), ['orange', undefined, 'blue'])
   const five = chartLayout({ type: 'diverging', labels: ['a'], series: ['a', 'b', 'c', 'd', 'e'].map(name => ({ name, values: [20] })) })
   assert.deepEqual(five.legend.map(key => [key.category, key.tone]), [['orange', 100], ['orange', 50], [undefined, 30], ['blue', 50], ['blue', 100]])
   assert.deepEqual(five.points[0].marks.map(mark => [mark.category, mark.tone]), five.legend.map(key => [key.category, key.tone]))
