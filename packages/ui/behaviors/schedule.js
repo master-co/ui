@@ -430,8 +430,10 @@ export function scheduleLayout(given, options = {}) {
     }
     const start = /** @type {Date} */ (item.fromDate)
     const end = /** @type {Date} */ (item.toDate)
-    if (iso(start) === iso(end)) return `${full.format(start)}, ${at(item.from)} – ${at(item.to)}`
-    return `${full.format(start)} ${at(item.from)} – ${full.format(end)} ${at(item.to)}`
+    // The hours first: an event writes its title and then its hour, and its name says both in that order.
+    if (iso(start) === iso(end)) return `${at(item.from)} – ${at(item.to)}, ${full.format(start)}`
+    if (item.long) return `${full.format(start)} ${at(item.from)} – ${full.format(end)} ${at(item.to)}`
+    return `${at(item.from)} – ${at(item.to)}, ${full.formatRange(start, end)}`
   }
   /** The days a long event covers beyond its first; a short one that runs past midnight is listed by its hour. @param {NonNullable<ReturnType<typeof span>>} item */
   const reach = (item) => item.long ? between(item.first, item.last) : 0
@@ -770,7 +772,7 @@ export function schedule(root, options = {}) {
     type: item.event.href ? undefined : 'button',
     value: item.event.href ? undefined : item.id,
     'aria-label': item.label
-  }, make('span', { class: 'schedule-title' }, item.title), ...(item.time && !item.allDay ? [make('span', { class: 'schedule-time' }, item.time)] : []))
+  }, make('span', { class: 'schedule-title' }, item.title), ...(item.time && !item.allDay ? [' ', make('span', { class: 'schedule-time' }, item.time)] : []))
 
   /** A list of events, for a popover, an agenda day or the selected day. @param {ScheduleItem[]} items */
   const list = (items) => make('ol', { class: 'schedule-list' }, ...items.map((item) => make('li', {}, event(item, ''))))

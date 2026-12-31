@@ -496,10 +496,12 @@ test('player: a media given another source does not keep the length of the one b
 test('player: the speed button says the rate after its name', () => {
   const { root, media, part } = setup('audio')
   const detach = player(root)
-  assert.equal(part('speed').getAttribute('aria-description'), '1×')
+  assert.equal(part('speed').getAttribute('aria-label'), 'Playback speed 1×', 'the name holds what the button writes')
   media.playbackRate = 1.5
-  assert.equal(part('speed').getAttribute('aria-label'), 'Playback speed')
-  assert.equal(part('speed').getAttribute('aria-description'), '1.5×')
+  assert.equal(part('speed').getAttribute('aria-label'), 'Playback speed 1.5×')
+  part('speed').setAttribute('aria-label', 'Tempo')
+  media.playbackRate = 2
+  assert.equal(part('speed').getAttribute('aria-label'), 'Tempo 2×', 'a name the page writes anew is kept')
   detach()
-  assert.equal(part('speed').hasAttribute('aria-description'), false)
+  assert.equal(part('speed').getAttribute('aria-label'), 'Tempo')
 })

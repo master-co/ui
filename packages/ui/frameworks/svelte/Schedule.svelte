@@ -122,9 +122,9 @@
 -->
 {#snippet event(item: ScheduleItem, style?: string, name?: string)}
   {#if item.event.href}
-    <a id={name} class={['schedule-event', item.classes]} {style} href={item.event.href} aria-label={item.label}><span class="schedule-title">{item.title}</span>{#if item.time && !item.allDay}<span class="schedule-time">{item.time}</span>{/if}</a>
+    <a id={name} class={['schedule-event', item.classes]} {style} href={item.event.href} aria-label={item.label}><span class="schedule-title">{item.title}</span>{#if item.time && !item.allDay}{' '}<span class="schedule-time">{item.time}</span>{/if}</a>
   {:else}
-    <button type="button" id={name} class={['schedule-event', item.classes]} {style} value={item.id} aria-label={item.label}><span class="schedule-title">{item.title}</span>{#if item.time && !item.allDay}<span class="schedule-time">{item.time}</span>{/if}</button>
+    <button type="button" id={name} class={['schedule-event', item.classes]} {style} value={item.id} aria-label={item.label}><span class="schedule-title">{item.title}</span>{#if item.time && !item.allDay}{' '}<span class="schedule-time">{item.time}</span>{/if}</button>
   {/if}
 {/snippet}
 

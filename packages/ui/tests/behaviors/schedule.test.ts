@@ -183,7 +183,7 @@ test('schedule: writes the month, names it, and moves by a month', () => {
   assert.equal(page.one('.schedule-date[aria-current="date"] .schedule-date-number').textContent, '13')
   const standup = page.one<HTMLButtonElement>('.schedule-event')
   assert.equal(standup.value, 'standup', 'an event without a link is a button the page listens to')
-  assert.equal(words(standup.getAttribute('aria-label')), 'Standup, Friday, November 13, 2026, 9:00 AM – 9:15 AM')
+  assert.equal(words(standup.getAttribute('aria-label')), 'Standup, 9:00 AM – 9:15 AM, Friday, November 13, 2026')
 
   page.click(page.one('.schedule-view-next'))
   assert.deepEqual(handle.value, { date: '2026-12-13', view: 'month' })
@@ -786,7 +786,7 @@ test('schedule: Alt and the arrows move an event and its end, and the change is 
   assert.equal(page.document.activeElement, review(), 'the event that was drawn again has focus')
   assert.equal(review().style.getPropertyValue('--start'), '10.5')
   await pause(450)
-  assert.equal(words(page.one('.schedule-status').textContent), 'Moved: Design review, Friday, November 13, 2026, 10:30 AM – 12:00 PM')
+  assert.equal(words(page.one('.schedule-status').textContent), 'Moved: Design review, 10:30 AM – 12:00 PM, Friday, November 13, 2026')
 
   page.key(review(), 'ArrowLeft', { altKey: true })
   assert.deepEqual([at().start, at().end], ['2026-11-12T10:30', '2026-11-12T12:00'])
@@ -798,7 +798,7 @@ test('schedule: Alt and the arrows move an event and its end, and the change is 
   page.key(review(), 'ArrowUp', { altKey: true, shiftKey: true })
   assert.deepEqual([at().start, at().end], ['2026-11-12T10:30', '2026-11-12T11:00'], 'never shorter than a step')
   await pause(450)
-  assert.equal(words(page.one('.schedule-status').textContent), 'Changed: Design review, Thursday, November 12, 2026, 10:30 AM – 11:00 AM')
+  assert.equal(words(page.one('.schedule-status').textContent), 'Changed: Design review, 10:30 AM – 11:00 AM, Thursday, November 12, 2026')
 
   // Past the week the view follows the event.
   handle.value = { date: '2026-11-09', view: 'week' }
@@ -838,7 +838,7 @@ test('schedule: a page may refuse a change, or keep the events itself and hand t
   assert.equal(review().style.getPropertyValue('--start'), '10.5')
   assert.equal(page.document.activeElement, review(), 'when it arrives it takes focus')
   await pause(450)
-  assert.match(words(page.one('.schedule-status').textContent)!, /^Moved: Design review, .* 10:30 AM – 12:00 PM$/)
+  assert.match(words(page.one('.schedule-status').textContent)!, /^Moved: Design review, 10:30 AM – 12:00 PM, /)
   // Events set for another reason say nothing and move no focus.
   page.one<HTMLElement>('.schedule-view-next').focus()
   page.one('.schedule-status').textContent = ''

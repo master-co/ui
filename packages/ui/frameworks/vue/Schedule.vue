@@ -145,8 +145,8 @@ const hours = (item: ScheduleItem) => `--start: ${item.start}; --end: ${item.end
                 <button type="button" class="schedule-date-number" :value="day.date" :tabindex="day.selected ? 0 : -1" :aria-label="day.summary">{{ day.text }}</button>
               </div>
               <template v-for="(item, at) in day.items" :key="item.id">
-                <a v-if="item.event.href" :id="named[row]![index]!.items[at]" :class="['schedule-event', item.classes]" :style="lane(item)" :href="item.event.href" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><span v-if="item.time && !item.allDay" class="schedule-time">{{ item.time }}</span></a>
-                <button v-else type="button" :id="named[row]![index]!.items[at]" :class="['schedule-event', item.classes]" :style="lane(item)" :value="item.id" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><span v-if="item.time && !item.allDay" class="schedule-time">{{ item.time }}</span></button>
+                <a v-if="item.event.href" :id="named[row]![index]!.items[at]" :class="['schedule-event', item.classes]" :style="lane(item)" :href="item.event.href" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><template v-if="item.time && !item.allDay">{{ ' ' }}<span class="schedule-time">{{ item.time }}</span></template></a>
+                <button v-else type="button" :id="named[row]![index]!.items[at]" :class="['schedule-event', item.classes]" :style="lane(item)" :value="item.id" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><template v-if="item.time && !item.allDay">{{ ' ' }}<span class="schedule-time">{{ item.time }}</span></template></button>
               </template>
               <template v-if="day.hidden">
                 <button type="button" :id="`${named[row]![index]!.list}-more`" class="schedule-more" :style="`--column: ${index + 1}`" :popovertarget="named[row]![index]!.list" :aria-label="moreLabel(day.hidden, day.label)">{{ more(day.hidden) }}</button>
@@ -154,8 +154,8 @@ const hours = (item: ScheduleItem) => `--start: ${item.start}; --end: ${item.end
                   <p class="schedule-agenda-date">{{ day.label }}</p>
                   <ol class="schedule-list">
                     <li v-for="item in day.all" :key="item.id">
-                      <a v-if="item.event.href" :class="['schedule-event', item.classes]" :href="item.event.href" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><span v-if="item.time && !item.allDay" class="schedule-time">{{ item.time }}</span></a>
-                      <button v-else type="button" :class="['schedule-event', item.classes]" :value="item.id" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><span v-if="item.time && !item.allDay" class="schedule-time">{{ item.time }}</span></button>
+                      <a v-if="item.event.href" :class="['schedule-event', item.classes]" :href="item.event.href" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><template v-if="item.time && !item.allDay">{{ ' ' }}<span class="schedule-time">{{ item.time }}</span></template></a>
+                      <button v-else type="button" :class="['schedule-event', item.classes]" :value="item.id" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><template v-if="item.time && !item.allDay">{{ ' ' }}<span class="schedule-time">{{ item.time }}</span></template></button>
                     </li>
                   </ol>
                 </div>
@@ -167,8 +167,8 @@ const hours = (item: ScheduleItem) => `--start: ${item.start}; --end: ${item.end
           <h3 class="schedule-agenda-date">{{ layout.selected.label }}</h3>
           <ol v-if="layout.selected.items.length" class="schedule-list">
             <li v-for="item in layout.selected.items" :key="item.id">
-              <a v-if="item.event.href" :class="['schedule-event', item.classes]" :href="item.event.href" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><span v-if="item.time && !item.allDay" class="schedule-time">{{ item.time }}</span></a>
-              <button v-else type="button" :class="['schedule-event', item.classes]" :value="item.id" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><span v-if="item.time && !item.allDay" class="schedule-time">{{ item.time }}</span></button>
+              <a v-if="item.event.href" :class="['schedule-event', item.classes]" :href="item.event.href" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><template v-if="item.time && !item.allDay">{{ ' ' }}<span class="schedule-time">{{ item.time }}</span></template></a>
+              <button v-else type="button" :class="['schedule-event', item.classes]" :value="item.id" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><template v-if="item.time && !item.allDay">{{ ' ' }}<span class="schedule-time">{{ item.time }}</span></template></button>
             </li>
           </ol>
           <div v-else class="empty"><p class="empty-title">{{ layout.words.empty }}</p></div>
@@ -180,8 +180,8 @@ const hours = (item: ScheduleItem) => `--start: ${item.start}; --end: ${item.end
             <h3 class="schedule-agenda-date">{{ day.heading }}</h3>
             <ol class="schedule-list">
               <li v-for="item in day.items" :key="item.id">
-                <a v-if="item.event.href" :class="['schedule-event', item.classes]" :href="item.event.href" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><span v-if="item.time && !item.allDay" class="schedule-time">{{ item.time }}</span></a>
-                <button v-else type="button" :class="['schedule-event', item.classes]" :value="item.id" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><span v-if="item.time && !item.allDay" class="schedule-time">{{ item.time }}</span></button>
+                <a v-if="item.event.href" :class="['schedule-event', item.classes]" :href="item.event.href" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><template v-if="item.time && !item.allDay">{{ ' ' }}<span class="schedule-time">{{ item.time }}</span></template></a>
+                <button v-else type="button" :class="['schedule-event', item.classes]" :value="item.id" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><template v-if="item.time && !item.allDay">{{ ' ' }}<span class="schedule-time">{{ item.time }}</span></template></button>
               </li>
             </ol>
           </li>
@@ -206,20 +206,20 @@ const hours = (item: ScheduleItem) => `--start: ${item.start}; --end: ${item.end
               </div>
             </li>
             <li v-for="item in day.items" :key="item.id">
-              <a v-if="item.event.href" :class="['schedule-event', item.classes]" :style="hours(item)" :href="item.event.href" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><span v-if="item.time" class="schedule-time">{{ item.time }}</span></a>
-              <button v-else type="button" :class="['schedule-event', item.classes]" :style="hours(item)" :value="item.id" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><span v-if="item.time" class="schedule-time">{{ item.time }}</span></button>
+              <a v-if="item.event.href" :class="['schedule-event', item.classes]" :style="hours(item)" :href="item.event.href" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><template v-if="item.time">{{ ' ' }}<span class="schedule-time">{{ item.time }}</span></template></a>
+              <button v-else type="button" :class="['schedule-event', item.classes]" :style="hours(item)" :value="item.id" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><template v-if="item.time">{{ ' ' }}<span class="schedule-time">{{ item.time }}</span></template></button>
             </li>
           </ol>
         </div>
         <div v-if="layout.allDay.length" class="schedule-allday" role="group" :aria-label="layout.words.allDay">
           <span class="schedule-allday-label" aria-hidden="true">{{ layout.words.allDay }}</span>
           <template v-for="item in layout.allDay" :key="item.id">
-            <a v-if="item.event.href" :class="['schedule-event', item.classes]" :style="lane(item)" :href="item.event.href" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><span v-if="item.time && !item.allDay" class="schedule-time">{{ item.time }}</span></a>
-            <button v-else type="button" :class="['schedule-event', item.classes]" :style="lane(item)" :value="item.id" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><span v-if="item.time && !item.allDay" class="schedule-time">{{ item.time }}</span></button>
+            <a v-if="item.event.href" :class="['schedule-event', item.classes]" :style="lane(item)" :href="item.event.href" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><template v-if="item.time && !item.allDay">{{ ' ' }}<span class="schedule-time">{{ item.time }}</span></template></a>
+            <button v-else type="button" :class="['schedule-event', item.classes]" :style="lane(item)" :value="item.id" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><template v-if="item.time && !item.allDay">{{ ' ' }}<span class="schedule-time">{{ item.time }}</span></template></button>
           </template>
           <template v-for="item in layout.allDaySelected" :key="`day:${item.id}`">
-            <a v-if="item.event.href" :class="['schedule-event', item.classes]" :style="lane(item)" :href="item.event.href" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><span v-if="item.time && !item.allDay" class="schedule-time">{{ item.time }}</span></a>
-            <button v-else type="button" :class="['schedule-event', item.classes]" :style="lane(item)" :value="item.id" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><span v-if="item.time && !item.allDay" class="schedule-time">{{ item.time }}</span></button>
+            <a v-if="item.event.href" :class="['schedule-event', item.classes]" :style="lane(item)" :href="item.event.href" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><template v-if="item.time && !item.allDay">{{ ' ' }}<span class="schedule-time">{{ item.time }}</span></template></a>
+            <button v-else type="button" :class="['schedule-event', item.classes]" :style="lane(item)" :value="item.id" :aria-label="item.label"><span class="schedule-title">{{ item.title }}</span><template v-if="item.time && !item.allDay">{{ ' ' }}<span class="schedule-time">{{ item.time }}</span></template></button>
           </template>
         </div>
       </div>

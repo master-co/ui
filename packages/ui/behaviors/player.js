@@ -13,9 +13,9 @@
  * - The seek track's `max` is the duration and its `value` the current time, with an `aria-valuetext` in words;
  *   the elapsed time and the duration are written into their parts. What has loaded around the current time
  *   is `--player-buffered` on the root, from 0 to 1.
- * - The volume slider holds the volume, the speed button says the playback rate, in its words and after its name as
- *   an `aria-description`, and the radios of its menu
- *   (`menu-input` in the popover its `popovertarget` names) set the rate.
+ * - The volume slider holds the volume, the speed button says the playback rate, in its words and at the end
+ *   of its `aria-label`, and the radios of its menu (`menu-input` in the popover its `popovertarget` names) set
+ *   the rate.
  * - Over a video, `--player-idle` turns 1 when the pointer has been still for a while, or left, and 0 when it
  *   moves; the stylesheet fades the controls while the video plays, unless something in the player has
  *   keyboard focus. A tap on a video whose controls have faded only brings them back.
@@ -90,6 +90,9 @@ export function player(root, options = {}) {
 
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer
+  /** The speed button's name as the page wrote it, and as it was last written with the rate after it. */
+  let called = ''
+  let written = ''
   const detach = /** @type {(() => void) & { value: number }} */ (Object.defineProperty(() => controller.abort(), 'value', {
     enumerable: true,
     get: () => found?.currentTime ?? 0,
@@ -116,7 +119,7 @@ export function player(root, options = {}) {
     clearTimeout(timer)
     if (native) media.setAttribute('controls', '')
     if (video && tabindex === null) media.removeAttribute('tabindex')
-    speed?.removeAttribute('aria-description')
+    if (speed && speed.getAttribute('aria-label') === written) speed.setAttribute('aria-label', called)
     root.style.removeProperty('--player-buffered')
     root.style.removeProperty('--player-idle')
   })
@@ -204,8 +207,13 @@ export function player(root, options = {}) {
   function drawRate() {
     const text = rateText(media.playbackRate)
     if (speed) speed.textContent = text
-    // The button's name says what it is for, and stands in place of its words: the rate is said after it.
-    if (speed?.hasAttribute('aria-label')) speed.setAttribute('aria-description', text)
+    // The button's name says what it is for, and stands in place of its words: the rate it writes is said after it.
+    const name = speed?.getAttribute('aria-label')
+    if (speed && name) {
+      if (name !== written) called = name
+      written = `${called} ${text}`
+      speed.setAttribute('aria-label', written)
+    }
     for (const radio of /** @type {NodeListOf<HTMLInputElement>} */ (rates()?.querySelectorAll('.menu-input[type="radio"]') ?? [])) {
       radio.checked = Number(radio.value) === media.playbackRate
     }

@@ -112,7 +112,7 @@ export function Schedule({ events, value, defaultValue, onValueChange, onEventCl
 
   let serial = 0
   const event = (item: ScheduleItem, place?: Record<string, number>, name?: string) => {
-    const content = <><span className="schedule-title">{item.title}</span>{item.time && !item.allDay ? <span className="schedule-time">{item.time}</span> : null}</>
+    const content = <><span className="schedule-title">{item.title}</span>{item.time && !item.allDay ? <>{' '}<span className="schedule-time">{item.time}</span></> : null}</>
     const shared = { id: name, className: `schedule-event ${item.classes}`.trim(), style: place && style(Object.fromEntries(Object.entries(place).map(([name, number]) => [`--${name}`, number]))), 'aria-label': item.label }
     return item.event.href
       ? <a {...shared} href={item.event.href} key={`${item.id}${item.column}${item.day ? 'day' : ''}`}>{content}</a>
