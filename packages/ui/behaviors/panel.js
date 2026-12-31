@@ -10,6 +10,9 @@
  *   Shift moves four steps at a time.
  * - **Resizing.** A drag of `panel-resize`, the corner at the bottom end, and Alt with the arrow keys on the
  *   handle, write its size to `--panel-width` and `--panel-height`.
+ * - **Without a drag.** Two presses on the handle, or one on the corner, pick it up: it says `aria-busy="true"`, and
+ *   the next press on the page brings it there. A press on the same spot, a press on a control, Escape and focus that
+ *   goes elsewhere let go of it where it is.
  * - **Held in place.** Each part answers for its own job, by the pointer and the keys alike. A handle that is
  *   `disabled` or `aria-disabled="true"` moves nothing; a corner with `aria-disabled="true"`, or a panel with
  *   no corner, resizes nothing, by a drag or by Alt with the arrow keys.
@@ -30,7 +33,7 @@
  * the four numbers in pixels or `null` where the stylesheet's default holds. Set it to put the panel back where
  * it was; that dispatches nothing.
  */
-import { pressed, valued } from './internal.js'
+import { lift, pressed, valued } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -195,6 +198,7 @@ export function panel(root, { step = 16 } = {}) {
   root.addEventListener('toggle', () => {
     if (!open()) {
       remove()
+      lifted.release()
       return
     }
     if (stack.includes(root)) return
@@ -227,19 +231,50 @@ export function panel(root, { step = 16 } = {}) {
     const down = event.clientY - held.y
     // A press that trembles a pixel or two is a press: it neither pins the panel where it is nor says it moved.
     if (!held.moved && Math.hypot(across, down) < slop) return
-    if (held.resize) {
-      // From right to left the corner is at the bottom left: it widens to the left and the right edge stays.
-      const width = box.width + (rtl() ? -across : across)
-      write('width', width)
-      if (rtl()) write('x', box.right - root.getBoundingClientRect().width)
-      if (!minimized()) write('height', box.height + down)
-    } else {
-      write('x', box.left + across)
-      write('y', box.top + down)
-    }
+    carry(box, held.resize, across, down)
     held.moved = true
     said('input')
   }, { signal })
+
+  /**
+   * Move the panel, or its corner, some way from where it stood.
+   * @param {DOMRect} box Where it stood. @param {boolean} resize @param {number} across @param {number} down
+   */
+  const carry = (box, resize, across, down) => {
+    if (!resize) {
+      write('x', box.left + across)
+      write('y', box.top + down)
+      return
+    }
+    // From right to left the corner is at the bottom left: it widens to the left and the right edge stays.
+    write('width', box.width + (rtl() ? -across : across))
+    if (rtl()) write('x', box.right - root.getBoundingClientRect().width)
+    if (!minimized()) write('height', box.height + down)
+  }
+
+  // Without a drag: the panel is picked up by its handle, or its corner, and the next press says where it goes.
+  const lifted = lift(document, signal, (target) => {
+    const handle = part('panel-handle')
+    const corner = part('panel-resize')
+    const resize = Boolean(corner?.contains(target))
+    const on = resize ? corner : handle?.contains(target) ? handle : null
+    return !on || off(on) || !open() ? null : {
+      on,
+      within: document.documentElement,
+      // A press on the header is a press on the panel, and no wish to move it; one on the corner can mean nothing else.
+      // The corner takes no focus: it is held while focus stays where a panel takes it.
+      ...(resize ? { focus: landing() } : { twice: true, wide: true }),
+      set: ({ x, y }) => {
+        if (!open()) return
+        const before = JSON.stringify(current())
+        carry(root.getBoundingClientRect(), resize, x, y)
+        settle({ place: !resize || rtl(), width: resize, height: resize })
+        if (JSON.stringify(current()) === before) return
+        said('input')
+        said('change')
+      }
+    }
+  })
 
   /** @param {PointerEvent} event */
   const release = (event) => {

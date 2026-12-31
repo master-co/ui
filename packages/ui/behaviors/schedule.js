@@ -58,6 +58,13 @@
  * `schedule-status` region, a `role="status"` inside the root or right after it. Escape, or a pointer the
  * browser takes back, leaves the event where it was.
  *
+ * Dragging is never the only way. Two presses on an event, by a mouse, a pen or a finger, pick it up, by its lower
+ * edge its end, and the next press on the hours puts it there, as far as a drag between the two would have. It says
+ * `aria-busy="true"` as in a drag, and a pointer that hovers sees the stretch it would take. A press on the same
+ * spot, a press outside the hours, Escape and focus that leaves the event let go of it. The first of the two
+ * presses is a press of the event and dispatches its `select`: a page that opens a dialog for it, which the second
+ * press never reaches, gives the dialog fields for the times.
+ *
  * This part reads boxes, as a gantt does: where the pointer is on a day's hours, and which day it is over. It
  * writes only `--start`, `--end` and `--now`.
  *
@@ -68,7 +75,7 @@
  * the day the clocks change too, and a move keeps an event as long on the clock as it was. Converting between
  * zones and repeating events are the application's to resolve before the events arrive here.
  */
-import { pressed, treeOf } from './internal.js'
+import { lift, pressed, treeOf } from './internal.js'
 
 /**
  * @typedef {object} ScheduleEvent
@@ -1231,11 +1238,15 @@ export function schedule(root, options = {}) {
     }
   }
 
+  /** The event two presses picked up, without a drag. @type {ReturnType<typeof lift> | null} */
+  let lifted = null
+
   /** Let go without a change. @param {boolean} [told] Whether to say that an event is where it was. */
   function cancel(told) {
     if (!drag) return
     const { item, moving, kind } = drag
     drag = null
+    lifted?.release()
     settleMarks()
     if (told && moving && item && kind !== 'create') announce(say.cancelled(item.title))
   }
@@ -1271,7 +1282,7 @@ export function schedule(root, options = {}) {
     slot.setAttribute('aria-busy', 'true')
   }
 
-  /** @param {PointerEvent} event */
+  /** @param {MouseEvent} event */
   function follow(event) {
     if (!drag) return
     const { from, to, per, at } = measure(drag.list)
@@ -1308,6 +1319,55 @@ export function schedule(root, options = {}) {
     mark(list, drag.to.start, drag.to.end, item.title)
   }
 
+  /**
+   * What a press on an event holds: its end at the lower edge, on an event tall enough to have a body over it and on
+   * the piece that ends, and otherwise the event.
+   * @param {HTMLElement} held @param {number} y
+   * @returns {'move' | 'resize'}
+   */
+  const partOf = (held, y) => {
+    const box = held.getBoundingClientRect()
+    return box.height >= 28 && y >= box.bottom - 8 && !held.classList.contains('schedule-event-continues') ? 'resize' : 'move'
+  }
+  /** Mark an event as held. */
+  const hold = () => {
+    if (!drag) return
+    drag.moving = true
+    drag.held?.setAttribute('aria-busy', 'true')
+    if (drag.kind === 'resize') drag.held?.classList.add('schedule-event-resizing')
+  }
+
+  // Without a drag: two presses pick an event up, and the next one on the hours says where it goes.
+  if (editable) {
+    lifted = lift(page, signal, (target, event) => {
+      const held = /** @type {HTMLButtonElement | null} */ (target.closest('.schedule-events button.schedule-event'))
+      const item = held && root.contains(held) ? events.find((each) => each.id === held.value) : null
+      const list = /** @type {HTMLElement | null | undefined} */ (held?.closest('.schedule-events'))
+      const { clientX: x, clientY: y } = event
+      return !held || !item || item.allDay || !list || !(measure(list).per > 0) ? null : {
+        on: held,
+        within: list.closest('.schedule') ?? root,
+        twice: true,
+        wide: true,
+        every: '.schedule-events *',
+        start: () => {
+          // No pointer is down: the number is one none has, so the drag's own listeners leave it alone.
+          drag = { kind: partOf(held, y), pointer: NaN, touch: false, x, y, hour: measure(list).at(y), list, held, item, moving: true, to: null, next: null }
+          hold()
+        },
+        over: follow,
+        end: (set) => { if (!set) cancel(true) },
+        set: (_, press) => {
+          follow(press)
+          const done = drag
+          drag = null
+          settleMarks()
+          if (done?.item && done.next) commit(done.kind === 'resize' ? 'resize' : 'move', done.item, done.next, true)
+        }
+      }
+    })
+  }
+
   root.addEventListener('pointerdown', (event) => {
     forget()
     answered()
@@ -1321,13 +1381,7 @@ export function schedule(root, options = {}) {
     if (piece && (!held || event.pointerType === 'touch')) return
     const item = held ? events.find((each) => each.id === held.value) ?? null : null
     if (held && (!item || item.allDay)) return
-    /** @type {'create' | 'move' | 'resize'} */
-    let kind = 'create'
-    if (held) {
-      const box = held.getBoundingClientRect()
-      // The lower edge is the end, on an event tall enough to have a body over it and on the piece that ends.
-      kind = box.height >= 28 && event.clientY >= box.bottom - 8 && !held.classList.contains('schedule-event-continues') ? 'resize' : 'move'
-    }
+    const kind = held ? partOf(held, event.clientY) : 'create'
     try {
       (held ?? list).setPointerCapture?.(event.pointerId)
     } catch {
@@ -1345,9 +1399,7 @@ export function schedule(root, options = {}) {
     if (!drag.moving) {
       if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 4) return
       if (!(measure(drag.list).per > 0)) return
-      drag.moving = true
-      drag.held?.setAttribute('aria-busy', 'true')
-      if (drag.kind === 'resize') drag.held?.classList.add('schedule-event-resizing')
+      hold()
     }
     follow(event)
   }, { signal })

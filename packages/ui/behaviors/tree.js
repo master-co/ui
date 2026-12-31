@@ -73,6 +73,10 @@
  *   the last row of a branch, how far in the pointer stands chooses the level: inside the branch at its end,
  *   or after the branch. Near an end of whatever scrolls the tree, the tree scrolls. Escape, a cancelled
  *   pointer and a lost capture put everything back.
+ * - Dragging is never the only way, for a pointer that cannot press and move at once. A press on a `tree-handle`
+ *   that does not move picks the row up, and the next press in the tree puts it at the place a drag would have
+ *   found there; a pointer that hovers sees the place marked meanwhile. A press on its own handle, a press outside
+ *   the tree, Escape and leaving the row put it back.
  * - Alt with Enter picks up the row in focus. The arrow keys then choose a place, as in a sortable: Up and
  *   Down among its siblings, Home and End to the first and the last place, the arrow that closes a branch to
  *   the place after its parent, and the arrow that opens one into the row above, as its last row, which
@@ -114,6 +118,7 @@
  * another tree and a disabled row do not. What lands, and where it is saved, is the page's.
  */
 import { editable } from './editable.js'
+import { lift } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -156,6 +161,7 @@ const pace = 0.9
  * @typedef {object} TreeMessages What the status region says, given the row's name, the name of the branch,
  *   empty for the top level, the place there from 1, and how many rows that branch then holds.
  * @property {(name: string, parent: string, position: number, count: number) => string} [grab] A row is picked up with the keys.
+ * @property {(name: string, parent: string, position: number, count: number) => string} [point] Picked up by a press on its handle.
  * @property {(name: string, parent: string, position: number, count: number) => string} [move] The keys chose a place.
  * @property {(name: string, parent: string) => string} [into] In a sorted tree, the keys chose the branch the row would go into.
  * @property {(name: string, parent: string, position: number, count: number) => string} [drop] A row was moved.
@@ -170,6 +176,7 @@ const toward = (/** @type {string} */ parent) => parent ? `into ${parent}` : 'to
 /** @type {Required<TreeMessages>} */
 const english = {
   grab: (name, parent, position, count) => `${name}, picked up ${placed(parent)}, ${position} of ${count}. Up and Down move it among its siblings, Left moves it out a level, Right into the row above. Enter drops it there, Escape cancels.`,
+  point: (name, parent, position, count) => `${name}, picked up ${placed(parent)}, ${position} of ${count}. Press the place it goes to, or its handle to leave it here.`,
   move: (name, parent, position, count) => `${name}: ${placed(parent)}, ${position} of ${count}.`,
   into: (name, parent) => `${name}: ${toward(parent)}.`,
   drop: (name, parent, position, count) => `Moved ${name} ${toward(parent)}, ${position} of ${count}.`,
@@ -723,10 +730,14 @@ export function tree(root, { rename = false, renameLabel = (label) => `Rename ${
     return at
   }
 
+  /** The row a press on its handle picked up, without a drag. @type {ReturnType<typeof lift> | null} */
+  let lifted = null
+
   /** Let go of everything a carry holds: the one way a carry ends, however it ends. */
   function release() {
     const held = carry
     carry = null
+    lifted?.release()
     clearTimeout(rest)
     resting = null
     if (press) {
@@ -1018,11 +1029,11 @@ export function tree(root, { rename = false, renameLabel = (label) => `Rename ${
     return [...levels.slice(at), ...levels.slice(0, at).toReversed()].map((level) => level.place)
   }
 
-  /** Find the place under the pointer from where the rows stand, and mark it. */
-  function point() {
-    if (!carry || !press) return
+  /** Find the place under the pointer from where the rows stand, and mark it. @param {{ x: number, y: number } | null} [at] */
+  function point(at = press) {
+    if (!carry || !at) return
     const { item, home } = carry
-    const { x, y } = press
+    const { x, y } = at
     const reach = 24
     const frame = root.getBoundingClientRect()
     /** @type {TreePlace | null} */
@@ -1036,9 +1047,9 @@ export function tree(root, { rename = false, renameLabel = (label) => `Rename ${
       const others = rows.filter((row) => row !== item && !within(row, item))
       const boxes = others.map((row) => row.getBoundingClientRect())
       const found = boxes.findIndex((box) => y < box.bottom)
-      const at = found < 0 ? others.length - 1 : found
-      const row = others[at]
-      const box = boxes[at]
+      const nearest = found < 0 ? others.length - 1 : found
+      const row = others[nearest]
+      const box = boxes[nearest]
       if (row && box && sorted) {
         // The order is the page's: the row under the pointer when it takes rows, the branch that holds it when it
         // does not, and under the last row the top level. A branch that refuses the row is no place.
@@ -1076,7 +1087,7 @@ export function tree(root, { rename = false, renameLabel = (label) => `Rename ${
       if (!carry || !closed.isConnected || !isClosed(closed)) return
       carry.opened.push(closed)
       setOpen(closed, true)
-      point()
+      point(at)
     }, REST)
   }
 
@@ -1125,7 +1136,40 @@ export function tree(root, { rename = false, renameLabel = (label) => `Rename ${
   }
 
   if (movable) {
+    // Without a drag: a press picks a row up by its handle, and the next one says where it goes.
+    lifted = lift(page, signal, (target) => {
+      const grip = /** @type {HTMLElement | null} */ (target.closest('.tree-handle'))
+      const item = grip && rowOf(grip)
+      return !item || locked(item) || renaming ? null : {
+        on: grip,
+        within: root,
+        every: '*',
+        focus: item,
+        start: () => {
+          rove(item)
+          const home = placeOf(item)
+          carry = { item, keys: false, home, target: home, opened: [] }
+          item.classList.add('tree-item-carried')
+          announce(say.point(...spoken(item, home)))
+        },
+        over: (event) => point({ x: event.clientX, y: event.clientY }),
+        end: (set) => {
+          if (set) return
+          // Let go because its handle is dragged after all: the press that drags it goes on.
+          const going = press
+          press = null
+          cancel()
+          press = going
+        },
+        set: (_, event) => {
+          point({ x: event.clientX, y: event.clientY })
+          drop(true, false)
+        }
+      }
+    })
     root.addEventListener('pointerdown', (event) => {
+      // The press that puts a row down carries no other.
+      if (lifted?.held && !lifted.held.contains(/** @type {Node} */ (event.target))) return
       released = false
       awaiting = null
       const target = /** @type {Element} */ (event.target)
@@ -1136,7 +1180,7 @@ export function tree(root, { rename = false, renameLabel = (label) => `Rename ${
       const whole = !grip && event.pointerType === 'mouse' && !target.closest('.tree-check, .editable')
       if (!item || !(grip || whole) || event.button !== 0 || !event.isPrimary || press || renaming) return
       // A row the keys hold is dropped where they chose before another is carried.
-      if (carry) drop(false)
+      if (carry?.keys) drop(false)
       // Under the handle nothing scrolls and no text is selected.
       if (grip) event.preventDefault()
       if (locked(item)) return

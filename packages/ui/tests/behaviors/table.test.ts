@@ -370,3 +370,19 @@ test('table: a table that changes size says its limits again, and stops when it 
     delete (globalThis as any).ResizeObserver
   }
 })
+
+test('table: a press picks a column edge up without a drag, and the next press on the table brings it there', () => {
+  const { root, project, press, key, heard, width, errors, one } = setup()
+  project.getBoundingClientRect = () => ({ left: 215, top: 0, width: 9, height: 36 })
+  const cell = one('tbody .table-cell:last-child')
+  table(root)
+  press(project, 220, 10)
+  assert.equal(project.getAttribute('aria-busy'), 'true')
+  press(cell, 270, 50)
+  assert.equal(width(project), '274px', '50 pixels wider')
+  assert.equal(project.hasAttribute('aria-busy'), false)
+  assert.deepEqual(heard, ['input Resize the Project column', 'change Resize the Project column'])
+  assert.equal(key(project, 'Enter'), true)
+  assert.equal(width(project), '224px', 'and back to the width of the markup')
+  assert.deepEqual(errors, [])
+})

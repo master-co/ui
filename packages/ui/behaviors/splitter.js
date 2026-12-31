@@ -7,11 +7,16 @@
  * `aria-valuenow`. A drag carries the line with the pointer from where it took hold of it, so a press beside the
  * line does not make it jump. The handle's `aria-valuemin` and `aria-valuemax` are the least and the greatest it goes.
  *
+ * Dragging is never the only way. A press on the handle that does not move picks it up: it says `aria-busy="true"`,
+ * and the next press in the splitter brings the line there. A press on the handle again, a press on a control in a
+ * pane, a press outside, Escape and focus that leaves the handle let go of it where it is.
+ *
  * The handle dispatches `input` each time the size changes and `change` when a drag ends or a key moved it.
  *
  * The function the behavior returns has a `value`: the first pane's size, in percent. Set it to move the
  * handle from outside; that dispatches nothing.
  */
+import { lift } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -131,6 +136,17 @@ export function splitter(root, { step = 5 } = {}) {
   handle.addEventListener('pointerup', release, { signal })
   handle.addEventListener('pointercancel', release, { signal })
   handle.addEventListener('lostpointercapture', release, { signal })
+
+  // Without a drag: a press picks the handle up, and the next one says where the line goes.
+  lift(root.ownerDocument, signal, (target) => (disabled() || !handle.contains(target) ? null : {
+    on: handle,
+    within: root,
+    set: (by) => {
+      const box = root.getBoundingClientRect()
+      const share = stacked() ? by.y / box.height : (rtl() ? -by.x : by.x) / box.width
+      if (Number.isFinite(share) && set(size() + share * 100)) changed()
+    }
+  }))
 
   handle.addEventListener('keydown', (event) => {
     if (disabled() || event.ctrlKey || event.metaKey || event.altKey) return

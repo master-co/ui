@@ -51,10 +51,17 @@ export function dom(html: string) {
   }
   const click = (target: any, init: Record<string, unknown> = {}) => target.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, ...init }))
   const pointer = (target: any, type: string, init: Record<string, unknown> = {}) => target.dispatchEvent(new window.PointerEvent(type, { bubbles: true, cancelable: true, ...init }))
+  /** Press an element at a point and let go there, as a pointer that does not move does; the click says so. */
+  const press = (target: any, x = 0, y = 0, init: Record<string, unknown> = {}) => {
+    const at = { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y, ...init }
+    pointer(target, 'pointerdown', { ...at, buttons: 1 })
+    pointer(target, 'pointerup', { ...at, buttons: 0 })
+    click(target, { detail: 1, clientX: x, clientY: y })
+  }
   /** Set a field's value the way typing does: the value, then an input event. */
   const type = (target: any, value: string) => {
     target.value = value
     target.dispatchEvent(new window.Event('input', { bubbles: true }))
   }
-  return { window, document, one, all, key, click, pointer, type, errors, isOpen: (target: any) => open.has(target) }
+  return { window, document, one, all, key, click, pointer, press, type, errors, isOpen: (target: any) => open.has(target) }
 }

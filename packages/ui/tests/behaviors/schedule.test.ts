@@ -1110,3 +1110,58 @@ test('schedule: a drag that is let go puts the slot back where it stood', () => 
   assert.deepEqual(place(slot()), before)
   assert.equal(slot().getAttribute('aria-valuetext'), says)
 })
+
+test('schedule: two presses pick an event up without a drag, and the next press on the hours puts it there', async () => {
+  const { page, heard, handle, slot, place } = editing()
+  const review = () => page.one<HTMLButtonElement>('.schedule-events .schedule-event[value="review"]')
+  const at = () => { const { start, end } = handle.events.find(event => event.id === 'review')!; return [start, end] }
+  const list = (date: string) => page.one<HTMLElement>(`.schedule-day[data-value="${date}"] .schedule-events`)
+  const top = (10 - 8) * HOUR
+  page.press(review(), 450, top + 10)
+  assert.deepEqual(heard.map(({ type }) => type), ['select'], 'one press is a press of the event')
+  assert.equal(review().hasAttribute('aria-busy'), false)
+  page.press(review(), 450, top + 10, { pointerType: 'touch' })
+  assert.equal(review().getAttribute('aria-busy'), 'true')
+  assert.equal(page.document.activeElement, review())
+  assert.equal(heard.length, 1, 'the second press does not press it again')
+  // A pointer that hovers sees the stretch it would take.
+  page.pointer(page.document, 'pointermove', { ...mouse(), buttons: 0, clientX: 250, clientY: top + 10 + HOUR })
+  assert.deepEqual(place(slot('2026-11-11')), [11, 12.5])
+  page.press(list('2026-11-11'), 250, top + 10 - HOUR)
+  assert.deepEqual(at(), ['2026-11-11T09:00', '2026-11-11T10:30'])
+  assert.deepEqual(heard.map(({ type }) => type), ['select', 'move'], 'and asks for no new event')
+  assert.equal(page.all('[aria-busy]').length, 0)
+
+  // By its lower edge, its end; onto a place the event covers now.
+  boxes(page)
+  const bottom = (10.5 - 8) * HOUR
+  page.press(review(), 250, bottom - 3)
+  page.press(review(), 250, bottom - 3)
+  assert.ok(review().classList.contains('schedule-event-resizing'))
+  page.press(review(), 250, bottom - 3 - HOUR / 2)
+  assert.deepEqual(at(), ['2026-11-11T09:00', '2026-11-11T10:00'])
+
+  // Escape leaves it where it is, and says so; so does a control outside the hours, which works as it does.
+  boxes(page)
+  heard.length = 0
+  page.press(review(), 250, HOUR + 5)
+  page.press(review(), 250, HOUR + 5)
+  assert.equal(page.key(review(), 'Escape'), true)
+  assert.equal(page.all('[aria-busy], .schedule-event-resizing').length, 0)
+  await pause(450)
+  assert.equal(page.one('.schedule-status').textContent, 'Design review is where it was')
+  page.press(review(), 250, HOUR + 5)
+  page.press(review(), 250, HOUR + 5)
+  page.press(page.one('.schedule-view-next'), 700, -40)
+  assert.deepEqual(handle.value, { date: '2026-11-20', view: 'week' })
+  assert.deepEqual(at(), ['2026-11-11T09:00', '2026-11-11T10:00'])
+  assert.deepEqual(page.errors, [])
+})
+
+test('schedule: a schedule that is not edited picks no event up', () => {
+  const { page } = editing(undefined, { editable: false })
+  const review = page.one<HTMLButtonElement>('.schedule-events .schedule-event[value="review"]')
+  page.press(review, 450, 110)
+  page.press(review, 450, 110)
+  assert.equal(review.hasAttribute('aria-busy'), false)
+})

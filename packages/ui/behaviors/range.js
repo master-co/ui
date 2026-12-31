@@ -13,6 +13,10 @@
  * stylesheet brings the start forward from its thumb's timeline; a browser that runs none, such as Safari, is
  * told by `--range-front` on the root, or the pointer could never part the two again.
  *
+ * Dragging is never the only way. A lone slider answers a press on its track, and two laid over each other cannot:
+ * only their thumbs take the pointer. The script answers it for them. A press on the track brings the nearest thumb
+ * there, as far as the other allows, and gives it focus; the input says `input` and `change` as when it is dragged.
+ *
  * The distance is in the inputs' own units. Give a multiple of their `step`: the value is written and the
  * input rounds it to its step, so the thumb stops at the closest step that keeps the distance.
  */
@@ -72,6 +76,41 @@ export function range(root, { distance = 0 } = {}) {
     keep(moved)
     front()
   }, { capture: true, signal })
+
+  // The track takes no pointer of its own, so a press on it lands on the root. A thumb dragged past where it may go
+  // and let go there ends in a click on the root too: only a press that began on the track is one.
+  let began = false
+  root.addEventListener('pointerdown', (event) => { began = event.target === root }, { signal })
+  root.addEventListener('click', (event) => {
+    if (event.target !== root || !event.detail || !began) return
+    began = false
+    const inputs = [start, end].filter((input) => !input.disabled)
+    if (!inputs.length) return
+    const box = start.getBoundingClientRect()
+    // Inside its padding an input is as tall as its thumb, whose middle runs from half a thumb inside one end to half
+    // a thumb inside the other. A page that is scaled scales them all.
+    const style = getComputedStyle(start)
+    const scale = start.offsetWidth ? box.width / start.offsetWidth : 1
+    const thumb = (parseFloat(style.height) || box.height) * scale
+    const from = box.left + (parseFloat(style.paddingLeft) || 0) * scale
+    const run = box.right - (parseFloat(style.paddingRight) || 0) * scale - from - thumb
+    if (!(run > 0)) return
+    const across = Math.min(1, Math.max(0, (event.clientX - from - thumb / 2) / run))
+    const least = Number(start.min || 0)
+    const share = getComputedStyle(root).direction === 'rtl' ? 1 - across : across
+    const value = least + share * (Number(start.max === '' ? 100 : start.max) - least)
+    const away = (/** @type {HTMLInputElement} */ input) => Math.abs(Number(input.value) - value)
+    // Where the thumbs stand together, the side of them that was pressed says which one goes.
+    const near = inputs.length === 1 ? inputs[0] : away(start) === away(end) ? (value < Number(start.value) ? start : end) : away(start) < away(end) ? start : end
+    const before = near.value
+    // The input rounds it to its step; one that takes any value is spared the tail of a division.
+    write(near, String(Math.round(value * 1e6) / 1e6))
+    keep(near)
+    near.focus(/** @type {FocusOptions} */ ({ preventScroll: true, focusVisible: false }))
+    if (near.value === before) return
+    near.dispatchEvent(new Event('input', { bubbles: true }))
+    near.dispatchEvent(new Event('change', { bubbles: true }))
+  }, { signal })
 
   return detach
 }

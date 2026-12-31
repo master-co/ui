@@ -527,3 +527,53 @@ test('panel: a panel with no handle takes focus itself, keeps a tabindex the pag
   detach()
   assert.equal(root.getAttribute('tabindex'), '0', 'the page\'s own tabindex stays')
 })
+
+test('panel: two presses pick the panel up by its handle without a drag, and the next press moves it there', () => {
+  const page = setup()
+  const { root, handle, press, document, heard, style } = page
+  handle.getBoundingClientRect = root.getBoundingClientRect
+  panel(root)
+  open(page)
+  press(handle, 700, 20)
+  assert.equal(handle.hasAttribute('aria-busy'), false, 'one press on the header is only a press')
+  press(document.body, 300, 300)
+  assert.equal(style('x'), '')
+  press(handle, 700, 20)
+  press(handle, 700, 20)
+  assert.equal(handle.getAttribute('aria-busy'), 'true')
+  press(document.body, 300, 300)
+  assert.deepEqual([style('x'), style('y')], ['272px', '288px'], '400 to the left and 280 down')
+  assert.deepEqual(heard, ['input', 'change'])
+  // A place the header covers now is a place too.
+  press(handle, 300, 300)
+  press(handle, 300, 300)
+  press(handle, 330, 300)
+  assert.equal(style('x'), '302px')
+  // The same spot again leaves it.
+  press(handle, 330, 300)
+  press(handle, 330, 300)
+  press(handle, 330, 300)
+  assert.equal(handle.hasAttribute('aria-busy'), false)
+  assert.equal(style('x'), '302px')
+})
+
+test('panel: one press picks its corner up, and the next press sizes the panel; closed, it holds nothing', () => {
+  const page = setup()
+  const { root, handle, press, document, one, style } = page
+  panel(root)
+  open(page)
+  const corner = one<HTMLElement>('.panel-resize')
+  corner.getBoundingClientRect = () => {
+    const box = root.getBoundingClientRect()
+    return { left: box.right - 16, top: box.bottom - 16, width: 16, height: 16 } as DOMRect
+  }
+  root.style.setProperty('--panel-x', '100px')
+  press(corner, 414, 204)
+  assert.equal(corner.getAttribute('aria-busy'), 'true')
+  assert.equal(document.activeElement, handle, 'the corner takes no focus')
+  press(document.body, 464, 304)
+  assert.deepEqual([style('width'), style('height')], ['370px', '300px'])
+  press(corner, 464, 304)
+  root.hidePopover()
+  assert.equal(corner.hasAttribute('aria-busy'), false)
+})

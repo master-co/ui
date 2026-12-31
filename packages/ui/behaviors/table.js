@@ -7,6 +7,11 @@
  * `aria-valuenow`. A drag moves the edge as far as the pointer moved from where it took hold, so a press beside
  * the line does not make it jump. Enter and a double click put the column back to the width its markup gave it.
  *
+ * Dragging is never the only way. A press on a handle that does not move picks the edge up: the handle says
+ * `aria-busy="true"`, and the next press on the table, or on what holds it, brings the edge there. A press on the
+ * handle again, a press on a control in the table, a press outside, Escape and focus that leaves the handle let go of
+ * it where it is.
+ *
  * The least and the greatest a column goes are the stylesheet's: `--table-column-min` and `--table-column-max`,
  * on the table or on one heading, in any length. The script reads what they come to in pixels for the text size
  * the page is read at and writes that to the handle's `aria-valuemin` and `aria-valuemax`, and it keeps
@@ -21,6 +26,7 @@
  * The function the behavior returns has a `value`: the widths of the columns that have a handle, in the order
  * of the document, in pixels. Set it to size the columns from outside; that dispatches nothing.
  */
+import { lift } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -188,6 +194,20 @@ export function table(root, { step = 16 } = {}) {
   root.addEventListener('pointerup', release, { signal })
   root.addEventListener('pointercancel', release, { signal })
   root.addEventListener('lostpointercapture', release, { signal })
+
+  // Without a drag: a press picks an edge up, and the next one says where it goes.
+  lift(root.ownerDocument, signal, (target) => {
+    const handle = handleOf(target)
+    return !handle || disabled(handle) ? null : {
+      on: handle,
+      within: root.parentElement ?? root,
+      set: (by) => {
+        remember(handle)
+        tell(handle)
+        if (set(handle, now(handle) + (rtl() ? -by.x : by.x))) changed(handle)
+      }
+    }
+  })
 
   root.addEventListener('keydown', (event) => {
     const handle = handleOf(event.target)

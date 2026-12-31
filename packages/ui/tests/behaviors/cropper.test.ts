@@ -575,3 +575,38 @@ test('cropper: panned in a shadow root, the range input beside it zooms the pict
   page.type(input, '2')
   assert.equal(crop.value!.zoom, 2)
 })
+
+test('cropper: a press picks a handle up without a drag, and the next press on the picture brings its edges there', () => {
+  const page = setup()
+  const { root, box, image, press, heard, document } = page
+  const crop = cropper(root)
+  const corner = only(page, 'bottom', 'right')
+  press(corner, 350, 200)
+  assert.equal(corner.getAttribute('aria-busy'), 'true')
+  assert.equal(document.activeElement, box)
+  assert.deepEqual(heard, [])
+  press(image, 400, 250)
+  assert.deepEqual(crop.value, { x: 100, y: 100, width: 500, height: 300 })
+  assert.equal(corner.hasAttribute('aria-busy'), false)
+  assert.deepEqual(heard, ['input', 'change'])
+  // Inside the box, to make it smaller: the press moves the edge and not the box.
+  const left = only(page, 'left')
+  press(left, 150, 175)
+  press(box, 200, 175)
+  assert.deepEqual(crop.value, { x: 200, y: 100, width: 400, height: 300 })
+  // And with nothing held, a press outside still brings the box there.
+  press(image, 500, 175)
+  assert.deepEqual(crop.value, { x: 600, y: 100, width: 400, height: 300 })
+})
+
+test('cropper: on a panned cropper two presses bring the point under them to the middle of the box', () => {
+  const { root, box, press, window, heard } = setup({ modifiers: 'cropper-pan' })
+  const crop = cropper(root)
+  crop.value = { x: 200, y: 100, width: 200, height: 200 }
+  const before = crop.value!
+  press(box, 250, 200)
+  assert.deepEqual(crop.value, before, 'one press moves nothing')
+  box.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true, detail: 2, clientX: 250, clientY: 200 }) as any)
+  assert.deepEqual(crop.value, { ...before, x: 250 }, 'a quarter of the box to the right')
+  assert.deepEqual(heard, ['input', 'change'])
+})

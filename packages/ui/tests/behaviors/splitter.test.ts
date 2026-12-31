@@ -375,3 +375,65 @@ test('splitter: a step under one percent moves the size with every press, in eit
   key(handle, 'ArrowRight')
   assert.equal(size(), '36%')
 })
+
+test('splitter: a press picks the handle up without a drag, and the next press brings the line there', () => {
+  const { root, handle, press, document, heard, size, errors } = setup()
+  handle.getBoundingClientRect = () => ({ left: 100 + parseFloat(size()) * 4, top: 50, width: 1, height: 200 })
+  splitter(root)
+  const editor = root.lastElementChild
+  press(handle, 244, 100)
+  assert.equal(handle.getAttribute('aria-busy'), 'true')
+  assert.equal(document.activeElement, handle)
+  assert.deepEqual(heard, [], 'nothing has moved yet')
+  press(editor, 340, 180)
+  assert.equal(size(), '60%', '96 pixels of 400')
+  assert.equal(handle.hasAttribute('aria-busy'), false)
+  assert.deepEqual(heard, ['input', 'change'])
+  press(editor, 400, 180)
+  assert.equal(size(), '60%', 'a press with nothing held is only a press')
+  assert.deepEqual(errors, [])
+})
+
+test('splitter: the handle again, a control, a press outside, Escape and focus elsewhere let go of it', () => {
+  const { root, handle, press, key, document, heard, size, errors } = setup()
+  handle.getBoundingClientRect = () => ({ left: 244, top: 50, width: 1, height: 200 })
+  document.body.insertAdjacentHTML('beforeend', '<p class="away">Away</p><button type="button" class="other">Other</button>')
+  root.lastElementChild.innerHTML = '<button type="button">Run</button>'
+  let ran = 0
+  const run = root.querySelector('button')
+  run.addEventListener('click', () => { ran += 1 })
+  splitter(root)
+  for (const leave of [
+    () => press(handle, 244, 150),
+    () => press(run, 340, 100),
+    () => press(document.querySelector('.away'), 340, 400),
+    () => key(handle, 'Escape'),
+    () => document.querySelector<any>('.other')!.focus(),
+  ]) {
+    press(handle, 244, 100)
+    assert.equal(handle.getAttribute('aria-busy'), 'true')
+    leave()
+    assert.equal(handle.hasAttribute('aria-busy'), false, String(leave))
+    press(root.firstElementChild, 120, 100)
+  }
+  assert.equal(size(), '36%')
+  assert.equal(ran, 1, 'the control did its own work')
+  assert.deepEqual(heard, [])
+  assert.deepEqual(errors, [])
+})
+
+test('splitter: a drag picks nothing up, a disabled handle neither, and a click without a pointer neither', () => {
+  const { root, handle, press, pointer, click, errors } = setup()
+  splitter(root)
+  pointer(handle, 'pointerdown', { button: 0, isPrimary: true, pointerId: 1, clientX: 244, clientY: 100 })
+  pointer(handle, 'pointermove', { pointerId: 1, buttons: 1, clientX: 284, clientY: 100 })
+  pointer(handle, 'pointerup', { pointerId: 1, clientX: 284, clientY: 100 })
+  click(handle, { detail: 1, clientX: 284, clientY: 100 })
+  assert.equal(handle.hasAttribute('aria-busy'), false)
+  click(handle)
+  assert.equal(handle.hasAttribute('aria-busy'), false)
+  handle.setAttribute('aria-disabled', 'true')
+  press(handle, 284, 100)
+  assert.equal(handle.hasAttribute('aria-busy'), false)
+  assert.deepEqual(errors, [])
+})

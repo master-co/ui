@@ -113,3 +113,36 @@ test('range: the start comes forward while both thumbs stand at the greatest val
   detach()
   assert.equal(front(), '')
 })
+
+test('range: a press on the track brings the nearest thumb there, as far as the other allows', () => {
+  const { root, start, end, press, pointer, click, heard, document, errors } = setup({ distance: 50 })
+  // 500 units over 500 pixels, with a thumb of 18.
+  start.getBoundingClientRect = (() => ({ left: 100, right: 618, top: 0, width: 518, height: 18 })) as any
+  const changed: string[] = []
+  root.addEventListener('change', (event: any) => changed.push(event.target.className))
+  press(root, 109 + 200, 9)
+  assert.deepEqual([start.value, end.value], ['200', '380'])
+  assert.equal(document.activeElement, start)
+  press(root, 109 + 450, 9)
+  assert.deepEqual([start.value, end.value], ['200', '450'])
+  assert.equal(document.activeElement, end)
+  assert.deepEqual(heard, ['200-380', '200-450'])
+  assert.deepEqual(changed, ['slider range-start', 'slider range-end'])
+  press(root, 620, 9)
+  assert.equal(end.value, '500', 'past the last place is the last')
+  // A thumb dragged past the other and let go on the track ends in a click there: it is not a press on it.
+  pointer(start, 'pointerdown', { button: 0, isPrimary: true, clientX: 309 })
+  click(root, { detail: 1, clientX: 590 })
+  assert.deepEqual([start.value, end.value], ['200', '500'])
+  start.disabled = true
+  press(root, 120, 9)
+  assert.deepEqual([start.value, end.value], ['200', '250'], 'a disabled one stays, and the other comes as near as it may')
+  assert.deepEqual(errors, [])
+})
+
+test('range: from right to left a press on the track counts from the right', () => {
+  const { root, start, press } = setup({}, markup().replace('role="group"', 'role="group" style="direction: rtl"'))
+  start.getBoundingClientRect = (() => ({ left: 100, right: 618, top: 0, width: 518, height: 18 })) as any
+  press(root, 109 + 450, 9)
+  assert.equal(start.value, '50')
+})

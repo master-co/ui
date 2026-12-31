@@ -450,3 +450,147 @@ export function pressed(document) {
   }
   return state.pointer
 }
+
+/** What a press on one of these does is its own, also while the next press is to set something down. */
+const controls = 'a[href], button, input, select, textarea, summary, label, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"], [role="slider"], [role="separator"][tabindex], [role="option"], [role="menuitem"], [role="tab"], [role="treeitem"]'
+
+/** How far a pointer goes before a press is a drag, in pixels. */
+const slop = 4
+
+/** How long after a press another one on the same part makes the two of them one, in milliseconds. */
+const TWICE = 500
+
+/**
+ * What a press picks up.
+ * @typedef {object} Lifted
+ * @property {HTMLElement} on The part that was pressed. It says `aria-busy="true"` while it is held, and a press on
+ *   it again lets go of it where it is.
+ * @property {Element} within Where the next press sets it down. A press outside lets go of it.
+ * @property {(by: { x: number, y: number }, event: MouseEvent) => void} set Sets it down. `by` is how far a drag from
+ *   the first press to this one would have carried the part, in pixels, from where it stands now.
+ * @property {HTMLElement} [focus] What holds focus meanwhile, so the keys go on from here: the part by default. When
+ *   focus leaves it, it lets go.
+ * @property {boolean} [twice] It takes two presses to pick up: a press on the part means something else, or nothing,
+ *   and must not have the next one move it.
+ * @property {boolean} [wide] The part is wide enough to be set down on a place it covers now: a press on it sets it
+ *   down too, unless it lands on the spot it was picked up at.
+ * @property {string} [every] The controls inside `within` that set it down too, instead of doing their own work.
+ * @property {() => void} [start] Runs once it is held.
+ * @property {(event: PointerEvent) => void} [over] Hears a pointer that hovers meanwhile.
+ * @property {(set: boolean) => void} [end] Runs when it is no longer held, before `set` when it is set down.
+ */
+
+/**
+ * A drag without dragging. A press that does not move picks a part up, and the next press sets it down where it
+ * lands: for a reader whose hand, head pointer or switch can press and cannot hold a press while it moves. It listens
+ * beside a pattern's own drag and never in its place. Escape, a press on the part again, a press on a control or
+ * outside, and focus that goes elsewhere let go of the part where it is.
+ * @param {Document} document
+ * @param {AbortSignal} signal
+ * @param {(target: Element, event: MouseEvent) => Lifted | null | undefined} find What a press on an element picks up, if anything.
+ * @returns {{ readonly held: HTMLElement | null, release: () => void }} `held` is the part that is picked up.
+ */
+export function lift(document, signal, find) {
+  /** @type {(Lifted & { grip: { x: number, y: number } }) | null} */
+  let held = null
+  /**
+   * The press under way: where it began, whether it went far enough to be a drag, whether it is to set the part down
+   * and whether it is over.
+   * @type {{ target: Element, x: number, y: number, far: boolean, taken: boolean, up: boolean } | null}
+   */
+  let down = null
+  /** The last press on a part that takes two. @type {{ on: Element, time: number } | null} */
+  let first = null
+  const release = (set = false) => {
+    if (!held) return
+    const { on, end } = held
+    held = null
+    on.removeAttribute('aria-busy')
+    end?.(set)
+  }
+  signal.addEventListener('abort', () => release())
+
+  document.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || !event.isPrimary) return
+    const target = /** @type {Element} */ (event.composedPath?.()[0] ?? event.target)
+    down = { target, x: event.clientX, y: event.clientY, far: false, taken: false, up: false }
+    if (held && !held.on.isConnected) release()
+    if (!held) return
+    const { on, within, wide, every } = held
+    if (on.contains(target)) {
+      down.taken = Boolean(wide)
+      return
+    }
+    const control = target.closest?.(controls)
+    if (!within.contains(target) || (control && control !== within && within.contains(control) && !(every && control.matches(every)))) {
+      release()
+      return
+    }
+    down.taken = true
+    // Focus stays where it is, so the part is still held when the click comes.
+    event.preventDefault()
+  }, { capture: true, signal })
+  document.addEventListener('pointermove', (event) => {
+    if (down?.up) down = null
+    if (down && !down.far && Math.hypot(event.clientX - down.x, event.clientY - down.y) >= slop) {
+      down.far = true
+      // The part is dragged after all: the drag has it from here.
+      if (held?.on.contains(down.target)) release()
+    }
+    if (held && !down) held.over?.(event)
+  }, { capture: true, passive: true, signal })
+  document.addEventListener('pointerup', () => { if (down) down.up = true }, { capture: true, signal })
+  document.addEventListener('pointercancel', () => { down = null }, { capture: true, signal })
+
+  document.addEventListener('click', (event) => {
+    const press = down
+    down = null
+    // A click a key or a script made has no press before it, and a drag has done its own work.
+    if (!press || !event.detail || press.far) return
+    if (held) {
+      const { on, grip, set } = held
+      const box = on.getBoundingClientRect()
+      const by = { x: event.clientX - grip.x - box.left, y: event.clientY - grip.y - box.top }
+      if (!press.taken || (on.contains(press.target) && Math.hypot(by.x, by.y) < slop)) return release()
+      event.preventDefault()
+      event.stopPropagation()
+      release(true)
+      set(by, event)
+      return
+    }
+    const found = find(press.target, event)
+    const again = first
+    first = null
+    if (!found) return
+    if (found.twice) {
+      if (again?.on !== found.on || event.timeStamp - again.time > TWICE) {
+        first = { on: found.on, time: event.timeStamp }
+        return
+      }
+      // The second press picks the part up, and does not do again what the first one did.
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    const box = found.on.getBoundingClientRect()
+    const holder = found.focus ?? found.on
+    if (treeOf(holder).activeElement !== holder) holder.focus(/** @type {FocusOptions} */ ({ preventScroll: true, focusVisible: false }))
+    held = { ...found, grip: { x: press.x - box.left, y: press.y - box.top } }
+    found.on.setAttribute('aria-busy', 'true')
+    found.start?.()
+  }, { capture: true, signal })
+
+  document.addEventListener('keydown', (event) => {
+    if (!held || event.key !== 'Escape') return
+    // The Escape that lets go closes nothing around the part.
+    event.preventDefault()
+    event.stopPropagation()
+    release()
+  }, { capture: true, signal })
+  document.addEventListener('focusout', (event) => {
+    // A window that loses focus has not left the part, and a press that sets it down has not either.
+    if (!held || down?.taken || document.hasFocus?.() === false) return
+    if ((event.composedPath?.()[0] ?? event.target) === (held.focus ?? held.on)) release()
+  }, { capture: true, signal })
+
+  return { get held() { return held?.on ?? null }, release: () => release() }
+}

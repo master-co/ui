@@ -395,3 +395,46 @@ test('gantt: the limits the script wrote follow the scale, and the ones the page
   assert.equal(bar('launch').getAttribute('aria-valuemax'), '14', 'attached again, too')
   assert.equal(bar('design').getAttribute('aria-valuemax'), '7')
 })
+
+test('gantt: two presses pick a bar up without a drag, and the next press in the chart brings it there', async () => {
+  const { root, bar, range, press, heard, document, all } = setup()
+  gantt(root)
+  const ticks = all('.gantt-ticks')[0]
+  press(bar('design'), 300, 10)
+  assert.equal(bar('design').hasAttribute('aria-busy'), false, 'one press only gives it focus')
+  press(bar('design'), 300, 10)
+  assert.equal(bar('design').getAttribute('aria-busy'), 'true')
+  assert.equal(document.activeElement, bar('design'))
+  press(ticks, 402, 4)
+  assert.deepEqual(range('design'), [4, 8], 'two days later')
+  assert.equal(bar('design').hasAttribute('aria-busy'), false)
+  assert.deepEqual(heard, ['input', 'change'])
+  // A place the bar covers now, a day earlier.
+  press(bar('design'), 400, 10)
+  press(bar('design'), 400, 10)
+  press(bar('design'), 350, 10)
+  assert.deepEqual(range('design'), [3, 7])
+})
+
+test('gantt: two presses on an end pick that end up, and what the page refuses stays', async () => {
+  const { root, bar, range, press, said, all } = setup()
+  gantt(root)
+  const ticks = all('.gantt-ticks')[0]
+  press(bar('design'), 398, 10)
+  press(bar('design'), 398, 10)
+  assert.ok(bar('design').classList.contains('gantt-resize-end'))
+  press(ticks, 300, 4)
+  assert.deepEqual(range('design'), [2, 4])
+  assert.equal(bar('design').classList.contains('gantt-resize-end'), false)
+  root.addEventListener('beforechange', (event) => event.preventDefault())
+  press(bar('design'), 250, 10)
+  press(bar('design'), 250, 10)
+  press(ticks, 350, 4)
+  assert.deepEqual(range('design'), [2, 4])
+  assert.match(await said(), /cannot move there/)
+  for (const fixed of ['build', 'review', 'retro']) {
+    press(bar(fixed), 520, 10)
+    press(bar(fixed), 520, 10)
+    assert.equal(bar(fixed).hasAttribute('aria-busy'), false, fixed)
+  }
+})

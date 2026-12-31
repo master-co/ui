@@ -14,6 +14,11 @@
  * `gantt-resize-start` or `gantt-resize-end`; its text says the range it would take. Escape, or a pointer the
  * browser takes back, puts it where it was.
  *
+ * Dragging is never the only way. Two presses on a bar that does not move pick it up, by its body or by the end that
+ * was pressed, and the next press in the chart brings it there, as far as a drag between the two would have. It says
+ * `aria-busy="true"` and the end is marked, as in a drag. A press on the same spot, a press on another bar, a press
+ * outside, Escape and focus that leaves the bar let go of it where it is.
+ *
  * With the keys: ArrowUp and ArrowDown go to the bar above and below. ArrowLeft and ArrowRight move the bar a
  * step along the scale, Shift with them moves its end and Alt (Option) its start; Home and End take it, or
  * the end Shift or Alt names, as far as it goes. Where the page runs from right to left, so do the dates.
@@ -33,7 +38,7 @@
  * The rows may be written by something else, such as a framework that renders them from its own data. Give
  * `text: false` and the script leaves each bar's text to it; it still writes `aria-valuetext`.
  */
-import { enabled, label, valued } from './internal.js'
+import { enabled, label, lift, valued } from './internal.js'
 
 /** @type {WeakMap<Element, AbortController>} */
 const attached = new WeakMap()
@@ -334,7 +339,6 @@ export function gantt(root, { step = 1, format = (start, end) => (start === end 
 
   /* The pointer. */
 
-
   /**
    * Which part of a bar a press is on: an end, inside the width of the grip the stylesheet draws there, or
    * the body. A milestone has only a body.
@@ -429,6 +433,37 @@ export function gantt(root, { step = 1, format = (start, end) => (start === end 
     write(drag.row, range, false)
     input()
   }, { signal })
+
+  // Without a drag: two presses pick a bar up, by its body or by an end, and the next one says where that goes.
+  lift(document, signal, (target, event) => {
+    const bar = /** @type {HTMLElement | null} */ (target.closest('.gantt-bar'))
+    if (!bar || !root.contains(bar) || !sliding(bar) || fixed(bar)) return null
+    const part = partAt(bar, event.clientX)
+    return {
+      on: bar,
+      within: root,
+      twice: true,
+      wide: true,
+      start: () => { if (part !== 'move') bar.classList.add(`gantt-resize-${part}`) },
+      end: () => bar.classList.remove('gantt-resize-start', 'gantt-resize-end'),
+      set: ({ x }) => {
+        const size = unitWidth()
+        if (!(size > 0)) return
+        const row = rowOf(bar)
+        const previous = rangeOf(row)
+        const rtl = getComputedStyle(root).direction === 'rtl'
+        const range = fit(bar, previous, part, Math.round(x * (rtl ? -1 : 1) / size / unit) * unit)
+        if (same(range, previous)) return
+        if (!allowed(bar, range, previous)) {
+          announce(say.refused(nameOf(bar), format(...previous)))
+          return
+        }
+        write(row, range, true)
+        input()
+        change()
+      }
+    }
+  })
 
   document.addEventListener('pointerup', (event) => {
     if (drag && event.pointerId === drag.pointer) end(true)

@@ -1807,3 +1807,52 @@ test('tree: a row the page takes away while it is renamed does not keep the othe
   await new Promise(resolve => setTimeout(resolve))
   assert.equal(control.edit(rows[2]), true)
 })
+
+test('tree: a press on its handle picks a row up without a drag, and the next press puts it where it lands', async () => {
+  const { row, at, pointer, click, move, carried, marked, shape, said, moves, told, document } = moving()
+  const tap = (target: any, x: number, y: number) => {
+    pointer(target, 'pointerdown', { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: x, clientY: y })
+    pointer(target, 'pointerup', { pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y })
+    click(target, { detail: 1, clientX: x, clientY: y })
+  }
+  const grip = (value: string) => row(value).querySelector('.tree-handle')!
+  tap(grip('receipts'), 230, at('receipts')[1])
+  assert.deepEqual(carried(), ['receipts'])
+  assert.equal(grip('receipts').getAttribute('aria-busy'), 'true')
+  assert.equal(document.activeElement, row('receipts'))
+  assert.match((await said())!, /^Receipts, picked up in Finance, 2 of 3\. Press the place/)
+  // A pointer that hovers sees the place.
+  move(...at('notes', 0.9), { buttons: 0 })
+  assert.deepEqual(marked(), ['before trash'])
+  tap(row('drafts'), ...at('drafts', 0.1))
+  assert.deepEqual(carried(), [])
+  assert.deepEqual(marked(), [])
+  assert.deepEqual(shape(), ['finance +', '  invoices', '  taxes', 'archive -', '  2024', 'receipts', 'drafts', 'notes', 'trash'])
+  assert.deepEqual(moves.map(told), [['receipts', null, 2, 'finance', 1]])
+  assert.equal(grip('receipts').hasAttribute('aria-busy'), false)
+})
+
+test('tree: its handle again, Escape and a press outside put a row that was picked up back, and a drag still carries it', () => {
+  const { row, at, down, move, up, pointer, click, key, carried, shape, document } = moving()
+  document.body.insertAdjacentHTML('beforeend', '<p class="away">Away</p>')
+  const tap = (target: any, x: number, y: number) => {
+    pointer(target, 'pointerdown', { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: x, clientY: y })
+    pointer(target, 'pointerup', { pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y })
+    click(target, { detail: 1, clientX: x, clientY: y })
+  }
+  const grip = row('receipts').querySelector('.tree-handle')!
+  const y = at('receipts')[1]
+  for (const leave of [() => tap(grip, 230, y), () => key(row('receipts'), 'Escape'), () => tap(document.querySelector('.away'), 20, 900)]) {
+    tap(grip, 230, y)
+    assert.deepEqual(carried(), ['receipts'])
+    leave()
+    assert.deepEqual(carried(), [])
+  }
+  assert.deepEqual(shape(), start)
+  tap(grip, 230, y)
+  down('receipts', {}, grip)
+  move(...at('finance', 0.1))
+  up()
+  assert.equal(shape()[0], 'receipts')
+  assert.deepEqual(carried(), [])
+})

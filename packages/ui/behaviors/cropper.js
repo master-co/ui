@@ -14,6 +14,9 @@
  * - **Panned.** On a root with `cropper-pan` the box stays and the picture moves under it: a drag pans, two
  *   fingers pinch, the wheel zooms with Control or Command held (a trackpad's pinch is such a wheel), and so
  *   does a range input whose `aria-controls` names the root, from its `min` to its `max`.
+ * - **Without a drag.** A press on a handle that does not move picks it up: it says `aria-busy="true"`, and the next
+ *   press on the picture brings its edges there. A press on the handle again, a press outside, Escape and focus that
+ *   leaves the box let go of it. On a panned cropper two presses bring the point under them to the middle of the box.
  * - **The keys.** On the box, the arrows move the crop by `step` pixels of the picture, ten steps with
  *   Shift. With Alt (Option) they make it larger or smaller from its far edges: ArrowRight and ArrowDown
  *   larger, ArrowLeft and ArrowUp smaller. On a panned cropper that zooms, and so do + and -.
@@ -27,7 +30,7 @@
  * The function the behavior returns has a `value`: `{ x, y, width, height }` in the picture's pixels, with
  * `zoom` on a panned cropper. Set it to move the crop from outside; that dispatches nothing.
  */
-import { treeOf, valued, write } from './internal.js'
+import { lift, treeOf, valued, write } from './internal.js'
 
 /**
  * A crop: a rectangle in the picture's own pixels, from its top left corner. A panned crop also has its
@@ -399,6 +402,31 @@ export function cropper(root, { ratio, step, min, maxZoom = 4, describe = sayCro
       y: clamp((point.y - frame.top) / (frame.height || 1) * size.height, 0, size.height),
     }
   }
+  /** The edges a handle's modifiers name. @param {Element} handle */
+  const edgesOf = (handle) => Object.fromEntries(['top', 'bottom', 'left', 'right'].map((edge) => [edge, handle.classList.contains(`cropper-handle-${edge}`)]))
+
+  // Without a drag: a press picks a handle up, and the next one on the picture says where its edges go.
+  const lifted = lift(root.ownerDocument, signal, (target) => {
+    const handle = /** @type {HTMLElement | null} */ (target.closest('.cropper-handle'))
+    return !handle || !root.contains(handle) || disabled() || panned() ? null : {
+      on: handle,
+      within: root,
+      focus: box,
+      set: (_, event) => {
+        const { clientX: x, clientY: y } = event
+        if (place(fitted(resize(current(), edgesOf(handle), onPicture(image.getBoundingClientRect(), { x, y }))))) settled()
+      }
+    }
+  })
+  // The picture under a box that stays: two presses bring the point under them to the middle of the box.
+  root.addEventListener('dblclick', (event) => {
+    if (!panned() || disabled() || !(event.target instanceof Element) || (event.target !== root && event.target.closest('input, button, select, textarea, a'))) return
+    const frame = box.getBoundingClientRect()
+    const start = current()
+    const by = { x: (event.clientX - frame.left) / (frame.width || 1) - .5, y: (event.clientY - frame.top) / (frame.height || 1) - .5 }
+    if (place(fitted({ x: start.x + by.x * start.width, y: start.y + by.y * start.height, width: start.width, height: start.height }))) settled()
+  }, { signal })
+
   /** Start a gesture from the pointers that are down now, so a second finger, or one lifted, starts afresh. */
   const begin = (/** @type {EventTarget | null} */ target, moved = false) => {
     const { middle, distance } = spread()
@@ -409,13 +437,15 @@ export function cropper(root, { ratio, step, min, maxZoom = 4, describe = sayCro
       return
     }
     const handle = target instanceof Element ? target.closest('.cropper-handle') : null
-    const edges = handle ? Object.fromEntries(['top', 'bottom', 'left', 'right'].map((edge) => [edge, handle.classList.contains(`cropper-handle-${edge}`)])) : {}
+    const edges = handle ? edgesOf(handle) : {}
     const kind = handle ? 'resize' : target instanceof Node && box.contains(target) ? 'move' : 'draw'
     gesture = { ...base, kind, edges, frame: image.getBoundingClientRect() }
   }
 
   root.addEventListener('pointerdown', (event) => {
     if (disabled() || event.button !== 0) return
+    // The press that sets a handle down draws no new box and moves none.
+    if (lifted.held && !lifted.held.contains(/** @type {Node} */ (event.target))) return
     // A control the page placed in the frame keeps its own pointer.
     if (event.target instanceof Element && event.target !== root && event.target.closest('input, button, select, textarea, a')) return
     // A primary pointer starts afresh: whatever was held before has gone, even if its release was never heard.
