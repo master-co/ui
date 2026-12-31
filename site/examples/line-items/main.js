@@ -70,8 +70,10 @@ export function mount(root) {
     }
     $('[data-subtotal]').textContent = money(subtotal)
     $('[data-total]').textContent = money(total)
-    const [row] = $('[data-taxes]').children
-    $('[data-taxes]').replaceChildren(...(taxes.length ? taxes : [{ rate: 5, tax: 0 }]).map(({ rate, of, tax }) => {
+    // A row for each rate, one after another in the list: a <dl> takes no wrapper around several of its groups.
+    const [row, ...others] = root.querySelectorAll('[data-tax-row]')
+    others.forEach(other => other.remove())
+    row.replaceWith(...(taxes.length ? taxes : [{ rate: 5, tax: 0 }]).map(({ rate, of, tax }) => {
       const node = row.cloneNode(true)
       node.firstElementChild.textContent = taxes.length > 1 ? `Tax, ${rate}% of ${money(of)}` : `Tax, ${rate}%`
       node.lastElementChild.textContent = money(tax)

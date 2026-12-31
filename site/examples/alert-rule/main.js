@@ -232,7 +232,7 @@ export function mount(root) {
       $('[data-holder]').textContent = taken ? wanted.title : 'You, on Thursday 31 December'
       $('[data-instead]').textContent = taken ? wanted.instead : 'Until Friday at 09:00'
       button.textContent = taken ? 'Take it' : 'Undo'
-      button.setAttribute('aria-label', taken ? 'Take Thursday 31 December' : 'Undo, give Thursday 31 December back')
+      button.setAttribute('aria-label', taken ? 'Take it, Thursday 31 December' : 'Undo, give Thursday 31 December back')
       say(taken ? 'Nobody is on call on Thursday 31 December.' : 'You are on call on Thursday 31 December.')
     } else if (button.matches('[data-try]')) {
       clearTimeout(timer)
