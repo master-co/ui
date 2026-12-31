@@ -44,6 +44,7 @@ export const footerNavGroups = [
       { name: 'Blocks', href: '/blocks' },
       { name: 'Pages', href: '/pages' },
       { name: 'Security', href: '/guide/security' },
+      { name: 'Accessibility', href: '/guide/accessibility' },
       { name: 'Blog', href: '/blog' },
     ]
   },
