@@ -180,7 +180,7 @@ function parse(text) {
     const bytes = digits.match(/../g)?.map((pair) => parseInt(pair, 16) / 255) ?? []
     return { color: fromRgb(bytes.slice(0, 3), bytes[3] ?? 1), format: 'hex' }
   }
-  const call = /^(rgba?|oklch)\(\s*([^)]*)\)$/.exec(written)
+  const call = /^(rgba?|oklch)\(([^)]*)\)$/.exec(written)
   if (!call) return undefined
   const parts = call[2].split(/[\s,/]+/).filter(Boolean)
   if (parts.length < 3 || parts.length > 4) return undefined

@@ -38,15 +38,31 @@ const attached = new WeakMap()
  */
 
 /**
+ * The text without its tags, read once from start to end, so a cue full of `<` takes no longer than any other.
+ * @param {string} text
+ */
+function untagged(text) {
+  let kept = ''
+  let at = 0
+  for (;;) {
+    const open = text.indexOf('<', at)
+    const close = open < 0 ? -1 : text.indexOf('>', open)
+    if (close < 0) return kept + text.slice(at)
+    kept += text.slice(at, open)
+    at = close + 1
+  }
+}
+
+/**
  * The words of a WebVTT cue, without its tags, and who says them when a voice tag names it.
  * @param {string} text
  * @param {Document} document
  */
 function words(text, document) {
-  const voice = /^<v(?:\.[^\s>]+)*\s+([^>]+)>/.exec(text)?.[1]?.trim()
+  const voice = /^<v(?:\.[^\s>]*)?\s([^>]+)>/.exec(text)?.[1]?.trim()
   // A textarea decodes the entities and runs nothing.
   const decoder = document.createElement('textarea')
-  decoder.innerHTML = trusted(text.replace(/<[^>]*>/g, ''))
+  decoder.innerHTML = trusted(untagged(text))
   return { speaker: voice, text: decoder.value.replace(/\s+/g, ' ').trim() }
 }
 

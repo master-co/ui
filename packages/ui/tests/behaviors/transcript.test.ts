@@ -210,6 +210,19 @@ test('transcript: an empty list is written from the media\'s captions track, and
   assert.equal(control.state.tracks[1].mode, 'disabled')
 })
 
+test('transcript: a cue written to be slow is read at once, and leaves no tag behind', () => {
+  const read = (cue: string) => {
+    const { root, all } = setup({ tracks: [{ kind: 'captions', mode: 'disabled', cues: [{ startTime: 0, endTime: 1, text: cue }] }] }, { cues: '' })
+    const started = performance.now()
+    transcript(root)
+    return { took: performance.now() - started, words: all('.transcript-text').map(text => text.textContent) }
+  }
+  for (const cue of [`<v.${'!.'.repeat(40)}`, `<v${' '.repeat(100_000)}`, '<'.repeat(100_000)]) {
+    assert.ok(read(cue).took < 1000, `${cue.slice(0, 8)}… takes no longer than another cue`)
+  }
+  assert.deepEqual(read('<<b>i>Two</i> tags').words, ['i>Two tags'], 'what is left never makes a tag')
+})
+
 test('transcript: draw false leaves an empty list to a renderer, and the cues it writes later are followed', () => {
   const tracks = [{ kind: 'captions', mode: 'disabled', cues: [{ startTime: 1, endTime: 2, text: 'From the track' }] }]
   const { root, list, all, control, current } = setup({ tracks }, { cues: '' })
