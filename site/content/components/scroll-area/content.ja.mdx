@@ -156,6 +156,64 @@ form.addEventListener('submit', () => { following.value = true })
   setTimeout(next, 1200)
 </script>`} caption="回答がストリーミングで表示され、会話がそれに追従します。上にスクロールすると、先頭付近で古いやり取りが上に追加され、読んでいたやり取りはその位置に留まります。" />
 
+## 質問を上端に置く \{#question-at-the-top\}
+
+長い回答を末尾まで追従すると、最初の行は読まれる前に画面の外へ押し出されます。アシスタントでは、代わりに質問を領域の上端に置き、その下の空きを回答で埋めることができます。利用者は最初から読み始められ、領域が動くのは回答がその空きより長くなってからです。
+
+ほかのビヘイビアは必要ありません。領域はこれまでどおり末尾に追従し、末尾の位置が変わるだけです。最新の回答には、質問の下に残る高さを与えます。`(container-type:size)`で領域をサイズコンテナーにすると、`100cqb`がパディングの内側の高さになります。そこから質問の高さと、両者の間隔を引きます。
+
+<ComponentPreview name="question" height={428} title="質問を上端に置く" bodyClass="p-lg" behaviors html={`<div class="sheet max-w(480) mx-auto">
+  <div class="scroll-area h(300) p-md (container-type:size)" tabindex="0" role="log" aria-label="Conversation with the assistant">
+    <ol class="m(0) p(0)" id="exchanges">
+      <li class="message message-sent"><div class="message-bubble">What does the docs build check?</div></li>
+      <li class="message message-plain"><div class="message-body"><p class="m(0)">Every page in five languages, each preview against the contracts, and every link. A page with an error stops it.</p></div></li>
+    </ol>
+    <button type="button" class="btn btn-sm btn-pill scroll-area-latest" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(90 8 8)"/></svg>Jump to latest</button>
+  </div>
+  <div class="flex justify-end p-sm bt(1) bt-solid b-line-hair">
+    <button type="button" class="btn btn-sm" id="next-question">Ask the next question</button>
+  </div>
+</div>
+<script>
+  const list = document.getElementById('exchanges')
+  const button = document.getElementById('next-question')
+  const exchanges = [
+    ['And if a link is broken?', 'The build stops and names the page and the link, so nothing half checked reaches the site. Fix the link and push again: the next run starts from the beginning, with a clean checkout, and takes about two minutes. If the link goes to another site that was only away for a moment, press Run again on the build instead. A link that is allowed to break goes on the list in links.json, with the day it was put there. Somebody reads that list once a month and takes out what works again.'],
+    ['Who is told?', 'The person who pushed, by email and in the channel of the project. Nobody else.']
+  ]
+  const turn = (name, part, text) => {
+    const item = document.createElement('li')
+    item.className = 'message ' + name
+    const words = document.createElement('div')
+    words.className = part
+    words.textContent = text
+    item.append(words)
+    return item
+  }
+  button.addEventListener('click', () => {
+    const [text, reply] = exchanges.shift()
+    const question = turn('message-sent', 'message-bubble', text)
+    const answer = turn('message-plain', 'message-body', '')
+    // The answer before this one is as tall as its words again, and the new one fills the room under its question.
+    list.lastElementChild.style.minBlockSize = ''
+    list.append(question, answer)
+    const room = parseFloat(getComputedStyle(answer).marginBlockStart)
+    answer.style.minBlockSize = 'calc(100cqb - ' + (question.offsetHeight + room) + 'px)'
+    answer.setAttribute('aria-busy', 'true')
+    button.disabled = true
+    const words = reply.split(' ')
+    const stream = setInterval(() => {
+      answer.firstChild.textContent += (answer.firstChild.textContent ? ' ' : '') + words.shift()
+      if (words.length) return
+      clearInterval(stream)
+      answer.removeAttribute('aria-busy')
+      button.disabled = !exchanges.length
+    }, 60)
+  })
+</script>`} caption="質問すると、質問が上端へ移り、その下に回答が表示されます。領域が追従するのは、言葉が末尾に達してからです。上へスクロールすると、その位置にとどまります。" />
+
+利用者が上のほうを読んでいる途中でメッセージを送信したときは、[追加される内容への追従](#follow)と同じようにビヘイビアの`value`を`true`に設定し、新しい質問が見えるようにします。
+
 ## アクセシビリティ \{#accessibility\}
 
 - スクロール領域はキーボードでフォーカスできる必要があります。すでにフォーカス可能なコンテンツが含まれている場合を除き、領域に`tabindex="0"`、`region`などの`role`、ラベルを指定します。

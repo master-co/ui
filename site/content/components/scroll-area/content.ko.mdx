@@ -157,6 +157,64 @@ form.addEventListener('submit', () => { following.value = true })
   setTimeout(next, 1200)
 </script>`} caption="답변이 스트리밍되고 대화가 이를 따라갑니다. 위로 스크롤해 보세요. 맨 위 가까이에 이르면 이전 대화가 위쪽에 추가되고, 읽고 있던 대화는 제자리에 머무릅니다." />
 
+## 질문을 맨 위에 두기 \{#question-at-the-top\}
+
+긴 답변을 끝까지 따라가면 첫 줄이 읽히기도 전에 화면 밖으로 밀려납니다. 어시스턴트에서는 대신 질문을 영역의 맨 위에 두고, 그 아래 공간을 답변으로 채울 수 있습니다. 사용자는 처음부터 읽기 시작하고, 영역은 답변이 그 공간보다 길어진 뒤에야 움직입니다.
+
+다른 동작은 필요하지 않습니다. 영역은 여전히 끝을 따라가며, 끝의 위치만 달라집니다. 최신 답변에 질문 아래 남은 높이를 지정합니다. `(container-type:size)`로 영역을 크기 컨테이너로 만들면 `100cqb`가 패딩 안쪽의 높이가 됩니다. 여기에서 질문의 높이와 둘 사이의 간격을 뺍니다.
+
+<ComponentPreview name="question" height={428} title="질문을 맨 위에 두기" bodyClass="p-lg" behaviors html={`<div class="sheet max-w(480) mx-auto">
+  <div class="scroll-area h(300) p-md (container-type:size)" tabindex="0" role="log" aria-label="Conversation with the assistant">
+    <ol class="m(0) p(0)" id="exchanges">
+      <li class="message message-sent"><div class="message-bubble">What does the docs build check?</div></li>
+      <li class="message message-plain"><div class="message-body"><p class="m(0)">Every page in five languages, each preview against the contracts, and every link. A page with an error stops it.</p></div></li>
+    </ol>
+    <button type="button" class="btn btn-sm btn-pill scroll-area-latest" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(90 8 8)"/></svg>Jump to latest</button>
+  </div>
+  <div class="flex justify-end p-sm bt(1) bt-solid b-line-hair">
+    <button type="button" class="btn btn-sm" id="next-question">Ask the next question</button>
+  </div>
+</div>
+<script>
+  const list = document.getElementById('exchanges')
+  const button = document.getElementById('next-question')
+  const exchanges = [
+    ['And if a link is broken?', 'The build stops and names the page and the link, so nothing half checked reaches the site. Fix the link and push again: the next run starts from the beginning, with a clean checkout, and takes about two minutes. If the link goes to another site that was only away for a moment, press Run again on the build instead. A link that is allowed to break goes on the list in links.json, with the day it was put there. Somebody reads that list once a month and takes out what works again.'],
+    ['Who is told?', 'The person who pushed, by email and in the channel of the project. Nobody else.']
+  ]
+  const turn = (name, part, text) => {
+    const item = document.createElement('li')
+    item.className = 'message ' + name
+    const words = document.createElement('div')
+    words.className = part
+    words.textContent = text
+    item.append(words)
+    return item
+  }
+  button.addEventListener('click', () => {
+    const [text, reply] = exchanges.shift()
+    const question = turn('message-sent', 'message-bubble', text)
+    const answer = turn('message-plain', 'message-body', '')
+    // The answer before this one is as tall as its words again, and the new one fills the room under its question.
+    list.lastElementChild.style.minBlockSize = ''
+    list.append(question, answer)
+    const room = parseFloat(getComputedStyle(answer).marginBlockStart)
+    answer.style.minBlockSize = 'calc(100cqb - ' + (question.offsetHeight + room) + 'px)'
+    answer.setAttribute('aria-busy', 'true')
+    button.disabled = true
+    const words = reply.split(' ')
+    const stream = setInterval(() => {
+      answer.firstChild.textContent += (answer.firstChild.textContent ? ' ' : '') + words.shift()
+      if (words.length) return
+      clearInterval(stream)
+      answer.removeAttribute('aria-busy')
+      button.disabled = !exchanges.length
+    }, 60)
+  })
+</script>`} caption="질문하면 질문이 맨 위로 이동하고 그 아래에 답변이 나타납니다. 영역은 글이 끝에 닿았을 때만 따라갑니다. 위로 스크롤하면 보고 있던 위치에 머무릅니다." />
+
+사용자가 위쪽을 읽다가 메시지를 보내면 [새로 추가되는 내용 따라가기](#follow)에서처럼 동작의 `value`를 `true`로 설정해 새 질문이 보이도록 합니다.
+
 ## 접근성 \{#accessibility\}
 
 - 스크롤할 수 있는 영역에는 키보드로 접근할 수 있어야 합니다. 영역 안에 포커스를 받을 수 있는 콘텐츠가 없다면 영역에 `tabindex="0"`과 `region` 같은 `role`, 그리고 레이블을 지정하세요.

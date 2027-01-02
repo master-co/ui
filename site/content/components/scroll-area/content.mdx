@@ -152,6 +152,64 @@ Content inserted above what the reader is looking at, such as older messages loa
   setTimeout(next, 1200)
 </script>`} caption="The answer streams in and the conversation follows it. Scroll up: near the top, older turns arrive above, and the turn you were reading stays where it is." />
 
+## The question at the top \{#question-at-the-top\}
+
+A long answer that is followed to its end pulls its first line out of sight before it is read. An assistant can put the question at the top of the region instead and let the answer fill the room under it: the reader starts at the beginning, and the region only moves once the answer is longer than the room.
+
+It takes no other behavior. The region still follows its end, and the end is moved: the newest answer is given the height that is left under its question. Make the region a size container, `(container-type:size)`, so `100cqb` is its height inside the padding, and take the question's height and the room between the two from it.
+
+<ComponentPreview name="question" height={428} title="The question at the top" bodyClass="p-lg" behaviors html={`<div class="sheet max-w(480) mx-auto">
+  <div class="scroll-area h(300) p-md (container-type:size)" tabindex="0" role="log" aria-label="Conversation with the assistant">
+    <ol class="m(0) p(0)" id="exchanges">
+      <li class="message message-sent"><div class="message-bubble">What does the docs build check?</div></li>
+      <li class="message message-plain"><div class="message-body"><p class="m(0)">Every page in five languages, each preview against the contracts, and every link. A page with an error stops it.</p></div></li>
+    </ol>
+    <button type="button" class="btn btn-sm btn-pill scroll-area-latest" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(90 8 8)"/></svg>Jump to latest</button>
+  </div>
+  <div class="flex justify-end p-sm bt(1) bt-solid b-line-hair">
+    <button type="button" class="btn btn-sm" id="next-question">Ask the next question</button>
+  </div>
+</div>
+<script>
+  const list = document.getElementById('exchanges')
+  const button = document.getElementById('next-question')
+  const exchanges = [
+    ['And if a link is broken?', 'The build stops and names the page and the link, so nothing half checked reaches the site. Fix the link and push again: the next run starts from the beginning, with a clean checkout, and takes about two minutes. If the link goes to another site that was only away for a moment, press Run again on the build instead. A link that is allowed to break goes on the list in links.json, with the day it was put there. Somebody reads that list once a month and takes out what works again.'],
+    ['Who is told?', 'The person who pushed, by email and in the channel of the project. Nobody else.']
+  ]
+  const turn = (name, part, text) => {
+    const item = document.createElement('li')
+    item.className = 'message ' + name
+    const words = document.createElement('div')
+    words.className = part
+    words.textContent = text
+    item.append(words)
+    return item
+  }
+  button.addEventListener('click', () => {
+    const [text, reply] = exchanges.shift()
+    const question = turn('message-sent', 'message-bubble', text)
+    const answer = turn('message-plain', 'message-body', '')
+    // The answer before this one is as tall as its words again, and the new one fills the room under its question.
+    list.lastElementChild.style.minBlockSize = ''
+    list.append(question, answer)
+    const room = parseFloat(getComputedStyle(answer).marginBlockStart)
+    answer.style.minBlockSize = 'calc(100cqb - ' + (question.offsetHeight + room) + 'px)'
+    answer.setAttribute('aria-busy', 'true')
+    button.disabled = true
+    const words = reply.split(' ')
+    const stream = setInterval(() => {
+      answer.firstChild.textContent += (answer.firstChild.textContent ? ' ' : '') + words.shift()
+      if (words.length) return
+      clearInterval(stream)
+      answer.removeAttribute('aria-busy')
+      button.disabled = !exchanges.length
+    }, 60)
+  })
+</script>`} caption="Ask, and the question moves to the top with its answer under it. The region follows only when the words reach its end; scroll up, and it stays where you are." />
+
+When the reader sends a message from further up, set the behavior's `value` to `true`, as in [Following what arrives](#follow), so the new question is brought into view.
+
 ## Accessibility \{#accessibility\}
 
 - A region that scrolls must be reachable by the keys. Give it `tabindex="0"`, a `role` such as `region` and a label, unless it already holds focusable content.

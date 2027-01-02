@@ -157,6 +157,64 @@ form.addEventListener('submit', () => { following.value = true })
   setTimeout(next, 1200)
 </script>`} caption="回答以流式方式输出，对话随之跟随。向上滚动：接近顶部时，更早的对话会加载到上方，而你正在阅读的那条保持在原位。" />
 
+## 让问题停在顶部 \{#question-at-the-top\}
+
+如果一路跟随长回答直到末尾，第一行还没来得及读就会被推出视野。助手可以改为把问题放在区域顶部，让回答填充下方的空间：读者从开头读起，只有当回答超出这个空间时，区域才会移动。
+
+这不需要其他行为。区域仍然跟随它的末尾，只是末尾的位置变了：最新的回答占据问题下方剩余的高度。用 `(container-type:size)` 把区域设为尺寸容器，`100cqb` 就是内边距以内的高度，再从中减去问题的高度和两者之间的间距。
+
+<ComponentPreview name="question" height={428} title="让问题停在顶部" bodyClass="p-lg" behaviors html={`<div class="sheet max-w(480) mx-auto">
+  <div class="scroll-area h(300) p-md (container-type:size)" tabindex="0" role="log" aria-label="Conversation with the assistant">
+    <ol class="m(0) p(0)" id="exchanges">
+      <li class="message message-sent"><div class="message-bubble">What does the docs build check?</div></li>
+      <li class="message message-plain"><div class="message-body"><p class="m(0)">Every page in five languages, each preview against the contracts, and every link. A page with an error stops it.</p></div></li>
+    </ol>
+    <button type="button" class="btn btn-sm btn-pill scroll-area-latest" hidden><svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6362 7.5189A0.4947 0.4947 0 0 0 13.5 7.5L2.4755 7.5006A0.5 0.5 0 0 0 2.4266 8.4946L2.5 8.5H13.5A0.4947 0.4947 0 0 0 13.6362 8.4811A0.7009 0.7009 0 0 0 13.6362 7.5189Z" fill="currentColor" stroke="none" fill-rule="evenodd" transform="rotate(90 8 8)"/><path d="M8 4.5L13.2348 7.8313A0.2 0.2 0 0 1 13.2348 8.1687L8 11.5" transform="rotate(90 8 8)"/></svg>Jump to latest</button>
+  </div>
+  <div class="flex justify-end p-sm bt(1) bt-solid b-line-hair">
+    <button type="button" class="btn btn-sm" id="next-question">Ask the next question</button>
+  </div>
+</div>
+<script>
+  const list = document.getElementById('exchanges')
+  const button = document.getElementById('next-question')
+  const exchanges = [
+    ['And if a link is broken?', 'The build stops and names the page and the link, so nothing half checked reaches the site. Fix the link and push again: the next run starts from the beginning, with a clean checkout, and takes about two minutes. If the link goes to another site that was only away for a moment, press Run again on the build instead. A link that is allowed to break goes on the list in links.json, with the day it was put there. Somebody reads that list once a month and takes out what works again.'],
+    ['Who is told?', 'The person who pushed, by email and in the channel of the project. Nobody else.']
+  ]
+  const turn = (name, part, text) => {
+    const item = document.createElement('li')
+    item.className = 'message ' + name
+    const words = document.createElement('div')
+    words.className = part
+    words.textContent = text
+    item.append(words)
+    return item
+  }
+  button.addEventListener('click', () => {
+    const [text, reply] = exchanges.shift()
+    const question = turn('message-sent', 'message-bubble', text)
+    const answer = turn('message-plain', 'message-body', '')
+    // The answer before this one is as tall as its words again, and the new one fills the room under its question.
+    list.lastElementChild.style.minBlockSize = ''
+    list.append(question, answer)
+    const room = parseFloat(getComputedStyle(answer).marginBlockStart)
+    answer.style.minBlockSize = 'calc(100cqb - ' + (question.offsetHeight + room) + 'px)'
+    answer.setAttribute('aria-busy', 'true')
+    button.disabled = true
+    const words = reply.split(' ')
+    const stream = setInterval(() => {
+      answer.firstChild.textContent += (answer.firstChild.textContent ? ' ' : '') + words.shift()
+      if (words.length) return
+      clearInterval(stream)
+      answer.removeAttribute('aria-busy')
+      button.disabled = !exchanges.length
+    }, 60)
+  })
+</script>`} caption="提出问题后，问题移到顶部，回答出现在它下方。文字到达区域末尾时才开始跟随；向上滚动后，区域会停在你所在的位置。" />
+
+读者在较靠上的位置发送消息时，像[跟随新内容](#follow)中那样把行为的 `value` 设为 `true`，让新问题进入视野。
+
 ## 无障碍 \{#accessibility\}
 
 - 滚动区域必须能通过键盘访问。如果区域内没有可聚焦的内容，为区域设置 `tabindex="0"`、一个 `role`（如 `region`）以及无障碍名称。
