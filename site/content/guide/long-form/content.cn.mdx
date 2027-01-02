@@ -1,11 +1,11 @@
 ---
 title: "长文内容"
-description: "用排版组件组合出一篇文章，并在渲染 Markdown、MDX 或存储的 HTML 时为它们加上类。"
+description: "用排版组件组合出一篇文章，并用正文排版呈现 Markdown、MDX 或存储的 HTML，或在渲染时为它们加上类。"
 ---
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 
-Master UI 没有从外部为文章设置样式的类。它不会深入容器内部，去装扮在那里找到的段落、列表和表格。文章的组合方式与其他页面相同：每个元素使用它所属组件的类，容器上的几个工具类设定行宽和节奏。本指南先展示这种组合方式，再说明不带类的内容，即 Markdown、MDX 或来自数据库的 HTML，如何在渲染时加上这些类。
+文章的组合方式与其他页面相同：每个元素使用它所属组件的类，容器上的几个工具类设定行宽和节奏。本指南先展示这种组合方式，再说明如何处理不带类的内容，即 Markdown、MDX 或来自数据库的 HTML：在渲染的地方为它加上类，或者放进[正文排版](/components/prose)，由这唯一的一个类为其中的普通元素设置样式。
 
 <ComponentPreview name="article" height={2248} mediumHeight={2312} narrowHeight={2648} title="一篇文章" background="plain" bodyClass="p-lg" html={`<article class="flex flex-col gap-md (max-width:50ch) mx-auto text-md">
   <header class="flex flex-col gap-sm">
@@ -126,11 +126,12 @@ Master UI 没有从外部为文章设置样式的类。它不会深入容器内�
 
 文章是一个 flex 列，一个 `gap-md` 设定每两个内容块之间的距离：段落与列表之间、列表与图文块之间。标题通过 `mt-lg` 在自身上方增加空间，因此它距离所结束的章节 2.5rem，距离所开启的章节 1rem，读起来属于后面的内容。每个 `<p>` 都使用 `m(0)`：在 flex 列中外边距不会合并，浏览器默认的外边距会叠加到间距上。
 
-整个体系就是这些：容器上一个工具类，每个标题上一个，每个段落上一个。常见的替代做法是一份由后代选择器组成的样式表，如 `.prose p + p`、`.prose h2`、`.prose li > ul`。库不提供这样的样式表，原因有三：
+整个体系就是这些：容器上一个工具类，每个标题上一个，每个段落上一个。常见的替代做法是一份由后代选择器组成的样式表，如 `.article p + p`、`.article h2`、`.article li > ul`，它有两个缺点：
 
 - **它分不清文章的段落和组件的段落。** 针对文章内每个 `p` 的规则，也会作用到放在文章中的卡片、对话框或评论里的 `p`，每一份这样的样式表，最后都要再加上一种把自己关掉的方法。
-- **它的优先级高于组件。** `.prose h2` 的选择器优先级高于 `.heading-sm`。如果与组件放在同一个层中，它会改变放在文章中的每张卡片的标题字号，每个组件都得再写一条规则才能夺回自己的外观。
-- **间距没有边界情况。** 外边距需要一条针对第一个子元素的规则、一条针对最后一个子元素的规则，还要为每一对应当靠得更近的元素各写一条。间距则永远只存在于两个元素之间。
+- **它的优先级高于组件。** `.article h2` 的选择器优先级高于 `.heading-sm`。如果与组件放在同一个层中，它会改变放在文章中的每张卡片的标题字号，每个组件都得再写一条规则才能夺回自己的外观。
+
+[正文排版](/components/prose)是库自己为不带类的标记提供的做法，而且没有这两个缺点：它只为没有类的元素设置样式，遇到第一个带类的元素就停止，规则的优先级也为零。自己编写的文章仍然更适合使用类。类能说明两个标题中哪一个更大，能覆盖正文排版没有对应元素的内容，例如导语、居中的图注、带来源的引文；标记写了什么，页面上就是什么。
 
 ## 标题和锚点 \{#headings\}
 
@@ -142,7 +143,10 @@ Master UI 没有从外部为文章设置样式的类。它不会深入容器内�
 
 ## 不带类的内容 \{#rendering\}
 
-Markdown、MDX 和富文本字段的 HTML 只认识元素，不认识类。在渲染的地方为每个元素加上它的类，使用一份从标签到类的映射表。下面四种方式共用这份映射表，它就是上面那张表：它们都不需要在样式表中写任何规则。
+Markdown、MDX 和富文本字段的 HTML 只认识元素，不认识类。做法有两种，同一个项目可以同时使用。
+
+- **放进[正文排版](/components/prose)**：适用于标记送达时已经完成，或边读边写出的情况，例如内容管理系统发来的 HTML、模型的回答、上千份明天就得显示正确的已存储文档。只需在外层元素上加一个类，段落之间的组件会保留自己的外观。
+- **在渲染的地方为每个元素加上类**：适用于处理流程由你掌控，而且页面需要的不只是普通元素的情况，例如可以链接到的章节、图注、能单独滚动的表格。这需要一份从标签到类的映射表，也就是上面那张表，样式表中不必写任何规则。下面四种方式共用这份映射表。
 
 ### MDX \{#mdx\}
 
@@ -333,21 +337,6 @@ export function renderArticle(article, html) {
 Chrome 和 Edge 146 以及 Firefox 148 支持 Sanitizer API，Safari 不支持。在 `'parseHTML' in Document` 为 false 的地方，使用 DOMPurify 等库，传入同样的元素和属性，净化到一个 `<template>` 中，再用同样的循环遍历 `template.content`。
 
 如果内容是你自己的，并且在服务器上渲染，就跳过这一切，使用上面的管道：类在 HTML 发送之前就已经写进去了。
-
-## 你自己的样式表 \{#your-own\}
-
-有时这些方法都行不通：内容管理系统负责渲染 HTML，不提供任何钩子；或者一千份已存储的文档明天就得显示正确。这时就写后代选择器，写在你的项目中，放在你自己的层里：
-
-```css name=app.css
-@layer components {
-  .article { display: flex; flex-direction: column; gap: var(--spacing-md); max-width: 50ch; }
-  .article p { margin: 0; }
-  .article h2 { margin-block-start: var(--spacing-lg); font-size: 1.5rem; line-height: 1.3; color: var(--color-text-strong); }
-  .article a { color: var(--color-text-strong); text-decoration: underline; }
-}
-```
-
-`@layer components` 中的规则位于库的 `components.ui` 之外，因此无需强制就能胜出，而工具类仍然能胜过它。保持同步是你的事：令牌或组件发生变化时，这些规则不会跟着变。库不会提供这份样式表，原因见[上文](#rhythm)，此外还有一个：它会成为对现有组件的第二份、也更弱的描述。由 `.article h2` 设置样式的标题并不是一个 `heading`；它只是今天看起来像而已。让选择器只针对内容中真正会出现的元素，并在条件允许时改为在渲染时加上类。
 
 ## 无障碍 \{#accessibility\}
 

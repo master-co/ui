@@ -112,7 +112,10 @@ function selectors(file: string) {
 
 const elementTypes = /(^|[\s,(>+~&])(a|button|input|label|select|textarea|svg|img|span|div|p|ul|ol|li|nav)(?=$|[\s,:.)[>+~])/
 
-for (const file of [...components, ...layouts]) {
+/** `prose` draws markup that has no class to reach it by; the test under this one says what it has to keep to instead. */
+const byElement = 'components/prose.css'
+
+for (const file of [...components, ...layouts].filter(file => file !== byElement)) {
   test(`${file} reaches parts by class, never by element type or child combinator`, () => {
     for (const selector of selectors(file)) {
       assert.ok(!selector.includes('>'), `${file}: child combinator in "${selector}"`)
@@ -120,6 +123,30 @@ for (const file of [...components, ...layouts]) {
     }
   })
 }
+
+/**
+ * The one stylesheet that selects elements may do it only where it cannot reach a component: from a prose down to the
+ * first element with a class, and with no weight, so that any rule of a project's wins. The names it lets through are
+ * the ones a Markdown renderer writes, and none of them may become a class of the library.
+ */
+test(`${byElement} selects elements only down to the first class, and with no weight`, () => {
+  const [outside, inside, more] = code(byElement).split(/^ {2}@scope .*$/m)
+  assert.equal(more, undefined, 'one scope')
+  const scope = /^ {2}@scope \(\.prose\) to \(\[class\]:not\((.*)\)\) \{$/m.exec(code(byElement))
+  assert.ok(scope, 'the scope ends at the first element with a class')
+  const passed = [...scope[1].matchAll(/\[class[~*]="([^"]+)"\]/g)].map(match => match[1])
+  const { nativeClassNames } = compile(imports)
+  for (const name of passed) assert.ok(!nativeClassNames.some(own => own === name || own.startsWith(name)), `${name} is a class of the library`)
+
+  const read = (source: string) => source.split('\n').map(line => line.trim())
+    .filter(line => line.endsWith('{') && !line.startsWith('@')).map(line => line.slice(0, -1).trim())
+  // What is not drawn here still stands in the rhythm: the one child the block itself asks for, by its having a class.
+  const own = read(outside).filter(selector => selector !== '> [class]:not(:first-child, [popover], .dialog)')
+  for (const selector of own) {
+    assert.ok(!selector.includes('>') && !elementTypes.test(selector), `outside the scope: "${selector}"`)
+  }
+  for (const selector of read(inside)) assert.match(selector, /^(:where\(.*\)|&.*)$/, `it has weight: "${selector}"`)
+})
 
 /**
  * A layout places regions and decides what scrolls. It owns no material: a face, an edge, a shadow or a corner

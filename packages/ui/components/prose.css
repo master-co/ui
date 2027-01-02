@@ -1,0 +1,491 @@
+/*
+ * Prose: words that arrive as plain elements, with no class on any of them: an answer a model writes as Markdown, an
+ * article from a content system, the notes of a release.
+ * Everything else here is reached by class, and a page you write gives each element the class of the component it
+ * is. Prose is for the markup nobody writes classes into. It draws an element only when it has no class, and it
+ * stops at the first one that has: a component among the paragraphs, with everything in it, is its own stylesheet's
+ * and never this one's. So a class is also the way out, for one element or for a whole region, and prose on
+ * something inside that region is the way back in.
+ * The elements are drawn as the components that do the same work draw them: a link as link, a list as bullets, a
+ * quotation as quote, code as code, a table as table on the text's own edges. Every size follows the text: set the
+ * text's size on the element, and prose-sm where a heading is a label in an answer and not a chapter. On ink, as in
+ * a message that was sent, what has an ink of its own takes the surface's, as code and a citation do.
+ * Nothing in the scope carries weight, so any rule of a project's own is enough to change it.
+ * A browser without @scope leaves the elements as the reset does, still spaced; see the contract.
+ */
+
+/* A length and not words: 1em is the size of the prose's own text, for a block of code and a lead in it as well. */
+@property --prose-gap {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 16px;
+}
+
+@layer components.ui {
+  .prose {
+    --prose-gap: 1em;
+    --prose-h1: 2em;
+    --prose-h2: 1.5em;
+    --prose-h3: 1.25em;
+    min-width: 0;
+    line-height: 1.6;
+    text-wrap: pretty;
+    /* A long address breaks rather than widen the column. */
+    overflow-wrap: break-word;
+
+    /* Small: an answer, a comment or a note, where the words are an interface's size and a heading parts them. */
+    &.prose-sm {
+      --prose-gap: .75em;
+      --prose-h1: 1.25em;
+      --prose-h2: 1.125em;
+      --prose-h3: 1em;
+    }
+
+    /* While the words are still arriving, one already read keeps its line. */
+    &[aria-busy="true"], [aria-busy="true"] & {
+      text-wrap: stable;
+    }
+
+    /*
+     * A component among the paragraphs is not drawn here, and stands one gap under what is before it all the same.
+     * As heavy as it needs to be to outrank the margin a component clears on itself. A popover or a dialog written
+     * between two paragraphs is in no one's column.
+     */
+    > [class]:not(:first-child, [popover], .dialog) {
+      margin-block-start: var(--prose-gap);
+    }
+  }
+
+  /*
+   * The one place in the library that selects elements, and the line that makes it safe to: from a prose down to the
+   * first element with a class. Four names are let through, which Markdown renderers write themselves and no
+   * stylesheet here defines: a task list and its items, the footnotes and the way back from one, and the language of
+   * a block of code.
+   */
+  @scope (.prose) to ([class]:not([class~="contains-task-list"], [class~="task-list-item"], [class~="footnotes"], [class~="data-footnote-backref"], [class*="language-"])) {
+    /* The rhythm: a block stands one gap under the block before it, and the first and the last touch the edges. */
+    :where(p, ul, ol, li, dl, dt, dd, pre, blockquote, table, figure, hr, details, h1, h2, h3, h4, h5, h6) {
+      margin: 0;
+    }
+
+    :where(:is(p, ul, ol, dl, dt, pre, blockquote, table, figure, details, div, section):not(:first-child)) {
+      margin-block-start: var(--prose-gap);
+    }
+
+    :where(h1, h2, h3, h4, h5, h6) {
+      color: var(--prose-strong, var(--color-text-strong));
+      font: var(--font-weight-title, var(--font-weight-control)) 1em/1.4 var(--font-family-title, var(--font-family-sans));
+      font-feature-settings: inherit;
+      letter-spacing: -.004em;
+      text-wrap: balance;
+    }
+
+    /* A heading belongs to what follows: the room over it grows with its size. */
+    :where(:is(h1, h2, h3, h4, h5, h6):not(:first-child)) {
+      margin-block-start: 1.5em;
+    }
+
+    :where(h1) {
+      font-size: var(--prose-h1);
+      line-height: 1.2;
+      letter-spacing: -.024em;
+    }
+
+    :where(h2) {
+      font-size: var(--prose-h2);
+      line-height: 1.25;
+      letter-spacing: -.018em;
+    }
+
+    :where(h3) {
+      font-size: var(--prose-h3);
+      line-height: 1.3;
+      letter-spacing: -.012em;
+    }
+
+    /* Han, kana and Hangul keep their own spacing at every size, as in a heading. */
+    :where(:is(h1, h2, h3, h4, h5, h6):is(:lang(zh), :lang(ja), :lang(ko))) {
+      letter-spacing: 0;
+    }
+
+    :where(strong, b, dt, summary) {
+      color: var(--prose-strong, var(--color-text-strong));
+      font-weight: 600;
+    }
+
+    :where(summary) {
+      cursor: pointer;
+    }
+
+    /* A link, as link draws it: the ink of its sentence on a quiet line, which takes the full ink under the pointer. */
+    :where(a:any-link) {
+      border-radius: calc((var(--radius-chip) - 4px) * var(--corner-scale));
+      corner-shape: var(--corner-shape);
+      color: var(--prose-strong, var(--color-text-strong));
+      text-decoration: underline;
+      text-decoration-color: color-mix(in oklab, currentColor 32%, transparent);
+      text-decoration-thickness: max(1px, .0625em);
+      text-underline-offset: .2em;
+      overflow-wrap: anywhere;
+      -webkit-tap-highlight-color: transparent;
+      transition: text-decoration-color var(--duration-quick) var(--easing-glide);
+
+      @media (hover: hover) {
+        &:hover {
+          text-decoration-color: currentColor;
+        }
+      }
+
+      &:active {
+        text-decoration-color: currentColor;
+      }
+
+      &:focus-visible {
+        @apply --focus-ring;
+      }
+
+      @media (forced-colors: active) {
+        color: LinkText;
+        text-decoration-color: currentColor;
+      }
+    }
+
+    /* A list, as bullets draws it: the marker in a column of its own, the words of every item on one edge. */
+    :where(ul, ol) {
+      --prose-mark: '';
+      padding: 0;
+      /* An empty marker, not none: with none Safari takes the list for a group. */
+      list-style: '';
+    }
+
+    :where(ol) {
+      --prose-mark: none;
+      padding-inline-start: 1.25rem;
+    }
+
+    :where(ol:not([type])) {
+      list-style: decimal;
+    }
+
+    :where(li) {
+      position: relative;
+      padding: 0;
+      padding-inline-start: 1.625rem;
+
+      &::marker {
+        color: color-mix(in oklab, currentColor 78%, transparent);
+        font-variant-numeric: tabular-nums;
+        font-family: var(--font-family-figures, inherit);
+      }
+
+      &::before {
+        content: var(--prose-mark);
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-start: .34375rem;
+        width: .3125rem;
+        height: .3125rem;
+        margin-block: calc((1lh - .3125rem) / 2);
+        border-radius: 999px;
+        background: color-mix(in oklab, currentColor 45%, transparent);
+        /* The marker is a background, which a printed page leaves out unless asked. */
+        print-color-adjust: exact;
+
+        @media (forced-colors: active) {
+          background: CanvasText;
+        }
+      }
+    }
+
+    :where(ol > li) {
+      padding-inline-start: .625rem;
+    }
+
+    /* Items stand half a gap apart, and so does a list from the words of the item that holds it. */
+    :where(li:not(:first-child), li :is(ul, ol), dd, li > p:not(:first-child)) {
+      margin-block-start: calc(var(--prose-gap) / 2);
+    }
+
+    /* A task: its box stands where the marker would, drawn as a checkbox is, and says done or not done by itself. */
+    :where(li:has(> input[type="checkbox"], > p:first-child > input[type="checkbox"])) {
+      --prose-mark: none;
+      list-style: '';
+    }
+
+    :where(input[type="checkbox"]) {
+      position: relative;
+      display: inline-block;
+      width: 1rem;
+      height: 1rem;
+      margin: 0;
+      margin-inline: -1.625rem .625rem;
+      border: 0;
+      border-radius: calc((var(--radius-chip) - 1px) * var(--corner-scale));
+      corner-shape: var(--corner-shape);
+      @apply --check-well;
+      print-color-adjust: exact;
+      vertical-align: -.1875rem;
+      appearance: none;
+
+      @container style(--surface-color: var(--color-surface-inverse)) or style(--surface-color: var(--color-surface-tip)) or style(--surface-color: var(--color-brand)) {
+        background-color: color-mix(in oklab, currentColor 12%, transparent);
+      }
+
+      &:checked {
+        @apply --check-ink;
+        background: var(--prose-strong, var(--color-surface-inverse));
+      }
+
+      &:checked::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: var(--prose-strong-text, var(--color-text-inverse));
+        print-color-adjust: exact;
+        @apply --check-mark;
+        mask-size: .625rem;
+      }
+
+      @media (forced-colors: active) {
+        appearance: auto;
+
+        &::before {
+          content: none;
+        }
+      }
+    }
+
+    /* A quotation, as quote draws it: a soft rail at its start. */
+    :where(blockquote) {
+      position: relative;
+      padding: .125rem 0;
+      padding-inline-start: 1.125em;
+      color: var(--prose-strong, var(--color-text-strong));
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        width: 2px;
+        border-radius: 999px;
+        background: color-mix(in oklab, currentColor 20%, transparent);
+        print-color-adjust: exact;
+
+        @media (forced-colors: active) {
+          background: CanvasText;
+        }
+      }
+    }
+
+    /* Code in a line, as code draws it, and on ink in the tints that surface gives it. */
+    :where(code, samp, kbd) {
+      padding: .125em .375em;
+      border-radius: calc((var(--radius-chip) - 2px) * var(--corner-scale));
+      corner-shape: var(--corner-shape);
+      background: var(--code-tone, var(--color-surface-chip));
+      color: var(--code-ink, var(--color-text-strong));
+      box-shadow: inset 0 0 0 var(--contour-width) var(--code-line, var(--color-line-contour));
+      font: 400 .875em/1.4 var(--font-family-mono);
+      font-variant-ligatures: none;
+      text-autospace: no-autospace;
+      text-spacing-trim: space-all;
+      hyphens: none;
+      overflow-wrap: anywhere;
+      unicode-bidi: plaintext;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+
+      @media (forced-colors: active) {
+        outline: 1px solid CanvasText;
+        outline-offset: -1px;
+      }
+    }
+
+    /* A key is a cap with an edge and no face, as kbd draws it. */
+    :where(kbd) {
+      background: transparent;
+      color: var(--kbd-ink, var(--color-text-muted));
+      box-shadow: inset 0 0 0 var(--contour-width) var(--kbd-line, light-dark(var(--color-line-strong), var(--color-line-contour)));
+      font-family: var(--font-family-figures, var(--font-family-sans));
+      white-space: nowrap;
+    }
+
+    /* A block of code: a well that scrolls by itself when a line is long. */
+    :where(pre) {
+      padding: .875rem 1rem;
+      border-radius: calc(var(--radius-control) * var(--corner-scale));
+      corner-shape: var(--corner-shape);
+      overflow: auto;
+      @apply --well-face;
+      color: var(--prose-strong, var(--color-text-strong));
+      box-shadow: var(--shadow-well);
+      font: 400 var(--font-size-secondary)/1.65 var(--font-family-mono);
+      font-variant-ligatures: none;
+      text-autospace: no-autospace;
+      text-spacing-trim: space-all;
+      tab-size: 2;
+      white-space: pre;
+      direction: ltr;
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-line-strong) transparent;
+      overscroll-behavior-inline: contain;
+
+      /* On ink a well is a tint of the words, as code in a line is. */
+      @container style(--surface-color: var(--color-surface-inverse)) or style(--surface-color: var(--color-surface-tip)) or style(--surface-color: var(--color-brand)) {
+        background-color: color-mix(in oklab, currentColor 12%, transparent);
+      }
+
+      &:focus-visible {
+        @apply --focus-ring;
+      }
+
+      @media (forced-colors: active) {
+        outline: 1px solid CanvasText;
+        outline-offset: -1px;
+      }
+    }
+
+    :where(pre :is(code, samp, kbd)) {
+      padding: 0;
+      border-radius: 0;
+      background: none;
+      color: inherit;
+      box-shadow: none;
+      font: inherit;
+      white-space: inherit;
+      overflow-wrap: normal;
+
+      @media (forced-colors: active) {
+        outline: 0;
+      }
+    }
+
+    :where(mark) {
+      margin-inline: -.125em;
+      padding: .0625em .125em;
+      border-radius: calc(.1875rem * var(--corner-scale));
+      corner-shape: var(--corner-shape);
+      background: var(--mark-tone, var(--color-mark));
+      color: inherit;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+      print-color-adjust: exact;
+
+      @media (forced-colors: active) {
+        background: Mark;
+        color: MarkText;
+      }
+    }
+
+    :where(hr) {
+      height: 1px;
+      border: 0;
+      /* A browser gives a rule a gray of its own. */
+      color: inherit;
+      background: color-mix(in oklab, currentColor 16%, transparent);
+      print-color-adjust: exact;
+
+      @media (forced-colors: active) {
+        background: CanvasText;
+      }
+    }
+
+    /* A rule parts two stretches, so it stands further from both than two paragraphs stand apart. */
+    :where(hr:not(:first-child), hr + *) {
+      margin-block-start: calc(var(--prose-gap) * 1.5);
+    }
+
+    /*
+     * A table, as table draws it, on the text's own edges: its first column starts where the paragraphs do. It stays
+     * a table to the browser and to a screen reader, which a table that scrolls by itself would not in every one, so a
+     * wide one is put in a scroll area by whatever writes the markup.
+     */
+    :where(table) {
+      width: 100%;
+      border-spacing: 0;
+      border-collapse: separate;
+      font-size: min(1em, var(--font-size-body));
+      line-height: 1.45;
+      text-wrap: wrap;
+    }
+
+    :where(caption) {
+      padding-block-end: .5rem;
+      color: var(--prose-strong, var(--color-text-strong));
+      font-weight: var(--font-weight-title, var(--font-weight-control));
+      text-align: start;
+      text-wrap: balance;
+    }
+
+    :where(th, td) {
+      padding: .5625rem .75rem;
+      border-block-end: 1px solid color-mix(in oklab, currentColor 12%, transparent);
+      vertical-align: baseline;
+      font-variant-numeric: tabular-nums;
+      font-family: var(--font-family-figures, inherit);
+
+      &:first-child {
+        padding-inline-start: 0;
+      }
+
+      &:last-child {
+        padding-inline-end: 0;
+      }
+
+      @media (forced-colors: active) {
+        border-block-end-color: GrayText;
+      }
+    }
+
+    :where(th) {
+      color: var(--prose-strong, var(--color-text-strong));
+      font-weight: var(--font-weight-control);
+    }
+
+    /* The side a renderer asked for, in align or in a style, is left to it. */
+    :where(th:not([align])) {
+      text-align: start;
+    }
+
+    :where(thead th) {
+      border-block-end-color: color-mix(in oklab, currentColor 24%, transparent);
+      vertical-align: bottom;
+    }
+
+    :where(table > :last-child > tr:last-child > :is(th, td)) {
+      border-block-end: 0;
+    }
+
+    /* A picture is as wide as it is drawn and never wider than the column; in a figure it is the whole of it. */
+    :where(img, video) {
+      display: inline-block;
+      max-width: 100%;
+      height: auto;
+      /* A share of its own size, up to the control's corner: a small picture in a line is not cut to a circle. */
+      border-radius: min(var(--radius-control), 4%);
+      vertical-align: middle;
+    }
+
+    :where(figure :is(img, video)) {
+      display: block;
+      width: 100%;
+      border-radius: calc(var(--radius-surface) * var(--corner-scale));
+      corner-shape: var(--corner-shape);
+      outline: var(--contour-width) solid var(--color-line-image-strong);
+      outline-offset: calc(-1 * var(--contour-width));
+    }
+
+    :where(figcaption) {
+      margin-block-start: .625rem;
+      color: color-mix(in oklab, currentColor 78%, transparent);
+      font-size: var(--font-size-secondary);
+      line-height: 1.5;
+      text-wrap: pretty;
+    }
+
+    :where([hidden]:not([hidden="until-found" i])) {
+      display: none;
+    }
+  }
+}

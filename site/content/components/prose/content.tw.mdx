@@ -1,0 +1,121 @@
+---
+title: "文章排版"
+description: "將以一般元素送達的文字呈現為文章或回答，不需要替其中任何一個元素加上類別。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+文章排版用於沒有人會在其中撰寫類別的標記：模型以 Markdown 串流輸出的回答、來自內容管理系統的文章、某次發布的版本說明。把它加在包住這些標記的元素上，其中的標題、段落、連結、清單、引文、程式碼和表格，就會呈現得和負責同樣工作的元件一樣。
+
+<ComponentPreview name="default" height={600} narrowHeight={720} title="文章排版" background="plain" bodyClass="p-lg" html={`<div class="prose prose-sm max-w(560) mx-auto">
+  <h2>Why the last build of Ember failed</h2>
+  <p>It stopped at the <strong>install</strong> step: <code>vite</code> 8.2 needs <a href="#">Node 24</a>, and the project still builds with Node 22. Nothing was published, and the last good deployment is the one visitors see.</p>
+  <h3>What to do</h3>
+  <ol>
+    <li>Set the version in <code>package.json</code>.</li>
+    <li>Commit it with the lockfile, so both change together.</li>
+  </ol>
+  <pre tabindex="0"><code>{
+  "engines": { "node": "24" }
+}</code></pre>
+  <h3>How long it takes</h3>
+  <table>
+    <thead><tr><th>Step</th><th align="right">Node 22</th><th align="right">Node 24</th></tr></thead>
+    <tbody>
+      <tr><td>Install</td><td align="right">50 s</td><td align="right">17 s</td></tr>
+      <tr><td>Compile</td><td align="right">26 s</td><td align="right">21 s</td></tr>
+    </tbody>
+  </table>
+  <blockquote><p>Previews that already exist keep the version they were built with.</p></blockquote>
+</div>`} caption="只有一個類別，加在外層元素上。其中的內容都是 Markdown 渲染器輸出的原樣。" />
+
+在 Master UI 的其他地方，每個元素都由自己的類別套上樣式。撰寫頁面仍然應該這樣做：類別說明元素在所在位置是什麼，而 `heading`、`bullets` 或 `table` 也有文章排版沒有的尺寸和狀態。文章排版是一個例外，用於渲染器或資料庫輸出的內容，因為那裡沒有地方可以撰寫類別。
+
+## 在哪裡停止 \{#where-it-stops\}
+
+替容器中所有內容套上樣式的樣式表，通常會伸得太遠：針對其中段落的規則，也會找到卡片裡的段落，於是頁面得不斷把它關掉。文章排版只替沒有類別的元素套上樣式，遇到第一個有類別的元素就停止。段落之間的元件，連同其中的所有內容，都保有自己的外觀，只在節奏中占有一個位置。
+
+<ComponentPreview name="scope" height={296} narrowHeight={344} title="段落之間的元件" background="plain" bodyClass="p-lg" html={`<div class="prose prose-sm max-w(560) mx-auto">
+  <p>The cache is restored before the install step, and its key is the hash of the lockfile. Both are on for every project.</p>
+  <div class="alert alert-warning">
+    <svg class="icon alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.8742 3.8235L13.4246 12.0144A1 1 0 0 1 12.5505 13.5L3.4495 13.5A1 1 0 0 1 2.5754 12.0144L7.1258 3.8235A1 1 0 0 1 8.8742 3.8235Z"/><path d="M8 6.5L8 9"/><circle cx="8" cy="11.5" r="0.5" fill="currentColor" stroke="none"/></svg>
+    <div class="alert-body">
+      <p class="alert-title">Hobby projects keep a cache for 7 days</p>
+      <p class="alert-description">The paragraphs in here are the alert’s, and prose does not reach them.</p>
+    </div>
+  </div>
+  <p>To run one build without it, open the deployment and press <kbd>Shift</kbd> <kbd>R</kbd>.</p>
+</div>`} />
+
+- **加上類別就能脫離**，不論是單一元素或整個區域。有類別的元素只由該類別決定外觀。在這種區域內的元素加上 `prose`，就會從那裡重新開始。
+- **其中的規則都沒有權重。** 每一條規則都以 `:where()` 撰寫，並和元件位於同一個層疊圖層，因此你的任何規則和任何 utility 都能直接勝出，不必強制提高優先順序。
+- **渲染器自己寫入的名稱不受影響。** 程式碼上的 `language-json`，以及 GitHub 的 Markdown 所用的 `contains-task-list`、`task-list-item`、`footnotes` 和 `data-footnote-backref`，都不會讓它停止；程式碼區塊中由語法醒目提示工具加上的顏色，也由該工具決定。
+
+## 文章與回答 \{#sizes\}
+
+所有大小都隨文字變化：在元素或它的外層設定字級，標題、間距和程式碼就會一起改變。使用文章的字級，也就是 `text-md` 和 50ch 的閱讀寬度時，標題就是文章的標題。`prose-sm` 用於回答、留言或備註，這時標題只是標示：只比內文大一些，區塊之間也靠得更近。
+
+`--prose-gap`、`--prose-h1`、`--prose-h2` 和 `--prose-h3` 以 `em` 為單位，可以改變節奏和各級大小。在墨色表面上，例如已送出的[訊息](/components/message)，標題、連結和程式碼會自動採用該表面的文字色。
+
+回答正在撰寫時，請在文章排版的元素或包含它的發言上加上 `aria-busy="true"`：後面的文字到達時，已經讀過的那一行會保留原本的字詞。
+
+## 寬表格 \{#wide-tables\}
+
+程式碼區塊會自行捲動。表格則維持表格的顯示方式，因為一旦以其他方式排版，瀏覽器可能就不再把表格的列告訴螢幕閱讀器。因此，可能比文字欄更寬的表格，請放進[捲動區域](/components/scroll-area)。外層元素帶有類別，文章排版會在那裡停止；在它上面也加上 `prose`，其中的表格就會套上樣式。
+
+```html
+<div class="scroll-area scroll-area-inline prose" tabindex="0" role="region" aria-label="Build times">
+  <table>…</table>
+</div>
+```
+
+大多數渲染器都能設定成在每個表格外面輸出這段標記。[長篇內容](/guide/long-form#rehype)以幾行程式碼示範做法。
+
+## 來自他人的標記 \{#sanitize\}
+
+文章排版讓標記看起來正確，但不代表它安全。模型、訪客或內容管理系統寫出的內容，在進入頁面之前都要清理，並且不允許 `class` 和 `style`：否則，儲存下來的類別會讓文章排版停止，或把連結裝扮成你的按鈕。[儲存的 HTML](/guide/long-form#stored-html) 說明如何使用瀏覽器內建的清理工具。
+
+回答中的標題會接續頁面的標題層級。如果對話位於 `<h2>` 之下，請設定渲染器從 `<h3>` 開始：大小取決於元素，因此如果第一層標題應該更大，請設定 `--prose-h3`。
+
+## 文章排版或類別 \{#prose-or-classes\}
+
+| 標記 | 使用 |
+| --- | --- |
+| 由你撰寫，以 HTML 或元件的形式 | 為每個元素加上類別，做法見[長篇內容](/guide/long-form) |
+| 由你掌控的流程渲染，而且標題需要錨點，或圖片需要圖說 | 類別，在渲染時加上 |
+| 以 HTML 送達，或邊讀邊寫 | `prose` |
+| 兩者都有：以 Markdown 撰寫、其中放有自己元件的文章 | `prose`，元件則保留自己的類別 |
+
+## 無障礙 \{#accessibility\}
+
+- 文章排版改變的是元素的外觀，而不是元素本身。標題大綱、清單和表格都取決於標記，因此請確認渲染器有輸出它們。
+- 會捲動的程式碼區塊需要 `tabindex="0"`，才能用鍵盤捲動；請讓渲染器為每個 `<pre>` 加上它。
+- 渲染器輸出的 HTML 中，任務清單的核取方塊是停用的，也沒有自己的名稱；後面的文字會隨項目一起朗讀。如果讀者可以勾選，請使用[檢查清單](/components/checklist)。
+- 在強制色彩模式下，連結使用系統的連結顏色；側邊線、分隔線和清單標記則使用系統的文字顏色。
+
+## 瀏覽器支援 \{#browser-support\}
+
+文章排版以 `@scope` 為基礎，Chrome 自 118、Safari 自 17.4、Firefox 自 146 起支援。不支援的瀏覽器會略過整個規則區塊：文字維持樣式重設後的單一字級，清單也不帶樣式，但順序正確、可以閱讀，其中的元件外觀也一如往常。如果使用較舊瀏覽器的讀者也必須看到標題樣式，請改為替元素加上類別。
+
+## 類別 \{#classes\}
+
+<ContractTable name="prose" />
+
+## 自訂屬性 \{#custom-properties\}
+
+<ContractTable name="prose" show="properties" />
+
+## 相關內容 \{#related\}
+
+<ComponentLinks slugs={['heading', 'bullets', 'quote', 'code', 'table', 'message']} />
+
+<ComponentLinks kind="blocks" slugs={['ai-chat']} />
+
+[長篇內容](/guide/long-form)說明如何用類別組成文章，以及如何替 Markdown 和儲存的 HTML 加上類別。
+
+## 原始碼 \{#source\}
+
+<ComponentSource name="prose" />

@@ -1,0 +1,121 @@
+---
+title: "正文排版"
+description: "把以普通元素形式送达的文字呈现为文章或回答，无需为其中任何一个元素加上类。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+正文排版用于没有人会在其中编写类的标记：模型以 Markdown 流式输出的回答、来自内容管理系统的文章、某次发布的版本说明。把它用在包裹这些标记的元素上，其中的标题、段落、链接、列表、引文、代码和表格，就会呈现得与承担同样工作的组件一样。
+
+<ComponentPreview name="default" height={600} narrowHeight={720} title="正文排版" background="plain" bodyClass="p-lg" html={`<div class="prose prose-sm max-w(560) mx-auto">
+  <h2>Why the last build of Ember failed</h2>
+  <p>It stopped at the <strong>install</strong> step: <code>vite</code> 8.2 needs <a href="#">Node 24</a>, and the project still builds with Node 22. Nothing was published, and the last good deployment is the one visitors see.</p>
+  <h3>What to do</h3>
+  <ol>
+    <li>Set the version in <code>package.json</code>.</li>
+    <li>Commit it with the lockfile, so both change together.</li>
+  </ol>
+  <pre tabindex="0"><code>{
+  "engines": { "node": "24" }
+}</code></pre>
+  <h3>How long it takes</h3>
+  <table>
+    <thead><tr><th>Step</th><th align="right">Node 22</th><th align="right">Node 24</th></tr></thead>
+    <tbody>
+      <tr><td>Install</td><td align="right">50 s</td><td align="right">17 s</td></tr>
+      <tr><td>Compile</td><td align="right">26 s</td><td align="right">21 s</td></tr>
+    </tbody>
+  </table>
+  <blockquote><p>Previews that already exist keep the version they were built with.</p></blockquote>
+</div>`} caption="只有一个类，用在外层元素上。其中的内容都是 Markdown 渲染器输出的原样。" />
+
+在 Master UI 的其他地方，每个元素都由自己的类设置样式。编写页面时仍然应该这样做：类说明元素在所处位置是什么，而 `heading`、`bullets` 或 `table` 也有正文排版没有的尺寸和状态。正文排版是一个例外，用于渲染器或数据库输出的内容，因为那里没有地方可以写类。
+
+## 在哪里停止 \{#where-it-stops\}
+
+为容器中所有内容设置样式的样式表，通常会伸得太远：针对其中段落的规则，也会匹配到卡片里的段落，于是页面不得不一直把它关掉。正文排版只为没有类的元素设置样式，遇到第一个带类的元素就停止。段落之间的组件，连同其中的所有内容，都保留自己的外观，只在节奏中占有一个位置。
+
+<ComponentPreview name="scope" height={296} narrowHeight={344} title="段落之间的组件" background="plain" bodyClass="p-lg" html={`<div class="prose prose-sm max-w(560) mx-auto">
+  <p>The cache is restored before the install step, and its key is the hash of the lockfile. Both are on for every project.</p>
+  <div class="alert alert-warning">
+    <svg class="icon alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.8742 3.8235L13.4246 12.0144A1 1 0 0 1 12.5505 13.5L3.4495 13.5A1 1 0 0 1 2.5754 12.0144L7.1258 3.8235A1 1 0 0 1 8.8742 3.8235Z"/><path d="M8 6.5L8 9"/><circle cx="8" cy="11.5" r="0.5" fill="currentColor" stroke="none"/></svg>
+    <div class="alert-body">
+      <p class="alert-title">Hobby projects keep a cache for 7 days</p>
+      <p class="alert-description">The paragraphs in here are the alert’s, and prose does not reach them.</p>
+    </div>
+  </div>
+  <p>To run one build without it, open the deployment and press <kbd>Shift</kbd> <kbd>R</kbd>.</p>
+</div>`} />
+
+- **加上类就能脱离**，无论是单个元素还是整个区域。带类的元素只由该类决定外观。在这样的区域内，给某个元素加上 `prose`，就会从那里重新开始。
+- **其中的规则优先级都为零。** 每一条规则都用 `:where()` 编写，并与组件位于同一个层，因此你的任何规则和任何工具类都能直接胜出，无需强制提高优先级。
+- **渲染器自己写入的名称不受影响。** 代码上的 `language-json`，以及 GitHub 的 Markdown 所用的 `contains-task-list`、`task-list-item`、`footnotes` 和 `data-footnote-backref`，都不会让它停止；代码块中由语法高亮工具添加的颜色，也由该工具决定。
+
+## 文章与回答 \{#sizes\}
+
+所有大小都随文字变化：在元素或其外层设置字号，标题、间距和代码就会一起改变。使用文章的字号，即 `text-md` 和 50ch 的行宽时，标题就是文章的标题。`prose-sm` 用于回答、评论或备注，这时标题只起标示作用：只比正文略大，区块之间也更靠近。
+
+`--prose-gap`、`--prose-h1`、`--prose-h2` 和 `--prose-h3` 以 `em` 为单位，可以改变节奏和各级大小。在墨色表面上，例如已发送的[消息](/components/message)，标题、链接和代码会自动采用该表面的文字颜色。
+
+回答生成期间，在正文排版的元素或包含它的发言上设置 `aria-busy="true"`：后面的文字到达时，已经读过的那一行会保留原来的词。
+
+## 宽表格 \{#wide-tables\}
+
+代码块会自行滚动。表格则保持表格的显示方式，因为一旦用其他方式布局，浏览器可能就不再把表格的行告知屏幕阅读器。因此，可能比正文栏更宽的表格，应放进[滚动区域](/components/scroll-area)。外层元素带有类，正文排版会在那里停止；给它也加上 `prose`，其中的表格就会获得样式。
+
+```html
+<div class="scroll-area scroll-area-inline prose" tabindex="0" role="region" aria-label="Build times">
+  <table>…</table>
+</div>
+```
+
+大多数渲染器都可以设置为在每个表格外面输出这段标记。[长文内容](/guide/long-form#rehype)用几行代码演示了做法。
+
+## 来自他人的标记 \{#sanitize\}
+
+正文排版让标记看起来正确，但不说明它是否安全。模型、访客或内容管理系统写出的内容，在进入页面之前都要净化，并且不允许 `class` 和 `style`：否则，存储下来的类会让正文排版停止，或把链接装扮成你的按钮。[存储的 HTML](/guide/long-form#stored-html) 介绍如何使用浏览器自带的净化工具。
+
+回答中的标题延续页面的标题层级。如果对话位于 `<h2>` 之下，就让渲染器从 `<h3>` 开始：大小取决于元素，因此如果第一级标题应该更大，请设置 `--prose-h3`。
+
+## 正文排版还是类 \{#prose-or-classes\}
+
+| 标记 | 使用 |
+| --- | --- |
+| 由你编写，以 HTML 或组件的形式 | 为每个元素加上类，做法见[长文内容](/guide/long-form) |
+| 由你掌控的流程渲染，并且标题需要锚点，或图片需要图注 | 类，在渲染的地方加上 |
+| 以 HTML 形式送达，或边读边写出 | `prose` |
+| 两者兼有：用 Markdown 编写、其中放有自己组件的文章 | `prose`，组件则保留自己的类 |
+
+## 无障碍 \{#accessibility\}
+
+- 正文排版改变的是元素的外观，而不是元素本身。标题大纲、列表和表格都取决于标记，因此请确认渲染器输出了它们。
+- 会滚动的代码块需要 `tabindex="0"`，才能用键盘滚动；让渲染器为每个 `<pre>` 加上它。
+- 在渲染器输出的 HTML 中，任务列表的复选框是禁用的，也没有自己的名称；后面的文字会随列表项一起朗读。如果读者可以勾选，请使用[核对清单](/components/checklist)。
+- 在强制颜色模式下，链接使用系统的链接颜色；侧边线、分隔线和列表标记则使用系统的文字颜色。
+
+## 浏览器支持 \{#browser-support\}
+
+正文排版以 `@scope` 为基础，Chrome 自 118、Safari 自 17.4、Firefox 自 146 起支持。不支持的浏览器会忽略整个规则块：文字保持样式重置后的单一字号，列表也不带样式，但顺序正确、可以阅读，其中的组件外观也一如往常。如果使用旧版浏览器的读者也必须看到标题样式，请改为给元素加上类。
+
+## 类名 \{#classes\}
+
+<ContractTable name="prose" />
+
+## 自定义属性 \{#custom-properties\}
+
+<ContractTable name="prose" show="properties" />
+
+## 相关内容 \{#related\}
+
+<ComponentLinks slugs={['heading', 'bullets', 'quote', 'code', 'table', 'message']} />
+
+<ComponentLinks kind="blocks" slugs={['ai-chat']} />
+
+[长文内容](/guide/long-form)说明如何用类组合出一篇文章，以及如何为 Markdown 和存储的 HTML 加上类。
+
+## 源码 \{#source\}
+
+<ComponentSource name="prose" />

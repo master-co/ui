@@ -1,11 +1,11 @@
 ---
 title: "長篇內容"
-description: "以文字排版元件組成文章，並在渲染時為 Markdown、MDX 或儲存的 HTML 加上類別。"
+description: "以文字排版元件組成文章，並以文章排版呈現 Markdown、MDX 或儲存的 HTML，或在渲染時為它們加上類別。"
 ---
 
 import ComponentPreview from '~/site/components/ComponentPreview.astro'
 
-Master UI 沒有從外部為文章設定樣式的類別。其中沒有任何東西會伸進容器裡，替它找到的段落、清單和表格套上樣式。文章的組成方式和其他每一個頁面相同：每個元素加上它所屬元件的類別，容器上的幾個 utility 則設定閱讀寬度和節奏。本指南先說明這種組成方式，再說明如何在渲染時，為不帶類別送達的內容（Markdown、MDX 或來自資料庫的 HTML）加上類別。
+文章的組成方式和其他每一個頁面相同：每個元素加上它所屬元件的類別，容器上的幾個 utility 則設定閱讀寬度和節奏。本指南先說明這種組成方式，再說明如何處理不帶類別送達的內容，也就是 Markdown、MDX 或來自資料庫的 HTML：在渲染時為它加上類別，或放進[文章排版](/components/prose)，由這唯一的類別替其中的一般元素套上樣式。
 
 <ComponentPreview name="article" height={2248} mediumHeight={2312} narrowHeight={2648} title="一篇文章" background="plain" bodyClass="p-lg" html={`<article class="flex flex-col gap-md (max-width:50ch) mx-auto text-md">
   <header class="flex flex-col gap-sm">
@@ -126,11 +126,12 @@ Master UI 沒有從外部為文章設定樣式的類別。其中沒有任何東�
 
 文章是一個 flex 欄，一個 `gap-md` 就設定了每兩個區塊之間的距離：段落和清單之間、清單和圖文之間。標題以 `mt-lg` 在自己上方增加空間，因此它與上方結束的章節相距 2.5rem，與下方開始的章節相距 1rem，看起來屬於後面的內容。每個 `<p>` 都加上 `m(0)`：在 flex 欄中，外距不會合併，因此瀏覽器預設的外距會加到間距上。
 
-這就是整套系統：容器上一個 utility，每個標題上一個，每個段落上一個。常見的替代做法是由後代選擇器組成的樣式表，例如 `.prose p + p`、`.prose h2`、`.prose li > ul`。元件庫不提供這種樣式表，原因有三：
+這就是整套系統：容器上一個 utility，每個標題上一個，每個段落上一個。常見的替代做法是由後代選擇器組成的樣式表，例如 `.article p + p`、`.article h2`、`.article li > ul`，它有兩個缺點：
 
 - **它無法分辨文章的段落和元件的段落。** 針對文章中每個 `p` 的規則，也會套用到放在文章裡的卡片、對話框或留言中的 `p`，而每一份這樣的樣式表，最後都會加上一種再把自己關掉的方式。
-- **它的優先順序高過元件。** `.prose h2` 的選擇器權重比 `.heading-sm` 高。如果和元件放在同一個層疊圖層，它會改變放在文章中每張卡片的標題大小，而每個元件都需要一條規則，才能把自己的外觀搶回來。
-- **間距沒有特殊情況。** 外距需要一條規則處理第一個子元素、一條處理最後一個，還要為每一組應該靠得更近的元素各寫一條。間距則永遠只存在於兩個東西之間。
+- **它的優先順序高過元件。** `.article h2` 的選擇器權重比 `.heading-sm` 高。如果和元件放在同一個層疊圖層，它會改變放在文章中每張卡片的標題大小，而每個元件都需要一條規則，才能把自己的外觀搶回來。
+
+[文章排版](/components/prose)是元件庫自己為不帶類別的標記提供的做法，而且沒有這兩個缺點：它只替沒有類別的元素套上樣式，遇到第一個有類別的元素就停止，規則也沒有任何權重。自己撰寫的文章仍然適合使用類別。類別能說明兩個標題中哪一個較大，能涵蓋文章排版沒有對應元素的內容，例如導言、置中的圖說、附有來源的引文；標記寫了什麼，頁面上就是什麼。
 
 ## 標題與錨點 \{#headings\}
 
@@ -142,7 +143,10 @@ Master UI 沒有從外部為文章設定樣式的類別。其中沒有任何東�
 
 ## 不帶類別送達的內容 \{#rendering\}
 
-Markdown、MDX 和富文字欄位產生的 HTML 只認得元素，不認得類別。請在渲染的地方，以一份從標籤對應到類別的對照表，為每個元素加上它的類別。下方四種做法共用這份對照表，也就是上方的表格：它們都不需要在樣式表中寫任何規則。
+Markdown、MDX 和富文字欄位產生的 HTML 只認得元素，不認得類別。做法有兩種，同一個專案可以兩種並用。
+
+- **放進[文章排版](/components/prose)**：適用於標記送達時已經完成，或邊讀邊寫的情況，例如內容管理系統送來的 HTML、模型的回答、上千份明天就必須顯示正確的已儲存文件。只要在外層元素加上一個類別，段落之間的元件就會保有自己的外觀。
+- **在渲染時為每個元素加上類別**：適用於你能掌控整個處理流程，而且頁面需要的不只是一般元素的情況，例如可以直接連到的章節、圖說、能自行捲動的表格。這需要一份從標籤對應到類別的對照表，也就是上方的表格，而樣式表中不必寫任何規則。下方四種做法共用這份對照表。
 
 ### MDX \{#mdx\}
 
@@ -333,21 +337,6 @@ export function renderArticle(article, html) {
 Chrome 和 Edge 146 以及 Firefox 148 已支援 Sanitizer API，Safari 則尚未支援。在 `'parseHTML' in Document` 為 false 的地方，請改用 DOMPurify 等函式庫，給它相同的元素和屬性，清理到一個 `<template>` 中，再以同樣的迴圈走訪 `template.content`。
 
 如果內容是你自己的，而且在伺服器上渲染，就可以略過這一切，改用上方的處理流程：HTML 在送出之前就已經帶有類別了。
-
-## 自己的樣式表 \{#your-own\}
-
-有時候這些方法都行不通：內容管理系統渲染 HTML，卻不給你任何掛鉤；或是上千份已儲存的文件明天就必須顯示正確。這時就寫後代選擇器，放在你的專案中、你自己的圖層裡：
-
-```css name=app.css
-@layer components {
-  .article { display: flex; flex-direction: column; gap: var(--spacing-md); max-width: 50ch; }
-  .article p { margin: 0; }
-  .article h2 { margin-block-start: var(--spacing-lg); font-size: 1.5rem; line-height: 1.3; color: var(--color-text-strong); }
-  .article a { color: var(--color-text-strong); text-decoration: underline; }
-}
-```
-
-`@layer components` 中的規則位於元件庫的 `components.ui` 之外，因此不必強制提高優先順序就能勝出，而 utility 仍然會勝過它。保持它與元件庫同步是你的責任：token 或元件改變時，這些規則不會跟著改變。元件庫不會提供這份樣式表，原因除了[上方](#rhythm)所列的之外，還有一個：它會是對既有元件的第二份、而且較弱的描述。以 `.article h2` 設定樣式的標題並不是 `heading`；它只是今天看起來像而已。請讓選擇器只針對內容實際包含的元素，並在可以的時候，改成在渲染時加上類別。
 
 ## 無障礙 \{#accessibility\}
 

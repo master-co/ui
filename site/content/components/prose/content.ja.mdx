@@ -1,0 +1,121 @@
+---
+title: "文章スタイル"
+description: "素の要素のまま届く文章を、どの要素にもクラスを付けずに、記事や回答として表示します。"
+---
+
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+文章スタイルは、誰もクラスを書き込まないマークアップのためのものです。モデルが Markdown でストリーミングする回答、コンテンツ管理システムの記事、リリースノートなどに使います。そのマークアップを囲む要素に付けると、中の見出し、段落、リンク、リスト、引用、コード、テーブルが、同じ役割のコンポーネントと同じ見た目になります。
+
+<ComponentPreview name="default" height={600} narrowHeight={720} title="文章スタイル" background="plain" bodyClass="p-lg" html={`<div class="prose prose-sm max-w(560) mx-auto">
+  <h2>Why the last build of Ember failed</h2>
+  <p>It stopped at the <strong>install</strong> step: <code>vite</code> 8.2 needs <a href="#">Node 24</a>, and the project still builds with Node 22. Nothing was published, and the last good deployment is the one visitors see.</p>
+  <h3>What to do</h3>
+  <ol>
+    <li>Set the version in <code>package.json</code>.</li>
+    <li>Commit it with the lockfile, so both change together.</li>
+  </ol>
+  <pre tabindex="0"><code>{
+  "engines": { "node": "24" }
+}</code></pre>
+  <h3>How long it takes</h3>
+  <table>
+    <thead><tr><th>Step</th><th align="right">Node 22</th><th align="right">Node 24</th></tr></thead>
+    <tbody>
+      <tr><td>Install</td><td align="right">50 s</td><td align="right">17 s</td></tr>
+      <tr><td>Compile</td><td align="right">26 s</td><td align="right">21 s</td></tr>
+    </tbody>
+  </table>
+  <blockquote><p>Previews that already exist keep the version they were built with.</p></blockquote>
+</div>`} caption="外側の要素にクラスを 1 つ付けるだけです。中の内容はすべて、Markdown レンダラーが書き出したままです。" />
+
+Master UI のほかの場所では、要素はそれぞれのクラスで見た目が決まります。ページを書く方法としては、今もそれが基本です。クラスは、その場所で要素が何であるかを示します。また、`heading`、`bullets`、`table` には、文章スタイルにはないサイズや状態があります。文章スタイルは、クラスを書く場所がない、レンダラーやデータベースの出力のための例外です。
+
+## どこで止まるか \{#where-it-stops\}
+
+コンテナーの中のすべてにスタイルを付けるスタイルシートは、たいてい届きすぎます。中の段落のためのルールがカードの中の段落にも当たり、ページではそれを打ち消し続けることになります。文章スタイルは、クラスのない要素だけにスタイルを付け、クラスを持つ最初の要素で止まります。段落の間にあるコンポーネントは、その中のすべてを含めて自身の見た目を保ち、リズムの中の場所だけを受け取ります。
+
+<ComponentPreview name="scope" height={296} narrowHeight={344} title="段落の間にあるコンポーネント" background="plain" bodyClass="p-lg" html={`<div class="prose prose-sm max-w(560) mx-auto">
+  <p>The cache is restored before the install step, and its key is the hash of the lockfile. Both are on for every project.</p>
+  <div class="alert alert-warning">
+    <svg class="icon alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.8742 3.8235L13.4246 12.0144A1 1 0 0 1 12.5505 13.5L3.4495 13.5A1 1 0 0 1 2.5754 12.0144L7.1258 3.8235A1 1 0 0 1 8.8742 3.8235Z"/><path d="M8 6.5L8 9"/><circle cx="8" cy="11.5" r="0.5" fill="currentColor" stroke="none"/></svg>
+    <div class="alert-body">
+      <p class="alert-title">Hobby projects keep a cache for 7 days</p>
+      <p class="alert-description">The paragraphs in here are the alert’s, and prose does not reach them.</p>
+    </div>
+  </div>
+  <p>To run one build without it, open the deployment and press <kbd>Shift</kbd> <kbd>R</kbd>.</p>
+</div>`} />
+
+- **対象から外すには、クラスを付けます。** 1 つの要素でも、領域でも同じです。クラスを持つ要素の見た目は、そのクラスだけで決まります。そのような領域の中の要素に `prose` を付けると、そこから再び始まります。
+- **ルールの詳細度はすべてゼロです。** どのルールも `:where()` で書かれ、コンポーネントと同じレイヤーにあります。そのため、独自のルールもユーティリティも、無理に優先順位を上げなくても優先されます。
+- **レンダラーが自分で書く名前では止まりません。** コードの `language-json` や、GitHub の Markdown の `contains-task-list`、`task-list-item`、`footnotes`、`data-footnote-backref` があっても続きます。コードブロック内の構文ハイライトの色は、ハイライターが決めます。
+
+## 記事と回答 \{#sizes\}
+
+大きさはすべて文字サイズに従います。要素またはその外側で文字サイズを指定すると、見出し、間隔、コードも一緒に変わります。記事の大きさ、つまり `text-md` と 50ch の行幅では、見出しも記事の見出しになります。`prose-sm` は回答、コメント、メモのためのものです。ここでの見出しはラベルの役割なので、本文より少し大きいだけで、ブロックの間隔も狭くなります。
+
+`--prose-gap`、`--prose-h1`、`--prose-h2`、`--prose-h3` で、リズムと大きさを `em` 単位で変更できます。送信した[メッセージ](/components/message)のようなインク色の面では、見出し、リンク、コードは自動的にその面の文字色になります。
+
+回答が書かれている間は、文章スタイルの要素か、それを含む発言に `aria-busy="true"` を指定します。次の言葉が届いても、読み終えた行の言葉はその行にとどまります。
+
+## 幅の広いテーブル \{#wide-tables\}
+
+コードブロックは単独でスクロールします。テーブルは、テーブルとしての表示のままです。ほかの方法でレイアウトすると、ブラウザーがスクリーンリーダーに行を伝えなくなることがあるためです。そのため、配置先の列より幅が広くなる可能性のあるテーブルは[スクロール領域](/components/scroll-area)に入れます。囲む要素にはクラスがあり、文章スタイルはそこで止まります。その要素にも `prose` を付けると、中のテーブルにスタイルが付きます。
+
+```html
+<div class="scroll-area scroll-area-inline prose" tabindex="0" role="region" aria-label="Build times">
+  <table>…</table>
+</div>
+```
+
+ほとんどのレンダラーは、各テーブルの外側にこのマークアップを書き出すように設定できます。[長文コンテンツ](/guide/long-form#rehype)では、数行のコードでその方法を示しています。
+
+## ほかの人が書いたマークアップ \{#sanitize\}
+
+文章スタイルはマークアップの見た目を整えますが、安全かどうかについては何も保証しません。モデル、訪問者、コンテンツ管理システムが書いたものは、ページに入れる前にサニタイズし、`class` も `style` も許可しないでください。許可すると、保存されたクラスが文章スタイルを止めたり、リンクを自分のサイトのボタンに見せかけたりします。[保存済みの HTML](/guide/long-form#stored-html) では、ブラウザー標準のサニタイザーを紹介しています。
+
+回答の見出しは、ページの見出しの続きです。会話が `<h2>` の下にある場合は、`<h3>` から始めるようレンダラーに設定します。大きさは要素で決まるため、最初の階層をより大きくする場合は `--prose-h3` を設定します。
+
+## 文章スタイルとクラスの使い分け \{#prose-or-classes\}
+
+| マークアップ | 使うもの |
+| --- | --- |
+| HTML として、またはコンポーネントの中に、自分で書く | 各要素にクラスを付ける。方法は[長文コンテンツ](/guide/long-form)を参照 |
+| 自分で管理するパイプラインでレンダリングし、見出しにアンカーが、または画像にキャプションが必要 | レンダリングする場所でクラスを付ける |
+| HTML として届く、または読んでいる間に書かれる | `prose` |
+| 両方。独自のコンポーネントを含む Markdown の記事 | `prose`。コンポーネントは自身のクラスを保つ |
+
+## アクセシビリティ \{#accessibility\}
+
+- 文章スタイルが変えるのは要素の見た目であり、要素そのものではありません。見出しの構造、リスト、テーブルはマークアップによって決まるため、レンダラーがそれらを書き出していることを確認してください。
+- スクロールするコードブロックをキーボードでスクロールするには、`tabindex="0"` が必要です。レンダラーで各 `<pre>` に追加してください。
+- レンダラーが書き出す HTML では、タスクリストのチェックボックスは無効で、独自の名前もありません。その後の言葉は項目と一緒に読み上げられます。利用者がチェックを付けられる場合は、[チェックリスト](/components/checklist)を使います。
+- 強制カラーモードでは、リンクはシステムのリンク色になります。引用の縦線、区切り線、リストのマーカーは、システムの文字色で描画されます。
+
+## ブラウザーの対応状況 \{#browser-support\}
+
+文章スタイルは `@scope` を基盤としています。Chrome は 118、Safari は 17.4、Firefox は 146 から対応しています。対応していないブラウザーはこのブロック全体を無視します。文章はリセットが与える 1 種類の文字サイズと、マーカーのないリストのままですが、順序は正しく、読むことができます。中のコンポーネントの見た目も変わりません。古いブラウザーの利用者にも見出しの見た目が必要な場合は、代わりに各要素にクラスを付けてください。
+
+## クラス \{#classes\}
+
+<ContractTable name="prose" />
+
+## カスタムプロパティ \{#custom-properties\}
+
+<ContractTable name="prose" show="properties" />
+
+## 関連項目 \{#related\}
+
+<ComponentLinks slugs={['heading', 'bullets', 'quote', 'code', 'table', 'message']} />
+
+<ComponentLinks kind="blocks" slugs={['ai-chat']} />
+
+[長文コンテンツ](/guide/long-form)では、クラスで記事を組み立てる方法と、Markdown や保存済みの HTML にクラスを付ける方法を説明しています。
+
+## ソース \{#source\}
+
+<ComponentSource name="prose" />

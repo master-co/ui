@@ -1,0 +1,116 @@
+import ComponentPreview from '~/site/components/ComponentPreview.astro'
+import ComponentSource from '~/site/components/ComponentSource.astro'
+import ComponentLinks from '~/site/components/ComponentLinks.astro'
+import ContractTable from '~/site/components/ContractTable.astro'
+
+Prose is for markup nobody writes classes into: an answer a model streams as Markdown, an article from a content system, the notes of a release. Put it on the element around that markup, and the headings, paragraphs, links, lists, quotations, code and tables in it are drawn as the components that do the same work draw them.
+
+<ComponentPreview name="default" height={600} narrowHeight={720} title="Prose" background="plain" bodyClass="p-lg" html={`<div class="prose prose-sm max-w(560) mx-auto">
+  <h2>Why the last build of Ember failed</h2>
+  <p>It stopped at the <strong>install</strong> step: <code>vite</code> 8.2 needs <a href="#">Node 24</a>, and the project still builds with Node 22. Nothing was published, and the last good deployment is the one visitors see.</p>
+  <h3>What to do</h3>
+  <ol>
+    <li>Set the version in <code>package.json</code>.</li>
+    <li>Commit it with the lockfile, so both change together.</li>
+  </ol>
+  <pre tabindex="0"><code>{
+  "engines": { "node": "24" }
+}</code></pre>
+  <h3>How long it takes</h3>
+  <table>
+    <thead><tr><th>Step</th><th align="right">Node 22</th><th align="right">Node 24</th></tr></thead>
+    <tbody>
+      <tr><td>Install</td><td align="right">50 s</td><td align="right">17 s</td></tr>
+      <tr><td>Compile</td><td align="right">26 s</td><td align="right">21 s</td></tr>
+    </tbody>
+  </table>
+  <blockquote><p>Previews that already exist keep the version they were built with.</p></blockquote>
+</div>`} caption="One class, on the element around it. Everything in it is as a Markdown renderer writes it." />
+
+Everywhere else in Master UI an element is dressed by its own class. That is still the way to write a page: a class says what an element is where it stands, and `heading`, `bullets` or `table` have sizes and states that prose does not. Prose is the exception for what comes out of a renderer or a database, where there is no place to write one.
+
+## Where it stops \{#where-it-stops\}
+
+A stylesheet for everything in a container usually reaches too far: a rule for its paragraphs also finds the paragraph in a card, and the page spends its life switching it off. Prose draws an element only when it has no class, and stops at the first one that has. A component among the paragraphs, with everything in it, keeps its own look and takes only its place in the rhythm.
+
+<ComponentPreview name="scope" height={296} narrowHeight={344} title="A component among the paragraphs" background="plain" bodyClass="p-lg" html={`<div class="prose prose-sm max-w(560) mx-auto">
+  <p>The cache is restored before the install step, and its key is the hash of the lockfile. Both are on for every project.</p>
+  <div class="alert alert-warning">
+    <svg class="icon alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.8742 3.8235L13.4246 12.0144A1 1 0 0 1 12.5505 13.5L3.4495 13.5A1 1 0 0 1 2.5754 12.0144L7.1258 3.8235A1 1 0 0 1 8.8742 3.8235Z"/><path d="M8 6.5L8 9"/><circle cx="8" cy="11.5" r="0.5" fill="currentColor" stroke="none"/></svg>
+    <div class="alert-body">
+      <p class="alert-title">Hobby projects keep a cache for 7 days</p>
+      <p class="alert-description">The paragraphs in here are the alert’s, and prose does not reach them.</p>
+    </div>
+  </div>
+  <p>To run one build without it, open the deployment and press <kbd>Shift</kbd> <kbd>R</kbd>.</p>
+</div>`} />
+
+- **A class is the way out**, for one element or for a region. An element that has one is drawn by that class alone. `prose` on an element inside such a region begins again from there.
+- **Nothing in it has weight.** Every rule is written with `:where()`, in the same layer as the components, so any rule of yours and any utility wins without force.
+- **Names a renderer writes itself pass.** `language-json` on code, and the `contains-task-list`, `task-list-item`, `footnotes` and `data-footnote-backref` of GitHub's Markdown, do not end it, and a highlighter's colors inside a block of code are its own.
+
+## An article and an answer \{#sizes\}
+
+Every size follows the text: set the text's size on the element, or around it, and the headings, the gaps and the code come with it. At the size of an article, `text-md` and a measure of 50ch, its headings are an article's. `prose-sm` is for an answer, a comment or a note, where a heading is a label: it stands a little over the text, and the blocks are closer together.
+
+`--prose-gap`, `--prose-h1`, `--prose-h2` and `--prose-h3` change the rhythm and the sizes, in `em`. On a surface of ink, such as a [message](/components/message) that was sent, the headings, the links and the code take the surface's ink by themselves.
+
+While an answer is being written, put `aria-busy="true"` on the prose or on the turn that holds it: a line that has been read keeps its words as the next ones arrive.
+
+## Wide tables \{#wide-tables\}
+
+A block of code scrolls by itself. A table stays a table, since a browser may stop telling a screen reader about the rows of one that is laid out as anything else, so the one that can be wider than its column goes in a [scroll area](/components/scroll-area). The wrapper has a class, which ends the prose; put `prose` on it as well and the table in it is drawn.
+
+```html
+<div class="scroll-area scroll-area-inline prose" tabindex="0" role="region" aria-label="Build times">
+  <table>…</table>
+</div>
+```
+
+Most renderers can be told to write that around each table. [Long-form content](/guide/long-form#rehype) does it with a few lines.
+
+## Markup from someone else \{#sanitize\}
+
+Prose makes markup look right, and says nothing about whether it is safe. Sanitize what a model, a visitor or a content system wrote before it enters the page, and allow no `class` and no `style`: a stored class would otherwise end the prose, or dress a link as a button of yours. [Stored HTML](/guide/long-form#stored-html) shows the browser's own sanitizer.
+
+An answer's headings continue the page's. When the conversation is under an `<h2>`, tell the renderer to begin at `<h3>`: the size comes from the element, so set `--prose-h3` if the first level should be larger.
+
+## Prose or classes \{#prose-or-classes\}
+
+| The markup | Use |
+| --- | --- |
+| You write it, as HTML or in a component | A class on each element, as in [Long-form content](/guide/long-form) |
+| It is rendered by a pipeline you control, and its headings need anchors or its pictures captions | Classes, given where it is rendered |
+| It arrives as HTML, or is written while it is read | `prose` |
+| Both: an article from Markdown with your own components in it | `prose`, and the components keep theirs |
+
+## Accessibility \{#accessibility\}
+
+- Prose changes how elements look and not what they are. The outline, the lists and the tables are the markup's, so check that the renderer writes them.
+- A block of code that scrolls needs `tabindex="0"` to be scrolled with the keys; have the renderer add it to each `<pre>`.
+- The box of a task list is disabled in the HTML a renderer writes and has no name of its own; the words after it are read with the item. Where the reader can tick it, use a [checklist](/components/checklist).
+- In forced colors links take the system's link color, and rails, rules and markers are drawn with its text color.
+
+## Browser support \{#browser-support\}
+
+Prose is built on `@scope`, which Chrome has had since 118, Safari since 17.4 and Firefox since 146. A browser without it leaves the block out: the words keep the reset's one size and its plain lists, in the right order and readable, and components inside them look as they always do. Where readers on older browsers have to see headings, give the elements their classes instead.
+
+## Classes \{#classes\}
+
+<ContractTable name="prose" />
+
+## Custom properties \{#custom-properties\}
+
+<ContractTable name="prose" show="properties" />
+
+## Related \{#related\}
+
+<ComponentLinks slugs={['heading', 'bullets', 'quote', 'code', 'table', 'message']} />
+
+<ComponentLinks kind="blocks" slugs={['ai-chat']} />
+
+[Long-form content](/guide/long-form) says how an article is composed from classes, and how Markdown and stored HTML are given them.
+
+## Source \{#source\}
+
+<ComponentSource name="prose" />
