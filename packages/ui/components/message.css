@@ -7,6 +7,9 @@
  * A note, message-note, is a turn only the team sees: its bubble is a well, on whichever side its author
  * stands. An event, message-event, is a line between two turns that says what happened to the conversation:
  * it belongs to neither side, so it stands in the middle of the row.
+ * A plain turn, message-plain, has no bubble: an assistant's answer, which holds code, tables and lists a bubble
+ * would cramp, is set straight on the page in its message-body. What a reader can do with a turn, copy it, edit it,
+ * ask again, is its message-actions; a turn that was not sent, or broke off, says why in a message-error.
  */
 @layer components.ui {
   .message {
@@ -59,8 +62,35 @@
       margin-block-start: .75rem;
     }
 
-    &:not(.message-sent) + &:not(.message-sent), &.message-sent + &.message-sent {
+    &:not(.message-sent, .message-plain) + &:not(.message-sent, .message-plain), &.message-sent + &.message-sent {
       margin-block-start: .25rem;
+    }
+
+    /*
+     * Plain: a turn with no bubble. Its avatar, when it has one, stands beside the first line and not at the foot,
+     * which may be a screen away. It stands 16px under the turn it answers, and 24px over the next one, so a
+     * question and its answer read as one exchange.
+     */
+    &.message-plain {
+      align-items: start;
+      row-gap: .5rem;
+    }
+
+    & + &.message-plain {
+      margin-block-start: 1rem;
+    }
+
+    &.message-plain + & {
+      margin-block-start: 1.5rem;
+    }
+
+    /* A row of actions is 32px tall and mostly air, or all of it while it is quiet: it stands for part of the room. */
+    &:has(.message-actions) + &.message-plain {
+      margin-block-start: .25rem;
+    }
+
+    &.message-plain:has(.message-actions) + & {
+      margin-block-start: .75rem;
     }
   }
 
@@ -68,6 +98,12 @@
   .message-avatar {
     grid-row: 1;
     align-self: end;
+  }
+
+  /* Beside a plain turn's first line: the avatar is the taller of the two, and centers on it. */
+  .message-plain .message-avatar {
+    align-self: start;
+    margin-block-start: calc((1.6 * var(--font-size-body) - 1.75rem) / 2);
   }
 
   /* 28px by default, set on the avatar itself, which would otherwise reset it to its own size. A size class on it still wins. */
@@ -108,6 +144,28 @@
   }
 
   /*
+   * The words of a plain turn, as wide as the column: the work before an answer, the answer, its sources, 12px
+   * apart. What it holds is dressed by its own classes, or is a prose where it arrives without any.
+   */
+  .message-body {
+    display: grid;
+    grid-column: 2;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .75rem;
+    justify-self: stretch;
+    min-width: 0;
+    margin: 0;
+    color: var(--color-text-body);
+    font-size: var(--font-size-body);
+    line-height: 1.6;
+    overflow-wrap: break-word;
+
+    .message[aria-busy="true"] & {
+      text-wrap: stable;
+    }
+  }
+
+  /*
    * A note: a turn only the team sees, such as an internal note on a customer's conversation. Its bubble is a
    * well, the recessed face of what is held back, where a received turn is raised and a sent one is ink. It
    * keeps the side of its author and the corner that points at them.
@@ -130,12 +188,12 @@
     grid-column: 1 / -1;
   }
 
-  .message:not(.message-sent, :has(.message-avatar)) .message-meta {
+  .message:not(.message-sent, :has(.message-avatar)) :is(.message-meta, .message-body, .message-actions, .message-error) {
     grid-column: 1 / -1;
   }
 
   /* A sent turn with no avatar has no second column to keep: it ends on the thread's edge, as a received one starts on it. */
-  .message-sent:not(:has(.message-avatar)) .message-bubble, .message-sent:not(:has(.message-avatar)) .message-meta {
+  .message-sent:not(:has(.message-avatar)) :is(.message-bubble, .message-meta, .message-actions, .message-error) {
     grid-column: 1 / -1;
   }
 
@@ -148,7 +206,7 @@
   }
 
   /* A file or a picture under a received bubble starts where the bubble does, not in the avatar's column, which it would widen. */
-  .message:not(.message-sent) :is(.file, .figure) {
+  .message:not(.message-sent, .message-plain) :is(.file, .figure) {
     grid-column: 2;
   }
 
@@ -164,8 +222,80 @@
     font-family: var(--font-family-figures, inherit);
   }
 
-  .message-sent .message-meta {
+  .message-sent :is(.message-meta, .message-actions, .message-error) {
     grid-column: 1;
+  }
+
+  /*
+   * What a reader does with a turn, in a row under it: quiet buttons, and words between them such as which of several
+   * answers this is. Under words that start on the page's edge the first button hangs out, so its drawing and not its
+   * box stands on that edge. While the turn is being written the row keeps its place and waits out of reach: half
+   * an answer is not copied, and nothing moves when the last word arrives.
+   */
+  .message-actions {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 2;
+    align-items: center;
+    gap: .125rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-meta);
+    font-variant-numeric: tabular-nums;
+    font-family: var(--font-family-figures, inherit);
+
+    @media (pointer: coarse) {
+      row-gap: .75rem;
+    }
+
+    .message-plain & {
+      margin-inline-start: calc((.875rem - var(--height-control-sm)) / 2);
+    }
+
+    .message-sent & {
+      justify-content: flex-end;
+    }
+
+    .message[aria-busy="true"] & {
+      visibility: hidden;
+    }
+
+    /*
+     * Quiet: the row of an earlier turn shows under the pointer and while focus is in the turn, so a long
+     * conversation is not ruled by rows of buttons. The newest turn's always shows, and so does one that holds a
+     * button that is on or a menu that is open. It keeps its room, so nothing moves, and where nothing hovers it is
+     * always there: a finger has no other way to learn of it.
+     */
+    &.message-actions-quiet {
+      @media (hover: hover) {
+        transition: opacity var(--duration-quick) var(--easing-glide);
+
+        .message:not(:hover, :focus-within, :nth-last-child(1 of .message)) &:not(:has([aria-pressed="true"], [aria-expanded="true"], :popover-open)) {
+          opacity: 0;
+        }
+      }
+    }
+  }
+
+  /* Not sent, or broken off: the line that says why, in the danger ink at a caption's size. The words stay as written. */
+  .message-error {
+    grid-column: 2;
+    min-width: 0;
+    margin: 0;
+    padding-inline: .25rem;
+    color: var(--color-danger);
+    font-size: var(--font-size-caption);
+    line-height: 1.4;
+
+    .message-plain & {
+      padding-inline: 0;
+    }
+
+    .message-sent & {
+      text-align: end;
+    }
   }
 
   /*
@@ -236,7 +366,7 @@
     }
   }
 
-  :is(.message, .message-typing, .message-event)[hidden]:not([hidden="until-found" i]) {
+  :is(.message, .message-body, .message-actions, .message-typing, .message-event)[hidden]:not([hidden="until-found" i]) {
     display: none;
   }
 }
