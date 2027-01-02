@@ -6,5 +6,6 @@ export default define({
   category: 'What to build',
   order: 3,
   added: '2026-12-26',
+  addedSections: { parts: '2027-01-02' },
   fileURL: import.meta.url
 })

@@ -79,7 +79,7 @@ Read the row that matches the job, then the contract of the component it names (
 | A value picked by turning, on touch: a time, a unit | `wheel` |
 | A short code sent to the reader | `otp` |
 | A code or an amount entered with keys drawn on the page, on touch | `keypad` |
-| A message or a prompt with tools under it | `composer` |
+| A message or a prompt with tools under it | `composer`; what it answers, what it edits or how many are left is a `composer-notice` over the field |
 | Files, dropped or chosen | `dropzone` |
 | A value read as text until it is pressed: a title, a name in a row | `editable` |
 | Text with formatting | `editor` |
@@ -111,6 +111,7 @@ Read the row that matches the job, then the contract of the component it names (
 | A wide table whose name column or actions must stay in view | `table-pinned` / `table-pinned-end` on that column's heading and cells, in a `scroll-area-inline` |
 | Records as rows with media, words and an action | `list` |
 | The facts about one thing | `data-list` |
+| The lines a total is made of: subtotal, discount, tax, total | `data-list-amounts` with a `data-list-total` |
 | A value the reader carries elsewhere: an id, a key, a command | `copy` on a button that names the value's element, or holds the value itself |
 | A value handed to a phone: a setup key for an authenticator app, a sign-in link, a ticket | `qr` with the value in `data-value="…"`, written by the `qr` behavior, by `qrLayout()` on a server or by the framework component; always with the same destination as text beside it, a `link` or a value with `copy` |
 | One figure and how it moved | `stat` |
@@ -125,8 +126,9 @@ Read the row that matches the job, then the contract of the component it names (
 | Things that last, placed on a scale of time | `gantt` |
 | One file | `file` |
 | A turn of a conversation | `message` |
-| A long answer from an assistant, with headings, lists and sources | No bubble: running text in the conversation's list, with `citation`, `trace` and a row of quiet buttons under it. Take it from `example ai-chat` |
-| A sentence of the answer points at its source | `citation` |
+| An answer from an assistant, with headings, lists, code and sources | `message-plain` on the `message`, with a `message-body` that holds the `trace`, the words and the sources, and `message-actions` under it. Words a model streams as Markdown are a `prose`. Take it from `example ai-chat` |
+| The message a reply answers, over the reply | `quote-sm` in the `message-bubble` |
+| A sentence of the answer points at its source | `citation`, or `citation-named` where no numbered list of sources stands under it |
 | A turn only the team sees in a conversation with someone outside it, or a line between two turns that says what happened (assigned, solved) | `message-note` on the `message`, and `message-event` between two |
 | Comments and the replies to them | `thread` |
 | Words added and words struck in a sentence | `ins` and `del` |
@@ -150,11 +152,27 @@ Read the row that matches the job, then the contract of the component it names (
 | Code or a literal value; a command to copy | `code`; `snippet` |
 | A key or a shortcut | `kbd` |
 | Someone else's words, set apart | `quote` |
+| Markup that arrives without classes: Markdown from a model, HTML from a content system | `prose` on the element around it. A page you write gives each element its own class instead |
 | An image or a video in the flow, with its caption | `figure` |
 | Slides the reader moves through | `carousel` |
 | Two versions of one picture | `compare` |
 | A picture to crop | `cropper` |
 | A recording to play, and its words | `player`, `waveform` and `transcript` |
+
+## A cross, or the dots of a menu
+
+What takes away or manages is quieter than what the reader came for: `btn btn-quiet btn-square`, in the size of what it acts on.
+
+| The job | Class |
+| --- | --- |
+| Close a surface: a dialog, a panel, a card, a banner | `btn-sm` |
+| Close a message, act in a row of a `table`, or stand on the picture of a `card` | `btn-xs`; over a picture, with `card-overlay` |
+| Take away one small thing: a file, an attachment | `btn-2xs`. A `file-tile` draws it smaller still, and shows it when the pointer or the focus comes |
+| Take away a chip, close a tab | `chip-remove`, `tabs-close` |
+| Select or manage one card of many | `card-overlay-quiet` on its `card-select` and on its menu's button: they wait for the pointer or the focus |
+| Something the reader wants: save, play, download | A raised `btn`, always seen |
+
+Only what covers a picture or repeats in a grid waits for the pointer; a cross that hides nothing is always seen.
 
 ## Surfaces
 

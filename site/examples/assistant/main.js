@@ -184,6 +184,7 @@ export function mount(root) {
 
   async function write(answer, list, suggestion) {
     const turn = part('answer')
+    const body = one('.message-body', turn)
     const trace = one('.trace', turn)
     const step = one('.trace-step', turn)
     const words = one('[data-doing]', turn)
@@ -212,7 +213,7 @@ export function mount(root) {
         const written = doc.createTextNode('')
         paragraph.inert = true
         paragraph.append(written, caret)
-        turn.append(paragraph)
+        body.append(paragraph)
         try {
           if (still.matches) written.data = text
           else for (const word of text.match(/\S+\s*/g)) { written.data += word; await wait(36) }
@@ -228,7 +229,7 @@ export function mount(root) {
           card.dataset.open = key
           one('.file-name', card).textContent = name
           one('.file-meta', card).textContent = meta
-          turn.append(card)
+          body.append(card)
         }
         // Beside the conversation the change is shown at once. A drawer over it would take the reader away.
         if (wide()) {
@@ -247,7 +248,7 @@ export function mount(root) {
         const note = part('paragraph')
         note.textContent = 'You stopped this answer.'
         note.classList.add('fg-text-muted')
-        turn.append(note)
+        body.append(note)
       }
       // What it would have written is not there, so it can be asked for again.
       if (suggestion) delete suggestion.dataset.used

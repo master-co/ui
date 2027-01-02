@@ -1,8 +1,9 @@
 /**
  * A conversation with an assistant, on prepared answers. A prompt is sent, the steps of the work tick by, the
  * answer is written out word by word behind a caret, then its sources and actions arrive. Stop ends an answer
- * where it stands, an answer may fail and be tried again, and any answer can be written again. Timers stand in
- * for the model's stream: where `write()` waits, an application reads the next chunk.
+ * where it stands, an answer may fail and be tried again, and any answer can be written again. A question can be
+ * edited: it goes back to the composer, and sending it takes the place of it and of everything after it. Timers
+ * stand in for the model's stream: where `write()` waits, an application reads the next chunk.
  *
  * What is being written is `inert`, and joins the log once it is whole: a paragraph is announced once, never
  * word by word. Returns the function that stops everything.
@@ -34,6 +35,7 @@ export function mount(root) {
   const stop = form.querySelector('[data-stop]')
   const picker = form.querySelector('[data-files]')
   const hint = form.querySelector('.composer-hint')
+  const notice = form.querySelector('[data-editing]')
   const status = root.querySelector('[data-status]')
   /** The parts an answer is built from are in the markup, as templates, so every class is written where it is read. */
   const part = (name) => root.querySelector(`template[data-part="${name}"]`).content.cloneNode(true)
@@ -47,6 +49,14 @@ export function mount(root) {
   let count = 1
   /** Which answer a turn holds, to write it again. */
   const told = new WeakMap()
+  /** What a turn of the reader's asked, to copy it and to edit it. */
+  const asked = new WeakMap()
+  /** The question being edited, while it is in the composer, and what was in the composer before it. */
+  let editing = null
+  let draft = ''
+  /** The pictures shown from the reader's own files. Each holds its file in memory until it is let go. */
+  const pictures = new Map()
+  const picture = (file) => pictures.get(file) ?? pictures.set(file, view.URL.createObjectURL(file)).get(file)
   /** The answers that have failed once: the second try succeeds. */
   const failed = new Set()
   const detach = new Set()
@@ -178,14 +188,17 @@ export function mount(root) {
 
   /** The row under an answer: copy it, write it again, and whether it was a good one. */
   function actions(turn, answer, complete) {
-    const row = one('actions')
+    const row = one('actions').firstElementChild
     const button = row.querySelector('.copy')
     if (complete) {
       button.value = plain(answer)
       detach.add(copy(button))
     }
-    // Only a whole answer is copied and rated: half of one can only be written again.
-    else for (const control of row.querySelectorAll('.copy, .copy-status, [data-rate]')) control.remove()
+    // Only a whole answer is copied and rated. Half of one can only be written again, and that is said without a pointer.
+    else {
+      for (const control of row.querySelectorAll('.copy, .copy-status, [data-rate]')) control.remove()
+      row.classList.remove('message-actions-quiet')
+    }
     turn.append(row)
   }
 
@@ -260,7 +273,7 @@ export function mount(root) {
           link.lastElementChild.textContent = source.title
           row.append(link)
         }
-        fresh.append(row)
+        fresh.querySelector('.message-body').append(row)
       }
       actions(fresh, answer, true)
       state = 'whole'
@@ -273,7 +286,7 @@ export function mount(root) {
       if (state === 'working') fold(`Stopped while ${words.textContent.charAt(0).toLowerCase()}${words.textContent.slice(1)}`, '')
       state = 'stopped'
       const note = one('stopped')
-      if (body.textContent) fresh.append(note)
+      if (body.textContent) body.after(note)
       else {
         note.textContent = 'You stopped this answer before it was written.'
         body.replaceWith(note)
@@ -292,11 +305,44 @@ export function mount(root) {
     }
   }
 
+  /** Puts a question back in the composer, or leaves it as it was. Nothing in the conversation changes until it is sent. */
+  function edit(turn) {
+    if (!editing) draft = field.value
+    editing = turn
+    notice.hidden = !turn
+    field.value = turn ? asked.get(turn) : draft
+    status.textContent = turn ? 'The question is in the composer, to be edited.' : ''
+    ready()
+    field.focus()
+  }
+
+  /** The row under a question: copy it, or edit it. */
+  function question(turn, text) {
+    asked.set(turn, text)
+    const button = turn.querySelector('.copy')
+    button.value = text
+    detach.add(copy(button))
+  }
+
   /** The reader's own turn, then the answer to it. */
   function ask(text, answer) {
     if (run) return
     welcome.hidden = true
+    // An edited question takes the place of the one it was, and what was answered to that one goes with it.
+    if (editing) {
+      while (turns.lastElementChild !== editing) turns.lastElementChild.remove()
+      editing.remove()
+      editing = null
+      notice.hidden = true
+    }
     for (const file of files) {
+      if (file.type.startsWith('image/')) {
+        const item = one('picture')
+        item.querySelector('.file-thumb').src = picture(file)
+        item.querySelector('.file-name').append(file.name)
+        turns.append(item)
+        continue
+      }
       const item = one('file')
       item.querySelector('.file-page').textContent = (file.name.includes('.') ? file.name.split('.').pop() : 'file').slice(0, 4)
       item.querySelector('.file-name').append(file.name)
@@ -307,6 +353,7 @@ export function mount(root) {
       const item = one('prompt')
       // What is written is text: it is set as text, never as markup. Lines stay lines.
       item.querySelector('.message-bubble').append(...text.split('\n').flatMap((line, index) => index ? [doc.createElement('br'), line] : [line]))
+      question(item, text)
       turns.append(item)
     }
     files = []
@@ -314,20 +361,23 @@ export function mount(root) {
     write(answer ?? Object.values(answers).find(known => known.prompt.toLowerCase() === text.toLowerCase()) ?? unknown(text || 'the files you attached'))
   }
 
-  /** The chips of the files waiting to go with the prompt, each with a button that takes it back. */
+  /** The files waiting to go with the prompt, a picture as itself and any other as a chip, each with a button that takes it back. */
   function chips() {
     form.querySelector('.composer-attachments')?.remove()
     if (files.length) {
       const row = doc.createElement('div')
       row.className = 'composer-attachments'
       for (const [index, file] of files.entries()) {
-        const chip = one('chip')
-        chip.querySelector('.chip-label').textContent = file.name
-        chip.querySelector('.chip-remove').setAttribute('aria-label', `Remove ${file.name}`)
-        chip.querySelector('.chip-remove').dataset.index = String(index)
-        row.append(chip)
+        const shown = file.type.startsWith('image/')
+        const item = one(shown ? 'tile' : 'chip')
+        if (shown) item.querySelector('.file-thumb').src = picture(file)
+        item.querySelector('.file-name, .chip-label').textContent = file.name
+        const remove = item.querySelector('[data-remove]')
+        remove.setAttribute('aria-label', `Remove ${file.name}`)
+        remove.dataset.index = String(index)
+        row.append(item)
       }
-      form.prepend(row)
+      field.before(row)
     }
     ready()
   }
@@ -336,7 +386,7 @@ export function mount(root) {
     event.preventDefault()
     const text = field.value.trim()
     if (run || (!text && !files.length)) return
-    field.value = ''
+    field.value = editing ? draft : ''
     ask(text)
     field.focus()
   }, { signal })
@@ -350,6 +400,10 @@ export function mount(root) {
       event.preventDefault()
       run.halt = true
       run.wake()
+    }
+    else if (event.key === 'Escape' && editing) {
+      event.preventDefault()
+      edit(null)
     }
   }, { signal })
   field.addEventListener('input', ready, { signal })
@@ -365,7 +419,7 @@ export function mount(root) {
 
   root.addEventListener('click', (event) => {
     const target = /** @type {Element} */ (event.target)
-    const remove = target.closest('.chip-remove')
+    const remove = target.closest('[data-remove]')
     const suggestion = target.closest('[data-ask]')
     const again = target.closest('[data-again]')
     const rate = target.closest('[data-rate]')
@@ -376,6 +430,12 @@ export function mount(root) {
     }
     else if (suggestion) ask(answers[suggestion.dataset.ask].prompt, answers[suggestion.dataset.ask])
     else if (again && !run) write(told.get(again.closest('li')), again.closest('li'))
+    else if (target.closest('[data-edit]')) {
+      // An answer that is still being written would be taken out with the question it answers.
+      if (run) { run.halt = true; run.wake() }
+      edit(target.closest('li'))
+    }
+    else if (target.closest('[data-keep]')) edit(null)
     else if (rate) {
       // Good and bad are one choice: pressing one lets go of the other, and pressing it again takes it back.
       const on = rate.getAttribute('aria-pressed') !== 'true'
@@ -385,13 +445,14 @@ export function mount(root) {
       if (run) { run.halt = true; run.wake() }
       turns.replaceChildren()
       welcome.hidden = false
-      field.focus()
+      edit(null)
     }
   }, { signal })
 
   // The answer in the markup is the first of the prepared ones: it can be copied and written again like the others.
   for (const turn of turns.querySelectorAll('[data-answer]')) {
     told.set(turn, answers[turn.dataset.answer])
+    question(turn.previousElementSibling, answers[turn.dataset.answer].prompt)
     for (const button of turn.querySelectorAll('.copy')) {
       if (!button.hasAttribute('commandfor')) button.value = plain(answers[turn.dataset.answer])
       detach.add(copy(button))
@@ -403,5 +464,6 @@ export function mount(root) {
     controller.abort()
     run?.wake()
     for (const off of detach) off()
+    for (const url of pictures.values()) view.URL.revokeObjectURL(url)
   }
 }
