@@ -73,7 +73,10 @@ export async function textContrast(page: Page): Promise<{ count: number, unread:
       // An inactive control and words that are only heard are no part of the criterion.
       if (element.closest(':disabled, [aria-disabled="true"], [inert], .sr-only') || (element.closest('label') as HTMLLabelElement | null)?.control?.matches(':disabled')) continue
       const style = getComputedStyle(element)
-      if (style.clipPath.includes('50%')) continue
+      // Words are also out of sight where what holds them is clipped to nothing, as the name of a file tile is.
+      let clipped = style.clipPath.includes('50%')
+      for (let at = element.parentElement; at && !clipped; at = at.parentElement) clipped = getComputedStyle(at).clipPath === 'inset(50%)'
+      if (clipped) continue
       // A figure wider than its bar or its cell is clipped away whole, from its end edge.
       const cut = /^inset\(\S+ ([\d.]+)px/.exec(style.clipPath)
       if (cut && Number(cut[1]) >= element.getBoundingClientRect().width) continue

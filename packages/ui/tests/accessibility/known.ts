@@ -34,7 +34,6 @@ export const text: Record<string, Known> = {
   '.slider-mark': { why: 'the scale of a disabled slider' },
   '.input-group-field': { why: 'a formatted stepper draws its value over a field whose own words are clear' },
   '.schedule-time': { why: 'the hour of an event 15 minutes tall, cut by its edge; the event\'s name says it' },
-  '.schedule-time time': { why: 'the hour of an event 15 minutes tall, cut by its edge; the event\'s name says it' },
   '.badge': { why: 'under the backdrop of an open dialog' },
 }
 

@@ -92,7 +92,8 @@
       .btn {
         --btn-height: calc(var(--height-control-sm) - 2 * var(--file-padding));
         --btn-radius: calc(var(--file-radius) - var(--file-padding) / var(--corner-scale));
-        --icon-size: .875rem;
+        --icon-size: .75rem;
+        --icon-stroke: 1.25;
       }
 
       /* A picture is the same 24px square at the other end, 4px in. */
@@ -101,6 +102,105 @@
         height: calc(var(--height-control-sm) - 2 * var(--file-padding));
         margin-inline-start: calc(var(--file-padding) - .625rem);
         border-radius: calc(var(--file-radius) * var(--corner-scale) - var(--file-padding));
+      }
+    }
+
+    /*
+     * A tile: a picture that is recognized by itself, in a composer or in a message, as a square the picture covers,
+     * --file-tile-size wide, 4rem when unset. Its name is still in the markup, unseen, and its control is a plate of
+     * shade over the corner, 18px, since anything larger hides what the picture is of. While it uploads the bar lies
+     * over the picture, which is pale until it has arrived.
+     */
+    &.file-tile {
+      --file-radius: var(--radius-control);
+      flex: none;
+      width: var(--file-tile-size, 4rem);
+      height: var(--file-tile-size, 4rem);
+      padding: 0;
+
+      .file-thumb {
+        position: absolute;
+        inset: 0;
+        z-index: auto;
+        width: 100%;
+        height: 100%;
+        border-radius: inherit;
+      }
+
+      .file-body {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      .file-end {
+        @apply --on-image;
+        position: absolute;
+        inset-block-start: .25rem;
+        inset-inline-end: .25rem;
+      }
+
+      .btn {
+        --btn-height: 1.125rem;
+        --btn-radius: calc(var(--file-radius) - .25rem / var(--corner-scale));
+        --icon-size: .75rem;
+        --icon-stroke: 1.25;
+
+        &:focus-visible {
+          @apply --focus-ring-on-image;
+        }
+
+        /* The pointer's target is 24px around it; a finger's is the 44px of every button. */
+        @media (pointer: fine) {
+          &::after {
+            content: '';
+            position: absolute;
+            inset: -.1875rem;
+          }
+        }
+      }
+
+      /*
+       * Where a pointer hovers, the control waits for the pointer or the focus to come to the tile, so a picture is
+       * seen whole. It stays wherever a finger may touch, which could not see what it pressed, and while the upload
+       * runs or has failed, when to stop it or to let it go is what the tile is there for.
+       */
+      @media (hover: hover) and (not (any-pointer: coarse)) {
+        .file-end {
+          transition: opacity var(--duration-quick) var(--easing-glide);
+        }
+
+        &:not(:hover, .file-failed, :has(:focus-visible, .file-progress:not([hidden]))) .file-end {
+          opacity: 0;
+        }
+      }
+
+      /* The bar stands inside the corner here, so nothing is clipped, nor the control's ring and target with it. */
+      &:has(.file-progress:not([hidden])) {
+        overflow: visible;
+
+        .file-thumb {
+          opacity: .5;
+        }
+      }
+
+      .file-progress {
+        --progress-color: var(--color-surface-inverse);
+        z-index: 1;
+        inset: auto .375rem .375rem;
+        width: auto;
+        height: .25rem;
+        border-radius: 999px;
+        background: var(--color-surface-raised);
+      }
+
+      /* The picture hides the sheet's edge: what failed is said over it, by the pale picture and the ring. */
+      &.file-failed .file-thumb {
+        opacity: .5;
       }
     }
 
@@ -294,12 +394,19 @@
     white-space: nowrap;
   }
 
-  /* One control at the end: remove, retry or download. */
+  /* What is done with the file, at the end: remove, retry or download. */
   .file-end {
     display: inline-flex;
     flex: none;
     align-items: center;
     gap: .25rem;
+
+    /* Two small buttons, such as Retry and Remove: on touch their 44px targets meet and do not overlap. */
+    @media (pointer: coarse) {
+      &:has(.btn-2xs ~ .btn-2xs) {
+        gap: 1.25rem;
+      }
+    }
   }
 
   /*
