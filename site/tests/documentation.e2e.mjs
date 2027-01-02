@@ -53,8 +53,31 @@ async function settle(page) {
   if (noScripts.has(page)) return // Native CSS layout still runs; script callbacks do not.
   await page.evaluate(async () => { await document.fonts.ready; await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))) })
 }
+/**
+ * Opens a page and waits until it has arrived: it has loaded, and for half a second nothing it asked for has been on
+ * its way. The requests are counted here, since Playwright's `networkidle` sometimes never comes in WebKit on Linux
+ * to a page that holds lazy previews, with every request ended and every document complete.
+ */
+async function arrive(page, url) {
+  const open = new Set()
+  let changed = Date.now()
+  const started = request => { open.add(request); changed = Date.now() }
+  const ended = request => { open.delete(request); changed = Date.now() }
+  page.on('request', started); page.on('requestfinished', ended); page.on('requestfailed', ended)
+  try {
+    const response = await page.goto(url)
+    const loaded = Date.now()
+    while (open.size || Date.now() - changed < 500) {
+      assert.ok(Date.now() - loaded < 30000, `${url} still waits for ${[...open].map(request => request.url()).join(', ')}`)
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+    return response
+  } finally {
+    page.off('request', started); page.off('requestfinished', ended); page.off('requestfailed', ended)
+  }
+}
 async function visit(page, route, textScale = 1) {
-  const response = await page.goto(origin + route, { waitUntil: 'networkidle' })
+  const response = await arrive(page, origin + route)
   assert.equal(response.status(), 200)
   if (textScale !== 1) await page.addStyleTag({ content: `html { font-size: ${textScale * 100}% }` })
   await settle(page)
@@ -325,14 +348,14 @@ test(`${engine}: matched original artifact evidence`, { skip: !process.env.MASTE
       const page = await browser.newPage({ viewport: { width, height: 1000 }, colorScheme, deviceScaleFactor: 1, hasTouch: width < 768 })
       const name = `${width}-${colorScheme}-dpr1`
       try {
-        await page.goto(baseline.origin + '/components/slider', { waitUntil: 'networkidle' })
+        await arrive(page, baseline.origin + '/components/slider')
         await settle(page)
         const table = page.locator('.contract-table').last()
         await table.focus()
         const tableBox = await box(table)
         const previewBox = await box(page.locator('[data-component-preview]').first())
         await capture(table, `before-${name}-table`)
-        await page.goto(baseline.origin + '/components/poll#several-answers', { waitUntil: 'networkidle' })
+        await arrive(page, baseline.origin + '/components/poll#several-answers')
         const tray = page.locator('[data-component-preview="several"]')
         await tray.scrollIntoViewIfNeeded()
         const checkbox = tray.frameLocator('iframe').getByLabel('Vue', { exact: false })
@@ -344,7 +367,7 @@ test(`${engine}: matched original artifact evidence`, { skip: !process.env.MASTE
         const codeHeader = await box(tray.locator(':scope > .ui-tray-head'))
         await page.keyboard.press('ArrowLeft')
         await capture(tray, `before-${name}-poll`)
-        await page.goto(baseline.origin + '/guide/introduction', { waitUntil: 'networkidle' })
+        await arrive(page, baseline.origin + '/guide/introduction')
         const figure = page.locator('[data-guide-figure="introduction"]')
         await capture(figure, `before-${name}-figure`)
         measurements.push({ baseline: true, name, table: tableBox, preview: previewBox, previewGap: viewport.y - header.y - header.height, sourceGap: code.y - codeHeader.y - codeHeader.height, figure: await box(figure) })
