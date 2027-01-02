@@ -3,7 +3,8 @@
  * Rows share one subgrid, so every value starts on the same edge however long the terms are. The list is a
  * size container: in a narrow column each term moves above its value.
  * data-list-ruled draws a hairline over the first row and under the last as well; data-list-stacked sets each
- * term over its value and the facts side by side, in as many columns as fit.
+ * term over its value and the facts side by side, in as many columns as fit; data-list-amounts sets out a sum, each
+ * amount at the end of its line, down to the data-list-total.
  * A hairline is a rule, one pixel of --color-line-hair, and no contour: it does not follow --contour-width. Its
  * width and its color are --data-list-rule-width and --data-list-rule-color, read and not declared, so a theme
  * or a region that rules its page otherwise sets them once for every list it holds.
@@ -42,6 +43,15 @@
      */
     &.data-list-stacked {
       grid-template-columns: repeat(var(--data-list-repeat), minmax(min(100%, var(--data-list-column)), 1fr));
+    }
+
+    /*
+     * Amounts: what a sum is made of, the lines of a receipt: each figure ends on the list's edge, where figures are
+     * added up, and the lines stand close together with no hairline between them. They keep their two columns in a
+     * narrow list too, since a figure is short and is read across from its name; a long value takes three fifths.
+     */
+    &.data-list-amounts {
+      grid-template-columns: minmax(0, 1fr) fit-content(60%);
     }
   }
 
@@ -97,6 +107,80 @@
           border-block-end: 0;
         }
       }
+    }
+  }
+
+  /* As heavy as it needs to be to outrank the row's own rules, in a narrow list and in forced colors. */
+  .data-list-amounts .data-list-item:not(.data-list-total) {
+    padding-block: .25rem;
+    box-shadow: none;
+
+    @media (forced-colors: active) {
+      border-block-end: 0;
+    }
+  }
+
+  .data-list-amounts .data-list-item {
+    grid-template-columns: subgrid;
+    gap: 0;
+    column-gap: 1.5rem;
+  }
+
+  .data-list-amounts .data-list-term {
+    min-width: 0;
+  }
+
+  .data-list-amounts .data-list-value {
+    text-align: end;
+  }
+
+  /*
+   * The total: the line the others add up to, in the strong ink a step larger, under a rule firmer than a hairline.
+   * It is drawn over the line and not under the one before it, so it parts the sum wherever the total stands: a
+   * deposit and a balance may follow it. In a ruled list, or one with hairlines, the line before it gives its own up.
+   */
+  .data-list-total {
+    --data-list-total-rule: inset 0 var(--data-list-rule-width, 1px) 0 var(--color-line-divider);
+    align-items: baseline;
+
+    &:not(:first-child) {
+      box-shadow: var(--data-list-total-rule);
+
+      .data-list-amounts & {
+        margin-block-start: .375rem;
+      }
+    }
+
+    &:nth-last-child(1 of :not([hidden])):not(:first-child) {
+      box-shadow: var(--data-list-total-rule);
+    }
+
+    .data-list-term {
+      color: var(--color-text-strong);
+      font-weight: var(--font-weight-control);
+    }
+
+    .data-list-value {
+      font-size: var(--data-list-total-size, var(--font-size-title));
+      font-weight: var(--font-weight-control);
+    }
+
+    @media (forced-colors: active) {
+      &:not(:first-child) {
+        border-block-start: var(--data-list-rule-width, 1px) solid CanvasText;
+      }
+
+      &:not(:last-child) {
+        border-block-end: 0;
+      }
+    }
+  }
+
+  .data-list-item:has(+ .data-list-total) {
+    box-shadow: none;
+
+    @media (forced-colors: active) {
+      border-block-end: 0;
     }
   }
 
