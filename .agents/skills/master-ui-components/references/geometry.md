@@ -4,12 +4,15 @@
 
 | Size | Height | Inline padding | Label | Icon | Radius |
 | --- | --- | --- | --- | --- | --- |
+| `btn-2xs` | 24px (`--height-control-2xs`) | 8px | 12px | 12px | 6px (`--radius-control-sm` − 2) |
 | `btn-xs` | 28px (`--height-control-xs`) | 10px | 12px | 14px | 7px (`--radius-control-sm` − 1) |
 | `-sm` | 32px (`--height-control-sm`) | 12px | 12.5px | 14px | 8px (`--radius-control-sm`) |
 | default | 38px (`--height-control`) | 16px | 13.5px | 16px | 10px (`--radius-control`) |
 | `-lg` | 44px (`--height-control-lg`) | 20px | 15px | 18px | 12px (`--radius-control-lg`) |
 
 The heights are theme tokens, as the radii are. A control's own height property (`--btn-height`, `--input-height`, `--select-height`, `--snippet-height`) reads the token of its size, and a part sized from a control reads it too (a segmented option, a compact file, a poll's answer, a scale's cell, the skip link, a panel's bar, a table's column of actions, the room an alert or a toast keeps for its extra small button), so a theme that retunes the four retunes the library. Never write one of these heights as a length in a component: read the token, or derive from the control's own property, as a button in an input group does. A bar sized by its own scale (a code panel's header, a toolbar) keeps its length, and so does the button it holds. The touch target is not a height: it is 44px whatever the tokens are.
+
+`btn-2xs` is a button only, for an action on a thing that is small itself, such as the cross that takes a file away: 24px is the least a pointer is owed, and a 12px glyph takes `--icon-stroke: 1.25`. A part that is smaller still draws its own and gives its target 24px: `chip-remove`, `tabs-close` and the cross of a `file-tile`.
 
 `btn-xs` is a button only, for an action inside a compact holder (a toast, an alert, a row of a table or a list). Such a holder has 12px of padding around a 20px first line, so a 28px face centered on that line stands 8px from the top, and the holder pulls it to 8px from its end with the corner the holder's less 8px: one even inset, concentric. A 32px face there stood 6px from the top and 14px from the end. No field is 28px, so an extra small button never stands in a row of controls. Everything that can stand beside a button is on this scale: a text field, an input group and what is built on one (a stepper, a combobox, a date field), a select in either material, and a segmented control's track. They are equal by their own height, not by flex stretch, so a row with `align-items: center` is level too. A 14px field line is 20.3px, so its block padding is 8px: 9px would carry the field to 38.3px. A theme whose field is shorter than its line and that padding gets less padding, never a taller field.
 
