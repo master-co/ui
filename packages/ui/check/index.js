@@ -122,6 +122,15 @@ function mixed(/** @type {string} */ value, /** @type {RegExp} */ opening) {
 }
 
 /**
+ * What a string of an expression writes, with a mark where a plus joins it to the rest of a name: in
+ * `'cover-' + kind` the string is a piece of a class, as `cover-` is in `cover-${kind}`. Only a hyphen or an
+ * underscore at that end says so, since `'btn' + (open ? ' btn-primary' : '')` joins whole ones.
+ */
+function joined(/** @type {string} */ text, /** @type {string} */ before, /** @type {string} */ after) {
+  return (before.endsWith('+') && /^[-_]/.test(text) ? computed : '') + text + (after.startsWith('+') && /[-_]$/.test(text) ? computed : '')
+}
+
+/**
  * String literals inside an expression: the classes it can produce. A string that is compared (`tab === 'nav-home'`)
  * or that names a member (`styles['card-wrap']`, a CSS module) is no class of the element.
  * @param {string} expression
@@ -141,8 +150,8 @@ function literals(expression) {
     if (!/[!=]=$|\bcase$/.test(before) && !/^[!=]==?/.test(after) && !(/[\w$)\]]\s*(?:\?\.)?\s*\[$/.test(before) && after.startsWith(']'))) {
       if (char === '`') {
         const { inner, text } = mixed(expression.slice(at + 1, end), /\$\{/g)
-        found.push(text, ...inner.map(literals))
-      } else found.push(expression.slice(at + 1, end))
+        found.push(joined(text, before, after), ...inner.map(literals))
+      } else found.push(joined(expression.slice(at + 1, end), before, after))
     }
     at = end
   }
@@ -199,7 +208,8 @@ function standing(expression) {
       if (end === at) continue
       const before = expression.slice(0, at).trimEnd()
       const after = expression.slice(end + 1).trimStart()
-      const { inner, text } = char === '`' ? mixed(expression.slice(at + 1, end), /\$\{/g) : { inner: [], text: expression.slice(at + 1, end) }
+      const { inner, text: written } = char === '`' ? mixed(expression.slice(at + 1, end), /\$\{/g) : { inner: [], text: expression.slice(at + 1, end) }
+      const text = joined(written, before, after)
       const each = inner.map(standing)
       loose.push(...each.flatMap(item => item.loose))
       if (asked || /^in\b/.test(after)) loose.push(...words(text), ...each.flatMap(item => item.fixed))

@@ -257,8 +257,11 @@ test('words that are no class of the element are not reported as one', () => {
     ['d.svelte', '<a class={tabs.has(\'active\') && \'p-md\'}>a</a>'],
     ['e.jsx', '<a className={\'side\' in slots ? \'p-md\' : \'p-lg\'}>a</a>'],
     ['f.html', '<pre><code class="language-js">a</code></pre>'],
+    ['o.jsx', '<div className={\'cover-\' + kind}>a</div>'],
+    ['p.svelte', '<div class={[\'p-md\', open && \'cover-\' + kind, side + \'-wide\', `cover-${kind}-` + side]}>a</div>'],
   ]) assert.deepEqual(said({ [path]: content }), [], content)
   for (const content of ['buttonVariants({ variant: \'outline\', className: \'flex:col\' })', 'tw.merge(\'flex:col\')', 'styled.as(\'flex:col\')']) assert.deepEqual(said({ 'a.jsx': `<a className={${content}}>a</a>` }), ['undefined-class flex:col'], content)
+  assert.deepEqual(said({ 'a.jsx': '<a className={\'btn\' + (open ? \' btn-wide\' : \' inner\')}>a</a>' }), ['unknown-class btn-wide', 'undefined-class inner'], 'whole names joined by a plus are read')
   assert.deepEqual(said({ 'a.njk': '<a class="{% if a %}flex:col{% endif %} {% if b %}btn-wide{% endif %}">a</a>' }), ['unknown-class btn-wide', 'undefined-class flex:col'])
   // Only Blade's own words choose: any other after an @ is a condition that lost its utility.
   assert.deepEqual(said({ 'a.html': '<a class="btn-primary @lg" href="/">a</a>' }), ['missing-base btn-primary', 'undefined-class @lg'])
